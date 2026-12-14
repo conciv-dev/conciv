@@ -20,14 +20,14 @@ import {
   engineLoginQueryOptions,
   type EngineLogin,
 } from './app/engine-login.js'
-import {useLogin} from './app/login-provider.js'
-import {useEngine} from './app/engine-provider.js'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
+import {useEngine, useLogin} from './app/engine-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
 import {usePlatform, type ConcivTimings, type Platform} from './app/platform.js'
 import {usePageHost} from './app/page-host-provider.js'
-import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
+import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
 import {loginSearchSchema} from './lib/login-search-schemas.js'
@@ -157,7 +157,8 @@ export function createConcivRouter() {
   const drafts = useDrafts()
   const navigation = useHistory()
   const {engine, servers, bind, trust, client: rpc, utils, session} = useEngine()
-  const {login} = useLogin()
+  const login = useLogin()
+  const linkCode = login === undefined ? undefined : (platform.loginCode ?? consumeMagicLinkCode())
   const apiBase = (): string => engine()?.apiBase ?? ''
   const connection = (): EngineConnection | undefined => engine()?.connection
   const connected = (): boolean => (login === undefined ? engine() !== undefined : engineConnected(login.status()))
@@ -190,7 +191,7 @@ export function createConcivRouter() {
       settings,
       queryClient,
       connected,
-      plugins: reserveComposedPlugins(platform.plugins ?? [], builtins),
+      plugins: platform.plugins ?? [],
       builtins,
       servers,
       bindApiBase: servers ? bind : undefined,
@@ -221,7 +222,7 @@ export function createConcivRouter() {
   }
   if (login !== undefined)
     void queryClient
-      .fetchQuery(engineLoginQueryOptions(apiBase(), login))
+      .fetchQuery(engineLoginQueryOptions({apiBase: apiBase(), login, linkCode}))
       .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
       .catch((error: unknown) => log.error({message: 'the boot login failed', action: 'login', error}))
   const shownSessions = (): string[] =>

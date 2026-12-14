@@ -13,7 +13,8 @@ import {
 } from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {engineConnected, engineLocked} from './engine-login.js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {engineConnected, engineLocked, trustStatus, type EngineLogin} from './engine-login.js'
 import {createSimpleContext} from './simple-context.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
@@ -101,3 +102,17 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
     return {engine, servers: firstEngine === undefined, bind, client, utils, conciv, session, trust, locked}
   },
 })
+
+export function useLogin(): EngineLogin | undefined {
+  const {engine, servers, trust: engineTrust} = useEngine()
+  const firstEngine = untrack(engine)
+  if (servers || firstEngine === undefined) return undefined
+  const trust = (): EngineTrust => engineTrust() ?? firstEngine.connection.trust
+  const status = createMemo(() => trustStatus(trust()))
+  return {
+    trust,
+    status: () => status()(),
+    requestTrust: () => trust().requestTrust(),
+    log: useLog(),
+  }
+}
