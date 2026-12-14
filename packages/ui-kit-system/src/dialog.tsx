@@ -6,11 +6,10 @@ import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
 
-const TOP_LAYER = 'z-modal-content'
-const LAYER = `fixed ${TOP_LAYER}`
+const LAYER = 'fixed z-modal'
 const BACKDROP =
-  'fixed inset-0 z-modal-backdrop bg-backdrop data-open:animate-chat-backdrop-in data-open:motion-reduce:animate-none data-closed:animate-chat-backdrop-out data-closed:motion-reduce:animate-none'
-const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
+  'fixed inset-0 z-modal bg-backdrop data-open:animate-chat-backdrop-in data-open:motion-reduce:animate-none data-closed:animate-chat-backdrop-out data-closed:motion-reduce:animate-none'
+const POSITIONER = 'fixed inset-0 z-modal flex items-start justify-center p-4 overflow-y-auto'
 const CONTENT_BASE =
   'my-auto max-w-[calc(100vw-2rem)] rounded-xl bg-base color-base font-sans font-normal text-base leading-chat border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
 const SHELL = 'flex flex-col min-h-0 max-h-[calc(100dvh-2rem)]'
