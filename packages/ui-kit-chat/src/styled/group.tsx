@@ -38,7 +38,6 @@ export type GroupTriggerProps = {
   label: string
   icon?: JSX.Element
   count?: number
-  iconSize?: number
   class?: string
 }
 
@@ -71,15 +70,14 @@ function Root(props: GroupRootProps): JSX.Element {
 
 function Trigger(props: GroupTriggerProps): JSX.Element {
   const group = useContext(GroupContext)
-  const size = () => props.iconSize ?? 14
   const text = () => (props.count === undefined ? props.label : countLabel(props.label, props.count))
   return (
     <Collapsible.Trigger class={props.class ?? TRIGGER}>
       <Show when={group.streaming()} fallback={props.icon}>
-        <Loader size={size()} class={SPIN} aria-hidden="true" />
+        <Loader class={SPIN} aria-hidden="true" />
       </Show>
       <span class={group.streaming() ? `text-cap-box ${SHIMMER}` : 'text-cap-box'}>{text()}</span>
-      <ChevronDown size={size()} class={CHEVRON} aria-hidden="true" />
+      <ChevronDown class={CHEVRON} aria-hidden="true" />
     </Collapsible.Trigger>
   )
 }

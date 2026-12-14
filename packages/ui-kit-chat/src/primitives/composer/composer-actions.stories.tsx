@@ -63,7 +63,7 @@ function ActionsFrame(props: {
     >
       <ComposerActionsHost maxInlineAuto={props.maxInlineAuto}>
         <ComposerActions.Trigger>
-          <Ellipsis class="size-5 block" aria-hidden="true" />
+          <Ellipsis class="block" aria-hidden="true" />
         </ComposerActions.Trigger>
         <ComposerActions.Leading>
           <SlotPlaceholder />
@@ -97,7 +97,7 @@ function GrabAction(props: {onAction: (label: string) => void; disabled?: () => 
       busy={props.busy}
       onClick={() => props.onAction(GRAB_LABEL)}
     >
-      <Crosshair class="size-5 block" aria-hidden="true" />
+      <Crosshair class="block" aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -110,7 +110,7 @@ function NewSessionAction(props: {onAction: (label: string) => void; pinned?: bo
       tooltip={NEW_SESSION_LABEL}
       onClick={() => props.onAction(NEW_SESSION_LABEL)}
     >
-      <SquarePen class="size-5 block" aria-hidden="true" />
+      <SquarePen class="block" aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -123,7 +123,7 @@ function CompactAction(props: {onAction: (label: string) => void; disabled?: () 
       tooltip={COMPACT_LABEL}
       onClick={() => props.onAction(COMPACT_LABEL)}
     >
-      <FoldVertical class="size-5 block" aria-hidden="true" />
+      <FoldVertical class="block" aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -136,7 +136,7 @@ function CanvasAction(props: {onAction: (label: string) => void; pinned?: boolea
       tooltip={CANVAS_LABEL}
       onClick={() => props.onAction(CANVAS_LABEL)}
     >
-      <Presentation class="size-5 block" aria-hidden="true" />
+      <Presentation class="block" aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -145,7 +145,7 @@ function CommentAction(props: {onAction: (label: string) => void}): JSX.Element 
   return (
     <ComposerActions.Action priority={5}>
       <ComposerActions.ActionMenuItem label={COMMENT_LABEL} onSelect={() => props.onAction(COMMENT_LABEL)}>
-        <MessageSquarePlus class="size-4 block" aria-hidden="true" />
+        <MessageSquarePlus class="block" aria-hidden="true" />
       </ComposerActions.ActionMenuItem>
     </ComposerActions.Action>
   )
@@ -162,10 +162,10 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
                 {...triggerProps({onClick: () => props.onAction(LAUNCH_LABEL)})}
                 variant="ghost"
                 size="none"
-                class="focus-ring rounded-lg size-8.5"
+                class="icon-xl focus-ring rounded-lg size-8.5"
                 aria-label={LAUNCH_LABEL}
               >
-                <SquareTerminal class="size-5 block" aria-hidden="true" />
+                <SquareTerminal class="block" aria-hidden="true" />
               </Button>
             )}
           />
@@ -177,16 +177,16 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
         fallback={
           <>
             <ComposerActions.ActionMenuItem label={OPEN_LABEL} onSelect={() => props.onAction(OPEN_LABEL)}>
-              <SquareTerminal class="size-4 block" aria-hidden="true" />
+              <SquareTerminal class="block" aria-hidden="true" />
             </ComposerActions.ActionMenuItem>
             <ComposerActions.ActionMenuItem label={COPY_LABEL} onSelect={() => props.onAction(COPY_LABEL)}>
-              <ClipboardCopy class="size-4 block" aria-hidden="true" />
+              <ClipboardCopy class="block" aria-hidden="true" />
             </ComposerActions.ActionMenuItem>
           </>
         }
       >
         <ComposerActions.ActionMenuItem label={RETRY_LABEL} onSelect={() => props.onAction(RETRY_LABEL)}>
-          <RotateCw class="size-4 block" aria-hidden="true" />
+          <RotateCw class="block" aria-hidden="true" />
         </ComposerActions.ActionMenuItem>
       </Show>
     </ComposerActions.Action>

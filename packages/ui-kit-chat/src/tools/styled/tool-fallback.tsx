@@ -43,7 +43,7 @@ function Trigger(): JSX.Element {
   return (
     <Show when={!embedded()}>
       <Collapsible.Trigger
-        class={`group text-sm color-muted py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base ${FOCUS}`}
+        class={`group text-sm color-muted leading-4 py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base ${FOCUS}`}
       >
         <StatusVisual status={tool.status()} form="icon" />
         <span class="text-cap-box leading-none text-start shrink-0 relative">
@@ -66,7 +66,6 @@ function Trigger(): JSX.Element {
           )}
         </Show>
         <ChevronDown
-          size={16}
           class="color-faint shrink-0 transition-transform duration-150 ease-out group-data-open:rotate-0 group-data-closed:-rotate-90"
           aria-hidden="true"
         />

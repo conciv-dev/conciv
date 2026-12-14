@@ -10,7 +10,7 @@ import {Icon, type IconProps} from '../../icons/icon.js'
 import {RAIL_MARK, RAIL_RESET} from './rail.js'
 
 export const TRACE_MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest font-mono flex-none'
-export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
+export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 leading-3.5 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-chat-gutter'
 const TRACE_END = 'pe-2'
 export const TRACE_HOVER_INDENT = `ps-chat-gutter ${TRACE_END}`
@@ -33,7 +33,7 @@ export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK =
   'flex flex-col [row-gap:0] [transition:row-gap_150ms_var(--ease-out)] data-open:[row-gap:var(--spacing)] data-open:[transition-duration:200ms] motion-reduce:transition-none min-w-0 w-full'
-const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
+const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center leading-3 icon-xl'
 const FOLD_TURN = `${FOLD_SLOT} color-muted data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
 const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70`
 const FOLD_SHOWN = `${FOLD_TURN} opacity-70 group-focus-visible/row:opacity-100`
@@ -92,7 +92,7 @@ export function TraceLead(props: {running: boolean; mark: ToolRowMark; icon?: Ic
   return (
     <>
       {props.running ? <TraceRing /> : <TraceMark mark={props.mark} />}
-      <Show when={props.icon}>{(icon) => <Icon name={icon()} size="small" class={LEAD_ICON} />}</Show>
+      <Show when={props.icon}>{(icon) => <Icon name={icon()} class={LEAD_ICON} />}</Show>
     </>
   )
 }
@@ -113,7 +113,7 @@ export function FoldSlot(): JSX.Element {
 export function FoldIndicator(props: {shown?: boolean}): JSX.Element {
   return (
     <Collapsible.Indicator class={props.shown ? FOLD_SHOWN : FOLD}>
-      <ChevronDown class="size-3" aria-hidden="true" />
+      <ChevronDown aria-hidden="true" />
     </Collapsible.Indicator>
   )
 }
@@ -180,7 +180,7 @@ export function TraceRunRow(props: {
           ·
         </span>
       )}
-      <Icon name="sparkles" size="small" class={LEAD_ICON} />
+      <Icon name="sparkles" class={LEAD_ICON} />
       <span class={RUN_LABEL}>{local.label}</span>
       <TruncatedText class={RUN_TEXT} text={local.text} />
       <TraceTail>

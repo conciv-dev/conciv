@@ -24,7 +24,7 @@ export interface ToolErrorCardProps {
 }
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
-const ICON = `flex-none inline-flex w-[var(--chat-mark)] justify-center ${OUTCOME_TONE.error.text}`
+const ICON = `flex-none inline-flex w-[var(--chat-mark)] justify-center leading-3 icon-xl ${OUTCOME_TONE.error.text}`
 const TITLE = 'text-cap-box flex-none min-w-0 truncate text-sm leading-none font-mono color-base'
 const SUBTITLE = 'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-sm leading-none font-mono color-muted'
 const SUMMARY = `text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-mono ${OUTCOME_TONE.error.text}`
@@ -56,7 +56,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
     >
       <Collapsible.Trigger class={ROW} data-rail-line="">
         <span class={ICON} role="img" aria-label="error">
-          <OctagonAlert class="size-3" aria-hidden="true" />
+          <OctagonAlert aria-hidden="true" />
         </span>
         <span class={TITLE}>{name()}</span>
         <Show when={props.subtitle}>{(subtitle) => <TruncatedText class={SUBTITLE} text={subtitle()} />}</Show>

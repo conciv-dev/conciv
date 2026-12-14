@@ -36,7 +36,7 @@ function FenceShell(props: CodeFenceProps): JSX.Element {
   return (
     <CodeBlock label={title()} text={code()} maxHeight="log" collapsed={props.collapsed}>
       <CodeBlockHeader>
-        <CodeBlockTitle icon={<CodeXml class="shrink-0 size-3.5" aria-hidden="true" />}>{title()}</CodeBlockTitle>
+        <CodeBlockTitle icon={<CodeXml class="shrink-0" aria-hidden="true" />}>{title()}</CodeBlockTitle>
         <CodeBlockActions>
           <CodeBlockCopyButton />
         </CodeBlockActions>

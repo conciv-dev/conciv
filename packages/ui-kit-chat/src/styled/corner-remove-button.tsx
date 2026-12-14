@@ -12,7 +12,7 @@ export function CornerRemoveButton(props: {label: string; onRemove: () => void})
         <circle cx="8" cy="8" r="9" class="color-inverted fill-current" />
         <circle cx="8" cy="8" r="8" fill="currentColor" />
       </svg>
-      <X size={16} viewBox="-4 -4 32 32" class="inset-0 absolute" aria-hidden="true" />
+      <X viewBox="-4 -4 32 32" class="inset-0 absolute" aria-hidden="true" />
     </button>
   )
 }

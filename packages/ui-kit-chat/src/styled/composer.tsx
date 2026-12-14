@@ -33,7 +33,7 @@ export type ComposerProps = {
 }
 
 const GHOST =
-  'self-start pad-optical-1.25 text-sm svg:icon-line rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent transition-colors duration-120 ease-out enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+  'self-start pad-optical-1.25 text-sm rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent transition-colors duration-120 ease-out enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
 const INPUT = 'block max-h-30 color-base text-sm leading-chat placeholder:color-faint'
 const GUTTER = 'flex-none select-none font-mono text-sm color-primary'
 const BUSY = 'self-start flex items-center min-h-1lh text-sm leading-chat'
@@ -174,7 +174,7 @@ export function Composer(props: ComposerProps): JSX.Element {
               aria-label={ATTACHMENT_LABEL}
               asChild={(triggerProps) => (
                 <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST}>
-                  <Paperclip size={16} aria-hidden="true" />
+                  <Paperclip aria-hidden="true" />
                 </ComposerPrimitive.AddAttachment>
               )}
             />

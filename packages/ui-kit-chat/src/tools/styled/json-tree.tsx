@@ -15,7 +15,7 @@ export function JsonTree(props: {data: unknown}): JSX.Element {
         maxPreviewItems={5}
         groupArraysAfterLength={20}
         class={JSON_TREE_ROOT}
-        arrow={<ChevronRight size={12} aria-hidden="true" />}
+        arrow={<ChevronRight aria-hidden="true" />}
       />
     </div>
   )

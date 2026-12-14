@@ -38,7 +38,7 @@ function TriggerBody(props: {header: JSX.Element}): JSX.Element {
     <>
       <span class={HEADER_SLOT}>{props.header}</span>
       <Collapsible.Indicator class={CHEVRON}>
-        <ChevronDown size={14} aria-hidden="true" />
+        <ChevronDown aria-hidden="true" />
       </Collapsible.Indicator>
     </>
   )
