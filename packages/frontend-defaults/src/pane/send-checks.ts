@@ -1,11 +1,11 @@
 import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 import {readPromptPresentation} from '../composer/comment-note.js'
-import type {EngineLock} from '../app/engine-login.js'
+import type {EngineLock} from '../app/reachability.js'
 import {lockedMessage} from '../shell/engine-lock-messages.js'
 
 const MAX_CONTENT_PARTS = 16
 
-export type SendContent = string | {content: string | ReadonlyArray<unknown>; metadata?: unknown}
+type SendContent = string | {content: string | ReadonlyArray<unknown>; metadata?: unknown}
 
 export type SendState = {busy: boolean; reachable: boolean; locked: EngineLock}
 

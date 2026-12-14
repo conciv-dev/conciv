@@ -1,10 +1,12 @@
 import {createEffect, onCleanup, type JSX} from 'solid-js'
-import {isReachabilityError, type EngineConnection} from '@conciv/client'
-import {useChildMatches, useRouteContext, useRouter} from '@tanstack/solid-router'
+import {isReachabilityError, queryOptions, type EngineConnection} from '@conciv/client'
+import {useChildMatches, useRouter} from '@tanstack/solid-router'
 import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
 import {version as appVersion} from '../../package.json' with {type: 'json'}
 import {useEngineReachability} from '../app/reachability.js'
+import {useEngine} from '../app/engine-provider.js'
+import {useLogin} from '../app/login-provider.js'
 import {useNotices} from './notice-context.js'
 
 export const ENGINE_OUTDATED_MESSAGE = `This widget is version ${appVersion} but the conciv engine is older. Update your @conciv packages to ${appVersion}, then restart your dev server.`
@@ -17,11 +19,11 @@ export function engineVersionQueryOptions(
   connection: EngineConnection | undefined,
   connected: boolean,
 ) {
-  return {
+  return queryOptions({
     queryKey: ['conciv', 'engine-version', apiBase],
     enabled: connected && connection !== undefined,
     queryFn: () => connection?.version() ?? Promise.resolve(null),
-  }
+  })
 }
 
 export function engineOlderThanWidget(version: string | null): boolean {
@@ -32,15 +34,15 @@ export function engineOlderThanWidget(version: string | null): boolean {
 export function EngineUnreachableNotice(): JSX.Element {
   const reachability = useEngineReachability()
   const notices = useNotices()
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
+  const {engine} = useEngine()
   const router = useRouter()
-  const login = useRouteContext({strict: false, select: (context) => context.login})
+  const login = useLogin()
   const errorScreenShowsUnreachable = useChildMatches({
     select: (matches) => matches.some((match) => match.status === 'error' && isReachabilityError(match.error)),
   })
   const retry = async (): Promise<void> => {
-    connection()?.()?.reset()
-    await login()?.requestTrust()
+    engine()?.connection.reset()
+    await login?.requestTrust()
     await router.invalidate()
   }
   onCleanup(() => notices.remove(ENGINE_UNREACHABLE_KEY))

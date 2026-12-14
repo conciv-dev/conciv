@@ -1,20 +1,20 @@
 import {Show, type JSX} from 'solid-js'
-import {useRouteContext} from '@tanstack/solid-router'
 import {Loader} from '@conciv/ui-kit-system'
 import {SKELETON_FILL, SKELETON_PULSE} from './skeleton-classes.js'
+import {useConnected} from '../app/login-provider.js'
 
 const SKEL = `${SKELETON_FILL} ${SKELETON_PULSE}`
 
 const PENDING_PANE_LABEL = 'Loading conciv'
 
 export function PendingPane(): JSX.Element {
-  const connected = useRouteContext({strict: false, select: (context) => context.connected})
+  const connected = useConnected()
   return (
     <Loader.Root immediate class="h-full w-full color-base" translations={{value: () => PENDING_PANE_LABEL}}>
       <Loader.Indicator />
       <Loader.Text>
         <Loader.Label>{`${PENDING_PANE_LABEL}…`}</Loader.Label>
-        <Show when={connected()?.() !== true}>
+        <Show when={!connected()}>
           <Loader.Description>Reconnecting to your workspace.</Loader.Description>
         </Show>
       </Loader.Text>

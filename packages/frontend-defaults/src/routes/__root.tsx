@@ -10,11 +10,11 @@ import {
   useRouter,
   type AnyRouter,
 } from '@tanstack/solid-router'
-import {useQuery} from '@conciv/client'
+import {useQuery, useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createEffect, createMemo, createReaction, createSignal, on, onCleanup, onMount} from 'solid-js'
+import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
@@ -27,10 +27,10 @@ import {
   type WidgetPanelToggledDetail,
 } from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
-import type {Platform} from '../app/platform.js'
+import {usePlatform, type Platform} from '../app/platform.js'
+import {usePageHost} from '../app/page-host-provider.js'
 import {
   AppContext,
-  useConnected,
   useLayers,
   useLiveSessions,
   useHostTheme,
@@ -44,17 +44,18 @@ import {
 } from '../app/context.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
 import {useEngine} from '../app/engine-provider.js'
+import {useConnected, useLogin} from '../app/login-provider.js'
 import {createWarmSession, newestSessionId} from '../app/warm-session.js'
 import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {engineLocked} from '../app/engine-login.js'
+import {engineLock} from '../app/reachability.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
-import {seedPlace} from '../shell/launcher/place.js'
+import {seedPlace, type Place} from '../shell/launcher/place.js'
 import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
 import {createDock} from '../shell/panel/dock.js'
@@ -72,7 +73,9 @@ import {applySchemeClass, applySkin, createHostTheme} from '../lib/color-scheme.
 import {createPreferences} from '../settings/create-preferences.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
+import {withShellBuiltins} from '../runtime/plugin/builtins.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
+import {createLocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
 import '../styles.css'
 import 'virtual:uno.css'
@@ -126,21 +129,34 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 })
 
 function RootComponent() {
-  const app = Route.useRouteContext()
   return (
-    <NoticeContextProvider localPersistence={app().localPersistence}>
+    <NoticeContextProvider>
       <AppRoot />
     </NoticeContextProvider>
   )
 }
 
 function AppRoot() {
-  const app = Route.useRouteContext()()
+  const settings = Route.useRouteContext()().conciv.settings
+  const queryClient = useQueryClient()
   const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {utils} = useEngine()
+  const localPersistence = createLocalPersistence({
+    onStorageFull: () =>
+      notices.notify('Some changes are not being saved', {
+        tone: 'danger',
+        description: "This browser's storage is full or unavailable, so plugin settings may be lost when you reload.",
+      }),
+  })
+  const {client: rpc, utils, session, engine, servers, bind} = useEngine()
+  const apiBase = (): string => engine()?.apiBase ?? ''
+  const connection = () => engine()?.connection
+  const connected = useConnected()
+  const platform = usePlatform()
+  const rootNode = usePageHost().root
+  const timings = platform.timings ?? {}
 
   const [politeMessage, setPoliteMessage] = createSignal('')
   const [assertiveMessage, setAssertiveMessage] = createSignal('')
@@ -152,8 +168,8 @@ function AppRoot() {
 
   const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
   const connectBind = async (server: ServerBinding): Promise<string> => {
-    if (app.apiBase() !== server.apiBase) app.bindApiBase?.(server.apiBase, server.token)
-    const sessionId = await newestSessionId(app.queryClient, utils)
+    if (servers && apiBase() !== server.apiBase) bind(server.apiBase, server.token)
+    const sessionId = await newestSessionId(queryClient, utils)
     setArrivedFromConnect(true)
     return sessionId
   }
@@ -167,83 +183,80 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const warm = createWarmSession(utils, app.connected)
-  const sessionThisConnection = createMemo(
-    on(app.connectionGeneration, () =>
-      createMemo<string | null>((previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null, null),
-    ),
+  const warm = createWarmSession(utils, connected)
+  const activeSession = createMemo<string | null>(
+    (previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null,
+    null,
   )
-  const activeSession = (): string | null => sessionThisConnection()()
-  app.bindActiveSession?.(() => activeSession())
+  session.read = activeSession
   const liveSessions = makeLiveSessions({
     active: activeSession,
-    rpc: app.rpc,
-    connection: app.connection,
-    generation: app.connectionGeneration,
-    queryClient: app.queryClient,
+    rpc,
+    connection,
+    queryClient,
     announce,
     notify: notices.notify,
-    timings: app.timings,
+    timings,
   })
-  const rootNode = app.environment.rootNode
   const followingSettings = new AbortController()
   onCleanup(() => followingSettings.abort())
   const preferences = createPreferences({
-    settings: createClientSettings(app.rpc, 'conciv', followingSettings.signal),
+    settings: createClientSettings(rpc, 'conciv', followingSettings.signal),
     utils,
-    connected: app.connected,
-    host: app.settings,
+    connected,
+    host: settings,
   })
   const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, preferences.stored)
 
   const value: AppContextValue = {
-    rpc: app.rpc,
-    settings: app.settings,
-    environment: app.environment,
+    rpc,
+    settings,
+    environment: {rootNode, document},
     liveSessions,
     warmSession: warm,
     activeSession,
     attention: createAttention(),
-    queryClient: app.queryClient,
+    queryClient,
     announce,
     layers,
     suppressed,
-    connected: app.connected,
     arrivedFromConnect,
     connectBind,
-    grabProvider: app.platform.grabProvider,
-    connectionGeneration: app.connectionGeneration,
-    apiBase: app.apiBase,
+    grabProvider: platform.grabProvider,
+    apiBase,
     theme,
     preferences,
-    localPersistence: app.localPersistence,
+    localPersistence,
   }
 
   createEffect(() => {
-    const node = app.environment.rootNode
-    if (!(node instanceof ShadowRoot)) return
-    applySchemeClass(node.host, theme().scheme)
-    applySkin(node.host, theme().skin)
+    if (!(rootNode instanceof ShadowRoot)) return
+    applySchemeClass(rootNode.host, theme().scheme)
+    applySkin(rootNode.host, theme().skin)
   })
 
   createEffect(() => {
     const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {
-      detail: {widget: app.platform.id, connected: app.connected()} satisfies WidgetConnectionChangedDetail,
+      detail: {widget: platform.id, connected: connected()} satisfies WidgetConnectionChangedDetail,
       bubbles: true,
       composed: true,
     })
-    hostEvents(app.platform.host).dispatchEvent(changed)
+    hostEvents(platform.host).dispatchEvent(changed)
   })
 
-  const reachability = makeEngineReachability(app.connection, app.timings.engine)
+  const reachability = makeEngineReachability(connection, timings.engine)
 
   return (
-    <EnvironmentProvider value={() => app.environment.rootNode}>
+    <EnvironmentProvider value={() => rootNode}>
       <AppContext.Provider value={value}>
         <LayersContext.Provider value={value.layers}>
           <EngineReachabilityContext.Provider value={reachability}>
             <DialogProvider>
-              <PluginRoot composed={app.plugins} builtins={app.builtins} servers={app.servers}>
+              <PluginRoot
+                composed={platform.plugins ?? []}
+                builtins={withShellBuiltins(platform.builtins)}
+                servers={servers}
+              >
                 <PluginAttachment>
                   <PluginPanelKeys />
                   <RootChrome
@@ -267,9 +280,7 @@ function RootChrome(props: {
   politeMessage: () => string
   assertiveMessage: () => string
 }) {
-  const context = Route.useRouteContext()()
-  const login = context.login
-  const platform = context.platform
+  const platform = usePlatform()
   const events = hostEvents(platform.host)
   const settings = useSettings()
   const theme = useHostTheme()
@@ -301,14 +312,12 @@ function RootChrome(props: {
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
-  const locked = () => login !== undefined && engineLocked(login.status())
+  const locked = createLoginLocked()
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const rpc = useRpc()
-  const localPersistence = useLocalPersistence()
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
-  const kept = createPlaceStores({rpc, local: localPersistence, seed})
+  const kept = createKeptPlace(seed)
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
   const drawer = (): TriggerEdge | null => {
     const {drag, value} = launcherPlace.api()
@@ -627,6 +636,15 @@ function RootChrome(props: {
       </div>
     </div>
   )
+}
+
+function createLoginLocked(): () => boolean {
+  const login = useLogin()
+  return () => login !== undefined && engineLock(login.status()) !== null
+}
+
+function createKeptPlace(seed: Place) {
+  return createPlaceStores({rpc: useRpc(), local: useLocalPersistence(), seed})
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {

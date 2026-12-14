@@ -11,6 +11,7 @@ import {
 } from '@conciv/client'
 import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientContext, TrustListener} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
+import type {ExchangeResult} from '@conciv/protocol'
 import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
@@ -193,7 +194,7 @@ export function fakeConnection(
     requestTrustWithCode: async (code) => {
       failWhileDropped()
       const result = await auth.exchange({code})
-      if ('token' in result) dispatch({type: 'trusted', token: result.token})
+      if (result.type === 'trusted') dispatch(result)
       return result
     },
     requestAuthCode: async (requested = {}) => {
@@ -265,19 +266,19 @@ export function authHandlers(access: Access) {
       if (reissue === true || access.code === undefined) issueCode(access)
       return {expiresAt: Date.now() + 60_000}
     },
-    exchange: ({code}: {code: string}) => {
+    exchange: ({code}: {code: string}): ExchangeResult => {
       if (access.code === undefined) {
         issueCode(access)
-        return {refused: 'expired' as const}
+        return {type: 'refused', reason: 'expired'}
       }
       if (code === access.code) {
         access.code = undefined
-        return {token: issuedToken()}
+        return {type: 'trusted', token: issuedToken()}
       }
       access.failures += 1
-      if (access.failures < MAX_CODE_FAILURES) return {refused: 'mismatch' as const}
+      if (access.failures < MAX_CODE_FAILURES) return {type: 'refused', reason: 'mismatch'}
       issueCode(access)
-      return {refused: 'expired' as const}
+      return {type: 'refused', reason: 'expired'}
     },
   }
 }

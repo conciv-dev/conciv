@@ -375,10 +375,10 @@ export function makeAuthRouter(deps: {
               Log.error('[core] the login code that replaces an expired one could not be printed', {cause: error}),
             ),
           )
-        if (outcome !== 'trusted') return {refused: outcome}
+        if (outcome !== 'trusted') return {type: 'refused', reason: outcome}
         const token = yield* Effect.promise(() => deps.browsers.grant(describeRequester(context), deps.now()))
         context.socket?.admit(token)
-        return {token}
+        return {type: 'trusted', token}
       }),
     ),
     requestCode: os.auth.requestCode.handler(

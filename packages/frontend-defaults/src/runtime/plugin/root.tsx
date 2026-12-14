@@ -15,7 +15,6 @@ import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {ConcivClient} from '@conciv/client'
-import {useRouteContext} from '@tanstack/solid-router'
 import {useApiBase, useEnvironment} from '../../app/context'
 import type {BuiltinPlugins} from './builtins'
 import {
@@ -38,6 +37,8 @@ import {createContext, useContext} from 'solid-js'
 import {widgetPluginErrors} from '@conciv/errors'
 import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
 import {useSessions} from '../../app/sessions-provider.js'
+import {useEngine} from '../../app/engine-provider.js'
+import {useLogin} from '../../app/login-provider.js'
 
 const PluginsContext = createContext<{
   source: () => PluginExperimentalSource | undefined
@@ -120,8 +121,8 @@ export function PluginRoot(
   const bound = createMemo(() => !props.servers || apiBase() !== '')
   const sessions = useSessions()
   const environment = useEnvironment()
-  const login = useRouteContext({strict: false, select: (context) => context.login})
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
+  const login = useLogin()
+  const {engine} = useEngine()
   const builtins = untrack(() => props.builtins)
   const hostPlugins = splitHostPlugins(
     untrack(() => props.composed),
@@ -138,9 +139,7 @@ export function PluginRoot(
     })
   const local = [...builtins.entries, ...composed.map(([plugin]) => plugin)]
   const trusted = createMemo(() => {
-    const engine = login()
-
-    return engine === undefined || engine.status() === 'trusted'
+    return login === undefined || login.status() === 'trusted'
   })
   const first = Promise.withResolvers<BundleSource>()
   const listeners = new Set<Parameters<InstalledSource['on']>[0]>()
@@ -158,7 +157,7 @@ export function PluginRoot(
         apiBase,
         builtins: local,
         serverBuiltins: builtins.serverBuiltins,
-        connection: () => untrack(connection)?.(),
+        connection: () => engine()?.connection,
       })
 
       first.resolve(created)
@@ -233,7 +232,7 @@ export function PluginRoot(
           reserved: () => [...hostPlugins.reserved, ...loaded().reserved],
           builtin: (id) => builtins.entries.some((definition) => definition.id === id),
           reported: () => {
-            if ((login()?.status() ?? 'trusted') !== 'trusted') return undefined
+            if ((login?.status() ?? 'trusted') !== 'trusted') return undefined
 
             return loaded().settled ? loaded().plugins.map((plugin) => plugin.definition.id) : undefined
           },

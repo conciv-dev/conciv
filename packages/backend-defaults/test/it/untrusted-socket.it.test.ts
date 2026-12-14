@@ -42,6 +42,7 @@ describe('untrusted socket', () => {
     await expect.poll(() => listedTabs({})).toEqual([aboutRow])
 
     await expect(browser.rpc.auth.exchange({code: await engine.loginCode()})).resolves.toEqual({
+      type: 'trusted',
       token: expect.any(String),
     })
     expect(await listedTabs({})).toEqual([])

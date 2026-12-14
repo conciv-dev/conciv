@@ -181,7 +181,7 @@ export function PluginPanelKeys() {
   const host = usePluginHost()
   const attachment = usePluginAttachment()
   const known = usePluginsKnown()
-  const panels = useRouter().options.context.pluginPanels
+  const panels = useRouter().options.context.conciv.pluginPanels
   const providers = createMemo(() => paneProviders(host))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const mobile = createMobileViews()

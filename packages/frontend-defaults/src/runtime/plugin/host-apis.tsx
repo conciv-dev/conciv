@@ -20,7 +20,7 @@ import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useMutation, useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
@@ -52,7 +52,6 @@ import {
   useApiBase,
   useAttention,
   useAppQueryClient,
-  useConnected,
   useGrabProvider,
   useHostTheme,
   useLiveSessions,
@@ -67,6 +66,7 @@ import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
 import {useEngine} from '../../app/engine-provider.js'
+import {useConnected} from '../../app/login-provider.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
 import {useNotices} from '../../shell/notice-context'
 import type {NoticeTone} from '../../shell/notices'
@@ -160,7 +160,7 @@ export function createHostApis() {
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
   const located = createLocatedWrites()
-  const {conciv: client, utils} = useEngine()
+  const {conciv: client, utils, engine: connectedEngine} = useEngine()
   const data = createServerData(utils)
   const unavailable = Conciv.make(
     createORPCClient<EngineClient>({call: () => Promise.reject(widgetPluginErrors.SERVER_UNAVAILABLE())}),
@@ -169,8 +169,7 @@ export function createHostApis() {
     },
   )
 
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
-  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
+  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connectedEngine()?.connection, connected()))
   const engineStream = from<ClientConnectionStatus>((set) => {
     set(client.connection.status())
     return client.connection.on(set)
