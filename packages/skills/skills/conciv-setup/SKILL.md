@@ -34,7 +34,7 @@ everywhere (default `true`, `packages/backend-defaults/src/engine/config.ts:86`)
 | Rspack                                      | `@conciv/it/plugin/rspack`                               | yes (a dev entry)            | yes                        |
 | Rollup, esbuild                             | `@conciv/it/plugin/rollup`, `/plugin/esbuild`            | no                           | no                         |
 | You place the widget in your own components | the plugin with `widget: false`, plus `<ConcivWidget />` | you render it                | yes (the plugin)           |
-| No framework wrapper, your own mount point  | `createConciv` / `mountConciv` from `@conciv/app`        | you call `mount(el)`         | no: point `apiBase` at one |
+| No framework wrapper, your own mount point  | `mountConciv` from `@conciv/app`                         | you call `mountConciv(el)`   | no: point `apiBase` at one |
 
 (`packages/it/package.json:24-58` is the `./plugin/*` export map.)
 
@@ -124,22 +124,23 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 
 ## Manual mount: `@conciv/app`
 
-`createConciv(init)` returns a handle: `mount(el)` and `unmount()`
-(`packages/app/src/mount.ts:35-38`, `packages/app/src/mount.ts:57-104`). `mount` does nothing while a
-widget is mounted or mounting, and a failed mount tears down and rejects with `widget.MOUNT_FAILED`.
+`mountConciv(el, init)` mounts the widget on `el` and returns `{unmount}`
+(`packages/app/src/mount.ts:33`, `packages/app/src/mount.ts:52-81`). An invalid `init.id` throws
+`widget.INVALID_ID` at the call; a failed mount is reported once as `widget.MOUNT_FAILED` through `reportError`; an
+`unmount()` before the widget loaded means it never renders.
 To open, close or toggle the panel, dispatch `conciv:panel` on the element you mounted:
 `el.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))` (`'close'`, `'toggle'`). It reaches only the
 widget mounted on that element; commands sent while the widget mounts run in order once the panel is ready. `ConcivInit`
 is `packages/app/src/mount.ts:18-33`.
 
-`mountConciv({plugins?, logRedact?, loginCode?})` is the one-shot form: it appends a `[data-conciv-script-root]` div to
-`document.body` and mounts there, and does nothing when that element already exists or inside a
-capture frame (`packages/app/src/mount.ts:115-128`). It returns no handle. conciv.dev mounts its own
-widget this way (`apps/site/src/lib/mount-live-widget.ts:66`).
+`mountConciv` mounts nothing, and returns an `unmount` that does nothing, inside a capture frame or when a widget with
+the same id is already mounted on the page (`packages/app/src/mount.ts:52-81`). The script tag and the bundler plugins
+call `mountConciv(document.body, {id: 'conciv'})`, so a host sends `conciv:panel` to that widget on `document.body`.
+conciv.dev mounts its own widget the same way on its own element (`apps/site/src/lib/mount-live-widget.ts`).
 
-`@conciv/react`'s `ConcivWidget` is the reference wrapper: it creates the handle in an effect, mounts it
-on its own div, unmounts in the effect's cleanup, and makes a new handle only when its config changes
-(`packages/react/src/index.ts:14-36`).
+`@conciv/react`'s `ConcivWidget` is the reference wrapper: it calls `mountConciv` in an effect on its own div,
+calls the returned `unmount()` in the effect's cleanup, and mounts again only when its config changes
+(`packages/react/src/index.ts:26-67`).
 
 ## Connecting a harness
 
@@ -175,7 +176,7 @@ To let an agent session in your own terminal find and drive your open conciv tab
 
 `ConcivSettingsInit` is a **wider** type than `ConcivConfig.widget`: it extends `WidgetConfig` with
 `defaultOpen`, `launcher: 'native' | 'mascot' | false` and `surface`
-(`packages/types/src/config-types.ts:28-34`). It is the `settings` field of `createConciv` and
+(`packages/types/src/config-types.ts:28-34`). It is the `settings` field of `mountConciv` and
 `ConcivWidget`, so `defaultOpen` and `launcher` apply only there, not through `conciv({widget})`.
 From `apps/site/content/docs/reference/configuration.mdx`:
 
@@ -192,10 +193,9 @@ conciv({widget: {modal: false}})
   nothing; serve the app with Vite instead.
 - A webpack or Rspack config with no `mode`: it counts as production, so there is no widget and no
   engine.
-- `<ConcivWidget />` or `createConciv(...).mount(el)` with the plugin's widget still on: the page gets
+- `<ConcivWidget />` or `mountConciv(el, ...)` with the plugin's widget still on: the page gets
   two. Pass `widget: false` to the plugin.
-- `createConciv(...).mount(el)` with no `unmount()` in teardown: the mounted app and its connection stay.
-- `mountConciv` called expecting a handle to unmount later: it returns none; use `createConciv`.
+- `mountConciv(el, ...)` with no `unmount()` in teardown: the mounted app and its connection stay.
 - `harness: 'pi'` for real use: its chat always fails.
 
 ## Sources

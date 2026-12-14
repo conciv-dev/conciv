@@ -4,7 +4,7 @@ import {builtins} from '@conciv/plugin-ios/builtins'
 import type {PanelDefinition, WidgetApi} from '@conciv/protocol/widget'
 import {PANEL_EVENT, PANEL_TOGGLED_EVENT, type WidgetPanelCommand} from '@conciv/types/event-bus'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
-import {createConciv, type PluginEntry} from './mount.js'
+import {mountConciv, type PluginEntry} from './mount.js'
 
 type EngineAddress = {apiBase: string; engineToken?: () => Promise<string>}
 
@@ -62,7 +62,7 @@ const widget: WidgetApi = {panel: nativePanel(root)}
 const scope = Effect.runSync(Scope.make())
 const native = Effect.runSync(builtins((ref) => widget[ref]).pipe(Scope.provide(scope)))
 
-const handle = createConciv({
+const mounted = mountConciv(root, {
   plugins: composeNative(native.builtins),
   settings: {launcher: readLauncher(window.location.search)},
   ...engineAddress(native.apiBase, window.location.search),
@@ -71,8 +71,6 @@ const handle = createConciv({
 
 window.addEventListener('pagehide', (event) => {
   if (event.persisted) return
-  handle.unmount()
+  mounted.unmount()
   void Effect.runPromise(Scope.close(scope, Exit.void))
 })
-
-handle.mount(root).catch(reportError)

@@ -1,5 +1,5 @@
 import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
-import type {ConcivHandle, PluginEntry} from '@conciv/app'
+import type {MountedConciv, PluginEntry} from '@conciv/app'
 import {PANEL_EVENT, PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
 import {rootSearchSchema} from './search-schemas'
 import {dismissTry, getTrySession} from './try-session.functions'
@@ -65,7 +65,7 @@ function dismissWhenClosedUnconnected(router: RegisteredRouter, signal: AbortSig
   )
 }
 
-async function startWidget(options: MountOptions, signal: AbortSignal): Promise<ConcivHandle | undefined> {
+async function startWidget(options: MountOptions, signal: AbortSignal): Promise<MountedConciv | undefined> {
   if (insideCaptureFrame()) return undefined
   const tryParam = tryRequested(options.router.state.location)
   const widgetOpen = widgetRequested(options.router)
@@ -84,11 +84,9 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
       'try-it': {...tryIt.default, windowEntry: async () => ({default: setup})},
     })
     .map((entry): PluginEntry => [entry, {token}])
-  const conciv = embed.createConciv({plugins, settings: {defaultOpen}})
   signal.addEventListener('abort', followTryParam(options.router, options.host), {once: true})
   dismissWhenClosedUnconnected(options.router, signal)
-  await conciv.mount(options.host)
-  return conciv
+  return embed.mountConciv(options.host, {plugins, settings: {defaultOpen}})
 }
 
 export function mountLiveWidget(options: MountOptions): () => void {

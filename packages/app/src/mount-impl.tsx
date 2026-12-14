@@ -65,7 +65,17 @@ function engineSource(init: ConcivInit): EngineSource {
 
 export type WidgetName = {readonly id: WidgetId; readonly named: boolean}
 
-export function mountImpl(init: ConcivInit, name: WidgetName, el: HTMLElement, panel: PanelProxy): () => void {
+export function mountImpl({
+  init,
+  name,
+  el,
+  panel,
+}: {
+  init: ConcivInit
+  name: WidgetName
+  el: HTMLElement
+  panel: PanelProxy
+}): () => void {
   const settings = init.settings ?? metaSettings()
   const engine = engineSource(init)
   const servers = engine.kind === 'address' && engine.apiBase === undefined

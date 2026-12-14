@@ -7,11 +7,11 @@ The `ConcivWidget` React component (`index.ts`), which mounts the conciv widget 
 ## Invariants
 
 - `react.ts:ConcivWidget` - remounts when `id`/`apiBase`/`settings` change by value (`JSON.stringify` key) or `plugins`/`grabProvider`/`engineToken`/`engine` change by reference.
-- `react.ts:ConcivWidget` - the effect cleanup calls `handle.unmount()`.
+- `react.ts:ConcivWidget` - the effect cleanup calls the `unmount()` that `mountConciv` returned.
 
 ## Side Effects
 
-- `react.ts:ConcivWidget` - mounts the widget DOM inside the anchor element; a failed mount goes to `reportError`, so the page console shows it.
+- `react.ts:ConcivWidget` - mounts the widget DOM inside the anchor element; `@conciv/app` reports a failed mount to `reportError`, so the page console shows it.
 
 ## Verification
 
