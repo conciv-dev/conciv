@@ -26,12 +26,12 @@ import {
 import type {ConcivRouterContext} from '../router.js'
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
+import {AppContext, useLiveSessions, useWarmSession, type AppContextValue} from '../app/context.js'
 import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
 import {useConnected, useEngine} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
-import {useWarmSession} from '../app/sessions-provider.js'
+import {createWarmSession} from '../app/warm-session.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
@@ -110,7 +110,7 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {client: rpc, session, engine, servers} = useEngine()
+  const {client: rpc, utils, session, engine, servers} = useEngine()
   const connection = () => engine()?.connection
   const platform = usePlatform()
   const rootNode = usePageHost().root
@@ -129,7 +129,7 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const warm = useWarmSession()
+  const warm = createWarmSession(utils, useConnected())
   const activeSession = createMemo<string | null>(
     (previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null,
     null,
@@ -147,6 +147,7 @@ function AppRoot() {
 
   const value: AppContextValue = {
     liveSessions,
+    warmSession: warm,
     activeSession,
   }
 
