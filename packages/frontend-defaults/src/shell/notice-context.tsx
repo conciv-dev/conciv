@@ -1,21 +1,59 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createContext, useContext, type JSX} from 'solid-js'
+import type {JSX, ParentProps} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {useEngineReachability, type EngineReachability} from '../app/reachability.js'
+import {createAttention, type Attention} from '../app/attention.js'
+import {createSimpleContext} from '../app/simple-context.js'
 import {createNoticeStore, type NoticeStore} from './notices.js'
 import {errorFix} from './rpc-error-message.js'
-import {widgetErrors} from '@conciv/errors'
 
-const NoticeStoreContext = createContext<NoticeStore>()
+type Announce = (message: string, assertive?: boolean) => void
 
-export function NoticeContextProvider(props: {children: JSX.Element}): JSX.Element {
-  const store = createNoticeStore()
-  return <NoticeStoreContext.Provider value={store}>{props.children}</NoticeStoreContext.Provider>
+function createNotices() {
+  const [messages, setMessages] = createStore({polite: '', assertive: ''})
+  const announce: Announce = (message, assertive = false) => setMessages(assertive ? 'assertive' : 'polite', message)
+  return {notices: createNoticeStore(), announce, attention: createAttention(), messages}
+}
+
+const {use: useNoticesContext, provider: NoticesContextProvider} = createSimpleContext({
+  name: 'Notices',
+  gate: false,
+  init: createNotices,
+})
+
+function LiveRegion(): JSX.Element {
+  const {messages} = useNoticesContext()
+  return (
+    <>
+      <div class="sr-only" role="status" aria-live="polite" aria-label="conciv announcements">
+        {messages.polite}
+      </div>
+      <div class="sr-only" role="alert" aria-live="assertive" aria-label="conciv alerts">
+        {messages.assertive}
+      </div>
+    </>
+  )
+}
+
+export function NoticesProvider(props: ParentProps): JSX.Element {
+  return (
+    <NoticesContextProvider>
+      {props.children}
+      <LiveRegion />
+    </NoticesContextProvider>
+  )
 }
 
 export function useNotices(): NoticeStore {
-  const value = useContext(NoticeStoreContext)
-  if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook: 'useNotices', provider: 'NoticeContextProvider'})
-  return value
+  return useNoticesContext().notices
+}
+
+export function useAnnounce(): Announce {
+  return useNoticesContext().announce
+}
+
+export function useAttention(): Attention {
+  return useNoticesContext().attention
 }
 
 export function NoticeSurface(): JSX.Element {

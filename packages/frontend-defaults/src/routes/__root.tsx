@@ -43,13 +43,12 @@ import {makeLiveSessions} from '../app/live-sessions.js'
 import {useEngine} from '../app/engine-provider.js'
 import {useConnected, useLogin} from '../app/login-provider.js'
 import {createWarmSession, newestSessionId} from '../app/warm-session.js'
-import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
 import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
-import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
+import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
 import {seedPlace, type Place} from '../shell/launcher/place.js'
@@ -122,16 +121,8 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
       retainSearchParams(['open', 'sessionSearch', 'allProjects', 'core', 'settings']),
     ],
   },
-  component: RootComponent,
+  component: AppRoot,
 })
-
-function RootComponent() {
-  return (
-    <NoticeContextProvider>
-      <AppRoot />
-    </NoticeContextProvider>
-  )
-}
 
 function AppRoot() {
   const settings = Route.useRouteContext()().conciv.settings
@@ -154,10 +145,7 @@ function AppRoot() {
   const rootNode = usePageHost().root
   const timings = platform.timings ?? {}
 
-  const [politeMessage, setPoliteMessage] = createSignal('')
-  const [assertiveMessage, setAssertiveMessage] = createSignal('')
-  const announce = (message: string, assertive = false) =>
-    assertive ? setAssertiveMessage(message) : setPoliteMessage(message)
+  const announce = useAnnounce()
 
   const layers = makeLayerStack()
 
@@ -208,8 +196,6 @@ function AppRoot() {
     liveSessions,
     warmSession: warm,
     activeSession,
-    attention: createAttention(),
-    announce,
     arrivedFromConnect,
     connectBind,
     theme,
@@ -247,11 +233,7 @@ function AppRoot() {
               >
                 <PluginAttachment>
                   <PluginPanelKeys />
-                  <RootChrome
-                    activeSession={activeSession}
-                    politeMessage={politeMessage}
-                    assertiveMessage={assertiveMessage}
-                  />
+                  <RootChrome activeSession={activeSession} />
                   <PluginOverlay />
                 </PluginAttachment>
               </PluginRoot>
@@ -263,11 +245,7 @@ function AppRoot() {
   )
 }
 
-function RootChrome(props: {
-  activeSession: () => string | null
-  politeMessage: () => string
-  assertiveMessage: () => string
-}) {
+function RootChrome(props: {activeSession: () => string | null}) {
   const platform = usePlatform()
   const events = hostEvents(platform.host)
   const settings = useSettings()
@@ -615,12 +593,6 @@ function RootChrome(props: {
           magnetic={kept.magnetic.value}
         />
       </Show>
-      <div class="sr-only" role="status" aria-live="polite" aria-label="conciv announcements">
-        {props.politeMessage()}
-      </div>
-      <div class="sr-only" role="alert" aria-live="assertive" aria-label="conciv alerts">
-        {props.assertiveMessage()}
-      </div>
     </div>
   )
 }

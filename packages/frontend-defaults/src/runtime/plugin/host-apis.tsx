@@ -46,15 +46,7 @@ import type {
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {
-  useActiveSession,
-  useAnnounce,
-  useAttention,
-  useHostTheme,
-  useLiveSessions,
-  useLocalPersistence,
-  usePreferences,
-} from '../../app/context'
+import {useActiveSession, useHostTheme, useLiveSessions, useLocalPersistence, usePreferences} from '../../app/context'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
@@ -65,7 +57,7 @@ import {useEngine} from '../../app/engine-provider.js'
 import {usePlatform} from '../../app/platform.js'
 import {useConnected} from '../../app/login-provider.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
-import {useNotices} from '../../shell/notice-context'
+import {useNotices, useAnnounce, useAttention} from '../../shell/notice-context'
 import type {NoticeTone} from '../../shell/notices'
 import {Persist, persisted, removePersisted} from '@internal/frontend-app-api/persistence/storage'
 import {createServerData} from './server-data'

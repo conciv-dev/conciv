@@ -3,7 +3,6 @@ import type {ChatSession} from '@conciv/client'
 import type {ConcivSettings} from '../data/settings.js'
 import type {LiveSessions} from './live-sessions.js'
 import type {WarmSession} from './warm-session.js'
-import type {Attention} from './attention.js'
 import type {HostTheme} from '../lib/color-scheme.js'
 import type {PreferencesApi} from '../settings/preferences-schema.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
@@ -15,8 +14,6 @@ export type AppContextValue = {
   liveSessions: LiveSessions
   warmSession: WarmSession
   activeSession: Accessor<string | null>
-  attention: Attention
-  announce: (message: string, assertive?: boolean) => void
   arrivedFromConnect: () => boolean
   connectBind: (server: ServerBinding) => Promise<string>
   theme: Accessor<HostTheme>
@@ -54,14 +51,6 @@ export function useWarmSession(): WarmSession {
 
 export function useActiveSession(): Accessor<string | null> {
   return useAppScope('useActiveSession', (app) => app.activeSession)
-}
-
-export function useAttention(): Attention {
-  return useAppScope('useAttention', (app) => app.attention)
-}
-
-export function useAnnounce(): (message: string, assertive?: boolean) => void {
-  return useAppScope('useAnnounce', (app) => app.announce)
 }
 
 export function useArrivedFromConnect(): () => boolean {
