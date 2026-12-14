@@ -2,7 +2,14 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
 import {createMemo, from, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
-import {queryOptions, useMutation, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
+import {
+  QueryMutationObserver,
+  useMutation,
+  type EngineTrust,
+  type QueryClient,
+  type QueryUtils,
+  type TrustStatus,
+} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
@@ -10,15 +17,7 @@ import {SYSTEM_MOVE} from '@internal/storage-history'
 import {useLayers} from './context.js'
 import {Link} from '../lib/link.js'
 
-export type EngineLogin = {
-  trust: Accessor<EngineTrust>
-  status: Accessor<TrustStatus>
-  requestTrust: () => Promise<boolean>
-  outcome: () => Promise<LoginOutcome>
-  linkRefused: () => boolean
-}
-
-type LoginOutcome = 'trusted' | 'locked' | 'linkRefused'
+export type EngineLogin = ReturnType<typeof createEngineLogin>
 
 type LoginNotice =
   | 'none'
@@ -85,45 +84,40 @@ export function engineLocked(status: TrustStatus): boolean {
   return engineLock(status) !== null
 }
 
-async function exchangeMagicLink(
-  trust: EngineTrust,
-  code: string,
-  log: Log,
-): Promise<'trusted' | 'refused' | 'failed'> {
-  const exchanged = await trust.requestTrustWithCode(code).catch((error: unknown) => {
-    log.error({message: 'the magic link code exchange failed', action: 'login', error})
-    return null
-  })
-  if (exchanged === null) return 'failed'
-  return 'token' in exchanged ? 'trusted' : 'refused'
+type LoginInput = {utils: QueryUtils; trust: () => EngineTrust; log: Log; linkCode: string | undefined}
+
+async function bootLogin(input: LoginInput, exchange: (code: string) => Promise<unknown>): Promise<void> {
+  const trust = input.trust()
+  if ((await trust.requestTrust({storedOnly: true})) || trust.status() === 'unreachable') return
+  if (input.linkCode !== undefined)
+    await exchange(input.linkCode).catch((error: unknown) => {
+      input.log.error({message: 'the magic link code exchange failed', action: 'login', error})
+    })
+  await trust.requestTrust()
 }
 
-type LoginQueryInput = {apiBase: string; trust: () => EngineTrust; log: Log; linkCode: string | undefined}
-
-function engineLoginQueryOptions(input: LoginQueryInput) {
-  return queryOptions({
-    queryKey: ['conciv', 'engine-login', input.apiBase],
-    queryFn: () => resolveEngineLogin(input),
-    networkMode: 'always',
-    gcTime: Infinity,
+export function createEngineLogin(input: LoginInput, queryClient: QueryClient) {
+  const exchange = {
+    mutationKey: input.utils.auth.exchange.mutationKey(),
+    mutationFn: (code: string) => input.trust().requestTrustWithCode(code),
+  }
+  const observer = new QueryMutationObserver(queryClient, {...exchange, networkMode: 'always'})
+  const result = from((set) => observer.subscribe(set), observer.getCurrentResult())
+  watchTrust(input.trust, {rerunRefused: () => observer.reset()})
+  onCleanup(() => observer.reset())
+  const booted = bootLogin(input, (code) => observer.mutate(code)).catch((error: unknown) => {
+    input.log.error({message: 'the boot login failed', action: 'login', error})
   })
-}
-
-export function createEngineLogin(input: LoginQueryInput, queryClient: QueryClient): EngineLogin {
-  const query = engineLoginQueryOptions(input)
-  watchTrust(input.trust, {rerunRefused: () => void queryClient.invalidateQueries({queryKey: query.queryKey})})
-  void queryClient
-    .fetchQuery(query)
-    .catch((error: unknown) => input.log.error({message: 'the boot login failed', action: 'login', error}))
   const status = createMemo(() => trustStatus(input.trust()))
   return {
-    trust: input.trust,
     status: () => status()(),
     requestTrust: () => input.trust().requestTrust(),
-    outcome: () => queryClient.ensureQueryData(query),
-    linkRefused: () => {
-      const state = queryClient.getQueryState(query.queryKey)
-      return state?.isInvalidated === false && state.data === 'linkRefused'
+    booted,
+    linkRefused: () => 'refused' in (result().data ?? {}),
+    exchange,
+    requestCode: {
+      mutationKey: input.utils.auth.requestCode.mutationKey(),
+      mutationFn: (request: {reissue: boolean}) => input.trust().requestAuthCode(request),
     },
   }
 }
@@ -136,24 +130,14 @@ export async function ensureLoggedIn(input: {
   cause: 'preload' | 'enter' | 'stay'
 }): Promise<void> {
   const {login} = input.context.conciv
-  await login?.outcome()
+  await login?.booted
   if (login === undefined || input.cause !== 'enter' || !engineLocked(login.status())) return
   throw redirect({state: SYSTEM_MOVE, to: '/login', search: {redirect: input.location.href}})
 }
 
 export async function loggedIn({login}: LoginRouteContext): Promise<boolean> {
-  await login?.outcome()
+  await login?.booted
   return login === undefined || login.status() === 'trusted'
-}
-
-async function resolveEngineLogin({trust: engineTrust, log, linkCode: code}: LoginQueryInput): Promise<LoginOutcome> {
-  const trust = engineTrust()
-  if (await trust.requestTrust({storedOnly: true})) return 'trusted'
-  if (trust.status() === 'unreachable') return 'locked'
-  const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(trust, code, log)
-  if (exchanged === 'trusted') return 'trusted'
-  if (await trust.requestTrust()) return 'trusted'
-  return exchanged === 'refused' ? 'linkRefused' : 'locked'
 }
 
 export function EngineLoginDialog(props: {login: EngineLogin; close: LinkOptions}): JSX.Element {
@@ -161,21 +145,21 @@ export function EngineLoginDialog(props: {login: EngineLogin; close: LinkOptions
   const router = useRouter()
   onCleanup(useLayers().register(() => true, false))
   const ask = useMutation(() => ({
+    ...props.login.requestCode,
     networkMode: 'always',
-    mutationFn: (reissue: boolean) => props.login.trust().requestAuthCode({reissue}),
     onError: (error: unknown) =>
       log.error({message: 'could not ask the dev server for a login code', action: 'login', error}),
   }))
   const exchange = useMutation(() => ({
+    ...props.login.exchange,
     networkMode: 'always',
-    mutationFn: (code: string) => props.login.trust().requestTrustWithCode(code),
     onSuccess: (result) => {
       if ('refused' in result)
         log.info({message: 'the dev server refused the login code', action: 'login', refused: result.refused})
     },
     onError: (error: unknown) => log.error({message: 'the code exchange failed', action: 'login', error}),
   }))
-  onMount(() => ask.mutate(false))
+  onMount(() => ask.mutate({reissue: false}))
   const pin: {controls: PinInputControls | null} = {controls: null}
   const exchangeNotice = (): LoginNotice | undefined => {
     if (exchange.isError) return 'failed'
@@ -183,12 +167,12 @@ export function EngineLoginDialog(props: {login: EngineLogin; close: LinkOptions
   }
   const askNotice = (): LoginNotice | undefined => {
     if (ask.isError) return 'requestFailed'
-    return ask.isSuccess && ask.variables === true ? 'newCode' : undefined
+    return ask.isSuccess && ask.variables?.reissue === true ? 'newCode' : undefined
   }
   const current = createMemo((): LoginNotice => {
     if (exchange.isPending) return 'authorizing'
     const latest = exchange.submittedAt > ask.submittedAt ? exchangeNotice() : askNotice()
-    const untouched = exchange.isIdle && ask.variables === false
+    const untouched = exchange.isIdle && ask.variables?.reissue === false
     return latest ?? (untouched && props.login.linkRefused() ? 'linkRefused' : 'none')
   })
   const notice = (): string => {
@@ -212,7 +196,7 @@ export function EngineLoginDialog(props: {login: EngineLogin; close: LinkOptions
               size="bare"
               class="min-h-11"
               disabled={exchange.isPending}
-              onClick={() => ask.mutate(true, {onSuccess: () => pin.controls?.focus()})}
+              onClick={() => ask.mutate({reissue: true}, {onSuccess: () => pin.controls?.focus()})}
             >
               Send a new code
             </Button>

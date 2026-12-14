@@ -10,7 +10,7 @@ import {createSimpleContext} from './simple-context.js'
 const loginContext = createSimpleContext({
   name: 'Login',
   init: (): {login: EngineLogin | undefined} => {
-    const {engine, trust} = useEngine()
+    const {engine, trust, utils} = useEngine()
     const queryClient = useQueryClient()
     watchTrust(trust, {
       rerunRefused: () => void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'}),
@@ -19,7 +19,7 @@ const loginContext = createSimpleContext({
     if (firstEngine === undefined) return {login: undefined}
     const linkCode = usePlatform().loginCode ?? consumeMagicLinkCode()
     const loginTrust = () => trust() ?? firstEngine.connection.trust
-    const input = {apiBase: firstEngine.apiBase, trust: loginTrust, log: useLog(), linkCode}
+    const input = {utils, trust: loginTrust, log: useLog(), linkCode}
     return {login: createEngineLogin(input, queryClient)}
   },
 })
