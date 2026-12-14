@@ -61,7 +61,7 @@
   },
   "dependencies": {
     "@ark-ui/solid": "catalog:",
-    "@chenglou/pretext": "1.0.0",
+    "@chenglou/pretext": "catalog:",
     "@conciv/errors": "workspace:*",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@conciv/solid-diffs": "workspace:^",

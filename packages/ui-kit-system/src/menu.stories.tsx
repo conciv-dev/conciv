@@ -111,3 +111,43 @@ export const CheckableRows: Story = {
     await expect(check('menuitemradio', /^Floating/)).not.toBeVisible()
   },
 }
+
+const LONG_ITEMS = Array.from({length: 40}, (_, index) => `Item ${index + 1}`)
+
+export const LongMenu: Story = {
+  render: () => (
+    <div class="bottom-2 left-2 fixed">
+      <Menu.Root>
+        <Menu.Trigger class="color-base underline cursor-pointer">Many</Menu.Trigger>
+        <Menu.Positioner>
+          <Menu.Content>
+            <For each={LONG_ITEMS}>{(item) => <Menu.Item value={item}>{item}</Menu.Item>}</For>
+          </Menu.Content>
+        </Menu.Positioner>
+      </Menu.Root>
+    </div>
+  ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const trigger = c.getByRole('button', {name: 'Many'})
+    await userEvent.click(trigger)
+    await waitFor(() => expect(c.getByText('Item 1')).toBeVisible())
+    await waitFor(() => {
+      const content = c.getByRole('menu').getBoundingClientRect()
+      expect(content.top).toBeGreaterThanOrEqual(0)
+      expect(content.bottom).toBeLessThanOrEqual(window.innerHeight)
+      expect(content.bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top)
+    })
+    await userEvent.keyboard('{End}')
+    await waitFor(() => {
+      const last = c.getByText('Item 40')
+      expect(last).toBeVisible()
+      const box = last.getBoundingClientRect()
+      const menu = c.getByRole('menu').getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(menu.top)
+      expect(box.bottom).toBeLessThanOrEqual(menu.bottom)
+    })
+    await userEvent.click(c.getByText('Item 40'))
+    await waitFor(() => expect(c.queryByRole('menu')).not.toBeInTheDocument())
+  },
+}
