@@ -14,6 +14,7 @@ import {
   type FrameSample,
 } from '../utils/frames.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
+import {recordResizeLoops} from '../utils/resize-loops.js'
 import {
   DOCKED_LEFT,
   LEFT_TAB,
@@ -848,6 +849,7 @@ describe('moving between places', () => {
   }
 
   async function moveAround(user: UserEvent, side: Edge): Promise<void> {
+    const loops = recordResizeLoops()
     await mountDocked(side, {tab: 50, entry: '/'})
     await expect.poll(async () => boxOn(await screen.findByRole('button', {name: TAB}))).toEqual(side.tab)
     const reloading = recordFrames(NAMES, RELOAD_MS)
@@ -917,6 +919,7 @@ describe('moving between places', () => {
     const dock = await record(letGo)
     expectEnd(dock, 'panel', side.drawer)
     expect(insideSpan(partIn(dock.at(-1), 'launcher')?.box ?? side.drawer, footIn(side.drawer, side.edge))).toBe(true)
+    expect(loops()).toEqual([])
   }
 
   test.for(EDGES)('every move at the $edge edge keeps its parts on their path', async (side) => {
@@ -925,6 +928,7 @@ describe('moving between places', () => {
 
   test('a bottom drawer closes into its tab with its contents kept whole and opens, its header carries it to the top and out to float, and it docks back, goes right and floats again', async () => {
     const user = await withMotion()
+    const loops = recordResizeLoops()
     const bottomRight: Pick<Edge, 'edge' | 'corner' | 'side'> = {
       edge: 'bottom',
       corner: 'bottom-right',
@@ -987,5 +991,6 @@ describe('moving between places', () => {
     const dimming = await recordRulers(framed, widthHandle, pointAway)
     expectRulerTransition(dimming, {from: 10, to: 4})
     expect(dimming.at(-1)).toEqual(lighting.at(0))
+    expect(loops()).toEqual([])
   })
 })

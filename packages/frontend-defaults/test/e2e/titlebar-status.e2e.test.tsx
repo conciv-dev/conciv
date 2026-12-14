@@ -5,11 +5,13 @@ import userEvent from '@testing-library/user-event'
 import {createFakeEngine} from '@internal/test-utils'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {statusItemsPlugin} from '../utils/sample-plugins.js'
+import {recordResizeLoops} from '../utils/resize-loops.js'
 import {ENGINE_OUTDATED_MESSAGE} from '../../src/shell/engine-notice.js'
 
 describe('status items in the address bar', () => {
   test('core and plugin items sit in the status group by tone, an older engine first, show their card on hover, take Tab in turn, fold on Escape, run on click, an item that goes away takes its card, and a click on the address selects all of it', async () => {
     const user = userEvent.setup()
+    const loops = recordResizeLoops()
     const engine = shellEngine(createFakeEngine())
     engine.version('0.0.1')
     await mountShell({engine, plugins: [statusItemsPlugin]})
@@ -40,5 +42,6 @@ describe('status items in the address bar', () => {
     const address = page.getByRole('combobox', {name: 'Widget URL'})
     await user.click(address.element())
     await expect.element(address).toHaveSelection('workspace/chat/new-session')
+    expect(loops()).toEqual([])
   })
 })
