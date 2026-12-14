@@ -22,6 +22,8 @@ const CLOSE_PASSES = 3
 
 const WORKER_FILE = new URL(`./quickjs-worker${extname(fileURLToPath(import.meta.url))}`, import.meta.url)
 
+const TASK_FILE = new URL('./quickjs-task.cjs', import.meta.url)
+
 type QuickJSThreadLimits = {timeout: number; memoryLimit: number; maxStackSize: number}
 
 export type OpenPool = {pool: Piscina<ReturnType<typeof move>, ExecutionResult>; closed: AbortController}
@@ -81,7 +83,8 @@ export function quickJSThreadDriver(limits: QuickJSThreadLimits, runtime: Engine
 
 export function openPool(runtime: EngineRuntime): OpenPool {
   const pool = new Piscina<ReturnType<typeof move>, ExecutionResult>({
-    filename: WORKER_FILE.href,
+    filename: TASK_FILE.href,
+    workerData: WORKER_FILE.href,
     minThreads: 1,
     maxThreads: Math.max(2, availableParallelism()),
     idleTimeout: SPARE_IDLE_MS,

@@ -69,22 +69,22 @@ caller's longhand (`px-3`) over a kit's rule (`pad-optical-2`) keeps both, and t
 
 ## The z ladder
 
-Every z-index is a named layer, one map in `shortcuts.ts`, ascending, no ties. A popup sits above what opens it: a
-dropdown or tooltip inside a dialog or drawer shows on top.
+Every z-index is a named layer, one map in `shortcuts.ts`, ascending, named by purpose. Two elements on one layer
+tie, and a tie falls to DOM order: the later one paints on top. A popup sits above what opens it: a dropdown or
+tooltip inside a dialog or drawer shows on top.
 
-| Layer                | Value | Layer               | Value |
-| -------------------- | ----- | ------------------- | ----- |
-| `z-whiteboard`       | -30   | `z-floating-panel`  | 110   |
-| `z-panel-ruler`      | -20   | `z-toast`           | 120   |
-| `z-earlier-messages` | 10    | `z-modal-backdrop`  | 140   |
-| `z-status-group`     | 20    | `z-modal-content`   | 150   |
-| `z-quick-grabber`    | 30    | `z-drawer-backdrop` | 160   |
-| `z-code-actions`     | 40    | `z-drawer-content`  | 170   |
-| `z-panel-handles`    | 50    | `z-dropdown`        | 180   |
-| `z-permission-strip` | 60    | `z-tooltip`         | 190   |
-| `z-status-count`     | 70    | `z-drag-preview`    | 200   |
-| `z-nav`              | 80    | `z-edge-tab`        | 210   |
-| `z-error-banner`     | 90    |                     |       |
+| Layer        | Value | For                                                               |
+| ------------ | ----- | ----------------------------------------------------------------- |
+| `z-under`    | -10   | behind the page or panel content: the whiteboard, the panel ruler |
+| `z-raised`   | 10    | above its siblings in place: a corner action, a strip, a handle   |
+| `z-nav`      | 20    | the title bar, a page banner                                      |
+| `z-floating` | 30    | a floating panel                                                  |
+| `z-toast`    | 40    | toasts                                                            |
+| `z-modal`    | 50    | a dialog, its backdrop first                                      |
+| `z-drawer`   | 60    | a drawer, its backdrop first                                      |
+| `z-dropdown` | 70    | menus, selects, popovers, hover cards                             |
+| `z-tooltip`  | 80    | tooltips                                                          |
+| `z-drag`     | 90    | drag marks and the launcher's edge tab                            |
 
 ## The blocklist
 
