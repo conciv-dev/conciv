@@ -5,7 +5,7 @@ import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
-import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
@@ -29,7 +29,9 @@ export type Platform = {
   id: WidgetId
   tab: 'claim' | 'fresh'
   navigation: 'browser' | 'stored' | {history: RouterHistory}
-  root: ShadowRoot | Document
+  host:
+    | {readonly kind: 'element'; readonly el: HTMLElement; readonly surface: ConcivSurface}
+    | {readonly kind: 'document'}
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins

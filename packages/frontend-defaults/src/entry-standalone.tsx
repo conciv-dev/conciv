@@ -14,7 +14,7 @@ function start(root: HTMLElement): void {
           id: 'conciv',
           tab: 'claim',
           navigation: 'browser',
-          root: document,
+          host: {kind: 'document'},
           settings: readSettingsInit(params.get('settings') ?? ''),
           drafts: 'browser',
           widget: Deferred.makeUnsafe<WidgetApi>(),

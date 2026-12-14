@@ -76,7 +76,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
     id: 'conciv',
     tab: 'fresh',
     navigation: {history: createMemoryHistory({initialEntries: [...(options.initialEntries ?? [start])]})},
-    root: document,
+    host: {kind: 'document'},
     settings: options.settings,
     plugins: plugins
       .filter((plugin) => !isBuiltin(plugin))

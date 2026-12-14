@@ -19,6 +19,7 @@ import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
 import {usePlatform, type ConcivTimings, type Platform} from './app/platform.js'
+import {usePageHost} from './app/page-host-provider.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
@@ -155,6 +156,7 @@ function createPluginPanels(): PluginPanels {
 export function createConcivRouter(config: ConcivRouterConfig) {
   const log = useLog()
   const platform = usePlatform()
+  const pageHost = usePageHost()
   const timings = platform.timings ?? {}
   const queryClient = useQueryClient()
   const sessions = useSessions()
@@ -186,7 +188,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
         pluginPanels,
       },
       rpc,
-      environment: {rootNode: platform.root, document},
+      environment: {rootNode: pageHost.root, document},
       settings: config.settings,
       queryClient,
       connected,
