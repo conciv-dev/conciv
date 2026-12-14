@@ -13,7 +13,6 @@ export type EngineLogin = {
   trust: Accessor<EngineTrust>
   status: Accessor<TrustStatus>
   requestTrust: () => Promise<boolean>
-  log: Log
 }
 
 type LoginOutcome = 'trusted' | 'locked' | 'linkRefused'
@@ -77,21 +76,23 @@ async function exchangeMagicLink(
   return 'token' in exchanged ? 'trusted' : 'refused'
 }
 
-export function engineLoginQueryOptions(input: {apiBase: string; login: EngineLogin; linkCode?: string | undefined}) {
+type LoginQueryInput = {apiBase: string; login: EngineLogin; log: Log; linkCode?: string | undefined}
+
+export function engineLoginQueryOptions(input: LoginQueryInput) {
   return {
     queryKey: ['conciv', 'engine-login', input.apiBase] as const,
-    queryFn: () => resolveEngineLogin(input.login, input.linkCode),
+    queryFn: () => resolveEngineLogin(input),
     networkMode: 'always' as const,
     gcTime: Infinity,
   }
 }
 
-type LoginRouteContext = {queryClient: QueryClient; apiBase: () => string; login?: EngineLogin}
+type LoginRouteContext = {queryClient: QueryClient; apiBase: () => string; login?: EngineLogin; log: Log}
 
 async function bootLogin(context: LoginRouteContext): Promise<TrustStatus | undefined> {
-  const login = context.login
+  const {login, log} = context
   if (login === undefined) return undefined
-  await context.queryClient.ensureQueryData(engineLoginQueryOptions({apiBase: context.apiBase(), login}))
+  await context.queryClient.ensureQueryData(engineLoginQueryOptions({apiBase: context.apiBase(), login, log}))
   return login.status()
 }
 
@@ -110,11 +111,11 @@ export async function loggedIn(context: LoginRouteContext): Promise<boolean> {
   return status === undefined || status === 'trusted'
 }
 
-async function resolveEngineLogin(login: EngineLogin, code: string | undefined): Promise<LoginOutcome> {
+async function resolveEngineLogin({login, log, linkCode: code}: LoginQueryInput): Promise<LoginOutcome> {
   const trust = login.trust()
   if (await trust.requestTrust({storedOnly: true})) return 'trusted'
   if (trust.status() === 'unreachable') return 'locked'
-  const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(trust, code, login.log)
+  const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(trust, code, log)
   if (exchanged === 'trusted') return 'trusted'
   if (await login.requestTrust()) return 'trusted'
   return exchanged === 'refused' ? 'linkRefused' : 'locked'

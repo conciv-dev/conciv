@@ -23,7 +23,7 @@ export function startBootLogin(router: RegisteredRouter, linkCode: string | unde
   }
   if (login !== undefined)
     void queryClient
-      .fetchQuery(engineLoginQueryOptions({apiBase: engine()?.apiBase ?? '', login, linkCode}))
+      .fetchQuery(engineLoginQueryOptions({apiBase: engine()?.apiBase ?? '', login, log, linkCode}))
       .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
       .catch((error: unknown) => log.error({message: 'the boot login failed', action: 'login', error}))
 }

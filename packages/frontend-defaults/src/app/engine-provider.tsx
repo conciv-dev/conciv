@@ -13,7 +13,6 @@ import {
 } from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {useLog} from '@conciv/frontend-plugin-api/host'
 import {engineConnected, engineLocked, trustStatus, type EngineLogin} from './engine-login.js'
 import {createSimpleContext} from './simple-context.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
@@ -28,6 +27,7 @@ type EngineContext = {
   readonly session: {read: () => string | null}
   readonly trust: Accessor<EngineTrust | undefined>
   readonly locked: () => boolean
+  readonly login: EngineLogin | undefined
 }
 
 function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
@@ -50,6 +50,11 @@ function callsOnceConnected(connection: () => EngineConnection): () => EngineCon
       },
     }
   }
+}
+
+function createLogin(trust: () => EngineTrust): EngineLogin {
+  const status = createMemo(() => trustStatus(trust()))
+  return {trust, status: () => status()(), requestTrust: () => trust().requestTrust()}
 }
 
 function connectedEngine(engine: Accessor<PlatformEngine>): Accessor<ConnectedEngine | undefined> {
@@ -99,26 +104,16 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
     }
     const utils = makeQueryUtils(client)
     const conciv = Conciv.make(client, {server: () => engine()?.apiBase ?? ''})
-    return {engine, servers: firstEngine === undefined, bind, client, utils, conciv, session, trust, locked}
+    const login = firstEngine && createLogin(() => trust() ?? firstEngine.connection.trust)
+    return {engine, servers: firstEngine === undefined, bind, client, utils, conciv, session, trust, locked, login}
   },
 })
 
 export function useLogin(): EngineLogin | undefined {
-  const {engine, servers, trust: engineTrust} = useEngine()
-  const firstEngine = untrack(engine)
-  if (servers || firstEngine === undefined) return undefined
-  const trust = (): EngineTrust => engineTrust() ?? firstEngine.connection.trust
-  const status = createMemo(() => trustStatus(trust()))
-  return {
-    trust,
-    status: () => status()(),
-    requestTrust: () => trust().requestTrust(),
-    log: useLog(),
-  }
+  return useEngine().login
 }
 
 export function useConnected(): () => boolean {
-  const {engine} = useEngine()
-  const login = useLogin()
+  const {engine, login} = useEngine()
   return () => (login === undefined ? engine() !== undefined : engineConnected(login.status()))
 }
