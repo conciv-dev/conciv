@@ -260,25 +260,28 @@ describe('the host page hands the widget an engine', () => {
     element,
   }) => {
     const reported: unknown[] = []
-    const report = (event: ErrorEvent) => reported.push(event.error)
+    const firstReport = Promise.withResolvers<void>()
+    const report = (event: ErrorEvent) => {
+      reported.push(event.error)
+      firstReport.resolve()
+    }
     window.addEventListener('error', report)
     onTestFinished(() => window.removeEventListener('error', report))
     const forged = mountConciv(element, {engine: {$$type: '@conciv/Engine'}})
 
-    await expect
-      .poll(() => reported)
-      .toEqual([
-        expect.objectContaining({
-          code: 'widget.MOUNT_FAILED',
-          cause: expect.objectContaining({code: 'widget.OPAQUE_WRONG_VERSION'}),
-        }),
-      ])
+    await firstReport.promise
     await expect
       .element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'}))
       .not.toBeInTheDocument()
     await expect.element(page.elementLocator(element)).toBeEmptyDOMElement()
     element.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: 'open'}))
     await expect.element(page.elementLocator(element).getByRole('dialog')).not.toBeInTheDocument()
+    expect(reported).toEqual([
+      expect.objectContaining({
+        code: 'widget.MOUNT_FAILED',
+        cause: expect.objectContaining({code: 'widget.OPAQUE_WRONG_VERSION'}),
+      }),
+    ])
     forged.unmount()
   })
 })
