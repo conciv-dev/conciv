@@ -36,7 +36,7 @@ const PERFORATION_X =
 const PERFORATION_Y =
   '[mask-image:repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_60px),repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_12px)] [mask-size:100%_100%,50%_100%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=e]]:[mask-position:0_0,100%_0]'
 const RULER_X = `inset-inline-0 h-1.25 ${PERFORATION_X} data-[lit]:h-2.5`
-const RULER_Y = `inset-block-0 w-1 z-panel-ruler ${PERFORATION_Y} data-[lit]:w-2.5`
+const RULER_Y = `inset-block-0 w-1 z-under ${PERFORATION_Y} data-[lit]:w-2.5`
 const RULER_AT: Record<RulerAxis, string> = {
   n: `top-0 ${RULER_X}`,
   s: `bottom-0 ${RULER_X}`,
@@ -54,7 +54,7 @@ const RESIZE_AT: Record<Axis, string> = {
   se: '!-bottom-2.5 !-right-2.5 !size-5',
   sw: '!-bottom-2.5 !-left-2.5 !size-5',
 }
-const HANDLE_LAYER = 'absolute z-panel-handles pointer-events-none'
+const HANDLE_LAYER = 'absolute z-raised pointer-events-none'
 const HANDLE_LAYER_CARD = '-inset-px'
 const HANDLE_LAYER_SHEET = 'inset-x-0 -top-px bottom-0'
 const HANDLE_LAYER_DRAWER: Record<TriggerEdge, string> = {
