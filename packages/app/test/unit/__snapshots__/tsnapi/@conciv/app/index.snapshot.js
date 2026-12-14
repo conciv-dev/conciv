@@ -5,7 +5,3 @@
 export function createConciv(_) {}
 export function mountConciv(_) {}
 // #endregion
-
-// #region Variables
-export var PanelDefinition
-// #endregion

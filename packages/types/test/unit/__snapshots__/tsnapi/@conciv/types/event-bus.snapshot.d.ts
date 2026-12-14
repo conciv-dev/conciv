@@ -5,6 +5,7 @@
 export type WidgetConnectionChangedDetail = {
   connected: boolean;
 };
+export type WidgetPanelCommand = 'open' | 'close' | 'toggle';
 export type WidgetPanelToggledDetail = {
   open: boolean;
   connected: boolean;
@@ -20,5 +21,6 @@ export type WidgetPanelToggledDetail = {
 // #region Variables
 export declare const CONNECTION_CHANGED_EVENT: string;
 export declare const DOCK_REVEAL_EVENT: string;
+export declare const PANEL_EVENT: string;
 export declare const PANEL_TOGGLED_EVENT: string;
 // #endregion

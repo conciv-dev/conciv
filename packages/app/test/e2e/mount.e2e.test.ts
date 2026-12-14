@@ -6,7 +6,8 @@ import {Layer} from 'effect'
 import {makeEngineRpcClient} from '@conciv/client'
 import {Command, createScopedRuntime, Log, Plugin} from '@conciv/frontend-plugin-api'
 import {compose} from '@conciv/frontend-plugin-api/host'
-import {PanelDefinition, createConciv, mountConciv, type ConcivHandle, type PluginEntry} from '../../src/mount.js'
+import {PANEL_EVENT, type WidgetPanelCommand} from '@conciv/types/event-bus'
+import {createConciv, mountConciv, type ConcivHandle, type PluginEntry} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
   const test = baseTest.extend<{
@@ -39,12 +40,14 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('a call before mount fails NOT_MOUNTED, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, bound to no engine, stays closed, a call waiting at unmount fails UNMOUNTED, and a remount in the same tab reopens its last screen', async ({
+  test('an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, bound to no engine, stays closed, and a remount in the same tab reopens its last screen', async ({
     element,
     otherElement,
     engine,
     handles,
   }) => {
+    const sendPanel = (target: HTMLElement, command: WidgetPanelCommand) =>
+      target.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: command}))
     await expect(createConciv({id: 'not valid!'}).mount(element)).rejects.toMatchObject({code: 'widget.INVALID_ID'})
     const handle = createConciv({
       id: 'host',
@@ -53,55 +56,47 @@ describe('the host page drives the widget through its handle', () => {
       timings: {engine: {callDeadlineMs: 100}},
     })
     handles.push(handle)
-    const panel = handle.rpc(PanelDefinition)
-
-    await expect(panel.open()).rejects.toMatchObject({code: 'widget.NOT_MOUNTED'})
 
     const mounting = handle.mount(element)
-    const opening = panel.open()
+    sendPanel(element, 'open')
     await mounting
-    await opening
     const openPanel = page.getByRole('dialog', {name: 'conciv chat agent'})
     await expect.element(openPanel).toBeVisible()
     const dialog = openPanel.element()
     const launcher = page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'})
-    await panel.close()
+    sendPanel(element, 'close')
     await expect.element(dialog).not.toBeVisible()
     await expect.element(launcher).toBeVisible()
-    await panel.toggle()
+    sendPanel(element, 'toggle')
     await expect.element(dialog).toBeVisible()
-    await panel.toggle()
+    sendPanel(element, 'toggle')
     await expect.element(dialog).not.toBeVisible()
 
     const other = createConciv({plugins: [[{id: 'servers-mode-host'}, {}]]})
     handles.push(other)
     await other.mount(otherElement)
-    await panel.open()
+    sendPanel(element, 'open')
     await expect.element(dialog).toBeVisible()
     await expect
       .element(page.elementLocator(otherElement).getByRole('button', {name: 'Open conciv chat'}))
       .toBeVisible()
     await expect.element(page.elementLocator(otherElement).getByRole('dialog')).not.toBeInTheDocument()
     other.unmount()
-    await panel.close()
+    sendPanel(element, 'close')
+    await expect.element(dialog).not.toBeVisible()
 
-    await panel.open()
+    sendPanel(element, 'open')
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
 
     handle.unmount()
     await expect.element(launcher).not.toBeInTheDocument()
-    const remounting = handle.mount(element)
-    const waiting = panel.toggle()
-    handle.unmount()
-    await expect(waiting).rejects.toMatchObject({code: 'widget.UNMOUNTED'})
-    await remounting
     const trusted = createConciv({
       id: 'host',
       engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
     })
     handles.push(trusted)
     await trusted.mount(element)
-    await trusted.rpc(PanelDefinition).open()
+    sendPanel(element, 'open')
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     trusted.unmount()
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
@@ -230,13 +225,15 @@ describe('the host page hands the widget an engine', () => {
       await userEvent.keyboard('{Enter}')
     }
 
+    const sendPanel = (target: HTMLElement, command: WidgetPanelCommand) =>
+      target.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: command}))
     engine.reply(FakeLLM.text('The engine you gave me answered.'))
     const handle = createConciv({
       engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
       plugins: notesPlugin('first'),
     })
     await handle.mount(element)
-    await handle.rpc(PanelDefinition).open()
+    sendPanel(element, 'open')
 
     await userEvent.fill(page.getByRole('textbox', {name: 'Message the conciv agent'}), 'Who answers')
     await userEvent.click(page.getByRole('button', {name: 'Send message'}))
@@ -254,7 +251,7 @@ describe('the host page hands the widget an engine', () => {
       plugins: notesPlugin('second'),
     })
     await other.mount(otherElement)
-    await other.rpc(PanelDefinition).open()
+    sendPanel(otherElement, 'open')
     await runNote(otherElement)
     expect(await nextNotes(otherNotes)).toEqual(matchNotes('second'))
 

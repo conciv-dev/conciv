@@ -1,6 +1,6 @@
 import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
-import type {ConcivHandle, PanelDefinition, PluginEntry} from '@conciv/app'
-import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
+import type {ConcivHandle, PluginEntry} from '@conciv/app'
+import {PANEL_EVENT, PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
 import {rootSearchSchema} from './search-schemas'
 import {dismissTry, getTrySession} from './try-session.functions'
 import {readPanelToggle, shouldAutoOpen} from './try-state'
@@ -25,12 +25,11 @@ function widgetRequested(router: RegisteredRouter): boolean {
   return requested ?? router.matchRoutes(location).some((match) => match.routeId === '/')
 }
 
-function followTryParam(router: RegisteredRouter, panel: PanelDefinition): () => void {
+function followTryParam(router: RegisteredRouter, host: HTMLElement): () => void {
   return router.subscribe('onResolved', ({fromLocation, toLocation}) => {
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
-    const command = isRequested ? panel.open() : panel.close()
-    command.catch(reportError)
+    host.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: isRequested ? 'open' : 'close'}))
   })
 }
 
@@ -86,7 +85,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
     })
     .map((entry): PluginEntry => [entry, {token}])
   const conciv = embed.createConciv({plugins, settings: {defaultOpen}})
-  signal.addEventListener('abort', followTryParam(options.router, conciv.rpc(embed.PanelDefinition)), {once: true})
+  signal.addEventListener('abort', followTryParam(options.router, options.host), {once: true})
   dismissWhenClosedUnconnected(options.router, signal)
   await conciv.mount(options.host)
   return conciv

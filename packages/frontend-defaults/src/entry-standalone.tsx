@@ -1,6 +1,5 @@
 import {render} from 'solid-js/web'
-import {Deferred} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
+import {createPanelProxy} from '@conciv/protocol/widget'
 import {ConcivApp} from './frontend-defaults.js'
 import {readSettingsInit} from './data/settings.js'
 
@@ -17,7 +16,7 @@ function start(root: HTMLElement): void {
           host: {kind: 'document'},
           settings: readSettingsInit(params.get('settings') ?? ''),
           drafts: 'browser',
-          widget: Deferred.makeUnsafe<WidgetApi>(),
+          panel: createPanelProxy(),
         }}
       />
     ),

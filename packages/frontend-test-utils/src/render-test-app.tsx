@@ -1,7 +1,6 @@
 import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
+import {createPanelProxy} from '@conciv/protocol/widget'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
@@ -68,7 +67,7 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Platform['eng
 export async function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
   const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine())
   const start = engine === undefined ? CONNECT_START : SHELL_START
-  const widget = Deferred.makeUnsafe<WidgetApi>()
+  const panel = createPanelProxy()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
   const platform: Platform = {
@@ -88,7 +87,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
     },
     timings: SHELL_TIMINGS,
     drafts: {kind: 'given', store: memoryDraftStore()},
-    widget,
+    panel,
   }
   const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
@@ -99,7 +98,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   document.body.append(container)
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
-  await Effect.runPromise(Deferred.await(widget))
+  await panel.ready
 }
 
 const SHELL_START = '/panel?open=true'

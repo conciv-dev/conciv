@@ -411,8 +411,8 @@ describe('the general settings change the panel', () => {
     const unsubscribe = history.subscribe(({location}) => {
       if (!location.search.includes('open=true')) closed.resolve(location.pathname)
     })
-    const opening = widget.panel.open()
-    const closing = widget.panel.close()
+    const opening = widget.run('open')
+    const closing = widget.run('close')
     expect(await closed.promise).toMatch(/^\/panel\//)
     await Promise.all([opening, closing])
     unsubscribe()

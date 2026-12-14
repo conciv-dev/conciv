@@ -6,7 +6,7 @@ Zod schemas and TypeScript types for the conciv wire protocol: chat sessions and
 
 ## Interface
 
-- One file per concern, one `package.json` subpath per file: chat (`chat-*.ts`), harness contracts (`harness-types.ts`), rpc paths and headers (`rpc-types.ts`, `RPC_WS_PATH` is `'/rpc-ws'`), the window events the widget reports to its host (`event-bus.ts`: connection changed, panel toggled, dock reveal; the widget sends them, it takes no command through them), config (`config-types.ts`), terminal control (`terminal-types.ts`), UI input and markers (`ui-types.ts`), ports (`connect-ports.ts`), the state dir's name (`state-types.ts`).
+- One file per concern, one `package.json` subpath per file: chat (`chat-*.ts`), harness contracts (`harness-types.ts`), rpc paths and headers (`rpc-types.ts`, `RPC_WS_PATH` is `'/rpc-ws'`), the events between the widget and its host (`event-bus.ts`: connection changed, panel toggled and dock reveal, which the widget sends; `conciv:panel` with a `WidgetPanelCommand`, which the host sends on the mount element), config (`config-types.ts`), terminal control (`terminal-types.ts`), UI input and markers (`ui-types.ts`), ports (`connect-ports.ts`), the state dir's name (`state-types.ts`).
 - Wire types only, no Node logic: no module here imports `node:*`. The Node helpers that create the state dir, the browser trust file and the migration lock live in `@conciv/home` (`state-dir`, `engine-trust`, `migration-lock`).
 
 ## Invariants

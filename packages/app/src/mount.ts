@@ -1,19 +1,17 @@
 import {causeFrom, widgetErrors} from '@conciv/errors'
-import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
+import {Cause, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import type {Engine, PanelDefinition as PanelDefinitionApi, WidgetApi, WidgetRpc} from '@conciv/protocol/widget'
+import {createPanelProxy, WidgetPanelCommandSchema, type Engine, type PanelProxy} from '@conciv/protocol/widget'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {PANEL_EVENT} from '@conciv/types/event-bus'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {WidgetName} from './mount-impl.js'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
-export type {Engine, WidgetRpc} from '@conciv/protocol/widget'
-
-export const PanelDefinition = 'panel' satisfies keyof WidgetApi
-export type PanelDefinition = PanelDefinitionApi
+export type {Engine} from '@conciv/protocol/widget'
 
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
@@ -37,16 +35,9 @@ export type ConcivInit = {
 export type ConcivHandle = {
   mount: (el: HTMLElement) => Promise<void>
   unmount: () => void
-  rpc: WidgetRpc
 }
 
-type Mounted = {readonly scope: Scope.Closeable; readonly widget: Deferred.Deferred<WidgetApi>}
-
-function failUnlessInterrupted<E>(cause: Cause.Cause<E>, interrupted: Effect.Effect<void, E>): Effect.Effect<void, E> {
-  return Cause.hasInterruptsOnly(cause) ? interrupted : Effect.failCause(cause)
-}
-
-function renderWidget(init: ConcivInit, name: WidgetName, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>) {
+function renderWidget(init: ConcivInit, name: WidgetName, el: HTMLElement, panel: PanelProxy) {
   return Effect.tryPromise({
     try: () => import('./mount-impl.js'),
     catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
@@ -54,7 +45,7 @@ function renderWidget(init: ConcivInit, name: WidgetName, el: HTMLElement, widge
     Effect.flatMap(({mountImpl}) =>
       Effect.acquireRelease(
         Effect.try({
-          try: () => mountImpl(init, name, el, widget),
+          try: () => mountImpl(init, name, el, panel),
           catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
         }),
         (teardown) => Effect.sync(teardown),
@@ -66,12 +57,12 @@ function renderWidget(init: ConcivInit, name: WidgetName, el: HTMLElement, widge
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
   const named = init.id !== undefined
   const id = init.id ?? `widget_${crypto.randomUUID()}`
-  const mounted = Ref.makeUnsafe(Option.none<Mounted>())
+  const mounted = Ref.makeUnsafe(Option.none<Scope.Closeable>())
 
   const release = (scope?: Scope.Closeable) =>
     Ref.modify(mounted, (current) =>
-      Option.isSome(current) && (scope === undefined || current.value.scope === scope)
-        ? [Option.some(current.value.scope), Option.none<Mounted>()]
+      Option.isSome(current) && (scope === undefined || current.value === scope)
+        ? [current, Option.none<Scope.Closeable>()]
         : [Option.none<Scope.Closeable>(), current],
     ).pipe(
       Effect.flatMap(Option.match({onNone: () => Effect.void, onSome: (closing) => Scope.close(closing, Exit.void)})),
@@ -83,53 +74,33 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     if (!widgetId.success) return yield* Effect.fail(widgetErrors.INVALID_ID())
     if (Option.isSome(yield* Ref.get(mounted))) return
     const scope = yield* Scope.make()
-    const widget = yield* Deferred.make<WidgetApi>()
-    yield* Ref.set(mounted, Option.some({scope, widget}))
-    yield* Scope.addFinalizer(scope, Deferred.interrupt(widget))
-    const rendering = yield* renderWidget(init, {id: widgetId.data, named}, el, widget).pipe(
-      Effect.andThen(Deferred.await(widget)),
+    yield* Ref.set(mounted, Option.some(scope))
+    const panel = createPanelProxy()
+    const listen = (event: Event) => {
+      const command = WidgetPanelCommandSchema.safeParse(event instanceof CustomEvent ? event.detail : undefined)
+      if (command.success) void panel.run(command.data)
+    }
+    el.addEventListener(PANEL_EVENT, listen)
+    const unlisten = Effect.sync(() => el.removeEventListener(PANEL_EVENT, listen))
+    yield* Scope.addFinalizer(scope, unlisten)
+    const rendering = yield* renderWidget(init, {id: widgetId.data, named}, el, panel).pipe(
+      Effect.andThen(Effect.promise(() => panel.ready)),
       Scope.provide(scope),
       Effect.forkIn(scope),
     )
     yield* Fiber.join(rendering).pipe(
       Effect.asVoid,
       Effect.catchCause((cause) =>
-        failUnlessInterrupted(cause, Effect.void).pipe(Effect.onError(() => release(scope))),
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.void
+          : Effect.failCause(cause).pipe(Effect.onError(() => release(scope))),
       ),
     )
   })
 
-  function call(run: (widget: WidgetApi) => Promise<void>): Promise<void> {
-    return Effect.runPromise(
-      Ref.get(mounted).pipe(
-        Effect.flatMap(
-          Option.match({
-            onNone: () => Effect.fail(widgetErrors.NOT_MOUNTED()),
-            onSome: ({scope, widget}) =>
-              Deferred.await(widget).pipe(
-                Effect.flatMap((api) => Effect.tryPromise({try: () => run(api), catch: (cause) => cause})),
-                Effect.forkIn(scope),
-                Effect.flatMap(Fiber.join),
-                Effect.catchCause((cause) => failUnlessInterrupted(cause, Effect.fail(widgetErrors.UNMOUNTED()))),
-              ),
-          }),
-        ),
-      ),
-    )
-  }
-
-  const clients: WidgetApi = {
-    panel: {
-      open: () => call((widget) => widget.panel.open()),
-      close: () => call((widget) => widget.panel.close()),
-      toggle: () => call((widget) => widget.panel.toggle()),
-    },
-  }
-
   return {
     mount: (el) => (typeof document === 'undefined' ? Promise.resolve() : Effect.runPromise(mountWidget(el))),
     unmount: () => Effect.runSync(release()),
-    rpc: (ref) => clients[ref],
   }
 }
 
