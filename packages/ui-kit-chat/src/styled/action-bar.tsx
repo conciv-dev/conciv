@@ -16,7 +16,7 @@ const MORE_LABEL = 'More message actions'
 
 const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-xs leading-4 svg:icon-line rounded-sm color-muted cursor-pointer transition-colors duration-140 ease-out hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
 const ICON_BUTTON = buttonClass({variant: 'ghost', size: 'icon-xs'})
-const MENU = 'min-w-32 p-1.5 rounded-lg border border-base bg-base shadow-lg anim-presence-in'
+const MENU = 'p-1.5 rounded-lg border border-base bg-base shadow-lg anim-presence-in'
 const ITEM = `flex items-center pad-optical-2 text-sm rounded-md cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
 
 function ExportMarkdownItem(): JSX.Element {

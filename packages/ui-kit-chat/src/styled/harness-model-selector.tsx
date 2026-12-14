@@ -79,7 +79,7 @@ const EFFORT_DEFAULT_NAME = 'Default'
 
 const PROMPT_FONT = 'font-mono text-sm leading-chat'
 const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
-const PROMPT = `inline-flex items-center gap-1 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-sm focus-ring trans-bg hover:bg-active data-open:bg-active ${PROMPT_FONT}`
+const PROMPT = `inline-flex items-center min-w-0 min-h-7 overflow-hidden px-1.5 rounded-sm focus-ring trans-bg hover:bg-active data-open:bg-active ${PROMPT_FONT}`
 const PROMPT_MODEL =
   'text-cap-box min-w-0 max-w-16 @narrow:max-w-32ch truncate color-faint animate-chat-word-in motion-reduce:animate-none tracking-tighter [word-spacing:-0.3em]'
 const PROMPT_GLYPH = 'color-primary'
