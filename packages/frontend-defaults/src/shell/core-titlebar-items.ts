@@ -1,14 +1,14 @@
 import {createMemo, type Accessor} from 'solid-js'
-import {getRouteApi, linkOptions, useParams, useRouteContext, useRouter, type LinkOptions} from '@tanstack/solid-router'
+import {getRouteApi, linkOptions, useParams, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
-import {useApiBase, useConnected, usePreferences} from '../app/context.js'
+import {useApiBase, usePreferences} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {useSettingsReturnView} from '../lib/view-link.js'
 import {lockedMessage} from './engine-lock-messages.js'
 import {ENGINE_OUTDATED_MESSAGE, engineOlderThanWidget, engineVersionQueryOptions} from './engine-notice.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useConnected, useEngine, useLogin} from '../app/engine-provider.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -28,17 +28,16 @@ function loginLink(sessionId: string, view: string | undefined): LinkOptions {
 
 export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const preferences = usePreferences()
-  const {utils} = useEngine()
+  const {utils, engine} = useEngine()
   const router = useRouter()
   const reachability = useEngineReachability()
   const apiBase = useApiBase()
   const connected = useConnected()
   const sessionId = sessionRoute.useParams({select: (params) => params.sessionId})
   const view = useParams({strict: false, select: (params) => params.view})
-  const login = useRouteContext({strict: false, select: (context) => context.login})
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
+  const login = useLogin()
   const returnView = useSettingsReturnView()
-  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
+  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), engine()?.connection, connected()))
   const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
 
   const inspect: TitlebarItem = {
@@ -54,7 +53,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
       }),
   }
   const inspectable = createMemo(() => preferences.stored().inspectable === true)
-  const lockedLabel = createMemo(() => (login() === undefined ? null : lockedMessage(reachability.locked())))
+  const lockedLabel = createMemo(() => (login === undefined ? null : lockedMessage(reachability.locked())))
   const locked = createMemo((): TitlebarItem | undefined => {
     const label = lockedLabel()
     if (label === null) return undefined

@@ -53,8 +53,8 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useAnnounce, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useAnnounce, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
+import {useConnected, useEngine} from '../app/engine-provider.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import type {PaneDraftSinks} from '../app/live-sessions.js'

@@ -30,7 +30,6 @@ import type {ConcivRouterContext} from '../router.js'
 import type {Platform} from '../app/platform.js'
 import {
   AppContext,
-  useConnected,
   useLayers,
   useLiveSessions,
   useHostTheme,
@@ -43,7 +42,7 @@ import {
   type AppContextValue,
 } from '../app/context.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useConnected, useEngine, useLogin} from '../app/engine-provider.js'
 import {createWarmSession, newestSessionId} from '../app/warm-session.js'
 import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'
@@ -140,7 +139,10 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {utils, session} = useEngine()
+  const {utils, session, engine, servers, bind} = useEngine()
+  const apiBase = (): string => engine()?.apiBase ?? ''
+  const connection = () => engine()?.connection
+  const connected = useConnected()
 
   const [politeMessage, setPoliteMessage] = createSignal('')
   const [assertiveMessage, setAssertiveMessage] = createSignal('')
@@ -152,7 +154,7 @@ function AppRoot() {
 
   const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
   const connectBind = async (server: ServerBinding): Promise<string> => {
-    if (app.apiBase() !== server.apiBase) app.bindApiBase?.(server.apiBase, server.token)
+    if (servers && apiBase() !== server.apiBase) bind(server.apiBase, server.token)
     const sessionId = await newestSessionId(app.queryClient, utils)
     setArrivedFromConnect(true)
     return sessionId
@@ -167,7 +169,7 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const warm = createWarmSession(utils, app.connected)
+  const warm = createWarmSession(utils, connected)
   const activeSession = createMemo<string | null>(
     (previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null,
     null,
@@ -176,7 +178,7 @@ function AppRoot() {
   const liveSessions = makeLiveSessions({
     active: activeSession,
     rpc: app.rpc,
-    connection: app.connection,
+    connection,
     queryClient: app.queryClient,
     announce,
     notify: notices.notify,
@@ -188,7 +190,7 @@ function AppRoot() {
   const preferences = createPreferences({
     settings: createClientSettings(app.rpc, 'conciv', followingSettings.signal),
     utils,
-    connected: app.connected,
+    connected,
     host: app.settings,
   })
   const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, preferences.stored)
@@ -205,11 +207,10 @@ function AppRoot() {
     announce,
     layers,
     suppressed,
-    connected: app.connected,
     arrivedFromConnect,
     connectBind,
     grabProvider: app.platform.grabProvider,
-    apiBase: app.apiBase,
+    apiBase,
     theme,
     preferences,
     localPersistence: app.localPersistence,
@@ -224,14 +225,14 @@ function AppRoot() {
 
   createEffect(() => {
     const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {
-      detail: {widget: app.platform.id, connected: app.connected()} satisfies WidgetConnectionChangedDetail,
+      detail: {widget: app.platform.id, connected: connected()} satisfies WidgetConnectionChangedDetail,
       bubbles: true,
       composed: true,
     })
     hostEvents(app.platform.host).dispatchEvent(changed)
   })
 
-  const reachability = makeEngineReachability(app.connection, app.timings.engine)
+  const reachability = makeEngineReachability(connection, app.timings.engine)
 
   return (
     <EnvironmentProvider value={() => app.environment.rootNode}>
@@ -239,7 +240,7 @@ function AppRoot() {
         <LayersContext.Provider value={value.layers}>
           <EngineReachabilityContext.Provider value={reachability}>
             <DialogProvider>
-              <PluginRoot composed={app.plugins} builtins={app.builtins} servers={app.servers}>
+              <PluginRoot composed={app.plugins} builtins={app.builtins} servers={servers}>
                 <PluginAttachment>
                   <PluginPanelKeys />
                   <RootChrome
@@ -264,7 +265,6 @@ function RootChrome(props: {
   assertiveMessage: () => string
 }) {
   const context = Route.useRouteContext()()
-  const login = context.login
   const platform = context.platform
   const events = hostEvents(platform.host)
   const settings = useSettings()
@@ -297,7 +297,7 @@ function RootChrome(props: {
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
-  const locked = () => login !== undefined && engineLocked(login.status())
+  const locked = createLoginLocked()
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
@@ -623,6 +623,11 @@ function RootChrome(props: {
       </div>
     </div>
   )
+}
+
+function createLoginLocked(): () => boolean {
+  const login = useLogin()
+  return () => login !== undefined && engineLocked(login.status())
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {

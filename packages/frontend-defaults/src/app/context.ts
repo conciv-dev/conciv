@@ -26,7 +26,6 @@ export type AppContextValue = {
   announce: (message: string, assertive?: boolean) => void
   layers: LayerStack
   suppressed: () => '' | undefined
-  connected: () => boolean
   arrivedFromConnect: () => boolean
   connectBind: (server: ServerBinding) => Promise<string>
   grabProvider?: GrabProvider
@@ -94,10 +93,6 @@ export function useLayers(): LayerStack {
 
 export function useSuppressed(): () => '' | undefined {
   return useAppScope('useSuppressed', (app) => app.suppressed)
-}
-
-export function useConnected(): () => boolean {
-  return useAppScope('useConnected', (app) => app.connected)
 }
 
 export function useArrivedFromConnect(): () => boolean {
