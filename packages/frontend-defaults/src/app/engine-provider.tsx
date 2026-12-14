@@ -116,3 +116,9 @@ export function useLogin(): EngineLogin | undefined {
     log: useLog(),
   }
 }
+
+export function useConnected(): () => boolean {
+  const {engine} = useEngine()
+  const login = useLogin()
+  return () => (login === undefined ? engine() !== undefined : engineConnected(login.status()))
+}

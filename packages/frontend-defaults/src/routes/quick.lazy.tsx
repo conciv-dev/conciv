@@ -8,7 +8,7 @@ import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import X from 'lucide-solid/icons/x'
-import {useConnectionGeneration, usePreferences, useSuppressed} from '../app/context.js'
+import {usePreferences, useSuppressed} from '../app/context.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {useStartFailed} from '../app/start-session.js'
@@ -145,7 +145,6 @@ function QuickLayer(): JSX.Element {
   const suppressed = useSuppressed()
   const preferences = usePreferences()
   const router = useRouter()
-  const generation = useConnectionGeneration()
   const search = Route.useSearch()
   const onGutterDown = createGutterDrag()
   const paneIds = createMemo(
@@ -325,9 +324,7 @@ function QuickLayer(): JSX.Element {
                         <Tooltip.Content>Close pane</Tooltip.Content>
                       </Tooltip.Root>
                     </div>
-                    <Show when={{sessionId: id, generation: generation()}} keyed>
-                      {(paneKey) => <ChatPane sessionId={paneKey.sessionId} />}
-                    </Show>
+                    <ChatPane sessionId={id} />
                   </section>
                 </PaneProvider>
               </>

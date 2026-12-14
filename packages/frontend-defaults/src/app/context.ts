@@ -26,11 +26,9 @@ export type AppContextValue = {
   announce: (message: string, assertive?: boolean) => void
   layers: LayerStack
   suppressed: () => '' | undefined
-  connected: () => boolean
   arrivedFromConnect: () => boolean
   connectBind: (server: ServerBinding) => Promise<string>
   grabProvider?: GrabProvider
-  connectionGeneration: () => number
   apiBase: () => string
   theme: Accessor<HostTheme>
   preferences: PreferencesApi
@@ -97,10 +95,6 @@ export function useSuppressed(): () => '' | undefined {
   return useAppScope('useSuppressed', (app) => app.suppressed)
 }
 
-export function useConnected(): () => boolean {
-  return useAppScope('useConnected', (app) => app.connected)
-}
-
 export function useArrivedFromConnect(): () => boolean {
   return useAppScope('useArrivedFromConnect', (app) => app.arrivedFromConnect)
 }
@@ -111,10 +105,6 @@ export function useConnectBinding(): {bind: (server: ServerBinding) => Promise<s
 
 export function useGrabProvider(): GrabProvider | undefined {
   return useAppScope('useGrabProvider', (app) => app.grabProvider)
-}
-
-export function useConnectionGeneration(): () => number {
-  return useAppScope('useConnectionGeneration', (app) => app.connectionGeneration)
 }
 
 export function useApiBase(): () => string {
