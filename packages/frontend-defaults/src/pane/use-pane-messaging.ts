@@ -83,7 +83,7 @@ type PaneMessaging = {
 }
 
 export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const uiReply = useMutation(() =>
     utils.chat.uiReply.mutationOptions({
       onError: () =>

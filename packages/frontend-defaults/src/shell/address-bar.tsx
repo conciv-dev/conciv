@@ -204,7 +204,7 @@ function useSession(sessionId: () => string): {
   model: () => string | null | undefined
   save: (name: string) => void
 } {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const announce = useAnnounce()
   const harnesses = useHarnesses()
   const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
@@ -394,7 +394,7 @@ function ItemList(props: {groups: readonly (readonly [string, AddressItem[]])[];
 }
 
 function useProject(): {name: () => string; root: () => string; branch: () => string | null} {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const project = useQuery(() => utils.meta.project.queryOptions())
   return {
     name: () => project.data?.name ?? project.data?.root.split('/').at(-1) ?? 'conciv',

@@ -88,7 +88,7 @@ function SettingsLayout(): JSX.Element {
         return {id: section.path, ...face, link, selected}
       }),
   )
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const queryClient = useQueryClient()
   usePluginListChange(() => void queryClient.invalidateQueries({queryKey: utils.plugin.list.key()}))
   const settingsPages = createSettingsPages()

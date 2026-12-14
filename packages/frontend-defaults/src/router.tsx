@@ -65,7 +65,10 @@ export function createConcivRouter() {
   const sessions = useSessions()
   const drafts = useDrafts()
   const navigation = useHistory()
-  const {trust, client: rpc, utils} = useEngine()
+  const {
+    engine,
+    rpc: {client: rpc, utils},
+  } = useEngine()
   const settings = useSettings()
   const pluginPanels = createPluginPanels()
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
@@ -104,6 +107,7 @@ export function createConcivRouter() {
   const sweepGoneDrafts = once(() => {
     void navigation.settled.then(() => (closed.signal.aborted ? undefined : drafts.forgetGoneDrafts(shownSessions())))
   })
+  const trust = () => engine()?.connection.trust
   createKeyed(trust, (current) => {
     untrack(() => {
       if (current.isTrusted()) sweepGoneDrafts()

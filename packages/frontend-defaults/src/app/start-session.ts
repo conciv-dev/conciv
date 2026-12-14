@@ -15,7 +15,7 @@ export function useStartFailed(): (error: unknown) => void {
 }
 
 export function useStartSession(): () => Promise<{sessionId: string}> {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const startFailed = useStartFailed()
   const create = useMutation(() => utils.sessions.create.mutationOptions({onError: startFailed}))
   return () => create.mutateAsync(undefined)

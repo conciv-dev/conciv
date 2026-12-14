@@ -147,7 +147,10 @@ export function createHostApis() {
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
   const located = createLocatedWrites()
-  const {conciv: client, client: rpc, utils, engine: connectedEngine} = useEngine()
+  const {
+    engine: connectedEngine,
+    rpc: {conciv: client, client: rpc, utils},
+  } = useEngine()
   const data = createServerData(utils)
   const unavailable = Conciv.make(
     createORPCClient<EngineClient>({call: () => Promise.reject(widgetPluginErrors.SERVER_UNAVAILABLE())}),
@@ -468,7 +471,7 @@ export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
   const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const createDraftSession = useMutation(() => utils.sessions.create.mutationOptions())
   const paneDrafts = usePaneDrafts()
   const liveSessions = useLiveSessions()

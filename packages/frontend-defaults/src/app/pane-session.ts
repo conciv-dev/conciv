@@ -11,7 +11,7 @@ import {useStartSession} from './start-session.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 
 export function createPaneSession(input: {sessionId: Accessor<string>; activeView: Accessor<string | null>}) {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const queryClient = useQueryClient()
   const announce = useAnnounce()
   const router = useRouter()

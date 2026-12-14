@@ -1,31 +1,81 @@
 import {onCleanup, untrack, type Accessor} from 'solid-js'
+
 import {
   Conciv,
   makeEngineRpcClient,
   makeQueryUtils,
   trustedAgain,
+  type ConcivClient,
   type EngineClient,
   type EngineConnection,
-  type EngineTrust,
-  type ConcivClient,
   type QueryUtils,
 } from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
+
 import {createBrowserEngine} from './browser-engine.js'
 import {createConnectionStatus} from './connection-status.js'
-import {createSimpleContext} from './simple-context.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
+import {createSimpleContext} from './simple-context.js'
 
 type EngineContext = {
   readonly engine: Accessor<ConnectedEngine | undefined>
   readonly servers: boolean
   readonly bind: (apiBase: string, token: string | undefined) => void
-  readonly client: EngineClient
-  readonly utils: QueryUtils
-  readonly conciv: ConcivClient
   readonly session: {read: () => string | null}
-  readonly trust: Accessor<EngineTrust | undefined>
-} & ReturnType<typeof createConnectionStatus>
+  readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils; readonly conciv: ConcivClient}
+  readonly connection: ReturnType<typeof createConnectionStatus>
+}
+
+const engineContext = createSimpleContext({
+  name: 'Engine',
+  gate: false,
+  init: (): EngineContext => {
+    const platform = usePlatform()
+    const opened = openEngine(platform.engine, platform.timings?.engine)
+    const engine = opened.engine
+    const firstEngine = untrack(engine)
+    const servers = firstEngine === undefined
+    const session = {read: (): string | null => null}
+    const client = makeEngineRpcClient(
+      firstEngine === undefined
+        ? () => engine()?.connection
+        : callsOnceConnected(() => (engine() ?? firstEngine).connection),
+      () => session.read(),
+    )
+    const bind = (apiBase: string, token: string | undefined): void => {
+      if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
+      if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
+      opened.connect(apiBase, token)
+    }
+    return {
+      engine,
+      servers,
+      bind,
+      session,
+      rpc: {
+        client,
+        utils: makeQueryUtils(client),
+        conciv: Conciv.make(client, {server: () => engine()?.apiBase ?? ''}),
+      },
+      connection: createConnectionStatus({engine, servers, platform}),
+    }
+  },
+})
+
+export const EngineProvider = engineContext.provider
+export const useEngine = engineContext.use
+export const useEngineReachability = () => engineContext.use().connection.reachability
+export const useConnected = () => engineContext.use().connection.connected
+
+function openEngine(
+  source: EngineSource,
+  timings: ConcivTimings['engine'],
+): {readonly engine: Accessor<ConnectedEngine | undefined>; readonly connect: EngineContext['bind'] | undefined} {
+  if (source.kind === 'given') return {engine: () => source.engine, connect: undefined}
+  const browser = createBrowserEngine({apiBase: source.apiBase, tokenSource: source.tokenSource, timings})
+  onCleanup(browser.dispose)
+  return {engine: browser.engine, connect: browser.connect}
+}
 
 function callsOnceConnected(connection: () => EngineConnection): () => EngineConnection {
   return () => {
@@ -47,55 +97,3 @@ function callsOnceConnected(connection: () => EngineConnection): () => EngineCon
     }
   }
 }
-
-function openEngine(
-  source: EngineSource,
-  timings: ConcivTimings['engine'],
-): {readonly engine: Accessor<ConnectedEngine | undefined>; readonly connect: EngineContext['bind'] | undefined} {
-  if (source.kind === 'given') return {engine: () => source.engine, connect: undefined}
-  const browser = createBrowserEngine({apiBase: source.apiBase, tokenSource: source.tokenSource, timings})
-  onCleanup(browser.dispose)
-  return {engine: browser.engine, connect: browser.connect}
-}
-
-const engineContext = createSimpleContext({
-  name: 'Engine',
-  gate: false,
-  init: (): EngineContext => {
-    const platform = usePlatform()
-    const opened = openEngine(platform.engine, platform.timings?.engine)
-    const engine = opened.engine
-    const firstEngine = untrack(engine)
-    const session = {read: (): string | null => null}
-    const client = makeEngineRpcClient(
-      firstEngine === undefined
-        ? () => engine()?.connection
-        : callsOnceConnected(() => (engine() ?? firstEngine).connection),
-      () => session.read(),
-    )
-    const bind = (apiBase: string, token: string | undefined): void => {
-      if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
-      if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
-      opened.connect(apiBase, token)
-    }
-    const utils = makeQueryUtils(client)
-    const conciv = Conciv.make(client, {server: () => engine()?.apiBase ?? ''})
-    const servers = firstEngine === undefined
-    return {
-      engine,
-      servers,
-      bind,
-      client,
-      utils,
-      conciv,
-      session,
-      trust: () => engine()?.connection.trust,
-      ...createConnectionStatus(engine, servers, platform),
-    }
-  },
-})
-
-export const EngineProvider = engineContext.provider
-export const useEngine = engineContext.use
-export const useEngineReachability = () => engineContext.use().reachability
-export const useConnected = () => engineContext.use().connected

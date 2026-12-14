@@ -83,7 +83,7 @@ function clientWorking(chat: ChatSession): boolean {
 
 export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const log = useLog()
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const sessions = useSessions()
   const paneDrafts = usePaneDrafts()
   const keepDraft = makeDraftWriteChain()

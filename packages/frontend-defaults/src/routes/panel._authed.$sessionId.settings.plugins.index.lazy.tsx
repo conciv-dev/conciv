@@ -8,7 +8,7 @@ import {useEngine, useConnected} from '../app/engine-provider.js'
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/plugins/')({component: InstalledPlugins})
 
 function InstalledPlugins(): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const connected = useConnected()
   const list = useQuery(() => ({...utils.plugin.list.queryOptions(), enabled: connected()}))
   return (

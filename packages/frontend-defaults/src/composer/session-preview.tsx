@@ -73,7 +73,7 @@ export function SessionPreview(props: {
 }
 
 function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | null}): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const formatHotkey = useFormatHotkey()
   let viewport: HTMLElement | undefined
   const input = (before: string | null) => ({...props.target.read, before, limit: PAGE_LIMIT})

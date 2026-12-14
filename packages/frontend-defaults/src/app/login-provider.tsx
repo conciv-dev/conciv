@@ -13,7 +13,11 @@ import {createSimpleContext} from './simple-context.js'
 const loginContext = createSimpleContext({
   name: 'Login',
   init: () => {
-    const {engine, utils, status} = useEngine()
+    const {
+      engine,
+      rpc: {utils},
+      connection: {status},
+    } = useEngine()
     const first = untrack(engine)
     if (first === undefined) return {login: undefined}
     const log = useLog()

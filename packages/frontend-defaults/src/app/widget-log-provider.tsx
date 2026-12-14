@@ -9,7 +9,7 @@ import {useSetupErrors} from './setup-errors.js'
 
 export function WidgetLogProvider(props: ParentProps): JSX.Element {
   const platform = usePlatform()
-  const {client} = useEngine()
+  const {client} = useEngine().rpc
   const {tab} = useBrowserTab()
   const setupErrors = useSetupErrors()
   const logs = new AbortController()

@@ -127,7 +127,7 @@ function readPickerWaits(timings: ConcivTimings | undefined): {searchWaitMs: num
 }
 
 function useSessionPages(search: () => string, allProjects: () => boolean) {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const pageInput = (cursor: HarnessListCursor | null) => ({cursor, limit: PAGE_SIZE})
   const searchInput = (term: string) => (cursor: HarnessListCursor | null) => ({
     term,
@@ -157,7 +157,7 @@ function useSessionPages(search: () => string, allProjects: () => boolean) {
 }
 
 function usePickerSessions() {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const queryClient = useQueryClient()
   const sessions = useSessions()
   return {
@@ -178,7 +178,7 @@ export function SessionSelector(props: {
   onNewSession: () => void
   triggerId?: string
 }): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const sessions = usePickerSessions()
   const waits = readPickerWaits(usePlatform().timings)
   const announce = useAnnounce()

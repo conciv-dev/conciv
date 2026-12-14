@@ -12,7 +12,7 @@ import {createSimpleContext} from './simple-context.js'
 
 function createPreferencesScope() {
   const notices = useNotices()
-  const {client, utils} = useEngine()
+  const {client, utils} = useEngine().rpc
   const rootNode = usePageHost().root
   const settings = parseConcivSettings(usePlatform().settings ?? {})
   const followingSettings = new AbortController()

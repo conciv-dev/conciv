@@ -110,7 +110,12 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {client: rpc, utils, session, engine, servers} = useEngine()
+  const {
+    engine,
+    servers,
+    session,
+    rpc: {client: rpc, utils},
+  } = useEngine()
   const connection = () => engine()?.connection
   const platform = usePlatform()
   const rootNode = usePageHost().root
@@ -532,11 +537,11 @@ function createLoginLocked(): () => boolean {
 }
 
 function createKeptPlace(seed: Place) {
-  return createPlaceStores({rpc: useEngine().client, local: useLocalPersistence(), seed})
+  return createPlaceStores({rpc: useEngine().rpc.client, local: useLocalPersistence(), seed})
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const activeRow = useQuery(() => {
     const sessionId = activeSession()
     return {

@@ -246,7 +246,7 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
     command.run(command.arguments ? typed.input : undefined)
     return true
   }
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const queryClient = useQueryClient()
   const search = useSearch({strict: false})
   const openIds = (): string[] => search().panes ?? []

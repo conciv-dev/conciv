@@ -20,7 +20,10 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
   init: (): Sessions => {
     const log = useLog()
     const queryClient = useQueryClient()
-    const {utils, conciv, engine} = useEngine()
+    const {
+      engine,
+      rpc: {utils, conciv},
+    } = useEngine()
     const {endDraftSaves} = useDrafts()
     queryClient.setQueryDefaults(utils.sessions.list.key(), {refetchOnWindowFocus: false})
     queryClient.setQueryDefaults(utils.sessions.search.key(), {refetchOnWindowFocus: false})

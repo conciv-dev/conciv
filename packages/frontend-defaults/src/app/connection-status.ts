@@ -1,16 +1,20 @@
 import {createEffect, onCleanup, untrack, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
+
 import {setupEngineReachability, type TrustStatus} from '@conciv/client'
 import {createKeyed} from '@conciv/frontend-plugin-api'
 import {CONNECTION_CHANGED_EVENT, type WidgetConnectionChangedDetail} from '@conciv/types/event-bus'
+
 import {hostEvents, type ConnectedEngine, type Platform} from './platform.js'
 import {createEngineReachability, engineLock} from './reachability.js'
 
-export function createConnectionStatus(
-  engine: Accessor<ConnectedEngine | undefined>,
-  servers: boolean,
-  platform: Platform,
-) {
+type ConnectionStatusOptions = {
+  readonly engine: Accessor<ConnectedEngine | undefined>
+  readonly servers: boolean
+  readonly platform: Platform
+}
+
+export function createConnectionStatus({engine, servers, platform}: ConnectionStatusOptions) {
   const [trust, setTrust] = createStore<{status: TrustStatus | undefined}>({status: undefined})
   createKeyed(
     () => engine()?.connection,

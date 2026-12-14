@@ -43,7 +43,7 @@ async function answer(dom: WidgetDom, request: WidgetRequest): Promise<WidgetOut
 
 const drive: Plugin.Setup = (ctx) => {
   const dom = createWidgetDom(usePageHost().root)
-  const client = useEngine().conciv
+  const client = useEngine().rpc.conciv
   const result = client.rpc(WidgetDrive).result
   const serve = async (): Promise<void> => {
     for await (const event of client.event.subscribe({types: [CALL], signal: ctx.signal})) {

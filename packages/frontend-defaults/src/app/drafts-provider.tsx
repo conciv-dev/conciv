@@ -42,7 +42,7 @@ function openDraftStore(): DraftStore | null {
   const drafts = usePlatform().drafts
   if (drafts === undefined) return null
   if (drafts !== 'browser') return drafts.store
-  const {locked} = useEngine()
+  const {locked} = useEngine().connection
   const browser = openBrowserDrafts(() => !locked())
   if (browser === null) return null
   onCleanup(browser.close)
@@ -56,7 +56,10 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
     const store = openDraftStore()
     const log = useLog()
     const queryClient = useQueryClient()
-    const {client: rpc, utils, locked: lockedOut} = useEngine()
+    const {
+      rpc: {client: rpc, utils},
+      connection: {locked: lockedOut},
+    } = useEngine()
     queryClient.setQueryDefaults(utils.drafts.get.key(), {staleTime: Infinity, gcTime: Infinity, retry: false})
     const draftQuery = (sessionId: string) => utils.drafts.get.queryOptions({input: {sessionId}})
     const removeDraftSaves = (

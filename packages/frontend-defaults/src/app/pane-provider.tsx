@@ -15,7 +15,7 @@ export function PaneProvider(props: {
   onReplaceSession?: (sessionId: string) => Promise<void> | void
   children: JSX.Element
 }): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const queryClient = useQueryClient()
   const announce = useAnnounce()
   const router = useRouter()

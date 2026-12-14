@@ -49,7 +49,7 @@ function pendingOr<Variables, Value>(
 }
 
 function useSessionChoices(sessionId: () => string, harnesses: () => readonly HarnessMenuEntry[]) {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const notices = useNotices()
   const pane = usePane()
   const setModel = useMutation(() => utils.sessions.model.mutationOptions())
@@ -76,7 +76,7 @@ function useSessionChoices(sessionId: () => string, harnesses: () => readonly Ha
 }
 
 function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const announce = useAnnounce()
   const layers = useLayers()
   const pane = usePane()

@@ -85,7 +85,7 @@ function logAct({steps, result}: {steps: readonly {ref: string; action: string}[
 
 export function UiAgentHost(props: ParentProps) {
   const log = useLog()
-  const rpc = useEngine().conciv.rpc(UiAgent)
+  const rpc = useEngine().rpc.conciv.rpc(UiAgent)
   const calls = new Map<string, OpenCall>()
   const registry = createRegistry()
   const composers = new Set<Element>()

@@ -87,7 +87,7 @@ type ComposerSlot = {
 
 export function createMountedSession(session: {readonly id: Accessor<string>}) {
   const log = useLog()
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const paneDrafts = usePaneDrafts()
   const connection = useConnected()
   const liveSessions = useLiveSessions()

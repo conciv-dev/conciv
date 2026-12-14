@@ -28,7 +28,10 @@ function loginLink(sessionId: string, view: string | undefined): LinkOptions {
 
 export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const preferences = usePreferences()
-  const {utils, engine} = useEngine()
+  const {
+    engine,
+    rpc: {utils},
+  } = useEngine()
   const router = useRouter()
   const reachability = useEngineReachability()
   const connected = useConnected()

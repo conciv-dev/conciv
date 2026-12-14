@@ -45,7 +45,7 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   order), used once per start to remove the local drafts of sessions the engine
   no longer has (`app/drafts-provider.tsx` `forgetGoneDrafts`).
 - The draft store takes a `writable` check (`openBrowserDrafts(writable)`: `app/drafts-provider.tsx` calls it for
-  `Platform.drafts: 'browser'` with `() => !useEngine().locked()`), asked right after the database opens and before each write
+  `Platform.drafts: 'browser'` with `() => !useEngine().connection.locked()`), asked right after the database opens and before each write
   transaction is made (the driver's `set`, `putBlob` and `remove`); a write it refuses
   rejects. Writes are refused while the engine does not trust this browser, so no
   write lands after `clear` empties the store (`pane/README.md`).

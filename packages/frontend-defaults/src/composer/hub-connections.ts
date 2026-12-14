@@ -12,7 +12,7 @@ const HubInputSchema = z.object({harness: z.string()})
 type PendingAgent = {harnessId: string; name: string}
 
 export function useHubConnections() {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const notices = useNotices()
   const agents = useQuery(() => utils.meta.hubAgents.liveOptions())
   const installs = (): HubInstall[] => (agents.isSuccess ? agents.data.installs : [])

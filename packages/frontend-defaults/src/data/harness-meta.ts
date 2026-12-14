@@ -6,7 +6,7 @@ import {useEngine} from '../app/engine-provider.js'
 type HarnessMeta = ChatModels['harness']
 
 export function useSessionModels(sessionId: Accessor<string>) {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   return useQuery(() => utils.meta.models.queryOptions({input: {sessionId: sessionId()}}))
 }
 
@@ -22,7 +22,7 @@ type Harnesses = {
 }
 
 export function useHarnesses(): Harnesses {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const harnesses = useQuery(() => utils.meta.harnesses.liveOptions())
   const list = () => (harnesses.isSuccess ? harnesses.data.harnesses : [])
   return {

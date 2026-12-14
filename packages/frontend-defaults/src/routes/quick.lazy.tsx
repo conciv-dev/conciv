@@ -135,13 +135,13 @@ function QuickTerminalHeader(props: {
 }
 
 function PaneUsage(props: {sessionId: string}): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
   return <ContextTracker usage={session.data?.usage ?? null} />
 }
 
 function QuickLayer(): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const sessions = useSessions()
   const layers = useLayers()
   const preferences = usePreferences()

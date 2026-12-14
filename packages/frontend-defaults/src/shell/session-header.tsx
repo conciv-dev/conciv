@@ -187,7 +187,7 @@ function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnTyp
 
 export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Element {
   const params = sessionRoute.useParams()
-  const {utils} = useEngine()
+  const {utils} = useEngine().rpc
   const router = useRouter()
   const canGoBack = useCanGoBack()
   const pane = usePane()
