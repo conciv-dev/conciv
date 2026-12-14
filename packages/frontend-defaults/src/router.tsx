@@ -11,10 +11,17 @@ import {onCleanup, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
-import type {ConcivSettings} from './data/settings.js'
+import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
-import {useEngine} from './app/engine-provider.js'
+import {
+  becameTrusted,
+  engineConnected,
+  engineLock,
+  engineLoginQueryOptions,
+  type EngineLogin,
+} from './app/engine-login.js'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
+import {useEngine, useLogin} from './app/engine-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
@@ -104,19 +111,6 @@ export type ConcivRouterContext = {
   localPersistence: LocalPersistence
 }
 
-export type ConcivRouterConfig = {
-  settings: ConcivSettings
-  connected?: () => boolean
-  plugins?: readonly ComposedPlugin[]
-  builtins?: BuiltinPlugins
-  servers?: boolean
-  bindApiBase?: (apiBase: string, token: string | undefined) => void
-  apiBase: () => string
-  connection: () => EngineConnection | undefined
-  connectionGeneration?: () => number
-  login?: EngineLogin
-}
-
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
 
 function watchTrust(trust: EngineTrust, handlers: TrustHandlers): void {
@@ -153,7 +147,7 @@ function createPluginPanels(): PluginPanels {
   }
 }
 
-export function createConcivRouter(config: ConcivRouterConfig) {
+export function createConcivRouter() {
   const log = useLog()
   const platform = usePlatform()
   const pageHost = usePageHost()
@@ -162,10 +156,15 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   const sessions = useSessions()
   const drafts = useDrafts()
   const navigation = useHistory()
-  const apiBase = config.apiBase
-  const {trust, client: rpc, utils, session} = useEngine()
+  const {engine, servers, bind, trust, client: rpc, utils, session} = useEngine()
+  const login = useLogin()
+  const linkCode = login === undefined ? undefined : (platform.loginCode ?? consumeMagicLinkCode())
+  const apiBase = (): string => engine()?.apiBase ?? ''
+  const connection = (): EngineConnection | undefined => engine()?.connection
+  const connected = (): boolean => (login === undefined ? engine() !== undefined : engineConnected(login.status()))
+  const settings = parseConcivSettings(platform.settings ?? {})
+  const builtins = withShellBuiltins(platform.builtins)
   const pluginPanels = createPluginPanels()
-  const connected = config.connected ?? (() => true)
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
   const router = createRouter({
     routeTree,
@@ -182,29 +181,29 @@ export function createConcivRouter(config: ConcivRouterConfig) {
         sessions,
         drafts,
         log,
-        settings: config.settings,
-        login: config.login,
+        settings,
+        login,
         apiBase,
         pluginPanels,
       },
       rpc,
       environment: {rootNode: pageHost.root, document},
-      settings: config.settings,
+      settings,
       queryClient,
       connected,
-      plugins: config.plugins ?? [],
-      builtins: config.builtins ?? withShellBuiltins(undefined),
-      servers: config.servers ?? false,
-      bindApiBase: config.bindApiBase,
+      plugins: platform.plugins ?? [],
+      builtins,
+      servers,
+      bindApiBase: servers ? bind : undefined,
       platform,
       apiBase,
-      connection: config.connection,
-      connectionGeneration: config.connectionGeneration ?? (() => 0),
+      connection,
+      connectionGeneration: () => 0,
       bindActiveSession: (read) => {
         session.read = read
       },
       timings,
-      login: config.login,
+      login,
       pluginPanels,
       localPersistence: createLocalPersistence(),
     },
@@ -221,9 +220,9 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       replace: atLogin,
     })
   }
-  if (config.login !== undefined)
+  if (login !== undefined)
     void queryClient
-      .fetchQuery(engineLoginQueryOptions(apiBase(), config.login))
+      .fetchQuery(engineLoginQueryOptions({apiBase: apiBase(), login, linkCode}))
       .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
       .catch((error: unknown) => log.error({message: 'the boot login failed', action: 'login', error}))
   const shownSessions = (): string[] =>

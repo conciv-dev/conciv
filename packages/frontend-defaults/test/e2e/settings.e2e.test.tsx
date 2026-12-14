@@ -5,11 +5,11 @@ import {createORPCClient} from '@orpc/client'
 import type {Log as EvlogLog} from 'evlog'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
-import {Plugin} from '@conciv/frontend-plugin-api'
+import {Plugin, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {pressSettings} from '../utils/connection-card.js'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {addSession} from '../utils/engine-client.js'
-import {localBundle} from '../utils/sample-plugins.js'
+import {localBundle, statusItemsPlugin} from '../utils/sample-plugins.js'
 import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.js?raw'
 import shellBoard from '../fixtures/plugins/shell-board/plugin-experimental.js?raw'
 import terminal from '../fixtures/plugins/terminal/plugin-experimental.js?raw'
@@ -323,7 +323,7 @@ describe('plugins in settings', () => {
     expect(screen.getByRole('switch', {name: 'release-train'})).toBeVisible()
   })
 
-  test('a plugin page joins the sections and its section shows in General, an unknown plugin page opens General with Chat the selected session tab when the view they were opened from is gone, a plugin under a built-in ID is not loaded, and a plugin the engine failed to set up shows the option it refused', async () => {
+  test('a plugin page joins the sections and its section shows in General, an unknown plugin page opens General with Chat the selected session tab when the view they were opened from is gone, a plugin under a built-in ID is not loaded, a plugin the page passes under a built-in ID is not loaded and the later of two page plugins with one ID is skipped while the widget mounts, and a plugin the engine failed to set up shows the option it refused', async () => {
     const user = userEvent.setup()
     const tanstack: FakePluginInfo = {
       source: {type: 'package', target: '@conciv/plugin-tanstack'},
@@ -338,7 +338,17 @@ describe('plugins in settings', () => {
           bundles: [localBundle('shell-board', shellBoard), localBundle('terminal', terminal), {info: tanstack}],
         }),
       ),
-      plugins: [{id: 'terminal', plugin: Plugin.define({setup: () => undefined}), builtin: true}],
+      plugins: [
+        {id: 'terminal', plugin: Plugin.define({setup: () => undefined}), builtin: true},
+        statusItemsPlugin,
+        {
+          id: 'status-items',
+          plugin: Plugin.define({
+            setup: (ctx) => void ctx.add(TitlebarItem, {id: 'tests', label: 'Tests fail', icon: 'flask-conical'}),
+          }),
+        },
+        {id: 'grab.picker', plugin: Plugin.define({setup: () => undefined})},
+      ],
       initialEntries: ['/panel/ses_desk/settings/plugins/nowhere?open=true&from=shell-board:gone'],
     })
 
@@ -351,8 +361,14 @@ describe('plugins in settings', () => {
     expect(await screen.findByText('Ship to staging first')).toBeVisible()
     expect(screen.getByRole('tab', {name: 'Deploy targets', selected: true})).toBeVisible()
 
+    expect(await screen.findByRole('button', {name: 'Tests pass'})).toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Tests fail'})).not.toBeInTheDocument()
+
     await user.click(screen.getByRole('tab', {name: 'Plugins'}))
-    expect(await screen.findByText('Not loaded. A built-in plugin already uses this ID.')).toBeVisible()
+    expect(await screen.findAllByText('Not loaded. A built-in plugin already uses this ID.')).toHaveLength(2)
+    expect(screen.getByText('grab.picker')).toBeVisible()
+    expect(screen.queryByRole('switch', {name: 'grab.picker'})).not.toBeInTheDocument()
+    expect(screen.getAllByRole('switch', {name: 'status-items'})).toHaveLength(1)
     expect(await screen.findByText(/bundlerWaitMs/)).toBeVisible()
     expect(screen.getByText('Failed')).toBeVisible()
   })
