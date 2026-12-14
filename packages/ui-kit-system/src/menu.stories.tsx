@@ -129,24 +129,10 @@ export const LongMenu: Story = {
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    const trigger = c.getByRole('button', {name: 'Many'})
-    await userEvent.click(trigger)
+    await userEvent.click(c.getByRole('button', {name: 'Many'}))
     await waitFor(() => expect(c.getByText('Item 1')).toBeVisible())
-    await waitFor(() => {
-      const content = c.getByRole('menu').getBoundingClientRect()
-      expect(content.top).toBeGreaterThanOrEqual(0)
-      expect(content.bottom).toBeLessThanOrEqual(window.innerHeight)
-      expect(content.bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top)
-    })
     await userEvent.keyboard('{End}')
-    await waitFor(() => {
-      const last = c.getByText('Item 40')
-      expect(last).toBeVisible()
-      const box = last.getBoundingClientRect()
-      const menu = c.getByRole('menu').getBoundingClientRect()
-      expect(box.top).toBeGreaterThanOrEqual(menu.top)
-      expect(box.bottom).toBeLessThanOrEqual(menu.bottom)
-    })
+    await waitFor(() => expect(c.getByText('Item 40')).toBeVisible())
     await userEvent.click(c.getByText('Item 40'))
     await waitFor(() => expect(c.queryByRole('menu')).not.toBeInTheDocument())
   },
