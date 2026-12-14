@@ -1,4 +1,4 @@
-import {createMemo, For, onMount, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {createMemo, For, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Pencil from 'lucide-solid/icons/pencil'
 import RotateCw from 'lucide-solid/icons/rotate-cw'
@@ -91,6 +91,8 @@ type BarSizes = {
 }
 type BarParts = {bar?: HTMLElement; field?: HTMLElement; text?: HTMLElement; here?: HTMLElement}
 type HereFont = {readonly font: string; readonly letterSpacing: number}
+
+const NO_FONT: HereFont = {font: '', letterSpacing: 0}
 
 function readAddress(project: string, tail: string): string {
   return tail === '/' ? project : `${project}${tail}`
@@ -257,22 +259,26 @@ function readSkinHosts(element: HTMLElement | undefined): Element[] {
 function useRest(parts: BarParts, here: Accessor<string>): Accessor<Rest> {
   const bar = createElementSize(() => parts.bar)
   const field = createElementSize(() => parts.field)
-  const [hereStyle, setHereStyle] = createStore<{font?: HereFont}>({})
-  const readFont = () => {
-    if (parts.here) setHereStyle('font', readHereFont(parts.here))
-  }
-  onMount(readFont)
+  const [skin, setSkin] = createStore({changes: 0})
   createMutationObserver(
     () => readSkinHosts(parts.here),
     {attributes: true, attributeFilter: [SKIN_ATTRIBUTE]},
-    readFont,
+    () => setSkin('changes', (changes) => changes + 1),
+  )
+  const hereFont = createMemo(
+    () => {
+      void [bar.width, bar.height, field.width, field.height, skin.changes]
+      return parts.here?.isConnected ? readHereFont(parts.here) : NO_FONT
+    },
+    NO_FONT,
+    {equals: (before, after) => before.font === after.font && before.letterSpacing === after.letterSpacing},
   )
   makeEventListener(document.fonts, 'loadingdone', clearCache)
   const fontsLoaded = createEventSignal(document.fonts, 'loadingdone')
   const hereWidth = createMemo(() => {
     void fontsLoaded()
-    const font = hereStyle.font
-    return font ? measureNaturalWidth(prepare(here(), font.font, {letterSpacing: font.letterSpacing})) : 0
+    const font = hereFont()
+    return font.font ? measureNaturalWidth(prepare(here(), font.font, {letterSpacing: font.letterSpacing})) : 0
   })
   return createMemo(() =>
     readRest({
