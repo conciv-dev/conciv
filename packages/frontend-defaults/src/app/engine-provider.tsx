@@ -15,7 +15,7 @@ import {
 import {CONNECTION_CHANGED_EVENT, type WidgetConnectionChangedDetail} from '@conciv/types/event-bus'
 import {widgetErrors} from '@conciv/errors'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {engineLock, makeEngineReachability, type EngineReachability} from './reachability.js'
+import {engineLock, createEngineReachability, type EngineReachability} from './reachability.js'
 import {createSimpleContext} from './simple-context.js'
 import {hostEvents, usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
@@ -111,10 +111,7 @@ const engineContext = createSimpleContext({
         : from<TrustStatus>((set) => current.subscribe((next) => set(next)), current.status())
     })
     const status = (): TrustStatus | undefined => followed()?.()
-    const locked = (): boolean => {
-      const current = untrack(status)
-      return current !== undefined && engineLock(current) !== null
-    }
+    const locked = (): boolean => engineLock(untrack(status)) !== null
     const servers = firstEngine === undefined
     const connected = (): boolean => {
       if (servers) return engine() !== undefined
@@ -127,7 +124,7 @@ const engineContext = createSimpleContext({
         new CustomEvent(CONNECTION_CHANGED_EVENT, {detail, bubbles: true, composed: true}),
       )
     })
-    const reachability = makeEngineReachability(() => status(), platform.timings?.engine)
+    const reachability = createEngineReachability(status, platform.timings?.engine)
     return {engine, servers, bind, client, utils, conciv, session, trust, status, locked, reachability, connected}
   },
 })

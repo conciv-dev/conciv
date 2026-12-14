@@ -58,7 +58,7 @@ A route file holds the route's config (search, `beforeLoad`, loader, `onEnter`).
 - `__root.tsx:RootChrome`: registers quick-terminal hotkeys (`createHotkey` per `settings.quickTerminal.hotkeys`), `window` `resize` and capture `keydown` (Escape) listeners, and navigates with `setShutter`
 - `quick.tsx`: `Mod+D` adds a pane; `window` `pointermove`/`pointerup` listeners during resize; navigation to `/pip/$sessionId`
 - `pip.$sessionId.tsx:PipSession`: opens a popup through `openPipWindow`
-- `panel.connect.tsx:ConnectRoute`: a mutation that calls `useEngine().bind(apiBase, token)` in servers mode when the bound engine has another `apiBase`, then returns `newestSessionId` (`app/warm-session.ts`, the warm session's two queries, so they share the cache), and navigates to it; a failure shows the error screen, whose Retry resets the connection after a transport failure
+- `panel.connect.tsx:ConnectRoute`: no mutation. Each new `servers.bound` (same `apiBase` and token is no change) calls `useEngine().bind(apiBase, token)` in servers mode when the bound engine has another `apiBase`; the route navigates to `useWarmSession().sessionId()` once it has one (replace, `open: true`); while the warm session's `error()` is set it shows the error screen with that error's classification, whose Retry resets the connection after a transport failure and calls the warm session's `retry()`
 
 ## Verification
 

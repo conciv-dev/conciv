@@ -1,7 +1,7 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {createMemo, from, onCleanup, untrack} from 'solid-js'
-import {mutationOptions, QueryMutationObserver, useQueryClient, type TrustStatus} from '@conciv/client'
+import {mutationOptions, QueryMutationObserver, useQueryClient} from '@conciv/client'
 import {redirect, type ParsedLocation} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {ConcivRouterContext} from '../router.js'
@@ -13,7 +13,7 @@ import {createSimpleContext} from './simple-context.js'
 const loginContext = createSimpleContext({
   name: 'Login',
   init: () => {
-    const {engine, utils, status: engineStatus} = useEngine()
+    const {engine, utils, status} = useEngine()
     const first = untrack(engine)
     if (first === undefined) return {login: undefined}
     const log = useLog()
@@ -43,7 +43,6 @@ const loginContext = createSimpleContext({
     const observer = new QueryMutationObserver(useQueryClient(), exchange)
     onCleanup(() => observer.reset())
     const result = from((set) => observer.subscribe(set), observer.getCurrentResult())
-    const status = (): TrustStatus => engineStatus() ?? trust.status()
     const spent = createMemo((was: boolean) => was || status() === 'trusted', false)
     const boot = async (): Promise<void> => {
       if ((await trust.requestTrust({storedOnly: true})) || trust.status() === 'unreachable') return

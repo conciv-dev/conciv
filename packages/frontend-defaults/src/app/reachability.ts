@@ -4,7 +4,7 @@ import type {EngineConnectionTimings, TrustStatus} from '@conciv/client'
 
 export type EngineLock = 'logged-out' | 'revoked' | null
 
-export function engineLock(status: TrustStatus): EngineLock {
+export function engineLock(status: TrustStatus | undefined): EngineLock {
   if (status === 'revoked') return 'revoked'
   if (status === 'untrusted') return 'logged-out'
   return null
@@ -16,13 +16,10 @@ export type EngineReachability = {
   locked: Accessor<EngineLock>
 }
 
-export function makeEngineReachability(
+export function createEngineReachability(
   status: Accessor<TrustStatus | undefined>,
   timings?: Partial<EngineConnectionTimings>,
 ): EngineReachability {
-  const locked = createMemo(() => {
-    const current = status()
-    return current === undefined ? null : engineLock(current)
-  })
+  const locked = createMemo(() => engineLock(status()))
   return {online: engineOnline(), sustainedOffline: sustainedEngineOffline(timings?.offlineGraceMs), locked}
 }
