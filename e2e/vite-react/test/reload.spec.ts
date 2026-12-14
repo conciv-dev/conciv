@@ -1,6 +1,6 @@
 import {readFile, utimes} from 'node:fs/promises'
 import {join} from 'node:path'
-import type {WebSocket} from '@playwright/test'
+import type {Page, WebSocket} from '@playwright/test'
 import {expect, test} from '@internal/e2e-utils/fixtures'
 import {collectFailures, expectWidgetBoots, loginWidget} from '@internal/e2e-utils/widget'
 
@@ -64,6 +64,25 @@ function historyWrites(socket: WebSocket): (current: (href: string) => boolean) 
       waiting.add(check)
       check()
     })
+}
+
+function draftPushed(socket: WebSocket, text: string): Promise<void> {
+  const sent = new Set<unknown>()
+  const {promise, resolve} = Promise.withResolvers<void>()
+  socket.on('framesent', (frame) => {
+    const payload = String(frame.payload)
+    const message = parseJson(payload)
+    if (isRecord(message) && payload.includes('drafts/set') && payload.includes(text)) sent.add(message.id)
+  })
+  socket.on('framereceived', (frame) => {
+    const message = parseJson(String(frame.payload))
+    if (isRecord(message) && message.kind === 'response' && sent.has(message.id)) resolve()
+  })
+  return promise
+}
+
+function rpcSocketOf(page: Page): Promise<WebSocket> {
+  return page.waitForEvent('websocket', (socket) => new URL(socket.url()).pathname === '/rpc-ws')
 }
 
 test.describe('a reload', () => {
@@ -156,32 +175,32 @@ test.describe('a draft in two browsers', () => {
     browser,
   }) => {
     const failures = collectFailures(page)
+    const socket = rpcSocketOf(page)
     await loginWidget(page)
+    const kept = draftPushed(await socket, 'the copy this browser kept')
     await expectWidgetBoots(page, failures)
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
     await composer.fill('the copy this browser kept')
+    await kept
 
     const otherFailures = collectFailures(secondPage)
+    const otherSocket = rpcSocketOf(secondPage)
     await loginWidget(secondPage)
+    const typed = draftPushed(await otherSocket, 'the draft typed in the other browser')
     await expectWidgetBoots(secondPage, otherFailures)
     const otherComposer = secondPage.getByRole('textbox', {name: 'Message the conciv agent'})
     await expect(otherComposer).toHaveText('the copy this browser kept')
     await otherComposer.fill('the draft typed in the other browser')
+    await typed
 
-    await expect(async () => {
-      const freshPage = await browser.newPage()
-      try {
-        const freshFailures = collectFailures(freshPage)
-        await loginWidget(freshPage)
-        await expectWidgetBoots(freshPage, freshFailures)
-        await expect(freshPage.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveText(
-          'the draft typed in the other browser',
-          {timeout: 1000},
-        )
-      } finally {
-        await freshPage.close()
-      }
-    }).toPass()
+    const freshPage = await browser.newPage()
+    const freshFailures = collectFailures(freshPage)
+    await loginWidget(freshPage)
+    await expectWidgetBoots(freshPage, freshFailures)
+    await expect(freshPage.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveText(
+      'the draft typed in the other browser',
+    )
+    await freshPage.close()
 
     await page.reload()
 
