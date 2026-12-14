@@ -3,6 +3,7 @@ import {createGenerator} from 'unocss'
 import {describe, expect, it} from 'vitest'
 import {mergeConfig} from '../../src/merge.js'
 import {ruleDefinitions} from '../../src/rules.js'
+import {layers} from '../../src/shortcuts.js'
 import {presetConciv, rules} from '../../src/uno-preset.js'
 
 describe('presetConciv layers, merge and blocklist', () => {
@@ -22,6 +23,8 @@ describe('presetConciv layers, merge and blocklist', () => {
       'p-2!',
       'hover:!bg-hover',
       '*:!static',
+      'important:p-2',
+      'hover:important:p-2',
     ]
     for (const className of refused) {
       expect(await generate(className), className).toBe('')
@@ -66,6 +69,13 @@ describe('presetConciv layers, merge and blocklist', () => {
       'min-h': 'min-h-4',
     }
     const cn = extendTailwindMerge<string>(mergeConfig)
+    expect(cn('shadow-lg', 'shadow-chat')).toBe('shadow-chat')
+    const [lowerLayer = '', upperLayer = ''] = Object.keys(layers)
+    expect(cn(lowerLayer, upperLayer)).toBe(upperLayer)
+    expect(cn('not-data-open:hidden data-open:flex', 'flex')).toBe('not-data-open:hidden data-open:flex flex')
+    expect(await generate('not-data-open:hidden')).toContain(
+      String.raw`.not-data-open\:hidden:not([data-state="open"]){display:none;}`,
+    )
     for (const rule of ruleDefinitions) {
       const ruleClass = 'value' in rule ? `${rule.name}-2` : rule.name
       expect(await generate(ruleClass), ruleClass).not.toBe('')

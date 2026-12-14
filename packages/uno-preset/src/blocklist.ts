@@ -3,7 +3,7 @@ import type {BlocklistRule} from 'unocss'
 
 const MARGIN = /^-?m[trblxyse]?-(?!auto$)/
 const PLAIN_Z_INDEX = /^-?z-(?:\d+|\[[^\]]+\])$/
-const IMPORTANT = /(?:^|:)!|!$/
+const IMPORTANT = /(?:^|:)(?:!|important:)|!$/
 const VARIANTS = '^(?:[\\w-]+:)*-?'
 const COLOR_PREFIX =
   'bg|text|color|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|placeholder'

@@ -2,11 +2,17 @@ import type {ConfigExtension, DefaultThemeGroupIds} from 'tailwind-merge'
 import {isValueRule, type RuleDefinition} from './define-rule.js'
 import {ruleDefinitions} from './rules.js'
 import {transitionShortcuts} from './motion.js'
+import {controls, layers, shadows} from './shortcuts.js'
 
 const isAnyValue = (): boolean => true
 const isDecimal = (value: string): boolean => /^\d+(?:\.\d+)?$/.test(value)
 const isUnitValue = (value: string): boolean => /^\d+(?:\.\d+)?(?:%|[a-z]+)$/.test(value)
 const isVariableShorthand = (value: string): boolean => value.startsWith('$')
+
+const shortcutValues = (map: Record<string, string>, prefix: string, keep: (expansion: string) => boolean) =>
+  Object.entries(map)
+    .filter(([name, expansion]) => name.startsWith(prefix) && keep(expansion))
+    .map(([name]) => name.slice(prefix.length))
 
 const wind4Aliases = {
   'text-color': [{color: [isAnyValue]}],
@@ -38,6 +44,10 @@ export const mergeConfig: ConfigExtension<string, DefaultThemeGroupIds> = {
       ...wind4Aliases,
       ...Object.fromEntries(ruleDefinitions.map((rule) => [rule.name, [readRuleClass(rule)]])),
       trans: transitionShortcuts,
+      shadow: [
+        {shadow: shortcutValues({...controls, ...shadows}, 'shadow-', (expansion) => !expansion.startsWith('ring'))},
+      ],
+      z: [{z: shortcutValues(layers, 'z-', () => true)}],
     },
     conflictingClassGroups: Object.fromEntries(ruleDefinitions.map((rule) => [rule.name, [...rule.replaces]])),
   },
