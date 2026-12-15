@@ -44,6 +44,7 @@ import {runsRouter} from './runs.js'
 import {readProject} from '../../lib/project.js'
 import {
   admitOutsideCall,
+  headerBrowserTabId,
   makeHubAdmission,
   makeSessionOs,
   makeToolCallOs,
@@ -73,7 +74,8 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
       }),
     ),
     send: os.chat.send.handler(
-      handlerGen(function* ({input, signal, lastEventId}) {
+      handlerGen(function* ({input, context, signal, lastEventId}) {
+        const browserTabId = yield* headerBrowserTabId(context)
         if (input.model !== undefined || input.effort !== undefined) {
           const outcome = yield* switchSessionChoice(deps.chat, input)
           if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
@@ -82,7 +84,7 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
         }
         return yield* Effect.sync(() =>
           deps.chat.plane.send(
-            {threadId: input.sessionId, runId: input.runId, messages: input.messages, lastEventId},
+            {threadId: input.sessionId, runId: input.runId, messages: input.messages, lastEventId, browserTabId},
             signal,
           ),
         )

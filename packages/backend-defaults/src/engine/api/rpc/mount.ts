@@ -185,7 +185,7 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
-function headerBrowserTabId(context: RpcContext): Effect.Effect<BrowserTabId | null, EvlogError> {
+export function headerBrowserTabId(context: RpcContext): Effect.Effect<BrowserTabId | null, EvlogError> {
   const raw = rpcHeader(context, CONCIV_BROWSER_TAB_HEADER)?.trim()
   if (!raw) return Effect.succeed(null)
   const parsed = BrowserTabId.safeParse(raw)
