@@ -1,5 +1,5 @@
 import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
-import {useMutation} from '@conciv/client'
+import {useQuery, useMutation, useQueryClient} from '@conciv/client'
 import type {SessionMeta} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
@@ -141,12 +141,13 @@ function PaneUsage(props: {session: SessionMeta | undefined}): JSX.Element {
 
 function QuickLayer(): JSX.Element {
   const {utils} = useRpc()
+  const queryClient = useQueryClient()
+  const context = Route.useRouteContext()
   const sessions = useSessions()
   const layers = useLayers()
   const preferences = usePreferences()
   const router = useRouter()
   const search = Route.useSearch()
-  const paneSessions = Route.useLoaderData()
   const onGutterDown = createGutterDrag()
   const paneIds = createMemo(
     on(
@@ -162,11 +163,12 @@ function QuickLayer(): JSX.Element {
   const leave = () => void router.navigate(exit())
   const navigateSearch = (ids: string[], focus: number) =>
     router.navigate({to: '/quick', search: quickSearchFor(ids, focus)})
-  const changePanes = (ids: string[], focus: number) => navigateSearch(ids, focus).then(() => router.invalidate())
+  const setSearch = (ids: string[], focus: number) => void navigateSearch(ids, focus)
 
   const openPane = (sessionId: string): void => {
     const ids = [...paneIds(), sessionId]
-    void navigateSearch(ids, ids.length - 1).then(() => sessions.refresh(sessionId))
+    setSearch(ids, ids.length - 1)
+    void sessions.refresh(sessionId)
     resetPaneFlex(rowEl)
   }
 
@@ -177,24 +179,25 @@ function QuickLayer(): JSX.Element {
   const closePane = (index: number) => {
     const ids = paneIds()
     const closed = ids[index]
-    if (closed !== undefined && paneSessions().has(closed)) deletePaneSession.mutate({sessionId: closed})
+    const made = closed !== undefined && queryClient.getQueryData(context().paneQuery(closed).queryKey)
+    if (made) deletePaneSession.mutate({sessionId: closed})
     const remaining = ids.filter((_, i) => i !== index)
     if (remaining.length === 0) {
       leave()
       return
     }
-    void changePanes(remaining, Math.min(focusedIndex(), remaining.length - 1))
+    setSearch(remaining, Math.min(focusedIndex(), remaining.length - 1))
     resetPaneFlex(rowEl)
   }
 
   const focusPane = (index: number) => {
-    if (index !== search().focus) void navigateSearch(paneIds(), index)
+    if (index !== search().focus) setSearch(paneIds(), index)
   }
 
   const activatePane = (index: number, id: string) => {
     const ids: string[] = [...paneIds()]
     ids[index] = id
-    return changePanes(ids, index)
+    return navigateSearch(ids, index)
   }
 
   const resize = createResizable({
@@ -251,7 +254,8 @@ function QuickLayer(): JSX.Element {
         <For each={paneIds()}>
           {(id, index) => {
             const sessionPillId = createUniqueId()
-            const paneSession = () => paneSessions().get(id)
+            const session = useQuery(() => context().paneQuery(id))
+            const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
             return (
               <>
                 <Show when={index() > 0}>
@@ -263,7 +267,7 @@ function QuickLayer(): JSX.Element {
                 </Show>
                 <PaneProvider
                   sessionId={id}
-                  session={paneSession()}
+                  session={row()}
                   onNewSession={addFreshPane}
                   onReplaceSession={(next) => activatePane(index(), next)}
                 >
@@ -284,14 +288,14 @@ function QuickLayer(): JSX.Element {
                       <Suspense fallback={<SessionPillPending />}>
                         <SessionSelector
                           activeId={() => id}
-                          session={paneSession()}
+                          session={row()}
                           onActivate={(next) => activatePane(index(), next)}
                           onNewSession={addFreshPane}
                           triggerId={sessionPillId}
                         />
                       </Suspense>
                       <Suspense fallback={<UsagePending />}>
-                        <PaneUsage session={paneSession()} />
+                        <PaneUsage session={row()} />
                       </Suspense>
                       <span class="flex-1" />
                       <RefreshButton size="icon-xs" />
@@ -316,7 +320,7 @@ function QuickLayer(): JSX.Element {
                         <Tooltip.Content>Close pane</Tooltip.Content>
                       </Tooltip.Root>
                     </div>
-                    <ChatPane sessionId={id} session={paneSession()} />
+                    <ChatPane sessionId={id} session={row()} />
                   </section>
                 </PaneProvider>
               </>
