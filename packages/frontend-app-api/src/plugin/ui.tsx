@@ -440,7 +440,7 @@ const publicUi: Ui = {
   SettingsLayout: (props) => (
     <>
       <SettingsHeader title={props.title} description={props.description} actions={props.actions} />
-      <div class="flex flex-col gap-3.5">{props.children}</div>
+      <div class="flex flex-col gap-3">{props.children}</div>
     </>
   ),
   SettingsSection: (props) => (
