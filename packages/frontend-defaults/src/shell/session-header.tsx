@@ -35,7 +35,7 @@ const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 const BAR_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const LIGHTS = 'flex items-center gap-2'
 const LIGHT =
-  'relative before:content-empty before:absolute before:-inset-1.25 size-3.5 shrink-0 p-0 rounded-pill cursor-pointer focus-ring hover:opacity-80'
+  'relative before:content-empty before:absolute before:-inset-1 size-3.5 shrink-0 p-0 rounded-pill cursor-pointer focus-ring hover:opacity-80'
 const ROW_BUTTON = `focus-ring rounded-lg ${TITLEBAR_BUTTON}`
 const ROW_ICON = 'block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'

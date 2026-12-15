@@ -13,7 +13,7 @@ export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-warning-edge c
 export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-error border-error color-inverted hover:bg-error-hover`
 const STACK = 'flex flex-col gap-2.5 p-3'
 export const NOTE_TEXT = 'font-mono text-xs leading-inherit color-faint'
-export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
+export const LOCK = `inline-flex items-center gap-1 ${NOTE_TEXT}`
 const NOTE = `flex-1 min-w-0 ${NOTE_TEXT}`
 const ERROR = 'text-sm leading-snug color-error'
 

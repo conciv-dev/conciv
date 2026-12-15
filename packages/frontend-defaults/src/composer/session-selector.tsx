@@ -319,7 +319,7 @@ export function SessionSelector(props: {
           aria-label={`Session: ${triggerLabel()}`}
         >
           <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0" aria-hidden="true" />}>
-            <span class="rounded-pill bg-primary shrink-0 size-1.75" aria-hidden="true" />
+            <span class="rounded-pill bg-primary shrink-0 size-1.5" aria-hidden="true" />
           </Show>
           <TruncatedText class="text-cap-box min-w-0 group-data-[empty]:color-muted" text={triggerLabel()} />
           <ChevronDown
@@ -333,7 +333,7 @@ export function SessionSelector(props: {
           ref={(element) => {
             content = element
           }}
-          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-90 w-70 hidden shadow-lg z-dropdown focus-visible:outline-none data-open:flex data-open:anim-combo"
+          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-96 w-72 hidden shadow-lg z-dropdown focus-visible:outline-none data-open:flex data-open:anim-combo"
         >
           <search role="search" class="border-b border-base flex flex-col">
             <div class="flex gap-1 items-center">
@@ -460,7 +460,7 @@ export function SessionSelector(props: {
                           aria-busy="true"
                         >
                           <span
-                            class="rounded-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
+                            class="rounded-pill bg-current color-faint shrink-0 size-1.5 anim-pulse"
                             aria-hidden="true"
                           />
                           <span class="block text-cap-box">Loading more…</span>
@@ -596,7 +596,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         <Sparkles class="color-primary opacity-80 shrink-0" aria-hidden="true" />
       </Show>
       <Show when={props.session.running}>
-        <span class="rounded-pill bg-success shrink-0 size-1.75 anim-pulse" aria-hidden="true" />
+        <span class="rounded-pill bg-success shrink-0 size-1.5 anim-pulse" aria-hidden="true" />
       </Show>
       <Combobox.ItemIndicator class="color-primary ml-auto hidden data-checked:inline-flex">
         <Check class="block" aria-hidden="true" />

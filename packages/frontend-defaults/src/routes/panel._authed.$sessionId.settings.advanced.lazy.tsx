@@ -43,7 +43,7 @@ function AdvancedSettings(): JSX.Element {
     onError: () => announce('Could not reset the settings', true),
   }))
   return (
-    <div class="flex flex-col gap-3.5">
+    <div class="flex flex-col gap-3">
       <PreferencesForm label="Agent">
         {(form) => (
           <Group title="Agent" description="What the agent may look at">

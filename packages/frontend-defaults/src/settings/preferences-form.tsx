@@ -18,7 +18,7 @@ const {useAppForm} = createFormHook({
   formComponents: {},
 })
 
-const FORM = 'flex flex-col gap-3.5'
+const FORM = 'flex flex-col gap-3'
 
 const settingsRoute = getRouteApi('/panel/_authed/$sessionId/settings')
 

@@ -35,8 +35,8 @@ const PERFORATION_X =
   '[mask-image:repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_60px),repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_12px)] [mask-size:100%_100%,100%_50%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=s]]:[mask-position:0_0,0_100%]'
 const PERFORATION_Y =
   '[mask-image:repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_60px),repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_12px)] [mask-size:100%_100%,50%_100%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=e]]:[mask-position:0_0,100%_0]'
-const RULER_X = `inset-inline-0 h-1.25 ${PERFORATION_X} data-[lit]:h-2.5`
-const RULER_Y = `inset-block-0 w-1 z-under ${PERFORATION_Y} data-[lit]:w-2.5`
+const RULER_X = `inset-inline-0 h-1 ${PERFORATION_X} data-[lit]:h-2`
+const RULER_Y = `inset-block-0 w-1 z-under ${PERFORATION_Y} data-[lit]:w-2`
 const RULER_AT: Record<RulerAxis, string> = {
   n: `top-0 ${RULER_X}`,
   s: `bottom-0 ${RULER_X}`,
