@@ -2,6 +2,7 @@ import {createLazyFileRoute, linkOptions} from '@tanstack/solid-router'
 import {Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
+import {useQuery} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
 import {ButtonLabel, Empty, EnvironmentProvider, buttonClass} from '@conciv/ui-kit-system'
 import {useHostTheme, useSettings} from '../app/preferences-provider.js'
@@ -24,13 +25,15 @@ function PipSession(): JSX.Element {
   const navigate = Route.useNavigate()
   const settings = useSettings()
   const theme = useHostTheme()
-  const session = Route.useLoaderData()
+  const context = Route.useRouteContext()
+  const session = useQuery(() => context().sessionQuery)
+  const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
   const [pip, setPip] = createSignal<PipWindow | null>(null)
   const inline = (search: {popOut?: 'lost'}) =>
     linkOptions({
       to: '/panel/$sessionId',
       params: {sessionId: params().sessionId},
-      search: {...search, open: true, new: session() === undefined ? params().sessionId : undefined},
+      search: {...search, open: true, new: row() === undefined ? params().sessionId : undefined},
     })
   const returnInline = (search: {popOut?: 'lost'}) => void navigate({...inline(search), replace: true})
 
@@ -76,7 +79,7 @@ function PipSession(): JSX.Element {
               <PluginStyles root={target.root} />
               <Show when={params().sessionId} keyed>
                 {(sessionId) => (
-                  <PaneProvider sessionId={sessionId} session={session()}>
+                  <PaneProvider sessionId={sessionId} session={row()}>
                     <PluginSession sessionId={sessionId} />
                     <div class="[container-type:size] flex flex-col h-full min-h-0 bg-base color-base font-sans text-base leading-chat">
                       <EngineUnreachableNotice />
@@ -84,7 +87,7 @@ function PipSession(): JSX.Element {
                         <RefreshButton size="icon" />
                       </div>
                       <NoticeSurface />
-                      <ChatPane sessionId={sessionId} session={session()} />
+                      <ChatPane sessionId={sessionId} session={row()} />
                     </div>
                   </PaneProvider>
                 )}
