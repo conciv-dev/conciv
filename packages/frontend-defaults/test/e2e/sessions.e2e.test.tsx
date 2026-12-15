@@ -157,7 +157,7 @@ describe('paging the list', () => {
 })
 
 describe('swap a quick pane’s session', () => {
-  test('the user picks another session from a quick pane’s pill, a pane whose session the user closed stays gone when the user comes back to it through history, and coming back to a layout whose panes were all closed opens a new pane in its place', async () => {
+  test('the user picks another session from a quick pane’s pill, a pane added on another session shows the title it was renamed to elsewhere, a pane whose session the user closed stays gone when the user comes back to it through history, and coming back to a layout whose panes were all closed opens a new pane in its place', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     await addSession(engine, 'Alpha')
@@ -176,9 +176,11 @@ describe('swap a quick pane’s session', () => {
     const fresh = await screen.findByRole('region', {name: 'Session: New session'})
     await user.click(within(fresh).getByRole('button', {name: 'Session: New session'}))
     await user.click(await screen.findByRole('option', {name: /^Beta, Edited/}))
-    const beta = await screen.findByRole('region', {name: 'Session: Beta'})
+    expect(await screen.findByRole('region', {name: 'Session: Beta'})).toBeVisible()
+    await renameFromElsewhere(engine, 'Beta', 'Beta notes')
+    const beta = await screen.findByRole('region', {name: 'Session: Beta notes'})
     await user.click(within(beta).getByRole('button', {name: 'Close pane'}))
-    await expect.element(page.getByRole('region', {name: 'Session: Beta', exact: true})).not.toBeInTheDocument()
+    await expect.element(page.getByRole('region', {name: 'Session: Beta notes', exact: true})).not.toBeInTheDocument()
 
     history.back()
     history.back()
@@ -415,16 +417,25 @@ describe('a long past session in the preview', () => {
 })
 
 describe('open the chat', () => {
-  test('the launcher opens a new chat, not the newest session', async () => {
+  test('the launcher opens a new chat, not the newest session, and after the first send the header shows the session’s title while the composer keeps its focus', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     await addSession(engine, 'Older')
     await addSession(engine, 'Newest')
+    engine.reply(FakeLLM.text('On it'))
     await mountShell({engine, initialEntries: ['/']})
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
 
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
+    const composer = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    await user.click(composer)
+    await user.keyboard('Ship the header fix{Enter}')
+    expect(await screen.findByText('On it')).toBeVisible()
+    expect(
+      await screen.findByRole('button', {name: 'Session options', description: 'Ship the header fix'}),
+    ).toBeVisible()
+    await expect.element(composer).toHaveFocus()
   })
 })
 
@@ -766,7 +777,7 @@ describe('quick pane context usage', () => {
 })
 
 describe('rename a session', () => {
-  test('the user retries a session that did not load, cancels a rename from the connection card with Escape and the panel stays open, hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail', async () => {
+  test('the user retries a session that did not load, cancels a rename from the connection card with Escape and the panel stays open, hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail while a half-typed draft stays in the composer with its focus', async () => {
     const user = userEvent.setup()
     const startRename = async (): Promise<HTMLElement> => {
       await user.click(screen.getByRole('button', {name: 'Connection'}))
@@ -782,12 +793,10 @@ describe('rename a session', () => {
     const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_unread'}], handlers: {sessions: unreadable}}))
     await mountShell({engine, initialEntries: ['/panel/ses_unread?open=true']})
 
-    const status = await screen.findByRole('group', {name: 'Status'})
-    const retry = await within(status).findByRole('button', {name: 'Couldn’t load this session'})
-    expect(retry).toBeVisible()
+    expect(await screen.findByText('the session could not be read')).toBeVisible()
     unreadable.get = undefined
-    await user.click(retry)
-    await expect.element(page.getByRole('button', {name: 'Couldn’t load this session'})).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', {name: 'Retry'}))
+    await expect.element(page.getByText('the session could not be read')).not.toBeInTheDocument()
 
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
     const draftField = await startRename()
@@ -817,10 +826,15 @@ describe('rename a session', () => {
     expect(await screen.findByText('Renamed to Release notes')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Release notes'})).toBeVisible()
 
+    const composer = screen.getByRole('textbox', {name: 'Message the conciv agent'})
+    await user.click(composer)
+    await user.keyboard('Half a thou')
     await renameFromElsewhere(engine, 'Release notes', 'Renamed in the other browser')
     expect(
       await screen.findByRole('button', {name: 'Session options', description: 'Renamed in the other browser'}),
     ).toBeVisible()
+    expect(composer).toHaveTextContent('Half a thou')
+    await expect.element(composer).toHaveFocus()
   })
 })
 
