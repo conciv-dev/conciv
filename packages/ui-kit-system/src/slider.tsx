@@ -6,7 +6,7 @@ import {nativeFocusPart} from './native-focus.js'
 import {cn} from './utils/cn.js'
 
 const ROOT = 'flex flex-col gap-1.5 w-full data-disabled:opacity-50 data-disabled:cursor-not-allowed'
-const CONTROL = 'relative flex items-center h-4.5 cursor-pointer data-disabled:cursor-not-allowed'
+const CONTROL = 'relative flex items-center h-4 cursor-pointer data-disabled:cursor-not-allowed'
 const TRACK = 'relative flex-1 h-1 rounded-pill bg-active overflow-hidden'
 const RANGE = 'absolute h-full bg-primary'
 const THUMB =

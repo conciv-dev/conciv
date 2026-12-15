@@ -107,7 +107,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   })
   const numberInputApi = createMemo(() => numberInput.connect(service, service.normalize))
   return (
-    <Ark.RootProvider value={numberInputApi} class={cn(ROOT, local.class ?? 'w-36')}>
+    <Ark.RootProvider value={numberInputApi} class={cn(ROOT, local.class ?? 'w-32')}>
       <Ark.Control class={CONTROL}>
         <Ark.Context>
           {(api) => (

@@ -42,7 +42,7 @@ function Popups(): JSX.Element {
         <Tooltip.Trigger asChild={(triggerProps) => <Button {...triggerProps()}>Explain</Button>} />
         <Tooltip.Content>Layers sit by purpose</Tooltip.Content>
       </Tooltip.Root>
-      <Select.Root collection={createListCollection({items: SIZES})} class="min-w-36">
+      <Select.Root collection={createListCollection({items: SIZES})} class="min-w-32">
         <Select.Control>
           <Select.Trigger aria-label="Size">
             <Select.ValueText placeholder="Size" />

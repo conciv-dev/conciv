@@ -165,7 +165,7 @@ function NonDraggableExample() {
 
 function IndentBackgroundExample() {
   return (
-    <div class="border border-base rounded-xl max-w-168 min-h-80 w-full relative overflow-hidden">
+    <div class="border border-base rounded-xl max-w-120 min-h-80 w-full relative overflow-hidden">
       <Drawer.Stack>
         <Drawer.IndentBackground />
         <Drawer.Indent class="flex min-h-80 items-center justify-center">
@@ -277,7 +277,7 @@ function ContainedExample() {
   let list: HTMLUListElement | undefined
   const show = (user: (typeof USERS)[number]) => setState({open: true, user})
   return (
-    <div class="p-4 border border-base rounded-xl bg-base flex flex-col gap-2 h-100 w-90 relative overflow-hidden">
+    <div class="p-4 border border-base rounded-xl bg-base flex flex-col gap-2 h-96 w-96 relative overflow-hidden">
       <p class="m-0">Pick a teammate to read their details.</p>
       <ul
         ref={(node) => {
@@ -323,7 +323,7 @@ function RunStepsExample() {
   const [state, setState] = createStore({steps: [] as string[]})
   const runStep = () => setState('steps', state.steps.length, `Step ${state.steps.length + 1}`)
   return (
-    <div class="p-4 border border-base rounded-xl bg-base flex flex-col gap-2 h-100 w-90 relative overflow-hidden">
+    <div class="p-4 border border-base rounded-xl bg-base flex flex-col gap-2 h-96 w-96 relative overflow-hidden">
       <Button onClick={runStep}>Run a step</Button>
       <Drawer
         open={state.steps.length > 0}

@@ -45,7 +45,7 @@ export const FitsWhenThePageTransitionsTextareas: Story = {
     <div style={{width: '600px'}}>
       <style>{'textarea { transition: padding 60s linear !important }'}</style>
       <TextArea placeholder="Plain note" unstyled minRows={1} maxRows={12} value={WRAPPING_TEXT} />
-      <TextArea placeholder="Padded note" unstyled class="p-5" minRows={1} maxRows={12} value={WRAPPING_TEXT} />
+      <TextArea placeholder="Padded note" unstyled class="p-4" minRows={1} maxRows={12} value={WRAPPING_TEXT} />
     </div>
   ),
   play: async ({canvasElement}) => {
@@ -76,7 +76,7 @@ export const Autosize: Story = {
   },
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-120 max-w-full'
 const COUNTER = 'self-end font-mono text-[0.6875rem] color-faint tabular-nums'
 const NOTE_LIMIT = 80
 const COUNT_FORMAT = new Intl.NumberFormat()

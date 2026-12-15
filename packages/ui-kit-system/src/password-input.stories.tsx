@@ -9,7 +9,7 @@ const meta: Meta = {title: 'ui-kit-system/PasswordInput'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-120 max-w-full'
 
 function PasswordStates() {
   const [state, setState] = createStore({apiKey: 'key_0000', token: 'pk-live'})

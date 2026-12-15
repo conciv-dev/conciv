@@ -120,7 +120,7 @@ export const Disabled: Story = {
   ),
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-120 max-w-full'
 const NOTE = 'text-[0.75rem] color-muted'
 const THEMES = [
   {value: 'auto', label: 'Auto', icon: Monitor},

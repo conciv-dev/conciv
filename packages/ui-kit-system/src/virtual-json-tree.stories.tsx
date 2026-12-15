@@ -32,7 +32,7 @@ function snapshot(): unknown {
 
 function Demo() {
   return (
-    <div class="w-100">
+    <div class="w-96">
       <VirtualJsonTree
         data={snapshot()}
         defaultExpandedDepth={1}

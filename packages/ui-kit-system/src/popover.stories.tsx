@@ -11,7 +11,7 @@ export const Default: Story = {
     <Popover.Root>
       <Popover.Trigger class="color-base underline cursor-pointer">Open assistant</Popover.Trigger>
       <Popover.Positioner>
-        <Popover.Content class="p-4 w-60">
+        <Popover.Content class="p-4 w-56">
           <Popover.Title class="text-[0.8125rem] color-base font-sans">Assistant</Popover.Title>
           <Popover.Description class="mt-1 text-[0.75rem] color-muted">
             Ask anything about the running app.
