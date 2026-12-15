@@ -47,7 +47,7 @@ import {
 } from 'effect'
 import {Socket} from 'effect/socket'
 import {focusManager} from '@tanstack/query-core'
-import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {CONCIV_BROWSER_TAB_HEADER, CONCIV_SESSION_HEADER, type BrowserTabId} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult, type SocketPage} from '@conciv/protocol'
 import {EvlogError} from 'evlog'
@@ -67,7 +67,7 @@ import {
 import {clientErrors, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
-export type RpcClientContext = RetryLinkPluginContext & {concivSessionId?: string}
+export type RpcClientContext = RetryLinkPluginContext & {concivSessionId?: string; concivBrowserTab?: BrowserTabId}
 
 export type SessionAccessor = () => string | null
 
@@ -201,9 +201,12 @@ function closeCode(error: Socket.SocketError): number {
   return error.reason instanceof Socket.SocketCloseError ? error.reason.code : ABNORMAL_CLOSE_CODE
 }
 
-function sessionHeaders(options: ClientOptions<RpcClientContext>): Record<string, string> {
-  const id = options.context.concivSessionId
-  return id ? {[CONCIV_SESSION_HEADER]: id} : {}
+function callHeaders(options: ClientOptions<RpcClientContext>): Record<string, string> {
+  const {concivSessionId, concivBrowserTab} = options.context
+  return {
+    ...(concivSessionId ? {[CONCIV_SESSION_HEADER]: concivSessionId} : {}),
+    ...(concivBrowserTab ? {[CONCIV_BROWSER_TAB_HEADER]: concivBrowserTab} : {}),
+  }
 }
 
 function isEventIterator(value: unknown): value is AsyncIteratorObject<unknown, unknown, void> {
@@ -602,7 +605,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     }
   }
 
-  const rpc = new StandardLink<RpcClientContext>(new RPCLinkCodec({headers: sessionHeaders}), socketTransport, {
+  const rpc = new StandardLink<RpcClientContext>(new RPCLinkCodec({headers: callHeaders}), socketTransport, {
     plugins: [
       new RetryLinkPlugin<RpcClientContext>({
         default: {retry: Number.POSITIVE_INFINITY, retryDelay, shouldRetry: retriable},

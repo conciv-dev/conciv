@@ -1,6 +1,6 @@
 import {cors} from 'hono/cors'
 import type {MiddlewareHandler} from 'hono'
-import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {CONCIV_BROWSER_TAB_HEADER, CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_VERSION_HEADER} from '@conciv/types/rpc-types'
 import coreManifest from '../../../package.json' with {type: 'json'}
 
@@ -63,7 +63,7 @@ export function corsMiddleware(version?: () => string | undefined): MiddlewareHa
       origin: (candidate) => (originAllowed(candidate, extra) ? candidate : ''),
       credentials: true,
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['content-type', CONCIV_SESSION_HEADER, CONCIV_VERSION_HEADER],
+      allowHeaders: ['content-type', CONCIV_SESSION_HEADER, CONCIV_BROWSER_TAB_HEADER, CONCIV_VERSION_HEADER],
       exposeHeaders: [CONCIV_VERSION_HEADER],
     })
     return corsHandler(c, next)

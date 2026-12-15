@@ -3,7 +3,7 @@ import {z} from 'zod'
 import type {ToolCommandSignature} from '@conciv/protocol'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
 import {Agent, Permission, Plugin, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {currentToolDomain} from './permission-cards.js'
 
 const ObjectSchema = z.looseObject({
@@ -60,7 +60,7 @@ export function callPluginTool(
   sessionId: SessionId,
   name: string,
   input: unknown,
-  call: {id: string; widget: boolean; own: boolean},
+  call: {id: string; widget: boolean; own: boolean; browserTabId: BrowserTabId | null},
 ): Effect.Effect<
   Tool.NormalizedResult,
   Tool.Error,
@@ -84,7 +84,7 @@ export function callPluginTool(
         origin: call.widget || call.own ? 'chat' : 'mcp',
         client: null,
         clientSession: null,
-        browserTabId: null,
+        browserTabId: call.browserTabId,
         progress: () => Effect.void,
         permission: Permission.forCall(permission, ids),
       }

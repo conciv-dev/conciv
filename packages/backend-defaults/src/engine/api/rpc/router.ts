@@ -58,7 +58,7 @@ import {callTrace, type CallEnd} from '../call-trace.js'
 import {readHeldExit} from '../../runtime/outside-calls.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {decidePermissionCard} from '../../runtime/permission-cards.js'
-import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
@@ -237,7 +237,15 @@ function requireLiveSession(deps: RpcDeps, sessionId: SessionId): Effect.Effect<
 
 function runPluginTool(
   deps: RpcDeps,
-  call: {sessionId: SessionId; name: string; input: unknown; callId: string; widget: boolean; own: boolean},
+  call: {
+    sessionId: SessionId
+    name: string
+    input: unknown
+    callId: string
+    widget: boolean
+    own: boolean
+    browserTabId: BrowserTabId | null
+  },
 ) {
   return Effect.gen(function* () {
     if (!call.widget) yield* requireLiveSession(deps, call.sessionId)
@@ -245,6 +253,7 @@ function runPluginTool(
       id: call.callId,
       widget: call.widget,
       own: call.own,
+      browserTabId: call.browserTabId,
     }).pipe(Effect.catchCause((cause) => Effect.fail(pluginToolError(call.name, cause))))
     return registryAnswer(result)
   })
@@ -486,6 +495,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   callId: trace.callId,
                   widget: widgetCaller(context.callerOrigin, deps.allowedOrigins),
                   own: input.agentSession === context.session.id,
+                  browserTabId: context.browserTabId,
                 })
               : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
           return yield* admitOutsideCall(deps, context, context.session, path.join('.')).pipe(
