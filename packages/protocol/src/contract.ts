@@ -7,6 +7,7 @@ import {
   ChatContentPartSchema,
   ChatHarnessesSchema,
   ChatHistorySchema,
+  BrowserTabId,
   ChatModelsSchema,
   HubAgentsSchema,
   ChatToolsSchema,
@@ -449,7 +450,7 @@ export const contract = {
       .input(BrowserTabOpen)
       .output(z.enum(['closed', 'replaced'])),
     state: oc.errors(engineContractErrors('UNAVAILABLE')).input(BrowserTabOpen).output(Ok),
-    list: oc.input(z.object({sessionId: SessionId.optional()})).output(BrowserTabList),
+    list: oc.input(z.object({sessionId: SessionId.optional(), tabId: BrowserTabId.optional()})).output(BrowserTabList),
     sessions: oc.output(z.array(SessionId)),
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },

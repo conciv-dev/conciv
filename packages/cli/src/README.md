@@ -16,12 +16,15 @@ envelope with a suggested fix.
   fixed `tabs` command, which asks each live engine's own MCP `list_tabs` (`engine-read.ts`, the hub's loopback check
   and answer parsing), so it prints the rows an agent reads, unauthorized pages included; every group verb calls `registry.invoke` (`tools.ts`), sending `CONCIV_SESSION_ID` (set by the engine for the chat agent's CLI process) as `agentSession`. With no engine running, `conciv tools ...`
   (help included) fails with the `No conciv dev server` envelope.
-- Engine lookup (`engine-origin.ts`): with `--tab`, the live engine whose core tab list (`tabs.list`) has the tab open, else a user
-  failure naming the tab; otherwise `CONCIV_PORT`, `.conciv/server.json` in cwd or an ancestor, the most recently
+- Engine lookup (`engine-origin.ts`): with `--tab`, the live engine whose core tab list (`tabs.list` with that `tabId`)
+  has the page open, whatever session it shows; with `--session`, the one whose `tabs.list` with that `sessionId` has a
+  tab of it open; else a user failure naming the id; otherwise `CONCIV_PORT`, `.conciv/server.json` in cwd or an ancestor, the most recently
   registered live engine in the home db (`CONCIV_HOME`), then port 5173. The home db is checked with 300 ms
   (`PROBE_MS`), and engines that stayed silent are asked once more with `ENGINE_READ_MS` (2 s) before the CLI reports
   `<root> did not answer (<error>)` (`engine-read.ts`).
-- Outside calls ask first: a `--tab` call, or one to an engine found through the home db, carries `x-conciv-origin: hub`
+- Every call sends `x-conciv-session-id` from `--session`, else the resolved session, and `x-conciv-browser-tab-id`
+  from `--tab` (`withSession` in `request.ts`), so the engine runs its in-tab tools on that page.
+- Outside calls ask first: a `--tab` or `--session` call, or one to an engine found through the home db, carries `x-conciv-origin: hub`
   and `x-conciv-client: <agent>`, where the agent is the first harness whose `hub.shellEnv` is set in the CLI's env
   (`CLAUDECODE`, `CODEX_THREAD_ID`, `GEMINI_CLI`, `OPENCODE`), else `terminal`, so the engine asks the user for Allow
   and refuses a disconnected agent (`request.ts`). `conciv plugin call` and `conciv auth link` send none of these
@@ -35,20 +38,20 @@ envelope with a suggested fix.
   `instructions` (`HUB_INSTRUCTIONS`: what the tools are for and the order to call them) when a session opens, and
   `tools/list` marks every tool `_meta: {'anthropic/alwaysLoad': true}`, so Claude Code loads them up front instead of
   deferring them behind its tool search. A call goes,
-  arguments unchanged, to the engine that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine,
-  which answers a row for a session it holds even after its page closed, `state: 'closed'`; that engine still refuses
-  an act there with `ai.TAB_NOT_OPEN` and answers `wait_jobs`, so an agent reads its jobs after the user closed the
-  tab: `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` naming every engine it could not ask (unreachable, unusable, or failing the lookup) when none it asked holds it, `NO_ENGINE_RUNNING` when no engine runs,
-  `TAB_ON_TWO_ENGINES` when two do). With no `tab` it goes to the only usable engine, to act outside any tab;
+  arguments unchanged, to the engine that holds its `tab` (a `BrowserTabId`, the page) or its `session` (a `SessionId`)
+  (found by `list_tabs` with that `tab` or `session` on each usable engine, which answers a row for a session it holds
+  even after its page closed, `state: 'closed'`, so `wait_jobs` with the session reaches the engine after the user
+  closed the page: `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` naming every engine it could not ask (unreachable, unusable, or failing the lookup) when none it asked holds it, `NO_ENGINE_RUNNING` when no engine runs,
+  `TAB_ON_TWO_ENGINES` when two do). With neither it goes to the only usable engine, to act outside any tab;
   `TAB_NEEDED` when more than one runs. The engine's result comes back unchanged. Each call opens its own MCP client
   and closes it after; it has no timeout (an Allow may take any time), progress comes back through the client's
   `onprogress`, and the agent's cancel (`notifications/cancelled`) aborts the call's own request signal on the one
   server `serveStdio` pins for the connection, which aborts its engine request, so the engine stops it and takes its
   Allow card away, and the hub sends no answer to the cancelled call.
-  `list_tabs` with no `tab` asks every usable engine and concatenates their `structuredContent.tabs` (each row as the
+  `list_tabs` with neither `tab` nor `session` asks every usable engine and concatenates their `structuredContent.tabs` (each row as the
   engine wrote it, the project's `instructions` included), plus under `unreachable` the engines it cannot use and
   each engine whose answer was not a tab list, with that answer's text (an agent the engine refuses, such as a
-  disconnected one). The hub validates only `tab`.
+  disconnected one). The hub validates only `tab` and `session`.
 - An engine is usable when `/health` answers its row id (`checkEngines`), its row records a loopback `mcpUrl` and its
   `hubProtocol` is not above the hub's (`HUB_PROTOCOL`, `@conciv/home`); otherwise it is listed as unreachable with the
   reason (`NO_MCP_URL`, `MCP_NOT_LOOPBACK`, `HUB_PROTOCOL_NEWER` naming both numbers and the update command), and a

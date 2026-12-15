@@ -34,17 +34,17 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   },
   TAB_NOT_AUTHORIZED: {
     status: 403,
-    message: ({tab, href}: {tab: string; href: string}) =>
-      `tab ${tab} (${href}) is not authorized on this engine yet, so nothing can act in it: ${AUTHORIZE_PAGE}`,
+    message: ({href}: {href: string}) =>
+      `the page ${href} is not authorized on this engine yet, so nothing can act in it: ${AUTHORIZE_PAGE}`,
     why: 'The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.',
     fix: AUTHORIZE_PAGE,
   },
-  TAB_NOT_YOURS: {
+  SESSION_NOT_YOURS: {
     status: 403,
-    message: ({tab}: {tab: string}) =>
-      `tab ${tab} is not yours to act in: a call acts in its own session; leave tab out`,
-    why: 'A caller bound to a conciv session acts only in that session, and only the conciv hub names a tab to act in.',
-    fix: 'Leave tab out to act in your own session.',
+    message: ({session}: {session: string}) =>
+      `session ${session} is not yours to act in: a call acts in its own session; leave session out`,
+    why: 'A caller bound to a conciv session acts only in that session, and only the conciv hub names a session to act in.',
+    fix: 'Leave session out to act in your own session.',
   },
   TOOL_SCHEMA_UNREADABLE: {
     status: 500,
@@ -63,9 +63,9 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   TOOL_NOT_IN_SESSION: {
     status: 404,
     message: ({name, session}: {name: string; session: string}) =>
-      `${name} is not available in tab ${session}; call discover_tools with tab ${session} to see what it has`,
-    why: "The tab's session has no such capability, or its permission rules forbid it.",
-    fix: 'Call discover_tools with the same tab, then use a capability it lists.',
+      `${name} is not available in session ${session}; call discover_tools with the same session and tab to see what it has`,
+    why: 'The session has no such capability, or its permission rules forbid it.',
+    fix: 'Call discover_tools with the same session and tab, then use a capability it lists.',
   },
   SECRET_PARAMETER: {
     status: 400,

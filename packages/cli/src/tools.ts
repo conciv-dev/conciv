@@ -7,7 +7,7 @@ import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {listTabs} from './engine-read.js'
 import {handler} from './router/handler.js'
 import {declaredSessionId, runRpc, type CliTarget} from './request.js'
-import {tabFlag} from './tab-flag.js'
+import {sessionFlag, tabFlag} from './tab-flag.js'
 import {wireToolCommand} from './tool-command.js'
 
 type ToolGroup = {
@@ -23,6 +23,7 @@ function toolGroupRoute(group: ToolGroup) {
     description(group.description),
     envelopeFlag,
     tabFlag,
+    sessionFlag,
     extend(...group.signatures.map((signature) => verbCommand(group, signature))),
   )
 }
@@ -40,6 +41,7 @@ const tabsCommand = handler(
     description('list the open conciv tabs of every running conciv dev server on this machine'),
     envelopeFlag,
     tabFlag,
+    sessionFlag,
   ),
   async () => ({report: 'json', data: await listTabs(concivHome({env: process.env}))}),
 )
@@ -49,6 +51,7 @@ export const toolsRoute = route(
   description('inspect & drive the live dev server: every tool group it serves (page, design, ...)'),
   envelopeFlag,
   tabFlag,
+  sessionFlag,
   tabsCommand,
   dynamic(z.array(ToolCommandSignatureSchema), (catalog) => extend(...catalogRoutes(catalog))),
 )

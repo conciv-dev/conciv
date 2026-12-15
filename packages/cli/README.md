@@ -63,8 +63,9 @@ as soon as the server loads it; the CLI itself ships no plugin code.
 - `conciv plugin call server <method>` - inspect the dev server (`config`, `urls`, `resolve`, `graph`, `transform`) or open a file in the user's editor (`open`); pass the input with `--data '<json>'`
 - `conciv tools tabs` - list every open conciv tab on this machine, from any folder
 
-Add `--tab <id>` (an id from `conciv tools tabs`) to any command to act on that tab, on whichever dev
-server holds it.
+Add `--tab <id>` (a tab id from `conciv tools tabs`) to any command to act on that page, on whichever dev
+server holds it, whatever chat it shows; add `--session <id>` (a session id from the same list) to run in that
+session instead of your own.
 
 ## Who is asked
 
@@ -77,8 +78,8 @@ server:
   Unless a rule already covers the call, an asking tool shows the permission card in the tab and the
   command waits on it, with no timeout: Allow once runs it, Deny fails it with `APPROVAL_DENIED`, and
   leaving the command (Ctrl-C) stops the wait. Each call asks again.
-- With `--tab`, the CLI is an outside agent that named its tab; an asking tool waits on its permission card
-  the same way.
+- With `--tab` or `--session`, the CLI is an outside agent that named its page or its session; an asking tool
+  waits on its permission card the same way.
 - With no `.conciv/server.json` in this folder or a parent and no `CONCIV_PORT`, the CLI uses the most
   recently started dev server on this machine and acts on that server's latest chat. It is an outside
   agent that named no tab, so an asking tool still shows the permission card in the tab, on the same

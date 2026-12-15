@@ -64,8 +64,9 @@ query and hash values and secret route params. The same answer reaches the model
 the terminal and the thread's tool card.
 
 The terminal runs the page tools as `conciv tools page <verb>`: the engine's `registry.invoke` runs the plugin's
-tool for the session `--tab` or `CONCIV_SESSION_ID` names. No page tool asks for permission, `eval` included: each runs
-once the session has an open tab.
+tool for the session `--session` or `CONCIV_SESSION_ID` names, on the page `--tab` names (else the tab the user
+focused last). No page tool asks for permission, `eval` included: each runs once the session has an open tab or the
+call names an open page.
 
 A queue hands its work to the core job service: `runQueue` (`src/connection.ts`) starts a job (`ctx.job.start`, id
 `pq_<queueId>`, recovery `{kind: 'page-queue', sessionID, queueId, caller}`) whose run waits for the queue to finish. A

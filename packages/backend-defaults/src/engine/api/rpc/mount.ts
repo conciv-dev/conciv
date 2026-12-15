@@ -119,7 +119,11 @@ export type RpcDeps = {
   runtime: CoreRuntime
   allowedOrigins: ReadonlySet<string>
   auth: AuthRouter
-  admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
+  admitOutside: (
+    scope: SessionScope,
+    caller: {client: string | null; browserTabId: BrowserTabId | null},
+    signal: AbortSignal,
+  ) => Promise<string | null>
   search: ReturnType<typeof createSessionSearch>
   settings: ReturnType<typeof createSettingsStorage>
   hub: ReturnType<typeof createHubInstaller>
@@ -328,8 +332,9 @@ function admitHubCaller(deps: RpcDeps, context: RpcContext, scope: SessionScope)
   const hub = hubOrigin((header) => rpcHeader(context, header))
   if (hub === null) return Effect.void
   return Effect.gen(function* () {
+    const browserTabId = yield* headerBrowserTabId(context)
     const refusal =
-      (yield* Effect.promise((signal) => deps.admitOutside(scope, hub.client, signal))) ??
+      (yield* Effect.promise((signal) => deps.admitOutside(scope, {client: hub.client, browserTabId}, signal))) ??
       (yield* Effect.promise(() => deps.hub.refusal(hub.client)))
     if (refusal !== null) return yield* approvalDenied(refusal)
   })

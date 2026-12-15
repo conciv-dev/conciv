@@ -254,6 +254,7 @@ export const answerPermission = Effect.fn('core.permissions.answer')(function* (
 export const assertOutsideAgent = Effect.fn('core.permissions.assertOutsideAgent')(function* (
   sessionId: SessionId,
   client: string,
+  browserTabId: BrowserTabId | null,
 ): Effect.fn.Return<void, EvlogError, Permission.Interface> {
   yield* Effect.annotateCurrentSpan({sessionId, client})
   const permission = yield* Permission.Service
@@ -263,7 +264,7 @@ export const assertOutsideAgent = Effect.fn('core.permissions.assertOutsideAgent
     resources: [client],
     save: [client],
     fallback: 'ask',
-    metadata: {client},
+    metadata: {client, browserTabId},
   })
 })
 

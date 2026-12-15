@@ -266,9 +266,9 @@ function typeText(schema: Record<string, unknown>, name: string): string {
   return rendered.declaration.startsWith(prefix) ? rendered.declaration.slice(prefix.length) : rendered.name
 }
 
-export function nestedInput(schema: SchemaInput, tab: JSONSchema): JSONSchema {
+export function nestedInput(schema: SchemaInput, target: {tab: JSONSchema; session: JSONSchema}): JSONSchema {
   const input = convertSchemaToJsonSchema(schema) ?? {type: 'object', properties: {}}
-  return {type: 'object', properties: {tab, input}, required: ['input']}
+  return {type: 'object', properties: {...target, input}, required: ['input']}
 }
 
 export function describeSchemas(

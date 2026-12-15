@@ -1,10 +1,12 @@
 import {ORPCError, safe} from '@orpc/client'
 import {z} from 'zod'
 import {
+  CONCIV_BROWSER_TAB_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
   CONCIV_SESSION_HEADER,
   isSessionId,
+  type BrowserTabId,
   type SessionId,
 } from '@conciv/types/chat-types'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
@@ -62,15 +64,18 @@ async function sessionId(origin: string, token: string | undefined): Promise<Ses
   return resolved.sessionId
 }
 
-export type CliTarget = {tab: SessionId | null}
+export type CliTarget = {tab: BrowserTabId | null; session: SessionId | null}
 
 type RpcCall<Answer> = (rpc: EngineClient, sessionId: SessionId) => Promise<Answer>
 
 type EngineOrigin = Awaited<ReturnType<typeof engineOrigin>>
 
 async function withSession<Answer>(engine: EngineOrigin, target: CliTarget, call: RpcCall<Answer>): Promise<Answer> {
-  const id = target.tab ?? (await sessionId(engine.origin, engine.token))
-  const session = {[CONCIV_SESSION_HEADER]: id}
+  const id = target.session ?? (await sessionId(engine.origin, engine.token))
+  const session = {
+    [CONCIV_SESSION_HEADER]: id,
+    ...(target.tab === null ? {} : {[CONCIV_BROWSER_TAB_HEADER]: target.tab}),
+  }
   const hub = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: callingAgent(process.env)}
   return call(
     makeRpcClient(engine.origin, {token: engine.token, headers: engine.outside ? {...session, ...hub} : session}),
@@ -91,7 +96,7 @@ export async function runRpc<Answer>(
   call: RpcCall<Answer>,
   where?: string,
 ): Promise<JsonOutcome<Answer>> {
-  const engine = await engineOrigin(process.cwd(), process.env, target.tab)
+  const engine = await engineOrigin(process.cwd(), process.env, target)
   return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, target, call), where)}
 }
 

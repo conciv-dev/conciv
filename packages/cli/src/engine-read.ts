@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
 export const ENGINE_READ_MS = 2_000
@@ -57,18 +57,20 @@ export function homeRead(home: string, reading: Promise<Checked>): Promise<Check
   })
 }
 
-function readState(rpc: EngineClient, sessionId: SessionId, options: Signal): Promise<BrowserTabList> {
-  return rpc.tabs.list({sessionId}, options)
+export type Named = {tabId: BrowserTabId} | {sessionId: SessionId}
+
+function readState(rpc: EngineClient, named: Named, options: Signal): Promise<BrowserTabList> {
+  return rpc.tabs.list(named, options)
 }
 
 function askTab<Row extends {apiBase: string; token: string}>(
   row: Row,
-  tab: SessionId,
+  named: Named,
   timeoutMs: number,
 ): Promise<TabAsk<Row>> {
   const rpc = makeRpcClient(row.apiBase, {token: row.token})
   const options = {signal: AbortSignal.timeout(timeoutMs)}
-  return Promise.all([readState(rpc, tab, options), rpc.meta.project(undefined, options)]).then(
+  return Promise.all([readState(rpc, named, options), rpc.meta.project(undefined, options)]).then(
     ([state, project]): TabAsk<Row> => ({
       row,
       answer: {open: state.tabs.length > 0, instructions: project.instructions},
@@ -78,8 +80,8 @@ function askTab<Row extends {apiBase: string; token: string}>(
   )
 }
 
-export function askTabs(rows: EngineRow[], tab: SessionId, timeoutMs: number): Promise<TabAsk[]> {
-  return Promise.all(rows.map((row) => askTab(row, tab, timeoutMs)))
+export function askTabs(rows: EngineRow[], named: Named, timeoutMs: number): Promise<TabAsk[]> {
+  return Promise.all(rows.map((row) => askTab(row, named, timeoutMs)))
 }
 
 export async function listTabs(home: string): Promise<TabsListing> {

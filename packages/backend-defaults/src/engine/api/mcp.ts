@@ -6,6 +6,7 @@ import {defineTool} from '@conciv/types/chat-tool-types'
 import {failureText, safeStringify, type CodeReply} from '@conciv/protocol'
 import {HTTPException} from 'hono/http-exception'
 import {
+  BrowserTabId,
   CONCIV_CLAUDE_SESSION_HEADER,
   CONCIV_SESSION_HEADER,
   isHarnessSessionId,
@@ -33,6 +34,7 @@ import {
   DISCOVER_TOOLS_DESCRIPTION,
   executeDescription,
   LIST_TABS_DESCRIPTION,
+  SESSION_DESCRIPTION,
   TAB_DESCRIPTION,
 } from './mcp-descriptions.js'
 import {WaitJobsInputSchema, WAIT_JOBS_DESCRIPTION, WAIT_JOBS_TOOL_NAME} from '../../code-mode-job.js'
@@ -57,22 +59,25 @@ const DISCOVER_TOOL_NAME = 'discover_tools'
 
 const LIST_TABS_TOOL_NAME = 'list_tabs'
 
-const TabSchema = SessionId.brand<'ConcivSessionId', 'inout'>().optional().describe(TAB_DESCRIPTION)
+const target = {
+  tab: BrowserTabId.brand<'ConcivBrowserTabId', 'inout'>().optional().describe(TAB_DESCRIPTION),
+  session: SessionId.brand<'ConcivSessionId', 'inout'>().optional().describe(SESSION_DESCRIPTION),
+}
 
-const ExecuteToolSchema = ExecuteInputSchema.extend({tab: TabSchema})
+const ExecuteToolSchema = ExecuteInputSchema.extend(target)
 
-const DiscoverToolSchema = z.object({toolNames: z.array(z.string()), tab: TabSchema})
+const DiscoverToolSchema = z.object({toolNames: z.array(z.string()), ...target})
 
-const WaitJobsToolSchema = WaitJobsInputSchema.extend({tab: TabSchema})
+const WaitJobsToolSchema = WaitJobsInputSchema.extend(target)
 
-const ListTabsToolSchema = z.object({tab: TabSchema})
+const ListTabsToolSchema = z.object(target)
 
-const DirectArgsSchema = z.object({tab: TabSchema, input: z.unknown()})
+const DirectArgsSchema = z.object({...target, input: z.unknown()})
 
 export type McpVars = {mcp: CallDeps}
 
 type InSession = (
-  tab: SessionId | undefined,
+  target: {tab?: BrowserTabId; session?: SessionId},
   kind: CallKind,
   run: (code: CodeSession) => Promise<CodeReply>,
 ) => Promise<CodeReply>
@@ -84,14 +89,14 @@ function sandboxTools(catalog: ToolCatalog, inSession: InSession) {
       name: EXECUTE_TOOL_NAME,
       description: executeDescription(catalog.inventory),
       inputSchema: ExecuteToolSchema,
-    }).server((args) => inSession(args.tab, 'act', (code) => code.execute(args.typescriptCode))),
+    }).server((args) => inSession(args, 'act', (code) => code.execute(args.typescriptCode))),
     defineTool({
       name: DISCOVER_TOOL_NAME,
       description: DISCOVER_TOOLS_DESCRIPTION,
       inputSchema: DiscoverToolSchema,
-    }).server((args) => inSession(args.tab, 'act', (code) => code.discover(args.toolNames))),
+    }).server((args) => inSession(args, 'act', (code) => code.discover(args.toolNames))),
     defineTool({name: WAIT_JOBS_TOOL_NAME, description: WAIT_JOBS_DESCRIPTION, inputSchema: WaitJobsToolSchema}).server(
-      (args) => inSession(args.tab, 'read', (code) => code.wait(args.jobs)),
+      (args) => inSession(args, 'read', (code) => code.wait(args.jobs)),
     ),
   ]
 }
@@ -104,14 +109,14 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   }).server(async (args) => {
     const refusal = await admitCaller(deps, request)
     if (refusal !== null) return refusedReply(refusal)
-    const tabs = await deps.tabRows(args.tab)
+    const tabs = await deps.tabRows(args)
     return {content: [{type: 'text', text: safeStringify({tabs})}], structuredContent: {tabs}}
   })
 }
 
 async function engineTools(deps: CallDeps, catalog: ToolCatalog, request: CallRequest) {
-  const inSession: InSession = (tab, kind, run) =>
-    admit(deps, request, tab, kind)
+  const inSession: InSession = (named, kind, run) =>
+    admit(deps, request, named, kind)
       .then(async (admitted) =>
         typeof admitted === 'string' ? refusedReply(admitted) : run(await openCodeSession(deps, admitted, request)),
       )
@@ -125,11 +130,14 @@ async function engineTools(deps: CallDeps, catalog: ToolCatalog, request: CallRe
         defineTool({
           name: capability.name,
           description: capability.description,
-          inputSchema: nestedInput(capability.inputSchema, {type: 'string', description: TAB_DESCRIPTION}),
+          inputSchema: nestedInput(capability.inputSchema, {
+            tab: {type: 'string', description: TAB_DESCRIPTION},
+            session: {type: 'string', description: SESSION_DESCRIPTION},
+          }),
         }).server((args) => {
           const parsed = DirectArgsSchema.safeParse(args)
           if (!parsed.success) return failedReply(parsed.error)
-          return inSession(parsed.data.tab, 'act', (code) => code.direct(capability.name, parsed.data.input))
+          return inSession(parsed.data, 'act', (code) => code.direct(capability.name, parsed.data.input))
         }),
       catch: (cause): UnavailableTool => ({
         name: capability.name,

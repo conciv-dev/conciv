@@ -300,15 +300,17 @@ describe.concurrent('outside agents', () => {
 
     const other = await connect(engine).sessions.create()
     const bound = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: other.sessionId})
-    expect(await bound.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})).toEqual({
-      content: [
-        {
-          type: 'text',
-          text: `${aiErrors.TAB_NOT_YOURS.code}: tab ${tab} is not yours to act in: a call acts in its own session; leave tab out`,
-        },
-      ],
-      isError: true,
-    })
+    expect(await bound.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], session: tab}})).toEqual(
+      {
+        content: [
+          {
+            type: 'text',
+            text: `${aiErrors.SESSION_NOT_YOURS.code}: session ${tab} is not yours to act in: a call acts in its own session; leave session out`,
+          },
+        ],
+        isError: true,
+      },
+    )
 
     withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'codex', Date.now()))
     const codex = await mcpAgent(engine, {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'codex'})

@@ -87,7 +87,7 @@ import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage
 import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
-import {readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
+import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
@@ -1028,16 +1028,20 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 
   const admitOutside = async (
     scope: SessionScope,
-    client: string | null,
+    {client, browserTabId}: {client: string | null; browserTabId: BrowserTabId | null},
     signal: AbortSignal,
   ): Promise<string | null> => {
     const row = await currentRow(rows, scope.id)
     const deleted = (row?.deletedAt ?? null) !== null
     if (opts.cfg.hubAccess === 'open' && !deleted) return null
     if (row === null || deleted) return `session "${scope.id}" does not exist`
-    const exit = await pluginHost.runUnitExit('mcp.request', assertOutsideAgent(scope.id, client ?? UNNAMED_CLIENT), {
-      signal,
-    })
+    const exit = await pluginHost.runUnitExit(
+      'mcp.request',
+      assertOutsideAgent(scope.id, client ?? UNNAMED_CLIENT, browserTabId),
+      {
+        signal,
+      },
+    )
     return readOutsideRefusal(exit, client)
   }
 
@@ -1063,7 +1067,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     unavailable: reportUnavailable,
     sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     forSession: (sessionId) => runtime.forSession(sessionId),
-    tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
     admitOutside,
     hubRefusal: hub.refusal,
