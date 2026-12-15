@@ -135,7 +135,11 @@ describe('the agent records during a reply', () => {
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
     })
-    await renderTestApp({engine, plugins: [pageTestPlugin]})
+    await renderTestApp({
+      engine,
+      plugins: [pageTestPlugin],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
+    })
     await served.arrived
     const capture = z.object({captureId: z.string()}).parse(await engine.session.tool('recording_start').call({}))
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
