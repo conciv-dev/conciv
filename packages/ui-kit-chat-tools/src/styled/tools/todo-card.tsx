@@ -15,7 +15,7 @@ const STATUS_ICON: Record<TodoItemStatus, LucideIcon> = {
   completed: CircleCheckBig,
 }
 
-const ROW = 'flex items-start gap-1.75 py-0.5'
+const ROW = 'flex items-start gap-1.5 py-0.5'
 const ROW_STATUS: Record<TodoItemStatus, string> = {
   pending: 'color-muted',
   in_progress: 'color-base',
