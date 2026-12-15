@@ -205,6 +205,22 @@ export const layer = Layer.effect(
         })
         return chosen
       }),
+      byId: Effect.fn('Tab.byId')(function* (tabId) {
+        const [row] = yield* db
+          .select()
+          .from(TabTable)
+          .where(and(eq(TabTable.id, tabId), eq(TabTable.open, true)))
+          .all()
+          .pipe(Effect.orDie)
+        if (row === undefined) return yield* Effect.fail(tabErrors.NOT_OPEN())
+        return readTab(row, row.focused_at === null ? null : row.id)
+      }),
+      latest: Effect.fn('Tab.latest')(function* () {
+        const rows = yield* db.select().from(TabTable).where(eq(TabTable.open, true)).all().pipe(Effect.orDie)
+        const [last] = rows.toSorted(byLastFocused)
+        if (last === undefined) return yield* Effect.fail(tabErrors.NONE_OPEN())
+        return readTab(last, last.focused_at === null ? null : last.id)
+      }),
       sessions: Effect.fn('Tab.sessions')(function* () {
         const rows = yield* db
           .selectDistinct({sessionId: TabTable.session_id})

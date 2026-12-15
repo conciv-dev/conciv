@@ -18,7 +18,7 @@ import type {LogsDomain} from './logs.js'
 import type {SkillDomain} from './skill.js'
 import type {StorageDomain} from './storage.js'
 import type {ToolDomain} from './tool.js'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import type {Log as EvlogLog} from 'evlog'
 
@@ -66,6 +66,8 @@ export interface BrowserTabDomain {
   readonly list: (sessionId: SessionId) => Promise<BrowserTabList>
   /** @remarks The tab a call runs in: the one named, else the first `list` lists; rejects `tab.NONE_OPEN` or `tab.UNKNOWN`. */
   readonly resolve: (sessionId: SessionId, tabId?: string) => Promise<BrowserTab>
+  /** @remarks The open tab with that id, whatever session it shows; rejects `tab.NOT_OPEN`. */
+  readonly byId: (tabId: BrowserTabId) => Promise<BrowserTab>
   readonly sessions: () => Promise<SessionId[]>
 }
 

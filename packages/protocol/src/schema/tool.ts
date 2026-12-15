@@ -55,7 +55,8 @@ interface BaseOptions {
   readonly permission?: string
   /**
    * @remarks The tool runs in one of the session's browser tabs. The platform adds an optional `tabId` to the input the agent
-   * sees, picks the tab (the one named, else the first `browser_tabs.list` lists), fails the call when there is none, and calls
+   * sees, picks the tab (the one named, else `browserTabId`, the tab the call came from, else the open tab focused last),
+   * fails the call when there is none, and calls
    * `execute` with the input without `tabId` and the tab on `context.tab`.
    */
   readonly inTab?: boolean

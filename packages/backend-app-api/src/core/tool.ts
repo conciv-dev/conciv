@@ -86,7 +86,8 @@ export const layer = Layer.effect(
     const placed = Effect.fn('Tool.placed')(function* (tool: Tool.Info, input: unknown, context: Tool.Context) {
       if (tool.options?.inTab !== true) return {input, context}
       const named = yield* placement(tool, input)
-      const tab = yield* tabs.resolve(context.sessionId, named.tabId).pipe(Effect.mapError(refusedTab))
+      const tabId = named.tabId ?? context.browserTabId
+      const tab = yield* (tabId === null ? tabs.latest() : tabs.byId(tabId)).pipe(Effect.mapError(refusedTab))
       const inTab: Tool.TabContext = {...context, tab}
       return {input: named.input, context: inTab}
     })

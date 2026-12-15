@@ -138,8 +138,8 @@ A tool that acts on the user's page calls the page plugin's RPC (`ctx.rpc(PageDe
 `Definition` imported from `@conciv/protocol/page`; `packages/plugins/tanstack/src/tools.ts:8,104`), which
 runs the matching `PageOperation` the plugin's browser part added. The open tabs are the engine's, and the
 platform picks the one a call runs in: declare `inTab: true` in the tool's options, and the platform adds an
-optional `tabId` to the input the agent sees, takes the tab named or else the first `browser_tabs.list` lists,
-refuses the call when there is none, and calls `execute` without `tabId` and with the tab on `context.tab`
+optional `tabId` to the input the agent sees, takes the tab named, else the tab the call came from
+(`context.browserTabId`), else the open tab the user focused last, refuses the call when there is none, and calls `execute` without `tabId` and with the tab on `context.tab`
 (`packages/backend-app-api/src/core/tool.ts:82-88`). The tool passes `context.tab.id` to the page and never
 lists or picks a tab itself (`packages/plugins/tanstack/src/tools.ts:27,121`).
 
