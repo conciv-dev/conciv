@@ -32,7 +32,7 @@ A query `enabled` only while `connected()`, from `packages/frontend-defaults/src
 const registryCatalog = useQuery(() => ({...utils.registry.catalog.queryOptions(), enabled: connected()}))
 ```
 
-From `packages/frontend-defaults/src/routes/panel._authed.$sessionId.tsx:12-17` (a prefetch in a route's `beforeLoad`; code that cannot call hooks reads `context.conciv`):
+From `packages/frontend-defaults/src/routes/panel._authed.$sessionId.tsx:13-18` (a prefetch in a route's `beforeLoad`; code that cannot call hooks reads `context.conciv`):
 
 ```ts
 const resolved = await context.conciv.queryClient.ensureQueryData({
