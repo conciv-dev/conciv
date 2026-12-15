@@ -14,6 +14,8 @@ export const CONCIV_ORIGIN_HEADER = 'x-conciv-origin'
 
 export const CONCIV_CLIENT_HEADER = 'x-conciv-client'
 
+export const CONCIV_BROWSER_TAB_HEADER = 'x-conciv-browser-tab-id'
+
 export const DraftItemSchema = z.object({key: z.string(), value: z.json()})
 
 export type DraftItem = z.infer<typeof DraftItemSchema>
@@ -74,6 +76,16 @@ export type SessionId = z.infer<typeof SessionId>
 
 export function isSessionId(id: unknown): id is SessionId {
   return SessionId.safeParse(id).success
+}
+
+export const BrowserTabId = z
+  .string()
+  .regex(/^tab_[a-f0-9-]{36}(\.[a-f0-9-]{36}){0,7}$/u)
+  .brand<'ConcivBrowserTabId'>()
+export type BrowserTabId = z.infer<typeof BrowserTabId>
+
+export function createBrowserTabId(): BrowserTabId {
+  return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
 }
 
 export const HarnessSessionId = z

@@ -2,12 +2,13 @@ import {Show, createResource, onCleanup, untrack, type JSX, type ParentProps} fr
 import type {EvlogError} from 'evlog'
 import {causeFrom, persistenceErrors} from '@conciv/errors'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import {createBrowserTabId} from '@conciv/types/chat-types'
 import type {WebStorage} from '@internal/storage-history'
 import {createSimpleContext} from '../../app/simple-context.js'
 import {usePlatform} from '../../app/platform.js'
 import {useSetupErrors} from '../../app/setup-errors.js'
 import {readSessionStorage} from '../persistence/session-storage.js'
-import {claimBrowserTab, freshTabId, tabIdKey} from './tab-claim.js'
+import {claimBrowserTab, tabIdKey} from './tab-claim.js'
 import type {ClaimedTab} from './tab-claim-machine.js'
 
 function openTabStorage(widget: WidgetId, report: (error: EvlogError) => void): WebStorage | undefined {
@@ -40,7 +41,7 @@ export function BrowserTabProvider(props: ParentProps): JSX.Element {
           signal: claiming.signal,
           report,
         })
-      : {tab: freshTabId(), persist: false},
+      : {tab: createBrowserTabId(), persist: false},
   )
   return (
     <Show when={claimed()} keyed>

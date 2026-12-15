@@ -1,10 +1,17 @@
 import {Schema} from 'effect'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {optional} from '../schema.js'
 import * as EventDefinition from './event.js'
 import {SessionId} from './session-id.js'
 
+function isBrowserTabId(value: string): value is BrowserTabId {
+  return BrowserTabId.safeParse(value).success
+}
+
+const TabId = Schema.String.pipe(Schema.refine(isBrowserTabId))
+
 const BrowserTab = Schema.Struct({
-  id: Schema.String,
+  id: TabId,
   url: Schema.String,
   title: Schema.String,
   focused: Schema.Boolean,
@@ -13,7 +20,7 @@ const BrowserTab = Schema.Struct({
 
 const Ref = {
   sessionID: SessionId.pipe(optional),
-  tabId: Schema.String,
+  tabId: TabId,
 }
 
 const options = {

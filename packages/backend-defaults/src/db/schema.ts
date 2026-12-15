@@ -1,5 +1,5 @@
 import {foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
-import type {DraftItem, SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, DraftItem, SessionId} from '@conciv/types/chat-types'
 import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 
@@ -81,7 +81,7 @@ export const widgetHistory = sqliteTable(
   'widget_history',
   {
     widget: text('widget').notNull(),
-    tab: text('tab').notNull(),
+    tab: text('tab').$type<BrowserTabId>().notNull(),
     writer: text('writer').notNull(),
     seenAt: integer('seen_at').notNull(),
   },
@@ -96,7 +96,7 @@ export const widgetHistoryCommand = sqliteTable(
   'widget_history_command',
   {
     widget: text('widget').notNull(),
-    tab: text('tab').notNull(),
+    tab: text('tab').$type<BrowserTabId>().notNull(),
     seq: integer('seq').notNull(),
     command: text('command', {mode: 'json'}).$type<HistoryCommand>().notNull(),
   },

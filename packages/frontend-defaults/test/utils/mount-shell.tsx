@@ -1,7 +1,7 @@
 import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
 import {createPanelProxy, type PanelProxy} from '@conciv/protocol/widget'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'

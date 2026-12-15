@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {
   startTabClaim,
   transitionTabClaim,

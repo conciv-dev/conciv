@@ -1,4 +1,4 @@
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId} from '@conciv/types/chat-types'
 
 const MAX_TAB_SEGMENTS = 8
 

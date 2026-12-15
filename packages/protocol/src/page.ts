@@ -1,7 +1,6 @@
 import {z} from 'zod'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import * as Rpc from './schema/rpc.js'
-import {BrowserTabId} from './schema/browser-tab.js'
 import {SourceLocSchema} from './source-location.js'
 
 export const ELEMENT_CAPTURE_KINDS = ['before', 'after'] as const

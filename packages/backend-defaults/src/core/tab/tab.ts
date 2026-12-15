@@ -1,7 +1,7 @@
 import {and, desc, eq, isNull} from 'drizzle-orm'
 import {Deferred, Effect, HashMap, Layer, Option, Ref, Semaphore, Stream, SubscriptionRef} from 'effect'
 import type {EvlogError} from 'evlog'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabOpen} from '@conciv/protocol/schema/browser-tab'
 import * as SessionEvent from '@conciv/protocol/schema/session-event'
 import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
@@ -23,7 +23,7 @@ type Live = {
 
 type Row = typeof TabTable.$inferSelect
 
-function readTab(row: Row, focusedTabId: string | null): BrowserTab {
+function readTab(row: Row, focusedTabId: BrowserTabId | null): BrowserTab {
   return {id: row.id, url: row.url, title: row.title, focused: row.id === focusedTabId, visible: row.visible}
 }
 
@@ -53,13 +53,13 @@ export const layer = Layer.effect(
     const location = yield* Location.Service
     const sessions = yield* Session.Service
     const lock = yield* Semaphore.make(1)
-    const live = yield* Ref.make(HashMap.empty<string, Live>())
+    const live = yield* Ref.make(HashMap.empty<BrowserTabId, Live>())
     const version = yield* SubscriptionRef.make(0)
 
-    const close = (tabId: string, entry: Pick<Live, 'sessionId' | 'connectionId'>) =>
+    const close = (tabId: BrowserTabId, entry: Pick<Live, 'sessionId' | 'connectionId'>) =>
       bus.publish(BrowserTabEvent.Closed, {sessionID: entry.sessionId, tabId, connectionId: entry.connectionId})
 
-    const closeAll = (entries: HashMap.HashMap<string, Live>) =>
+    const closeAll = (entries: HashMap.HashMap<BrowserTabId, Live>) =>
       Effect.forEach(
         entries,
         ([tabId, entry]) =>
