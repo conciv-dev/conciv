@@ -23,6 +23,7 @@ App shell pieces: launcher FAB, notices and toasts, engine unreachable notice, p
 - `plugin-surfaces.tsx`: where the routes draw the plugin host: route-backed panel tabs and their status bar entries, the `page.overlay` slot (inside an Ark `FocusTrap` while an overlay that hides the widget is open) and the `window.bottom` slot.
 - `error-screen.tsx`, `pending.tsx`, `refresh-button.tsx`, `rpc-error-message.ts`: error, empty and pending screens, and the rpc error sentences (`SESSION_NOT_FOUND_MESSAGE` is `This session no longer exists.`).
 - `route-error.tsx`: `RouteError`, the router's `defaultErrorComponent`: the `ErrorScreen` for a failed route, its connection from `useEngine()` and its login from `useLogin()`.
+- `session-not-found.tsx`: `SessionNotFound`, the router's `defaultNotFoundComponent`: the ui-kit-system `Empty` parts (icon `message-square`, "This session doesn't exist", "The link may be wrong, or the session was deleted.") and one outline `Link` "New session" to `/panel`, focused when it shows; the `$sessionId` route throws its `notFound` at `/panel/_authed`, so it shows in the panel body with no title bar
 - The layer stack lives in `@internal/frontend-app-api/lib/layers`.
 
 ## Invariants
