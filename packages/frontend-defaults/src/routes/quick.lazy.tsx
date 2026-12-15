@@ -4,7 +4,7 @@ import type {SessionMeta} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {For, Show, Suspense, createMemo, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
+import {For, Show, Suspense, createUniqueId, onCleanup, onMount, type JSX} from 'solid-js'
 import {Button, buttonClass, createResizable, Kbd, Tooltip} from '@conciv/ui-kit-system'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
@@ -148,12 +148,8 @@ function QuickLayer(): JSX.Element {
   const router = useRouter()
   const search = Route.useSearch()
   const onGutterDown = createGutterDrag()
-  const paneIds = createMemo(
-    on(
-      () => search().panes,
-      () => search().panes.filter((sessionId) => !sessions.deleted(sessionId)),
-    ),
-  )
+  const context = Route.useRouteContext()
+  const paneIds = () => context().panes
   const focusedIndex = () => Math.min(search().focus, Math.max(0, paneIds().length - 1))
 
   let rowEl: HTMLDivElement | undefined
