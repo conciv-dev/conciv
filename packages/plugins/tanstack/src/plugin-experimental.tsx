@@ -472,7 +472,7 @@ const routeManifestCard: Card = (ui, logo) => (props) => {
                   <span class="color-primary tracking-wider shrink-0 w-16 uppercase">
                     {route.dynamic ? 'dynamic' : ''}
                   </span>
-                  <span class="text-xs color-faint tracking-wider shrink-0 w-16 uppercase">{route.kind}</span>
+                  <span class="text-xs color-faint tracking-wider shrink-0 w-14 uppercase">{route.kind}</span>
                 </CardRow>
               )}
             </For>

@@ -18,7 +18,7 @@ const SOURCE_ICON = 'size-1lh flex-none inline-flex items-center justify-center 
 const AGENT_TEXT = 'color-muted font-mono text-sm whitespace-pre-wrap break-all'
 const CARD_SNAPSHOT = 'block w-auto h-auto max-w-full max-h-40cqh'
 
-const STAGED_SNAPSHOT = 'block h-12 w-40 object-contain'
+const STAGED_SNAPSHOT = 'block h-14 w-40 object-contain'
 
 const LOADING_ROW = 'flex items-center gap-2'
 

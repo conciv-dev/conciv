@@ -25,7 +25,7 @@ const HEX_INPUT =
 const PRESETS = 'flex flex-wrap items-center gap-1.5'
 const PRESET =
   'grid place-items-center size-6 p-0 rounded-pill bg-transparent border-2 border-transparent cursor-pointer trans-border focus-ring data-checked:border-primary-edge data-disabled:opacity-50 data-disabled:cursor-not-allowed'
-const PRESET_SWATCH = 'grid place-items-center size-4 rounded-pill leading-3 icon-xl'
+const PRESET_SWATCH = 'grid place-items-center size-4.5 rounded-pill leading-3 icon-xl'
 const PANEL_EDGE = '[filter:drop-shadow(0_0_1px_var(--chat-surface))]'
 const PRESET_CHECK = `color-inverted ${PANEL_EDGE}`
 const CONTENT = `not-data-open:hidden data-open:flex ${POPUP_IN} flex-col gap-3 w-56 p-3 z-dropdown rounded-lg bg-base border border-base shadow-lg focus-visible:outline-none`

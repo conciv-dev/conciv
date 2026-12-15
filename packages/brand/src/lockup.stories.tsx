@@ -21,9 +21,9 @@ function ToneRow(props: {label: string; light: string; dark: string}) {
   return (
     <div class="flex gap-4 items-center">
       <span class="text-sm w-24">{props.label}</span>
-      <img src={props.light} alt={`conciv ${props.label}, on light`} class="h-12" />
+      <img src={props.light} alt={`conciv ${props.label}, on light`} class="h-14" />
       <div class="p-2 rounded" style={{background: '#15161A'}}>
-        <img src={props.dark} alt={`conciv ${props.label}, on dark`} class="h-12" />
+        <img src={props.dark} alt={`conciv ${props.label}, on dark`} class="h-14" />
       </div>
     </div>
   )
@@ -57,5 +57,5 @@ export const Wordmark: Story = {
 }
 
 export const Component: Story = {
-  render: () => <ConcivLockup class="h-12" />,
+  render: () => <ConcivLockup class="h-14" />,
 }

@@ -9,7 +9,7 @@ type Story = StoryObj<typeof ConcivLockup>
 export const HoverToWake: Story = {
   render: () => (
     <a href="#brand" aria-label="conciv home">
-      <ConcivLockup class="h-12" interactive />
+      <ConcivLockup class="h-14" interactive />
     </a>
   ),
   play: async ({canvasElement}) => {

@@ -41,10 +41,10 @@ const DOCK_MARK_AT: Record<TriggerEdge, string> = {
 }
 const EDGE_TAB = 'fixed z-drag shadow-lg touch-none select-none before:content-empty before:absolute'
 const EDGE_TAB_AT: Record<TriggerEdge, string> = {
-  left: 'w-4 h-11 flex-col rounded-l-none before:inset-y-0 before:left-0 before:w-11',
-  right: 'w-4 h-11 flex-col rounded-r-none before:inset-y-0 before:right-0 before:w-11',
-  top: 'w-11 h-4 rounded-t-none before:inset-x-0 before:top-0 before:h-11',
-  bottom: 'w-11 h-4 rounded-b-none before:inset-x-0 before:bottom-0 before:h-11',
+  left: 'w-4.5 h-11 flex-col rounded-l-none before:inset-y-0 before:left-0 before:w-11',
+  right: 'w-4.5 h-11 flex-col rounded-r-none before:inset-y-0 before:right-0 before:w-11',
+  top: 'w-11 h-4.5 rounded-t-none before:inset-x-0 before:top-0 before:h-11',
+  bottom: 'w-11 h-4.5 rounded-b-none before:inset-x-0 before:bottom-0 before:h-11',
 }
 const EDGE_TAB_LIVE = 'pointer-events-auto'
 const EDGE_TAB_HIDDEN = 'invisible pointer-events-none'
