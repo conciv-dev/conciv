@@ -258,6 +258,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, utils: QueryUt
     router: () => ({routing: () => false}),
     keybinds: () => ({keybind: () => [], keys: (bind) => (bind === 'none' ? [] : [bind]), matches: () => false}),
     servers: () => ({list: () => [server.id], get: (id) => (id === server.id ? server : undefined)}),
+    browserTab: () => ({id: session.browserTab.id}),
     sessions: () => ({list: () => [session], current: () => session, attached: () => session}),
     tabs: () => ({
       list: () => [{key: session.tab, session, active: true}],

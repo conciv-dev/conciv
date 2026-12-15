@@ -32,7 +32,7 @@ export type RequestSettlement =
 type Queueing = Extract<Action, {readonly type: 'queue' | 'queue_async'}>
 
 export type QueueStart = {
-  tabId: string
+  tabId: BrowserTabId
   agentId: string
   action: Queueing
   toolCallId: string
@@ -45,7 +45,7 @@ export type QueueStart = {
 type Play = (
   sessionId: SessionId,
   play: {
-    tabId: string
+    tabId: BrowserTabId
     action: Action
     agentId: string
     toolCallId: string

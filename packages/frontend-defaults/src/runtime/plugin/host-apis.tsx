@@ -148,6 +148,7 @@ export function createHostApis() {
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
   const located = createLocatedWrites()
+  const {tab} = useBrowserTab()
   const {engine: connectedEngine} = useEngine()
   const {client: rpc, utils} = useRpc()
   const client = usePluginClient()
@@ -356,6 +357,7 @@ export function createHostApis() {
       list: () => [engine.id],
       get: (id) => (id === engine.id ? engine : undefined),
     }),
+    browserTab: () => ({id: tab}),
     sessions: () => ({
       list: () => current()?.sessions() ?? [],
       current: () => current()?.current(),

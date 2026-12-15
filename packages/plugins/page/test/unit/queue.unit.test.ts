@@ -1,7 +1,7 @@
 import {makeMethods} from '@effect/vitest'
 import {Deferred, Effect, Fiber} from 'effect'
 import {describe, expect, test, vi} from 'vitest'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {makeQueues, type QueueStart, type RequestSettlement} from '../../src/queue.js'
 
 describe('waiting on a queue', () => {
@@ -25,7 +25,7 @@ describe('waiting on a queue', () => {
           journal: () => Effect.void,
         })
         const {queueId} = yield* queues.start(sessionId, {
-          tabId: 'tab_11111111-1111-4111-8111-111111111111',
+          tabId: BrowserTabId.parse('tab_11111111-1111-4111-8111-111111111111'),
           agentId: 'agent',
           toolCallId: 'c1',
           origin: 'chat',

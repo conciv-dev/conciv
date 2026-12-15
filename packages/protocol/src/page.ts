@@ -581,7 +581,7 @@ export const Outcome = z.discriminatedUnion('type', [
   }),
 ])
 export type Outcome = z.infer<typeof Outcome>
-const request = {sessionId: SessionId, tabId: BrowserTabId, requestId: z.string()}
+const request = {sessionId: SessionId.optional(), tabId: BrowserTabId, requestId: z.string()}
 const errors = {unavailable: z.object({})}
 export const Control = z.discriminatedUnion('type', [
   z.object({type: z.literal('command'), tabId: BrowserTabId, requestId: z.string()}),

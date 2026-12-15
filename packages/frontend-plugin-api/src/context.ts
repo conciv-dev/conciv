@@ -1,4 +1,5 @@
 import type {Accessor} from 'solid-js'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {
   BaseContext,
   App,
@@ -243,6 +244,15 @@ export interface Context extends BaseContext {
    * ```
    */
   readonly servers: Servers
+  /**
+   * The browser tab this window is: the id the engine knows the page by, whether or not a chat is attached.
+   *
+   * @example
+   * ```ts
+   * const mine = (tabId: string) => tabId === ctx.browserTab.id
+   * ```
+   */
+  readonly browserTab: {readonly id: BrowserTabId}
 }
 
 type Handle<S> =
