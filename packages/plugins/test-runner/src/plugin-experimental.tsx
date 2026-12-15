@@ -80,7 +80,7 @@ function Disclosure(props: {
           <props.ui.Icon name="chevron-down" />
         </span>
       </summary>
-      <div class="text-sm color-muted py-1.25 ps-4">{props.children}</div>
+      <div class="text-sm color-muted py-1 ps-4">{props.children}</div>
     </details>
   )
 }
@@ -88,7 +88,7 @@ function Disclosure(props: {
 function TestLine(props: {test: TestRow; labelId?: string}): JSX.Element {
   return (
     <>
-      <span class={`rounded-pill shrink-0 size-1.75 inline-block ${DOT_TONE[props.test.state]}`} />
+      <span class={`rounded-pill shrink-0 size-1.5 inline-block ${DOT_TONE[props.test.state]}`} />
       <span class="sr-only">{STATE_LABEL[props.test.state]}: </span>
       <span id={props.labelId} class="text-cap-box text-sm color-muted font-mono flex-1 min-w-0 truncate">
         {props.test.name}
@@ -200,7 +200,7 @@ function RunCard(props: Actions & RunCardView): JSX.Element {
         <span class="sr-only">{sentence()}</span>
         <div class="flex flex-wrap gap-1.5 items-center" aria-hidden="true">
           <Show when={props.running}>
-            <span class="text-xs color-faint font-mono inline-flex gap-1.25 items-center">
+            <span class="text-xs color-faint font-mono inline-flex gap-1.5 items-center">
               <props.ui.StatusDot tone="running" />
               running
             </span>

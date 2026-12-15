@@ -109,7 +109,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
   const npxText = () => `npx @conciv/try --token ${props.token}`
 
   return (
-    <div ref={autofocus} autofocus tabindex={-1} class="p-5 outline-none flex flex-col gap-3.5 h-full">
+    <div ref={autofocus} autofocus tabindex={-1} class="p-4 outline-none flex flex-col gap-3 h-full">
       <div class="flex shrink-0 flex-col gap-1.5 anim-rise">
         <h2 class="text-base color-base leading-inherit font-semibold">Drive this page with your agent.</h2>
         <p class="text-sm color-muted leading-relaxed">
@@ -118,7 +118,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
         </p>
       </div>
 
-      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto animate-chat-fade-in-up animate-duration-[320ms] animate-delay-[40ms] animate-fill-mode-backwards animate-ease-expo motion-reduce:animate-none">
+      <ol class="p-0 list-none flex flex-1 flex-col gap-3 min-h-0 overflow-y-auto animate-chat-fade-in-up animate-duration-[320ms] animate-delay-[40ms] animate-fill-mode-backwards animate-ease-expo motion-reduce:animate-none">
         <Step ui={props.ui} index={1} state={states().copy} title={STEP_TITLES.copy}>
           <CopyRow ui={props.ui} label="Copy connect command" text={npxText()} onCopy={props.onCopied} />
           <props.ui.Collapsible trigger="or hand it to your coding agent">

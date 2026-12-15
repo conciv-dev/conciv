@@ -42,7 +42,7 @@ const LABEL = 'TanStack inspector active'
 function InspectorChip(props: {readonly ui: Ui; readonly logo: IconName}): JSX.Element {
   return (
     <props.ui.Tooltip value={LABEL}>
-      <span role="status" aria-label={LABEL} class="inline-flex gap-1.25 whitespace-nowrap items-baseline">
+      <span role="status" aria-label={LABEL} class="inline-flex gap-1 whitespace-nowrap items-baseline">
         <props.ui.Icon name={props.logo} class="block self-center" />
         {LABEL}
       </span>
@@ -472,7 +472,7 @@ const routeManifestCard: Card = (ui, logo) => (props) => {
                   <span class="color-primary tracking-wider shrink-0 w-16 uppercase">
                     {route.dynamic ? 'dynamic' : ''}
                   </span>
-                  <span class="text-xs color-faint tracking-wider shrink-0 w-14 uppercase">{route.kind}</span>
+                  <span class="text-xs color-faint tracking-wider shrink-0 w-16 uppercase">{route.kind}</span>
                 </CardRow>
               )}
             </For>
