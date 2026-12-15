@@ -4,6 +4,7 @@ import type {ToolCommandSignature} from '@conciv/protocol'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
 import {Agent, Permission, Plugin, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import type * as Tab from '@conciv/backend-app-api/core/tab'
 import {currentToolDomain} from './permission-cards.js'
 
 const ObjectSchema = z.looseObject({
@@ -70,8 +71,9 @@ export function callPluginTool(
   | Permission.Interface
   | Permission.SessionsInterface
   | Identifier.Maker
+  | Tab.Interface
 > {
-  const run = currentToolDomain(sessionId).pipe(
+  const run = currentToolDomain(sessionId, call.browserTabId).pipe(
     Effect.flatMap(({snapshot, agent, permission}) => {
       const ids = {
         sessionId: SessionSchema.Id.make(sessionId),

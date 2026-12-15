@@ -33,6 +33,7 @@ import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import {concivSandboxTools, concivSandboxToolNames, type ConcivToolContext} from '../tools.js'
 import {exposesPageData} from '../tools/log-level.js'
 import {
+  type BrowserTabId,
   type ChatTool,
   type HarnessSessionId,
   type SessionId,
@@ -874,22 +875,26 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
     {getCacheKey: (tool) => `${tool.name}\u0000${tool.error.code ?? ''}`},
   )
-  const withPluginTools = async (sessionId: SessionId, capabilities: CodeCapability[]): Promise<CodeCapability[]> =>
+  const withPluginTools = async (
+    sessionId: SessionId,
+    capabilities: CodeCapability[],
+    browserTabId: BrowserTabId | null,
+  ): Promise<CodeCapability[]> =>
     toolDomainCapabilities(
       capabilities,
-      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId)),
-      currentToolDomain(sessionId),
+      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId, browserTabId)),
+      (callTab) => currentToolDomain(sessionId, callTab),
       (effect, signal) => pluginHost.runUnitExit('tool.call', effect, {signal}),
       reportToolCollision,
     )
 
   const offeredCapabilities = (sessionId: SessionId): CodeCapability[] =>
     assistCapabilities(concivSandboxTools(makeToolCtx(sessionId)))
-  const codeModeCapabilities = (sessionId: SessionId): Promise<CodeCapability[]> =>
-    withPluginTools(sessionId, offeredCapabilities(sessionId))
+  const codeModeCapabilities = (sessionId: SessionId, browserTabId: BrowserTabId | null): Promise<CodeCapability[]> =>
+    withPluginTools(sessionId, offeredCapabilities(sessionId), browserTabId)
   const sessionTools = async (sessionId: SessionId): Promise<ChatTool[]> => {
     const offered = offeredCapabilities(sessionId)
-    const given = await withPluginTools(sessionId, offered)
+    const given = await withPluginTools(sessionId, offered, null)
     return differenceBy(given, offered, (capability) => capability.name).map(({name, description}) => ({
       name,
       description,
@@ -1053,7 +1058,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       plane.codeRunner(sessionId, publish, caller, capabilities),
     driving: (sessionId) => plane.driving(sessionId),
     outsideCapabilities: async (sessionId) =>
-      outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId))),
+      outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
     sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),

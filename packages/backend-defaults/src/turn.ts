@@ -14,6 +14,7 @@ import {
   ChatContentPartSchema,
   isHarnessSessionId,
   SessionId,
+  type BrowserTabId,
   type HarnessSessionId,
   type ReasoningEffort,
 } from '@conciv/types/chat-types'
@@ -74,7 +75,7 @@ export type TurnDeps = {
   systemPrompt: SystemPromptSources
   sessions: SessionPort
   toolNames: (sessionId: SessionId) => Promise<ReadonlySet<string>>
-  capabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
+  capabilities: (sessionId: SessionId, browserTabId: BrowserTabId | null) => Promise<CodeCapability[]>
   prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
   promptHooked: () => Promise<boolean>
   context: (name: RequestHookName, request: SessionRequest, signal: AbortSignal) => Promise<SessionRequest>
@@ -320,7 +321,7 @@ export function turnHooks(
       const normalizer = once(async () => toolNameNormalizer(await deps.toolNames(sessionId)))
       const toolSet = async () =>
         chatToolSet(
-          await deps.capabilities(sessionId),
+          await deps.capabilities(sessionId, turn.browserTabId),
           {
             sessionId,
             agentId: sessionId,
