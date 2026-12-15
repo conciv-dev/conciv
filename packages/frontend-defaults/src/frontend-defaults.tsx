@@ -15,6 +15,7 @@ import {PreferencesProvider} from './app/preferences-provider.js'
 import {DraftsProvider} from './app/drafts-provider.js'
 import {QueryProvider} from './app/query-provider.js'
 import {HistoryProvider, useHistory} from './app/history-provider.js'
+import {SessionsProvider} from './app/sessions-provider.js'
 
 export {createDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
@@ -74,9 +75,11 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
                     <NoticesProvider>
                       <PreferencesProvider>
                         <DraftsProvider>
-                          <HistoryProvider>
-                            <WidgetApp />
-                          </HistoryProvider>
+                          <SessionsProvider>
+                            <HistoryProvider>
+                              <WidgetApp />
+                            </HistoryProvider>
+                          </SessionsProvider>
                         </DraftsProvider>
                       </PreferencesProvider>
                     </NoticesProvider>

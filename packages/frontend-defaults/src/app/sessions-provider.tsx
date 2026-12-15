@@ -1,6 +1,5 @@
-import {useRouter} from '@tanstack/solid-router'
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
+import {useQueryClient} from '@conciv/client'
 import {followEngineSessions} from '../data/forget-deleted-sessions.js'
 import {useDrafts} from './drafts-provider.js'
 import {useEngine, usePluginClient, useRpc} from './engine-provider.js'
@@ -13,10 +12,6 @@ export type Sessions = {
   readonly deleted: (sessionId: string) => boolean
 }
 
-export function isDeleted(queryClient: QueryClient, utils: QueryUtils, sessionId: string): boolean {
-  return queryClient.getQueryData(utils.sessions.get.queryKey({input: {sessionId}}))?.hidden === true
-}
-
 export const {use: useSessions, provider: SessionsProvider} = createSimpleContext({
   name: 'Sessions',
   gate: false,
@@ -26,7 +21,6 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
     const {engine} = useEngine()
     const {utils} = useRpc()
     const conciv = usePluginClient()
-    const router = useRouter()
     const {endDraftSaves} = useDrafts()
     queryClient.setQueryDefaults(utils.sessions.list.key(), {refetchOnWindowFocus: false})
     queryClient.setQueryDefaults(utils.sessions.search.key(), {refetchOnWindowFocus: false})
@@ -40,7 +34,6 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
           queryClient.invalidateQueries({queryKey}),
         ),
       )
-      await router.invalidate()
     }
     const refreshInput = (_data: unknown, _error: unknown, input: SessionInput) => refresh(input.sessionId)
     for (const mutationKey of [
@@ -74,7 +67,7 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
     })
     return {
       refresh,
-      deleted: (sessionId) => isDeleted(queryClient, utils, sessionId),
+      deleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
     }
   },
 })

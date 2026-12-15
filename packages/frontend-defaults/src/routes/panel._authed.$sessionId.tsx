@@ -2,7 +2,6 @@ import {createFileRoute, notFound, redirect, retainSearchParams} from '@tanstack
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ORPCError} from '@orpc/client'
 import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
-import {isDeleted} from '../app/sessions-provider.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
@@ -19,8 +18,7 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
       })
       .catch((error: unknown) => {
         if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) throw error
-        if (isDeleted(context.conciv.queryClient, context.conciv.rpc.utils, params.sessionId))
-          return {sessionId: params.sessionId}
+        if (context.conciv.sessions.deleted(params.sessionId)) return {sessionId: params.sessionId}
         throw notFound({routeId: '/panel/_authed'})
       })
     if (resolved.sessionId === params.sessionId) return {newChat: false, sessionQuery: sessionQuery(false)}

@@ -5,7 +5,6 @@ import type {SessionMeta} from '@conciv/protocol'
 import {useAnnounce} from '../shell/notice-context.js'
 import {useLiveSessions, usePaneChat} from './context.js'
 import {useRpc} from './engine-provider.js'
-import {useSessions} from './sessions-provider.js'
 import {PaneContext, createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {createPaneStatus} from './pane-status.js'
@@ -27,7 +26,6 @@ export function PaneProvider(props: {
   const coordinator = makeRefreshCoordinator({
     chat,
     liveSessions: useLiveSessions(),
-    sessions: useSessions(),
     sessionId: () => props.sessionId,
     utils,
     queryClient,

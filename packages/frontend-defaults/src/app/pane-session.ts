@@ -6,7 +6,6 @@ import {createRunClock, formatElapsed, createSessionTotals} from '@conciv/ui-kit
 import {useAnnounce} from '../shell/notice-context.js'
 import {useLiveSessions, usePaneChat} from './context.js'
 import {useRpc} from './engine-provider.js'
-import {useSessions} from './sessions-provider.js'
 import {createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {createPaneStatus} from './pane-status.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
@@ -26,7 +25,6 @@ export function createPaneSession(input: {
   const coordinator = makeRefreshCoordinator({
     chat,
     liveSessions: useLiveSessions(),
-    sessions: useSessions(),
     sessionId: input.sessionId,
     utils,
     queryClient,
