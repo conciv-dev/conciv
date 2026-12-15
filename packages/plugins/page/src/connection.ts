@@ -553,7 +553,11 @@ export const make = Effect.fn('PageConnection.make')(function* (
     event.type === 'session.deleted'
       ? deleted(event.data.sessionID)
       : ended((call) => call.tabId === event.data.tabId).pipe(
-          Effect.andThen(Effect.forkIn(syncPermissions(event.data.sessionID), work)),
+          Effect.andThen(
+            event.data.sessionID === undefined
+              ? Effect.void
+              : Effect.forkIn(syncPermissions(event.data.sessionID), work),
+          ),
           Effect.asVoid,
         ),
   )

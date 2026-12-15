@@ -36,7 +36,7 @@ export declare const BrowserTabList: z.ZodObject<{
   focusedTabId: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 export declare const BrowserTabOpen: z.ZodObject<{
-  sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
+  sessionId: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">>;
   connectionId: z.ZodString;
   tab: z.ZodObject<{
     id: z.ZodString;

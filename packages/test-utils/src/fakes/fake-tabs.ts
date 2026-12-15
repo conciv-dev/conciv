@@ -4,7 +4,7 @@ import {aborted, channel} from './fake-channel.js'
 import type {FakeEngineHandlers} from './fake-types.js'
 
 type OpenTab = {
-  readonly sessionId: string
+  readonly sessionId: string | undefined
   readonly connectionId: string
   readonly tab: BrowserTab
   readonly focusedAt: number | null
@@ -12,7 +12,7 @@ type OpenTab = {
 }
 
 type TabsInput = {
-  readonly exists: (sessionId: string) => boolean
+  readonly deleted: (sessionId: string) => boolean
   readonly now: () => number
   readonly publish: (type: string, data: Record<string, unknown>) => void
 }
@@ -30,7 +30,7 @@ export function createTabs(input: TabsInput) {
     tab.focused ? input.now() : (previous?.focusedAt ?? null)
   const owns = (entry: OpenTab | undefined, request: BrowserTabOpen) =>
     entry !== undefined && entry.sessionId === request.sessionId && entry.connectionId === request.connectionId
-  const list = (sessionId: string): BrowserTabList => {
+  const list = (sessionId: string | undefined): BrowserTabList => {
     const byLastFocused = (left: OpenTab, right: OpenTab) => (right.focusedAt ?? -1) - (left.focusedAt ?? -1)
     const ordered = [...open.values()].filter((entry) => entry.sessionId === sessionId).toReversed()
     const [last] = ordered.toSorted(byLastFocused)
@@ -42,7 +42,8 @@ export function createTabs(input: TabsInput) {
   }
   const handlers: FakeEngineHandlers['tabs'] = {
     open: async (request, call) => {
-      if (!input.exists(request.sessionId)) throw new ORPCError('NOT_FOUND', {message: 'session not found'})
+      if (request.sessionId !== undefined && input.deleted(request.sessionId))
+        throw new ORPCError('NOT_FOUND', {message: 'session not found'})
       const previous = open.get(request.tab.id)
       const entry: OpenTab = {
         sessionId: request.sessionId,
@@ -77,7 +78,7 @@ export function createTabs(input: TabsInput) {
       return {ok: true as const}
     },
     list: ({sessionId}) => list(sessionId),
-    sessions: () => [...new Set([...open.values()].map((entry) => entry.sessionId))],
+    sessions: () => [...new Set([...open.values()].flatMap((entry) => entry.sessionId ?? []))],
     changes: async function* (_request, call) {
       const later = changes.read(call.signal)
       yield {version: version.current}

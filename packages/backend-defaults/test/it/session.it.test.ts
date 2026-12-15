@@ -291,7 +291,7 @@ describe.concurrent('session.synthetic', () => {
     },
   )
 
-  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused and logged as a refusal', async ({
+  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, the engine restarts, a deleted session takes its tabs, a tab opened while its session is deleted is closed or refused, a page tab opens with no session and then again on a session whose first message is not sent yet, and a session of another folder is refused and logged as a refusal', async ({
     createEngine,
     expect,
   }) => {
@@ -406,6 +406,27 @@ describe.concurrent('session.synthetic', () => {
     ])
     await expect(widget.tabs.list({sessionId: racing.sessionId})).resolves.toEqual({tabs: [], focusedTabId: null})
     await expect(widget.tabs.sessions()).resolves.toEqual([])
+
+    const pageOpened = await engine.event('tab.opened', {data: {connectionId: 'widget-6'}})
+    const pageOpen = widget.tabs.open({connectionId: 'widget-6', tab: openTab(FIRST_TAB, false)})
+    await pageOpened.arrived
+    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, false)], focusedTabId: null})
+    await expect(widget.tabs.sessions()).resolves.toEqual([])
+
+    const unsent = 'ses_00000000-0000-4000-8000-000000000003'
+    const unsentOpened = await engine.event('tab.opened', {data: {sessionID: unsent}})
+    const unsentWidget = new AbortController()
+    const unsentOpen = widget.tabs.open(
+      {sessionId: unsent, connectionId: 'widget-6', tab: openTab(FIRST_TAB, false)},
+      {signal: unsentWidget.signal},
+    )
+    await expect(pageOpen).resolves.toBe('replaced')
+    await unsentOpened.arrived
+    await expect(widget.tabs.sessions()).resolves.toEqual([unsent])
+    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [], focusedTabId: null})
+    await expect(widget.tabs.list({sessionId: unsent})).resolves.toMatchObject({tabs: [{id: FIRST_TAB}]})
+    unsentWidget.abort()
+    await expect(unsentOpen).rejects.toThrow()
 
     const elsewhere = await widget.sessions.open({
       harnessKind: 'engine',

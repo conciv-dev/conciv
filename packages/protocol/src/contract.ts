@@ -90,6 +90,8 @@ const RunIdSchema = z.string().min(1)
 const ChatSendInput = SessionIdInput.extend({
   runId: RunIdSchema,
   messages: z.array(z.looseObject({id: z.string().min(1), role: z.string()})),
+  model: z.string().optional(),
+  effort: ReasoningEffortSchema.nullable().optional(),
 })
 const ChatJoinInput = z.object({runId: RunIdSchema, lastEventId: z.string().min(1).optional()})
 const SessionListInput = z.object({
@@ -433,10 +435,6 @@ export const contract = {
       .errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED', 'UNKNOWN_MODEL'))
       .input(SessionIdInput.extend({model: z.string()}))
       .output(z.object({model: z.string()})),
-    effort: oc
-      .errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED', 'UNSUPPORTED_EFFORT'))
-      .input(SessionIdInput.extend({effort: ReasoningEffortSchema.nullable()}))
-      .output(z.object({effort: ReasoningEffortSchema.nullable()})),
     compact: oc.errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED')).input(SessionIdInput).output(Ok),
     switchHarness: oc
       .errors(
@@ -451,7 +449,7 @@ export const contract = {
       .input(BrowserTabOpen)
       .output(z.enum(['closed', 'replaced'])),
     state: oc.errors(engineContractErrors('UNAVAILABLE')).input(BrowserTabOpen).output(Ok),
-    list: oc.input(SessionIdInput).output(BrowserTabList),
+    list: oc.input(z.object({sessionId: SessionId.optional()})).output(BrowserTabList),
     sessions: oc.output(z.array(SessionId)),
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },
@@ -474,7 +472,10 @@ export const contract = {
   },
   chat: {
     events: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatEventStreamSchema),
-    send: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(ChatSendInput).output(ChatEventStreamSchema),
+    send: oc
+      .errors(engineContractErrors('APPROVAL_DENIED', 'NOT_FOUND', 'UNKNOWN_MODEL', 'UNSUPPORTED_EFFORT'))
+      .input(ChatSendInput)
+      .output(ChatEventStreamSchema),
     join: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(ChatJoinInput).output(ChatEventStreamSchema),
     hydrate: oc
       .errors(engineContractErrors('APPROVAL_DENIED'))

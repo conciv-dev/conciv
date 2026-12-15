@@ -18,17 +18,26 @@ export type TabRowDeps = {
 type TabState = 'visible' | 'hidden'
 
 type ProjectFields = {
-  tab: SessionId
   project?: string
   branch?: string
   root: string
 }
 
-type UnauthorizedRow = ProjectFields & {href: string; pageTitle: string; state: 'unauthorized'; authorize: string}
+type UnauthorizedRow = ProjectFields & {
+  tab: SessionId
+  href: string
+  pageTitle: string
+  state: 'unauthorized'
+  authorize: string
+}
+
+type PageRow = ProjectFields & {href: string; pageTitle: string; state: TabState; instructions?: string}
 
 export type TabRow =
   | UnauthorizedRow
+  | PageRow
   | (ProjectFields & {
+      tab: SessionId
       href?: string
       pageTitle?: string
       state: TabState | 'closed'
@@ -40,7 +49,7 @@ export type TabRow =
       instructions?: string
     })
 
-function openTabs(deps: TabRowDeps, sessionId: SessionId): Promise<BrowserTabList> {
+function openTabs(deps: TabRowDeps, sessionId: SessionId | undefined): Promise<BrowserTabList> {
   return deps.pluginHost.runUnit(
     'tabs.list',
     Tab.Service.use((tabs) => tabs.list(sessionId)),
@@ -60,29 +69,36 @@ export async function readTabRows(deps: TabRowDeps, only: SessionId | undefined)
           Tab.Service.use((tabs) => tabs.sessions()),
         )
       : [only]
-  if (listed.length === 0 && unauthorized.length === 0) return []
+  const pages = only === undefined ? (await openTabs(deps, undefined)).tabs : []
+  if (listed.length === 0 && unauthorized.length === 0 && pages.length === 0) return []
   const project = await readProject(deps.project)
   const rows = await Promise.all(listed.map((sessionId) => sessionRow(deps, project, sessionId)))
-  return [...rows.flat(), ...unauthorized.map((page) => unauthorizedRow(project, page))]
+  return [
+    ...rows.flat(),
+    ...pages.map((tab): PageRow => ({
+      ...pageRow(project, tab.url, tab.title),
+      state: tab.visible ? 'visible' : 'hidden',
+      ...(project.instructions === null ? {} : {instructions: project.instructions}),
+    })),
+    ...unauthorized.map((page): UnauthorizedRow => ({
+      ...pageRow(project, page.href, page.title),
+      tab: page.tab,
+      state: 'unauthorized',
+      authorize: aiErrors.TAB_NOT_AUTHORIZED({tab: page.tab, href: page.href}).fix ?? '',
+    })),
+  ]
 }
 
-function projectFields(project: Project, tab: SessionId): ProjectFields {
+function projectFields(project: Project): ProjectFields {
   return {
-    tab,
     ...(project.name === null ? {} : {project: project.name}),
     ...(project.branch === null ? {} : {branch: project.branch}),
     root: project.root,
   }
 }
 
-function unauthorizedRow(project: Project, page: UnauthorizedPage): UnauthorizedRow {
-  return {
-    ...projectFields(project, page.tab),
-    href: page.href,
-    pageTitle: page.title,
-    state: 'unauthorized',
-    authorize: aiErrors.TAB_NOT_AUTHORIZED({tab: page.tab, href: page.href}).fix ?? '',
-  }
+function pageRow(project: Project, href: string, pageTitle: string) {
+  return {...projectFields(project), href, pageTitle}
 }
 
 async function sessionRow(deps: TabRowDeps, project: Project, sessionId: SessionId): Promise<TabRow[]> {
@@ -97,7 +113,8 @@ async function sessionRow(deps: TabRowDeps, project: Project, sessionId: Session
   const [first] = browserTabs
   return [
     {
-      ...projectFields(project, sessionId),
+      ...projectFields(project),
+      tab: sessionId,
       ...(first === undefined ? {} : {href: first.href, pageTitle: first.pageTitle}),
       state: first?.state ?? 'closed',
       sessionTitle: meta.title,

@@ -36,6 +36,7 @@ type SessionKeyDeps = {
 }
 
 type SessionInfo = Effect.Success<ReturnType<Session.Interface['get']>>
+type GetOptions = Parameters<Session.Interface['get']>[1]
 type ModelRef = Parameters<Session.Interface['switchModel']>[0]['model']
 type CreateInput = Parameters<Session.Interface['create']>[0]
 type ModelChoice = {model: string; effort: ReasoningEffort | null}
@@ -86,7 +87,11 @@ function sessionInfo(chat: ChatContext, row: SessionRecord): SessionInfo {
       reasoning: usage.reasoningTokens,
       cache: {read: usage.cacheReadTokens, write: usage.cacheWriteTokens},
     },
-    time: {created: row.createdAt, updated: row.updatedAt},
+    time: {
+      created: row.createdAt,
+      updated: row.updatedAt,
+      ...(row.deletedAt === null ? {} : {deleted: row.deletedAt}),
+    },
     title: row.title ?? undefined,
     metadata: row.metadata ?? undefined,
     permissions: row.permissions ?? undefined,
@@ -158,16 +163,16 @@ const metadataSchema = SessionRecordSchema.shape.metadata.unwrap().unwrap()
 const permissionsSchema = SessionRecordSchema.shape.permissions.unwrap().unwrap()
 
 export function provideSessions(started: () => SessionKeyDeps) {
-  const found = Effect.fn('core.sessions.find')(function* (sessionId: SessionId) {
+  const found = Effect.fn('core.sessions.find')(function* (sessionId: SessionId, options?: GetOptions) {
     yield* Effect.annotateCurrentSpan({sessionId})
     const row = yield* Effect.promise(() => rowById(started().chat.rows, sessionId))
-    if (row === null || row.deletedAt !== null)
+    if (row === null || (row.deletedAt !== null && options?.includeDeleted !== true))
       return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
     return row
   })
-  const get = Effect.fn('core.sessions.get')(function* (sessionId: SessionId) {
+  const get = Effect.fn('core.sessions.get')(function* (sessionId: SessionId, options?: GetOptions) {
     yield* Effect.annotateCurrentSpan({sessionId})
-    return sessionInfo(started().chat, yield* found(sessionId))
+    return sessionInfo(started().chat, yield* found(sessionId, options))
   })
   return Layer.effect(
     Session.Service,

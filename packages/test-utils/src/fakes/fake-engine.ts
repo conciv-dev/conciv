@@ -68,13 +68,18 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       history: store.history,
       touch: store.touch,
       now: store.now,
+      ensure: store.ensure,
       setUsage: store.setUsage,
       addMarker: store.addCompactMarker,
     },
     options,
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
   )
-  const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
+  const tabs = createTabs({
+    deleted: (sessionId) => store.sessions.get(sessionId)?.hidden === true,
+    now: store.now,
+    publish,
+  })
   const uiAgent = createUiAgent()
   const plugins = createPlugins(
     {...options, plugins: {[UiAgent.id]: uiAgent.handlers, ...options.plugins}},

@@ -10,7 +10,8 @@ import {
   outsideCallEvent,
   type OutsideCall,
 } from '@conciv/types/chat-event-types'
-import {CHAT_HISTORY_PAGE_SIZE} from '@conciv/types/chat-types'
+import {CHAT_HISTORY_PAGE_SIZE, ReasoningEffortSchema} from '@conciv/types/chat-types'
+import {z} from 'zod'
 import type {RpcClientContext} from '../connection/engine-connection.js'
 import {type EngineClient} from '../connection/rpc-client.js'
 import {type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
@@ -150,13 +151,21 @@ async function* streamed(
   }
 }
 
+const SendPickSchema = z
+  .object({model: z.string().optional(), effort: ReasoningEffortSchema.nullable().optional()})
+  .default({})
+
 function overRpc(rpc: EngineClient, sessionId: string, lifetime: AbortSignal): Turns {
   const joinRun: JoinRun = (runId, abortSignal) =>
     streamed((signal) => rpc.chat.join({runId}, {signal}), within(lifetime, abortSignal))
   const turns = rpcStream(
-    (_messages, _data, abortSignal, input) =>
+    (_messages, data, abortSignal, input) =>
       streamed(
-        (signal) => rpc.chat.send({sessionId, runId: input.runId, messages: input.messages}, {signal}),
+        (signal) =>
+          rpc.chat.send(
+            {sessionId, runId: input.runId, messages: input.messages, ...SendPickSchema.parse(data)},
+            {signal},
+          ),
         within(lifetime, abortSignal),
       ),
     {joinRun},

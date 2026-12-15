@@ -44,7 +44,10 @@ export interface Interface {
     EvlogError
   >
   readonly create: (input: CreateInput) => Effect.Effect<SessionInfo, EvlogError>
-  readonly get: (sessionId: SessionId) => Effect.Effect<SessionInfo, EvlogError>
+  readonly get: (
+    sessionId: SessionId,
+    options?: {readonly includeDeleted?: boolean},
+  ) => Effect.Effect<SessionInfo, EvlogError>
   readonly remove: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   readonly switchAgent: (input: {sessionId: SessionId; agent: string}) => Effect.Effect<void, EvlogError>
   readonly switchModel: (input: {sessionId: SessionId; model: Model.Ref}) => Effect.Effect<void, EvlogError>

@@ -26,7 +26,14 @@ import {
 import {widgetCaller} from '../../lib/cors.js'
 import {engineMcpUrl} from '../../engine-login.js'
 import {rowById} from '../../sessions/session-rows.js'
-import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter, streamHarnessMenu} from './sessions.js'
+import {
+  buildHarnessMenuEntry,
+  buildHarnessMeta,
+  sessionsRouter,
+  streamHarnessMenu,
+  switchSessionEffort,
+  switchSessionModel,
+} from './sessions.js'
 import {relayEvents} from './relay-events.js'
 import {makeEngineLevelGate} from '@internal/log/server'
 import {tabsRouter} from './tabs.js'
@@ -68,6 +75,16 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
     ),
     send: os.chat.send.handler(
       handlerGen(function* ({input, signal, lastEventId}) {
+        if (input.model !== undefined) {
+          const outcome = yield* switchSessionModel(deps.chat, input.sessionId, input.model)
+          if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
+          if (outcome === 'unknown') return yield* Effect.fail(engineErrors.UNKNOWN_MODEL())
+        }
+        if (input.effort !== undefined) {
+          const outcome = yield* switchSessionEffort(deps.chat, input.sessionId, input.effort)
+          if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
+          if (outcome === 'unsupported') return yield* Effect.fail(engineErrors.UNSUPPORTED_EFFORT())
+        }
         return yield* Effect.sync(() =>
           deps.chat.plane.send(
             {threadId: input.sessionId, runId: input.runId, messages: input.messages, lastEventId},

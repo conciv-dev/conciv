@@ -3,7 +3,7 @@ import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 
 describe('untrusted socket', () => {
-  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize and cannot act in it, the page is gone once it closes or logs in, and the browser may call everything once it logs in', async ({
+  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize and cannot act in it, the page is gone once it closes or logs in, and the browser may call everything once it logs in, where its page with no chat yet is listed with its href, title and state and no session', async ({
     createEngine,
     untrusted,
     mcpAgent,
@@ -48,5 +48,28 @@ describe('untrusted socket', () => {
     expect(await listedTabs({})).toEqual([])
     await expect(browser.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
     await expect(browser.rpc.auth.issueCode()).rejects.toMatchObject({code: 'FORBIDDEN'})
+
+    const pageClosed = new AbortController()
+    const pageOpen = browser.rpc.tabs.open(
+      {
+        connectionId: 'about-page',
+        tab: {
+          id: 'tab_00000000-0000-4000-8000-000000000001',
+          url: about.href,
+          title: about.title,
+          focused: true,
+          visible: true,
+        },
+      },
+      {signal: pageClosed.signal},
+    )
+    await expect
+      .poll(() => listedTabs({}))
+      .toEqual([expect.objectContaining({href: about.href, pageTitle: about.title, state: 'visible'})])
+    const [pageRow] = await listedTabs({})
+    expect(pageRow).not.toHaveProperty('tab')
+    expect(pageRow).not.toHaveProperty('sessionTitle')
+    pageClosed.abort()
+    await expect(pageOpen).rejects.toThrow()
   })
 })

@@ -1,4 +1,5 @@
 import {Schema} from 'effect'
+import {optional} from '../schema.js'
 import * as EventDefinition from './event.js'
 import {SessionId} from './session-id.js'
 
@@ -11,14 +12,14 @@ const BrowserTab = Schema.Struct({
 })
 
 const Ref = {
-  sessionID: SessionId,
+  sessionID: SessionId.pipe(optional),
   tabId: Schema.String,
 }
 
 const options = {
   durable: {
-    aggregate: 'sessionID',
-    version: 1,
+    aggregate: 'tabId',
+    version: 2,
   },
 } as const
 

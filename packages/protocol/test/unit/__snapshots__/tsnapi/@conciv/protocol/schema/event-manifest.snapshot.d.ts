@@ -1228,9 +1228,11 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     }>, never, never>;
   }>>, never, never>;
   readonly data: Schema.Struct<{
-    readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+    readonly sessionID: Schema.decodeTo<Schema.optional<Schema.toType<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
       create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
-    };
+    }>>, Schema.optionalKey<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+      create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
+    }>, never, never>;
     readonly tabId: Schema.String;
     readonly connectionId: Schema.String;
     readonly tab: Schema.Struct<{
@@ -1249,9 +1251,11 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     readonly aggregate: string;
   };
   data: Schema.Struct<{
-    readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+    readonly sessionID: Schema.decodeTo<Schema.optional<Schema.toType<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
       create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
-    };
+    }>>, Schema.optionalKey<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+      create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
+    }>, never, never>;
     readonly tabId: Schema.String;
     readonly connectionId: Schema.String;
     readonly tab: Schema.Struct<{
@@ -1294,9 +1298,11 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     }>, never, never>;
   }>>, never, never>;
   readonly data: Schema.Struct<{
-    readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+    readonly sessionID: Schema.decodeTo<Schema.optional<Schema.toType<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
       create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
-    };
+    }>>, Schema.optionalKey<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+      create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
+    }>, never, never>;
     readonly tabId: Schema.String;
     readonly tab: Schema.Struct<{
       readonly id: Schema.String;
@@ -1314,9 +1320,11 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     readonly aggregate: string;
   };
   data: Schema.Struct<{
-    readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+    readonly sessionID: Schema.decodeTo<Schema.optional<Schema.toType<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
       create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
-    };
+    }>>, Schema.optionalKey<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+      create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
+    }>, never, never>;
     readonly tabId: Schema.String;
     readonly tab: Schema.Struct<{
       readonly id: Schema.String;
@@ -1358,9 +1366,11 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     }>, never, never>;
   }>>, never, never>;
   readonly data: Schema.Struct<{
-    readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+    readonly sessionID: Schema.decodeTo<Schema.optional<Schema.toType<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
       create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
-    };
+    }>>, Schema.optionalKey<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+      create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
+    }>, never, never>;
     readonly tabId: Schema.String;
     readonly connectionId: Schema.String;
   }>;
@@ -1372,9 +1382,11 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     readonly aggregate: string;
   };
   data: Schema.Struct<{
-    readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+    readonly sessionID: Schema.decodeTo<Schema.optional<Schema.toType<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
       create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
-    };
+    }>>, Schema.optionalKey<Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
+      create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
+    }>, never, never>;
     readonly tabId: Schema.String;
     readonly connectionId: Schema.String;
   }>;

@@ -155,7 +155,7 @@ export const Plugin = {
     const calls = yield* Ref.make<readonly PendingCall[]>([])
     const ownCalls = yield* Ref.make<ReadonlyMap<string, readonly string[]>>(new Map())
     const notes = yield* Ref.make<ReadonlyMap<SessionId, Notes>>(new Map())
-    const tabs = yield* Ref.make<ReadonlyMap<string, SessionId>>(new Map())
+    const tabs = yield* Ref.make<ReadonlyMap<string, SessionId | undefined>>(new Map())
 
     const updateNotes = ({sessionId, update}: {sessionId: SessionId; update: (kept: Notes) => Notes}) =>
       Ref.update(notes, (all) => new Map(all).set(sessionId, update(all.get(sessionId) ?? noNotes)))

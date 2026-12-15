@@ -438,17 +438,9 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
         return {model: input.model}
       }),
     ),
-    effort: os.sessions.effort.handler(
-      handlerGen(function* ({input}) {
-        const outcome = yield* switchSessionEffort(chat, input.sessionId, input.effort)
-        if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
-        if (outcome === 'unsupported') return yield* Effect.fail(engineErrors.UNSUPPORTED_EFFORT())
-        return {effort: input.effort}
-      }),
-    ),
     switchHarness: os.sessions.switchHarness.handler(
       handlerGen(function* ({input}) {
-        const row = yield* Effect.promise(() => rowById(scope, input.sessionId))
+        const row = yield* Effect.promise(() => ensuredRow(chat, input.sessionId))
         if (!row) return yield* Effect.fail(engineErrors.NOT_FOUND())
         const target = chat.harnesses.find((harness) => harness.id === input.harnessId)
         if (!target) return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())

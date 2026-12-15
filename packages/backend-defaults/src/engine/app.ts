@@ -48,7 +48,6 @@ import {
   recordActivity,
   recordNativeId,
   recordSessionUsage,
-  sweepEmptyRows,
   type RowScope,
 } from './sessions/session-rows.js'
 import {
@@ -1186,8 +1185,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       'engine.start',
       Effect.gen(function* () {
         yield* Effect.tryPromise({
-          try: () =>
-            inSpan(tracer, 'Engine.ensureConfiguredRows', {}, () => ensureConfiguredRows(rows, opts.cfg, pluginHost)),
+          try: () => inSpan(tracer, 'Engine.ensureConfiguredRows', {}, () => ensureConfiguredRows(rows, opts.cfg)),
           catch: (error) => error,
         })
         yield* Effect.tryPromise({
@@ -1240,10 +1238,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
 }
 
-async function ensureConfiguredRows(rows: RowScope, cfg: ResolvedConcivConfig, runtime: EngineRuntime): Promise<void> {
-  await sweepEmptyRows(rows).catch((error: unknown) =>
-    runtime.runUnit('engine.start', Log.error('[core] the empty session row sweep failed', {cause: error})),
-  )
+async function ensureConfiguredRows(rows: RowScope, cfg: ResolvedConcivConfig): Promise<void> {
   const {sessionId, harnessSessionId} = cfg
   if (harnessSessionId !== undefined) {
     await ensureAgentRow(rows, harnessSessionId).catch((error: unknown) => {

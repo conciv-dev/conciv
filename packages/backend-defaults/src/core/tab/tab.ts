@@ -1,5 +1,6 @@
-import {and, desc, eq} from 'drizzle-orm'
+import {and, desc, eq, isNull} from 'drizzle-orm'
 import {Deferred, Effect, HashMap, Layer, Option, Ref, Semaphore, Stream, SubscriptionRef} from 'effect'
+import type {EvlogError} from 'evlog'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabOpen} from '@conciv/protocol/schema/browser-tab'
 import * as SessionEvent from '@conciv/protocol/schema/session-event'
@@ -9,13 +10,13 @@ import * as Database from '@conciv/backend-app-api/core/database/database'
 import * as Location from '@conciv/backend-app-api/core/location'
 import * as Session from '@conciv/backend-app-api/core/session'
 import {Service, type Outcome} from '@conciv/backend-app-api/core/tab'
-import {tabErrors} from '@conciv/errors'
+import {sessionErrors, tabErrors} from '@conciv/errors'
 import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
 import {Log} from '@internal/log'
 import {eachInUnit, LogSettings} from '@internal/log/server'
 
 type Live = {
-  readonly sessionId: SessionId
+  readonly sessionId: SessionId | undefined
   readonly connectionId: string
   readonly closed: Deferred.Deferred<Outcome>
 }
@@ -32,6 +33,10 @@ function byLastFocused(left: Row, right: Row) {
 
 function byServing(left: Row, right: Row) {
   return Number(right.visible) - Number(left.visible) || byLastFocused(left, right)
+}
+
+function isSessionMissing(error: EvlogError) {
+  return error.code === sessionErrors.NOT_FOUND.code
 }
 
 function isOwner(entry: Option.Option<Live>, input: BrowserTabOpen) {
@@ -71,7 +76,9 @@ export const layer = Layer.effect(
       .where(eq(TabTable.open, true))
       .all()
       .pipe(Effect.orDie)
-    yield* Effect.forEach(stale, (row) => close(row.id, row), {discard: true})
+    yield* Effect.forEach(stale, (row) => close(row.id, {...row, sessionId: row.sessionId ?? undefined}), {
+      discard: true,
+    })
 
     const closeSession = (sessionId: SessionId) =>
       lock.withPermit(
@@ -108,11 +115,16 @@ export const layer = Layer.effect(
       ),
     )
 
-    const list = Effect.fn('Tab.list')(function* (sessionId: SessionId) {
+    const list = Effect.fn('Tab.list')(function* (sessionId: SessionId | undefined) {
       const rows = yield* db
         .select()
         .from(TabTable)
-        .where(and(eq(TabTable.session_id, sessionId), eq(TabTable.open, true)))
+        .where(
+          and(
+            sessionId === undefined ? isNull(TabTable.session_id) : eq(TabTable.session_id, sessionId),
+            eq(TabTable.open, true),
+          ),
+        )
         .orderBy(desc(TabTable.updated_at))
         .all()
         .pipe(Effect.orDie)
@@ -131,9 +143,16 @@ export const layer = Layer.effect(
         yield* Effect.acquireRelease(
           lock.withPermit(
             Effect.gen(function* () {
-              const session = yield* sessions.get(input.sessionId)
-              if (session.location.directory !== location.directory)
-                return yield* Effect.fail(tabErrors.OTHER_LOCATION())
+              const sessionId = input.sessionId
+              if (sessionId !== undefined) {
+                const session = yield* sessions
+                  .get(sessionId, {includeDeleted: true})
+                  .pipe(Effect.catchIf(isSessionMissing, () => Effect.succeed(undefined)))
+                if (session?.time.deleted !== undefined)
+                  return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
+                if ((session?.location.directory ?? location.directory) !== location.directory)
+                  return yield* Effect.fail(tabErrors.OTHER_LOCATION())
+              }
               const previous = HashMap.get(yield* Ref.get(live), input.tab.id)
               yield* Ref.update(live, HashMap.set(input.tab.id, entry))
               yield* bus.publish(BrowserTabEvent.Opened, {
@@ -193,7 +212,7 @@ export const layer = Layer.effect(
           .where(eq(TabTable.open, true))
           .all()
           .pipe(Effect.orDie)
-        return rows.map((row) => row.sessionId)
+        return rows.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]))
       }),
       changes: SubscriptionRef.changes(version).pipe(Stream.map((current) => ({version: current}))),
     })

@@ -61,7 +61,7 @@ export const BrowserTabList = z.object({tabs: z.array(BrowserTab), focusedTabId:
 export type BrowserTabList = z.infer<typeof BrowserTabList>
 
 export const BrowserTabOpen = z.object({
-  sessionId: SessionId,
+  sessionId: SessionId.optional(),
   connectionId: z.string().min(1).max(256),
   tab: BrowserTab,
 })

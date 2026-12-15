@@ -14,7 +14,7 @@ export const TABS_LIST_DESCRIPTION = `List this session's browser tabs, each wit
 export interface Interface {
   readonly open: (input: BrowserTabOpen) => Effect.Effect<Outcome, EvlogError, Scope.Scope>
   readonly update: (input: BrowserTabOpen) => Effect.Effect<void, EvlogError>
-  readonly list: (sessionId: SessionId) => Effect.Effect<BrowserTabList>
+  readonly list: (sessionId: SessionId | undefined) => Effect.Effect<BrowserTabList>
   readonly resolve: (sessionId: SessionId, tabId?: string) => Effect.Effect<BrowserTab, EvlogError>
   readonly sessions: () => Effect.Effect<SessionId[]>
   readonly changes: Stream.Stream<BrowserTabsChange>
