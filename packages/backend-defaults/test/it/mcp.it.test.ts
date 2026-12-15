@@ -149,7 +149,7 @@ describe.concurrent('agent tools', () => {
 
     const refused = await fetch(`${engine.address.apiBase}/api/mcp?conciv_auth_token=${engine.address.token}`, {
       method: 'POST',
-      headers: {'conciv-session-id': 'bad', 'content-type': 'application/json'},
+      headers: {'x-conciv-session-id': 'bad', 'content-type': 'application/json'},
       body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
     })
     expect(refused.status).toBe(400)

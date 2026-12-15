@@ -4,15 +4,15 @@ import {UsageSnapshotSchema} from './usage-types.js'
 import {WS_RPC_PAYLOAD_BUDGET_BYTES} from './rpc-types.js'
 import {INIT_HARNESS_IDS} from './harness-types.js'
 
-export const CONCIV_SESSION_HEADER = 'conciv-session-id'
+export const CONCIV_SESSION_HEADER = 'x-conciv-session-id'
 
 export const CHAT_HISTORY_PAGE_SIZE = 50
 
-export const CONCIV_CLAUDE_SESSION_HEADER = 'conciv-claude-session-id'
+export const CONCIV_CLAUDE_SESSION_HEADER = 'x-conciv-claude-session-id'
 
-export const CONCIV_ORIGIN_HEADER = 'conciv-origin'
+export const CONCIV_ORIGIN_HEADER = 'x-conciv-origin'
 
-export const CONCIV_CLIENT_HEADER = 'conciv-client'
+export const CONCIV_CLIENT_HEADER = 'x-conciv-client'
 
 export const DraftItemSchema = z.object({key: z.string(), value: z.json()})
 

@@ -21,15 +21,15 @@ envelope with a suggested fix.
   registered live engine in the home db (`CONCIV_HOME`), then port 5173. The home db is checked with 300 ms
   (`PROBE_MS`), and engines that stayed silent are asked once more with `ENGINE_READ_MS` (2 s) before the CLI reports
   `<root> did not answer (<error>)` (`engine-read.ts`).
-- Outside calls ask first: a `--tab` call, or one to an engine found through the home db, carries `conciv-origin: hub`
-  and `conciv-client: <agent>`, where the agent is the first harness whose `hub.shellEnv` is set in the CLI's env
+- Outside calls ask first: a `--tab` call, or one to an engine found through the home db, carries `x-conciv-origin: hub`
+  and `x-conciv-client: <agent>`, where the agent is the first harness whose `hub.shellEnv` is set in the CLI's env
   (`CLAUDECODE`, `CODEX_THREAD_ID`, `GEMINI_CLI`, `OPENCODE`), else `terminal`, so the engine asks the user for Allow
   and refuses a disconnected agent (`request.ts`). `conciv plugin call` and `conciv auth link` send none of these
   headers: the terminal calls as the owner.
 - `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs, as
   `npx --prefix <home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`,
   `@conciv/harness/init/hub`), under the server name `conciv`. It forwards the harness's session id when its
-  `hub.sessionEnv` is set (Claude Code's `CLAUDE_CODE_SESSION_ID`, as `conciv-claude-session-id`); the engine keeps it on every job a call starts, so each Claude Code session's `wait_jobs` reads only its own jobs, while an agent with no session id owns its jobs per agent. It is a
+  `hub.sessionEnv` is set (Claude Code's `CLAUDE_CODE_SESSION_ID`, as `x-conciv-claude-session-id`); the engine keeps it on every job a call starts, so each Claude Code session's `wait_jobs` reads only its own jobs, while an agent with no session id owns its jobs per agent. It is a
   pass-through (`hub.ts`): it offers four fixed tools, `list_tabs`, `execute_typescript`, `discover_tools` and
   `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). It sends
   `instructions` (`HUB_INSTRUCTIONS`: what the tools are for and the order to call them) when a session opens, and

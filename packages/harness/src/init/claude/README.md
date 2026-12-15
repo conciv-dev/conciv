@@ -2,7 +2,7 @@
 
 ## Overview
 
-Claude-specific init. It generates a local Claude plugin marketplace under `<stateDir>/claude-connect` (marketplace manifest, plugin manifest and the conciv skill; no MCP server: Claude Code reaches conciv through the one `conciv` server the hub registers, `claudeInit.hub`), plans the `claude plugin` CLI install commands, and checks whether the install in the Claude config dir matches the generated files. `claudeInit.hub.sessionEnv` is `CLAUDE_CODE_SESSION_ID`: the hub sends it as the `conciv-claude-session-id` header.
+Claude-specific init. It generates a local Claude plugin marketplace under `<stateDir>/claude-connect` (marketplace manifest, plugin manifest and the conciv skill; no MCP server: Claude Code reaches conciv through the one `conciv` server the hub registers, `claudeInit.hub`), plans the `claude plugin` CLI install commands, and checks whether the install in the Claude config dir matches the generated files. `claudeInit.hub.sessionEnv` is `CLAUDE_CODE_SESSION_ID`: the hub sends it as the `x-conciv-claude-session-id` header.
 
 ## Invariants
 
