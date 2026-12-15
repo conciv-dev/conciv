@@ -8,7 +8,9 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
   search: {middlewares: [retainSearchParams(['new'])]},
   beforeLoad: async ({context, params, search}) => {
-    if (search.new === params.sessionId) return {newChat: true}
+    const sessionQuery = (newChat: boolean) =>
+      context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId: params.sessionId}, enabled: !newChat})
+    if (search.new === params.sessionId) return {newChat: true, sessionQuery: sessionQuery(true)}
     const resolved = await context.conciv.queryClient
       .ensureQueryData({
         ...context.conciv.rpc.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
@@ -21,13 +23,11 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
           return {sessionId: params.sessionId}
         throw notFound({routeId: '/panel/_authed'})
       })
-    if (resolved.sessionId === params.sessionId) return {newChat: false}
+    if (resolved.sessionId === params.sessionId) return {newChat: false, sessionQuery: sessionQuery(false)}
     throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params: {sessionId: resolved.sessionId}})
   },
-  loader: ({context, params}) => {
+  loader: async ({context}) => {
     if (context.newChat) return
-    return context.conciv.queryClient.fetchQuery(
-      context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
-    )
+    await context.conciv.queryClient.query({...context.sessionQuery, staleTime: 'static'})
   },
 })
