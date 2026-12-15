@@ -2,6 +2,7 @@
 '@conciv/ui-kit-system': patch
 '@conciv/ui-kit-chat': patch
 '@conciv/ui-kit-chat-tools': patch
+'@conciv/ui-kit-terminal': patch
 '@conciv/frontend-plugin-api': patch
 '@conciv/app': patch
 '@conciv/plugin-insights': patch
