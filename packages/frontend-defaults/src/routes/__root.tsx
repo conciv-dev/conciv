@@ -278,11 +278,14 @@ function RootChrome(props: {activeSession: () => string | null}) {
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
-  const activeRowRunning = createStoredRunning(() => props.activeSession(), connected)
+  const activity = () => liveSessions.activityIn(props.activeSession())
+  const activeRowRunning = createStoredRunning(
+    () => (activity() === 'unmounted' ? props.activeSession() : null),
+    connected,
+  )
   const working = () => {
-    const activity = liveSessions.activityIn(props.activeSession())
-    if (activity === 'unmounted') return activeRowRunning()
-    return activity === 'running'
+    if (activity() === 'unmounted') return activeRowRunning()
+    return activity() === 'running'
   }
   const waiting = followCoreAttention({
     liveSessions,
