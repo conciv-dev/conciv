@@ -34,7 +34,7 @@ export type ComposerProps = {
 
 const GHOST =
   'self-start pad-optical-1.25 text-sm rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent transition-colors duration-120 ease-out enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
-const INPUT = 'block max-h-30 color-base text-sm leading-chat placeholder:color-faint'
+const INPUT = 'block max-h-32 color-base text-sm leading-chat placeholder:color-faint'
 const GUTTER = 'flex-none select-none font-mono text-sm color-primary'
 const BUSY = 'self-start flex items-center min-h-1lh text-sm leading-chat'
 const ATTACHMENT_LABEL = 'Add an attachment'
@@ -156,7 +156,7 @@ export function Composer(props: ComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="ps-chat-inset pb-2.25 pe-3 pt-2.25 flex gap-2 min-h-11 items-baseline">
+      <div class="ps-chat-inset pb-2 pe-3 pt-2 flex gap-2 min-h-11 items-baseline">
         <span class={GUTTER} aria-hidden="true">
           ❯
         </span>

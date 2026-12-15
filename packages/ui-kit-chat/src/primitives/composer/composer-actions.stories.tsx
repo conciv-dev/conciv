@@ -43,7 +43,7 @@ function StoryToggle(props: {label: string; checked: boolean; onChange: (checked
 }
 
 function SlotPlaceholder(): JSX.Element {
-  return <span aria-hidden="true" class="rounded-md bg-hover shrink-0 size-8.5 block" />
+  return <span aria-hidden="true" class="rounded-md bg-hover shrink-0 size-8 block" />
 }
 
 function ActionsFrame(props: {
@@ -162,7 +162,7 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
                 {...triggerProps({onClick: () => props.onAction(LAUNCH_LABEL)})}
                 variant="ghost"
                 size="none"
-                class="icon-xl focus-ring rounded-lg size-8.5"
+                class="icon-xl focus-ring rounded-lg size-8"
                 aria-label={LAUNCH_LABEL}
               >
                 <SquareTerminal class="block" aria-hidden="true" />

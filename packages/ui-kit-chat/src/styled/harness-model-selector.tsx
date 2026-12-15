@@ -44,7 +44,7 @@ import {
 } from '../primitives/model-selector/model-menu.js'
 
 const MODEL_SELECTOR_TRIGGER =
-  'text-sm font-sans color-muted leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center cursor-pointer rounded-pill bg-hover border border-base transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base hover:bg-active'
+  'text-sm font-sans color-muted leading-4 pad-optical-1 max-w-40 min-w-0 shrink inline-flex items-center cursor-pointer rounded-pill bg-hover border border-base transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base hover:bg-active'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -114,7 +114,7 @@ const ROW_NAME = 'block truncate text-base color-base'
 const ROW_DESCRIPTION = 'block truncate text-sm color-muted'
 const ROW_END = 'size-4 shrink-0 grid place-items-center leading-4 icon-xl color-base'
 const SEPARATOR = 'px-1.5 py-1 before:block before:content-empty before:border-t before:border-solid before:border-base'
-const EFFORT = 'flex flex-col gap-2 px-1.5 py-1.75'
+const EFFORT = 'flex flex-col gap-2 px-1.5 py-2'
 const EFFORT_HEAD = 'flex items-baseline justify-between'
 const EFFORT_TITLE = 'text-sm font-medium color-base'
 const EFFORT_HINT_TEXT = 'text-xs leading-normal color-faint media-touch:hidden'

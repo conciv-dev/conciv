@@ -276,7 +276,7 @@ function OutsideCardApp(): JSX.Element {
   const chat = createChat({threadId: 'thread', connection: storyConnection()})
   onMount(() => chat.setMessages(OUTSIDE_CARD_MESSAGES))
   return (
-    <div class="rounded-lg bg-base h-160 w-96 overflow-hidden">
+    <div class="rounded-lg bg-base h-120 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>

@@ -74,7 +74,7 @@ function Trigger(): JSX.Element {
   )
 }
 
-const FALLBACK_BODY = 'text-sm flex flex-col gap-1.75 min-w-0'
+const FALLBACK_BODY = 'text-sm flex flex-col gap-1.5 min-w-0'
 const SECTION = 'min-w-0 flex flex-col gap-1.5'
 const SECTION_LABEL = `${TRACE_MICROLABEL} color-faint`
 const RESULT_BODY = 'min-w-0 rounded-e-sm ps-2 py-1 border-s-2 border-success'

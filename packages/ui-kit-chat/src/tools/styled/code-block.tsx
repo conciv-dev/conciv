@@ -47,7 +47,7 @@ const BOX_TONE: Record<CodeBlockTone, string> = {
   normal: 'border-base',
   error: 'border-transparent',
 }
-const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-[code-corner]:pe-14 peer-data-[code-header]:[--diffs-gap-block:0.5rem] peer-data-[code-header]:[--diffs-gap-inline:0.5rem]`
+const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-[code-corner]:pe-8 peer-data-[code-header]:[--diffs-gap-block:0.5rem] peer-data-[code-header]:[--diffs-gap-inline:0.5rem]`
 const VIEWPORT_UNDER_HEADER =
   'relative min-w-0 overflow-hidden [--diffs-gap-block:0.5rem] [--diffs-gap-inline:0.5rem] border-t border-base'
 const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-raised flex items-center gap-0.5'

@@ -145,7 +145,7 @@ function StepShell(
         <ChevronDown class={STEP_CHEVRON} aria-hidden="true" />
       </Collapsible.Trigger>
       <Collapsible.Content>
-        <div class="py-1 pl-6.5 pr-1 min-w-0">{props.children}</div>
+        <div class="py-1 pl-6 pr-1 min-w-0">{props.children}</div>
       </Collapsible.Content>
     </Collapsible.Root>
   )
