@@ -85,7 +85,8 @@ export function browserTabsOnceCounted(engine: FakeEngine, sessionId: SessionId,
 export function browserTabsOnceAnyShown(engine: FakeEngine) {
   return onceTabsRead(engine, async (client) => {
     const [sessionId] = await client.tabs.sessions()
-    return sessionId === undefined ? undefined : client.tabs.list({sessionId})
+    const listed = await client.tabs.list({sessionId})
+    return listed.tabs.length === 0 ? undefined : listed
   })
 }
 

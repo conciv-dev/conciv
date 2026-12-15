@@ -401,7 +401,7 @@ describe('the agent asks for permission', () => {
     const engine = paneEngine()
     engine.reply(FakeLLM.execute('c1', 'release_ship', {branch: 'main'}), FakeLLM.text('Main is shipped'))
     const replied = sendFromElsewhere(engine, 'Ship main')
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
 
     const reply = await screen.findByRole('article', {name: 'Reply to: Ship main'})
     expect(await within(reply).findByRole('img', {name: 'running'})).toBeVisible()
@@ -426,7 +426,7 @@ describe('the agent asks for permission', () => {
       FakeLLM.execute('c3', 'release_ship', {branch: 'beta'}),
       FakeLLM.text('Beta is shipped'),
     )
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Ship a branch')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     const denied = await screen.findByRole('group', {name: 'Permission request'})
@@ -455,7 +455,7 @@ describe('the agent asks for permission', () => {
     expect(screen.queryByRole('button', {name: 'Allow once'})).not.toBeInTheDocument()
 
     cleanup()
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
     await expect.element(beta.getByText('allowed', {exact: true})).toBeVisible()
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
   })
@@ -463,7 +463,7 @@ describe('the agent asks for permission', () => {
   test('asks that cannot be saved offer no Allow always, and several waiting at once keep the composer in view while a card reached by keyboard scrolls into view; answering one leaves the others waiting, also after the panel opens again', async () => {
     await page.viewport(1280, 600)
     const engine = paneEngine({tools: {release_rollback: {ask: {always: false}}}})
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
     const outside = engine.outside({client: 'conciv-test', session: PANE_SESSION})
     const replies = ['main', 'next', 'beta', 'rc'].map((branch) => outside.call('release_rollback', {branch}))
     const asks = page.getByRole('list', {name: 'Permission requests'}).getByRole('group', {name: 'Permission request'})
@@ -486,7 +486,7 @@ describe('the agent asks for permission', () => {
     await expect.element(asks.first()).toMatchTextContent('release_rollback next')
 
     cleanup()
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
     await expect.poll(() => asks.elements()).toHaveLength(2)
     await expect.element(asks.first()).toMatchTextContent('release_rollback next')
   })
@@ -586,7 +586,7 @@ describe('the agent asks a choice', () => {
       FakeLLM.execute('c1', 'conciv_ui', {kind: 'choices', question: 'Which color?', options: ['Red', 'Blue']}),
       FakeLLM.text('Blue it is'),
     )
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Pick a color with me')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
@@ -749,7 +749,7 @@ describe('the agent asks other kinds of question', () => {
       }),
       FakeLLM.text('Pizza ordered'),
     )
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Order a pizza')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
@@ -802,7 +802,7 @@ describe('the agent asks other kinds of question', () => {
       const user = userEvent.setup()
       const engine = paneEngine()
       engine.reply(FakeLLM.execute('c1', 'conciv_ui', input), FakeLLM.text(reply))
-      await mountShell({engine})
+      await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
 
       await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), prompt)
       await user.click(screen.getByRole('button', {name: 'Send message'}))
@@ -830,7 +830,7 @@ describe('the agent asks other kinds of question', () => {
       }),
       FakeLLM.text('Page created'),
     )
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Make a page')
     await user.click(screen.getByRole('button', {name: 'Send message'}))

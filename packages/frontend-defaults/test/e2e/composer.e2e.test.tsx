@@ -2,7 +2,8 @@ import {describe, expect, it, test} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
 import {fireEvent, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {makeRpcClient} from '@conciv/client'
+import {makeRpcClient, type EngineClient} from '@conciv/client'
+import {createORPCClient} from '@orpc/client'
 import {FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {test as engineTest} from '@conciv/backend-test-utils'
 import drive from '../../src/drive/drive.js'
@@ -398,7 +399,7 @@ describe('the mention list', () => {
 })
 
 describe('picking a model and an effort', () => {
-  test('the prompt shows the picked model and effort, the agent runs on them, and a model with no efforts drops the effort', async () => {
+  test('on a new chat the prompt shows the picked model and effort at once, no session exists until the send, the agent runs on them, and a model with no efforts drops the effort', async () => {
     const user = userEvent.setup({delay: null})
     const engine = composerEngine()
     engine.reply(FakeLLM.text('On Sonnet'), FakeLLM.text('On Haiku'))
@@ -416,6 +417,7 @@ describe('picking a model and an effort', () => {
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5, effort High'})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5, effort High'}))
     await expect.element(page.getByRole('dialog', {name: 'Model', exact: true})).not.toBeInTheDocument()
+    expect((await createORPCClient<EngineClient>(engine.connect().link).sessions.list()).sessions).toEqual([])
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(input, 'Which model?')
@@ -426,7 +428,7 @@ describe('picking a model and an effort', () => {
     const sessionId = engine.sent()[0]?.sessionId ?? ''
     expect(await readSession(engine, sessionId)).toMatchObject({model: 'sonnet', effort: 'high'})
 
-    await user.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5, effort High'}))
+    await user.click(await screen.findByRole('button', {name: 'Model: Sonnet 5.5, effort High'}))
     await user.click(await screen.findByRole('button', {name: 'Older versions'}))
     await user.click(await screen.findByRole('option', {name: 'Haiku 4.5'}))
     await user.click(await screen.findByRole('button', {name: 'Model: Haiku 4.5'}))
@@ -911,6 +913,7 @@ describe('drive mode', () => {
       await mountShell({
         engine: {address: engine.address, timings: {idleTimeoutMs: 4000}},
         plugins: [{id: 'conciv.simulation.ui', plugin: {setup: drive}, builtin: true, server: true}],
+        initialEntries: [`/panel/${engine.session.id}?open=true`],
       })
       const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
       const driver = await engine.drive()

@@ -4,14 +4,19 @@ import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {FakeLLM} from '@internal/test-utils'
-import {SESSION_ADDRESS} from '../utils/sample-data.js'
+import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
 import {paneEngine} from '../utils/sample-engines.js'
 import {mountShell} from '../utils/mount-shell.js'
 
 describe('the engine goes away for a moment', () => {
-  test('a trusted page whose engine comes back before the page has drawn shows its session, a page it sends to the newest session while the engine is away says it cannot reach it and loads by itself once it is back, while the engine restarts Refresh waits and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {
+  test('a trusted page whose engine comes back before the page has drawn shows its session, a page it sends to another session while the engine is away says it cannot reach it and loads by itself once it is back, while the engine restarts Refresh waits and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {
     const user = userEvent.setup()
-    const engine = paneEngine()
+    const engine = paneEngine({
+      sessions: [
+        {id: PANE_SESSION, title: 'New session'},
+        {id: 'ses_other', title: 'Other'},
+      ],
+    })
     engine.reply(
       FakeLLM.text('Here is the page'),
       FakeLLM.failAfter(new Error('The model is unavailable')),
@@ -27,7 +32,7 @@ describe('the engine goes away for a moment', () => {
 
     const unreachable = "conciv couldn't reach the engine. Check that the dev server is still running."
     engine.drop()
-    history.push('/panel?open=true')
+    history.push('/panel/ses_other?open=true')
     expect(await screen.findByText(unreachable)).toBeVisible()
     engine.recover()
     await expect.element(page.getByText(unreachable)).not.toBeInTheDocument()
