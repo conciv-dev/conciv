@@ -2,6 +2,7 @@ import {Outlet, createLazyFileRoute, useMatch} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
 import {useQuery} from '@conciv/client'
+import {useRpc} from '../app/engine-provider.js'
 import {PaneContext} from '../app/pane-context.js'
 import {createPaneSession} from '../app/pane-session.js'
 import {StatusBar, StatusBarTab, type StatusBarView} from '../pane/status-bar.js'
@@ -17,10 +18,14 @@ export const Route = createLazyFileRoute('/panel/_authed/$sessionId')({component
 
 function PanelSession(): JSX.Element {
   const params = Route.useParams()
+  const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const announce = useAnnounce()
-  const context = Route.useRouteContext()
-  const session = useQuery(() => context().sessionQuery)
+  const {utils} = useRpc()
+  const newChat = () => search().new === params().sessionId
+  const session = useQuery(() =>
+    utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}, enabled: !newChat()}),
+  )
   const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
 
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})

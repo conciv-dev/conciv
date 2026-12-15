@@ -11,9 +11,7 @@ export const Route = createFileRoute('/quick')({
   beforeLoad: async (input) => {
     if (!input.context.conciv.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})
     await ensureLoggedIn(input)
-    const {rpc, sessions} = input.context.conciv
-    const paneQuery = (sessionId: string) => rpc.utils.sessions.get.queryOptions({input: {sessionId}})
-    if (input.search.panes.some((id) => !sessions.deleted(id))) return {panes: input.search.panes, paneQuery}
+    if (input.search.panes.some((id) => !input.context.conciv.sessions.deleted(id))) return {panes: input.search.panes}
     const sessionId = SessionId.parse(`ses_${crypto.randomUUID()}`)
     throw redirect({state: SYSTEM_MOVE, to: '/quick', search: (prev) => ({...prev, panes: [sessionId], focus: 0})})
   },
@@ -21,7 +19,7 @@ export const Route = createFileRoute('/quick')({
     await Promise.all(
       context.panes.map((sessionId) =>
         context.conciv.queryClient
-          .query({...context.paneQuery(sessionId), staleTime: 'static'})
+          .query({...context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId}}), staleTime: 'static'})
           .catch((error: unknown) => {
             if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) throw error
           }),

@@ -6,6 +6,7 @@ import {useQuery} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
 import {ButtonLabel, Empty, EnvironmentProvider, buttonClass} from '@conciv/ui-kit-system'
 import {useHostTheme, useSettings} from '../app/preferences-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {RefreshButton} from '../shell/refresh-button.js'
@@ -25,8 +26,8 @@ function PipSession(): JSX.Element {
   const navigate = Route.useNavigate()
   const settings = useSettings()
   const theme = useHostTheme()
-  const context = Route.useRouteContext()
-  const session = useQuery(() => context().sessionQuery)
+  const {utils} = useRpc()
+  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
   const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
   const [pip, setPip] = createSignal<PipWindow | null>(null)
   const inline = (search: {popOut?: 'lost'}) =>

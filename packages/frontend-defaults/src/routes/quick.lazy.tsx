@@ -142,7 +142,6 @@ function PaneUsage(props: {session: SessionMeta | undefined}): JSX.Element {
 function QuickLayer(): JSX.Element {
   const {utils} = useRpc()
   const queryClient = useQueryClient()
-  const context = Route.useRouteContext()
   const sessions = useSessions()
   const layers = useLayers()
   const preferences = usePreferences()
@@ -179,7 +178,8 @@ function QuickLayer(): JSX.Element {
   const closePane = (index: number) => {
     const ids = paneIds()
     const closed = ids[index]
-    const made = closed !== undefined && queryClient.getQueryData(context().paneQuery(closed).queryKey)
+    const made =
+      closed !== undefined && queryClient.getQueryData(utils.sessions.get.queryKey({input: {sessionId: closed}}))
     if (made) deletePaneSession.mutate({sessionId: closed})
     const remaining = ids.filter((_, i) => i !== index)
     if (remaining.length === 0) {
@@ -254,7 +254,7 @@ function QuickLayer(): JSX.Element {
         <For each={paneIds()}>
           {(id, index) => {
             const sessionPillId = createUniqueId()
-            const session = useQuery(() => context().paneQuery(id))
+            const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: id}}))
             const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
             return (
               <>
