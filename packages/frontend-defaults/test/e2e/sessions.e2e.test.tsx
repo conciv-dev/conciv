@@ -793,7 +793,9 @@ describe('rename a session', () => {
     const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_unread'}], handlers: {sessions: unreadable}}))
     await mountShell({engine, initialEntries: ['/panel/ses_unread?open=true']})
 
-    expect(await screen.findByText('the session could not be read')).toBeVisible()
+    expect(await screen.findByText("This session couldn't load")).toBeVisible()
+    expect(screen.getByText('the session could not be read')).toBeVisible()
+    expect(screen.getByRole('link', {name: 'New session'})).toBeVisible()
     unreadable.get = undefined
     await user.click(screen.getByRole('button', {name: 'Retry'}))
     await expect.element(page.getByText('the session could not be read')).not.toBeInTheDocument()

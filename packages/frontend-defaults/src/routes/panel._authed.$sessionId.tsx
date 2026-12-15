@@ -2,10 +2,12 @@ import {createFileRoute, notFound, redirect, retainSearchParams} from '@tanstack
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ORPCError} from '@orpc/client'
 import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
+import {SessionLoadError} from '../shell/session-not-found.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
   search: {middlewares: [retainSearchParams(['new'])]},
+  errorComponent: SessionLoadError,
   beforeLoad: async ({context, params, search}) => {
     if (search.new === params.sessionId) return {newChat: true}
     const resolved = await context.conciv.queryClient
