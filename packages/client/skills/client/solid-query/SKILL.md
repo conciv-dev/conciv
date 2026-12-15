@@ -26,13 +26,13 @@ Components read the query utils with `useRpc().utils` (`packages/frontend-defaul
 const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))
 ```
 
-A query `enabled` only while `connected()`, from `packages/frontend-defaults/src/app/warm-session.ts:17`:
+A query `enabled` only while `connected()`, from `packages/frontend-defaults/src/pane/chat-pane.tsx:821`:
 
 ```ts
-const newest = useQuery(() => ({...newestListQuery(utils), enabled: connected()}))
+const registryCatalog = useQuery(() => ({...utils.registry.catalog.queryOptions(), enabled: connected()}))
 ```
 
-From `packages/frontend-defaults/src/routes/panel._authed.$sessionId.tsx:9-14` (a prefetch in a route's `beforeLoad`; code that cannot call hooks reads `context.conciv`):
+From `packages/frontend-defaults/src/routes/panel._authed.$sessionId.tsx:12-17` (a prefetch in a route's `beforeLoad`; code that cannot call hooks reads `context.conciv`):
 
 ```ts
 const resolved = await context.conciv.queryClient.ensureQueryData({
