@@ -677,7 +677,12 @@ export function createChat(
         const turn = recordSend(sessionId, messages)
         store.ensure(sessionId, turn)
         const meta = store.sessions.get(sessionId)
-        if (meta !== undefined) store.sessions.set(sessionId, {...meta, ...pick})
+        if (meta !== undefined)
+          store.sessions.set(sessionId, {
+            ...meta,
+            model: pick.model ?? meta.model,
+            effort: pick.effort === undefined ? meta.effort : pick.effort,
+          })
         const history = store.history.get(sessionId) ?? []
         const ids = new Set(history.map((message) => message.id))
         store.history.set(sessionId, [...history, ...turn.filter((message) => !ids.has(message.id))])
