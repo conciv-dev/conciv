@@ -9,7 +9,7 @@ import PanelsTopLeft from 'lucide-solid/icons/panels-top-left'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {AddressBar} from './address-bar.js'
-import {SESSION_UNAVAILABLE, useCoreTitlebarItems} from './core-titlebar-items.js'
+import {useCoreTitlebarItems} from './core-titlebar-items.js'
 import {TITLEBAR_BUTTON} from './title-bar/title-bar-classes.js'
 import {TitlebarItem} from '@conciv/frontend-plugin-api'
 import type {SessionMeta} from '@conciv/protocol'
@@ -183,11 +183,7 @@ function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnTyp
   )
 }
 
-export function SessionHeader(props: {
-  views: readonly StatusBarView[]
-  session: SessionMeta | undefined
-  unavailable: TitlebarItem | undefined
-}): JSX.Element {
+export function SessionHeader(props: {views: readonly StatusBarView[]; session: SessionMeta | undefined}): JSX.Element {
   const params = sessionRoute.useParams()
   const router = useRouter()
   const canGoBack = useCanGoBack()
@@ -195,7 +191,7 @@ export function SessionHeader(props: {
   const announce = useAnnounce()
   const sessionMenu = useSessionMenu(() => params().sessionId)
   const pluginHost = usePluginHost()
-  const coreItems = useCoreTitlebarItems(() => props.unavailable)
+  const coreItems = useCoreTitlebarItems()
   const newSession = () => router.navigate({to: '/panel'}).then(() => announce('Started a new session'))
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
@@ -203,10 +199,7 @@ export function SessionHeader(props: {
   showPopOutLost(() => (search().popOut === 'lost' ? params().sessionId : undefined), popOut)
 
   const usage = () => props.session?.usage ?? null
-  const sessionName = () => {
-    if (props.unavailable !== undefined) return SESSION_UNAVAILABLE
-    return props.session?.title || 'New session'
-  }
+  const sessionName = () => props.session?.title || 'New session'
   const sessionDescription = () =>
     pane.isRefreshing() ? `${sessionName()}, refreshing the conversation` : sessionName()
   const sessionDescriptionId = createUniqueId()

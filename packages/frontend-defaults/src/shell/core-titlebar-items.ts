@@ -12,8 +12,6 @@ import {useLogin} from '../app/login-provider.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
-export const SESSION_UNAVAILABLE = 'Couldn’t load this session'
-
 const OUTDATED: TitlebarItem = {
   id: 'engine-outdated',
   label: ENGINE_OUTDATED_MESSAGE,
@@ -26,20 +24,7 @@ function loginLink(sessionId: string, view: string | undefined): LinkOptions {
   return linkOptions({to: '/panel/$sessionId/login', params: {sessionId}})
 }
 
-export function readSessionUnavailable(read: {isFetching: boolean; refetch: () => unknown}): TitlebarItem {
-  return {
-    id: 'session-unavailable',
-    label: SESSION_UNAVAILABLE,
-    icon: 'triangle-alert',
-    tone: 'danger',
-    busy: read.isFetching,
-    run: () => void read.refetch(),
-  }
-}
-
-export function useCoreTitlebarItems(
-  unavailable: Accessor<TitlebarItem | undefined>,
-): Accessor<readonly TitlebarItem[]> {
+export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const preferences = usePreferences()
   const {engine} = useEngine()
   const router = useRouter()
@@ -81,7 +66,7 @@ export function useCoreTitlebarItems(
   })
   const outdated = createMemo(() => engineVersion.isSuccess && engineOlderThanWidget(engineVersion.data))
   return createMemo(() =>
-    [unavailable(), inspectable() ? inspect : undefined, locked(), outdated() ? OUTDATED : undefined].filter(
+    [inspectable() ? inspect : undefined, locked(), outdated() ? OUTDATED : undefined].filter(
       (item) => item !== undefined,
     ),
   )
