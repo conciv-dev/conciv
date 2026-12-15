@@ -91,8 +91,8 @@ export type PaneDraftStorage = {
   restore: (apply: DraftApply, signal: AbortSignal) => Promise<void>
   retry: () => void
   keptHere: (draft: DraftContent) => boolean
-  pick: () => Pick<LocalDraft, 'model' | 'effort'>
-  choose: (pick: Pick<LocalDraft, 'model' | 'effort'>) => void
+  modelChoice: () => Pick<LocalDraft, 'model' | 'effort'>
+  setModelChoice: (modelChoice: Pick<LocalDraft, 'model' | 'effort'>) => void
 }
 
 function parseDraft(raw: string): PersistedDraft | null {
@@ -270,8 +270,8 @@ type LocalDraftWriter = {
   kept: () => LocalDraft | null
   takeStored: (stored: LocalDraft) => void
   settle: (verdict: DraftReconcile, row: DraftRow | null, edited: boolean) => void
-  pick: PaneDraftStorage['pick']
-  choose: PaneDraftStorage['choose']
+  modelChoice: PaneDraftStorage['modelChoice']
+  setModelChoice: PaneDraftStorage['setModelChoice']
 }
 
 function makeLocalDraftWriter(
@@ -414,10 +414,21 @@ function makeLocalDraftWriter(
     if (verdict.kind === 'cleared') return persisted.setStore('draft', 'syncedAt', undefined)
     if (row) persisted.setStore('draft', (draft) => draft && settledDraft(draft, row.updatedAt, true))
   }
-  const pick = () => ({model: document.draft?.model, effort: document.draft?.effort})
-  const choose: PaneDraftStorage['choose'] = (chosen) =>
+  const modelChoice = () => ({model: document.draft?.model, effort: document.draft?.effort})
+  const setModelChoice: PaneDraftStorage['setModelChoice'] = (chosen) =>
     persisted.setStore('draft', (draft) => ({...(draft ?? EMPTY_LOCAL_DRAFT), ...chosen}))
-  return {writer, typed: () => document.draft, feed, resend, read, kept, takeStored, settle, pick, choose}
+  return {
+    writer,
+    typed: () => document.draft,
+    feed,
+    resend,
+    read,
+    kept,
+    takeStored,
+    settle,
+    modelChoice,
+    setModelChoice,
+  }
 }
 
 const ClaimsNoteSchema = z.object({type: z.literal('note')})
@@ -1015,8 +1026,8 @@ export function makeDraftStorage(paneDrafts: PaneDrafts, keep: DraftWriteChain, 
     writer: local?.writer,
     retry,
     keptHere: (draft) => holdsDraft(local?.kept(), draft),
-    pick: () => local?.pick() ?? {},
-    choose: (pick) => local?.choose(pick),
+    modelChoice: () => local?.modelChoice() ?? {},
+    setModelChoice: (modelChoice) => local?.setModelChoice(modelChoice),
     storage: {
       getItem: () => {
         const row = paneDrafts.cachedDraft(sessionId)

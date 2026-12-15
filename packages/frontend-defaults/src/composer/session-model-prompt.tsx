@@ -14,7 +14,7 @@ import {useRpc} from '../app/engine-provider.js'
 type SessionModelPromptProps = {
   sessionId: string
   session: SessionMeta | undefined
-  draft: Pick<PaneDraftStorage, 'pick' | 'choose'>
+  draft: Pick<PaneDraftStorage, 'modelChoice' | 'setModelChoice'>
   menu: ModelMenu
   running: boolean
 }
@@ -48,7 +48,7 @@ function readStatus(read: {isPending: boolean; isError: boolean; data: unknown})
 function useSessionChoices(
   sessionId: () => string,
   harnesses: () => readonly HarnessMenuEntry[],
-  clearPick: () => void,
+  clearModelChoice: () => void,
 ) {
   const {utils} = useRpc()
   const notices = useNotices()
@@ -56,7 +56,7 @@ function useSessionChoices(
   const switchHarness = useMutation(() =>
     utils.sessions.switchHarness.mutationOptions({
       onSuccess: () => {
-        clearPick()
+        clearModelChoice()
         return pane
           .chat()
           .refresh()
@@ -86,10 +86,10 @@ function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
   const {switchHarness, switchTo} = useSessionChoices(
     () => props.sessionId,
     () => catalog.data?.harnesses ?? [],
-    () => props.draft.choose({model: undefined, effort: undefined}),
+    () => props.draft.setModelChoice({model: undefined, effort: undefined}),
   )
   const chosenEffort = () => {
-    const picked = props.draft.pick().effort
+    const picked = props.draft.modelChoice().effort
     return picked === undefined ? (props.session?.effort ?? null) : picked
   }
   return (
@@ -103,15 +103,15 @@ function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
         failed: catalog.isError,
         retry: () => void catalog.refetch(),
       }}
-      value={props.draft.pick().model ?? props.session?.model ?? null}
+      value={props.draft.modelChoice().model ?? props.session?.model ?? null}
       effort={chosenEffort()}
       switchBlocked={props.running || switchHarness.isPending}
       history={pane.chat().messages()}
       announce={announce}
       registerLayer={layers.register}
       onRetry={() => void own.refetch()}
-      onModelChange={(model) => props.draft.choose({model, effort: undefined})}
-      onEffortChange={(effort) => Promise.resolve(props.draft.choose({effort}))}
+      onModelChange={(model) => props.draft.setModelChoice({model, effort: undefined})}
+      onEffortChange={(effort) => Promise.resolve(props.draft.setModelChoice({effort}))}
       onSwitchHarness={switchTo}
     />
   )

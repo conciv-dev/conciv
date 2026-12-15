@@ -66,7 +66,7 @@ function recordedFailure(chat: ChatSession): RecordedFailure | undefined {
 
 type PaneMessagingDeps = {
   sessionId: string
-  draft: Pick<PaneDraftStorage, 'pick' | 'choose'>
+  draft: Pick<PaneDraftStorage, 'modelChoice' | 'setModelChoice'>
   chat: ChatSession
   reachability: EngineNotices['reachability']
   notices: EngineNotices['notices']
@@ -141,11 +141,11 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
     const verdict = checkSend(content, sendState())
     if (!verdict.ok) throw sendRejection(verdict)
     const first = isNewChat()
-    const sent = deps.draft.pick()
+    const sent = deps.draft.modelChoice()
     await deps.chat.sendMessage(content, {body: sent}).catch((error: unknown) => {
       throw deps.chat.withdrawn() ? widgetErrors.SEND_SKIPPED() : error
     })
-    if (isEqual(deps.draft.pick(), sent)) deps.draft.choose({model: undefined, effort: undefined})
+    if (isEqual(deps.draft.modelChoice(), sent)) deps.draft.setModelChoice({model: undefined, effort: undefined})
     if (first) void navigate({to: '.', search: (prev) => ({...prev, new: undefined}), replace: true})
   }
 
