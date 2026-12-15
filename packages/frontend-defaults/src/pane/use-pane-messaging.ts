@@ -1,6 +1,7 @@
 import {createMemo} from 'solid-js'
 import {useNavigate, useSearch} from '@tanstack/solid-router'
 import {z} from 'zod'
+import {isEqual} from 'es-toolkit'
 import {EvlogError} from 'evlog'
 import {useMutation, type CreateMutationResult, type ChatSession} from '@conciv/client'
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
@@ -140,10 +141,11 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
     const verdict = checkSend(content, sendState())
     if (!verdict.ok) throw sendRejection(verdict)
     const first = isNewChat()
-    await deps.chat.sendMessage(content, {body: deps.draft.pick()}).catch((error: unknown) => {
+    const sent = deps.draft.pick()
+    await deps.chat.sendMessage(content, {body: sent}).catch((error: unknown) => {
       throw deps.chat.withdrawn() ? widgetErrors.SEND_SKIPPED() : error
     })
-    deps.draft.choose({model: undefined, effort: undefined})
+    if (isEqual(deps.draft.pick(), sent)) deps.draft.choose({model: undefined, effort: undefined})
     if (first) void navigate({to: '.', search: (prev) => ({...prev, new: undefined}), replace: true})
   }
 
