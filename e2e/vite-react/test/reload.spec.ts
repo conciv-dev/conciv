@@ -160,10 +160,7 @@ test.describe('a draft typed in another browser', () => {
     await expectWidgetBoots(secondPage, otherFailures)
     await secondPage.getByRole('button', {name: 'Session options', exact: true}).click()
     await secondPage.getByRole('button', {name: /^Session: /}).click()
-    await secondPage
-      .getByRole('option', {name: /, Edited /})
-      .first()
-      .click()
+    await secondPage.getByRole('option', {name: /^Share this session, Edited /}).click()
     const otherComposer = secondPage.getByRole('textbox', {name: 'Message the conciv agent'})
     await expect(otherComposer).toHaveText('the copy this browser kept')
     await otherComposer.fill('the draft typed in the other browser')
