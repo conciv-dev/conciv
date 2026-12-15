@@ -84,6 +84,7 @@ export function callPluginTool(
         origin: call.widget || call.own ? 'chat' : 'mcp',
         client: null,
         clientSession: null,
+        browserTabId: null,
         progress: () => Effect.void,
         permission: Permission.forCall(permission, ids),
       }

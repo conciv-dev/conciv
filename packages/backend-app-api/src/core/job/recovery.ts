@@ -1,5 +1,6 @@
 import {Effect, Schema} from 'effect'
 import {SessionId} from '@conciv/protocol/schema/session-id'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import type {Caller as ToolCaller} from '@conciv/protocol/schema/tool'
 
 const Shell = Schema.Struct({
@@ -25,6 +26,9 @@ export const Caller: Schema.Codec<ToolCaller, unknown> = Schema.Struct({
   origin: Schema.Literals(['chat', 'mcp', 'hub']),
   client: Schema.NullOr(Schema.String),
   clientSession: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  browserTabId: Schema.NullOr(
+    Schema.String.pipe(Schema.refine((value): value is BrowserTabId => BrowserTabId.safeParse(value).success)),
+  ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Caller = ToolCaller
 

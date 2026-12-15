@@ -69,6 +69,7 @@ export const register = Effect.fn('PageTools.register')(function* (
       origin: tool.origin,
       client: tool.client,
       clientSession: tool.clientSession,
+      browserTabId: tool.browserTabId,
     }
     if (action.type === 'queue') {
       const played = yield* connection

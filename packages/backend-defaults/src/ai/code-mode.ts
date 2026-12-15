@@ -223,7 +223,7 @@ function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
     execute: (args: unknown, context?: ToolContext) =>
       job.run({
         sessionID: job.sessionID,
-        caller: {origin: 'chat', client: null, clientSession: null},
+        caller: {origin: 'chat', client: null, clientSession: null, browserTabId: null},
         callId: readCallId(context),
         signal: context?.abortSignal,
         run: (signal, report) => execute(args, reporting(context, signal, report)),
@@ -246,7 +246,7 @@ function waitJobsTool(job: CodeModeJobBinding): ChatTool {
       await job.wait(
         job.sessionID,
         input.jobs,
-        {origin: 'chat', client: null, clientSession: null},
+        {origin: 'chat', client: null, clientSession: null, browserTabId: null},
         programEmit(context),
       ),
     ),

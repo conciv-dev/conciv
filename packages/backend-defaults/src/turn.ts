@@ -321,7 +321,7 @@ export function turnHooks(
       const toolSet = async () =>
         chatToolSet(
           await deps.capabilities(sessionId),
-          {sessionId, agentId: sessionId, model, origin: 'chat', client: null, clientSession: null},
+          {sessionId, agentId: sessionId, model, origin: 'chat', client: null, clientSession: null, browserTabId: null},
           context.codeMode,
           deps.runtime,
         )

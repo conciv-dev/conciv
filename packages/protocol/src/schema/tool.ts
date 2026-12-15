@@ -1,5 +1,6 @@
 import {Effect, JsonSchema, Schema} from 'effect'
 import type {StandardSchemaV1} from '@standard-schema/spec'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import type * as Agent from './agent.js'
 import type * as Permission from './permission.js'
 import type {BrowserTab} from './browser-tab.js'
@@ -13,7 +14,12 @@ export type CallId = typeof CallId.Type
 
 export type Origin = 'hub' | 'mcp' | 'chat'
 
-export type Caller = {readonly origin: Origin; readonly client: string | null; readonly clientSession: string | null}
+export type Caller = {
+  readonly origin: Origin
+  readonly client: string | null
+  readonly clientSession: string | null
+  readonly browserTabId: BrowserTabId | null
+}
 
 export interface Context {
   readonly sessionId: Session.Id
@@ -23,6 +29,7 @@ export interface Context {
   readonly origin: Origin
   readonly client: string | null
   readonly clientSession: string | null
+  readonly browserTabId: BrowserTabId | null
   readonly progress: (update: Metadata) => Effect.Effect<void>
   readonly permission: CallPermission
   readonly cancel?: Effect.Effect<void>

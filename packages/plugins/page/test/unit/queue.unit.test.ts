@@ -31,6 +31,7 @@ describe('waiting on a queue', () => {
           origin: 'chat',
           client: null,
           clientSession: null,
+          browserTabId: null,
           action: {
             type: 'queue_async',
             actions: [{tool: 'page_click', selector: '#buy'}],

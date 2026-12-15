@@ -6,6 +6,7 @@ import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect, Layer, Result, SchemaIssue, Types} from 'effect'
 import type {EvlogError} from 'evlog'
 import type * as Agent from '@conciv/protocol/schema/agent'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import * as Permission from '@conciv/protocol/schema/permission'
 import * as Image from './image.js'
 import * as PluginHooks from './plugin/hooks.js'
@@ -65,6 +66,7 @@ export interface Snapshot {
     readonly origin: Tool.Origin
     readonly client: string | null
     readonly clientSession: string | null
+    readonly browserTabId: BrowserTabId | null
     readonly progress?: (update: Tool.Metadata) => Effect.Effect<void>
     readonly permission: Tool.CallPermission
     readonly cancel?: Effect.Effect<void>
@@ -286,6 +288,7 @@ export const layer = Layer.effect(
                 origin: input.origin,
                 client: input.client,
                 clientSession: input.clientSession,
+                browserTabId: input.browserTabId,
                 progress: input.progress ?? (() => Effect.void),
                 permission: input.permission,
                 cancel: input.cancel,

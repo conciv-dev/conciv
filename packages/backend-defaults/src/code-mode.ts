@@ -88,6 +88,7 @@ function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Context {
     origin: request.origin,
     client: request.client,
     clientSession: request.clientSession,
+    browserTabId: request.browserTabId,
     progress: () => Effect.void,
     permission: Permission.forCall(domain.permission, call),
     ...(request.signal === undefined ? {} : {cancel: waitForCancel(request.signal)}),
@@ -274,6 +275,7 @@ function directCall(name: string, input: unknown, context: Tool.Context): Parame
     origin: context.origin,
     client: context.client,
     clientSession: context.clientSession,
+    browserTabId: context.browserTabId,
     permission: context.permission,
     ...(context.cancel === undefined ? {} : {cancel: context.cancel}),
   }
