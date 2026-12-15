@@ -2,11 +2,9 @@ import {createLazyFileRoute, linkOptions} from '@tanstack/solid-router'
 import {Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
-import {useQuery} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
 import {ButtonLabel, Empty, EnvironmentProvider, buttonClass} from '@conciv/ui-kit-system'
 import {useHostTheme, useSettings} from '../app/preferences-provider.js'
-import {useRpc} from '../app/engine-provider.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {RefreshButton} from '../shell/refresh-button.js'
@@ -26,9 +24,7 @@ function PipSession(): JSX.Element {
   const navigate = Route.useNavigate()
   const settings = useSettings()
   const theme = useHostTheme()
-  const {utils} = useRpc()
-  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
-  const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
+  const session = Route.useLoaderData()
   const [pip, setPip] = createSignal<PipWindow | null>(null)
   const inline = (search: {popOut?: 'lost'}) =>
     linkOptions({
@@ -80,7 +76,7 @@ function PipSession(): JSX.Element {
               <PluginStyles root={target.root} />
               <Show when={params().sessionId} keyed>
                 {(sessionId) => (
-                  <PaneProvider sessionId={sessionId} session={row()}>
+                  <PaneProvider sessionId={sessionId} session={session()}>
                     <PluginSession sessionId={sessionId} />
                     <div class="[container-type:size] flex flex-col h-full min-h-0 bg-base color-base font-sans text-base leading-chat">
                       <EngineUnreachableNotice />
@@ -88,7 +84,7 @@ function PipSession(): JSX.Element {
                         <RefreshButton size="icon" />
                       </div>
                       <NoticeSurface />
-                      <ChatPane sessionId={sessionId} session={row()} />
+                      <ChatPane sessionId={sessionId} session={session()} />
                     </div>
                   </PaneProvider>
                 )}
