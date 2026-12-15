@@ -1,12 +1,10 @@
 import {createContext, useContext, type Accessor} from 'solid-js'
 import type {ChatSession} from '@conciv/client'
 import type {LiveSessions} from './live-sessions.js'
-import type {WarmSession} from './warm-session.js'
 import {widgetErrors} from '@conciv/errors'
 
 export type AppContextValue = {
   liveSessions: LiveSessions
-  warmSession: WarmSession
   activeSession: Accessor<string | null>
 }
 
@@ -20,10 +18,6 @@ function useAppScope<Selected>(hook: string, select: (app: AppContextValue) => S
 
 export function useLiveSessions(): LiveSessions {
   return useAppScope('useLiveSessions', (app) => app.liveSessions)
-}
-
-export function useWarmSession(): WarmSession {
-  return useAppScope('useWarmSession', (app) => app.warmSession)
 }
 
 export function usePaneChat(sessionId: Accessor<string>): Accessor<ChatSession> {

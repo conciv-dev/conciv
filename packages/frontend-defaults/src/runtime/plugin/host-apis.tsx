@@ -22,7 +22,8 @@ import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
 import {useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
-import {useMutation, useQuery, useQueryClient} from '@conciv/client'
+import {useQuery, useQueryClient} from '@conciv/client'
+import {SessionId} from '@conciv/types/chat-types'
 import type {EngineClient} from '@conciv/client'
 import {writeClipboardText} from '@conciv/ui-kit-system'
 import type {ComposerContextValue} from '@conciv/ui-kit-chat'
@@ -471,7 +472,6 @@ export function createPluginAttachment(apis: HostApis) {
   const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
   const {utils} = useRpc()
-  const createDraftSession = useMutation(() => utils.sessions.create.mutationOptions())
   const paneDrafts = usePaneDrafts()
   const liveSessions = useLiveSessions()
   const {keepDraft} = liveSessions
@@ -563,11 +563,11 @@ export function createPluginAttachment(apis: HostApis) {
 
   createRenderEffect(
     on([attached, connection, attachedRoot], ([session, connected, root]) => {
-      if (!session || !connected || root === undefined || !session.server.compatible) return
+      if (!connected || root === undefined || !engine.compatible) return
       const held = Effect.runFork(
         openBrowserTab({
-          client: session.server.client,
-          sessionId: session.id,
+          client: engine.client,
+          sessionId: session?.id,
           browserTab,
           redact: (href) => untrack(() => redact(href)),
           refused: (title) => void notices.notify(title, {tone: 'danger'}),
@@ -668,9 +668,9 @@ export function createPluginAttachment(apis: HostApis) {
   }
 
   const openDraft = async (prompt: string) => {
-    const {sessionId} = await createDraftSession.mutateAsync(undefined)
+    const sessionId = SessionId.parse(`ses_${crypto.randomUUID()}`)
     settleKeptSave(paneDrafts, keepDraft, sessionId, await appendDraft(paneDrafts, keepDraft, sessionId, prompt))
-    await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
+    await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId}})
   }
 
   const draft = (plugin: string, prompt: string) =>

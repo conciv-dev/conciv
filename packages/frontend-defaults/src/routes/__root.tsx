@@ -26,12 +26,11 @@ import {
 import type {ConcivRouterContext} from '../router.js'
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {AppContext, useLiveSessions, useWarmSession, type AppContextValue} from '../app/context.js'
+import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
 import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
 import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
-import {createWarmSession} from '../app/warm-session.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
@@ -77,16 +76,14 @@ function openPanelOn(
   input: {
     waitingOn: string | undefined
     onPanel: boolean
-    warm: string | undefined
     state: MoveState
   },
 ): Promise<void> {
   if (input.waitingOn === undefined && input.onPanel) return setShutter(router, true, input.state)
-  const sessionId = input.waitingOn ?? input.warm
-  if (sessionId)
+  if (input.waitingOn)
     return router.navigate({
       to: '/panel/$sessionId',
-      params: {sessionId},
+      params: {sessionId: input.waitingOn},
       search: {open: true},
       state: input.state,
     })
@@ -111,7 +108,7 @@ function AppRoot() {
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
   const {engine, servers, session} = useEngine()
-  const {client: rpc, utils} = useRpc()
+  const {client: rpc} = useRpc()
   const connection = () => engine()?.connection
   const platform = usePlatform()
   const rootNode = usePageHost().root
@@ -130,11 +127,7 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const warm = createWarmSession(utils, useConnected())
-  const activeSession = createMemo<string | null>(
-    (previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null,
-    null,
-  )
+  const activeSession = createMemo<string | null>((previous) => sessionFromRoute() ?? previous, null)
   session.read = activeSession
   const liveSessions = makeLiveSessions({
     active: activeSession,
@@ -148,7 +141,6 @@ function AppRoot() {
 
   const value: AppContextValue = {
     liveSessions,
-    warmSession: warm,
     activeSession,
   }
 
@@ -286,7 +278,6 @@ function RootChrome(props: {activeSession: () => string | null}) {
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
-  const warm = useWarmSession()
   const activeRowRunning = createStoredRunning(() => props.activeSession(), connected)
   const working = () => {
     const activity = liveSessions.activityIn(props.activeSession())
@@ -331,7 +322,6 @@ function RootChrome(props: {activeSession: () => string | null}) {
     return openPanelOn(router, {
       waitingOn: waiting().at(-1)?.sessionId,
       onPanel: Boolean(panelMatch() || connectMatch()),
-      warm: warm.sessionId(),
       state,
     })
   }

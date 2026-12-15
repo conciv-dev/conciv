@@ -19,7 +19,7 @@ import {usePlatform, type ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
 import {useLocation, useNavigate, useSearch} from '@tanstack/solid-router'
-import {keepPreviousData, useInfiniteQuery, useQuery, useQueryClient} from '@conciv/client'
+import {keepPreviousData, useInfiniteQuery, useQueryClient} from '@conciv/client'
 import {groupBy, isEqual, uniqBy} from 'es-toolkit'
 import Check from 'lucide-solid/icons/check'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
@@ -174,11 +174,11 @@ function usePickerSessions() {
 
 export function SessionSelector(props: {
   activeId: () => string | null
+  session: SessionMeta | undefined
   onActivate: (id: string) => void
   onNewSession: () => void
   triggerId?: string
 }): JSX.Element {
-  const {utils} = useRpc()
   const sessions = usePickerSessions()
   const waits = readPickerWaits(usePlatform().timings)
   const announce = useAnnounce()
@@ -201,13 +201,6 @@ export function SessionSelector(props: {
     if (details.inputValue.trim() === '') searchWriter.flush()
   }
   const shown = useSessionPages(search, allProjects)
-  const active = useQuery(() => {
-    const sessionId = props.activeId()
-    return {
-      ...utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
-      enabled: sessionId !== null,
-    }
-  })
   const harnesses = useHarnesses()
   const harnessSuffix = (s: SessionMeta): string =>
     harnesses.switchable() ? ` · ${harnesses.resolveName(s.harnessKind)}` : ''
@@ -243,7 +236,7 @@ export function SessionSelector(props: {
     if (row >= 0) scrollToRow?.(row)
   }
 
-  const activeRow = () => active.data ?? null
+  const activeRow = () => props.session ?? null
   const triggerLabel = () => activeRow()?.title || 'New session'
   const canRename = () => activeRow() !== null
 

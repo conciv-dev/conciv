@@ -44,7 +44,7 @@ import {concivToolCards} from '@conciv/ui-kit-chat-tools'
 import {coreToolCards} from '@conciv/ui-kit-chat-tools'
 import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
-import {type MarkerRow, DraftRowSchema} from '@conciv/protocol'
+import {type MarkerRow, type SessionMeta, DraftRowSchema} from '@conciv/protocol'
 import {
   SyntheticMetadataSchema,
   type ChatMessage,
@@ -433,11 +433,9 @@ function markersAfter(chat: ChatSession, rows: () => MarkerRow[]): (messageId: s
 
 type OpenedChat = {chat: ChatSession; reopened: boolean}
 
-export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Element {
+export function ChatPane(props: {sessionId: string; session: SessionMeta | undefined; viewTab?: string}): JSX.Element {
   const pane = usePane()
-  const {utils} = useRpc()
-  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
-  const deleted = () => session.isSuccess && session.data.hidden
+  const deleted = () => props.session?.hidden === true
   const opened = createMemo<OpenedChat | undefined>(
     (previous) => ({chat: pane.chat(), reopened: previous !== undefined}),
     undefined,
@@ -446,13 +444,25 @@ export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Elem
   return (
     <Show when={!deleted()} fallback={<DeletedSessionPanel sessionId={props.sessionId} />}>
       <Show when={opened()} keyed>
-        {(current) => <OpenedChatPane opened={current} sessionId={props.sessionId} viewTab={props.viewTab} />}
+        {(current) => (
+          <OpenedChatPane
+            opened={current}
+            sessionId={props.sessionId}
+            session={props.session}
+            viewTab={props.viewTab}
+          />
+        )}
       </Show>
     </Show>
   )
 }
 
-function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?: string}): JSX.Element {
+function OpenedChatPane(props: {
+  opened: OpenedChat
+  sessionId: string
+  session: SessionMeta | undefined
+  viewTab?: string
+}): JSX.Element {
   const {utils} = useRpc()
   const paneDrafts = usePaneDrafts()
   const announce = useAnnounce()
@@ -486,9 +496,9 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))
   const catalog = useToolCatalog()
   const draftStorage = makeDraftStorage(paneDrafts, liveSessions.keepDraft, sessionId)
-
   const messaging = usePaneMessaging({
     sessionId,
+    draft: draftStorage,
     chat,
     reachability,
     notices,
@@ -723,7 +733,15 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     busy={compactingIndicator(compacting())}
                     triggers={commandSources.triggers}
                     menuBoundary={() => paneBody}
-                    prompt={<SessionModelPrompt sessionId={sessionId} menu={modelMenu} running={narrating()} />}
+                    prompt={
+                      <SessionModelPrompt
+                        sessionId={sessionId}
+                        session={props.session}
+                        draft={draftStorage}
+                        menu={modelMenu}
+                        running={narrating()}
+                      />
+                    }
                   >
                     <SessionComposerBinding
                       pane={pluginSession}

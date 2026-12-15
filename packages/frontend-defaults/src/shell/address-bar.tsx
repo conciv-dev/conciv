@@ -32,6 +32,7 @@ import {TITLEBAR_BAR_ICON, TITLEBAR_DOT} from './title-bar/title-bar-classes.js'
 import {usePlaces} from './places.js'
 import type {StatusBarView} from '../pane/status-bar.js'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
+import type {SessionMeta} from '@conciv/protocol'
 import {StatusGroup} from './status-group.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
@@ -196,7 +197,10 @@ function readParent(project: string, tail: string): string {
   return `${project}${tail.slice(0, tail.lastIndexOf('/') + 1)}`
 }
 
-function useSession(sessionId: () => string): {
+function useSession(
+  sessionId: () => string,
+  session: () => SessionMeta | undefined,
+): {
   ready: () => boolean
   saved: () => string
   shown: () => string
@@ -207,22 +211,24 @@ function useSession(sessionId: () => string): {
   const {utils} = useRpc()
   const announce = useAnnounce()
   const harnesses = useHarnesses()
-  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
   const rename = useMutation(() =>
     utils.sessions.rename.mutationOptions({
       onSuccess: (result) => announce(`Renamed to ${result.title}`),
       onError: () => announce('Rename failed', true),
     }),
   )
-  const ready = () => session.data !== undefined
-  const saved = () => session.data?.title || 'New session'
+  const ready = () => session() !== undefined
+  const saved = () => session()?.title || 'New session'
   const renaming = () => (rename.isPending && rename.variables?.sessionId === sessionId() ? rename.variables : null)
   return {
     ready,
     saved,
-    shown: () => renaming()?.title ?? (ready() ? saved() : ''),
-    agent: () => (session.data ? harnesses.resolveName(session.data.harnessKind) : '…'),
-    model: () => session.data?.model,
+    shown: () => renaming()?.title ?? saved(),
+    agent: () => {
+      const row = session()
+      return row ? harnesses.resolveName(row.harnessKind) : '…'
+    },
+    model: () => session()?.model,
     save: (name) => {
       const title = name.trim()
       if (title !== '' && title !== saved()) rename.mutate({sessionId: sessionId(), title})
@@ -444,6 +450,7 @@ function selectOnFirstClick(props: {onFocus: () => void; onBlur: () => void; onF
 export function AddressBar(
   props: ParentProps<{
     sessionId: string
+    session: SessionMeta | undefined
     views: readonly StatusBarView[]
     sources?: readonly AddressSource[]
     working: boolean
@@ -454,7 +461,10 @@ export function AddressBar(
 ): JSX.Element {
   const project = useProject()
   const projectName = project.name
-  const session = useSession(() => props.sessionId)
+  const session = useSession(
+    () => props.sessionId,
+    () => props.session,
+  )
   const [field, setField] = createStore<{
     typed: string | null
     naming: boolean

@@ -1,4 +1,5 @@
 import {createMemo} from 'solid-js'
+import {useNavigate, useSearch} from '@tanstack/solid-router'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {useMutation, type CreateMutationResult, type ChatSession} from '@conciv/client'
@@ -7,6 +8,7 @@ import type {UiAnswerValue} from '@conciv/types/ui-types'
 import {useLiveSessions} from '../app/context.js'
 import {useRpc} from '../app/engine-provider.js'
 import type {EngineNotices} from '../shell/notice-context.js'
+import type {PaneDraftStorage} from './draft-storage.js'
 import {checkSend, checkSendState, type SendState, type SendVerdict} from './send-checks.js'
 import {SESSION_DELETED_MESSAGE, sessionDeleted} from './run-error-row.js'
 import {errorFix, rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
@@ -63,6 +65,7 @@ function recordedFailure(chat: ChatSession): RecordedFailure | undefined {
 
 type PaneMessagingDeps = {
   sessionId: string
+  draft: Pick<PaneDraftStorage, 'pick' | 'choose'>
   chat: ChatSession
   reachability: EngineNotices['reachability']
   notices: EngineNotices['notices']
@@ -130,12 +133,18 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
 
   const resendAllowed = (): boolean => checkSendState({...sendState(), busy: false}).ok
 
+  const navigate = useNavigate()
+  const isNewChat = useSearch({strict: false, select: (search) => search.new === deps.sessionId})
+
   const onSend = async (content: string | SendContent): Promise<void> => {
     const verdict = checkSend(content, sendState())
     if (!verdict.ok) throw sendRejection(verdict)
-    await deps.chat.sendMessage(content).catch((error: unknown) => {
+    const first = isNewChat()
+    await deps.chat.sendMessage(content, {body: deps.draft.pick()}).catch((error: unknown) => {
       throw deps.chat.withdrawn() ? widgetErrors.SEND_SKIPPED() : error
     })
+    deps.draft.choose({model: undefined, effort: undefined})
+    if (first) void navigate({to: '.', search: (prev) => ({...prev, new: undefined}), replace: true})
   }
 
   const onAnswer = async (toolCallId: string, value: UiAnswerValue): Promise<void> => {

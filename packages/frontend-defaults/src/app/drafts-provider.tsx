@@ -136,6 +136,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
         .then(
           (meta) => meta.hidden,
           (error: unknown) => {
+            if (error instanceof ORPCError && error.code === 'NOT_FOUND') return false
             log.error({
               message: 'could not check the session, so its local draft stays',
               action: 'drafts',

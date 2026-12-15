@@ -1,5 +1,7 @@
 import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
-import {useQuery, useMutation} from '@conciv/client'
+import {useQuery, useMutation, useQueryClient} from '@conciv/client'
+import type {SessionMeta} from '@conciv/protocol'
+import {SessionId} from '@conciv/types/chat-types'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {For, Show, Suspense, createMemo, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
@@ -12,7 +14,6 @@ import {usePreferences} from '../app/preferences-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {PaneProvider} from '../app/pane-provider.js'
-import {useStartFailed} from '../app/start-session.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {RefreshButton} from '../shell/refresh-button.js'
 import {ContextTracker} from '../pane/context-tracker.js'
@@ -134,14 +135,13 @@ function QuickTerminalHeader(props: {
   )
 }
 
-function PaneUsage(props: {sessionId: string}): JSX.Element {
-  const {utils} = useRpc()
-  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
-  return <ContextTracker usage={session.data?.usage ?? null} />
+function PaneUsage(props: {session: SessionMeta | undefined}): JSX.Element {
+  return <ContextTracker usage={props.session?.usage ?? null} />
 }
 
 function QuickLayer(): JSX.Element {
   const {utils} = useRpc()
+  const queryClient = useQueryClient()
   const sessions = useSessions()
   const layers = useLayers()
   const preferences = usePreferences()
@@ -171,25 +171,16 @@ function QuickLayer(): JSX.Element {
     resetPaneFlex(rowEl)
   }
 
-  const startFailed = useStartFailed()
-  const createFreshPane = useMutation(() =>
-    utils.sessions.create.mutationOptions({
-      scope: PANE_SESSIONS_SCOPE,
-      onError: startFailed,
-    }),
-  )
-
-  const addFreshPane = (): void => {
-    if (createFreshPane.isPending) return
-    createFreshPane.mutate(undefined, {onSuccess: ({sessionId}) => openPane(sessionId)})
-  }
+  const addFreshPane = (): void => openPane(SessionId.parse(`ses_${crypto.randomUUID()}`))
 
   const deletePaneSession = useMutation(() => utils.sessions.delete.mutationOptions({scope: PANE_SESSIONS_SCOPE}))
 
   const closePane = (index: number) => {
     const ids = paneIds()
     const closed = ids[index]
-    if (closed) deletePaneSession.mutate({sessionId: closed})
+    const made =
+      closed !== undefined && queryClient.getQueryData(utils.sessions.get.queryKey({input: {sessionId: closed}}))
+    if (made) deletePaneSession.mutate({sessionId: closed})
     const remaining = ids.filter((_, i) => i !== index)
     if (remaining.length === 0) {
       leave()
@@ -263,6 +254,8 @@ function QuickLayer(): JSX.Element {
         <For each={paneIds()}>
           {(id, index) => {
             const sessionPillId = createUniqueId()
+            const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: id}}))
+            const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
             return (
               <>
                 <Show when={index() > 0}>
@@ -274,6 +267,7 @@ function QuickLayer(): JSX.Element {
                 </Show>
                 <PaneProvider
                   sessionId={id}
+                  session={row()}
                   onNewSession={addFreshPane}
                   onReplaceSession={(next) => activatePane(index(), next)}
                 >
@@ -294,13 +288,14 @@ function QuickLayer(): JSX.Element {
                       <Suspense fallback={<SessionPillPending />}>
                         <SessionSelector
                           activeId={() => id}
+                          session={row()}
                           onActivate={(next) => activatePane(index(), next)}
                           onNewSession={addFreshPane}
                           triggerId={sessionPillId}
                         />
                       </Suspense>
                       <Suspense fallback={<UsagePending />}>
-                        <PaneUsage sessionId={id} />
+                        <PaneUsage session={row()} />
                       </Suspense>
                       <span class="flex-1" />
                       <RefreshButton size="icon-xs" />
@@ -325,7 +320,7 @@ function QuickLayer(): JSX.Element {
                         <Tooltip.Content>Close pane</Tooltip.Content>
                       </Tooltip.Root>
                     </div>
-                    <ChatPane sessionId={id} />
+                    <ChatPane sessionId={id} session={row()} />
                   </section>
                 </PaneProvider>
               </>
