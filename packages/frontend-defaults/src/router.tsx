@@ -15,7 +15,7 @@ import {useSettings} from './app/preferences-provider.js'
 import {PendingPane} from './shell/pending.js'
 import {useEngine, useRpc} from './app/engine-provider.js'
 import {useLogin, type Login} from './app/login-provider.js'
-import {useSessions, type Sessions} from './app/sessions-provider.js'
+import {SessionsProvider} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
 import {RouteError} from './shell/route-error.js'
@@ -35,7 +35,6 @@ type PluginPanels = {
 type ConcivApi = {
   readonly queryClient: QueryClient
   readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils}
-  readonly sessions: Sessions
   readonly drafts: Drafts
   readonly log: Log
   readonly settings: ConcivSettings
@@ -63,7 +62,6 @@ function createPluginPanels(): PluginPanels {
 export function createConcivRouter() {
   const log = useLog()
   const queryClient = useQueryClient()
-  const sessions = useSessions()
   const drafts = useDrafts()
   const navigation = useHistory()
   const {engine} = useEngine()
@@ -80,11 +78,11 @@ export function createConcivRouter() {
     defaultPendingMinMs: MIN_DELAY.minMs,
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: SessionNotFound,
+    InnerWrap: SessionsProvider,
     context: {
       conciv: {
         queryClient,
         rpc: {client: rpc, utils},
-        sessions,
         drafts,
         log,
         settings,

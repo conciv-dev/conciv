@@ -1,6 +1,7 @@
 import {createSignal, type Accessor} from 'solid-js'
-import type {QueryClient, QueryKey, ChatSession, QueryUtils} from '@conciv/client'
+import type {QueryClient, ChatSession, QueryUtils} from '@conciv/client'
 import type {LiveSessions} from '../app/live-sessions.js'
+import type {Sessions} from '../app/sessions-provider.js'
 
 type RefreshCoordinator = {
   refresh: () => void
@@ -10,6 +11,7 @@ type RefreshCoordinator = {
 type RefreshCoordinatorDeps = {
   chat: Accessor<ChatSession>
   liveSessions: LiveSessions
+  sessions: Sessions
   sessionId: Accessor<string>
   utils: QueryUtils
   queryClient: QueryClient
@@ -21,20 +23,16 @@ type RefreshPhase = 'idle' | 'running'
 export function makeRefreshCoordinator(deps: RefreshCoordinatorDeps): RefreshCoordinator {
   const [phase, setPhase] = createSignal<RefreshPhase>('idle')
 
-  const sessionQueryKeys = (): QueryKey[] => [
-    deps.utils.sessions.list.key(),
-    deps.utils.sessions.search.key(),
-    deps.utils.sessions.get.key({input: {sessionId: deps.sessionId()}}),
-    deps.utils.markers.list.key({input: {sessionId: deps.sessionId()}}),
-  ]
-
   const run = async (): Promise<void> => {
     setPhase('running')
     deps.announce('Refreshing the conversation…')
     try {
       await Promise.all([
         deps.chat().refresh(),
-        ...sessionQueryKeys().map((queryKey) => deps.queryClient.refetchQueries({queryKey})),
+        deps.sessions.refresh(deps.sessionId()),
+        deps.queryClient.refetchQueries({
+          queryKey: deps.utils.markers.list.key({input: {sessionId: deps.sessionId()}}),
+        }),
       ])
       deps.announce('Conversation refreshed.')
     } catch {
