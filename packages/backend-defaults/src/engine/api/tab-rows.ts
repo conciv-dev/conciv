@@ -31,7 +31,13 @@ type UnauthorizedRow = ProjectFields & {
   authorize: string
 }
 
-type PageRow = ProjectFields & {href: string; pageTitle: string; state: TabState; instructions?: string}
+type PageRow = ProjectFields & {
+  tab?: SessionId
+  href: string
+  pageTitle: string
+  state: TabState
+  instructions?: string
+}
 
 export type TabRow =
   | UnauthorizedRow
@@ -75,11 +81,7 @@ export async function readTabRows(deps: TabRowDeps, only: SessionId | undefined)
   const rows = await Promise.all(listed.map((sessionId) => sessionRow(deps, project, sessionId)))
   return [
     ...rows.flat(),
-    ...pages.map((tab): PageRow => ({
-      ...pageRow(project, tab.url, tab.title),
-      state: tab.visible ? 'visible' : 'hidden',
-      ...(project.instructions === null ? {} : {instructions: project.instructions}),
-    })),
+    ...pages.map((tab) => openPageRow(project, tab, undefined)),
     ...unauthorized.map((page): UnauthorizedRow => ({
       ...pageRow(project, page.href, page.title),
       tab: page.tab,
@@ -101,9 +103,19 @@ function pageRow(project: Project, href: string, pageTitle: string) {
   return {...projectFields(project), href, pageTitle}
 }
 
+function openPageRow(project: Project, tab: BrowserTabList['tabs'][number], sessionId: SessionId | undefined): PageRow {
+  return {
+    ...(sessionId === undefined ? {} : {tab: sessionId}),
+    ...pageRow(project, tab.url, tab.title),
+    state: tab.visible ? 'visible' : 'hidden',
+    ...(project.instructions === null ? {} : {instructions: project.instructions}),
+  }
+}
+
 async function sessionRow(deps: TabRowDeps, project: Project, sessionId: SessionId): Promise<TabRow[]> {
   const [meta, state] = await Promise.all([rpcSessionMeta(deps.chat, sessionId), openTabs(deps, sessionId)])
-  if (meta === null || meta.hidden) return []
+  if (meta === null) return state.tabs.map((tab) => openPageRow(project, tab, sessionId))
+  if (meta.hidden) return []
   const browserTabs = state.tabs.map((tab) => ({
     id: tab.id,
     href: tab.url,
