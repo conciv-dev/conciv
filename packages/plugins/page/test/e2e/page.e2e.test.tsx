@@ -658,7 +658,7 @@ describe('the page plugin in the widget', () => {
     }) => {
       const address = new URL(location.href)
       history.replaceState(null, '', `${address.pathname}?plant=fern&token=abc123#jwt=xyz789`)
-      const engine = await openPage(createEngine, {initialEntries: ['/']})
+      const engine = await openPage(createEngine, {panelClosed: true})
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
       const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 
