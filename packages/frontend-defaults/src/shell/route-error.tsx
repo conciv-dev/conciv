@@ -24,12 +24,6 @@ export function useRouteRetry(error: () => unknown): {
     await login?.requestTrust()
     await router.invalidate()
   }
-  return {classification, retry}
-}
-
-export function RouteError(props: ErrorComponentProps): JSX.Element {
-  const {engine} = useEngine()
-  const {classification, retry} = useRouteRetry(() => props.error)
   const onTrustChange: TrustListener = (status, previous) => {
     if (status === 'trusted' && previous !== 'trusted') void retry()
   }
@@ -40,8 +34,13 @@ export function RouteError(props: ErrorComponentProps): JSX.Element {
     const connection = engine()?.connection
     if (connection === undefined) return
     if (classification().transportFailure) onCleanup(connection.subscribeReachability(onReachable))
-    if (connection.trust.isTrusted() && rpcErrorCode(props.error) === 'UNAUTHORIZED') void retry()
+    if (connection.trust.isTrusted() && rpcErrorCode(error()) === 'UNAUTHORIZED') void retry()
     onCleanup(connection.trust.subscribe(onTrustChange))
   })
+  return {classification, retry}
+}
+
+export function RouteError(props: ErrorComponentProps): JSX.Element {
+  const {classification, retry} = useRouteRetry(() => props.error)
   return <ErrorScreen message={classification().message} detail={classification().fix} onRetry={() => void retry()} />
 }
