@@ -30,7 +30,7 @@ function PipSession(): JSX.Element {
     linkOptions({
       to: '/panel/$sessionId',
       params: {sessionId: params().sessionId},
-      search: {...search, open: true},
+      search: {...search, open: true, new: session() === undefined ? params().sessionId : undefined},
     })
   const returnInline = (search: {popOut?: 'lost'}) => void navigate({...inline(search), replace: true})
 
