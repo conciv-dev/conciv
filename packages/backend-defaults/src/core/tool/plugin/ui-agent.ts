@@ -25,19 +25,22 @@ const HEARD_LIMIT = 100
 
 const STOPPED_LIMIT = 16
 
-const options = {namespace: 'agent', codemode: true, inTab: true} as const
+const options: Tool.Options & {readonly inTab: true} = {namespace: 'agent', codemode: true, inTab: true}
 
-const HistoryInput = Schema.Struct({
-  op: Schema.optional(Schema.Literals(['entries', 'seek', 'undoSource', 'clear'])),
-  to: Schema.optional(
-    Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
-      description: 'for seek: how many entries stay applied, counted from the first',
+const HistoryInput = Schema.Union([
+  Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
+  Schema.Struct({
+    op: Schema.Literal('seek'),
+    to: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+      description: 'how many entries stay applied, counted from the first',
     }),
-  ),
-  source: Schema.optional(
-    Schema.String.annotate({description: 'for undoSource: the source whose changes are undone, like "agent"'}),
-  ),
-})
+  }),
+  Schema.Struct({
+    op: Schema.Literal('undoSource'),
+    source: Schema.String.annotate({description: 'the source whose changes are undone, like "agent"'}),
+  }),
+  Schema.Struct({op: Schema.Literal('clear')}),
+])
 
 type StandardInput = Extract<Tool.ValueSchema, {readonly '~standard': unknown}>
 

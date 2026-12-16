@@ -78,11 +78,11 @@ export function isSessionId(id: unknown): id is SessionId {
   return SessionId.safeParse(id).success
 }
 
+const UUID_PATTERN = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
+
 export const BrowserTabId = z
   .string()
-  .regex(
-    /^tab_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(\.[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}){0,7}$/u,
-  )
+  .regex(new RegExp(`^tab_${UUID_PATTERN}(\\.${UUID_PATTERN}){0,7}$`, 'u'))
   .brand<'ConcivBrowserTabId'>()
 export type BrowserTabId = z.infer<typeof BrowserTabId>
 
