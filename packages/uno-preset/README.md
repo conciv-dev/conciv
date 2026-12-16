@@ -105,7 +105,24 @@ tooltip inside a dialog or drawer shows on top.
 - a margin, except `m*-auto`: space boxes with the parent's `gap` or padding;
 - an old chat color (`bg-chat-…`, `color-chat-…`, `border-chat-…`); the `shadow-chat-*` shortcuts are not colors;
 - on a color utility, a CSS variable shorthand (`bg-$chat-surface`), a one-off transparency (`bg-primary/10`) or a
-  Wind4 palette color (`bg-white`, `text-red-500`).
+  Wind4 palette color (`bg-white`, `text-red-500`);
+- a spacing or size number that is not on its list (below), behind any variant, with or without a minus sign
+  (`p-2.75`, `-translate-x-0.75`, `hover:h-13`, `w-64`). The message names the nearest allowed numbers.
+
+### Spacing and sizes
+
+A number is a multiple of `--spacing` (4px in the conciv skin). The two lists live once, in `blocklist.ts`:
+
+| Utilities                                                                                                                                                         | Allowed numbers                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| spacing: `p*`, `m*`, `gap*`, `space-*`, `inset*`, `top`/`right`/`bottom`/`left`/`start`/`end`, `translate*`, `scroll-m*`/`scroll-p*`, `indent`, `border-spacing*` | `0`, `px`, `0.5`, `1`, `1.5`, `2`, `2.5`, `3`, `4`, `6`, `8`                                                                                         |
+| sizes: `w`, `h`, `size`, and their `min-` and `max-` forms                                                                                                        | `0`, `px`, `0.5`, `1`, `1.5`, `2`, `3`, `3.5`, `4`, `4.5`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `14`, `16`, `20`, `24`, `32`, `40`, `48`, `56` |
+
+Above `56` (224px) a size takes Wind4's name, never a number: `3xs` 256px, `2xs` 288px, `xs` 320px, `sm` 384px, `md`
+448px, `lg` 512px, `xl` 576px, `2xl` 672px, `3xl` 768px and up. Keywords (`full`, `auto`, `fit`, `screen` …),
+fractions (`w-1/2`), units (`max-h-11lh`), `$` variables and brackets are not checked: a bracket is for one-off
+geometry in its component (`calc`, `min`, `clamp`, `var`), never for a token value. A shortcut's own expansion is never
+re-checked.
 
 `unocss/blocklist` (`.oxlintrc.json`, error) reports a blocked class in a JSX `class` literal, and
 `pnpm conciv-publish check-uno-blocklist` (CI repo checks) one in a const, a template or `cn(...)`. Storybook's config

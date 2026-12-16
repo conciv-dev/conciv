@@ -7,7 +7,7 @@ import {layers} from '../../src/shortcuts.js'
 import {presetConciv, rules} from '../../src/uno-preset.js'
 
 describe('presetConciv layers, merge and blocklist', () => {
-  it('refuses plain z, old chat colors and !, generates its own classes, and every rule merges over what it replaces', async () => {
+  it('refuses plain z, old chat colors, ! and off-list spacing and size numbers, generates its own classes, and every rule merges over what it replaces', async () => {
     const generator = await createGenerator({presets: [presetConciv()]})
     const generate = async (classes: string) => (await generator.generate(classes, {preflights: false})).css
 
@@ -25,9 +25,33 @@ describe('presetConciv layers, merge and blocklist', () => {
       '*:!static',
       'important:p-2',
       'hover:important:p-2',
+      'p-2.75',
+      'gap-1.25',
+      '-translate-x-0.75',
+      'w-37.5',
+      'size-5.5',
+      'hover:h-13',
+      'w-64',
+      'max-h-80',
     ]
     for (const className of refused) {
       expect(await generate(className), className).toBe('')
+    }
+
+    const allowed = [
+      'p-2.5',
+      'gap-1',
+      '-translate-x-1',
+      'w-56',
+      'w-md',
+      'max-h-xs',
+      'size-3.5',
+      'w-full',
+      'w-1/2',
+      'w-[calc(100%-2rem)]',
+    ]
+    for (const className of allowed) {
+      expect(await generate(className), className).not.toBe('')
     }
 
     const css = await generate('z-tooltip z-under z-auto shadow-chat-pick prose-chat children-over-inline-styles')

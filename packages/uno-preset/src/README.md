@@ -21,7 +21,7 @@ lists every class; this file maps the source.
 | `merge.ts`            | `mergeConfig`, the tailwind-merge extension, and the Wind4 aliases                                                  |
 | `variants.ts`         | `svgVariant`, and `dataStates` / `ariaStates` for the theme's `data` and `aria` maps                                |
 | `typography.ts`       | presetTypography with every prose color on a closed-set variable                                                    |
-| `blocklist.ts`        | the blocklist and the message the lint shows for each rule                                                          |
+| `blocklist.ts`        | the blocklist, the spacing and size lists, and the message the lint shows for each rule                             |
 | `build-shadow-css.ts` | `buildPluginSheet`                                                                                                  |
 | `panel.ts`            | `PANEL`, the panel geometry, `PHONE_WIDTH`, and `container` (`@narrow:`)                                            |
 | `media.ts`            | `REDUCED_MOTION_QUERY`                                                                                              |
