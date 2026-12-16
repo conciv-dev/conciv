@@ -125,28 +125,30 @@ const paneProviders = (host: PluginHost) => host.items(Panel).filter((item) => i
 
 type PaneProvider = ReturnType<typeof paneProviders>[number]
 
-function listed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen, log: Log) {
+type ListedInput = {key: string; view: MountedSession; screen: SessionScreen; log: Log}
+
+function listed(item: PaneProvider, input: ListedInput) {
   try {
     return item.value
-      .list(panelInput(() => view, screen, {open: [key.slice(item.plugin.length + 1)]}))
-      .some((tab) => panelKey(item.plugin, tab.id) === key)
+      .list(panelInput(() => input.view, input.screen, {open: [input.key.slice(item.plugin.length + 1)]}))
+      .some((tab) => panelKey(item.plugin, tab.id) === input.key)
   } catch (cause) {
-    log.error({message: 'panel list failed', action: 'plugin', plugin: item.plugin, error: cause})
+    input.log.error({message: 'panel list failed', action: 'plugin', plugin: item.plugin, error: cause})
 
     return false
   }
 }
 
-function renamed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen, log: Log) {
+function renamed(item: PaneProvider, input: ListedInput) {
   const normalize = item.value.normalize
 
   if (!normalize) return false
   try {
-    return (
-      panelKey(item.plugin, normalize(panelInput(() => view, screen, {id: key.slice(item.plugin.length + 1)}))) !== key
-    )
+    const id = normalize(panelInput(() => input.view, input.screen, {id: input.key.slice(item.plugin.length + 1)}))
+
+    return panelKey(item.plugin, id) !== input.key
   } catch (cause) {
-    log.error({message: 'panel normalize failed', action: 'plugin', plugin: item.plugin, error: cause})
+    input.log.error({message: 'panel normalize failed', action: 'plugin', plugin: item.plugin, error: cause})
 
     return false
   }
@@ -166,36 +168,31 @@ function routedKeyStatus(input: {
 
   if (owners.length === 0) return 'unlisted'
   if (input.phone && input.mobile.find(input.key)) return 'listed'
-  const view = input.view
-  const screen = input.screen
+  const {view, screen} = input
 
   if (view?.id !== input.sessionId || !screen) return 'listed'
+  const shown = {key: input.key, view, screen, log: input.log}
   const normalizer = owners.find((item) => item.value.normalize)
 
-  if (normalizer && renamed(normalizer, input.key, view, screen, input.log)) return 'listed'
+  if (normalizer && renamed(normalizer, shown)) return 'listed'
 
-  return owners.some((item) => listed(item, input.key, view, screen, input.log)) ? 'listed' : 'unlisted'
+  return owners.some((item) => listed(item, shown)) ? 'listed' : 'unlisted'
 }
 
-export function usePanelKeyStatus(input: Accessor<{sessionId: string; key: string}>) {
+export function usePanelKeyStatus(input: Accessor<{sessionId: string; key: string}>, mobile: MobileViews) {
   const host = usePluginHost()
   const attachment = usePluginAttachment()
   const known = usePluginsKnown()
   const providers = createMemo(() => paneProviders(host))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
-  const mobile = createMobileViews()
   const log = useLog()
 
   return createMemo(() => {
-    const {sessionId, key} = input()
-
-    if (!isPluginView(key)) return 'unlisted'
     if (!host.ready() || known() === 'pending') return 'pending'
 
     return routedKeyStatus({
+      ...input(),
       providers: providers(),
-      sessionId,
-      key,
       view: attachment.current(),
       screen: attachment.shownScreen(),
       phone: phone(),
@@ -261,7 +258,7 @@ export function PluginRegion(props: {view: Accessor<MountedSession>; screen: Ses
   return <MobileViewContent region={region} view={props.view()} screen={props.screen} />
 }
 
-export function PluginTabContent() {
+export function PluginTabContent(props: {mobile: MobileViews}) {
   const content: {element?: HTMLDivElement} = {}
   const tabCrash = createTabCrash(() => content.element)
   const params = viewRoute.useParams()
@@ -269,7 +266,6 @@ export function PluginTabContent() {
   const host = usePluginHost()
   const known = usePluginsKnown()
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
-  const mobile = createMobileViews()
   const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
 
   return (
@@ -279,7 +275,7 @@ export function PluginTabContent() {
           {(view) => (
             <Show when={attachment.shownScreen()} keyed>
               {(screen) => (
-                <Show when={!phone() || !mobile.find(params().view)}>
+                <Show when={!phone() || !props.mobile.find(params().view)}>
                   <div
                     ref={(element) => {
                       content.element = element
