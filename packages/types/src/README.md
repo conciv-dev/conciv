@@ -12,7 +12,7 @@ Zod schemas and TypeScript types for the conciv wire protocol: chat sessions and
 ## Invariants
 
 - `SessionId` (`chat-types.ts`): /^ses_[A-Za-z0-9_-]{1,128}$/ (validator only; ids are made by `@conciv/protocol/schema/session-id`); `HarnessSessionId` /^[A-Za-z0-9_-]{1,128}$/
-- `BrowserTabId` (`chat-types.ts`): /^tab_[a-f0-9-]{36}(\.[a-f0-9-]{36}){0,7}$/, branded, made by `createBrowserTabId()` (`tab_` plus `crypto.randomUUID()`), checked by `isBrowserTabId(id)`; a call names its tab in the `x-conciv-browser-tab-id` header (`CONCIV_BROWSER_TAB_HEADER`). A tab id is never a session id.
+- `BrowserTabId` (`chat-types.ts`): `tab_` and a UUID (8-4-4-4-12 hex), then up to 7 more `.`-joined UUIDs for a child tab, branded, made by `createBrowserTabId()` (`tab_` plus `crypto.randomUUID()`), checked by `isBrowserTabId(id)`; a call names its tab in the `x-conciv-browser-tab-id` header (`CONCIV_BROWSER_TAB_HEADER`). A tab id is never a session id.
 - `ChatContentPartSchema` (`chat-types.ts`): image and document payloads must be non-empty valid base64 within the base64 length of MAX_ATTACHMENT_RAW_BYTES
 - `PermissionDecisionSchema` (`chat-types.ts`) carries the reply: `once`, `always` or `reject`
 - `defineChatEvent` (`chat-event-types.ts`): create() throws on invalid input; parse() returns null on mismatch

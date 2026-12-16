@@ -80,7 +80,9 @@ export function isSessionId(id: unknown): id is SessionId {
 
 export const BrowserTabId = z
   .string()
-  .regex(/^tab_[a-f0-9-]{36}(\.[a-f0-9-]{36}){0,7}$/u)
+  .regex(
+    /^tab_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(\.[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}){0,7}$/u,
+  )
   .brand<'ConcivBrowserTabId'>()
 export type BrowserTabId = z.infer<typeof BrowserTabId>
 
