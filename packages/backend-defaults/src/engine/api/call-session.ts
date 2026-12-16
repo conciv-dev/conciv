@@ -70,6 +70,7 @@ export type CallDeps = {
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
   outsideCalls: OutsideCalls
+  stopping: () => boolean
 }
 
 type CallTrace = ReturnType<typeof callTrace>
@@ -246,13 +247,13 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
         run: async (signal, report) => {
           const refused = await admitted.allow(signal)
           if (refused !== null) return {ok: false, error: {message: refused}, logs: [], calls: []}
-          return runExecute(sandbox, typescriptCode, {...calls, signal}, report)
+          return runExecute(sandbox, typescriptCode, {...calls, signal}, report, deps.stopping)
         },
         outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
         handedOff: (id) => ({ok: true, result: handedOffReply(id, session), logs: [], calls: [callId]}),
         stopped: () => ({
           ok: false,
-          error: {message: aiErrors.TOOL_STOPPED({name: EXECUTE_TOOL_NAME}).message},
+          error: {message: stoppedText(EXECUTE_TOOL_NAME, deps.stopping())},
           logs: [],
           calls: [callId],
         }),
@@ -279,7 +280,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
         const unavailable = runner?.unavailable.find((candidate) => candidate.name === name)
         if (unavailable !== undefined) return refusedReply(declaredText(unavailable.error))
         if (tool === undefined) return missing(name)
-        return runDirect(tool, input, calls)
+        return runDirect(tool, input, calls, deps.stopping)
       }),
     wait: async (jobs) => {
       const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, caller, emit), session))
@@ -302,19 +303,19 @@ async function publishResult(calls: CallPublisher, reply: CodeReply, ended: Call
   await calls.settle()
 }
 
-function stoppedText(name: string): string {
-  return aiErrors.TOOL_STOPPED({name}).message
+function stoppedText(name: string, stopping: boolean): string {
+  return stopping ? aiErrors.ENGINE_STOPPED({name}).message : aiErrors.TOOL_STOPPED({name}).message
 }
 
-function readFailure(exit: Exit.Exit<unknown, unknown>, name: string): string {
+function readFailure(exit: Exit.Exit<unknown, unknown>, name: string, stopping: boolean): string {
   if (Exit.isSuccess(exit)) return ''
-  if (Exit.hasInterrupts(exit)) return stoppedText(name)
+  if (Exit.hasInterrupts(exit)) return stoppedText(name, stopping)
   const failure = Cause.squash(exit.cause)
   return EvlogError.isEvlogError(failure) ? failure.message : failureText(failure)
 }
 
-function readExecuted(exit: Exit.Exit<unknown, unknown>): ExecuteResult {
-  if (Exit.isFailure(exit)) return {success: false, error: {message: readFailure(exit, EXECUTE_TOOL_NAME)}}
+function readExecuted(exit: Exit.Exit<unknown, unknown>, stopping: boolean): ExecuteResult {
+  if (Exit.isFailure(exit)) return {success: false, error: {message: readFailure(exit, EXECUTE_TOOL_NAME, stopping)}}
   const parsed = ExecuteResultSchema.safeParse(exit.value)
   return parsed.success ? parsed.data : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
 }
@@ -324,6 +325,7 @@ async function runExecute(
   typescriptCode: string,
   calls: CallPublisher,
   report: ProgramSink,
+  stopping: () => boolean,
 ): Promise<CodeExecuteResult> {
   await calls.publish(calls.trace.start(calls.run, EXECUTE_TOOL_NAME, {typescriptCode}))
   const children: string[] = []
@@ -339,13 +341,18 @@ async function runExecute(
     }),
     calls.signal,
   )
-  const typed = typedResult(readExecuted(exit), sandbox.declaredCodes, children)
+  const typed = typedResult(readExecuted(exit, stopping()), sandbox.declaredCodes, children)
   const reply = codeExecuteReply(typed)
   await publishResult(calls, reply, readCallEnd(exit, reply))
   return typed
 }
 
-async function runDirect(tool: CodeTool, input: unknown, calls: CallPublisher): Promise<CodeReply> {
+async function runDirect(
+  tool: CodeTool,
+  input: unknown,
+  calls: CallPublisher,
+  stopping: () => boolean,
+): Promise<CodeReply> {
   await calls.publish(calls.trace.start(calls.run, tool.name, input))
   const exit = await calls.runOutside(
     Effect.tryPromise({try: (signal) => tool.run(input, calls.trace.callId, signal), catch: (error) => error}),
@@ -354,7 +361,9 @@ async function runDirect(tool: CodeTool, input: unknown, calls: CallPublisher): 
   const reply: CodeReply = Exit.isSuccess(exit)
     ? toolValueReply(exit.value)
     : {
-        content: [{type: 'text', text: cappedText(safeStringify({error: {message: readFailure(exit, tool.name)}}))}],
+        content: [
+          {type: 'text', text: cappedText(safeStringify({error: {message: readFailure(exit, tool.name, stopping())}}))},
+        ],
         isError: true,
       }
   await publishResult(calls, reply, readCallEnd(exit, reply))

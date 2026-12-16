@@ -463,6 +463,7 @@ export type MadeApp = {
   trustBrowser: TrustedBrowsers['grant']
   chat: ChatContext
   plane: ChatPlane
+  endWork: () => Promise<void>
   dispose: () => Promise<void>
   runtime: CoreRuntime
   pluginHost: PluginHost
@@ -1089,6 +1090,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     codeModeJob,
     codeModeWait,
     outsideCalls,
+    stopping: () => engineLife.signal.aborted,
   }
   const ptys = createPersistentPtys({
     harness: serverHarness,
@@ -1149,49 +1151,59 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 
   if (opts.widgetPageDir) app.route(WIDGET_PAGE_PATH, makeWidgetPageApp(opts.widgetPageDir))
 
-  const disposeStep =
-    (name: string, step: () => unknown): ShutdownStep =>
+  const stopStep =
+    (span: string, name: string, step: () => unknown): ShutdownStep =>
     () =>
-      inSpan(tracer, `Engine.dispose.${name}`, {}, async () => step())
+      inSpan(tracer, `${span}.${name}`, {}, async () => step())
+  const workStep = (name: string, step: () => unknown): ShutdownStep => stopStep('Engine.endWork', name, step)
+  const disposeStep = (name: string, step: () => unknown): ShutdownStep => stopStep('Engine.dispose', name, step)
+  const inStopUnit = (span: string, steps: readonly ShutdownStep[], failed: string): Promise<void> =>
+    earlyRuntime.runUnit(
+      'engine.stop',
+      promiseInUnit(() => inSpan(tracer, span, {}, () => runInOrder(steps, failed))),
+    )
+  const work: {ended: Promise<void> | null} = {ended: null}
+  const endWork = (): Promise<void> =>
+    (work.ended ??= inStopUnit(
+      'Engine.endWork',
+      [
+        workStep('endListings', endListings),
+        workStep('closeIdleTriggers', () => pluginHost.runUnit('engine.stop', Scope.close(idleScope, Exit.void))),
+        workStep('stopPrograms', () => pluginHost.runUnit('engine.stop', programs.stop)),
+        workStep('stopOutsideCalls', () => pluginHost.runUnit('engine.stop', Scope.close(outsideScope, Exit.void))),
+        workStep('closePermissions', plugins.closePermissions),
+        workStep('endAllRuns', () => plane.endAllRuns()),
+      ],
+      'conciv: ending the engine work failed',
+    ))
   const dispose = (): Promise<void> =>
-    earlyRuntime
-      .runUnit(
-        'engine.stop',
-        promiseInUnit(() =>
-          inSpan(tracer, 'Engine.dispose', {}, () =>
-            runInOrder(
-              [
-                disposeStep('endListings', endListings),
-                disposeStep('closeRpc', plugins.closeRpc),
-                disposeStep('closePlugins', plugins.closePlugins),
-                disposeStep('stopHubUpdate', () => pluginHost.runUnit('engine.stop', Scope.close(hubScope, Exit.void))),
-                disposeStep('closeIdleTriggers', () =>
-                  pluginHost.runUnit('engine.stop', Scope.close(idleScope, Exit.void)),
-                ),
-                disposeStep('stopLogListeners', () =>
-                  pluginHost.runUnit('engine.stop', Scope.close(logListenersScope, Exit.void)),
-                ),
-                disposeStep('stopPrograms', () => pluginHost.runUnit('engine.stop', programs.stop)),
-                disposeStep('stopOutsideCalls', () =>
-                  pluginHost.runUnit('engine.stop', Scope.close(outsideScope, Exit.void)),
-                ),
-                disposeStep('closePermissions', plugins.closePermissions),
-                disposeStep('endAllRuns', () => plane.endAllRuns()),
-                disposeStep('shutdownPtys', ptys.shutdown),
-                disposeStep('disposeSearch', search.dispose),
-                disposeStep('closeSettings', closeSettings),
-                disposeStep('closeBrowsers', () => browsers.close()),
-                disposeStep('disposePluginHost', () => pluginHost.dispose()),
-                disposeStep('closeDatabase', closeDb),
-                disposeStep('closeHome', closeHome),
-                disposeStep('uninstrumentRpc', uninstrumentRpc),
-              ],
-              'conciv: disposing the engine failed',
-            ),
+    runInOrder(
+      [
+        endWork,
+        () =>
+          inStopUnit(
+            'Engine.dispose',
+            [
+              disposeStep('closeRpc', plugins.closeRpc),
+              disposeStep('closePlugins', plugins.closePlugins),
+              disposeStep('stopHubUpdate', () => pluginHost.runUnit('engine.stop', Scope.close(hubScope, Exit.void))),
+              disposeStep('stopLogListeners', () =>
+                pluginHost.runUnit('engine.stop', Scope.close(logListenersScope, Exit.void)),
+              ),
+              disposeStep('shutdownPtys', ptys.shutdown),
+              disposeStep('disposeSearch', search.dispose),
+              disposeStep('closeSettings', closeSettings),
+              disposeStep('closeBrowsers', () => browsers.close()),
+              disposeStep('disposePluginHost', () => pluginHost.dispose()),
+              disposeStep('closeDatabase', closeDb),
+              disposeStep('closeHome', closeHome),
+              disposeStep('uninstrumentRpc', uninstrumentRpc),
+            ],
+            'conciv: disposing the engine failed',
           ),
-        ),
-      )
-      .finally(releaseObservability)
+      ],
+      'conciv: disposing the engine failed',
+    ).finally(releaseObservability)
 
   const fetch = makeEngineGate<ServeBindings>({
     fetch: (request, env) => app.fetch(request, env),
@@ -1234,6 +1246,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       trustBrowser: browsers.grant,
       chat: chatDeps,
       plane,
+      endWork,
       dispose,
       runtime,
       pluginHost,

@@ -27,8 +27,7 @@ function boundPort(server: ServerType, fallback: number): number {
   return typeof address === 'object' && address !== null ? address.port : fallback
 }
 
-async function closeLiveSockets(wss: WebSocketServer, timeoutMs: number): Promise<void> {
-  const deadline = AbortSignal.timeout(timeoutMs)
+async function closeLiveSockets(wss: WebSocketServer, deadline: AbortSignal): Promise<void> {
   while (wss.clients.size > 0 && !deadline.aborted) {
     const sockets = [...wss.clients]
     sockets.forEach((socket) => socket.close(SHUTTING_DOWN_CLOSE_CODE, 'server shutting down'))
@@ -38,10 +37,25 @@ async function closeLiveSockets(wss: WebSocketServer, timeoutMs: number): Promis
   wss.clients.forEach((socket) => socket.terminate())
 }
 
+function settledBy(work: Promise<unknown>, deadline: AbortSignal): Promise<void> {
+  if (deadline.aborted) return Promise.resolve()
+  return new Promise<void>((resolve) => {
+    const settle = () => {
+      deadline.removeEventListener('abort', settle)
+      resolve()
+    }
+    deadline.addEventListener('abort', settle, {once: true})
+    work.then(settle, settle)
+  })
+}
+
 function closeServer(server: ServerType, wss: WebSocketServer, gracefulCloseMs: number): () => Promise<void> {
   return async () => {
+    const deadline = AbortSignal.timeout(gracefulCloseMs)
     const stopped = new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
-    await closeLiveSockets(wss, gracefulCloseMs)
+    await closeLiveSockets(wss, deadline)
+    if ('closeIdleConnections' in server) server.closeIdleConnections()
+    await settledBy(stopped, deadline)
     if ('closeAllConnections' in server) server.closeAllConnections()
     await stopped
   }

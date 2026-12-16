@@ -159,3 +159,24 @@ describe.concurrent('agent tools', () => {
     expect(await refused.json()).toEqual({message: 'invalid session id (must be ours)'})
   })
 })
+
+describe('an outside call running when the engine stops', () => {
+  test('the call is answered with the engine-stopped error instead of waiting out its own timeout', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/slow-tool'], hubAccess: 'open'})
+    const started = await engine.event('rpc.slow.started')
+    const held = engine.outside({session: SessionId.parse(engine.session.id)}).call('hold_in_code')
+    await started.arrived
+
+    await engine.restart()
+
+    const answered = await held
+    expect(answered.isError).toBe(true)
+    const text = answered.content.map((part) => (part.type === 'text' ? part.text : '')).join('')
+    expect(JSON.parse(text)).toEqual({
+      error: {message: aiErrors.ENGINE_STOPPED({name: 'execute_typescript'}).message},
+    })
+  })
+})

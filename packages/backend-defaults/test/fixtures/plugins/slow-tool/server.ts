@@ -28,6 +28,19 @@ export default Plugin.define({
         },
       })
       tools.add({
+        name: 'hold_in_code',
+        description: 'Waits in the sandbox until the call is stopped',
+        input: z.object({}),
+        output: z.object({text: z.string()}),
+        execute: async (_input, context) => {
+          const aborted = Promise.withResolvers<void>()
+          context.signal.addEventListener('abort', () => aborted.resolve(), {once: true})
+          await slow.events.emit('started', {call: context.id})
+          await aborted.promise
+          return {output: {text: 'stopped'}}
+        },
+      })
+      tools.add({
         name: 'stop_outcome',
         description: 'Reports what the slow tool saw once it was stopped',
         input: z.object({}),

@@ -476,7 +476,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     throw error
   })
   madeApp.resolve(made)
-  const {dispose, trustBrowser, awaitActivation} = made
+  const {endWork, dispose, trustBrowser, awaitActivation} = made
   const endpointDir = opts.devEndpointDir ?? defaultDevEndpointDir()
   const origin = boundOrigin()
   try {
@@ -537,7 +537,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
           await stopInUnit(earlyRuntime, tracer, engineId, async () => {
             await clearEndpoint()
             retire()
-            await runInOrder([close, dispose, closeSimulation], 'conciv: stopping the engine failed')
+            await runInOrder([endWork, close, dispose, closeSimulation], 'conciv: stopping the engine failed')
           })
         } finally {
           await observability.dispose()
