@@ -484,7 +484,7 @@ export const contract = {
       .output(ChatHydrationSchema),
     stop: oc
       .errors(engineContractErrors('APPROVAL_DENIED'))
-      .input(SessionIdInput.extend({runIds: z.array(z.string().min(1))}))
+      .input(SessionIdInput.extend({runIds: z.array(z.string().min(1)).optional()}))
       .output(Ok),
     permissionDecision: oc
       .errors(engineContractErrors('APPROVAL_DENIED', 'UNKNOWN_REQUEST'))
