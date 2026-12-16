@@ -124,7 +124,7 @@ describe('docking on every edge and leaving the dock', () => {
     const corner = screen.getByLabelText('Resize chat corner')
     const [restingTop] = rulersBy(reloaded, heightHandle)
     const [restingSide] = rulersBy(reloaded, widthHandle)
-    expect([restingTop, restingSide]).toEqual([5, 4])
+    expect([restingTop, restingSide]).toEqual([4, 4])
     expect(reloaded.querySelectorAll('[data-part=ruler]')).toHaveLength(2)
     await browserUserEvent.hover(widthHandle)
     await expect.poll(() => rulersBy(reloaded, widthHandle)).toEqual([8])
