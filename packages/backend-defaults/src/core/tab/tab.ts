@@ -217,7 +217,7 @@ export const layer = Layer.effect(
       }),
       latest: Effect.fn('Tab.latest')(function* () {
         const rows = yield* db.select().from(TabTable).where(eq(TabTable.open, true)).all().pipe(Effect.orDie)
-        const [last] = rows.toSorted(byLastFocused)
+        const [last] = rows.toSorted(byServing)
         if (last === undefined) return yield* Effect.fail(tabErrors.NONE_OPEN())
         return readTab(last, last.focused_at === null ? null : last.id)
       }),

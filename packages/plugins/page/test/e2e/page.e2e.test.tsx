@@ -232,7 +232,10 @@ describe('the page plugin in the widget', () => {
 
       const user = userEvent.setup()
       const listed = await engine.outside().tabs()
-      const tab = BrowserTabId.parse(listed.find((row) => row.session === engine.session.id)?.tab)
+      const [shown] = z
+        .object({browserTabs: z.array(z.object({id: BrowserTabId}))})
+        .parse(listed.find((row) => row.session === engine.session.id)).browserTabs
+      const tab = BrowserTabId.parse(shown?.id)
       const agent = engine.outside({client: 'Claude Code', tab})
       const waitOnPage = `await external_page_wait({selector: '#never', state: 'visible', timeout: 30000})`
       const first = agent.execute(waitOnPage)
