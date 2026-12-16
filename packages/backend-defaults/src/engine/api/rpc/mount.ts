@@ -195,6 +195,13 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
 export function headerBrowserTabId(context: RpcContext): Effect.Effect<BrowserTabId | null, EvlogError> {
   const raw = rpcHeader(context, CONCIV_BROWSER_TAB_HEADER)?.trim()
   if (!raw) return Effect.succeed(null)
+  if (hubOrigin((header) => rpcHeader(context, header)) !== null)
+    return Effect.fail(
+      engineErrors.BAD_REQUEST({
+        message: `the ${CONCIV_BROWSER_TAB_HEADER} header names the page a call comes from, and an outside caller has none; name the page to act on as the call's tabId input`,
+        fix: `drop the ${CONCIV_BROWSER_TAB_HEADER} header and send the page as the tabId input of the call`,
+      }),
+    )
   const parsed = BrowserTabId.safeParse(raw)
   if (parsed.success) return Effect.succeed(parsed.data)
   return Effect.fail(
@@ -225,12 +232,18 @@ export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<S
 
 const NamedSessionSchema = z.object({sessionId: SessionId})
 
+const NamedPageSchema = z.object({tabId: BrowserTabId})
+
+function namedPage(input: unknown): BrowserTabId | null {
+  return NamedPageSchema.safeParse(input).data?.tabId ?? null
+}
+
 export function makeSessionOs(deps: RpcDeps): SessionOs {
   return os.use(
     middlewareGen(function* ({context, next}) {
       const scope = yield* callerScope(deps, context)
       const browserTabId = yield* headerBrowserTabId(context)
-      yield* admitHubCaller(deps, context, scope)
+      yield* admitHubCaller(deps, context, scope, browserTabId)
       return yield* next({context: {session: scope, browserTabId}})
     }),
   )
@@ -238,9 +251,10 @@ export function makeSessionOs(deps: RpcDeps): SessionOs {
 
 export function makeToolCallOs(deps: RpcDeps): SessionOs {
   return os.use(
-    middlewareGen(function* ({context, next}) {
+    middlewareGen(function* ({context, next}, input) {
       const scope = yield* callerScope(deps, context)
-      const browserTabId = yield* headerBrowserTabId(context)
+      const header = yield* headerBrowserTabId(context)
+      const browserTabId = namedPage(input) ?? header
       return yield* next({context: {session: scope, browserTabId}})
     }),
   )
@@ -253,10 +267,13 @@ export function admitOutsideCall(
   context: RpcContext,
   scope: SessionScope,
   procedure: string,
+  browserTabId: BrowserTabId | null,
 ): Effect.Effect<void, EvlogError> {
   const hub = hubOrigin((header) => rpcHeader(context, header))
   if (hub === null) return Effect.void
-  return refuseOutside(deps, hub.client, procedure).pipe(Effect.andThen(admitHubCaller(deps, context, scope)))
+  return refuseOutside(deps, hub.client, procedure).pipe(
+    Effect.andThen(admitHubCaller(deps, context, scope, browserTabId)),
+  )
 }
 
 const DECIDING_PROCEDURES: readonly string[] = ['chat.permissionDecision']
@@ -308,7 +325,8 @@ export function makeHubAdmission(deps: RpcDeps) {
     const procedure = path.join('.')
     if (hub !== null && !ADMITTED_INSIDE_THE_TOOL.includes(procedure)) yield* refuseOutside(deps, hub.client, procedure)
     const named = NamedSessionSchema.safeParse(input)
-    if (named.success) yield* admitHubCaller(deps, context, deps.runtime.forSession(named.data.sessionId))
+    if (named.success)
+      yield* admitHubCaller(deps, context, deps.runtime.forSession(named.data.sessionId), namedPage(input))
     return yield* next()
   })
 }
@@ -337,11 +355,15 @@ function refuseOutside(deps: RpcDeps, client: string | null, procedure: string):
   })
 }
 
-function admitHubCaller(deps: RpcDeps, context: RpcContext, scope: SessionScope): Effect.Effect<void, EvlogError> {
+function admitHubCaller(
+  deps: RpcDeps,
+  context: RpcContext,
+  scope: SessionScope,
+  browserTabId: BrowserTabId | null,
+): Effect.Effect<void, EvlogError> {
   const hub = hubOrigin((header) => rpcHeader(context, header))
   if (hub === null) return Effect.void
   return Effect.gen(function* () {
-    const browserTabId = yield* headerBrowserTabId(context)
     const refusal =
       (yield* Effect.promise((signal) => deps.admitOutside(scope, {client: hub.client, browserTabId}, signal))) ??
       (yield* Effect.promise(() => deps.hub.refusal(hub.client)))

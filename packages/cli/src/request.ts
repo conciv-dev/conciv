@@ -63,10 +63,7 @@ type EngineOrigin = Awaited<ReturnType<typeof engineOrigin>>
 function whoCalls(env: NodeJS.ProcessEnv, call: {target: CliTarget; outside: boolean}): RpcClientContext {
   const declared = declaredSessionId(env)
   const session = call.target.session ?? declared
-  const named = {
-    ...(session === null ? {} : {concivSessionId: session}),
-    ...(call.target.tab === null ? {} : {concivBrowserTab: call.target.tab}),
-  }
+  const named = session === null ? {} : {concivSessionId: session}
   const agent = callingAgent(env)
   if (declared === null && agent !== undefined)
     return {...named, concivOrigin: 'hub', concivClient: agent, concivHarnessSessionId: agentSessionId(agent, env)}

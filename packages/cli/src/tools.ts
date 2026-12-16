@@ -80,6 +80,11 @@ function readGroup(signature: ToolCommandSignature): string {
 
 function callRegistry(signature: ToolCommandSignature, input: Record<string, unknown>, target: CliTarget) {
   return runRpc(target, (rpc) =>
-    rpc.registry.invoke({name: signature.name, input, agentSession: declaredSessionId() ?? undefined}),
+    rpc.registry.invoke({
+      name: signature.name,
+      input,
+      agentSession: declaredSessionId() ?? undefined,
+      ...(target.tab === null ? {} : {tabId: target.tab}),
+    }),
   )
 }
