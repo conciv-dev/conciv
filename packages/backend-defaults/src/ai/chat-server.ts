@@ -859,7 +859,12 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
             debug,
             tracer,
             ids: config.ids,
-            job: {run: config.codeModeJob, wait: config.codeModeWait, sessionID: SessionId.parse(turn.threadId)},
+            job: {
+              run: config.codeModeJob,
+              wait: config.codeModeWait,
+              sessionID: SessionId.parse(turn.threadId),
+              browserTabId: turn.browserTabId,
+            },
           })
     return {
       tools: [...(coded?.tools ?? []), ...tools.direct],

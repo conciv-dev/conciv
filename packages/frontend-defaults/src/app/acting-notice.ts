@@ -8,7 +8,7 @@ import type {Log} from 'evlog'
 import {useHubConnections} from '../composer/hub-connections.js'
 import {AgentIcon} from '../lib/agent-icon.js'
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
-import {useAttention, useNotices} from '../shell/notice-context.js'
+import {useAttention, useNotices, useReportFailure} from '../shell/notice-context.js'
 import type {NoticeStore} from '../shell/notices.js'
 import type {Attention} from './attention.js'
 import {useEngine, usePluginClient, useRpc} from './engine-provider.js'
@@ -26,6 +26,7 @@ type ActingNotice = ActingInput & {
   readonly agentName: (harnessId: string) => string
   readonly stop: (sessionId: string) => Promise<unknown>
   readonly notices: NoticeStore
+  readonly reportFailure: (message: string, error: unknown) => void
   readonly attention: Attention
   readonly log: Log
 }
@@ -35,6 +36,8 @@ type ActingSessions = Partial<Record<string, {readonly count: number; readonly h
 type ActingRun = {acting: ActingSessions; setActing: SetStoreFunction<ActingSessions>; signal: AbortSignal}
 
 const UNNAMED_AGENT = 'An agent'
+const OPEN_FAILED = 'Couldn’t open that chat. Try again.'
+const STOP_FAILED = 'Couldn’t stop that agent. Try again.'
 
 function showActing(input: ActingNotice, session: {readonly id: string; readonly acting: ActingSessions}): void {
   const key = `acting:${session.id}`
@@ -49,8 +52,14 @@ function showActing(input: ActingNotice, session: {readonly id: string; readonly
         persist: true,
         icon: harnessId ? () => AgentIcon({harnessId}) : undefined,
         actions: [
-          {label: 'Open', run: () => void input.open(session.id)},
-          {label: 'Stop', run: () => void input.stop(session.id)},
+          {
+            label: 'Open',
+            run: () => void input.open(session.id).catch((error) => input.reportFailure(OPEN_FAILED, error)),
+          },
+          {
+            label: 'Stop',
+            run: () => void input.stop(session.id).catch((error) => input.reportFailure(STOP_FAILED, error)),
+          },
         ],
       })
       onCleanup(() => input.notices.remove(key))
@@ -91,6 +100,7 @@ export function followActingNotice(input: ActingInput): void {
     title: (sessionId) => queryClient.getQueryData(utils.sessions.get.queryKey({input: {sessionId}}))?.title,
     stop: (sessionId) => rpc.chat.stop({sessionId}),
     notices: useNotices(),
+    reportFailure: useReportFailure(),
     attention: useAttention(),
     log: useLog(),
   }

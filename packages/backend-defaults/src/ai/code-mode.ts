@@ -40,7 +40,7 @@ import {isApprovalDenied} from './approval-denied.js'
 import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {defineTool} from '@conciv/types/chat-tool-types'
 import {
   handedOffReply,
@@ -170,7 +170,12 @@ function endingCalls(tool: ChatTool): ChatTool {
   }
 }
 
-export type CodeModeJobBinding = {run: CodeModeJob; wait: CodeModeWait; sessionID: SessionId}
+export type CodeModeJobBinding = {
+  run: CodeModeJob
+  wait: CodeModeWait
+  sessionID: SessionId
+  browserTabId: BrowserTabId | null
+}
 
 function executeOutcome(value: unknown): CodeModeOutcome {
   const parsed = ExecuteResultSchema.safeParse(value)
@@ -223,7 +228,7 @@ function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
     execute: (args: unknown, context?: ToolContext) =>
       job.run({
         sessionID: job.sessionID,
-        caller: {origin: 'chat', client: null, clientSession: null, browserTabId: null},
+        caller: {origin: 'chat', client: null, clientSession: null, browserTabId: job.browserTabId},
         callId: readCallId(context),
         signal: context?.abortSignal,
         run: (signal, report) => execute(args, reporting(context, signal, report)),

@@ -200,7 +200,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const calls = yield* RcMap.make({
     lookup: (_call: PageCall) => Effect.all({reply: Deferred.make<Outcome>(), gone: Deferred.make<void>()}),
   }).pipe(Scope.provide(work))
-  const lanes = yield* RcMap.make({lookup: (_sessionId: SessionId) => Semaphore.make(1)}).pipe(Scope.provide(work))
+  const lanes = yield* RcMap.make({lookup: (_tabId: BrowserTabId) => Semaphore.make(1)}).pipe(Scope.provide(work))
   const grants = yield* RcMap.make({lookup: (_sessionId: SessionId) => Semaphore.make(1)}).pipe(Scope.provide(work))
 
   const syncPermissions = (sessionId: SessionId, allow?: boolean) =>
@@ -322,7 +322,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       Effect.catch(() => Effect.succeed(undefined)),
     )
 
-  const serialized = <A, E>(sessionId: SessionId, effect: Effect.Effect<A, E>) => withLane(lanes, sessionId, effect)
+  const serialized = <A, E>(tabId: BrowserTabId, effect: Effect.Effect<A, E>) => withLane(lanes, tabId, effect)
 
   const resent = (call: Call, command: Command, deadline: number, first: PageError) =>
     Effect.gen(function* () {
@@ -343,7 +343,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       }
       const deadline = Date.now() + command.timeoutMs
       const sent = deliver(target, command)
-      if (!call.reading) return yield* serialized(call.sessionId, sent)
+      if (!call.reading) return yield* serialized(call.tabId, sent)
       return yield* sent.pipe(Effect.catchIf(goneAfterDispatch, (gone) => resent(call, command, deadline, gone)))
     })
 
@@ -390,7 +390,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       )
     })
     yield* Effect.forkIn(
-      serialized(sessionId, playing).pipe(
+      serialized(play.tabId, playing).pipe(
         Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : settleAll(stopped()))),
       ),
       work,
@@ -543,7 +543,6 @@ export const make = Effect.fn('PageConnection.make')(function* (
 
   const deleted = (sessionId: SessionId) =>
     Effect.gen(function* () {
-      yield* RcMap.invalidate(lanes, sessionId)
       yield* RcMap.invalidate(grants, sessionId)
       yield* queues.cancelSession(sessionId)
       const owned = Arr.filter(yield* RcMap.keys(calls), (call) => call.sessionId === sessionId)

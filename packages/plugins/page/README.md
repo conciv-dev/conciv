@@ -54,7 +54,9 @@ is installed. The page plugin holds no tab data and picks no tab: its tools decl
 `tabId`, resolves the tab and hands it on `context.tab`; `page.operate` and `hmr.wait` take the resolved `tabId` from
 their caller. Its engine half reads `ctx.browserTabs.list` only to grant the page permission; a page call is matched by its tab id
 alone, and the tab is checked open with `ctx.browserTabs.byId` (whatever session the page shows) before a command is
-sent and when a reading call waits for its tab to come back. The page rpc's `command` and `result` take `tabId` and
+sent and when a reading call waits for its tab to come back. A mutating command and a queue's playback wait in the
+tab's lane (`serialized` in `connection.ts`, one at a time per browser tab, whatever session sent them), so two
+sessions acting on one page never interleave; the lane goes away once its tab has nothing in flight. The page rpc's `command` and `result` take `tabId` and
 `requestId`; `sessionId` is optional and the widget sends none. Its widget half answers the commands addressed to
 `ctx.browserTab.id` (`answerCommands` in `attachment.ts`) on the shell's own engine (the builtin server, where the tab
 is registered) while it is compatible and connected, whether or not a chat is attached.
