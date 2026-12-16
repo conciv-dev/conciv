@@ -527,7 +527,7 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the page follows the session the user switches to', () => {
-    test('after a switch the page answers the session the user picked and leaves the old one', async ({
+    test("after a switch the page answers the session the user picked, and the old session's call still reaches the page as the last one focused", async ({
       createEngine,
     }) => {
       const user = userEvent.setup()
@@ -549,9 +549,7 @@ describe('the page plugin in the widget', () => {
 
       expect(await alpha.tool('page_route').call({})).toMatchObject({pathname: '/'})
       await offBravo.arrived
-      expect(await bravo.tool('page_route').failure({})).toMatchObject({
-        message: expect.stringContaining("'external_page_route' is not defined"),
-      })
+      expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
     })
   })
 

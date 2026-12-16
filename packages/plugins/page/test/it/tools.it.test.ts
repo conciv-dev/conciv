@@ -69,7 +69,7 @@ describe('with no page open, the agent is offered no page tools', () => {
 })
 
 describe('the agent reads the page in code mode', () => {
-  it('with a page open the tools and the skill reach the agent and an outside agent, a screenshot reaches the model as an image, the changes are journaled, a queued list wakes the agent when it finishes, a queued list from an outside agent ends as a completed job that only its own agent reads with wait_jobs, never posted in the chat, and the page that leaves takes its tools along', async ({
+  it("with a page open the tools and the skill reach the agent and an outside agent, a screenshot reaches the model as an image, the changes are journaled, a queued list wakes the agent when it finishes, a queued list from an outside agent ends as a completed job that only its own agent reads with wait_jobs, never posted in the chat, and once a session's own page leaves, its call falls back to the page still open, and with no page open the tools are gone", async ({
     createEngine,
   }) => {
     const engine = await createEngine({}, {plugins: [page]})
@@ -207,9 +207,17 @@ describe('the agent reads the page in code mode', () => {
     expect(await leaving.ended).toBe('closed')
     await revoked.arrived
     expect(await bravo.tool('browser_tabs_list').call({})).toEqual({tabs: [], focusedTabId: null})
-    expect(await bravo.tool('page_route').failure({})).toMatchObject({
-      message: expect.stringContaining("'external_page_route' is not defined"),
-    })
+    const fallback = await nextCommand(engine)
+    const routed = bravo.tool('page_route').call({})
+    const checkout = {
+      pathname: '/checkout',
+      search: '?plant=fern&token=%5Bredacted%5D',
+      href: REDACTED_URL,
+      title: 'Checkout',
+      state: 'visible',
+    }
+    await answerCommands(engine, fallback, [() => ({value: checkout, files: []})])
+    expect(await routed).toEqual(checkout)
     expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({tabs: [{url: REDACTED_URL}]})
 
     await engine.restart()
