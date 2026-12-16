@@ -9,7 +9,7 @@ const meta: Meta = {title: 'ui-kit-system/ComboboxSelect'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-4 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
 const NOTE = 'text-[0.75rem] color-muted'
 const CITIES = [
   {value: 'lisbon', label: 'Lisbon', meta: 'Portugal'},

@@ -42,7 +42,7 @@ const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
 const POP_OUT_LIGHT = `${LIGHT} trans-press press-scale bg-warning`
 const OPTIONS_BUTTON = `${ROW_BUTTON} ${PRESSED}`
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
-const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
+const RAIL_MENU_CONTENT = 'p-2 w-2xs optical-inset-1.25 cursor-auto'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-canvas)',
   'border-color': 'var(--chat-border)',

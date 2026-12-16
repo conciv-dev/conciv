@@ -51,7 +51,7 @@ function ThreadHarness(props: {options: StoryConnectionOptions; expose: (chat: C
     <ChatProvider chat={chat}>
       <Thread.Root class="flex flex-col gap-2">
         <Thread.Viewport
-          class="flex flex-col gap-2 max-h-80 overflow-y-auto focus-visible:outline-focus focus-visible:-outline-offset-2"
+          class="flex flex-col gap-2 max-h-xs overflow-y-auto focus-visible:outline-focus focus-visible:-outline-offset-2"
           role="group"
           aria-label="Messages"
           tabIndex={0}

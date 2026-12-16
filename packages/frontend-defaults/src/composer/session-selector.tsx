@@ -333,7 +333,7 @@ export function SessionSelector(props: {
           ref={(element) => {
             content = element
           }}
-          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-96 w-72 hidden shadow-lg z-dropdown focus-visible:outline-none data-open:flex data-open:anim-combo"
+          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-sm w-2xs hidden shadow-lg z-dropdown focus-visible:outline-none data-open:flex data-open:anim-combo"
         >
           <search role="search" class="border-b border-base flex flex-col">
             <div class="flex gap-1 items-center">

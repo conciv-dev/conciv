@@ -32,7 +32,7 @@ export function ComposePopover(props: {
         onOpenChange={(open) => open || cancel()}
         label="New comment"
       >
-        <div class="flex flex-col gap-2 w-72 pointer-events-auto">
+        <div class="flex flex-col gap-2 w-2xs pointer-events-auto">
           <props.ui.TextInput
             label="Comment"
             placeholder="Add a comment"

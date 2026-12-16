@@ -356,7 +356,7 @@ export function CodeBlockStream(props: {file: CodeFile; streaming: boolean}): JS
 }
 
 export function diffBlockClass(size: CodeSize = 'xs', class_?: string): string {
-  return `${diffBlock({size})} max-h-80 overflow-auto ${SUNKEN_SURFACE} ${class_ ?? ''}`
+  return `${diffBlock({size})} max-h-xs overflow-auto ${SUNKEN_SURFACE} ${class_ ?? ''}`
 }
 
 export function DiffBlock(props: {

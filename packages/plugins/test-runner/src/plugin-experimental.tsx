@@ -116,7 +116,7 @@ function Failure(props: Actions & {error: TestError}): JSX.Element {
       </div>
       <Show when={stack()}>
         {(trace) => (
-          <p class="text-xs color-base leading-normal font-mono px-1.5 py-1 bg-sunken max-h-80 whitespace-pre-wrap break-anywhere overflow-auto">
+          <p class="text-xs color-base leading-normal font-mono px-1.5 py-1 bg-sunken max-h-xs whitespace-pre-wrap break-anywhere overflow-auto">
             {trace()}
           </p>
         )}

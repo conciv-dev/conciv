@@ -55,7 +55,7 @@ export const Triggers: Story = {
       </div>
       <HoverCard.Content aria-label="Status" role="group">
         <HoverCard.Context>
-          {(card) => <p class="p-3 max-w-64">{CARDS[card().triggerValue ?? '']}</p>}
+          {(card) => <p class="p-3 max-w-3xs">{CARDS[card().triggerValue ?? '']}</p>}
         </HoverCard.Context>
       </HoverCard.Content>
     </HoverCard.Root>
@@ -86,7 +86,7 @@ export const ControlledTrigger: Story = {
           </div>
           <HoverCard.Content aria-label="Status" role="group">
             <HoverCard.Context>
-              {(api) => <p class="p-3 max-w-64">{CARDS[api().triggerValue ?? '']}</p>}
+              {(api) => <p class="p-3 max-w-3xs">{CARDS[api().triggerValue ?? '']}</p>}
             </HoverCard.Context>
           </HoverCard.Content>
         </HoverCard.Root>

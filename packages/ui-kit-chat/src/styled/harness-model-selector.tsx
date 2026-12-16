@@ -96,11 +96,11 @@ const BAR =
 const BAR_STEP_MS = 45
 const BAR_ON = `${BAR} border-current color-faint`
 const BAR_OFF = `${BAR} border-strong`
-const CONTENT = 'w-80 max-w-[var(--available-width)] p-1 font-sans'
+const CONTENT = 'w-xs max-w-[var(--available-width)] p-1 font-sans'
 const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 border-b border-base color-faint'
 const SEARCH_INPUT =
   'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-sm color-base placeholder:color-faint focus:outline-none'
-const LIST = 'max-h-80 overflow-y-auto overscroll-contain'
+const LIST = 'max-h-xs overflow-y-auto overscroll-contain'
 const GROUP_TRIGGER =
   'group flex w-full items-center pad-optical-2 text-base rounded-md border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-hover'
 const GROUP_CHEVRON =

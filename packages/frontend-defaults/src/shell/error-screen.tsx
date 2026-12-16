@@ -17,9 +17,9 @@ export function ErrorScreen(props: ErrorScreenProps): JSX.Element {
       data-conciv-error-screen
     >
       <AlertTriangle class="size-8 leading-none color-error" aria-hidden="true" />
-      <p class="text-base leading-chat color-muted max-w-72">{props.message}</p>
+      <p class="text-base leading-chat color-muted max-w-2xs">{props.message}</p>
       <Show when={props.detail}>
-        <p class="text-sm leading-chat color-faint max-w-72">{props.detail}</p>
+        <p class="text-sm leading-chat color-faint max-w-2xs">{props.detail}</p>
       </Show>
       <Button variant="outline-danger" onClick={props.onRetry} ref={(element) => props.retryRef?.(element)}>
         Retry

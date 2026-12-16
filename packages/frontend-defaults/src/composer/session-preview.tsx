@@ -62,7 +62,7 @@ export function SessionPreview(props: {
       finalFocusEl={props.input}
     >
       <Popover.Positioner>
-        <Popover.Content class="w-96 max-w-viewport-inset overflow-hidden" aria-labelledby={titleId}>
+        <Popover.Content class="w-sm max-w-viewport-inset overflow-hidden" aria-labelledby={titleId}>
           <Show when={props.target} keyed>
             {(target) => <PreviewBody target={target} input={props.input} />}
           </Show>
@@ -92,7 +92,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
     ],
   })
   return (
-    <div class="flex flex-col h-96 min-h-0 anim-combo">
+    <div class="flex flex-col h-sm min-h-0 anim-combo">
       <header class="text-sm leading-inherit pad-optical-2.5 border-b border-base flex min-w-0 items-center">
         <Popover.Title class="text-cap-box color-base font-medium flex-1 min-w-0">
           <span class="sr-only">Preview of </span>

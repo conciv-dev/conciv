@@ -11,7 +11,7 @@ const TEXT =
   'The error is a missing await on the async call; the promise resolves after the assertion runs, so the value is still pending.'
 
 function Frame(props: {children: JSX.Element}): JSX.Element {
-  return <div class="p-3 bg-secondary w-96">{props.children}</div>
+  return <div class="p-3 bg-secondary w-sm">{props.children}</div>
 }
 
 export const Streaming: Story = {
@@ -60,11 +60,11 @@ const LONG_TEXT = Array.from({length: 20}, (_, index) => `Line ${index}: ${TEXT}
 export const CappedVsGrowSideBySide: Story = {
   render: () => (
     <div class="p-3 bg-secondary flex gap-4">
-      <div class="w-96">
+      <div class="w-sm">
         <div class="text-[length:var(--text-xs-fontSize)] color-faint pb-1.5">grow=false (default)</div>
         <Reasoning streaming text={LONG_TEXT} />
       </div>
-      <div class="w-96">
+      <div class="w-sm">
         <div class="text-[length:var(--text-xs-fontSize)] color-faint pb-1.5">grow=true</div>
         <Reasoning streaming grow text={LONG_TEXT} />
       </div>

@@ -10,7 +10,7 @@ export default meta
 type Story = StoryObj<typeof Combobox.Root>
 
 const CONTENT =
-  'p-1 border border-strong rounded-lg bg-base flex flex-col w-64 shadow-lg z-dropdown [outline:none] data-[state=open]:anim-combo'
+  'p-1 border border-strong rounded-lg bg-base flex flex-col w-3xs shadow-lg z-dropdown [outline:none] data-[state=open]:anim-combo'
 const ITEM = 'flex items-center gap-2 py-1.5 px-2 rounded-md color-base cursor-pointer data-[highlighted]:bg-active'
 
 function Demo() {
@@ -24,7 +24,7 @@ function Demo() {
     filter: filterFn().contains,
   })
   return (
-    <Combobox.Root openOnClick collection={collection()} onInputValueChange={(d) => filter(d.inputValue)} class="w-64">
+    <Combobox.Root openOnClick collection={collection()} onInputValueChange={(d) => filter(d.inputValue)} class="w-3xs">
       <Combobox.Control class="relative">
         <Combobox.Input
           class="color-base font-sans px-3 border border-control rounded-lg bg-hover h-8 w-full [outline:none]"

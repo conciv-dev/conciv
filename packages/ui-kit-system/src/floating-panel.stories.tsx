@@ -172,7 +172,7 @@ function PreviewUseExample() {
     onSizeChange: (details) => setState('size', details.size),
   })
   return (
-    <div class="flex h-120 w-full items-end justify-end relative">
+    <div class="flex h-md w-full items-end justify-end relative">
       <section
         aria-label="Chat"
         class="color-base p-4 border border-base rounded-xl bg-base flex flex-col gap-2 shadow-lg relative"

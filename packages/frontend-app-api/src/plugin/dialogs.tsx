@@ -165,7 +165,7 @@ export function PluginSelectDialog<T>(props: {options: SelectOptions<T>; done: (
                   autofocus
                   onInput={(event) => setStore('query', event.currentTarget.value)}
                 />
-                <Listbox.Content class="max-h-80 overflow-y-auto overscroll-contain">
+                <Listbox.Content class="max-h-xs overflow-y-auto overscroll-contain">
                   <For each={collection().group()}>
                     {([group, items]) => (
                       <Listbox.ItemGroup>

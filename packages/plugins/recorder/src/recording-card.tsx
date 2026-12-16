@@ -110,7 +110,7 @@ function RecordingReplay(props: {recording: RecordingNote; runtime: RecorderRunt
         />
       }
     >
-      <div class="flex flex-col gap-2 min-h-96 w-full">
+      <div class="flex flex-col gap-2 min-h-sm w-full">
         <Suspense fallback={<ctx.ui.Loading title="Loading recording…" />}>
           <Switch
             fallback={

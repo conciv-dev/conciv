@@ -34,7 +34,7 @@ export type AnchoredListboxHandle = {
   handleKeyDown: (event: KeyboardEvent) => boolean
 }
 
-const CONTENT = 'flex flex-col max-h-64 max-w-80 overflow-y-auto overscroll-contain outline-none'
+const CONTENT = 'flex flex-col max-h-3xs max-w-xs overflow-y-auto overscroll-contain outline-none'
 const LISTBOX = 'flex flex-col min-h-0'
 const ITEM = `${LIST_PANEL_ITEM} flex-col items-stretch justify-center gap-0.5 min-h-11 data-active:bg-active data-active:color-base`
 const HIDDEN_INPUT = 'sr-only'
