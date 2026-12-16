@@ -20,7 +20,7 @@ import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {getRouteApi, useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery, useQueryClient} from '@conciv/client'
 import {SessionId} from '@conciv/types/chat-types'
@@ -51,7 +51,7 @@ import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/prefe
 import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
-import {quickSearchFor} from '../../lib/quick-search'
+import {focusedPaneIndex, quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
 import {useConnected, useEngine, usePluginClient, useRpc} from '../../app/engine-provider.js'
@@ -454,17 +454,23 @@ export {PluginAttachmentProvider} from './attachment'
 
 function useRoutedSessions() {
   const params = useParams({strict: false})
-  const search = useSearch({strict: false})
+  const quick = getRouteApi('/quick').useMatch({
+    shouldThrow: false,
+    select: ({context, search}): {shown: string[]; routed: string | undefined} => ({
+      shown: context.panes,
+      routed: context.panes[focusedPaneIndex(context.panes, search.focus)],
+    }),
+  })
 
   return createMemo(() => {
     const id = params().sessionId
 
     if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
-    const shown: string[] | undefined = search().panes
+    const panes = quick()
 
-    if (shown === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
+    if (panes === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
 
-    return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
+    return {...panes, view: undefined, quick: true}
   })
 }
 
@@ -485,9 +491,14 @@ export function createPluginAttachment(apis: HostApis) {
   const [screen, setScreen] = createSignal<SessionScreen>()
   const [routedView, setRoutedView] = createSignal<Accessor<MountedSession | undefined>>()
   const [composer, setComposer] = createSignal<ComposerBinder>()
-  const refs = new Map<string, SessionRef>()
+  const refs = new Map<string, AttachedSession>()
 
   const project = useQuery(() => ({...utils.meta.project.queryOptions(), enabled: connection()}))
+  const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
+  const browserTab = Object.freeze({
+    id: useBrowserTab().tab,
+    connectionId: crypto.randomUUID(),
+  })
 
   const sessionKey = (id: string) => `${engine.id}\n${id}`
 
@@ -506,9 +517,10 @@ export function createPluginAttachment(apis: HostApis) {
         tab: id,
         server: engine,
         pending: false,
+        browserTab,
         run: createSessionRun(liveSessions, id),
         get location() {
-          const root = project.isSuccess ? project.data?.root : undefined
+          const root = attachedRoot()
 
           return root === undefined ? undefined : {directory: AbsolutePath.make(root)}
         },
@@ -531,39 +543,10 @@ export function createPluginAttachment(apis: HostApis) {
     return key && view?.key === key ? view : undefined
   })
 
-  const browserTab = Object.freeze({
-    id: useBrowserTab().tab,
-    connectionId: crypto.randomUUID(),
-  })
   const notices = useNotices()
   const redact = (href: string) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)
 
-  const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
-
-  const attached = createMemo(
-    (): AttachedSession | undefined => {
-      const id = route().routed
-
-      if (id === undefined) return undefined
-
-      return {
-        key: sessionKey(id),
-        id,
-        tab: id,
-        server: engine,
-        pending: false,
-        browserTab,
-        run: createSessionRun(liveSessions, id),
-        get location() {
-          const root = attachedRoot()
-
-          return root === undefined ? undefined : {directory: AbsolutePath.make(root)}
-        },
-      }
-    },
-    undefined,
-    {equals: (previous, next) => previous?.key === next?.key},
-  )
+  const attached = createMemo(() => sessions().find((session) => session.key === routed()))
 
   createRenderEffect(
     on([attached, connection, attachedRoot], ([session, connected, root]) => {

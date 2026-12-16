@@ -46,7 +46,7 @@ import {createPanelSize} from '../shell/panel/size.js'
 import {type PanelPlace} from '../shell/panel/place.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
-import {latestQuickExitOptions} from '../lib/quick-search.js'
+import {focusedPaneIndex, latestQuickExitOptions} from '../lib/quick-search.js'
 import {leaveScreen} from '../lib/leave-screen.js'
 import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
@@ -142,9 +142,9 @@ function RootChrome() {
     select: ({sessionId}) => sessionId,
   })
   const pipSession = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false, select: ({sessionId}) => sessionId})
-  const quickSession = getRouteApi('/quick').useSearch({
+  const quickSession = getRouteApi('/quick').useMatch({
     shouldThrow: false,
-    select: (search) => search.panes[Math.min(search.focus, search.panes.length - 1)],
+    select: ({context, search}) => context.panes[focusedPaneIndex(context.panes, search.focus)],
   })
   const routed = () => panelSession() ?? pipSession() ?? quickSession() ?? null
   const preferences = usePreferences()
