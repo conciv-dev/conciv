@@ -1,9 +1,9 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'solid-js'
-import {difference, partition, uniq} from 'es-toolkit'
+import {compact, difference, partition, uniq} from 'es-toolkit'
 import {useChatSession, useQueryClient, type ChatSession} from '@conciv/client'
 import {createStore, unwrap} from 'solid-js/store'
-import {useRouter} from '@tanstack/solid-router'
+import {useParams, useRouter} from '@tanstack/solid-router'
 import type {EngineConnection} from '@conciv/client'
 import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
@@ -21,7 +21,6 @@ import {
 } from '../pane/draft-storage.js'
 import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import {createSimpleContext} from './simple-context.js'
-import {useRoutedSessions} from './routed-sessions.js'
 import {widgetErrors} from '@conciv/errors'
 import type {SessionRun} from '@conciv/frontend-plugin-api'
 
@@ -81,7 +80,7 @@ function makeLiveSessions(): LiveSessions {
   const queryClient = useQueryClient()
   const announce = useAnnounce()
   const {notify} = useNotices()
-  const route = useRoutedSessions()
+  const shownSession = useParams({strict: false, select: ({sessionId}) => sessionId})
   const sessions = useSessions()
   const paneDrafts = usePaneDrafts()
   const keepDraft = makeDraftWriteChain()
@@ -102,7 +101,7 @@ function makeLiveSessions(): LiveSessions {
   const watched = createMemo(() =>
     Object.entries(state.runs).flatMap(([sessionId, run]) => (run.live === null ? [] : [sessionId])),
   )
-  const wanted = createMemo(() => uniq([...opened(), ...watched(), ...route().shown]))
+  const wanted = createMemo(() => uniq(compact([...opened(), ...watched(), shownSession()])))
 
   const readRun = (sessionId: string): RunWatch => state.runs[sessionId] ?? IDLE_RUN
 

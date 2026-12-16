@@ -7,6 +7,7 @@ import {
   useMatchRoute,
   useRouterState,
   useRouter,
+  getRouteApi,
   type AnyRouter,
 } from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
@@ -27,7 +28,6 @@ import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
 import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {LiveSessionsProvider, useLiveSessions} from '../app/live-sessions.js'
-import {useRoutedSessions} from '../app/routed-sessions.js'
 import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
 import {followCoreAttention} from '../app/attention-sources.js'
@@ -137,8 +137,16 @@ function RootChrome() {
   const layers = useLayers()
   const connected = useConnected()
   const liveSessions = useLiveSessions()
-  const route = useRoutedSessions()
-  const routed = () => route().routed ?? null
+  const panelSession = getRouteApi('/panel/_authed/$sessionId').useParams({
+    shouldThrow: false,
+    select: ({sessionId}) => sessionId,
+  })
+  const pipSession = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false, select: ({sessionId}) => sessionId})
+  const quickSession = getRouteApi('/quick').useSearch({
+    shouldThrow: false,
+    select: (search) => search.panes[Math.min(search.focus, search.panes.length - 1)],
+  })
+  const routed = () => panelSession() ?? pipSession() ?? quickSession() ?? null
   const preferences = usePreferences()
   const router = useRouter()
   const matchRoute = useMatchRoute()
