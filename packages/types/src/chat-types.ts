@@ -84,6 +84,10 @@ export const BrowserTabId = z
   .brand<'ConcivBrowserTabId'>()
 export type BrowserTabId = z.infer<typeof BrowserTabId>
 
+export function isBrowserTabId(id: unknown): id is BrowserTabId {
+  return BrowserTabId.safeParse(id).success
+}
+
 export function createBrowserTabId(): BrowserTabId {
   return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
 }

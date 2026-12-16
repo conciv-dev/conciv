@@ -40,8 +40,6 @@ const tabsCommand = handler(
     name('tabs'),
     description('list the open conciv tabs of every running conciv dev server on this machine'),
     envelopeFlag,
-    tabFlag,
-    sessionFlag,
   ),
   async () => ({report: 'json', data: await listTabs(concivHome({env: process.env}))}),
 )

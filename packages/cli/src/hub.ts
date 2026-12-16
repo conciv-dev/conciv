@@ -200,8 +200,8 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
-  async function tabOwner(engines: Engines, named: Named, context: ServerContext): Promise<Target> {
-    const tab = named.tab ?? named.session ?? ''
+  async function tabOwner(named: Named, tab: string, context: ServerContext): Promise<Target> {
+    const engines = await readEngines()
     const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, named, context)))
     const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
     const missed = [...engines.unreachable, ...lookups.flatMap((lookup) => lookup.failure ?? [])]
@@ -221,8 +221,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   }
 
   async function target(named: Named, context: ServerContext): Promise<Target> {
+    const id = named.tab ?? named.session
+    if (id !== undefined) return tabOwner(named, id, context)
     const engines = await readEngines()
-    if (named.tab !== undefined || named.session !== undefined) return tabOwner(engines, named, context)
     const [only, second] = engines.usable
     if (only !== undefined && second === undefined) return {engine: only, failure: null}
     if (only !== undefined)

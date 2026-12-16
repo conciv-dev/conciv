@@ -1,12 +1,8 @@
 import {Schema} from 'effect'
-import {BrowserTabId} from '@conciv/types/chat-types'
+import {isBrowserTabId} from '@conciv/types/chat-types'
 import {optional} from '../schema.js'
 import * as EventDefinition from './event.js'
 import {SessionId} from './session-id.js'
-
-function isBrowserTabId(value: string): value is BrowserTabId {
-  return BrowserTabId.safeParse(value).success
-}
 
 const TabId = Schema.String.pipe(Schema.refine(isBrowserTabId))
 
