@@ -2,10 +2,11 @@ import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
 import {test as it} from '@conciv/backend-test-utils'
+import {createBrowserTabId} from '@conciv/types/chat-types'
 import {cli} from '../utils/cli.js'
 
 describe('tools', () => {
-  it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, a call from the session's own agent runs as that agent while one from outside runs as another agent, one run inside Codex runs as Codex in its own session, and a plugin rpc method runs through plugin call", async ({
+  it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, a call from the session's own agent runs as that agent while one from outside runs as another agent, one run inside Codex runs as Codex in its own session, one with --session reaches that session after its page closed, and a plugin rpc method runs through plugin call", async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/plant-shelf']})
@@ -54,6 +55,34 @@ describe('tools', () => {
     expect((await widget.sessions.list({includeHidden: true})).sessions).toContainEqual(
       expect.objectContaining({native: expect.objectContaining({nativeId: codexThread})}),
     )
+
+    const {sessionId: closedPage} = await widget.sessions.create()
+    const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
+    await changes.next()
+    const page = new AbortController()
+    const held = widget.tabs
+      .open(
+        {
+          sessionIds: [closedPage],
+          connectionId: 'widget-1',
+          tab: {
+            id: createBrowserTabId(),
+            url: 'http://localhost:5173/shelf',
+            title: 'Shelf',
+            focused: true,
+            visible: true,
+          },
+        },
+        {signal: page.signal},
+      )
+      .catch((error: unknown) => error)
+    await changes.next()
+    page.abort()
+    expect(await held).toBeInstanceOf(Error)
+    await changes.next()
+    await changes.return?.()
+    const afterClose = await cli(['tools', 'shelf', 'label', 'fern', '--session', closedPage], {engine})
+    expect(JSON.parse(afterClose.stdout)).toEqual({ok: true, data: {plant: 'fern'}})
 
     const counted = await engine.rpc.call('plant-shelf', 'count', {plant: 'fern'})
     const called = await cli(['plugin', 'call', 'plant-shelf', 'count', '--data', '{"plant": "fern"}'], {engine})

@@ -2,8 +2,8 @@ import {log} from 'evlog'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+import {ORPCError} from '@orpc/client'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
-import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
@@ -23,9 +23,9 @@ export type Checked = Awaited<ReturnType<typeof checkEngines>>
 
 export type Silent = Checked['unreachable']
 
-type TabOpen = {open: boolean; instructions: string | null}
+type Holds = {holds: boolean; instructions: string | null}
 
-export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure: unknown}
+export type TabAsk<Row = EngineRow> = {row: Row; answer: Holds | null; failure: unknown}
 
 type Unreachable = {root: string; error: string}
 
@@ -59,8 +59,15 @@ export function homeRead(home: string, reading: Promise<Checked>): Promise<Check
 
 export type Named = {tabId: BrowserTabId} | {sessionId: SessionId}
 
-function readState(rpc: EngineClient, named: Named, options: Signal): Promise<BrowserTabList> {
-  return rpc.tabs.list(named, options)
+function readHolds(rpc: EngineClient, named: Named, options: Signal): Promise<boolean> {
+  if ('tabId' in named) return rpc.tabs.list(named, options).then((state) => state.tabs.length > 0)
+  return rpc.sessions.get(named, options).then(
+    () => true,
+    (error: unknown) => {
+      if (error instanceof ORPCError && error.code === 'NOT_FOUND') return false
+      throw error
+    },
+  )
 }
 
 function askTab<Row extends {apiBase: string; token: string}>(
@@ -70,10 +77,10 @@ function askTab<Row extends {apiBase: string; token: string}>(
 ): Promise<TabAsk<Row>> {
   const rpc = makeRpcClient(row.apiBase, {token: row.token})
   const options = {signal: AbortSignal.timeout(timeoutMs)}
-  return Promise.all([readState(rpc, named, options), rpc.meta.project(undefined, options)]).then(
-    ([state, project]): TabAsk<Row> => ({
+  return Promise.all([readHolds(rpc, named, options), rpc.meta.project(undefined, options)]).then(
+    ([holds, project]): TabAsk<Row> => ({
       row,
-      answer: {open: state.tabs.length > 0, instructions: project.instructions},
+      answer: {holds, instructions: project.instructions},
       failure: null,
     }),
     (failure: unknown): TabAsk<Row> => ({row, answer: null, failure}),

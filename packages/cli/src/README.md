@@ -17,8 +17,9 @@ envelope with a suggested fix.
   and answer parsing), so it prints the rows an agent reads, unauthorized pages included; every group verb calls `registry.invoke` (`tools.ts`), sending `CONCIV_SESSION_ID` (set by the engine for the chat agent's CLI process) as `agentSession`. With no engine running, `conciv tools ...`
   (help included) fails with the `No conciv dev server` envelope.
 - Engine lookup (`engine-origin.ts`): with `--tab`, the live engine whose core tab list (`tabs.list` with that `tabId`)
-  has the page open, whatever session it shows; with `--session`, the one whose `tabs.list` with that `sessionId` has a
-  tab of it open; else a user failure naming the id; otherwise `CONCIV_PORT`, `.conciv/server.json` in cwd or an ancestor, the most recently
+  has the page open, whatever session it shows; with `--session`, the one that holds that session's row (`sessions.get` answers it,
+  not `NOT_FOUND`), so a session whose page closed is still found, as the hub finds it through `list_tabs`; else a user
+  failure naming the id; otherwise `CONCIV_PORT`, `.conciv/server.json` in cwd or an ancestor, the most recently
   registered live engine in the home db (`CONCIV_HOME`), then port 5173. The home db is checked with 300 ms
   (`PROBE_MS`), and engines that stayed silent are asked once more with `ENGINE_READ_MS` (2 s) before the CLI reports
   `<root> did not answer (<error>)` (`engine-read.ts`).

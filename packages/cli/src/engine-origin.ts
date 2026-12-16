@@ -84,7 +84,7 @@ async function tabOwner(home: string, named: Named): Promise<EngineAddress> {
   }
   const answers = await askTabs(first.live, named, PROBE_MS)
   const [settled, unsettled] = partition(answers, (answer) => answer.answer !== null)
-  if (answers.some(isOpen) || (first.unreachable.length === 0 && unsettled.length === 0)) {
+  if (answers.some(holds) || (first.unreachable.length === 0 && unsettled.length === 0)) {
     return ownerAmong(tab, answers, first.unreachable)
   }
   const [second, retried] = await Promise.all([
@@ -103,12 +103,12 @@ async function tabOwner(home: string, named: Named): Promise<EngineAddress> {
   return ownerAmong(tab, [...settled, ...retried, ...later], second.unreachable)
 }
 
-function isOpen(asked: TabAsk): boolean {
-  return asked.answer?.open === true
+function holds(asked: TabAsk): boolean {
+  return asked.answer?.holds === true
 }
 
 function ownerAmong(tab: string, answers: TabAsk[], silent: Silent): EngineAddress {
-  const owners = answers.filter(isOpen).map((answer) => answer.row)
+  const owners = answers.filter(holds).map((answer) => answer.row)
   const [owner, ...others] = owners
   if (owner !== undefined && others.length === 0) return {origin: owner.apiBase, token: owner.token}
   if (owner !== undefined) {
