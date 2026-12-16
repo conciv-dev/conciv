@@ -525,26 +525,30 @@ export function createPluginAttachment(apis: HostApis) {
 
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 
-  const attached = createMemo((): AttachedSession | undefined => {
-    const id = route().routed
+  const attached = createMemo(
+    (): AttachedSession | undefined => {
+      const id = route().routed
 
-    if (id === undefined) return undefined
+      if (id === undefined) return undefined
 
-    return {
-      key: sessionKey(id),
-      id,
-      tab: id,
-      server: engine,
-      pending: false,
-      browserTab,
-      run: createSessionRun(liveSessions, id),
-      get location() {
-        const root = attachedRoot()
+      return {
+        key: sessionKey(id),
+        id,
+        tab: id,
+        server: engine,
+        pending: false,
+        browserTab,
+        run: createSessionRun(liveSessions, id),
+        get location() {
+          const root = attachedRoot()
 
-        return root === undefined ? undefined : {directory: AbsolutePath.make(root)}
-      },
-    }
-  })
+          return root === undefined ? undefined : {directory: AbsolutePath.make(root)}
+        },
+      }
+    },
+    undefined,
+    {equals: (previous, next) => previous?.key === next?.key},
+  )
 
   createRenderEffect(
     on([attached, connection, attachedRoot], ([session, connected, root]) => {
