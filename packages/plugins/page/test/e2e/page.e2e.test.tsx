@@ -9,6 +9,7 @@ import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
+import {widgetClient} from '../utils/page-attachment.js'
 import {openPage, pageServes} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
@@ -194,7 +195,7 @@ describe('the page plugin in the widget', () => {
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
     })
 
-    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name, Open shows that session, with the panel closed the launcher raises the alert, and Stop ends its calls and the notice goes", async ({
+    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name whose Stop ends that call and the notice goes, on its next call Open shows its session and the notice goes, and with the panel closed the launcher raises the alert until another client stops the call", async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
@@ -238,25 +239,31 @@ describe('the page plugin in the widget', () => {
       const tab = BrowserTabId.parse(shown?.id)
       const agent = engine.outside({client: 'Claude Code', tab})
       const waitOnPage = `await external_page_wait({selector: '#never', state: 'visible', timeout: 30000})`
+      const acting = page.getByRole('status', {name: 'Claude Code is acting on this page'})
       const first = agent.execute(waitOnPage)
       const notice = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
-      await user.click(within(notice).getByRole('button', {name: 'Open'}))
-      await expect
-        .poll(async () => (await engine.outside().tabs()).find((row) => row.tab === tab)?.session)
-        .not.toBe(engine.session.id)
+      await user.click(within(notice).getByRole('button', {name: 'Stop'}))
+      await first
+      await expect.element(acting).not.toBeInTheDocument()
+
+      const second = agent.execute(waitOnPage)
+      const reraised = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
+      await user.click(within(reraised).getByRole('button', {name: 'Open'}))
+      const ShowingRow = z.object({session: SessionId, browserTabs: z.array(z.object({id: BrowserTabId}))})
+      const showing = async () =>
+        (await engine.outside().tabs())
+          .map((row) => ShowingRow.safeParse(row).data)
+          .find((row) => row?.browserTabs.some((shownTab) => shownTab.id === tab))?.session
+      await expect.poll(showing).toSatisfy((session) => session !== undefined && session !== engine.session.id)
+      const agentSession = SessionId.parse(await showing())
+      await expect.element(acting).not.toBeInTheDocument()
 
       await user.click(screen.getByRole('button', {name: 'Close chat'}))
-      const second = agent.execute(waitOnPage)
-      await user.click(
+      expect(
         await screen.findByRole('button', {name: 'Open conciv chat, Claude Code is acting on this page'}),
-      )
-      const reraised = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
-      await user.click(within(reraised).getByRole('button', {name: 'Stop'}))
-      await expect
-        .element(page.getByRole('status', {name: 'Claude Code is acting on this page'}))
-        .not.toBeInTheDocument()
-      await Promise.all([first, second])
-      await user.click(screen.getByRole('button', {name: 'Close chat'}))
+      ).toBeVisible()
+      await widgetClient(engine).chat.stop({sessionId: agentSession})
+      await second
       expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     })
   })
