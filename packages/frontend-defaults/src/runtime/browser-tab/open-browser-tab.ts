@@ -127,7 +127,7 @@ export function openBrowserTab(input: OpenBrowserTab) {
   const held = async () => {
     while (!signal.aborted) {
       try {
-        return await input.client.tabs.open(tabOpen(input), {signal})
+        return await input.client.tabs.open(tabOpen(input), {signal, context: {retry: 0}})
       } catch (cause) {
         if (!isEngineUnreachable(cause) || signal.aborted) throw cause
         await waited(REOPEN_MS, signal)

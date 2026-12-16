@@ -101,6 +101,7 @@ export function fakeConnection(
     if (!(procedure instanceof Procedure))
       throw new ORPCError('NOT_FOUND', {message: `no procedure at ${path.join('.')}`})
     await reachEngine(access, procedure, path)
+    signal?.throwIfAborted()
     const sent = state.current.token
     if (path[0] !== 'auth' && !accepts(access, sent)) {
       access.unanswered.push(`${path.join('.')} before the browser was trusted`)
