@@ -16,7 +16,7 @@ import {
 import type {SessionId} from '@conciv/types/chat-types'
 import {agentErrors, permissionErrors, toolErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
-import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema} from 'effect'
+import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Ref, Schema} from 'effect'
 import {Log} from '@internal/log'
 
 const ASK_TIMEOUT = Duration.minutes(5)
@@ -56,6 +56,8 @@ type PendingCall = {
   readonly stopped: Deferred.Deferred<void>
   readonly asks: FiberSet.FiberSet<AgentAllowAnswer>
 }
+
+type Holding = {readonly connectionId: string | undefined; readonly sessionIds: readonly SessionId[]}
 
 type Kept<Item> = {readonly item: Item; readonly told: boolean}
 
@@ -155,7 +157,7 @@ export const Plugin = {
     const calls = yield* Ref.make<readonly PendingCall[]>([])
     const ownCalls = yield* Ref.make<ReadonlyMap<string, readonly string[]>>(new Map())
     const notes = yield* Ref.make<ReadonlyMap<SessionId, Notes>>(new Map())
-    const tabs = yield* Ref.make<ReadonlyMap<string, SessionId | undefined>>(new Map())
+    const tabs = yield* Ref.make<ReadonlyMap<string, Holding>>(new Map())
 
     const updateNotes = ({sessionId, update}: {sessionId: SessionId; update: (kept: Notes) => Notes}) =>
       Ref.update(notes, (all) => new Map(all).set(sessionId, update(all.get(sessionId) ?? noNotes)))
@@ -165,23 +167,25 @@ export const Plugin = {
 
     const dropCall = (call: PendingCall) => Ref.update(calls, (pending) => pending.filter((entry) => entry !== call))
 
-    const listedSession = (tabId: string) =>
+    const listedSessions = (tabId: string) =>
       ctx.browserTabs.sessions().pipe(
         Effect.flatMap((sessions) =>
-          Effect.findFirst(sessions, (sessionId) =>
+          Effect.filter(sessions, (sessionId) =>
             ctx.browserTabs.list(sessionId).pipe(Effect.map((listed) => listed.tabs.some((tab) => tab.id === tabId))),
           ),
         ),
-        Effect.tap((found) =>
-          Option.isSome(found) ? Ref.update(tabs, (known) => new Map(known).set(tabId, found.value)) : Effect.void,
+        Effect.tap((sessionIds) =>
+          sessionIds.length === 0
+            ? Effect.void
+            : Ref.update(tabs, (known) => new Map(known).set(tabId, {connectionId: undefined, sessionIds})),
         ),
       )
 
-    const sessionForTab = (tabId: string) =>
+    const sessionsForTab = (tabId: string) =>
       Ref.get(tabs).pipe(
         Effect.flatMap((known) => {
-          const sessionId = known.get(tabId)
-          return sessionId === undefined ? listedSession(tabId) : Effect.succeed(Option.some(sessionId))
+          const holding = known.get(tabId)
+          return holding === undefined ? listedSessions(tabId) : Effect.succeed(holding.sessionIds)
         }),
       )
 
@@ -281,16 +285,17 @@ export const Plugin = {
           ),
         changed: ({tabId, change, callId}) =>
           Effect.gen(function* () {
-            const sessionId = yield* sessionForTab(tabId)
-            if (Option.isNone(sessionId)) return
-            const own =
-              callId !== undefined &&
-              (yield* Ref.get(ownCalls)).get(callerKey({sessionId: sessionId.value, origin: 'chat'}))?.includes(callId)
-            if (own) return
-            yield* updateNotes({
-              sessionId: sessionId.value,
-              update: (kept) => ({...kept, changes: withChange(kept.changes, change)}),
-            })
+            const sessionIds = yield* sessionsForTab(tabId)
+            const own = yield* Ref.get(ownCalls)
+            const told = sessionIds.filter(
+              (sessionId) => callId === undefined || !own.get(callerKey({sessionId, origin: 'chat'}))?.includes(callId),
+            )
+            yield* Effect.forEach(
+              told,
+              (sessionId) =>
+                updateNotes({sessionId, update: (kept) => ({...kept, changes: withChange(kept.changes, change)})}),
+              {discard: true},
+            )
           }),
       })
       .pipe(Effect.orDie)
@@ -453,24 +458,39 @@ export const Plugin = {
         ),
       )
 
-    yield* ctx.event.on(['tab.opened', 'tab.closed'], (event) => {
-      if (event.type === 'tab.opened')
-        return Ref.update(tabs, (known) => new Map(known).set(event.data.tabId, event.data.sessionID)).pipe(
-          Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)),
+    yield* ctx.event.on(['tab.opened', 'tab.updated', 'tab.closed'], (event) => {
+      const {tabId} = event.data
+      if (event.type === 'tab.updated')
+        return Ref.update(tabs, (known) =>
+          new Map(known).set(tabId, {connectionId: known.get(tabId)?.connectionId, sessionIds: event.data.sessionIDs}),
         )
+      if (event.type === 'tab.opened')
+        return Ref.modify(tabs, (known): [boolean, ReadonlyMap<string, Holding>] => [
+          known.get(tabId)?.connectionId !== event.data.connectionId,
+          new Map(known).set(tabId, {connectionId: event.data.connectionId, sessionIds: event.data.sessionIDs}),
+        ]).pipe(Effect.flatMap((replaced) => (replaced ? leave((entry) => entry.tabId === tabId) : Effect.void)))
       return Ref.update(tabs, (known) => {
-        if (known.get(event.data.tabId) !== event.data.sessionID) return known
+        if (known.get(tabId)?.connectionId !== event.data.connectionId) return known
         const next = new Map(known)
-        next.delete(event.data.tabId)
+        next.delete(tabId)
         return next
-      }).pipe(Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)))
+      }).pipe(Effect.andThen(leave((entry) => entry.tabId === tabId)))
     })
 
     const forget = (sessionId: SessionId) =>
       Effect.all([
         Ref.update(notes, (all) => new Map([...all].filter(([key]) => key !== sessionId))),
         Ref.update(ownCalls, (all) => new Map([...all].filter(([key]) => !key.endsWith(` ${sessionId}`)))),
-        Ref.update(tabs, (all) => new Map([...all].filter(([, owner]) => owner !== sessionId))),
+        Ref.update(
+          tabs,
+          (all) =>
+            new Map(
+              [...all].map(([tabId, holding]) => [
+                tabId,
+                {...holding, sessionIds: holding.sessionIds.filter((held) => held !== sessionId)},
+              ]),
+            ),
+        ),
       ])
 
     yield* ctx.event.on(['session.deleted'], (event) => forget(event.data.sessionID))

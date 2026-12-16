@@ -1,6 +1,5 @@
 import {Schema} from 'effect'
 import {isBrowserTabId} from '@conciv/types/chat-types'
-import {optional} from '../schema.js'
 import * as EventDefinition from './event.js'
 import {SessionId} from './session-id.js'
 
@@ -14,36 +13,36 @@ const BrowserTab = Schema.Struct({
   visible: Schema.Boolean,
 })
 
-const Ref = {
-  sessionID: SessionId.pipe(optional),
+const Held = {
+  sessionIDs: Schema.Array(SessionId),
   tabId: TabId,
 }
 
 const options = {
   durable: {
     aggregate: 'tabId',
-    version: 2,
+    version: 3,
   },
 } as const
 
 export const Opened = EventDefinition.durable({
   type: 'tab.opened',
   ...options,
-  schema: {...Ref, connectionId: Schema.String, tab: BrowserTab},
+  schema: {...Held, connectionId: Schema.String, tab: BrowserTab},
 })
 export type Opened = typeof Opened.Type
 
 export const Updated = EventDefinition.durable({
   type: 'tab.updated',
   ...options,
-  schema: {...Ref, tab: BrowserTab},
+  schema: {...Held, tab: BrowserTab},
 })
 export type Updated = typeof Updated.Type
 
 export const Closed = EventDefinition.durable({
   type: 'tab.closed',
   ...options,
-  schema: {...Ref, connectionId: Schema.String},
+  schema: {tabId: TabId, connectionId: Schema.String},
 })
 export type Closed = typeof Closed.Type
 

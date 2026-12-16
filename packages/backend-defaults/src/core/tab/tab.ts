@@ -1,8 +1,8 @@
-import {and, desc, eq, isNull} from 'drizzle-orm'
+import {and, desc, eq, getTableColumns, isNull} from 'drizzle-orm'
 import {Deferred, Effect, HashMap, Layer, Option, Ref, Semaphore, Stream, SubscriptionRef} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import type {BrowserTab, BrowserTabOpen} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import * as SessionEvent from '@conciv/protocol/schema/session-event'
 import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
 import * as Bus from '@conciv/backend-app-api/core/bus'
@@ -11,13 +11,14 @@ import * as Location from '@conciv/backend-app-api/core/location'
 import * as Session from '@conciv/backend-app-api/core/session'
 import {Service, type Outcome} from '@conciv/backend-app-api/core/tab'
 import {sessionErrors, tabErrors} from '@conciv/errors'
-import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
+import {TabSessionTable, TabTable} from '@conciv/backend-app-api/core/tab/sql'
 import {Log} from '@internal/log'
 import {eachInUnit, LogSettings} from '@internal/log/server'
 
 type Live = {
-  readonly sessionId: SessionId | undefined
+  readonly sessionIds: readonly SessionId[]
   readonly connectionId: string
+  readonly tab: BrowserTab
   readonly closed: Deferred.Deferred<Outcome>
 }
 
@@ -39,12 +40,6 @@ function isSessionMissing(error: EvlogError) {
   return error.code === sessionErrors.NOT_FOUND.code
 }
 
-function isOwner(entry: Option.Option<Live>, input: BrowserTabOpen) {
-  return (
-    Option.isSome(entry) && entry.value.sessionId === input.sessionId && entry.value.connectionId === input.connectionId
-  )
-}
-
 export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -56,8 +51,24 @@ export const layer = Layer.effect(
     const live = yield* Ref.make(HashMap.empty<BrowserTabId, Live>())
     const version = yield* SubscriptionRef.make(0)
 
-    const close = (tabId: BrowserTabId, entry: Pick<Live, 'sessionId' | 'connectionId'>) =>
-      bus.publish(BrowserTabEvent.Closed, {sessionID: entry.sessionId, tabId, connectionId: entry.connectionId})
+    const close = (tabId: BrowserTabId, entry: Pick<Live, 'connectionId'>) =>
+      bus.publish(BrowserTabEvent.Closed, {tabId, connectionId: entry.connectionId})
+
+    const assertHeld = (sessionIds: readonly SessionId[]) =>
+      Effect.forEach(
+        sessionIds,
+        (sessionId) =>
+          Effect.gen(function* () {
+            const session = yield* sessions
+              .get(sessionId, {includeDeleted: true})
+              .pipe(Effect.catchIf(isSessionMissing, () => Effect.succeed(undefined)))
+            if (session?.time.deleted !== undefined)
+              return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
+            if ((session?.location.directory ?? location.directory) !== location.directory)
+              return yield* Effect.fail(tabErrors.OTHER_LOCATION())
+          }),
+        {discard: true},
+      )
 
     const closeAll = (entries: HashMap.HashMap<BrowserTabId, Live>) =>
       Effect.forEach(
@@ -71,24 +82,29 @@ export const layer = Layer.effect(
       )
 
     const stale = yield* db
-      .select({id: TabTable.id, sessionId: TabTable.session_id, connectionId: TabTable.connection_id})
+      .select({id: TabTable.id, connectionId: TabTable.connection_id})
       .from(TabTable)
       .where(eq(TabTable.open, true))
       .all()
       .pipe(Effect.orDie)
-    yield* Effect.forEach(stale, (row) => close(row.id, {...row, sessionId: row.sessionId ?? undefined}), {
-      discard: true,
-    })
+    yield* Effect.forEach(stale, (row) => close(row.id, row), {discard: true})
 
-    const closeSession = (sessionId: SessionId) =>
+    const releaseSession = (sessionId: SessionId) =>
       lock.withPermit(
         Effect.gen(function* () {
-          const owned = HashMap.filter(yield* Ref.get(live), (entry) => entry.sessionId === sessionId)
-          yield* Ref.update(
-            live,
-            HashMap.filter((entry) => entry.sessionId !== sessionId),
+          const holding = HashMap.filter(yield* Ref.get(live), (entry) => entry.sessionIds.includes(sessionId))
+          yield* Effect.forEach(
+            holding,
+            ([tabId, entry]) => {
+              const released: Live = {...entry, sessionIds: entry.sessionIds.filter((held) => held !== sessionId)}
+              return Ref.update(live, HashMap.set(tabId, released)).pipe(
+                Effect.andThen(
+                  bus.publish(BrowserTabEvent.Updated, {sessionIDs: released.sessionIds, tabId, tab: entry.tab}),
+                ),
+              )
+            },
+            {discard: true},
           )
-          yield* closeAll(owned)
         }),
       )
 
@@ -96,7 +112,7 @@ export const layer = Layer.effect(
     yield* eachInUnit(
       (event) => `tabs.${event.type}`,
       bus.subscribe(SessionEvent.Deleted),
-      (event) => closeSession(event.data.sessionID),
+      (event) => releaseSession(event.data.sessionID),
     ).pipe(Effect.provideService(LogSettings.Service, logSettings), Effect.forkScoped({startImmediately: true}))
 
     yield* bus
@@ -117,11 +133,18 @@ export const layer = Layer.effect(
 
     const list = Effect.fn('Tab.list')(function* (sessionId: SessionId | undefined) {
       const rows = yield* db
-        .select()
+        .select(getTableColumns(TabTable))
         .from(TabTable)
+        .leftJoin(
+          TabSessionTable,
+          and(
+            eq(TabSessionTable.tab_id, TabTable.id),
+            sessionId === undefined ? undefined : eq(TabSessionTable.session_id, sessionId),
+          ),
+        )
         .where(
           and(
-            sessionId === undefined ? isNull(TabTable.session_id) : eq(TabTable.session_id, sessionId),
+            sessionId === undefined ? isNull(TabSessionTable.tab_id) : eq(TabSessionTable.session_id, sessionId),
             eq(TabTable.open, true),
           ),
         )
@@ -136,27 +159,19 @@ export const layer = Layer.effect(
     return Service.of({
       open: Effect.fn('Tab.open')(function* (input) {
         const entry: Live = {
-          sessionId: input.sessionId,
+          sessionIds: input.sessionIds,
           connectionId: input.connectionId,
+          tab: input.tab,
           closed: yield* Deferred.make<Outcome>(),
         }
         yield* Effect.acquireRelease(
           lock.withPermit(
             Effect.gen(function* () {
-              const sessionId = input.sessionId
-              if (sessionId !== undefined) {
-                const session = yield* sessions
-                  .get(sessionId, {includeDeleted: true})
-                  .pipe(Effect.catchIf(isSessionMissing, () => Effect.succeed(undefined)))
-                if (session?.time.deleted !== undefined)
-                  return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
-                if ((session?.location.directory ?? location.directory) !== location.directory)
-                  return yield* Effect.fail(tabErrors.OTHER_LOCATION())
-              }
+              yield* assertHeld(input.sessionIds)
               const previous = HashMap.get(yield* Ref.get(live), input.tab.id)
               yield* Ref.update(live, HashMap.set(input.tab.id, entry))
               yield* bus.publish(BrowserTabEvent.Opened, {
-                sessionID: input.sessionId,
+                sessionIDs: input.sessionIds,
                 tabId: input.tab.id,
                 connectionId: input.connectionId,
                 tab: input.tab,
@@ -179,10 +194,14 @@ export const layer = Layer.effect(
       update: Effect.fn('Tab.update')(function* (input) {
         yield* lock.withPermit(
           Effect.gen(function* () {
-            if (!isOwner(HashMap.get(yield* Ref.get(live), input.tab.id), input))
+            const entry = HashMap.get(yield* Ref.get(live), input.tab.id)
+            if (Option.isNone(entry) || entry.value.connectionId !== input.connectionId)
               return yield* Effect.fail(tabErrors.NOT_OPEN())
+            yield* assertHeld(input.sessionIds)
+            const held: Live = {...entry.value, sessionIds: input.sessionIds, tab: input.tab}
+            yield* Ref.update(live, HashMap.set(input.tab.id, held))
             yield* bus.publish(BrowserTabEvent.Updated, {
-              sessionID: input.sessionId,
+              sessionIDs: input.sessionIds,
               tabId: input.tab.id,
               tab: input.tab,
             })
@@ -223,12 +242,13 @@ export const layer = Layer.effect(
       }),
       sessions: Effect.fn('Tab.sessions')(function* () {
         const rows = yield* db
-          .selectDistinct({sessionId: TabTable.session_id})
-          .from(TabTable)
+          .selectDistinct({sessionId: TabSessionTable.session_id})
+          .from(TabSessionTable)
+          .innerJoin(TabTable, eq(TabTable.id, TabSessionTable.tab_id))
           .where(eq(TabTable.open, true))
           .all()
           .pipe(Effect.orDie)
-        return rows.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]))
+        return rows.map((row) => row.sessionId)
       }),
       changes: SubscriptionRef.changes(version).pipe(Stream.map((current) => ({version: current}))),
     })

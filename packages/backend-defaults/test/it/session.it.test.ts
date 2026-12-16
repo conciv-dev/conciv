@@ -330,10 +330,14 @@ describe.concurrent('session.synthetic', () => {
     await changes.next()
     const secondWidget = new AbortController()
 
-    const firstOpen = widget.tabs.open({sessionId, connectionId: 'widget-1', tab: openTab(FIRST_TAB, false)})
+    const firstOpen = widget.tabs.open({
+      sessionIds: [sessionId],
+      connectionId: 'widget-1',
+      tab: openTab(FIRST_TAB, false),
+    })
     await changes.next()
     const secondOpen = widget.tabs.open(
-      {sessionId, connectionId: 'widget-2', tab: openTab(SECOND_TAB, true)},
+      {sessionIds: [sessionId], connectionId: 'widget-2', tab: openTab(SECOND_TAB, true)},
       {signal: secondWidget.signal},
     )
     await changes.next()
@@ -343,14 +347,14 @@ describe.concurrent('session.synthetic', () => {
     })
     await expect(widget.tabs.sessions()).resolves.toEqual([sessionId])
 
-    await widget.tabs.state({sessionId, connectionId: 'widget-1', tab: openTab(FIRST_TAB, true)})
+    await widget.tabs.state({sessionIds: [sessionId], connectionId: 'widget-1', tab: openTab(FIRST_TAB, true)})
     await changes.next()
     await expect(widget.tabs.list({sessionId})).resolves.toEqual({
       tabs: [openTab(FIRST_TAB, true), openTab(SECOND_TAB, false)],
       focusedTabId: FIRST_TAB,
     })
 
-    const reopen = widget.tabs.open({sessionId, connectionId: 'widget-1', tab: openTab(FIRST_TAB, true)})
+    const reopen = widget.tabs.open({sessionIds: [sessionId], connectionId: 'widget-1', tab: openTab(FIRST_TAB, true)})
     await expect(firstOpen).resolves.toBe('replaced')
     await changes.next()
     await expect(widget.tabs.list({sessionId})).resolves.toMatchObject({tabs: [{id: FIRST_TAB}, {id: SECOND_TAB}]})
@@ -375,7 +379,7 @@ describe.concurrent('session.synthetic', () => {
       focusedTabId: FIRST_TAB,
     })
     await expect(
-      widget.tabs.state({sessionId, connectionId: 'widget-2', tab: openTab(SECOND_TAB, true)}),
+      widget.tabs.state({sessionIds: [sessionId], connectionId: 'widget-2', tab: openTab(SECOND_TAB, true)}),
     ).rejects.toThrow(expect.objectContaining({code: 'UNAVAILABLE'}))
 
     const reopenEnded = Promise.allSettled([reopen])
@@ -386,38 +390,47 @@ describe.concurrent('session.synthetic', () => {
 
     const restarted = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await restarted.next()
-    const afterRestart = widget.tabs.open({sessionId, connectionId: 'widget-3', tab: openTab(FIRST_TAB, false)})
+    const restartedWidget = new AbortController()
+    const afterRestart = widget.tabs.open(
+      {sessionIds: [sessionId], connectionId: 'widget-3', tab: openTab(FIRST_TAB, false)},
+      {signal: restartedWidget.signal},
+    )
     await restarted.next()
     await expect(widget.tabs.sessions()).resolves.toEqual([sessionId])
+    const released = await engine.event('tab.updated', {data: {tabId: FIRST_TAB, sessionIDs: []}})
     await widget.sessions.delete({sessionId})
-    await expect(afterRestart).resolves.toBe('closed')
+    await released.arrived
     await expect(widget.tabs.list({sessionId})).resolves.toEqual({tabs: [], focusedTabId: null})
+    await expect(widget.tabs.list({})).resolves.toMatchObject({tabs: [{id: FIRST_TAB}]})
     await expect(widget.tabs.sessions()).resolves.toEqual([])
+    const restartedClosed = await engine.event('tab.closed', {data: {connectionId: 'widget-3'}})
+    restartedWidget.abort()
+    await expect(afterRestart).rejects.toThrow()
+    await restartedClosed.arrived
 
     const racing = await widget.sessions.create()
-    const [racedOpen, racedDelete] = await Promise.allSettled([
-      widget.tabs.open({sessionId: racing.sessionId, connectionId: 'widget-5', tab: openTab(SECOND_TAB, true)}),
-      widget.sessions.delete({sessionId: racing.sessionId}),
-    ])
-    expect(racedDelete).toEqual({status: 'fulfilled', value: {ok: true}})
-    expect(racedOpen).toBeOneOf([
-      {status: 'fulfilled', value: 'closed'},
-      {status: 'rejected', reason: expect.objectContaining({code: 'NOT_FOUND'})},
-    ])
+    const racingWidget = new AbortController()
+    const racedOpen = widget.tabs.open(
+      {sessionIds: [racing.sessionId], connectionId: 'widget-5', tab: openTab(FIRST_TAB, false)},
+      {signal: racingWidget.signal},
+    )
+    await expect(widget.sessions.delete({sessionId: racing.sessionId})).resolves.toEqual({ok: true})
     await expect(widget.tabs.list({sessionId: racing.sessionId})).resolves.toEqual({tabs: [], focusedTabId: null})
     await expect(widget.tabs.sessions()).resolves.toEqual([])
+    racingWidget.abort()
+    await expect(racedOpen).rejects.toThrow()
 
     const pageOpened = await engine.event('tab.opened', {data: {connectionId: 'widget-6'}})
-    const pageOpen = widget.tabs.open({connectionId: 'widget-6', tab: openTab(FIRST_TAB, false)})
+    const pageOpen = widget.tabs.open({sessionIds: [], connectionId: 'widget-6', tab: openTab(FIRST_TAB, false)})
     await pageOpened.arrived
     await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, false)], focusedTabId: null})
     await expect(widget.tabs.sessions()).resolves.toEqual([])
 
     const unsent = 'ses_00000000-0000-4000-8000-000000000003'
-    const unsentOpened = await engine.event('tab.opened', {data: {sessionID: unsent}})
+    const unsentOpened = await engine.event('tab.opened', {data: {sessionIDs: [unsent]}})
     const unsentWidget = new AbortController()
     const unsentOpen = widget.tabs.open(
-      {sessionId: unsent, connectionId: 'widget-6', tab: openTab(FIRST_TAB, false)},
+      {sessionIds: [unsent], connectionId: 'widget-6', tab: openTab(FIRST_TAB, false)},
       {signal: unsentWidget.signal},
     )
     await expect(pageOpen).resolves.toBe('replaced')
@@ -443,7 +456,7 @@ describe.concurrent('session.synthetic', () => {
     const refusedTail = await widget.logs.tail({where: refusedOpen})
     const refusedLogged = refusedTail.next()
     await expect(
-      widget.tabs.open({sessionId: elsewhere.sessionId, connectionId: 'widget-4', tab: openTab(SECOND_TAB, false)}),
+      widget.tabs.open({sessionIds: [elsewhere.sessionId], connectionId: 'widget-4', tab: openTab(SECOND_TAB, false)}),
     ).rejects.toThrow(expect.objectContaining({code: 'UNAVAILABLE'}))
     expect((await refusedLogged).value).toEqual(refusedRow)
     await refusedTail.return()

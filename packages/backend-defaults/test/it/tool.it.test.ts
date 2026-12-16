@@ -73,7 +73,7 @@ describe.concurrent('plugin tools', () => {
       const opened = await engine.event('tab.opened', {data: {tabId: id}})
       const holding = widget.tabs.open(
         {
-          sessionId: engine.session.id,
+          sessionIds: [engine.session.id],
           connectionId: `connection-${id}`,
           tab: {id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible},
         },
@@ -138,6 +138,7 @@ describe.concurrent('plugin tools', () => {
     const pageGone = new AbortController()
     const holding = widget.tabs.open(
       {
+        sessionIds: [],
         connectionId: 'never-opened',
         tab: {id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true},
       },
@@ -197,7 +198,7 @@ describe.concurrent('plugin tools', () => {
     const {sessionId: other} = await widget.sessions.create()
     const shown = [
       widget.tabs.open(
-        {sessionId: engine.session.id, connectionId: 'shelf-chat', tab: shelf},
+        {sessionIds: [engine.session.id], connectionId: 'shelf-chat', tab: shelf},
         {signal: pageGone.signal},
       ),
     ]
@@ -215,7 +216,9 @@ describe.concurrent('plugin tools', () => {
       runId: 'run-from-page',
       messages: [{id: 'message-from-page', role: 'user', content: 'Measure the shelf'}],
     })
-    shown.push(widget.tabs.open({sessionId: other, connectionId: 'shelf-other', tab: shelf}, {signal: pageGone.signal}))
+    shown.push(
+      widget.tabs.open({sessionIds: [other], connectionId: 'shelf-other', tab: shelf}, {signal: pageGone.signal}),
+    )
     await expect.poll(() => widget.tabs.list({sessionId: other})).toMatchObject({tabs: [{id: shelfPage}]})
     await held.release()
     const replied: ChatEvent[] = []

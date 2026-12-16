@@ -551,12 +551,12 @@ export function createPluginAttachment(apis: HostApis) {
   )
 
   createRenderEffect(
-    on([attached, connection, attachedRoot], ([session, connected, root]) => {
+    on([connection, attachedRoot], ([connected, root]) => {
       if (!connected || root === undefined || !engine.compatible) return
       const held = Effect.runFork(
         openBrowserTab({
           client: engine.client,
-          sessionId: session?.id,
+          sessionIds: () => route().shown,
           browserTab,
           redact: (href) => untrack(() => redact(href)),
           refused: (title) => void notices.notify(title, {tone: 'danger'}),

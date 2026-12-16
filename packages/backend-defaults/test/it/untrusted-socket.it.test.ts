@@ -45,6 +45,7 @@ describe('untrusted socket', () => {
     const pageClosed = new AbortController()
     const pageOpen = browser.rpc.tabs.open(
       {
+        sessionIds: [],
         connectionId: 'about-page',
         tab: {
           id: 'tab_00000000-0000-4000-8000-000000000001',

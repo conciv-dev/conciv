@@ -8,6 +8,7 @@ import {
   Exit,
   Option,
   RcMap,
+  Ref,
   Request,
   RequestResolver,
   Schedule,
@@ -76,6 +77,10 @@ const PageCall = Request.TaggedClass('PageCall')<
 type PageCall = InstanceType<typeof PageCall>
 
 type Target = {readonly sessionId: SessionId; readonly tabId: BrowserTabId}
+
+type Holding = {readonly connectionId: string | undefined; readonly sessionIds: readonly SessionId[]}
+
+type Change = {readonly before: Holding | undefined; readonly after: Holding | undefined}
 
 export type Call = {
   readonly sessionId: SessionId
@@ -202,6 +207,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
   }).pipe(Scope.provide(work))
   const lanes = yield* RcMap.make({lookup: (_tabId: BrowserTabId) => Semaphore.make(1)}).pipe(Scope.provide(work))
   const grants = yield* RcMap.make({lookup: (_sessionId: SessionId) => Semaphore.make(1)}).pipe(Scope.provide(work))
+  const holdings = yield* Ref.make<ReadonlyMap<BrowserTabId, Holding>>(new Map())
 
   const syncPermissions = (sessionId: SessionId, allow?: boolean) =>
     withLane(
@@ -551,18 +557,40 @@ export const make = Effect.fn('PageConnection.make')(function* (
       yield* records.forget(sessionId)
     })
 
-  yield* ctx.event.on(['tab.opened', 'tab.closed', 'session.deleted'], (event) =>
-    event.type === 'session.deleted'
-      ? deleted(event.data.sessionID)
-      : ended((call) => call.tabId === event.data.tabId).pipe(
-          Effect.andThen(
-            event.data.sessionID === undefined
-              ? Effect.void
-              : Effect.forkIn(syncPermissions(event.data.sessionID), work),
-          ),
-          Effect.asVoid,
+  const hold = (tabId: BrowserTabId, held: (before: Holding | undefined) => Holding | undefined) =>
+    Ref.modify(holdings, (known): [Change, ReadonlyMap<BrowserTabId, Holding>] => {
+      const before = known.get(tabId)
+      const after = held(before)
+      const next = new Map(known)
+      if (after === undefined) next.delete(tabId)
+      else next.set(tabId, after)
+      return [{before, after}, next]
+    }).pipe(
+      Effect.tap(({before, after}) =>
+        Effect.forEach(
+          new Set([...(before?.sessionIds ?? []), ...(after?.sessionIds ?? [])]),
+          (sessionId) => Effect.forkIn(syncPermissions(sessionId), work),
+          {discard: true},
         ),
-  )
+      ),
+      Effect.map(({before}) => before),
+    )
+
+  const inTab = (tabId: BrowserTabId) => (call: PageCall) => call.tabId === tabId
+
+  yield* ctx.event.on(['tab.opened', 'tab.updated', 'tab.closed', 'session.deleted'], (event) => {
+    if (event.type === 'session.deleted') return deleted(event.data.sessionID)
+    if (event.type === 'tab.closed')
+      return hold(event.data.tabId, () => undefined).pipe(Effect.andThen(ended(inTab(event.data.tabId))))
+    const {tabId, sessionIDs} = event.data
+    if (event.type === 'tab.updated')
+      return hold(tabId, (before) => ({connectionId: before?.connectionId, sessionIds: sessionIDs}))
+    const {connectionId} = event.data
+    return hold(tabId, () => ({connectionId, sessionIds: sessionIDs})).pipe(
+      Effect.flatMap((before) => (before?.connectionId === connectionId ? Effect.void : ended(inTab(tabId)))),
+    )
+  })
+
   yield* ctx.browserTabs
     .sessions()
     .pipe(

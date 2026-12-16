@@ -1,5 +1,6 @@
 import {Log} from '@internal/log'
-import {Cause, Duration, Effect, Schedule, Semaphore} from 'effect'
+import {Cause, Duration, Effect, Queue, Schedule, Semaphore, Stream} from 'effect'
+import {observable} from 'solid-js'
 import {z} from 'zod'
 import {isEngineUnreachable, type ConcivClient} from '@conciv/client'
 import {createEffectClient} from '@orpc/effect'
@@ -9,7 +10,7 @@ import {SECRET_KEY} from '@conciv/types/secret-key'
 
 type OpenBrowserTab = {
   readonly client: Pick<ConcivClient, 'tabs'>
-  readonly sessionId: string | undefined
+  readonly sessionIds: () => readonly string[]
   readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
   readonly redact: (href: string) => string
   readonly refused: (title: string) => void
@@ -86,6 +87,15 @@ export function reportBrowserTabChanges(report: () => void, signal: AbortSignal)
   signal.addEventListener('abort', () => titles.disconnect(), {once: true})
 }
 
+function shownChanges(sessionIds: () => readonly string[]) {
+  return Stream.callback<readonly string[]>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => observable(sessionIds).subscribe((shown) => Queue.offerUnsafe(queue, shown))),
+      (subscription) => Effect.sync(() => subscription.unsubscribe()),
+    ),
+  ).pipe(Stream.drop(1))
+}
+
 const scopedSignal = Effect.acquireRelease(
   Effect.sync(() => new AbortController()),
   (controller) => Effect.sync(() => controller.abort()),
@@ -95,7 +105,7 @@ function held(input: OpenBrowserTab, signal: AbortSignal): Effect.Effect<void, u
   const opened = Effect.suspend(() =>
     createEffectClient(input.client.tabs).open(
       {
-        sessionId: input.sessionId,
+        sessionIds: [...input.sessionIds()],
         connectionId: input.browserTab.connectionId,
         tab: readBrowserTab(input.browserTab.id, input.redact),
       },
@@ -107,7 +117,7 @@ function held(input: OpenBrowserTab, signal: AbortSignal): Effect.Effect<void, u
     Effect.asVoid,
     Effect.catchIf(
       (cause) => readCode(cause) === 'NOT_FOUND',
-      () => Effect.void,
+      () => Stream.runHead(shownChanges(input.sessionIds)).pipe(Effect.andThen(held(input, signal))),
     ),
     Effect.catchIf(
       (cause) => readCode(cause) === 'UNAVAILABLE',
@@ -120,7 +130,7 @@ function reported(input: OpenBrowserTab, signal: AbortSignal) {
   return createEffectClient(input.client.tabs)
     .state(
       {
-        sessionId: input.sessionId,
+        sessionIds: [...input.sessionIds()],
         connectionId: input.browserTab.connectionId,
         tab: readBrowserTab(input.browserTab.id, input.redact),
       },
@@ -141,6 +151,10 @@ export const openBrowserTab = Effect.fn('BrowserTab.open')(function* (input: Ope
   const runDetached = Effect.runForkWith(yield* Effect.context<never>())
   const report = () => void runDetached(outbound.withPermit(reported(input, signal)))
   reportBrowserTabChanges(report, signal)
+  yield* shownChanges(input.sessionIds).pipe(
+    Stream.runForEach(() => Effect.sync(report)),
+    Effect.forkScoped,
+  )
   yield* held(input, signal).pipe(
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause) || signal.aborted

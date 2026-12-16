@@ -97,8 +97,10 @@ after a reload meets the restart window: work started after the reload waits for
 in `@conciv/backend-app-api`), a call already in flight does not.
 
 Page tools are offered while a tab is open. They carry `permission: 'page'`; the engine half denies `page` on
-every agent and grants it to the session while one of its tabs is open (it follows `tab.opened` and `tab.closed`), so with no tab neither the chat nor an
-outside agent is offered a page tool, and they are gone again once the last tab goes.
+every agent and grants it to a session while an open tab holds it (it follows `tab.opened`, `tab.updated` and `tab.closed`, keeps the
+set each tab last held, and syncs every session that joined or left a tab), so with no tab neither the chat nor an
+outside agent is offered a page tool, and they are gone again once the last tab lets the session go. A page call in a tab
+ends when the tab closes or a new connection opens it, never when the chats it holds change.
 
 A page failure is the plugin's own error, a `[page.<code>]` message:
 

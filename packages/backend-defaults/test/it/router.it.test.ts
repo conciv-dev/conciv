@@ -396,7 +396,7 @@ describe.concurrent('outside agents', () => {
     const pageBOpen = connect(engine)
       .tabs.open(
         {
-          sessionId: session,
+          sessionIds: [session],
           connectionId: 'widget-2',
           tab: {id: pageB, url: 'http://localhost:5173/b', title: 'Page B', focused: false, visible: true},
         },

@@ -79,7 +79,7 @@ describe('the agent reads the page in code mode', () => {
     const hiddenOpened = await engine.event('tab.opened', {data: {tabId: HIDDEN_TAB}})
     const hidden = widgetClient(engine).tabs.open(
       {
-        sessionId: engine.session.id,
+        sessionIds: [engine.session.id],
         connectionId: 'connection-hidden',
         tab: {id: HIDDEN_TAB, url: 'http://localhost:3000/cart', title: 'Cart', focused: true, visible: false},
       },

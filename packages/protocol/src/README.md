@@ -13,8 +13,9 @@ those procedures use.
 - `source-location.ts`: the one declaration of the source-location types.
 - `code-reply.ts`: the one formatter from a code execution result to MCP content, used by the engine's MCP endpoint (`packages/backend-defaults/src/engine/api/mcp.ts`) and the CLI hub (`packages/cli/src/hub.ts`).
 - `schema/`: the event, session, message, permission, tool, job and plugin schemas, and the
-  browser tab schemas (`browser-tab.ts`) with their durable `tab.opened`, `tab.updated` and `tab.closed` events
-  and the ephemeral `tab.acting` (`{tabId, sessionID, origin, client, phase}`, `phase` `started` or `ended`: an
+  browser tab schemas (`browser-tab.ts`; `BrowserTabOpen.sessionIds` is every chat the page shows, empty for a page
+  with no chat) with their durable `tab.opened` and `tab.updated` (each with the tab's `sessionIDs`, the set after
+  the change) and `tab.closed` (`{tabId, connectionId}`) events and the ephemeral `tab.acting` (`{tabId, sessionID, origin, client, phase}`, `phase` `started` or `ended`: an
   in-tab tool call placed in that tab, and its end) (`browser-tab-event.ts`).
 - `execute-schemas.ts`: the `execute_typescript` tool's input and output schemas.
 - `simulation.ts`: the drive contract (`uiContract`) the widget serves in drive mode.

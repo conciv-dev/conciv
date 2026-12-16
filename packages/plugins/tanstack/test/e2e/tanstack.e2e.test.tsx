@@ -53,7 +53,7 @@ describe('a TanStack page operation runs in the tab the platform picks', () => {
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
     })
-    const focusedTab = {data: {sessionID: engine.session.id, tab: {focused: true}}}
+    const focusedTab = {data: {sessionIDs: [engine.session.id], tab: {focused: true}}}
     const openedFocused = await engine.event('tab.opened', focusedTab)
     const updatedFocused = await engine.event('tab.updated', focusedTab)
     await renderTestApp({

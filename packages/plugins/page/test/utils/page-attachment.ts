@@ -35,7 +35,7 @@ export async function openPage(engine: Engine, opened?: OpenedTab): Promise<{end
   })
   const call = widgetClient(engine).tabs.open(
     {
-      sessionId: tab.session.id,
+      sessionIds: [tab.session.id],
       connectionId: `connection-${tab.id}`,
       tab: {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: true},
     },
