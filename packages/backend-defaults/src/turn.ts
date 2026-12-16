@@ -304,6 +304,7 @@ export function turnHooks(
     admit: async (turn) => {
       const sessionId = SessionId.parse(turn.threadId)
       if (await sessionDeleted(deps.sessions, sessionId)) throw deletedSessionError(sessionId)
+      await deps.sessions.ensure(sessionId)
     },
     plan: async (turn, runSignal) => {
       const sessionId = SessionId.parse(turn.threadId)
@@ -359,7 +360,6 @@ export function turnHooks(
         },
         tools: toolSet,
         setup: async () => {
-          await deps.sessions.ensure(sessionId)
           await deps.sessions.onRunStart(sessionId)
           await context.transcripts.sync(sessionId)
           const {inventory} = await toolSet()
