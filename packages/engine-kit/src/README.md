@@ -16,8 +16,8 @@
 
 - `send` resolves when the turn's run finishes, fails or is stopped. A RUN_FINISHED whose finish reason (top level, or `metadata.tanstack.finishReason` where @tanstack/ai puts it on a model call's RUN_FINISHED) is `tool_calls` ends one model call, not the run, as the TanStack chat client reads it.
 - `requests` is a copy of the model requests recorded so far, in arrival order, recorded before a gate holds them. Each is plain data: the system prompts as strings, the messages, each tool with its name, description and JSON Schema input, the model and effort the harness was configured with (or `null`), and the model options; after `send` resolves or a gate's `started` settles, it holds that request.
-- A session's `stop` sends the chat stop rpc, as a session-scoped client the way the widget's Stop does, for the session's active run and every run the kit started on it; it resolves when the engine answers, and the run's `send` then resolves.
-- `approve` subscribes to `permission.asked`, waits for the session's first ask when none is pending yet, then answers every pending ask once.
+- A session's `stop` sends the chat stop rpc on the kit's browser client, naming the session in its input as the widget's Stop does, for the session's active run and every run the kit started on it; it resolves when the engine answers, and the run's `send` then resolves.
+- `approve` subscribes to `permission.asked`, waits for the session's first ask when none is pending yet, then answers every pending ask once, each answer naming the session in its call context (`concivSessionId`).
 - A tool call gives up after 60000 ms; a tool error rejects with its text, which `failure` returns.
 - `stop` ends open turns, stops the engine (`createBackend`'s stop: the dev endpoint, the home database row, the server, the app) and removes the project root; every step runs even when an earlier one fails, and the failures are rethrown as one `AggregateError`. A failed start undoes what it did the same way.
 

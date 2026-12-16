@@ -274,41 +274,29 @@ function failedTool(name: string, call: Promise<unknown>): Promise<HarnessEngine
   )
 }
 
-async function asSession(engine: Engine, sessionId: string, use: (rpc: EngineClient) => Promise<void>): Promise<void> {
-  const browser = browserClient(engine.apiBase, {token: engine.token, context: {concivSessionId: sessionId}})
+async function approvePending(engine: Engine, sessionId: string): Promise<void> {
+  const abort = new AbortController()
   try {
-    await use(browser.rpc)
+    const asks = await engine.rpc.event.subscribe({types: [ASKED_EVENT]}, {signal: abort.signal})
+    await asks.next()
+    const pending = (): Promise<string[]> =>
+      engine.rpc.chat.hydrate({sessionId}).then(({messages}) => pendingAsks(messages).map((ask) => ask.approvalId))
+    if ((await pending()).length === 0) await matching(asks, ASKED_EVENT, {data: {sessionId}})
+    for (const approvalId of await pending())
+      await engine.rpc.chat.permissionDecision({approvalId, reply: 'once'}, {context: {concivSessionId: sessionId}})
   } finally {
-    browser.close()
+    abort.abort()
   }
 }
 
-function approvePending(engine: Engine, sessionId: string): Promise<void> {
-  return asSession(engine, sessionId, async (rpc) => {
-    const abort = new AbortController()
-    try {
-      const asks = await engine.rpc.event.subscribe({types: [ASKED_EVENT]}, {signal: abort.signal})
-      await asks.next()
-      const pending = (): Promise<string[]> =>
-        rpc.chat.hydrate({sessionId}).then(({messages}) => pendingAsks(messages).map((ask) => ask.approvalId))
-      if ((await pending()).length === 0) await matching(asks, ASKED_EVENT, {data: {sessionId}})
-      for (const approvalId of await pending()) await rpc.chat.permissionDecision({approvalId, reply: 'once'})
-    } finally {
-      abort.abort()
-    }
-  })
-}
-
-function stopRun(engine: Engine, sessionId: string): Promise<void> {
-  return asSession(engine, sessionId, async (rpc) => {
-    const runIds = engine.turns.runIds(sessionId)
-    if (runIds.length > 0) {
-      await rpc.chat.stop({sessionId, runIds})
-      return
-    }
-    const {activeRun} = await rpc.chat.hydrate({sessionId})
-    await rpc.chat.stop({sessionId, runIds: activeRun === null ? [] : [activeRun.runId]})
-  })
+async function stopRun(engine: Engine, sessionId: string): Promise<void> {
+  const runIds = engine.turns.runIds(sessionId)
+  if (runIds.length > 0) {
+    await engine.rpc.chat.stop({sessionId, runIds})
+    return
+  }
+  const {activeRun} = await engine.rpc.chat.hydrate({sessionId})
+  await engine.rpc.chat.stop({sessionId, runIds: activeRun === null ? [] : [activeRun.runId]})
 }
 
 function sessionOn(engine: Engine, id: string): HarnessEngineSession {
