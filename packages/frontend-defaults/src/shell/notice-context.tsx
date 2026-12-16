@@ -11,7 +11,7 @@ import {useTitleBar} from './title-bar/title-bar.js'
 
 type Announce = (message: string, assertive?: boolean) => void
 
-const BELOW_TITLE_BAR = '[grid-area:1/1] z-raised top-[var(--titlebar-edge)]'
+const BELOW_TITLE_BAR = 'col-start-1 row-start-1 z-raised top-$titlebar-edge'
 
 function createNotices() {
   const [messages, setMessages] = createStore({polite: '', assertive: ''})
