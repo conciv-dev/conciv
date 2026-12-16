@@ -35,7 +35,6 @@ test.describe('installing the packed @conciv/it into a fresh project under pnpm 
     const workspaceConfig = (key: string): unknown =>
       JSON.parse(execFileSync('pnpm', ['config', 'get', key, '--json'], {cwd: import.meta.dirname, encoding: 'utf8'}))
     const minimumReleaseAge = workspaceConfig('minimumReleaseAge')
-    const releaseAgeExclude = workspaceConfig('minimumReleaseAgeExclude')
     const root = join(PACKED_ROOT, `trust-policy-${test.info().project.name}`)
     rmSync(root, {recursive: true, force: true})
     mkdirSync(root, {recursive: true})
@@ -49,8 +48,6 @@ test.describe('installing the packed @conciv/it into a fresh project under pnpm 
         'packages:',
         "  - '.'",
         `minimumReleaseAge: ${JSON.stringify(minimumReleaseAge)}`,
-        'minimumReleaseAgeExclude:',
-        ...(Array.isArray(releaseAgeExclude) ? releaseAgeExclude : []).map((name) => `  - ${JSON.stringify(name)}`),
         'trustPolicy: no-downgrade',
         'trustPolicyExclude:',
         ...trustPolicyExcludes.map((name) => `  - ${JSON.stringify(name)}`),
