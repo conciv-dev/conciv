@@ -1,4 +1,4 @@
-import {onCleanup, untrack} from 'solid-js'
+import {createResource, onCleanup, untrack, type Accessor} from 'solid-js'
 import {createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
 import {
   createStoredHistory,
@@ -16,6 +16,7 @@ import {createSimpleContext} from './simple-context.js'
 type Navigation = {
   readonly history: RouterHistory
   readonly settled: Promise<void>
+  readonly ready: Accessor<boolean>
 }
 
 const HISTORY_WRITE_DEADLINE_MS = 3000
@@ -31,15 +32,24 @@ function watchHistoryTrust(trust: EngineConnection['trust']) {
   }
 }
 
+function restored(settled: Promise<void>): Navigation['ready'] {
+  const [landed] = createResource(() => settled.then(() => true))
+  return () => landed() === true
+}
+
+function settledNavigation(history: RouterHistory, settled: Promise<void>): Navigation {
+  return {history, settled, ready: restored(settled)}
+}
+
 function navigationHistory(): Navigation {
   const platform = usePlatform()
   const navigation = platform.navigation
   if (navigation === 'browser') {
     const history = createBrowserHistory()
     onCleanup(() => history.destroy())
-    return {history, settled: Promise.resolve()}
+    return settledNavigation(history, Promise.resolve())
   }
-  if (typeof navigation === 'object') return {history: navigation.history, settled: Promise.resolve()}
+  if (typeof navigation === 'object') return settledNavigation(navigation.history, Promise.resolve())
   const {tab, persist} = useBrowserTab()
   const connection = untrack(useEngine().engine)?.connection
   const adapter =
@@ -52,11 +62,11 @@ function navigationHistory(): Navigation {
       : memoryHistoryAdapter()
   const stored = createStoredHistory({adapter, log: useLog(), writeDeadlineMs: HISTORY_WRITE_DEADLINE_MS})
   onCleanup(() => stored.history.destroy())
-  return {history: stored.history, settled: connection === undefined ? Promise.resolve() : stored.ready}
+  return settledNavigation(stored.history, connection === undefined ? Promise.resolve() : stored.ready)
 }
 
 export const {use: useHistory, provider: HistoryProvider} = createSimpleContext({
   name: 'History',
-  gate: false,
+  gate: true,
   init: navigationHistory,
 })
