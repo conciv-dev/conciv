@@ -1,4 +1,5 @@
-import {onCleanup, untrack, type Accessor} from 'solid-js'
+import {createMemo, mapArray, onCleanup, type Accessor} from 'solid-js'
+import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {createKeyed} from '@conciv/frontend-plugin-api'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useQueryClient, type ConcivClient} from '@conciv/client'
@@ -26,58 +27,50 @@ type ActingNotice = ActingInput & {
   readonly log: Log
 }
 
-type ActingCall = {
-  readonly sessionID: string
-  readonly client: string | null
-  readonly phase: 'started' | 'ended'
-}
+type ActingSessions = Partial<Record<string, {readonly count: number; readonly name: string}>>
+
+type ActingRun = {acting: ActingSessions; setActing: SetStoreFunction<ActingSessions>; signal: AbortSignal}
 
 const UNNAMED_AGENT = 'An agent'
 
-function actingKey(sessionId: string): string {
-  return `acting:${sessionId}`
+function showActing(input: ActingNotice, session: {readonly id: string; readonly acting: ActingSessions}): void {
+  const key = `acting:${session.id}`
+  const title = `${session.acting[session.id]?.name ?? UNNAMED_AGENT} is acting on this page`
+  createKeyed(
+    () => !(input.panelOpen() && input.active() === session.id),
+    () => {
+      input.notices.notify(title, {
+        key,
+        persist: true,
+        actions: [
+          {label: 'Open', run: () => void input.open(session.id)},
+          {label: 'Stop', run: () => void input.stop(session.id)},
+        ],
+      })
+      onCleanup(() => input.notices.remove(key))
+    },
+  )
+  createKeyed(
+    () => !input.panelOpen(),
+    () => {
+      input.attention.notify({id: key, title, sessionId: session.id, until: 'settled'})
+      onCleanup(() => input.attention.clear(key))
+    },
+  )
 }
 
-function stillActing(running: Map<string, number>, call: ActingCall): boolean {
-  const count = (running.get(call.sessionID) ?? 0) + (call.phase === 'started' ? 1 : -1)
-  if (count > 0) running.set(call.sessionID, count)
-  else running.delete(call.sessionID)
-  return count > 0
-}
-
-function raiseNotice(input: ActingNotice, call: ActingCall): void {
-  const {sessionID} = call
-  const panelOpen = untrack(input.panelOpen)
-  if (panelOpen && sessionID === untrack(input.active)) return
-  const key = actingKey(sessionID)
-  const title = `${call.client ?? input.title(sessionID) ?? UNNAMED_AGENT} is acting on this page`
-  input.notices.notify(title, {
-    key,
-    persist: true,
-    actions: [
-      {label: 'Open', run: () => void input.open(sessionID)},
-      {label: 'Stop', run: () => void input.stop(sessionID)},
-    ],
-  })
-  if (!panelOpen) input.attention.notify({id: key, title, sessionId: sessionID, until: 'settled'})
-}
-
-function endNotice(input: ActingNotice, sessionId: string): void {
-  input.notices.remove(actingKey(sessionId))
-  input.attention.clear(actingKey(sessionId))
-}
-
-async function noticeActing(input: ActingNotice, signal: AbortSignal): Promise<void> {
-  const running = new Map<string, number>()
+async function noticeActing(input: ActingNotice, run: ActingRun): Promise<void> {
   try {
-    for await (const event of input.client.event.subscribe({types: ['tab.acting'], signal})) {
-      if (signal.aborted) return
+    for await (const event of input.client.event.subscribe({types: ['tab.acting'], signal: run.signal})) {
+      if (run.signal.aborted) return
       if (event.type !== 'tab.acting' || event.data.tabId !== input.tab) continue
-      if (!stillActing(running, event.data)) endNotice(input, event.data.sessionID)
-      else if (event.data.phase === 'started') raiseNotice(input, event.data)
+      const {sessionID, client, phase} = event.data
+      const count = (run.acting[sessionID]?.count ?? 0) + (phase === 'started' ? 1 : -1)
+      const name = run.acting[sessionID]?.name ?? client ?? input.title(sessionID) ?? UNNAMED_AGENT
+      run.setActing(sessionID, count > 0 ? {count, name} : undefined)
     }
   } catch (error) {
-    if (!signal.aborted)
+    if (!run.signal.aborted)
       input.log.error({message: 'stopped reading agents acting on this page', action: 'acting', error})
   }
 }
@@ -96,8 +89,15 @@ export function followActingNotice(input: ActingInput): void {
     log: useLog(),
   }
   createKeyed(useEngine().engine, () => {
+    const [acting, setActing] = createStore<ActingSessions>({})
     const subscription = new AbortController()
     onCleanup(() => subscription.abort())
-    void noticeActing(notice, subscription.signal)
+    void noticeActing(notice, {acting, setActing, signal: subscription.signal})
+    return createMemo(
+      mapArray(
+        () => Object.keys(acting),
+        (id) => showActing(notice, {id, acting}),
+      ),
+    )
   })
 }
