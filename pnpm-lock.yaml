@@ -3332,9 +3332,6 @@ importers:
       '@orpc/client':
         specifier: 'catalog:'
         version: 2.0.0-beta.53
-      '@orpc/effect':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)
       '@solid-primitives/active-element':
         specifier: ^2.1.6
         version: 2.1.6(solid-js@1.9.20)

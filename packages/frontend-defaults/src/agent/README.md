@@ -41,6 +41,8 @@ A `cancel` event aborts that call.
   source is another session's agent change, and `clear` when any entry is, each fail with a `toolErrors.HISTORY_*`
   error and change nothing. `entries` lists every entry and marks another session's agent changes
   `otherSession: true`.
+  `seek`, `undoSource` and `clear` run one at a time, in the order they arrive, on a promise chain; `entries` reads at
+  once.
 - A change's `value` or `previous` that is `undefined` is left out, so it reads as ui-sdk shows it, never as `null`.
 - Every settled change goes to the engine with `changed`; a change an act made carries that act's `callId`, so the
   engine does not tell the calling session what it already knows.

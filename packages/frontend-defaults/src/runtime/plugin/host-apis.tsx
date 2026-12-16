@@ -1,4 +1,4 @@
-import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
@@ -10,11 +10,9 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
-  useContext,
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
-import {Effect, Fiber} from 'effect'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
@@ -455,7 +453,6 @@ export {PluginAttachmentProvider} from './attachment'
 
 export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
-  const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
   const {utils} = useRpc()
   const paneDrafts = usePaneDrafts()
@@ -553,16 +550,18 @@ export function createPluginAttachment(apis: HostApis) {
   createRenderEffect(
     on([connection, attachedRoot], ([connected, root]) => {
       if (!connected || root === undefined || !engine.compatible) return
-      const held = Effect.runFork(
-        openBrowserTab({
-          client: engine.client,
-          sessionIds: () => route().shown,
-          browserTab,
-          redact: (href) => untrack(() => redact(href)),
-          refused: (title) => void notices.notify(title, {tone: 'danger'}),
-        }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),
-      )
-      onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))
+      const opened = new AbortController()
+      onCleanup(() => opened.abort())
+      const {report} = openBrowserTab({
+        client: engine.client,
+        sessionIds: () => route().shown,
+        browserTab,
+        redact: (href) => untrack(() => redact(href)),
+        refused: (title) => void notices.notify(title, {tone: 'danger'}),
+        log,
+        signal: opened.signal,
+      })
+      createRenderEffect(on(() => route().shown, report, {defer: true}))
     }),
   )
 
