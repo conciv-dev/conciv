@@ -31,8 +31,7 @@ import {
   buildHarnessMeta,
   sessionsRouter,
   streamHarnessMenu,
-  switchSessionEffort,
-  switchSessionModel,
+  switchSessionChoice,
 } from './sessions.js'
 import {relayEvents} from './relay-events.js'
 import {makeEngineLevelGate} from '@internal/log/server'
@@ -75,14 +74,10 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
     ),
     send: os.chat.send.handler(
       handlerGen(function* ({input, signal, lastEventId}) {
-        if (input.model !== undefined) {
-          const outcome = yield* switchSessionModel(deps.chat, input.sessionId, input.model)
+        if (input.model !== undefined || input.effort !== undefined) {
+          const outcome = yield* switchSessionChoice(deps.chat, input)
           if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
           if (outcome === 'unknown') return yield* Effect.fail(engineErrors.UNKNOWN_MODEL())
-        }
-        if (input.effort !== undefined) {
-          const outcome = yield* switchSessionEffort(deps.chat, input.sessionId, input.effort)
-          if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
           if (outcome === 'unsupported') return yield* Effect.fail(engineErrors.UNSUPPORTED_EFFORT())
         }
         return yield* Effect.sync(() =>

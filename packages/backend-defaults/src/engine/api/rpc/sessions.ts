@@ -264,56 +264,63 @@ async function ensuredRow(chat: ChatContext, sessionId: SessionId): Promise<Sess
   return rowById(chat.rows, sessionId)
 }
 
-export function switchSessionModel(
-  chat: ChatContext,
-  sessionId: SessionId,
-  model: string,
-): Effect.Effect<'switched' | 'missing' | 'unknown'> {
-  return Effect.gen(function* () {
-    const row = yield* Effect.promise(() => ensuredRow(chat, sessionId))
-    if (!row) return 'missing' as const
-    const models = yield* Effect.promise(async () =>
-      resolveHarnessModels(await chat.harnessFor(sessionId), {signal: chat.signal}),
-    )
-    const found = models.find((candidate) => candidate.id === model && !candidate.disabled)
-    if (!found) return 'unknown' as const
-    const effort = row.effort !== null && found.efforts?.includes(row.effort) ? row.effort : null
-    const written = yield* chat.db
-      .update(sessions)
-      .set({model, effort, updatedAt: Date.now()})
-      .where(and(eq(sessions.id, sessionId), eq(sessions.harnessKind, row.harnessKind), sameEffort(row.effort)))
-      .returning({id: sessions.id})
-      .pipe(Effect.orDie)
-    if (written.length > 0) return 'switched' as const
-    return yield* switchSessionModel(chat, sessionId, model)
-  })
+type SessionChoice = {sessionId: SessionId; model?: string; effort?: ReasoningEffort | null}
+
+type CheckedChoice = {
+  before: SessionRecord | null
+  harnessKind: string
+  model?: string
+  effort: ReasoningEffort | null
 }
 
-export function switchSessionEffort(
+function keptEffort(effort: ReasoningEffort | null | undefined, efforts: readonly ReasoningEffort[]) {
+  return effort !== null && effort !== undefined && efforts.includes(effort) ? effort : null
+}
+
+async function readFallbackModel(harness: HarnessAdapter, firstListed: string | undefined) {
+  return (await harness.defaultModel?.()) ?? firstListed
+}
+
+async function checkSessionChoice(
   chat: ChatContext,
-  sessionId: SessionId,
-  effort: ReasoningEffort | null,
-): Effect.Effect<'switched' | 'missing' | 'unsupported'> {
+  choice: SessionChoice,
+): Promise<CheckedChoice | 'unknown' | 'unsupported'> {
+  const before = await rowById(chat.rows, choice.sessionId)
+  const harness = await chat.harnessFor(choice.sessionId)
+  const models = await resolveHarnessModels(harness, {signal: chat.signal})
+  if (choice.model !== undefined && !models.some((listed) => listed.id === choice.model && !listed.disabled))
+    return 'unknown'
+  const modelId = choice.model ?? before?.model ?? (await readFallbackModel(harness, models[0]?.id))
+  const efforts = models.find((listed) => listed.id === modelId)?.efforts ?? []
+  const effort = choice.effort === undefined ? keptEffort(before?.effort, efforts) : choice.effort
+  if (effort !== null && !efforts.includes(effort)) return 'unsupported'
+  return {before, harnessKind: harness.id, model: choice.model, effort}
+}
+
+export function switchSessionChoice(
+  chat: ChatContext,
+  choice: SessionChoice,
+): Effect.Effect<'switched' | 'missing' | 'unknown' | 'unsupported'> {
   return Effect.gen(function* () {
-    const row = yield* Effect.promise(() => ensuredRow(chat, sessionId))
-    if (!row) return 'missing' as const
-    if (effort !== null) {
-      const supported = yield* Effect.promise(async () => {
-        const harness = await chat.harnessFor(sessionId)
-        const models = await resolveHarnessModels(harness, {signal: chat.signal})
-        const modelId = row.model ?? (await harness.defaultModel?.()) ?? models[0]?.id
-        return models.find((model) => model.id === modelId)?.efforts?.includes(effort) === true
-      })
-      if (!supported) return 'unsupported' as const
-    }
+    const checked = yield* Effect.promise(() => checkSessionChoice(chat, choice))
+    if (typeof checked === 'string') return checked
+    yield* Effect.promise(() => ensureRow(chat.rows, choice.sessionId))
     const written = yield* chat.db
       .update(sessions)
-      .set({effort, updatedAt: Date.now()})
-      .where(and(eq(sessions.id, sessionId), eq(sessions.harnessKind, row.harnessKind), sameModel(row.model)))
+      .set({model: checked.model, effort: checked.effort, updatedAt: Date.now()})
+      .where(
+        and(
+          eq(sessions.id, choice.sessionId),
+          eq(sessions.harnessKind, checked.harnessKind),
+          sameModel(checked.before?.model ?? null),
+          sameEffort(checked.before?.effort ?? null),
+        ),
+      )
       .returning({id: sessions.id})
       .pipe(Effect.orDie)
     if (written.length > 0) return 'switched' as const
-    return yield* switchSessionEffort(chat, sessionId, effort)
+    if ((yield* Effect.promise(() => rowById(chat.rows, choice.sessionId))) === null) return 'missing' as const
+    return yield* switchSessionChoice(chat, choice)
   })
 }
 
@@ -432,7 +439,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     model: os.sessions.model.handler(
       handlerGen(function* ({input}) {
-        const outcome = yield* switchSessionModel(chat, input.sessionId, input.model)
+        const outcome = yield* switchSessionChoice(chat, {sessionId: input.sessionId, model: input.model})
         if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
         if (outcome === 'unknown') return yield* Effect.fail(engineErrors.UNKNOWN_MODEL())
         return {model: input.model}

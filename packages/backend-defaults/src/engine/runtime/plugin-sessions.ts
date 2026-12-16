@@ -22,7 +22,7 @@ import * as Model from '@conciv/protocol/schema/model'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import type {ChatContext} from '../api/rpc/mount.js'
-import {listedSessionPage, searchedSessionPage, switchSessionEffort, switchSessionModel} from '../api/rpc/sessions.js'
+import {listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
 import {createChatSession, deleteSession, renameSession} from '../sessions/session-actions.js'
 import type {createSessionSearch} from '../sessions/session-search.js'
 import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
@@ -114,13 +114,8 @@ function modelChoice(harness: HarnessAdapter, ref: ModelRef, signal: AbortSignal
 }
 
 function applyModelChoice(chat: ChatContext, sessionId: SessionId, choice: ModelChoice) {
-  return Effect.uninterruptible(
-    Effect.gen(function* () {
-      if ((yield* switchSessionModel(chat, sessionId, choice.model)) !== 'switched') return false
-      if (choice.effort === null) return true
-      return (yield* switchSessionEffort(chat, sessionId, choice.effort)) === 'switched'
-    }),
-  )
+  const picked = choice.effort === null ? {sessionId, model: choice.model} : {sessionId, ...choice}
+  return Effect.uninterruptible(switchSessionChoice(chat, picked)).pipe(Effect.map((outcome) => outcome === 'switched'))
 }
 
 const createdModel = Effect.fn('core.sessions.chooseCreatedModel')(function* (
