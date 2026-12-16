@@ -103,7 +103,7 @@ describe.concurrent('plugin tools', () => {
       'Invalid arguments for tool measure_in_tab_direct: data/input/tabId must match pattern',
     )
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
-      `The browser tab ${UNKNOWN} is closed or does not belong to this session. Call browser_tabs.list`,
+      `The browser tab ${UNKNOWN} is not open. Call browser_tabs.list`,
     )
     tabsGone.abort()
     await Promise.all(

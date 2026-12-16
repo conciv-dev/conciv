@@ -2716,7 +2716,7 @@ export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
     readonly message: ({ tabId }: {
       tabId: string;
     }) => string;
-    readonly why: "The tab id names no open browser tab of this session.";
+    readonly why: "The tab id names no open browser tab.";
     readonly fix: "Call browser_tabs.list and pass an exact returned id as tabId, or leave tabId out. Never pass an element ref as tabId.";
   };
 }>;

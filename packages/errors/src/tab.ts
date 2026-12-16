@@ -26,8 +26,8 @@ export const tabErrors = /* @__PURE__ */ defineErrorCatalog('tab', {
   },
   UNKNOWN: {
     status: 404,
-    message: ({tabId}: {tabId: string}) => `The browser tab ${tabId} is closed or does not belong to this session.`,
-    why: 'The tab id names no open browser tab of this session.',
+    message: ({tabId}: {tabId: string}) => `The browser tab ${tabId} is not open.`,
+    why: 'The tab id names no open browser tab.',
     fix: 'Call browser_tabs.list and pass an exact returned id as tabId, or leave tabId out. Never pass an element ref as tabId.',
   },
 })

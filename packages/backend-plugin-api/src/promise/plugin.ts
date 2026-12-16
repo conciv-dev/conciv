@@ -66,7 +66,7 @@ export interface BrowserTabDomain {
   readonly list: (sessionId: SessionId) => Promise<BrowserTabList>
   /** @remarks The tab a call runs in: the one named, else the first `list` lists; rejects `tab.NONE_OPEN` or `tab.UNKNOWN`. */
   readonly resolve: (sessionId: SessionId, tabId?: string) => Promise<BrowserTab>
-  /** @remarks The open tab with that id, whatever session it shows; rejects `tab.NOT_OPEN`. */
+  /** @remarks The open tab with that id, whatever session it shows; rejects `tab.UNKNOWN`. */
   readonly byId: (tabId: BrowserTabId) => Promise<BrowserTab>
   readonly sessions: () => Promise<SessionId[]>
 }

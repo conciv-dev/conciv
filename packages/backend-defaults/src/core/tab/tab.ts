@@ -212,7 +212,7 @@ export const layer = Layer.effect(
           .where(and(eq(TabTable.id, tabId), eq(TabTable.open, true)))
           .all()
           .pipe(Effect.orDie)
-        if (row === undefined) return yield* Effect.fail(tabErrors.NOT_OPEN())
+        if (row === undefined) return yield* Effect.fail(tabErrors.UNKNOWN({tabId}))
         return readTab(row, row.focused_at === null ? null : row.id)
       }),
       latest: Effect.fn('Tab.latest')(function* () {

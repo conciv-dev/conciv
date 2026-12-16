@@ -64,7 +64,7 @@ export interface BrowserTabDomain {
   readonly list: (sessionId: SessionId) => Effect.Effect<BrowserTabList>
   /** @remarks The tab a call runs in: the one named, else the first `list` lists; fails `tab.NONE_OPEN` or `tab.UNKNOWN`. */
   readonly resolve: (sessionId: SessionId, tabId?: string) => Effect.Effect<BrowserTab, EvlogError>
-  /** @remarks The open tab with that id, whatever session it shows; fails `tab.NOT_OPEN`. */
+  /** @remarks The open tab with that id, whatever session it shows; fails `tab.UNKNOWN`. */
   readonly byId: (tabId: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>
   readonly sessions: () => Effect.Effect<SessionId[]>
 }
