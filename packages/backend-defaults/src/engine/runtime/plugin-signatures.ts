@@ -1,9 +1,10 @@
 import {Effect} from 'effect'
 import {z} from 'zod'
 import type {ToolCommandSignature} from '@conciv/protocol'
+import type {Caller} from '@conciv/protocol/schema/tool'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
 import {Agent, Permission, Plugin, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
-import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import type {SessionId} from '@conciv/types/chat-types'
 import type * as Tab from '@conciv/backend-app-api/core/tab'
 import {currentToolDomain} from './permission-cards.js'
 
@@ -61,7 +62,7 @@ export function callPluginTool(
   sessionId: SessionId,
   name: string,
   input: unknown,
-  call: {id: string; widget: boolean; own: boolean; browserTabId: BrowserTabId | null},
+  call: {id: string; widget: boolean; caller: Caller},
 ): Effect.Effect<
   Tool.NormalizedResult,
   Tool.Error,
@@ -73,7 +74,7 @@ export function callPluginTool(
   | Identifier.Maker
   | Tab.Interface
 > {
-  const run = currentToolDomain(sessionId, call.browserTabId).pipe(
+  const run = currentToolDomain(sessionId, call.caller.browserTabId).pipe(
     Effect.flatMap(({snapshot, agent, permission}) => {
       const ids = {
         sessionId: SessionSchema.Id.make(sessionId),
@@ -83,10 +84,7 @@ export function callPluginTool(
       }
       const context: Tool.Context = {
         ...ids,
-        origin: call.widget || call.own ? 'chat' : 'mcp',
-        client: null,
-        clientSession: null,
-        browserTabId: call.browserTabId,
+        ...call.caller,
         progress: () => Effect.void,
         permission: Permission.forCall(permission, ids),
       }

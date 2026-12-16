@@ -12,6 +12,7 @@ import {
   isHarnessSessionId,
   isSessionId,
   SessionId,
+  type HarnessSessionId,
 } from '@conciv/types/chat-types'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
@@ -201,6 +202,11 @@ export function headerBrowserTabId(context: RpcContext): Effect.Effect<BrowserTa
   )
 }
 
+export function headerNativeId(context: RpcContext): HarnessSessionId | null {
+  const raw = rpcHeader(context, CONCIV_CLAUDE_SESSION_HEADER)?.trim()
+  return isHarnessSessionId(raw) ? raw : null
+}
+
 export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<SessionScope, EvlogError> {
   return headerSessionId(context).pipe(
     Effect.flatMap((sessionId) => {
@@ -212,8 +218,7 @@ export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<S
             fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
           }),
         )
-      const nativeId = rpcHeader(context, CONCIV_CLAUDE_SESSION_HEADER)?.trim()
-      return Effect.promise(() => deps.code.sessionFor(null, isHarnessSessionId(nativeId) ? nativeId : null))
+      return Effect.promise(() => deps.code.sessionFor(null, headerNativeId(context)))
     }),
   )
 }

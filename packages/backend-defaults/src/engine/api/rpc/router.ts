@@ -45,6 +45,7 @@ import {readProject} from '../../lib/project.js'
 import {
   admitOutsideCall,
   headerBrowserTabId,
+  headerNativeId,
   makeHubAdmission,
   makeSessionOs,
   makeToolCallOs,
@@ -58,8 +59,9 @@ import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {callTrace, type CallEnd} from '../call-trace.js'
 import {readHeldExit} from '../../runtime/outside-calls.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
+import type {Caller} from '@conciv/protocol/schema/tool'
 import {decidePermissionCard} from '../../runtime/permission-cards.js'
-import type {BrowserTabId, SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
+import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
@@ -244,8 +246,7 @@ function runPluginTool(
     input: unknown
     callId: string
     widget: boolean
-    own: boolean
-    browserTabId: BrowserTabId | null
+    caller: Caller
   },
 ) {
   return Effect.gen(function* () {
@@ -253,8 +254,7 @@ function runPluginTool(
     const result = yield* callPluginTool(call.sessionId, call.name, call.input, {
       id: call.callId,
       widget: call.widget,
-      own: call.own,
-      browserTabId: call.browserTabId,
+      caller: call.caller,
     }).pipe(Effect.catchCause((cause) => Effect.fail(pluginToolError(call.name, cause))))
     return registryAnswer(result)
   })
@@ -487,6 +487,17 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
           const plugin = assist === undefined ? yield* pluginSignature(input.name) : undefined
           if (assist === undefined && plugin === undefined) return yield* Effect.fail(engineErrors.UNKNOWN_TOOL())
           const trace = callTrace((header) => rpcHeader(context, header), deps.code.ids)
+          const widget = widgetCaller(context.callerOrigin, deps.allowedOrigins)
+          const {browserTabId} = context
+          const caller: Caller =
+            trace.hub === null
+              ? {
+                  origin: widget || input.agentSession === context.session.id ? 'chat' : 'mcp',
+                  client: null,
+                  clientSession: null,
+                  browserTabId,
+                }
+              : {origin: 'hub', client: trace.hub.client, clientSession: headerNativeId(context), browserTabId}
           const run =
             assist === undefined
               ? runPluginTool(deps, {
@@ -494,9 +505,8 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   name: input.name,
                   input: input.input,
                   callId: trace.callId,
-                  widget: widgetCaller(context.callerOrigin, deps.allowedOrigins),
-                  own: input.agentSession === context.session.id,
-                  browserTabId: context.browserTabId,
+                  widget,
+                  caller,
                 })
               : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
           return yield* admitOutsideCall(deps, context, context.session, path.join('.')).pipe(

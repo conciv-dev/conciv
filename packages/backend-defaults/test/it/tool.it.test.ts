@@ -122,7 +122,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page and stays out of the chat; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call with the tab header lands in that page while it shows another chat, and a malformed tab header is refused', async ({
+  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call with the tab header lands in that page while it shows another chat, and a malformed tab header is refused', async ({
     createEngine,
     expect,
   }) => {
@@ -159,10 +159,20 @@ describe.concurrent('plugin tools', () => {
       token: engine.address.token,
       headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal', [CONCIV_BROWSER_TAB_HEADER]: page},
     })
+    const reading = new AbortController()
+    const acting = (await widget.event.subscribe({types: ['tab.acting']}, {signal: reading.signal}))[
+      Symbol.asyncIterator
+    ]()
+    expect((await acting.next()).value).toMatchObject({type: 'server.connected'})
     expect(await terminal.registry.invoke({name: 'measure_in_tab', input: {length: 6}})).toEqual({
       tab: page,
       input: {length: 6},
     })
+    expect((await acting.next()).value).toMatchObject({
+      type: 'tab.acting',
+      data: {tabId: page, origin: 'hub', client: 'terminal', phase: 'started'},
+    })
+    reading.abort()
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).not.toContain(page)
 
     const named = await engine
