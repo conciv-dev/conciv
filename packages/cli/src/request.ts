@@ -1,17 +1,7 @@
 import {ORPCError, safe} from '@orpc/client'
 import {z} from 'zod'
-import {
-  CONCIV_BROWSER_TAB_HEADER,
-  CONCIV_CLAUDE_SESSION_HEADER,
-  CONCIV_CLIENT_HEADER,
-  CONCIV_ORIGIN_HEADER,
-  CONCIV_SESSION_HEADER,
-  HarnessSessionId,
-  isSessionId,
-  type BrowserTabId,
-  type SessionId,
-} from '@conciv/types/chat-types'
-import {makeRpcClient, type EngineClient} from '@conciv/client'
+import {HarnessSessionId, isSessionId, type BrowserTabId, type SessionId} from '@conciv/types/chat-types'
+import {makeRpcClient, type EngineClient, type RpcClientContext} from '@conciv/client'
 import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema, WherePositionSchema} from '@conciv/protocol'
 import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
@@ -45,8 +35,8 @@ const PLUGIN_RPC_CODES: readonly string[] = [
 
 const PluginFailureSchema = z.object({type: z.string(), data: z.unknown().optional()})
 
-export function declaredSessionId(): SessionId | null {
-  const raw = process.env.CONCIV_SESSION_ID?.trim()
+export function declaredSessionId(env: NodeJS.ProcessEnv = process.env): SessionId | null {
+  const raw = env.CONCIV_SESSION_ID?.trim()
   if (!raw) return null
   if (!isSessionId(raw)) {
     throw cliErrors.SESSION_ID_INVALID({raw})
@@ -70,23 +60,24 @@ type RpcCall<Answer> = (rpc: EngineClient) => Promise<Answer>
 
 type EngineOrigin = Awaited<ReturnType<typeof engineOrigin>>
 
-async function withSession<Answer>(engine: EngineOrigin, target: CliTarget, call: RpcCall<Answer>): Promise<Answer> {
-  const declared = declaredSessionId()
-  const agent = callingAgent(process.env)
-  const inAgent = declared === null && agent !== undefined
-  const outside = engine.outside || inAgent
-  const id = target.session ?? declared ?? (outside ? null : await sessionId(engine.origin, engine.token))
-  const session = {
-    ...(id === null ? {} : {[CONCIV_SESSION_HEADER]: id}),
-    ...(target.tab === null ? {} : {[CONCIV_BROWSER_TAB_HEADER]: target.tab}),
+function whoCalls(env: NodeJS.ProcessEnv, call: {target: CliTarget; outside: boolean}): RpcClientContext {
+  const declared = declaredSessionId(env)
+  const session = call.target.session ?? declared
+  const named = {
+    ...(session === null ? {} : {concivSessionId: session}),
+    ...(call.target.tab === null ? {} : {concivBrowserTab: call.target.tab}),
   }
-  const agentSession = inAgent ? agentSessionId(agent, process.env) : undefined
-  const hub = {
-    [CONCIV_ORIGIN_HEADER]: 'hub',
-    [CONCIV_CLIENT_HEADER]: agent ?? TERMINAL_CLIENT,
-    ...(agentSession === undefined ? {} : {[CONCIV_CLAUDE_SESSION_HEADER]: agentSession}),
-  }
-  return call(makeRpcClient(engine.origin, {token: engine.token, headers: outside ? {...session, ...hub} : session}))
+  const agent = callingAgent(env)
+  if (declared === null && agent !== undefined)
+    return {...named, concivOrigin: 'hub', concivClient: agent, concivHarnessSessionId: agentSessionId(agent, env)}
+  if (call.outside) return {...named, concivOrigin: 'hub', concivClient: agent ?? TERMINAL_CLIENT}
+  return named
+}
+
+async function callerContext(engine: EngineOrigin, target: CliTarget): Promise<RpcClientContext> {
+  const caller = whoCalls(process.env, {target, outside: engine.outside})
+  if (caller.concivSessionId !== undefined || caller.concivOrigin !== undefined) return caller
+  return {...caller, concivSessionId: await sessionId(engine.origin, engine.token)}
 }
 
 export async function engineAnswer<Answer>(origin: string, pending: Promise<Answer>, where?: string): Promise<Answer> {
@@ -103,7 +94,10 @@ export async function runRpc<Answer>(
   where?: string,
 ): Promise<JsonOutcome<Answer>> {
   const engine = await engineOrigin(process.cwd(), process.env, target)
-  return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, target, call), where)}
+  const answer = callerContext(engine, target).then((context) =>
+    call(makeRpcClient(engine.origin, {token: engine.token, context})),
+  )
+  return {report: 'json', data: await engineAnswer(engine.origin, answer, where)}
 }
 
 function callingAgent(env: NodeJS.ProcessEnv): InitHarnessId | undefined {

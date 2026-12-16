@@ -7,6 +7,7 @@ import type {BrowserTabId} from '@conciv/types/chat-types'
 import {contract, contractCode} from '@conciv/protocol'
 import contractManifest from '../../../protocol/package.json' with {type: 'json'}
 import {
+  callHeaders,
   engineUnreachable,
   type EngineConnection,
   type RpcClientContext,
@@ -19,6 +20,7 @@ export type EngineClient = RouterContractClient<typeof contract, RpcClientContex
 export type RpcClientOptions = {
   token?: string
   headers?: Record<string, string>
+  context?: RpcClientContext
   interceptors?: RPCLinkOptions<RpcClientContext>['interceptors']
 }
 
@@ -29,11 +31,14 @@ export function makeRpcClient(apiBase: string, options: RpcClientOptions = {}): 
   const link = new RPCLink<RpcClientContext>({
     origin: target.origin,
     url: `/${target.pathname.slice(1)}${target.search}`,
-    headers: {...options.headers, [CONCIV_VERSION_HEADER]: contractManifest.version},
+    headers: (call) => ({...options.headers, [CONCIV_VERSION_HEADER]: contractManifest.version, ...callHeaders(call)}),
     interceptors: [...(options.interceptors ?? [])],
     plugins: [new ResponseValidationLinkPlugin(contract)],
   })
-  return createORPCClient(link)
+  const caller = options.context ?? {}
+  return createORPCClient<EngineClient>({
+    call: (path, input, call) => link.call(path, input, {...call, context: {...caller, ...call.context}}),
+  })
 }
 
 export function engineTooOld(error: unknown): boolean {
