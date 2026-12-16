@@ -1038,7 +1038,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     if (row === null || deleted) return `session "${scope.id}" does not exist`
     const exit = await pluginHost.runUnitExit(
       'mcp.request',
-      assertOutsideAgent(scope.id, client ?? UNNAMED_CLIENT, browserTabId),
+      assertOutsideAgent({sessionId: scope.id, client: client ?? UNNAMED_CLIENT, browserTabId}),
       {
         signal,
       },

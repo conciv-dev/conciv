@@ -15,6 +15,7 @@ import {pendingAsks} from '@conciv/types/permission-rows'
 import {aiErrors} from '@conciv/errors'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
 import {
+  BrowserTabId,
   CONCIV_CLAUDE_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
@@ -244,7 +245,7 @@ describe.concurrent('outside agents', () => {
     await levels.return()
   })
 
-  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs, a sibling session of the same agent reading only its own, one left unread dropped after the keep time, and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat, while the session's own agent reads it with wait_jobs over MCP; a first act in the tab asks once, an agent disconnected while its card waits is refused after the Allow, and a caller bound to another session can't act in it", async ({
+  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs, a sibling session of the same agent reading only its own, one left unread dropped after the keep time, and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat, while the session's own agent reads it with wait_jobs over MCP; a first act in the tab asks once, an Always for an agent on one page covers it there and not on another page, an agent disconnected while its card waits is refused after the Allow, and a caller bound to another session can't act in it", async ({
     createEngine,
     connect,
     openTab,
@@ -388,6 +389,43 @@ describe.concurrent('outside agents', () => {
     expect(readText(await ownWait)).toEqual({
       jobs: [expect.objectContaining({status: 'completed', output: expect.stringContaining('Own notes')})],
     })
+
+    const [pageA] = (await connect(engine).tabs.list({sessionId: session})).tabs
+    const pageB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
+    const pageBGone = new AbortController()
+    const pageBOpen = connect(engine)
+      .tabs.open(
+        {
+          sessionId: session,
+          connectionId: 'widget-2',
+          tab: {id: pageB, url: 'http://localhost:5173/b', title: 'Page B', focused: false, visible: true},
+        },
+        {signal: pageBGone.signal},
+      )
+      .catch(() => 'closed')
+    await expect.poll(() => connect(engine).tabs.list({tabId: pageB})).toMatchObject({tabs: [{id: pageB}]})
+    const discoverOn = (tab: BrowserTabId) =>
+      hub.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], session, tab}})
+    const discoveredEcho = {
+      content: [expect.objectContaining({type: 'text', text: expect.stringContaining('desk_echo')})],
+    }
+    const askOnA = await engine.event('permission.asked')
+    const firstOnA = discoverOn(BrowserTabId.parse(pageA?.id))
+    await askOnA.arrived
+    const [pendingOnA] = pendingAsks((await connect(engine).chat.hydrate({sessionId: session})).messages)
+    await connect(engine).chat.permissionDecision({
+      approvalId: z.string().parse(pendingOnA?.approvalId),
+      reply: 'always',
+    })
+    expect(await firstOnA).toEqual(discoveredEcho)
+    expect(await discoverOn(BrowserTabId.parse(pageA?.id))).toEqual(discoveredEcho)
+    const askOnB = await engine.event('permission.asked')
+    const firstOnB = discoverOn(pageB)
+    await askOnB.arrived
+    await engine.session.approve()
+    expect(await firstOnB).toEqual(discoveredEcho)
+    pageBGone.abort()
+    await pageBOpen
 
     const asked = await engine.event('permission.asked')
     const early = execute('Early')
