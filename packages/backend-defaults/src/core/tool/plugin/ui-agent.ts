@@ -25,22 +25,19 @@ const HEARD_LIMIT = 100
 
 const STOPPED_LIMIT = 16
 
-const options: Tool.Options = {namespace: 'agent', codemode: true}
+const options = {namespace: 'agent', codemode: true, inTab: true} as const
 
-const HistoryInput = Schema.Union([
-  Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
-  Schema.Struct({
-    op: Schema.Literal('seek'),
-    to: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
-      description: 'how many entries stay applied, counted from the first',
+const HistoryInput = Schema.Struct({
+  op: Schema.optional(Schema.Literals(['entries', 'seek', 'undoSource', 'clear'])),
+  to: Schema.optional(
+    Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+      description: 'for seek: how many entries stay applied, counted from the first',
     }),
-  }),
-  Schema.Struct({
-    op: Schema.Literal('undoSource'),
-    source: Schema.String.annotate({description: 'the source whose changes are undone, like "agent"'}),
-  }),
-  Schema.Struct({op: Schema.Literal('clear')}),
-])
+  ),
+  source: Schema.optional(
+    Schema.String.annotate({description: 'for undoSource: the source whose changes are undone, like "agent"'}),
+  ),
+})
 
 type StandardInput = Extract<Tool.ValueSchema, {readonly '~standard': unknown}>
 
@@ -333,9 +330,9 @@ export const Plugin = {
     const remember = ({caller, callId}: {caller: string; callId: string}) =>
       Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId]))
 
-    const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
+    const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.TabContext}) =>
       Effect.gen(function* () {
-        const tab = yield* ctx.browserTabs.resolve(context.sessionId).pipe(Effect.catch(catalogFailure))
+        const {tab} = context
         const call: PendingCall = {
           requestId: crypto.randomUUID(),
           tabId: tab.id,
@@ -349,7 +346,6 @@ export const Plugin = {
           asks: yield* FiberSet.make<AgentAllowAnswer>(),
         }
         yield* Ref.update(calls, (pending) => [...pending, call])
-        yield* Ref.update(tabs, (known) => new Map(known).set(tab.id, context.sessionId))
         const outcome = yield* Effect.gen(function* () {
           yield* registration.events
             .emit('call', {requestId: call.requestId, tabId: call.tabId, request})
@@ -369,7 +365,7 @@ export const Plugin = {
         return {output: outcome.value, tabId: tab.id}
       }).pipe(Effect.scoped)
 
-    const run = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
+    const run = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.TabContext}) =>
       exchange({tool, request, context}).pipe(
         Effect.timed,
         Effect.tap(([duration, answer]) =>
@@ -392,7 +388,7 @@ export const Plugin = {
         ),
       )
 
-    const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.Context}) =>
+    const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.TabContext}) =>
       Effect.gen(function* () {
         const invalid = tool === 'act' ? malformed(input) : undefined
         if (invalid !== undefined) return yield* catalogFailure(agentErrors.MALFORMED({explanation: invalid.message}))
@@ -464,9 +460,7 @@ export const Plugin = {
         const next = new Map(known)
         next.delete(event.data.tabId)
         return next
-      }).pipe(
-        Effect.andThen(leave((entry) => entry.tabId === event.data.tabId && entry.sessionId === event.data.sessionID)),
-      )
+      }).pipe(Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)))
     })
 
     const forget = (sessionId: SessionId) =>
