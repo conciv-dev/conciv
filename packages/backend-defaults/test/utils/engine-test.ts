@@ -83,7 +83,7 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
     await use((engine) => {
       const client = browserClient(engine.address.apiBase, {
         token: engine.address.token,
-        session: () => engine.session.id,
+        context: {concivSessionId: engine.session.id},
       })
       clients.push(client)
       return client.rpc

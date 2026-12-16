@@ -39,7 +39,7 @@ const engineContext = createSimpleContext({
     const servers = firstEngine === undefined
     const client = makeEngineRpcClient(
       servers ? () => engine()?.connection : callsOnceConnected(() => (engine() ?? firstEngine).connection),
-      {tab: () => tab},
+      {concivBrowserTab: tab},
     )
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()

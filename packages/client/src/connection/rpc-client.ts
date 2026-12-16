@@ -3,7 +3,6 @@ import {RPCLink, type RPCLinkOptions} from '@orpc/client/fetch'
 import {ValidationError, type RouterContractClient} from '@orpc/contract'
 import {ResponseValidationLinkPlugin} from '@orpc/contract/plugins'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER} from '@conciv/types/rpc-types'
-import type {BrowserTabId} from '@conciv/types/chat-types'
 import {contract, contractCode} from '@conciv/protocol'
 import contractManifest from '../../../protocol/package.json' with {type: 'json'}
 import {callHeaders, engineUnreachable, type EngineConnection, type RpcClientContext} from './engine-connection.js'
@@ -44,20 +43,13 @@ export const RPC_UNBOUND_MESSAGE = 'conciv core not connected yet'
 
 export function makeEngineRpcClient(
   connection: () => EngineConnection | undefined,
-  from: {session?: () => string; tab?: () => BrowserTabId} = {},
+  context: RpcClientContext = {},
 ): EngineClient {
   return createORPCClient<EngineClient>({
     call: async (path, input, options) => {
       const current = connection()
       if (current === undefined) throw engineUnreachable(RPC_UNBOUND_MESSAGE)
-      const sessionId = from.session?.()
-      const tab = from.tab?.()
-      const context = {
-        ...(sessionId ? {concivSessionId: sessionId} : {}),
-        ...(tab ? {concivBrowserTab: tab} : {}),
-        ...options.context,
-      }
-      return await current.link.call(path, input, {...options, context})
+      return await current.link.call(path, input, {...options, context: {...context, ...options.context}})
     },
   })
 }

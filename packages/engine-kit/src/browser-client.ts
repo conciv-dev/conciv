@@ -1,15 +1,19 @@
-import {makeBrowserEngineConnection, makeEngineRpcClient, type EngineClient} from '@conciv/client'
-import type {BrowserTabId} from '@conciv/types/chat-types'
+import {
+  makeBrowserEngineConnection,
+  makeEngineRpcClient,
+  type EngineClient,
+  type RpcClientContext,
+} from '@conciv/client'
 
 export type BrowserClient = {rpc: EngineClient; close: () => void}
 
 export function browserClient(
   apiBase: string,
-  options: {token?: string; session?: () => string; tab?: () => BrowserTabId} = {},
+  options: {token?: string; context?: RpcClientContext} = {},
 ): BrowserClient {
   const connection = makeBrowserEngineConnection(apiBase, {token: options.token})
   return {
-    rpc: makeEngineRpcClient(() => connection, {session: options.session, tab: options.tab}),
+    rpc: makeEngineRpcClient(() => connection, options.context),
     close: connection.dispose,
   }
 }

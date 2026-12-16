@@ -275,7 +275,7 @@ function failedTool(name: string, call: Promise<unknown>): Promise<HarnessEngine
 }
 
 async function asSession(engine: Engine, sessionId: string, use: (rpc: EngineClient) => Promise<void>): Promise<void> {
-  const browser = browserClient(engine.apiBase, {token: engine.token, session: () => sessionId})
+  const browser = browserClient(engine.apiBase, {token: engine.token, context: {concivSessionId: sessionId}})
   try {
     await use(browser.rpc)
   } finally {

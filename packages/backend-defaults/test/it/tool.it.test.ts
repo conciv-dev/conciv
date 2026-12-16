@@ -204,8 +204,7 @@ describe.concurrent('plugin tools', () => {
     await expect.poll(() => widget.tabs.list({tabId: shelfPage})).toMatchObject({tabs: [{id: shelfPage}]})
     const fromPage = browserClient(engine.address.apiBase, {
       token: engine.address.token,
-      session: () => engine.session.id,
-      tab: () => shelfPage,
+      context: {concivSessionId: engine.session.id, concivBrowserTab: shelfPage},
     })
 
     const held = await engine.gate()
