@@ -340,24 +340,6 @@ allowBuilds:
 # enters the lockfile. CI runs --frozen-lockfile and never re-resolves, so there the
 # real controls are the reviewed lockfile + Socket Firewall, not this cooldown.
 minimumReleaseAge: 2880
-minimumReleaseAgeExclude:
-  # TanStack releases in lockstep trains (the @tanstack/ai family, router/start, virtual) that
-  # publish faster than the 48h window; the whole scope is exempt and reviewed on each bump.
-  - '@tanstack/*'
-  # Locked versions still inside the 48h window. Remove each once it has aged out.
-  - 'lucide-react'
-  - 'lucide-solid'
-  # remove after 2026-11-16, 2.0.3 aged out on 2026-11-14 18:15Z
-  - 'encodeurl@2.0.3'
-  # remove after 2026-12-02 08:06Z, when these age out (published 2026-11-30 08:04Z)
-  - 'fumadocs-core@16.19.8'
-  - 'fumadocs-ui@16.19.8'
-  - 'fumadocs-typescript@5.6.3'
-  # Late-published win32-arm64 binaries, a day or two after their SDK release. pnpm reads one entry per
-  # package name, so every version goes in this one entry. Fresh installs resolve the SDK to 0.3.345
-  # from 2026-12-12 19:03Z and to 0.3.346 from 2026-12-13 18:48Z; both binaries were published on
-  # 2026-12-12 (01:14Z and 01:16Z). Remove the entry after 2026-12-14 01:17Z.
-  - '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.345 || 0.3.346'
 patchedDependencies:
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because
