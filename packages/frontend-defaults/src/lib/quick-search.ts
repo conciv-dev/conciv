@@ -5,6 +5,10 @@ export function quickSearchFor(paneIds: string[], focus: number): {panes: string
   return {panes: paneIds, focus}
 }
 
+export function focusedPaneIndex(panes: readonly string[], focus: number): number {
+  return Math.min(focus, Math.max(0, panes.length - 1))
+}
+
 export function quickExitOptions(from: string | undefined) {
   if (from) return linkOptions({from: '/quick', href: from})
   return linkOptions({from: '/quick', to: '/', search: {open: undefined}})

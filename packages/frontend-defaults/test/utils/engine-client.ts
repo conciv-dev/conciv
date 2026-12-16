@@ -27,7 +27,7 @@ export async function approveFromElsewhere(engine: FakeEngine): Promise<void> {
   const {messages} = await client.chat.hydrate({sessionId: PANE_SESSION})
   const approvalId = pendingAsks(messages)[0]?.approvalId
   if (approvalId === undefined) throw new Error('no ask is waiting to be approved')
-  await client.chat.permissionDecision({approvalId, reply: 'once'})
+  await client.chat.permissionDecision({approvalId, reply: 'once'}, {context: {concivSessionId: PANE_SESSION}})
 }
 
 export async function uiAnswers(engine: FakeEngine): Promise<unknown[]> {

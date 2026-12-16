@@ -21,7 +21,7 @@ import {SessionSelector} from '../composer/session-selector.js'
 import {SessionPillPending, UsagePending} from '../shell/pending.js'
 import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineUnreachableNotice} from '../shell/engine-notice.js'
-import {quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
+import {focusedPaneIndex, quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
 import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
@@ -150,7 +150,7 @@ function QuickLayer(): JSX.Element {
   const onGutterDown = createGutterDrag()
   const context = Route.useRouteContext()
   const paneIds = () => context().panes
-  const focusedIndex = () => Math.min(search().focus, Math.max(0, paneIds().length - 1))
+  const focusedIndex = () => focusedPaneIndex(paneIds(), search().focus)
 
   let rowEl: HTMLDivElement | undefined
 

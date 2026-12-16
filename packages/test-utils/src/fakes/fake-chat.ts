@@ -722,10 +722,8 @@ export function createChat(
         return {ok: true as const}
       },
       permissionDecision: ({approvalId, reply}: {approvalId: string; reply: PermissionReply}, call: Call) => {
-        const card = pending.find(
-          (found) =>
-            found.approvalId === approvalId && (call.session === undefined || found.sessionId === call.session),
-        )
+        if (call.session === undefined) throw new ORPCError('BAD_REQUEST', {message: 'the call names no session'})
+        const card = pending.find((found) => found.approvalId === approvalId && found.sessionId === call.session)
         if (card === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending approval'})
         card.settle(reply)
         return {ok: true as const}
