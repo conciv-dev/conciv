@@ -423,7 +423,7 @@ export const contract = {
       .output(z.object({title: z.string()})),
     delete: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(Ok),
     model: oc
-      .errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED', 'UNKNOWN_MODEL'))
+      .errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED', 'UNKNOWN_HARNESS', 'UNKNOWN_MODEL'))
       .input(SessionIdInput.extend({model: z.string()}))
       .output(z.object({model: z.string()})),
     compact: oc.errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED')).input(SessionIdInput).output(Ok),
@@ -463,7 +463,9 @@ export const contract = {
   chat: {
     events: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatEventStreamSchema),
     send: oc
-      .errors(engineContractErrors('APPROVAL_DENIED', 'NOT_FOUND', 'UNKNOWN_MODEL', 'UNSUPPORTED_EFFORT'))
+      .errors(
+        engineContractErrors('APPROVAL_DENIED', 'NOT_FOUND', 'UNKNOWN_HARNESS', 'UNKNOWN_MODEL', 'UNSUPPORTED_EFFORT'),
+      )
       .input(ChatSendInput)
       .output(ChatEventStreamSchema),
     join: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(ChatJoinInput).output(ChatEventStreamSchema),

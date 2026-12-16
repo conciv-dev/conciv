@@ -112,7 +112,7 @@ describe.concurrent('the session', () => {
 })
 
 describe.concurrent('model and harness', () => {
-  test('a send carries the model and effort the user picked: a refused first send leaves no session, the first accepted one makes the session with them, a refused later one changes nothing, and an accepted later one changes them', async ({
+  test('a send carries the model and effort the user picked: a refused first send leaves no session, the first accepted one makes the session with them, a refused later one changes nothing, an accepted later one changes them, and a send with a model to the deleted session is refused and leaves its model as it was', async ({
     createEngine,
     connect,
     expect,
@@ -146,9 +146,16 @@ describe.concurrent('model and harness', () => {
       code: 'UNKNOWN_MODEL',
     })
     expect(await engine.requests()).toMatchObject([{model: 'sonnet', effort: 'high'}, {model: 'claude-haiku-4-5'}])
+
+    await rpc.sessions.delete({sessionId})
+    await expect(sendTurn(rpc, sessionId, 'After', {model: 'sonnet', effort: 'high'})).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    })
+    await rpc.sessions.restore({sessionId})
+    expect(await rpc.sessions.get({sessionId})).toMatchObject({model: 'claude-haiku-4-5', effort: null})
   })
 
-  test('a harness picked before the first message makes the session, and a session switched to another harness sends its next turn there with the whole history', async ({
+  test('a harness picked before the first message makes the session, a session switched to another harness sends its next turn there with the whole history, two first sends to one new chat at once both answer and make one session, and a model pick on a session whose harness is not configured is refused at once', async ({
     createEngine,
     connect,
     expect,
@@ -159,7 +166,12 @@ describe.concurrent('model and harness', () => {
     )
     const sessionId = engine.session.id
     const rpc = connect(engine)
-    await engine.reply(TestLLM.text('Hello Ada'), TestLLM.text('You said your name is Ada'))
+    await engine.reply(
+      TestLLM.text('Hello Ada'),
+      TestLLM.text('You said your name is Ada'),
+      TestLLM.text('Hi'),
+      TestLLM.text('Hi again'),
+    )
     const unsent = 'ses_00000000-0000-4000-8000-000000000001'
 
     await rpc.sessions.switchHarness({sessionId: unsent, harnessId: 'second'})
@@ -178,6 +190,20 @@ describe.concurrent('model and harness', () => {
       {role: 'user', content: 'What is my name?'},
     ])
     await expect(rpc.sessions.get({sessionId})).resolves.toMatchObject({harnessKind: 'second', model: 'gpt-6'})
+
+    const twice = 'ses_00000000-0000-4000-8000-000000000003'
+    await Promise.all([
+      sendTurn(rpc, twice, 'Hi', {model: 'sonnet'}),
+      sendTurn(rpc, twice, 'Hi again', {model: 'sonnet'}),
+    ])
+    const listed = (await rpc.sessions.list({includeHidden: true})).sessions.map((session) => session.id)
+    expect(listed.filter((id) => id === twice)).toHaveLength(1)
+    await expect(rpc.sessions.get({sessionId: twice})).resolves.toMatchObject({harnessKind: 'engine', model: 'sonnet'})
+
+    const unconfigured = await rpc.sessions.open({harnessKind: 'codex', cwd: engine.root, nativeId: 'gone-harness'})
+    await expect(rpc.sessions.model({sessionId: unconfigured.sessionId, model: 'sonnet'})).rejects.toMatchObject({
+      code: 'UNKNOWN_HARNESS',
+    })
   })
 })
 
