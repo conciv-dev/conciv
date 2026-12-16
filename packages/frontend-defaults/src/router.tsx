@@ -38,14 +38,13 @@ export function createConcivRouter() {
   const queryClient = useQueryClient()
   const sessions = useSessions()
   const drafts = useDrafts()
-  const navigation = useHistory()
   const {engine} = useEngine()
   const {utils} = useRpc()
   const settings = useSettings()
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
   const router = createRouter({
     routeTree,
-    history: navigation.history,
+    history: useHistory().history,
     scrollRestoration: () => false,
     defaultPendingComponent: PendingPane,
     defaultPendingMs: MIN_DELAY.ms,
@@ -72,11 +71,7 @@ export function createConcivRouter() {
         return opened === undefined ? shown : [opened, ...shown]
       }),
     )
-  const closed = new AbortController()
-  onCleanup(() => closed.abort())
-  const sweepGoneDrafts = once(() => {
-    void navigation.settled.then(() => (closed.signal.aborted ? undefined : drafts.forgetGoneDrafts(shownSessions())))
-  })
+  const sweepGoneDrafts = once(() => void drafts.forgetGoneDrafts(shownSessions()))
   const trust = () => engine()?.connection.trust
   createKeyed(trust, (current) => {
     untrack(() => {
