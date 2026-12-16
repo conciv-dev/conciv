@@ -131,5 +131,4 @@ export function openBrowserTab(input: OpenBrowserTab) {
     if (code === 'UNAVAILABLE') return input.refused(REFUSED)
     if (!signal.aborted) log.warn({message: 'the browser tab could not open', action: 'browser tab', cause})
   })
-  return {report}
 }
