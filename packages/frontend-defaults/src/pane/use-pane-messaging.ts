@@ -1,5 +1,4 @@
 import {createMemo} from 'solid-js'
-import {useNavigate, useSearch} from '@tanstack/solid-router'
 import {z} from 'zod'
 import {isEqual} from 'es-toolkit'
 import {EvlogError} from 'evlog'
@@ -134,19 +133,14 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
 
   const resendAllowed = (): boolean => checkSendState({...sendState(), busy: false}).ok
 
-  const navigate = useNavigate()
-  const isNewChat = useSearch({strict: false, select: (search) => search.new === deps.sessionId})
-
   const onSend = async (content: string | SendContent): Promise<void> => {
     const verdict = checkSend(content, sendState())
     if (!verdict.ok) throw sendRejection(verdict)
-    const first = isNewChat()
     const sent = deps.draft.modelChoice()
     await deps.chat.sendMessage(content, {body: sent}).catch((error: unknown) => {
       throw deps.chat.withdrawn() ? widgetErrors.SEND_SKIPPED() : error
     })
     if (isEqual(deps.draft.modelChoice(), sent)) deps.draft.setModelChoice({model: undefined, effort: undefined})
-    if (first) void navigate({to: '.', search: (prev) => ({...prev, new: undefined}), replace: true})
   }
 
   const onAnswer = async (toolCallId: string, value: UiAnswerValue): Promise<void> => {
