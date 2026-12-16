@@ -978,7 +978,7 @@
               {"file": "packages/brand/**", "reason": "a logo keeps its brand colors"},
               {"file": "packages/brand-react/**", "reason": "a logo keeps its brand colors"},
               {
-                "file": "packages/frontend-defaults/src/composer/clawd/clawd.tsx",
+                "file": "packages/frontend-defaults/src/lib/clawd/clawd.tsx",
                 "reason": "an illustration: its colors are the drawing"
               },
               {

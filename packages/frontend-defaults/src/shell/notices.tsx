@@ -1,4 +1,5 @@
-import {For, Show, type JSX} from 'solid-js'
+import {For, Show, type Component, type JSX} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
 import X from 'lucide-solid/icons/x'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
@@ -21,7 +22,7 @@ type NoticeAction = {label: string; run: () => void}
 
 type NoticeLinkAction = {label: string; link: LinkOptions; onClick?: (event: MouseEvent) => void}
 
-type NoticeIcon = IconName
+type NoticeIcon = IconName | Component
 
 type NoticeOptions = {
   key?: string
@@ -46,7 +47,7 @@ export type NoticeStore = {
   Toaster: () => JSX.Element
 }
 
-type NoticeExtras = {icon?: NoticeIcon; actions: readonly NoticeAction[]; linkAction?: NoticeLinkAction}
+type NoticeExtras = {icon?: Component; actions: readonly NoticeAction[]; linkAction?: NoticeLinkAction}
 
 const FUSE_MS = 6_000
 
@@ -87,16 +88,20 @@ function noticeDuration(options: NoticeOptions, actions: readonly NoticeAction[]
   return actions.length > 0 || options.linkAction ? Number.POSITIVE_INFINITY : FUSE_MS
 }
 
-function NoticeIconSlot(props: {type: string | undefined; icon: NoticeIcon | undefined}): JSX.Element {
-  const icon = (): NoticeIcon | undefined => props.icon ?? (props.type === 'success' ? 'check' : undefined)
+function SuccessIcon(): JSX.Element {
+  return <Icon name="check" class={ICON} />
+}
+
+function NoticeIconSlot(props: {type: string | undefined; icon: Component | undefined}): JSX.Element {
+  const icon = (): Component | undefined => props.icon ?? (props.type === 'success' ? SuccessIcon : undefined)
   return (
     <Show
       when={props.type === 'loading'}
       fallback={
         <Show when={icon()}>
-          {(name) => (
+          {(art) => (
             <span class={ICON_SLOT} aria-hidden="true">
-              <Icon name={name()} class={ICON} />
+              <Dynamic component={art()} />
             </span>
           )}
         </Show>
@@ -135,8 +140,9 @@ export function createNoticeStore(): NoticeStore {
   const notify: Notify = (message, options = {}) => {
     const actions = noticeActions(options)
     const single = actions.length === 1 ? actions[0] : undefined
+    const icon = options.icon
     const extras: NoticeExtras = {
-      icon: options.icon,
+      icon: typeof icon === 'string' ? () => <Icon name={icon} class={ICON} /> : icon,
       actions: actions.length > 1 ? actions : [],
       linkAction: options.linkAction,
     }

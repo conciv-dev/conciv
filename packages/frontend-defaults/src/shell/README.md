@@ -32,7 +32,7 @@ App shell pieces: launcher FAB, notices and toasts, engine unreachable notice, p
 - `notices.tsx:createNoticeStore`: a `key` dedupes a notice by toast id
 - `notices.tsx:createNoticeStore`: a single action renders inline through Ark's toast `action`; several ride the toast's `meta` and wrap to a row under the text; each runs its action and dismisses the notice; a `linkAction` renders a `Link` (the pop-out-lost notice's `Pop out again`), stays until its key is removed, and is not dismissed by its click
 - `notices.tsx:StandingNotice`: its action is a button (`action`, runs a function)
-- `notices.tsx:createNoticeStore`: a success notice with no icon shows the lucide `check`; a loading notice shows the kit `Loader` in the icon slot
+- `notices.tsx:createNoticeStore`: a notice's `icon` is an icon name or a Solid component (the acting notice's `AgentIcon`); plugins still pass a name; a success notice with no icon shows the lucide `check`; a loading notice shows the kit `Loader` in the icon slot
 - `notice-context.tsx:useNotices`, `useAnnounce`, `useAttention`: throw outside `NoticesProvider`
 - `engine-notice.tsx:EngineUnreachableNotice`: shown only while `sustainedOffline()`, and removed when the component unmounts; Retry calls the connection's `reset()` at once, then re-runs the login check and `router.invalidate()`
 - `route-error.tsx:useRouteRetry` (so `RouteError` and `SessionLoadError`): runs its Retry when it mounts on a refused (`UNAUTHORIZED`) error while the engine already trusts this browser, and on a trust flip from untrusted or revoked to trusted while it is shown
