@@ -26,10 +26,13 @@ envelope with a suggested fix.
   when it is not an outside call, the resolved session; an outside call sends none, so the engine runs it in the
   caller's own session and never in the chat a page shows. It sends `x-conciv-browser-tab-id` from `--tab`
   (`withSession` in `request.ts`), so the engine runs its in-tab tools on that page.
-- Outside calls ask first: a `--tab` or `--session` call, or one to an engine found through the home db, carries `x-conciv-origin: hub`
-  and `x-conciv-client: <agent>`, where the agent is the first harness whose `hub.shellEnv` is set in the CLI's env
-  (`CLAUDECODE`, `CODEX_THREAD_ID`, `GEMINI_CLI`, `OPENCODE`), else `terminal`, so the engine asks the user for Allow
-  and refuses a disconnected agent (`request.ts`). `conciv plugin call` and `conciv auth link` send none of these
+- Outside calls ask first: a `--tab` or `--session` call, one to an engine found through the home db, or one run
+  inside an agent (a harness whose `hub.shellEnv` is set in the CLI's env: `CLAUDECODE`, `CODEX_THREAD_ID`,
+  `GEMINI_CLI`, `OPENCODE`) with no `CONCIV_SESSION_ID`, carries `x-conciv-origin: hub` and `x-conciv-client: <agent>`,
+  where the agent is the first such harness, else `terminal`, so the engine asks the user for Allow and refuses a
+  disconnected agent (`request.ts`). Run inside an agent, it also sends that agent's `hub.sessionEnv` value
+  (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, `OPENCODE_SESSION_ID`) as `x-conciv-claude-session-id`, so the call
+  runs in the agent's own conciv session, the one its MCP calls run in. `conciv plugin call` and `conciv auth link` send none of these
   headers: the terminal calls as the owner.
 - `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs, as
   `npx --prefix <home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`,
