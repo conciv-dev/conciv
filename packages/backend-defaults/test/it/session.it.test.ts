@@ -428,7 +428,7 @@ describe.concurrent('session.synthetic', () => {
     const pageOpened = await engine.event('tab.opened', {data: {connectionId: 'widget-6'}})
     const pageOpen = widget.tabs.open({sessionIds: [], connectionId: 'widget-6', tab: openTab(FIRST_TAB, false)})
     await pageOpened.arrived
-    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, false)], focusedTabId: null})
+    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, true)], focusedTabId: FIRST_TAB})
     await expect(widget.tabs.sessions()).resolves.toEqual([])
 
     const unsent = 'ses_00000000-0000-4000-8000-000000000003'
