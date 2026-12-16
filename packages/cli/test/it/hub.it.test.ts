@@ -101,7 +101,7 @@ describe('the hub', () => {
     return {widget, session, openWidget, allowed, watchCards}
   }
 
-  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, a disconnected agent is told so, Codex and opencode calls each run in their own session from the id their call carries, and an agent that sends no id keeps one session across its calls", async ({
+  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
     createEngine,
     hub,
     rawHub,
@@ -194,31 +194,6 @@ describe('the hub', () => {
       content: [{type: 'text', text: disconnected}],
       isError: true,
     })
-
-    withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'opencode', Date.now()))
-    const ownScript = {typescriptCode: "return 'own'"}
-    const ownReply = {result: 'own', logs: []}
-    const codex = await hub(engine.home, 'codex')
-    const codexTurn = {'x-codex-turn-metadata': {session_id: CODEX_SESSION, turn_id: 'turn-1'}}
-    expect(readText(await codex.callTool('execute_typescript', ownScript, {meta: codexTurn}))).toEqual(ownReply)
-    expect(
-      readText(
-        await opencode.callTool('execute_typescript', ownScript, {meta: {'ai.opencode/sessionID': OPENCODE_SESSION}}),
-      ),
-    ).toEqual(ownReply)
-    const agentRows = async () => (await widget.sessions.list({includeHidden: true})).sessions
-    const nativeRow = async (nativeId: string) =>
-      (await agentRows()).find((listed) => listed.native?.nativeId === nativeId)?.id
-    const codexRow = await nativeRow(CODEX_SESSION)
-    const opencodeRow = await nativeRow(OPENCODE_SESSION)
-    expect([codexRow, opencodeRow]).toEqual([expect.any(String), expect.any(String)])
-    expect(codexRow).not.toBe(opencodeRow)
-    const rowsBefore = (await agentRows()).map((listed) => listed.id)
-    expect(readText(await gemini.callTool('execute_typescript', ownScript))).toEqual(ownReply)
-    const rowsAfterFirst = (await agentRows()).map((listed) => listed.id)
-    expect(rowsAfterFirst).toHaveLength(rowsBefore.length + 1)
-    expect(readText(await gemini.callTool('execute_typescript', ownScript))).toEqual(ownReply)
-    expect((await agentRows()).map((listed) => listed.id)).toEqual(rowsAfterFirst)
 
     const handedOff = readText(
       await engine.clock.advance(
@@ -473,6 +448,43 @@ describe('the hub', () => {
     expect(await (await hub(nobody)).callTool('discover_tools', {toolNames: ['shelf_label'], session})).toMatchObject({
       content: [{type: 'text', text: cliErrors.NO_ENGINE_RUNNING({home: nobody}).message}],
       isError: true,
+    })
+  })
+
+  describe('each outside agent in its own session', () => {
+    test('a Codex call and an opencode call each run in the session of the id their call carries, two different sessions, and an agent whose calls carry no id keeps one session across them', async ({
+      createEngine,
+      hub,
+    }) => {
+      const engine = await createEngine({})
+      withHomeDb(await prepareHome(engine.home), (db) => {
+        recordHubConnection(db, 'codex', Date.now())
+        recordHubConnection(db, 'opencode', Date.now())
+      })
+      const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+      const ownScript = {typescriptCode: "return 'own'"}
+      const ownReply = {result: 'own', logs: []}
+      const codex = await hub(engine.home, 'codex')
+      const codexTurn = {'x-codex-turn-metadata': {session_id: CODEX_SESSION, turn_id: 'turn-1'}}
+      expect(readText(await codex.callTool('execute_typescript', ownScript, {meta: codexTurn}))).toEqual(ownReply)
+      const opencode = await hub(engine.home, 'opencode')
+      const opencodeCall = {meta: {'ai.opencode/sessionID': OPENCODE_SESSION}}
+      expect(readText(await opencode.callTool('execute_typescript', ownScript, opencodeCall))).toEqual(ownReply)
+      const listedSessions = async () => (await widget.sessions.list({includeHidden: true})).sessions
+      const nativeRow = async (nativeId: string) =>
+        (await listedSessions()).find((listed) => listed.native?.nativeId === nativeId)?.id
+      const codexRow = await nativeRow(CODEX_SESSION)
+      const opencodeRow = await nativeRow(OPENCODE_SESSION)
+      expect([codexRow, opencodeRow]).toEqual([expect.any(String), expect.any(String)])
+      expect(codexRow).not.toBe(opencodeRow)
+
+      const quiet = await hub(engine.home, 'codex')
+      const before = (await listedSessions()).map((listed) => listed.id)
+      expect(readText(await quiet.callTool('execute_typescript', ownScript))).toEqual(ownReply)
+      const afterFirst = (await listedSessions()).map((listed) => listed.id)
+      expect(afterFirst).toHaveLength(before.length + 1)
+      expect(readText(await quiet.callTool('execute_typescript', ownScript))).toEqual(ownReply)
+      expect((await listedSessions()).map((listed) => listed.id)).toEqual(afterFirst)
     })
   })
 })
