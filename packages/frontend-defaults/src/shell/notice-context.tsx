@@ -7,8 +7,11 @@ import {createAttention, type Attention} from '../app/attention.js'
 import {createSimpleContext} from '../app/simple-context.js'
 import {createNoticeStore, type NoticeStore} from './notices.js'
 import {errorFix} from './rpc-error-message.js'
+import {useTitleBar} from './title-bar/title-bar.js'
 
 type Announce = (message: string, assertive?: boolean) => void
+
+const BELOW_TITLE_BAR = '[grid-area:1/1] z-raised top-[var(--titlebar-edge)]'
 
 function createNotices() {
   const [messages, setMessages] = createStore({polite: '', assertive: ''})
@@ -59,7 +62,8 @@ export function useAttention(): Attention {
 
 export function NoticeSurface(): JSX.Element {
   const store = useNotices()
-  return <div class="relative z-toast h-0">{store.Toaster()}</div>
+  const layer = useTitleBar() ? BELOW_TITLE_BAR : 'z-toast'
+  return <div class={`relative h-0 ${layer}`}>{store.Toaster()}</div>
 }
 
 export function useReportFailure(): (message: string, error: unknown) => void {
