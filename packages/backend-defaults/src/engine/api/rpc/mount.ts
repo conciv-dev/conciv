@@ -7,7 +7,9 @@ import {z} from 'zod'
 import {
   BrowserTabId,
   CONCIV_BROWSER_TAB_HEADER,
+  CONCIV_CLAUDE_SESSION_HEADER,
   CONCIV_SESSION_HEADER,
+  isHarnessSessionId,
   isSessionId,
   SessionId,
 } from '@conciv/types/chat-types'
@@ -201,16 +203,18 @@ export function headerBrowserTabId(context: RpcContext): Effect.Effect<BrowserTa
 
 export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<SessionScope, EvlogError> {
   return headerSessionId(context).pipe(
-    Effect.flatMap((sessionId) =>
-      sessionId === null
-        ? Effect.fail(
-            engineErrors.BAD_REQUEST({
-              message: `this procedure acts on behalf of one session and the caller sent no ${CONCIV_SESSION_HEADER} header; resolve a session with sessions.resolve and send it on every call`,
-              fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
-            }),
-          )
-        : Effect.succeed(deps.runtime.forSession(sessionId)),
-    ),
+    Effect.flatMap((sessionId) => {
+      if (sessionId !== null) return Effect.succeed(deps.runtime.forSession(sessionId))
+      if (hubOrigin((header) => rpcHeader(context, header)) === null)
+        return Effect.fail(
+          engineErrors.BAD_REQUEST({
+            message: `this procedure acts on behalf of one session and the caller sent no ${CONCIV_SESSION_HEADER} header; resolve a session with sessions.resolve and send it on every call`,
+            fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
+          }),
+        )
+      const nativeId = rpcHeader(context, CONCIV_CLAUDE_SESSION_HEADER)?.trim()
+      return Effect.promise(() => deps.code.sessionFor(null, isHarnessSessionId(nativeId) ? nativeId : null))
+    }),
   )
 }
 

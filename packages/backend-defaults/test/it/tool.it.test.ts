@@ -2,7 +2,14 @@ import {describe} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import {browserClient} from '@internal/engine-kit'
 import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
-import {BrowserTabId, CONCIV_BROWSER_TAB_HEADER, CONCIV_SESSION_HEADER, SessionId} from '@conciv/types/chat-types'
+import {
+  BrowserTabId,
+  CONCIV_BROWSER_TAB_HEADER,
+  CONCIV_CLIENT_HEADER,
+  CONCIV_ORIGIN_HEADER,
+  CONCIV_SESSION_HEADER,
+  SessionId,
+} from '@conciv/types/chat-types'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 
@@ -115,7 +122,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call with the tab header lands in that page while it shows another chat, and a malformed tab header is refused', async ({
+  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page and stays out of the chat; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call with the tab header lands in that page while it shows another chat, and a malformed tab header is refused', async ({
     createEngine,
     expect,
   }) => {
@@ -148,6 +155,14 @@ describe.concurrent('plugin tools', () => {
     const own = await engine.outside({tab: page}).call('measure_in_tab', {length: 2})
     expect(own.isError).toBeUndefined()
     expect(JSON.stringify(own)).toContain(page)
+    const terminal = makeRpcClient(engine.address.apiBase, {
+      token: engine.address.token,
+      headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal', [CONCIV_BROWSER_TAB_HEADER]: page},
+    })
+    expect(await terminal.registry.invoke({name: 'measure_in_tab', input: {length: 6}})).toEqual({
+      tab: page,
+      input: {length: 6},
+    })
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).not.toContain(page)
 
     const named = await engine

@@ -22,8 +22,10 @@ envelope with a suggested fix.
   registered live engine in the home db (`CONCIV_HOME`), then port 5173. The home db is checked with 300 ms
   (`PROBE_MS`), and engines that stayed silent are asked once more with `ENGINE_READ_MS` (2 s) before the CLI reports
   `<root> did not answer (<error>)` (`engine-read.ts`).
-- Every call sends `x-conciv-session-id` from `--session`, else the resolved session, and `x-conciv-browser-tab-id`
-  from `--tab` (`withSession` in `request.ts`), so the engine runs its in-tab tools on that page.
+- A call sends `x-conciv-session-id` from `--session`, else `CONCIV_SESSION_ID` (the chat agent's own CLI), else,
+  when it is not an outside call, the resolved session; an outside call sends none, so the engine runs it in the
+  caller's own session and never in the chat a page shows. It sends `x-conciv-browser-tab-id` from `--tab`
+  (`withSession` in `request.ts`), so the engine runs its in-tab tools on that page.
 - Outside calls ask first: a `--tab` or `--session` call, or one to an engine found through the home db, carries `x-conciv-origin: hub`
   and `x-conciv-client: <agent>`, where the agent is the first harness whose `hub.shellEnv` is set in the CLI's env
   (`CLAUDECODE`, `CODEX_THREAD_ID`, `GEMINI_CLI`, `OPENCODE`), else `terminal`, so the engine asks the user for Allow

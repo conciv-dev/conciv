@@ -81,7 +81,7 @@ server:
 - With `--tab` or `--session`, the CLI is an outside agent that named its page or its session; an asking tool
   waits on its permission card the same way.
 - With no `.conciv/server.json` in this folder or a parent and no `CONCIV_PORT`, the CLI uses the most
-  recently started dev server on this machine and acts on that server's latest chat. It is an outside
+  recently started dev server on this machine and runs in its own session, never in the chat a page shows. It is an outside
   agent that named no tab, so an asking tool still shows the permission card in the tab, on the same
   terms as inside the project. A
   `.conciv/server.json` left over from a stopped server still counts: the CLI uses it and fails with

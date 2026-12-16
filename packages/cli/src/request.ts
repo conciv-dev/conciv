@@ -55,8 +55,6 @@ export function declaredSessionId(): SessionId | null {
 const processSession: {id: SessionId | null} = {id: null}
 
 async function sessionId(origin: string, token: string | undefined): Promise<SessionId> {
-  const declared = declaredSessionId()
-  if (declared !== null) return declared
   const held = processSession.id
   if (held !== null) return held
   const resolved = await makeRpcClient(origin, {token}).sessions.resolve({})
@@ -66,20 +64,20 @@ async function sessionId(origin: string, token: string | undefined): Promise<Ses
 
 export type CliTarget = {tab: BrowserTabId | null; session: SessionId | null}
 
-type RpcCall<Answer> = (rpc: EngineClient, sessionId: SessionId) => Promise<Answer>
+type RpcCall<Answer> = (rpc: EngineClient) => Promise<Answer>
 
 type EngineOrigin = Awaited<ReturnType<typeof engineOrigin>>
 
 async function withSession<Answer>(engine: EngineOrigin, target: CliTarget, call: RpcCall<Answer>): Promise<Answer> {
-  const id = target.session ?? (await sessionId(engine.origin, engine.token))
+  const id =
+    target.session ?? declaredSessionId() ?? (engine.outside ? null : await sessionId(engine.origin, engine.token))
   const session = {
-    [CONCIV_SESSION_HEADER]: id,
+    ...(id === null ? {} : {[CONCIV_SESSION_HEADER]: id}),
     ...(target.tab === null ? {} : {[CONCIV_BROWSER_TAB_HEADER]: target.tab}),
   }
   const hub = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: callingAgent(process.env)}
   return call(
     makeRpcClient(engine.origin, {token: engine.token, headers: engine.outside ? {...session, ...hub} : session}),
-    id,
   )
 }
 
