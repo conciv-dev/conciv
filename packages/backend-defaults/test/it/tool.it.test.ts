@@ -122,11 +122,15 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call with the tab header lands in that page while it shows another chat, and a malformed tab header is refused', async ({
+  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call with the tab header lands in that page while it shows another chat, a chat turn sent from no page runs a page tool the session denies on the page its input names, and a malformed tab header is refused', async ({
     createEngine,
     expect,
   }) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/toolbox'], hubAccess: 'open'})
+    const engine = await createEngine({
+      plugins: ['./test/fixtures/plugins/toolbox'],
+      hubAccess: 'open',
+      permissions: [{action: 'measure_in_tab_direct', resource: '*', effect: 'deny'}],
+    })
     await engine.reply(TestLLM.text('Ready'))
     await engine.session.send('Hello')
     const page = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000004')
@@ -224,6 +228,15 @@ describe.concurrent('plugin tools', () => {
       tab: shelfPage,
       input: {length: 4},
     })
+
+    await engine.reply(
+      TestLLM.toolCall('m2', 'measure_in_tab_direct', {length: 7, tabId: page}),
+      TestLLM.text('Measured the shelf'),
+    )
+    await engine.session.send('Measure the shelf page')
+    expect((await engine.requests()).at(-1)?.messages).toContainEqual(
+      expect.objectContaining({role: 'tool', toolCallId: 'm2', content: expect.stringContaining(page)}),
+    )
 
     const malformed = makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,

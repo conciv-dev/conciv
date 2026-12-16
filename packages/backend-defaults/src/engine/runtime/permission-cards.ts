@@ -94,12 +94,11 @@ export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(functi
   yield* Effect.annotateCurrentSpan({sessionId})
   const {agent, rules} = yield* sessionRules(sessionId)
   const tools = yield* Tool.Service
-  const tabOpen =
-    browserTabId !== null &&
-    (yield* (yield* Tab.Service).byId(browserTabId).pipe(
-      Effect.as(true),
-      Effect.catch(() => Effect.succeed(false)),
-    ))
+  const tabs = yield* Tab.Service
+  const tabOpen = yield* (browserTabId === null ? tabs.latest() : tabs.byId(browserTabId)).pipe(
+    Effect.as(true),
+    Effect.catch(() => Effect.succeed(false)),
+  )
   const tab: Permission.Ruleset = tabOpen
     ? (yield* tools.list()).flatMap((tool): Permission.Ruleset =>
         tool.options?.inTab === true
