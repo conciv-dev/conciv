@@ -40,17 +40,18 @@ const PAINTLESS_HIGHLIGHT = '[--shiki-background:transparent]'
 const NO_GAPS = '[--diffs-gap-block:0rem] [--diffs-gap-inline:0rem]'
 const HEADED_GAP = '[--diffs-gap-block:0.5rem]'
 
-const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-sm'
+const BOX_BASE =
+  'relative block w-full min-w-0 overflow-hidden border rounded-sm has-[>[data-code-corner]]:flex has-[>[data-code-corner]]:flex-row-reverse'
 const BOX = `${BOX_BASE} bg-sunken`
 const BOX_FOLD = BOX_BASE
 const BOX_TONE: Record<CodeBlockTone, string> = {
   normal: 'border-base',
   error: 'border-transparent',
 }
-const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-[code-corner]:pe-8 peer-data-[code-header]:[--diffs-gap-block:0.5rem] peer-data-[code-header]:[--diffs-gap-inline:0.5rem]`
+const VIEWPORT = `relative flex-1 min-w-0 overflow-hidden ${NO_GAPS} peer-data-[code-header]:[--diffs-gap-block:0.5rem] peer-data-[code-header]:[--diffs-gap-inline:0.5rem]`
 const VIEWPORT_UNDER_HEADER =
   'relative min-w-0 overflow-hidden [--diffs-gap-block:0.5rem] [--diffs-gap-inline:0.5rem] border-t border-base'
-const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-raised flex items-center gap-0.5'
+const CORNER_ACTIONS = 'flex flex-none self-start items-center gap-0.5 p-1'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
 const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-xs leading-4'
