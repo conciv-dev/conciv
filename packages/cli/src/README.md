@@ -32,13 +32,13 @@ envelope with a suggested fix.
   `GEMINI_CLI`, `OPENCODE`) with no `CONCIV_SESSION_ID`, carries `x-conciv-origin: hub` and `x-conciv-client: <agent>`,
   where the agent is the first such harness, else `terminal`, so the engine asks the user for Allow and refuses a
   disconnected agent (`request.ts`). Run inside an agent, it also sends that agent's `hub.sessionEnv` value
-  (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, `OPENCODE_SESSION_ID`) as `x-conciv-claude-session-id`, so the call
+  (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, `OPENCODE_SESSION_ID`) as `x-conciv-harness-session-id`, so the call
   runs in the agent's own conciv session, the one its MCP calls run in. `conciv plugin call` and `conciv auth link` send none of these
   headers: the terminal calls as the owner.
 - `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs, as
   `npx --prefix <home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`,
   `@conciv/harness/init/hub`), under the server name `conciv`. Every call it forwards carries a harness session id as
-  `x-conciv-claude-session-id`, built per call: the agent's `hub.sessionMeta` read on that call's `_meta` (Codex's
+  `x-conciv-harness-session-id`, built per call: the agent's `hub.sessionMeta` read on that call's `_meta` (Codex's
   `x-codex-turn-metadata.session_id`, opencode's `ai.opencode/sessionID`), else its `hub.sessionEnv` at start-up
   (Claude Code's `CLAUDE_CODE_SESSION_ID`), else one id the process makes at start-up. The engine runs a call that
   names no session in the conciv session of that id and keeps the id on every job a call starts, so each agent

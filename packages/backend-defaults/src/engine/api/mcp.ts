@@ -7,7 +7,7 @@ import {failureText, safeStringify, type CodeReply} from '@conciv/protocol'
 import {HTTPException} from 'hono/http-exception'
 import {
   BrowserTabId,
-  CONCIV_CLAUDE_SESSION_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_SESSION_HEADER,
   isHarnessSessionId,
   isSessionId,
@@ -49,7 +49,7 @@ export function sessionIdFromHeaders(headers: Headers): SessionId | null {
 }
 
 export function nativeIdFromHeaders(headers: Headers): HarnessSessionId | null {
-  const raw = headers.get(CONCIV_CLAUDE_SESSION_HEADER)?.trim()
+  const raw = headers.get(CONCIV_HARNESS_SESSION_HEADER)?.trim()
   if (!raw) return null
   if (!isHarnessSessionId(raw)) throw new HTTPException(400, {message: 'invalid harness session id'})
   return raw

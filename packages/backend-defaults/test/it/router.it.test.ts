@@ -16,7 +16,7 @@ import {aiErrors} from '@conciv/errors'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
 import {
   BrowserTabId,
-  CONCIV_CLAUDE_SESSION_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
   CONCIV_SESSION_HEADER,
@@ -260,7 +260,7 @@ describe.concurrent('outside agents', () => {
     const terminal = (native: string) => ({
       [CONCIV_ORIGIN_HEADER]: 'hub',
       [CONCIV_CLIENT_HEADER]: 'terminal',
-      [CONCIV_CLAUDE_SESSION_HEADER]: native,
+      [CONCIV_HARNESS_SESSION_HEADER]: native,
     })
     const hub = await mcpAgent(engine, terminal('terminal-one'))
     const sibling = await mcpAgent(engine, terminal('terminal-two'))

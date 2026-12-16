@@ -7,7 +7,7 @@ import {serveStdio} from '@modelcontextprotocol/server/stdio'
 import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
 import {
   BrowserTabId,
-  CONCIV_CLAUDE_SESSION_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
   HarnessSessionId,
@@ -130,7 +130,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     const headers = {
       [CONCIV_ORIGIN_HEADER]: 'hub',
       [CONCIV_CLIENT_HEADER]: agent,
-      [CONCIV_CLAUDE_SESSION_HEADER]: callSession(context),
+      [CONCIV_HARNESS_SESSION_HEADER]: callSession(context),
     }
     return withEngineMcp(engine.mcpUrl, headers, signal, (client) =>
       client.request(

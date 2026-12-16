@@ -8,7 +8,7 @@ export const CONCIV_SESSION_HEADER = 'x-conciv-session-id'
 
 export const CHAT_HISTORY_PAGE_SIZE = 50
 
-export const CONCIV_CLAUDE_SESSION_HEADER = 'x-conciv-claude-session-id'
+export const CONCIV_HARNESS_SESSION_HEADER = 'x-conciv-harness-session-id'
 
 export const CONCIV_ORIGIN_HEADER = 'x-conciv-origin'
 

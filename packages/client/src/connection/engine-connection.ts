@@ -49,7 +49,7 @@ import {Socket} from 'effect/socket'
 import {focusManager} from '@tanstack/query-core'
 import {
   CONCIV_BROWSER_TAB_HEADER,
-  CONCIV_CLAUDE_SESSION_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
   CONCIV_SESSION_HEADER,
@@ -222,7 +222,7 @@ export function callHeaders(options: ClientOptions<RpcClientContext>): Record<st
     ...(concivBrowserTab ? {[CONCIV_BROWSER_TAB_HEADER]: concivBrowserTab} : {}),
     ...(concivOrigin ? {[CONCIV_ORIGIN_HEADER]: concivOrigin} : {}),
     ...(concivClient ? {[CONCIV_CLIENT_HEADER]: concivClient} : {}),
-    ...(concivHarnessSessionId ? {[CONCIV_CLAUDE_SESSION_HEADER]: concivHarnessSessionId} : {}),
+    ...(concivHarnessSessionId ? {[CONCIV_HARNESS_SESSION_HEADER]: concivHarnessSessionId} : {}),
   }
 }
 

@@ -7,7 +7,7 @@ import {z} from 'zod'
 import {
   BrowserTabId,
   CONCIV_BROWSER_TAB_HEADER,
-  CONCIV_CLAUDE_SESSION_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_SESSION_HEADER,
   isHarnessSessionId,
   isSessionId,
@@ -203,7 +203,7 @@ export function headerBrowserTabId(context: RpcContext): Effect.Effect<BrowserTa
 }
 
 export function headerNativeId(context: RpcContext): HarnessSessionId | null {
-  const raw = rpcHeader(context, CONCIV_CLAUDE_SESSION_HEADER)?.trim()
+  const raw = rpcHeader(context, CONCIV_HARNESS_SESSION_HEADER)?.trim()
   return isHarnessSessionId(raw) ? raw : null
 }
 

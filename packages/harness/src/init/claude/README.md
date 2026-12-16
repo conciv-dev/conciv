@@ -2,7 +2,7 @@
 
 ## Overview
 
-Claude-specific init. It generates a local Claude plugin marketplace under `<stateDir>/claude-connect` (marketplace manifest, plugin manifest and the conciv skill; no MCP server: Claude Code reaches conciv through the one `conciv` server the hub registers, `claudeInit.hub`), plans the `claude plugin` CLI install commands, and checks whether the install in the Claude config dir matches the generated files. `claudeInit.hub.sessionEnv` is `CLAUDE_CODE_SESSION_ID`: the hub sends it as the `x-conciv-claude-session-id` header. Codex and opencode declare theirs in `registry.ts`: `sessionEnv` (`CODEX_THREAD_ID`, `OPENCODE_SESSION_ID`) and `sessionMeta`, the reader of a call's `_meta` (`x-codex-turn-metadata.session_id`, `ai.opencode/sessionID`), since their MCP server env has no id.
+Claude-specific init. It generates a local Claude plugin marketplace under `<stateDir>/claude-connect` (marketplace manifest, plugin manifest and the conciv skill; no MCP server: Claude Code reaches conciv through the one `conciv` server the hub registers, `claudeInit.hub`), plans the `claude plugin` CLI install commands, and checks whether the install in the Claude config dir matches the generated files. `claudeInit.hub.sessionEnv` is `CLAUDE_CODE_SESSION_ID`: the hub sends it as the `x-conciv-harness-session-id` header. Codex and opencode declare theirs in `registry.ts`: `sessionEnv` (`CODEX_THREAD_ID`, `OPENCODE_SESSION_ID`) and `sessionMeta`, the reader of a call's `_meta` (`x-codex-turn-metadata.session_id`, `ai.opencode/sessionID`), since their MCP server env has no id.
 
 ## Invariants
 
