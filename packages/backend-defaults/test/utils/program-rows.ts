@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {ChatEventType, codeModeActivity, CodeModeProgramSchema, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
+import type {ReasoningEffort} from '@conciv/types/chat-types'
 import type {EngineClient} from '@conciv/client'
 import {permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
 
@@ -24,11 +25,16 @@ export function streamedRows(events: readonly ChatEvent[]) {
   )
 }
 
-export async function sendTurn(rpc: EngineClient, sessionId: string, text: string): Promise<ChatEvent[]> {
+export async function sendTurn(
+  rpc: EngineClient,
+  sessionId: string,
+  text: string,
+  pick: {model?: string; effort?: ReasoningEffort | null} = {},
+): Promise<ChatEvent[]> {
   const runId = randomUUID()
   const messages = [{id: `${runId}-user`, role: 'user', content: text}]
   const events: ChatEvent[] = []
-  for await (const event of await rpc.chat.send({sessionId, runId, messages})) events.push(event)
+  for await (const event of await rpc.chat.send({sessionId, runId, messages, ...pick})) events.push(event)
   return events
 }
 

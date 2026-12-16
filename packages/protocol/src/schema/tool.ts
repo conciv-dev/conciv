@@ -1,5 +1,6 @@
 import {Effect, JsonSchema, Schema} from 'effect'
 import type {StandardSchemaV1} from '@standard-schema/spec'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import type * as Agent from './agent.js'
 import type * as Permission from './permission.js'
 import type {BrowserTab} from './browser-tab.js'
@@ -13,7 +14,12 @@ export type CallId = typeof CallId.Type
 
 export type Origin = 'hub' | 'mcp' | 'chat'
 
-export type Caller = {readonly origin: Origin; readonly client: string | null; readonly clientSession: string | null}
+export type Caller = {
+  readonly origin: Origin
+  readonly client: string | null
+  readonly clientSession: string | null
+  readonly browserTabId: BrowserTabId | null
+}
 
 export interface Context {
   readonly sessionId: Session.Id
@@ -23,6 +29,7 @@ export interface Context {
   readonly origin: Origin
   readonly client: string | null
   readonly clientSession: string | null
+  readonly browserTabId: BrowserTabId | null
   readonly progress: (update: Metadata) => Effect.Effect<void>
   readonly permission: CallPermission
   readonly cancel?: Effect.Effect<void>
@@ -47,8 +54,9 @@ interface BaseOptions {
   readonly namespace?: string
   readonly permission?: string
   /**
-   * @remarks The tool runs in one of the session's browser tabs. The platform adds an optional `tabId` to the input the agent
-   * sees, picks the tab (the one named, else the first `browser_tabs.list` lists), fails the call when there is none, and calls
+   * @remarks The tool runs in a browser tab. The platform adds an optional `tabId` to the input the agent
+   * sees, picks the tab (the one named, else `browserTabId`, the tab the call came from, else the visible tab the user focused last),
+   * fails the call when there is none, and calls
    * `execute` with the input without `tabId` and the tab on `context.tab`.
    */
   readonly inTab?: boolean

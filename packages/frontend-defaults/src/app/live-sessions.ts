@@ -3,6 +3,7 @@ import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'sol
 import {difference, partition, uniq} from 'es-toolkit'
 import {type QueryClient, useChatSession, type ChatSession} from '@conciv/client'
 import {createStore, unwrap} from 'solid-js/store'
+import {useRouter} from '@tanstack/solid-router'
 import type {EngineConnection, EngineClient} from '@conciv/client'
 import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
@@ -88,6 +89,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const paneDrafts = usePaneDrafts()
   const keepDraft = makeDraftWriteChain()
   const notifyReturnFailed = () => deps.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
+  const router = useRouter()
   const [state, setState] = createStore<{
     openers: Accessor<string>[]
     runs: Record<string, RunWatch>
@@ -111,6 +113,11 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const readRun = (sessionId: string): RunWatch => state.runs[sessionId] ?? IDLE_RUN
 
   const retire = (sessionId: string, chat: ChatSession): void => setState('retired', {[sessionId]: chat})
+
+  const leaveNewChat = (sessionId: string): void => {
+    if (router.state.location.search.new !== sessionId) return
+    void router.navigate({to: '.', search: (prev) => ({...prev, new: undefined}), replace: true})
+  }
 
   const start = (sessionId: string, lifecycle: RunLifecycle) => {
     const run = readRun(sessionId)
@@ -160,14 +167,16 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       },
       connection: {
         onHydrated: (hydration) => hydrated(sessionId, hydration.lastRun),
-        onLifecycle: (lifecycle) =>
-          isRunPhaseTerminal(lifecycle.phase)
-            ? finish(
-                sessionId,
-                lifecycle,
-                untrack(() => clientWorking(session)),
-              )
-            : start(sessionId, lifecycle),
+        onLifecycle: (lifecycle) => {
+          leaveNewChat(sessionId)
+          if (isRunPhaseTerminal(lifecycle.phase))
+            finish(
+              sessionId,
+              lifecycle,
+              untrack(() => clientWorking(session)),
+            )
+          else start(sessionId, lifecycle)
+        },
       },
     })
     const stopTrust =

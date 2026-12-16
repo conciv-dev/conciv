@@ -3,12 +3,13 @@ import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
+import {SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
 import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
 
-describe('an agent reaches the widget that shows its session', () => {
-  test('a session with no widget says so; each widget answers only for its own session and names the plugin a component comes from; the history never holds a control kept from agents; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a closed query reads what the other tabs hold; a step the app rules deny reads as the app refusing it; a launcher moved where the panel would be cramped moves to where the panel keeps its minimum', async ({
+describe('an agent reaches the page it names', () => {
+  test('with no page open the call says so; each page answers the agent that names its tab, whatever session it shows, and names the plugin a component comes from; the history never holds a control kept from agents; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a closed query reads what the other tabs hold; a step the app rules deny reads as the app refusing it; a launcher moved where the panel would be cramped moves to where the panel keeps its minimum', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -29,23 +30,27 @@ describe('an agent reaches the widget that shows its session', () => {
     })
     await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'}).nth(1)).toBeVisible()
     expect(screen.getAllByRole('textbox', {name: 'Message the conciv agent'})).toHaveLength(2)
-    await ownTab.arrived
-    await elsewhereTab.arrived
+    const tabOpened = z.object({data: z.object({tabId: z.string()})})
+    const ownTabId = tabOpened.parse(await ownTab.arrived).data.tabId
+    const elsewhereTabId = tabOpened.parse(await elsewhereTab.arrived).data.tabId
 
-    expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
+    expect(await engine.session.tool('agent_snapshot').call({tabId: ownTabId})).toEqual(
       expect.arrayContaining([
         expect.objectContaining({label: expect.stringMatching(/^Model/)}),
         expect.objectContaining({label: 'Ship the release', owner: 'release-desk'}),
         expect.objectContaining({component: 'tabs', label: 'Session views'}),
       ]),
     )
-    expect(await elsewhere.tool('agent_snapshot').call({})).not.toEqual(
+    expect(await elsewhere.tool('agent_snapshot').call({tabId: elsewhereTabId})).not.toEqual(
       expect.arrayContaining([expect.objectContaining({label: 'Ship the release'})]),
+    )
+    expect(await elsewhere.tool('agent_snapshot').call({tabId: ownTabId})).toEqual(
+      expect.arrayContaining([expect.objectContaining({label: 'Ship the release', owner: 'release-desk'})]),
     )
 
     const misshapen = await engine.session
       .tool('agent_act')
-      .failure({steps: [{ref: 'Model', action: 'setValue', value: 'Sonnet 5.5'}]})
+      .failure({tabId: ownTabId, steps: [{ref: 'Model', action: 'setValue', value: 'Sonnet 5.5'}]})
     expect(JSON.parse(misshapen.message)).toEqual(
       expect.objectContaining({
         error: expect.objectContaining({
@@ -57,6 +62,7 @@ describe('an agent reaches the widget that shows its session', () => {
 
     const ownModel = screen.getAllByRole('button', {name: /^Model: /}).at(-1)
     const acted = await engine.session.tool('agent_act').call({
+      tabId: ownTabId,
       steps: [
         {ref: 'Model: Opus 5.5', action: 'press'},
         {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
@@ -69,13 +75,15 @@ describe('an agent reaches the widget that shows its session', () => {
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
     await userEvent.type(screen.getByRole('textbox', {name: 'Signing key'}), 'sk-live-7')
     await expect.element(page.getByRole('textbox', {name: 'Signing key'})).toHaveValue('sk-live-7')
-    const history = await engine.session.tool('agent_history').call({})
+    const history = await engine.session.tool('agent_history').call({tabId: ownTabId})
     expect(history).toEqual(
       expect.arrayContaining([expect.objectContaining({source: 'agent', value: expect.anything()})]),
     )
     expect(JSON.stringify(history)).not.toContain('sk-live-7')
 
-    const shipped = engine.session.tool('agent_act').call({steps: [{ref: 'Ship the release', action: 'press'}]})
+    const shipped = engine.session
+      .tool('agent_act')
+      .call({tabId: ownTabId, steps: [{ref: 'Ship the release', action: 'press'}]})
     const ask = await screen.findByRole('group', {name: 'Permission request'})
     expect(ask).toMatchTextContent(shipSentence)
     expect(within(ask).queryByRole('button', {name: 'Allow always'})).not.toBeInTheDocument()
@@ -95,16 +103,18 @@ describe('an agent reaches the widget that shows its session', () => {
     )
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
-    expect(await engine.session.tool('agent_query').call({closed: true})).toEqual(
+    expect(await engine.session.tool('agent_query').call({closed: true, tabId: ownTabId})).toEqual(
       expect.arrayContaining([
         expect.objectContaining({label: 'New terminal', offPage: true, section: expect.stringContaining('Terminal')}),
       ]),
     )
-    expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
+    expect(await engine.session.tool('agent_snapshot').call({tabId: ownTabId})).toEqual(
       expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
     )
 
-    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'New terminal', action: 'press'}]})).toEqual(
+    expect(
+      await engine.session.tool('agent_act').call({tabId: ownTabId, steps: [{ref: 'New terminal', action: 'press'}]}),
+    ).toEqual(
       expect.objectContaining({
         ok: false,
         error: expect.objectContaining({message: expect.stringMatching(/^The app refused press on \w+\.$/)}),
@@ -112,7 +122,7 @@ describe('an agent reaches the widget that shows its session', () => {
     )
 
     await userEvent.click(page.getByRole('button', {name: 'Minimize conciv chat'}).last())
-    expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
+    expect(await engine.session.tool('agent_snapshot').call({tabId: ownTabId})).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           label: 'conciv launcher',
@@ -121,28 +131,36 @@ describe('an agent reaches the widget that shows its session', () => {
       ]),
     )
     expect(
-      await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
+      await engine.session
+        .tool('agent_act')
+        .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
     ).toEqual(expect.objectContaining({ok: true}))
     await expect
       .poll(() => screen.getByRole('button', {name: /^Show conciv launcher/}).getBoundingClientRect().left)
       .toBe(0)
     expect(screen.queryByRole('button', {name: /^Open conciv chat/})).not.toBeInTheDocument()
-    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'float'}]})).toEqual(
-      expect.objectContaining({ok: true}),
-    )
+    expect(
+      await engine.session
+        .tool('agent_act')
+        .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'float'}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: /^Open conciv chat/})).toBeVisible()
     expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
 
     expect(
-      await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
+      await engine.session
+        .tool('agent_act')
+        .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
     ).toEqual(expect.objectContaining({ok: true}))
     await userEvent.click(page.getByRole('button', {name: /^Show conciv launcher/}))
     await expect
       .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().left)
       .toBe(0)
-    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'float'}]})).toEqual(
-      expect.objectContaining({ok: true}),
-    )
+    expect(
+      await engine.session
+        .tool('agent_act')
+        .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'float'}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
     await expect
       .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().left)
       .toBeGreaterThan(0)
@@ -153,12 +171,12 @@ describe('an agent reaches the widget that shows its session', () => {
     expect(
       await engine.session
         .tool('agent_act')
-        .call({steps: [{ref: 'conciv launcher', action: 'moveTo', args: [{x: 50, y: 50}]}]}),
+        .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'moveTo', args: [{x: 50, y: 50}]}]}),
     ).toEqual(expect.objectContaining({ok: true}))
     const panelHeight = async () =>
       z
         .array(z.object({component: z.string(), size: z.object({width: z.number(), height: z.number()}).optional()}))
-        .parse(await engine.session.tool('agent_snapshot').call({}))
+        .parse(await engine.session.tool('agent_snapshot').call({tabId: ownTabId}))
         .find((listedComponent) => listedComponent.component === 'floating-panel')?.size?.height
     await expect.poll(panelHeight).toBe(360)
   })
@@ -308,12 +326,14 @@ describe('the agent writes in the composer', () => {
     const fresh = await engine.newSession()
     await showWidget(engine)
 
-    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
-      steps: [
-        {ref: 'Model: Opus 5.5', action: 'press'},
-        {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
-      ],
-    })
+    const outsideAct = await engine
+      .outside({client: 'conciv-test', session: SessionId.parse(engine.session.id)})
+      .call('agent_act', {
+        steps: [
+          {ref: 'Model: Opus 5.5', action: 'press'},
+          {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+        ],
+      })
     expect(outsideAct.isError).toBeUndefined()
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Sonnet 5.5')
 
@@ -330,12 +350,14 @@ describe('the agent writes in the composer', () => {
 
     const beforeShelving = (await engine.requests()).length
     await engine.reply(TestLLM.text('Shelved'))
-    const typedThenShip = engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
-      steps: [
-        {ref: 'Message the conciv agent', action: 'setValue', args: ['Shelve the crates']},
-        {ref: 'Ship the release', action: 'press'},
-      ],
-    })
+    const typedThenShip = engine
+      .outside({client: 'conciv-test', session: SessionId.parse(engine.session.id)})
+      .call('agent_act', {
+        steps: [
+          {ref: 'Message the conciv agent', action: 'setValue', args: ['Shelve the crates']},
+          {ref: 'Ship the release', action: 'press'},
+        ],
+      })
     const shelveAsk = await screen.findByRole('group', {name: 'Permission request'})
     await userEvent.click(within(shelveAsk).getByRole('button', {name: 'Allow once'}))
     await expect.element(shelveAsk).not.toBeInTheDocument()
@@ -429,7 +451,7 @@ describe('the agent writes in the composer', () => {
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
 
     await engine.reply(TestLLM.failAfter(new Error('The model is unavailable')))
-    const failedSend = engine.outside({client: 'conciv-test', tab: fresh.id}).call('agent_act', {
+    const failedSend = engine.outside({client: 'conciv-test', session: SessionId.parse(fresh.id)}).call('agent_act', {
       steps: [
         {ref: 'Message the conciv agent', action: 'setValue', args: ['Count the crates']},
         {ref: 'Message the conciv agent', action: 'submit'},
@@ -452,12 +474,14 @@ describe('the agent moves to another session on the same widget', () => {
     const engine = await startEngine(createEngine)
     const unwatched = await engine.newSession('Unwatched')
     await showWidget(engine)
-    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
-      steps: [
-        {ref: 'Model: Opus 5.5', action: 'press'},
-        {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
-      ],
-    })
+    const outsideAct = await engine
+      .outside({client: 'conciv-test', session: SessionId.parse(engine.session.id)})
+      .call('agent_act', {
+        steps: [
+          {ref: 'Model: Opus 5.5', action: 'press'},
+          {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+        ],
+      })
     expect(outsideAct.isError).toBeUndefined()
 
     const opened = z

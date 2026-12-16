@@ -6,7 +6,7 @@ import {untrack} from 'solid-js'
 import {createStore, unwrap} from 'solid-js/store'
 import {isCancelledError} from '@conciv/client'
 import type {DraftRow} from '@conciv/protocol'
-import {DraftItemSchema, type DraftItem} from '@conciv/types/chat-types'
+import {DraftItemSchema, ReasoningEffortSchema, type DraftItem} from '@conciv/types/chat-types'
 import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
 import {encodeAttachments} from '@conciv/ui-kit-chat/draft-storage'
 import {persistStore} from '@internal/frontend-app-api/persistence/persist'
@@ -91,6 +91,8 @@ export type PaneDraftStorage = {
   restore: (apply: DraftApply, signal: AbortSignal) => Promise<void>
   retry: () => void
   keptHere: (draft: DraftContent) => boolean
+  modelChoice: () => Pick<LocalDraft, 'model' | 'effort'>
+  setModelChoice: (modelChoice: Pick<LocalDraft, 'model' | 'effort'>) => void
 }
 
 function parseDraft(raw: string): PersistedDraft | null {
@@ -127,6 +129,8 @@ const LocalDraftSchema = z.object({
   items: z.array(DraftItemSchema).default([]),
   syncedAt: z.number().optional(),
   sent: z.array(z.number()).default([]),
+  model: z.string().optional(),
+  effort: ReasoningEffortSchema.nullable().optional(),
 })
 
 type LocalAttachment = z.infer<typeof LocalAttachmentSchema>
@@ -266,6 +270,8 @@ type LocalDraftWriter = {
   kept: () => LocalDraft | null
   takeStored: (stored: LocalDraft) => void
   settle: (verdict: DraftReconcile, row: DraftRow | null, edited: boolean) => void
+  modelChoice: PaneDraftStorage['modelChoice']
+  setModelChoice: PaneDraftStorage['setModelChoice']
 }
 
 function makeLocalDraftWriter(
@@ -408,7 +414,21 @@ function makeLocalDraftWriter(
     if (verdict.kind === 'cleared') return persisted.setStore('draft', 'syncedAt', undefined)
     if (row) persisted.setStore('draft', (draft) => draft && settledDraft(draft, row.updatedAt, true))
   }
-  return {writer, typed: () => document.draft, feed, resend, read, kept, takeStored, settle}
+  const modelChoice = () => ({model: document.draft?.model, effort: document.draft?.effort})
+  const setModelChoice: PaneDraftStorage['setModelChoice'] = (chosen) =>
+    persisted.setStore('draft', (draft) => ({...(draft ?? EMPTY_LOCAL_DRAFT), ...chosen}))
+  return {
+    writer,
+    typed: () => document.draft,
+    feed,
+    resend,
+    read,
+    kept,
+    takeStored,
+    settle,
+    modelChoice,
+    setModelChoice,
+  }
 }
 
 const ClaimsNoteSchema = z.object({type: z.literal('note')})
@@ -1006,6 +1026,8 @@ export function makeDraftStorage(paneDrafts: PaneDrafts, keep: DraftWriteChain, 
     writer: local?.writer,
     retry,
     keptHere: (draft) => holdsDraft(local?.kept(), draft),
+    modelChoice: () => local?.modelChoice() ?? {},
+    setModelChoice: (modelChoice) => local?.setModelChoice(modelChoice),
     storage: {
       getItem: () => {
         const row = paneDrafts.cachedDraft(sessionId)

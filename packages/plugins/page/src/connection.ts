@@ -18,7 +18,7 @@ import {z} from 'zod'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {RpcRegistration} from '@conciv/backend-plugin-api/effect/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED, PAGE_QUEUE_SYNC_MS} from './page-types.js'
 import {
   PageRaisedErrorSchema,
@@ -65,7 +65,7 @@ type PageError = Tool.Error | EvlogError
 const PageCall = Request.TaggedClass('PageCall')<
   {
     readonly sessionId: SessionId
-    readonly tabId: string
+    readonly tabId: BrowserTabId
     readonly requestId: string
     readonly command: Command
   },
@@ -75,11 +75,11 @@ const PageCall = Request.TaggedClass('PageCall')<
 
 type PageCall = InstanceType<typeof PageCall>
 
-type Target = {readonly sessionId: SessionId; readonly tabId: string}
+type Target = {readonly sessionId: SessionId; readonly tabId: BrowserTabId}
 
 export type Call = {
   readonly sessionId: SessionId
-  readonly tabId: string
+  readonly tabId: BrowserTabId
   readonly action: Work
   readonly reading: boolean
   readonly agentId: string
@@ -200,7 +200,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const calls = yield* RcMap.make({
     lookup: (_call: PageCall) => Effect.all({reply: Deferred.make<Outcome>(), gone: Deferred.make<void>()}),
   }).pipe(Scope.provide(work))
-  const lanes = yield* RcMap.make({lookup: (_sessionId: SessionId) => Semaphore.make(1)}).pipe(Scope.provide(work))
+  const lanes = yield* RcMap.make({lookup: (_tabId: BrowserTabId) => Semaphore.make(1)}).pipe(Scope.provide(work))
   const grants = yield* RcMap.make({lookup: (_sessionId: SessionId) => Semaphore.make(1)}).pipe(Scope.provide(work))
 
   const syncPermissions = (sessionId: SessionId, allow?: boolean) =>
@@ -226,7 +226,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       Effect.catchCause((cause) => Log.warn('the page permission sync failed', {sessionId, cause})),
     )
 
-  const emitCancel = (tabId: string, requestId: string) =>
+  const emitCancel = (tabId: BrowserTabId, requestId: string) =>
     registration.events
       .emit('control', {type: 'cancel', tabId, requestId})
       .pipe(Effect.catchCause((cause) => Log.warn('Cancelling a page request failed', {cause})))
@@ -234,7 +234,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const pendingCall = (requestId: string) =>
     RcMap.keys(calls).pipe(Effect.map((keys) => Arr.findFirst(keys, (call) => call.requestId === requestId)))
 
-  const ownedBy = (call: PageCall, owner: Target) => call.sessionId === owner.sessionId && call.tabId === owner.tabId
+  const ownedBy = (call: PageCall, owner: {readonly tabId: BrowserTabId}) => call.tabId === owner.tabId
 
   const ended = (gone: (call: PageCall) => boolean) =>
     RcMap.keys(calls).pipe(
@@ -259,8 +259,11 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const exchange = (call: PageCall): Effect.Effect<Result, PageError> =>
     Effect.gen(function* () {
       const pending = yield* RcMap.get(calls, call)
-      const listed = yield* ctx.browserTabs.list(call.sessionId)
-      if (!listed.tabs.some((tab) => tab.id === call.tabId) || (yield* Deferred.isDone(pending.gone)))
+      const open = yield* ctx.browserTabs.byId(call.tabId).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      )
+      if (!open || (yield* Deferred.isDone(pending.gone)))
         return yield* Effect.fail(pageErrors.TAB_GONE_BEFORE_DISPATCH())
       if (yield* Deferred.isDone(pending.reply)) return yield* Effect.interrupt
       yield* registration.events
@@ -306,15 +309,10 @@ export const make = Effect.fn('PageConnection.make')(function* (
   }
 
   const listed = (target: Target) =>
-    ctx.browserTabs
-      .list(target.sessionId)
-      .pipe(
-        Effect.flatMap((list) =>
-          list.tabs.some((tab) => tab.id === target.tabId)
-            ? Effect.succeed(target)
-            : Effect.fail(pageErrors.TAB_GONE_BEFORE_DISPATCH()),
-        ),
-      )
+    ctx.browserTabs.byId(target.tabId).pipe(
+      Effect.as(target),
+      Effect.mapError(() => pageErrors.TAB_GONE_BEFORE_DISPATCH()),
+    )
 
   const servingAgain = (target: Target, remainingMs: number) =>
     listed(target).pipe(
@@ -324,7 +322,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       Effect.catch(() => Effect.succeed(undefined)),
     )
 
-  const serialized = <A, E>(sessionId: SessionId, effect: Effect.Effect<A, E>) => withLane(lanes, sessionId, effect)
+  const serialized = <A, E>(tabId: BrowserTabId, effect: Effect.Effect<A, E>) => withLane(lanes, tabId, effect)
 
   const resent = (call: Call, command: Command, deadline: number, first: PageError) =>
     Effect.gen(function* () {
@@ -345,14 +343,14 @@ export const make = Effect.fn('PageConnection.make')(function* (
       }
       const deadline = Date.now() + command.timeoutMs
       const sent = deliver(target, command)
-      if (!call.reading) return yield* serialized(call.sessionId, sent)
+      if (!call.reading) return yield* serialized(call.tabId, sent)
       return yield* sent.pipe(Effect.catchIf(goneAfterDispatch, (gone) => resent(call, command, deadline, gone)))
     })
 
   const playQueue = Effect.fn('PageConnection.playQueue')(function* (
     sessionId: SessionId,
     play: {
-      readonly tabId: string
+      readonly tabId: BrowserTabId
       readonly action: Action
       readonly agentId: string
       readonly toolCallId: string
@@ -392,7 +390,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       )
     })
     yield* Effect.forkIn(
-      serialized(sessionId, playing).pipe(
+      serialized(play.tabId, playing).pipe(
         Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : settleAll(stopped()))),
       ),
       work,
@@ -435,7 +433,12 @@ export const make = Effect.fn('PageConnection.make')(function* (
             kind: 'page-queue',
             sessionID: sessionId,
             queueId: started.queueId,
-            caller: {origin: given.origin, client: given.client, clientSession: given.clientSession},
+            caller: {
+              origin: given.origin,
+              client: given.client,
+              clientSession: given.clientSession,
+              browserTabId: given.browserTabId,
+            },
           },
           run: Deferred.await(started.done).pipe(Effect.map(queueNotice)),
         })
@@ -540,7 +543,6 @@ export const make = Effect.fn('PageConnection.make')(function* (
 
   const deleted = (sessionId: SessionId) =>
     Effect.gen(function* () {
-      yield* RcMap.invalidate(lanes, sessionId)
       yield* RcMap.invalidate(grants, sessionId)
       yield* queues.cancelSession(sessionId)
       const owned = Arr.filter(yield* RcMap.keys(calls), (call) => call.sessionId === sessionId)
@@ -553,7 +555,11 @@ export const make = Effect.fn('PageConnection.make')(function* (
     event.type === 'session.deleted'
       ? deleted(event.data.sessionID)
       : ended((call) => call.tabId === event.data.tabId).pipe(
-          Effect.andThen(Effect.forkIn(syncPermissions(event.data.sessionID), work)),
+          Effect.andThen(
+            event.data.sessionID === undefined
+              ? Effect.void
+              : Effect.forkIn(syncPermissions(event.data.sessionID), work),
+          ),
           Effect.asVoid,
         ),
   )

@@ -392,11 +392,11 @@ export declare const Command: z.ZodObject<{
 }, z.core.$strip>;
 export declare const Control: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"command">;
-  tabId: z.ZodString;
+  tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
   requestId: z.ZodString;
 }, z.core.$strip>, z.ZodObject<{
   type: z.ZodLiteral<"cancel">;
-  tabId: z.ZodString;
+  tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
   requestId: z.ZodString;
 }, z.core.$strip>], "type">;
 export declare const CssBundleSchema: z.ZodObject<{
@@ -408,8 +408,8 @@ export declare const Definition: {
   readonly methods: {
     readonly command: {
       readonly input: z.ZodObject<{
-        sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
-        tabId: z.ZodString;
+        sessionId: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">>;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
         requestId: z.ZodString;
       }, z.core.$strip>;
       readonly output: z.ZodObject<{
@@ -774,8 +774,8 @@ export declare const Definition: {
     };
     readonly result: {
       readonly input: z.ZodObject<{
-        sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
-        tabId: z.ZodString;
+        sessionId: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">>;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
         requestId: z.ZodString;
         outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
           type: z.ZodLiteral<"success">;
@@ -865,7 +865,7 @@ export declare const Definition: {
     readonly operate: {
       readonly input: z.ZodObject<{
         sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
-        tabId: z.ZodString;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
         name: z.ZodString;
         input: z.ZodJSONSchema;
         reading: z.ZodBoolean;
@@ -890,7 +890,7 @@ export declare const Definition: {
       readonly input: z.ZodObject<{
         timeout: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
         sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
-        tabId: z.ZodString;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
       }, z.core.$strip>;
       readonly output: z.ZodObject<{
         applied: z.ZodBoolean;
@@ -1072,11 +1072,11 @@ export declare const Definition: {
     control: {
       schema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         type: z.ZodLiteral<"command">;
-        tabId: z.ZodString;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
         requestId: z.ZodString;
       }, z.core.$strip>, z.ZodObject<{
         type: z.ZodLiteral<"cancel">;
-        tabId: z.ZodString;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
         requestId: z.ZodString;
       }, z.core.$strip>], "type">;
     };

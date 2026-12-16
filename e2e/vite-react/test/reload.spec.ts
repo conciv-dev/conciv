@@ -142,7 +142,7 @@ test.describe('a reload', () => {
 test.describe('a draft typed in another browser', () => {
   test.use({signedIn: false})
 
-  test('the draft the engine saved from another browser replaces the copy this browser kept, after a reload', async ({
+  test('the draft the engine saved from another browser that opened the same session from the picker replaces the copy this browser kept, after a reload', async ({
     page,
     secondPage,
   }) => {
@@ -150,11 +150,19 @@ test.describe('a draft typed in another browser', () => {
     await loginWidget(page)
     await expectWidgetBoots(page, failures)
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
+    await composer.fill('Share this session')
+    await composer.press('Enter')
+    await expect(page.getByRole('button', {name: 'Session options', exact: true})).toHaveAccessibleDescription(
+      /^Share this session/,
+    )
     await composer.fill('the copy this browser kept')
 
     const otherFailures = collectFailures(secondPage)
     await loginWidget(secondPage)
     await expectWidgetBoots(secondPage, otherFailures)
+    await secondPage.getByRole('button', {name: 'Session options', exact: true}).click()
+    await secondPage.getByRole('button', {name: /^Session: /}).click()
+    await secondPage.getByRole('option', {name: /^Share this session, Edited /}).click()
     const otherComposer = secondPage.getByRole('textbox', {name: 'Message the conciv agent'})
     await expect(otherComposer).toHaveText('the copy this browser kept')
     await otherComposer.fill('the draft typed in the other browser')

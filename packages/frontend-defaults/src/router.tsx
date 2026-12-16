@@ -19,6 +19,7 @@ import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
 import {RouteError} from './shell/route-error.js'
+import {SessionNotFound} from './shell/session-not-found.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
@@ -78,6 +79,7 @@ export function createConcivRouter() {
     defaultPendingMs: MIN_DELAY.ms,
     defaultPendingMinMs: MIN_DELAY.minMs,
     defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: SessionNotFound,
     context: {
       conciv: {
         queryClient,

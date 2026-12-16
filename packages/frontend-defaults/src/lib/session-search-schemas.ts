@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {SessionId} from '@conciv/types/chat-types'
 
 export const sessionPickerSearchSchema = z.object({
   open: z.literal(true).optional().catch(undefined),
@@ -10,4 +11,5 @@ export const sessionPickerSearchSchema = z.object({
 
 export const panelSessionSearchSchema = z.object({
   popOut: z.literal('lost').optional().catch(undefined),
+  new: SessionId.optional().catch(undefined),
 })

@@ -14,6 +14,7 @@ import {
   ChatContentPartSchema,
   isHarnessSessionId,
   SessionId,
+  type BrowserTabId,
   type HarnessSessionId,
   type ReasoningEffort,
 } from '@conciv/types/chat-types'
@@ -74,7 +75,7 @@ export type TurnDeps = {
   systemPrompt: SystemPromptSources
   sessions: SessionPort
   toolNames: (sessionId: SessionId) => Promise<ReadonlySet<string>>
-  capabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
+  capabilities: (sessionId: SessionId, browserTabId: BrowserTabId | null) => Promise<CodeCapability[]>
   prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
   promptHooked: () => Promise<boolean>
   context: (name: RequestHookName, request: SessionRequest, signal: AbortSignal) => Promise<SessionRequest>
@@ -304,6 +305,7 @@ export function turnHooks(
     admit: async (turn) => {
       const sessionId = SessionId.parse(turn.threadId)
       if (await sessionDeleted(deps.sessions, sessionId)) throw deletedSessionError(sessionId)
+      await deps.sessions.ensure(sessionId)
     },
     plan: async (turn, runSignal) => {
       const sessionId = SessionId.parse(turn.threadId)
@@ -319,8 +321,16 @@ export function turnHooks(
       const normalizer = once(async () => toolNameNormalizer(await deps.toolNames(sessionId)))
       const toolSet = async () =>
         chatToolSet(
-          await deps.capabilities(sessionId),
-          {sessionId, agentId: sessionId, model, origin: 'chat', client: null, clientSession: null},
+          await deps.capabilities(sessionId, turn.browserTabId),
+          {
+            sessionId,
+            agentId: sessionId,
+            model,
+            origin: 'chat',
+            client: null,
+            clientSession: null,
+            browserTabId: turn.browserTabId,
+          },
           context.codeMode,
           deps.runtime,
         )
@@ -359,7 +369,6 @@ export function turnHooks(
         },
         tools: toolSet,
         setup: async () => {
-          await deps.sessions.ensure(sessionId)
           await deps.sessions.onRunStart(sessionId)
           await context.transcripts.sync(sessionId)
           const {inventory} = await toolSet()

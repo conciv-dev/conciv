@@ -38,6 +38,7 @@ export interface SessionInfo {
     viewed?: number
     /** @remarks Not implemented yet. Always undefined in this version. */
     archived?: number
+    deleted?: number
   }
   title?: string
   /** @remarks Not implemented yet. Always undefined in this version. */

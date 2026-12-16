@@ -1,5 +1,4 @@
 import {getRouteApi, linkOptions, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
-import {useQuery} from '@conciv/client'
 import {Button, ButtonLabel, Popover, Tooltip, buttonClass, cn} from '@conciv/ui-kit-system'
 import SlidersHorizontal from 'lucide-solid/icons/sliders-horizontal'
 import MessagesSquare from 'lucide-solid/icons/messages-square'
@@ -10,9 +9,10 @@ import PanelsTopLeft from 'lucide-solid/icons/panels-top-left'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {AddressBar} from './address-bar.js'
-import {SESSION_UNAVAILABLE, useCoreTitlebarItems} from './core-titlebar-items.js'
+import {useCoreTitlebarItems} from './core-titlebar-items.js'
 import {TITLEBAR_BUTTON} from './title-bar/title-bar-classes.js'
 import {TitlebarItem} from '@conciv/frontend-plugin-api'
+import type {SessionMeta} from '@conciv/protocol'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import type {StatusBarView} from '../pane/status-bar.js'
 import {useSettings} from '../app/preferences-provider.js'
@@ -25,12 +25,10 @@ import {useNotices, useAnnounce} from './notice-context.js'
 import {usePopOut} from './pop-out.js'
 import {Link} from '../lib/link.js'
 import {useSettingsExitLink, useSettingsReturnView} from '../lib/view-link.js'
-import {useStartSession} from '../app/start-session.js'
 import {PositionMenu} from './panel/position-menu.js'
 import type {PanelPlace} from './panel/place.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
-import {useRpc} from '../app/engine-provider.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -185,35 +183,23 @@ function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnTyp
   )
 }
 
-export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Element {
+export function SessionHeader(props: {views: readonly StatusBarView[]; session: SessionMeta | undefined}): JSX.Element {
   const params = sessionRoute.useParams()
-  const {utils} = useRpc()
   const router = useRouter()
   const canGoBack = useCanGoBack()
   const pane = usePane()
   const announce = useAnnounce()
   const sessionMenu = useSessionMenu(() => params().sessionId)
-  const startSession = useStartSession()
   const pluginHost = usePluginHost()
   const coreItems = useCoreTitlebarItems()
-  const newSession = () =>
-    startSession()
-      .then(({sessionId}) => sessionMenu.activate(sessionId))
-      .then(() => announce('Started a new session'))
-      .catch(() => undefined)
+  const newSession = () => router.navigate({to: '/panel'}).then(() => announce('Started a new session'))
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const popOut = usePopOut(() => params().sessionId)
   showPopOutLost(() => (search().popOut === 'lost' ? params().sessionId : undefined), popOut)
 
-  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
-  const row = () => (session.isPending ? undefined : session.data)
-  const usage = () => row()?.usage ?? null
-  const sessionName = () => {
-    if (session.isError) return SESSION_UNAVAILABLE
-    if (session.isPending) return 'Session'
-    return row()?.title || 'New session'
-  }
+  const usage = () => props.session?.usage ?? null
+  const sessionName = () => props.session?.title || 'New session'
   const sessionDescription = () =>
     pane.isRefreshing() ? `${sessionName()}, refreshing the conversation` : sessionName()
   const sessionDescriptionId = createUniqueId()
@@ -262,6 +248,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
       <TitleBar.Center>
         <AddressBar
           sessionId={params().sessionId}
+          session={props.session}
           views={props.views}
           working={working()}
           status={[...coreItems(), ...pluginHost.items(TitlebarItem).map((item) => item.value)]}
@@ -343,6 +330,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
                 <Suspense fallback={<SessionPillPending />}>
                   <SessionSelector
                     activeId={() => params().sessionId}
+                    session={props.session}
                     onActivate={sessionMenu.activate}
                     onNewSession={() => void newSession()}
                   />

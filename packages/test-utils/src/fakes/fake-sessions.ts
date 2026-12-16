@@ -137,13 +137,19 @@ export function createSessions(
   const addMarker = (sessionId: string, afterMessageId: string | null, kind: MarkerRow['kind']): void => {
     markers.push({id: `mrk_${crypto.randomUUID()}`, sessionId: SessionId.parse(sessionId), afterMessageId, kind})
   }
-  const create = (id: SessionId = makeSessionId()): {sessionId: SessionId; session: SessionMeta} => {
-    const made = meta({id}, now())
-    sessions.set(made.id, made)
-    history.set(made.id, [])
-    addMarker(made.id, null, 'new')
+  const ensure = (sessionId: string, opening: readonly ChatMessage[] = []): void => {
+    if (sessions.has(sessionId)) return
+    const asked = opening.find((message) => message.role === 'user')
+    const title = asked === undefined ? undefined : messageText(asked)
+    sessions.set(sessionId, meta({id: sessionId, title}, now()))
+    history.set(sessionId, [])
+    addMarker(sessionId, null, 'new')
     touch()
-    return {sessionId: made.id, session: made}
+  }
+  const create = (): {sessionId: SessionId; session: SessionMeta} => {
+    const sessionId = makeSessionId()
+    ensure(sessionId)
+    return {sessionId, session: found(sessionId)}
   }
   const listed = (includeHidden: boolean | undefined): SessionMeta[] =>
     byNewest([...sessions.values()].filter((session) => includeHidden === true || !session.hidden))
@@ -156,6 +162,7 @@ export function createSessions(
     history,
     touch,
     now,
+    ensure,
     setUsage: (sessionId: string, usage: UsageSnapshot) => {
       if (sessions.has(sessionId)) update(sessionId, {usage})
     },
@@ -211,8 +218,7 @@ export function createSessions(
         if (known?.hidden === true) return sessionNotFound()
         if (known !== undefined) return {sessionId: known.id}
         if (id === undefined) return {sessionId: create().sessionId}
-        if (!isSessionId(id)) return sessionNotFound()
-        return {sessionId: create(id).sessionId}
+        return sessionNotFound()
       },
       rename: ({sessionId, title}: {sessionId: string; title: string}) => {
         const renamed = update(sessionId, {title, updatedAt: now()}).title
@@ -224,12 +230,10 @@ export function createSessions(
         publish('session.deleted', {sessionID: sessionId})
         return {ok: true as const}
       },
-      model: ({sessionId, model}: {sessionId: string; model: string}) => ({
-        model: update(sessionId, {model}).model ?? model,
-      }),
-      effort: ({sessionId, effort}: {sessionId: string; effort: SessionMeta['effort']}) => ({
-        effort: update(sessionId, {effort}).effort,
-      }),
+      model: ({sessionId, model}: {sessionId: string; model: string}) => {
+        ensure(sessionId)
+        return {model: update(sessionId, {model}).model ?? model}
+      },
       switchHarness: ({
         sessionId,
         harnessId,
@@ -239,6 +243,7 @@ export function createSessions(
         harnessId: string
         model?: string | undefined
       }) => {
+        ensure(sessionId)
         update(sessionId, model === undefined ? {harnessKind: harnessId} : {harnessKind: harnessId, model})
         return {harnessId}
       },

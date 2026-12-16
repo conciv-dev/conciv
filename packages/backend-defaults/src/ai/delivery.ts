@@ -10,18 +10,24 @@ import {InMemoryLockStore} from '@tanstack/ai/locks'
 import {withEventMeta} from '@orpc/server'
 import {isRunPhaseTerminal, runLifecycleEvent, type ChatEvent, type RunPhase} from '@conciv/types/chat-event-types'
 import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import {z} from 'zod'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
 import {promiseInUnit} from '@internal/log/server'
 
 export type Turn =
-  | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]}
-  | {threadId: string; runId: string; kind: 'compact'}
+  | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]; browserTabId: BrowserTabId | null}
+  | {threadId: string; runId: string; kind: 'compact'; browserTabId: null}
 
 export type ChatJoin = {runId: string; lastEventId?: string}
 
-export type ChatSend = ChatJoin & {threadId: string; messages: readonly unknown[]; delivered?: readonly string[]}
+export type ChatSend = ChatJoin & {
+  threadId: string
+  messages: readonly unknown[]
+  delivered?: readonly string[]
+  browserTabId: BrowserTabId | null
+}
 
 export type ChatDelivery = {
   send: (request: ChatSend, signal?: AbortSignal) => AsyncGenerator<ChatEvent>
@@ -112,7 +118,13 @@ export function createDelivery({run, seenRun, debug, runtime}: DeliveryDeps): Ch
       if (await seenRun(params.runId)) return
       IdentifiedMessagesSchema.parse(params.messages)
       drive(
-        {threadId: params.threadId, runId: params.runId, kind: 'chat', delivered: request.delivered ?? []},
+        {
+          threadId: params.threadId,
+          runId: params.runId,
+          kind: 'chat',
+          delivered: request.delivered ?? [],
+          browserTabId: request.browserTabId,
+        },
         params.messages,
       ).catch((error: unknown) =>
         runtime.forkUnit(

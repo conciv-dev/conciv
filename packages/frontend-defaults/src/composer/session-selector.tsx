@@ -19,14 +19,14 @@ import {usePlatform, type ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
 import {useLocation, useNavigate, useSearch} from '@tanstack/solid-router'
-import {keepPreviousData, useInfiniteQuery, useQuery, useQueryClient} from '@conciv/client'
+import {keepPreviousData, useInfiniteQuery} from '@conciv/client'
 import {groupBy, isEqual, uniqBy} from 'es-toolkit'
 import Check from 'lucide-solid/icons/check'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import Sparkles from 'lucide-solid/icons/sparkles'
 import Plus from 'lucide-solid/icons/plus'
 import X from 'lucide-solid/icons/x'
-import {SessionMetaSchema, type SessionHit, type SessionMeta} from '@conciv/protocol'
+import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {HarnessListCursor} from '@conciv/types/harness-types'
 import {useAnnounce} from '../shell/notice-context.js'
 import {useHarnesses} from '../data/harness-meta.js'
@@ -156,30 +156,14 @@ function useSessionPages(search: () => string, allProjects: () => boolean) {
   return () => (search() === '' ? list : found)
 }
 
-function usePickerSessions() {
-  const {utils} = useRpc()
-  const queryClient = useQueryClient()
-  const sessions = useSessions()
-  return {
-    seed: (row: PickerSession) => {
-      queryClient.setQueryData(
-        utils.sessions.get.queryKey({input: {sessionId: row.id}}),
-        (cached) => cached ?? SessionMetaSchema.parse(row),
-      )
-      void sessions.refresh(row.id)
-    },
-    refreshAll: () => void sessions.refresh(),
-  }
-}
-
 export function SessionSelector(props: {
   activeId: () => string | null
+  session: SessionMeta | undefined
   onActivate: (id: string) => void
   onNewSession: () => void
   triggerId?: string
 }): JSX.Element {
-  const {utils} = useRpc()
-  const sessions = usePickerSessions()
+  const sessions = useSessions()
   const waits = readPickerWaits(usePlatform().timings)
   const announce = useAnnounce()
   const routeSearch = useSearch({strict: false})
@@ -201,13 +185,6 @@ export function SessionSelector(props: {
     if (details.inputValue.trim() === '') searchWriter.flush()
   }
   const shown = useSessionPages(search, allProjects)
-  const active = useQuery(() => {
-    const sessionId = props.activeId()
-    return {
-      ...utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
-      enabled: sessionId !== null,
-    }
-  })
   const harnesses = useHarnesses()
   const harnessSuffix = (s: SessionMeta): string =>
     harnesses.switchable() ? ` · ${harnesses.resolveName(s.harnessKind)}` : ''
@@ -243,7 +220,7 @@ export function SessionSelector(props: {
     if (row >= 0) scrollToRow?.(row)
   }
 
-  const activeRow = () => active.data ?? null
+  const activeRow = () => props.session ?? null
   const triggerLabel = () => activeRow()?.title || 'New session'
   const canRename = () => activeRow() !== null
 
@@ -262,7 +239,7 @@ export function SessionSelector(props: {
     const elsewhere = readElsewhere(session)
     if (elsewhere !== null) return openElsewhere(id, elsewhere)
     const switching = id !== activeId()
-    if (session) sessions.seed(session)
+    void sessions.refresh(id)
     props.onActivate(id)
     if (switching) announce(`Switched to ${session?.title ?? id}`)
   }
@@ -327,7 +304,7 @@ export function SessionSelector(props: {
       onHighlightChange={(details) => highlighted(details.highlightedValue)}
       closeOnSelect={readElsewhere(findSession(picker.highlighted)) === null}
       onOpenChange={(details) => {
-        if (details.open) sessions.refreshAll()
+        if (details.open) void sessions.refresh()
         if (!details.open) dismissPreview()
       }}
       openOnClick

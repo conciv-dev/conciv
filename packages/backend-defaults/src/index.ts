@@ -243,7 +243,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     if (delivered.length === 0) return null
     const runId = RunId.create(deps.ids)
     const driven = server
-      .drive({threadId: sessionId, runId, kind: 'chat', delivered: deliveredIds(delivered)}, [])
+      .drive({threadId: sessionId, runId, kind: 'chat', delivered: deliveredIds(delivered), browserTabId: null}, [])
       .catch((error: unknown) =>
         deps.runtime.forkUnit(
           'chat.wake',
@@ -304,7 +304,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       ),
     )
     if (!marked) throw deletedSessionError(sessionId)
-    await server.drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact'}, [])
+    await server.drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, [])
   }
 
   const buildCodeRunner = async (
@@ -314,7 +314,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     given: readonly CodeCapability[] | undefined,
   ): Promise<CodeRunner | null> => {
     const model = (await deps.sessions.row(sessionId))?.model ?? null
-    const capabilities = given ?? (await deps.capabilities(sessionId))
+    const capabilities = given ?? (await deps.capabilities(sessionId, caller.browserTabId))
     const toolSet = chatToolSet(
       capabilities,
       {sessionId, agentId: sessionId, model, ...caller},

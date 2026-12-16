@@ -1,7 +1,6 @@
 import {z} from 'zod'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import * as Rpc from './schema/rpc.js'
-import {BrowserTabId} from './schema/browser-tab.js'
 import {SourceLocSchema} from './source-location.js'
 
 export const ELEMENT_CAPTURE_KINDS = ['before', 'after'] as const
@@ -582,7 +581,7 @@ export const Outcome = z.discriminatedUnion('type', [
   }),
 ])
 export type Outcome = z.infer<typeof Outcome>
-const request = {sessionId: SessionId, tabId: BrowserTabId, requestId: z.string()}
+const request = {sessionId: SessionId.optional(), tabId: BrowserTabId, requestId: z.string()}
 const errors = {unavailable: z.object({})}
 export const Control = z.discriminatedUnion('type', [
   z.object({type: z.literal('command'), tabId: BrowserTabId, requestId: z.string()}),

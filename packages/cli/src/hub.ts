@@ -6,9 +6,11 @@ import {McpServer, type ServerContext, type Tool} from '@modelcontextprotocol/se
 import {serveStdio} from '@modelcontextprotocol/server/stdio'
 import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
 import {
-  CONCIV_CLAUDE_SESSION_HEADER,
+  BrowserTabId,
+  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
+  HarnessSessionId,
   SessionId,
 } from '@conciv/types/chat-types'
 import {initContributions} from '@conciv/harness/init/registry'
@@ -23,7 +25,13 @@ const NO_TIMEOUT_MS = 2 ** 31 - 1
 const TAB_INPUT = {
   type: 'string',
   description:
-    'The tab to act in: a tab id list_tabs listed. Leave it out when one conciv dev server is running, to act outside any tab.',
+    'The browser tab (a page) to act on: a tab id (tab_...) list_tabs listed; it finds the dev server that holds the page. Leave it out to act on no page.',
+}
+
+const SESSION_INPUT = {
+  type: 'string',
+  description:
+    'The conciv session (a chat) to run in: a session id (ses_...) list_tabs listed. Leave it out to run in your own session; with neither tab nor session, one conciv dev server must be running.',
 }
 
 const HUB_TOOLS: readonly Tool[] = [
@@ -31,7 +39,13 @@ const HUB_TOOLS: readonly Tool[] = [
     name: 'list_tabs',
     description:
       "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does.",
-    inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tab: {type: 'string', description: 'List only this page.'},
+        session: {type: 'string', description: 'List only this session.'},
+      },
+    },
   },
   {
     name: 'execute_typescript',
@@ -39,7 +53,11 @@ const HUB_TOOLS: readonly Tool[] = [
       'Run TypeScript in the conciv sandbox of the running app, acting in the conciv browser tab passed as tab. Every capability is an async external_* function; call discover_tools first for their typed signatures. A script still running is answered as a job to read with wait_jobs.',
     inputSchema: {
       type: 'object',
-      properties: {typescriptCode: {type: 'string', description: 'The script; return its result.'}, tab: TAB_INPUT},
+      properties: {
+        typescriptCode: {type: 'string', description: 'The script; return its result.'},
+        tab: TAB_INPUT,
+        session: SESSION_INPUT,
+      },
       required: ['typescriptCode'],
     },
   },
@@ -49,25 +67,25 @@ const HUB_TOOLS: readonly Tool[] = [
       'Look up conciv sandbox capabilities of the running app: the TypeScript signature, description and declared errors of each named capability of execute_typescript, in the tab passed as tab. Pass an empty toolNames to list every capability by name, grouped by namespace, with its one-line summary and no signature; then ask for the ones you need by name.',
     inputSchema: {
       type: 'object',
-      properties: {toolNames: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},
+      properties: {toolNames: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT, session: SESSION_INPUT},
       required: ['toolNames'],
     },
   },
   {
     name: 'wait_jobs',
     description:
-      'Wait for conciv background jobs: the jobs execute_typescript answered as running, in the tab passed as tab, and return each one that finished.',
+      'Wait for conciv background jobs: the jobs execute_typescript answered as running, in the session its reply names, and return each one that finished.',
     inputSchema: {
       type: 'object',
-      properties: {jobs: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},
+      properties: {jobs: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT, session: SESSION_INPUT},
     },
   },
 ]
 
 const HUB_INSTRUCTIONS =
-  "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the tab; it also returns each project's instructions. Then call discover_tools with that tab for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them. A script that is still running comes back as a job; read it with wait_jobs. Pass tab on every call when more than one conciv dev server runs."
+  "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the page; it also returns each project's instructions. Then call discover_tools with that page's tab id for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them; you run in your own session unless you pass session. A script that is still running comes back as a job; read it with wait_jobs and the session its reply names. Pass tab or session on every call when more than one conciv dev server runs."
 
-const ArgumentsSchema = z.object({tab: SessionId.optional()}).loose()
+const ArgumentsSchema = z.object({tab: BrowserTabId.optional(), session: SessionId.optional()}).loose()
 
 const CauseSchema = z.object({cause: z.unknown()})
 
@@ -91,19 +109,29 @@ type Lookup = {owner: Usable | null; failure: Unreachable | null}
 
 type CallParams = {name: string; arguments?: Record<string, unknown>}
 
+type Named = {tab?: BrowserTabId; session?: SessionId}
+
 export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Promise<CliOutcome> {
   const home = concivHome({env})
-  const sessionVariable = initContributions[agent].hub?.sessionEnv
-  const nativeId = sessionVariable === undefined ? '' : (env[sessionVariable]?.trim() ?? '')
-  const headers = {
-    [CONCIV_ORIGIN_HEADER]: 'hub',
-    [CONCIV_CLIENT_HEADER]: agent,
-    ...(nativeId === '' ? {} : {[CONCIV_CLAUDE_SESSION_HEADER]: nativeId}),
+  const declared = initContributions[agent].hub
+  const sessionVariable = declared?.sessionEnv
+  const startedSession =
+    HarnessSessionId.safeParse(sessionVariable === undefined ? undefined : env[sessionVariable]?.trim()).data ??
+    HarnessSessionId.parse(crypto.randomUUID())
+
+  function callSession(context: ServerContext): HarnessSessionId {
+    const fromCall = declared?.sessionMeta?.(context.mcpReq._meta ?? {})
+    return HarnessSessionId.safeParse(fromCall).data ?? startedSession
   }
 
   function callEngine(engine: Usable, params: CallParams, context: ServerContext, timeout = NO_TIMEOUT_MS) {
     const progressToken = context.mcpReq._meta?.progressToken
     const signal = AbortSignal.any([context.mcpReq.signal, AbortSignal.timeout(timeout)])
+    const headers = {
+      [CONCIV_ORIGIN_HEADER]: 'hub',
+      [CONCIV_CLIENT_HEADER]: agent,
+      [CONCIV_HARNESS_SESSION_HEADER]: callSession(context),
+    }
     return withEngineMcp(engine.mcpUrl, headers, signal, (client) =>
       client.request(
         {method: 'tools/call', params},
@@ -170,8 +198,8 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return {content: [{type: 'text' as const, text: JSON.stringify(listing)}], structuredContent: listing}
   }
 
-  function lookUp(engine: Usable, tab: SessionId, context: ServerContext): Promise<Lookup> {
-    return readTabs(engine, {tab}, context).then(
+  function lookUp(engine: Usable, named: Named, context: ServerContext): Promise<Lookup> {
+    return readTabs(engine, named, context).then(
       (answer) => {
         const read = readTabsAnswer(answer)
         if (read.tabs === null) return {owner: null, failure: {root: engine.row.root, error: read.failure}}
@@ -181,13 +209,14 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
-  async function tabOwner(engines: Engines, tab: SessionId, context: ServerContext): Promise<Target> {
-    const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, tab, context)))
+  async function tabOwner(named: Named, tab: string, context: ServerContext): Promise<Target> {
+    const engines = await readEngines()
+    const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, named, context)))
     const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
     const missed = [...engines.unreachable, ...lookups.flatMap((lookup) => lookup.failure ?? [])]
     if (owner === undefined && missed.length > 0) {
-      const named = missed.map((entry) => `${entry.root} (${entry.error})`).join('; ')
-      return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named}).message}
+      const silent = missed.map((entry) => `${entry.root} (${entry.error})`).join('; ')
+      return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silent}).message}
     }
     if (owner === undefined && engines.usable.length === 0)
       return {engine: null, failure: cliErrors.NO_ENGINE_RUNNING({home}).message}
@@ -200,9 +229,10 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return {engine: owner, failure: null}
   }
 
-  async function target(tab: SessionId | undefined, context: ServerContext): Promise<Target> {
+  async function target(named: Named, context: ServerContext): Promise<Target> {
+    const id = named.tab ?? named.session
+    if (id !== undefined) return tabOwner(named, id, context)
     const engines = await readEngines()
-    if (tab !== undefined) return tabOwner(engines, tab, context)
     const [only, second] = engines.usable
     if (only !== undefined && second === undefined) return {engine: only, failure: null}
     if (only !== undefined)
@@ -211,21 +241,21 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
         failure: cliErrors.TAB_NEEDED({roots: engines.usable.map((engine) => engine.row.root).join(', ')}).message,
       }
     if (engines.unreachable.length === 0) return {engine: null, failure: cliErrors.NO_ENGINE_RUNNING({home}).message}
-    const named = engines.unreachable.map((entry) => `${entry.root} (${entry.error})`).join('; ')
-    return {engine: null, failure: cliErrors.NO_USABLE_RUNNER({named}).message}
+    const silent = engines.unreachable.map((entry) => `${entry.root} (${entry.error})`).join('; ')
+    return {engine: null, failure: cliErrors.NO_USABLE_RUNNER({named: silent}).message}
   }
 
   async function forward(
     params: CallParams,
-    tab: SessionId | undefined,
+    named: Named,
     context: ServerContext,
     resent = false,
   ): Promise<CallAnswer> {
-    const picked = await target(tab, context)
+    const picked = await target(named, context)
     if (picked.engine === null) return failed(picked.failure)
     const engine = picked.engine
     return callEngine(engine, params, context).catch((error: unknown): Promise<CallAnswer> | CallAnswer => {
-      if (!resent && unrun(error)) return forward(params, tab, context, true)
+      if (!resent && unrun(error)) return forward(params, named, context, true)
       const reason = {root: engine.row.root, reason: errorText(error)}
       return failed((resent ? cliErrors.CALL_RESENT_FAILED(reason) : cliErrors.CALL_FAILED(reason)).message)
     })
@@ -236,8 +266,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       return failed(cliErrors.HUB_TOOL_UNKNOWN({name: params.name}).message)
     const args = ArgumentsSchema.safeParse(params.arguments ?? {})
     if (!args.success) return failed(cliErrors.HUB_TAB_INVALID().message)
-    if (params.name === 'list_tabs' && args.data.tab === undefined) return listAllTabs(context)
-    return forward(params, args.data.tab, context)
+    const {tab, session} = args.data
+    if (params.name === 'list_tabs' && tab === undefined && session === undefined) return listAllTabs(context)
+    return forward(params, {tab, session}, context)
   }
 
   function hubServer(): McpServer {

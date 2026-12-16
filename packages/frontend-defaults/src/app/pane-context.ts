@@ -1,6 +1,7 @@
 import {createContext, onCleanup, useContext, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import type {ChatSession} from '@conciv/client'
+import type {SessionMeta} from '@conciv/protocol'
 import {widgetErrors} from '@conciv/errors'
 import type {SessionStatus, ViewportContextValue} from '@conciv/ui-kit-chat'
 import type {TitleBarScroll} from '../shell/title-bar/fold.types.js'
@@ -16,6 +17,7 @@ export type PaneContextValue = {
   newSession: () => void
   replaceSession: (sessionId: string) => Promise<void>
   chat: Accessor<ChatSession>
+  session: Accessor<SessionMeta | undefined>
   refresh: () => void
   isRefreshing: Accessor<boolean>
   status: Accessor<SessionStatus>

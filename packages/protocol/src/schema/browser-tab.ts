@@ -1,11 +1,8 @@
 import {z} from 'zod'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 
 export const WidgetId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u)
 export type WidgetId = z.infer<typeof WidgetId>
-
-export const BrowserTabId = z.string().regex(/^tab_[a-f0-9-]{36}(\.[a-f0-9-]{36}){0,7}$/u)
-export type BrowserTabId = z.infer<typeof BrowserTabId>
 
 export const WIDGET_HISTORY_MAX_BYTES = 256 * 1024
 
@@ -61,7 +58,7 @@ export const BrowserTabList = z.object({tabs: z.array(BrowserTab), focusedTabId:
 export type BrowserTabList = z.infer<typeof BrowserTabList>
 
 export const BrowserTabOpen = z.object({
-  sessionId: SessionId,
+  sessionId: SessionId.optional(),
   connectionId: z.string().min(1).max(256),
   tab: BrowserTab,
 })

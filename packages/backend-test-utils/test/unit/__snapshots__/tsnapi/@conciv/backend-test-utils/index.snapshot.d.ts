@@ -25,10 +25,12 @@ export type Outside = {
   call: (_: string, _?: unknown, _?: OutsideCallOptions) => Promise<OutsideReply>;
   execute: (_: string, _?: OutsideCallOptions) => Promise<OutsideReply>;
   wait: (_?: string[]) => Promise<OutsideReply>;
+  tabs: () => Promise<Record<string, unknown>[]>;
 };
 export type OutsideAgent = {
   client?: string;
-  tab?: string;
+  tab?: BrowserTabId;
+  session?: SessionId;
 };
 export type OutsideReply = CodeReply;
 export type ToolFailure = HarnessEngineToolFailure;

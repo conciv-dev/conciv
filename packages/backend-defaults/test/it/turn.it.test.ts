@@ -1,6 +1,7 @@
 import {describe} from 'vitest'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {sendTurn} from '../utils/program-rows.js'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 
 describe.concurrent('a conversation', () => {
@@ -111,21 +112,43 @@ describe.concurrent('the session', () => {
 })
 
 describe.concurrent('model and harness', () => {
-  test('the model and effort the user picked reach the next request', async ({createEngine, connect, expect}) => {
+  test('a send carries the model and effort the user picked: a refused first send leaves no session, the first accepted one makes the session with them, a refused later one changes nothing, and an accepted later one changes them', async ({
+    createEngine,
+    connect,
+    expect,
+  }) => {
     const engine = await createEngine()
-    const sessionId = engine.session.id
+    const sessionId = 'ses_00000000-0000-4000-8000-000000000002'
     const rpc = connect(engine)
-    await engine.reply(TestLLM.text('Thinking hard'))
+    await engine.reply(TestLLM.text('Thinking hard'), TestLLM.text('Quick now'))
 
-    await rpc.sessions.model({sessionId, model: 'sonnet'})
-    await rpc.sessions.effort({sessionId, effort: 'high'})
-    await engine.session.send('Hello')
+    await expect(sendTurn(rpc, sessionId, 'Hello', {model: 'gpt-0'})).rejects.toMatchObject({code: 'UNKNOWN_MODEL'})
+    await expect(sendTurn(rpc, sessionId, 'Hello', {model: 'claude-haiku-4-5', effort: 'high'})).rejects.toMatchObject({
+      code: 'UNSUPPORTED_EFFORT',
+    })
+    await expect(rpc.sessions.get({sessionId})).rejects.toMatchObject({code: 'NOT_FOUND'})
+    expect((await rpc.sessions.list({includeHidden: true})).sessions.map((listed) => listed.id)).not.toContain(
+      sessionId,
+    )
 
-    const [request] = await engine.requests()
-    expect(request).toMatchObject({model: 'sonnet', effort: 'high'})
+    await sendTurn(rpc, sessionId, 'Hello', {model: 'sonnet', effort: 'high'})
+    expect(await rpc.sessions.get({sessionId})).toMatchObject({model: 'sonnet', effort: 'high'})
+
+    await expect(sendTurn(rpc, sessionId, 'Again', {model: 'claude-haiku-4-5', effort: 'high'})).rejects.toMatchObject({
+      code: 'UNSUPPORTED_EFFORT',
+    })
+    expect(await rpc.sessions.get({sessionId})).toMatchObject({model: 'sonnet', effort: 'high'})
+
+    await sendTurn(rpc, sessionId, 'Again', {model: 'claude-haiku-4-5'})
+    expect(await rpc.sessions.get({sessionId})).toMatchObject({model: 'claude-haiku-4-5', effort: null})
+
+    await expect(sendTurn(rpc, sessionId, 'Once more', {model: 'gpt-0'})).rejects.toMatchObject({
+      code: 'UNKNOWN_MODEL',
+    })
+    expect(await engine.requests()).toMatchObject([{model: 'sonnet', effort: 'high'}, {model: 'claude-haiku-4-5'}])
   })
 
-  test('a session switched to another harness sends its next turn there with the whole history', async ({
+  test('a harness picked before the first message makes the session, and a session switched to another harness sends its next turn there with the whole history', async ({
     createEngine,
     connect,
     expect,
@@ -137,6 +160,11 @@ describe.concurrent('model and harness', () => {
     const sessionId = engine.session.id
     const rpc = connect(engine)
     await engine.reply(TestLLM.text('Hello Ada'), TestLLM.text('You said your name is Ada'))
+    const unsent = 'ses_00000000-0000-4000-8000-000000000001'
+
+    await rpc.sessions.switchHarness({sessionId: unsent, harnessId: 'second'})
+    await expect(rpc.sessions.get({sessionId: unsent})).resolves.toMatchObject({harnessKind: 'second'})
+    expect((await rpc.markers.list({sessionId: unsent})).map((marker) => marker.kind)).toEqual(['new'])
 
     await engine.session.send('My name is Ada')
     await rpc.sessions.switchHarness({sessionId, harnessId: 'second', model: 'gpt-6'})

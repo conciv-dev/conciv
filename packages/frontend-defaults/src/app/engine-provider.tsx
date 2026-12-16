@@ -12,6 +12,7 @@ import {
 } from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 
+import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
 import {createBrowserEngine} from './browser-engine.js'
 import {createConnectionStatus} from './connection-status.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
@@ -32,6 +33,7 @@ const engineContext = createSimpleContext({
   gate: false,
   init: (): EngineContext => {
     const platform = usePlatform()
+    const {tab} = useBrowserTab()
     const opened = openEngine(platform.engine, platform.timings?.engine)
     const engine = opened.engine
     const firstEngine = untrack(engine)
@@ -39,7 +41,7 @@ const engineContext = createSimpleContext({
     const session = {read: (): string | null => null}
     const client = makeEngineRpcClient(
       servers ? () => engine()?.connection : callsOnceConnected(() => (engine() ?? firstEngine).connection),
-      () => session.read(),
+      {session: () => session.read(), tab: () => tab},
     )
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()

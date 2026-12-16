@@ -59,6 +59,7 @@ describe('a TanStack page operation runs in the tab the platform picks', () => {
     await renderTestApp({
       engine,
       plugins: [pageTestPlugin],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await served.arrived
     await Promise.race([openedFocused.arrived, updatedFocused.arrived])

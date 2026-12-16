@@ -24,7 +24,7 @@ export const layer = Layer.effectDiscard(
     const db = (yield* Database.Service).db
     yield* bus.project(BrowserTabEvent.Opened, (event) => {
       const row = {
-        session_id: event.data.sessionID,
+        session_id: event.data.sessionID ?? null,
         connection_id: event.data.connectionId,
         open: true,
         ...readState(event.data.tab, event.created),
@@ -40,7 +40,7 @@ export const layer = Layer.effectDiscard(
       db
         .update(TabTable)
         .set(readState(event.data.tab, event.created))
-        .where(and(eq(TabTable.id, event.data.tabId), eq(TabTable.session_id, event.data.sessionID)))
+        .where(eq(TabTable.id, event.data.tabId))
         .run()
         .pipe(Effect.orDie),
     )

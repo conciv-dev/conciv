@@ -1,14 +1,15 @@
 import {Log} from '@internal/log'
-import {Cause, Duration, Effect, Option, Schedule, Semaphore, Stream} from 'effect'
+import {Cause, Duration, Effect, Schedule, Semaphore} from 'effect'
 import {z} from 'zod'
 import {isEngineUnreachable, type ConcivClient} from '@conciv/client'
 import {createEffectClient} from '@orpc/effect'
-import {BrowserTab, type BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import {SECRET_KEY} from '@conciv/types/secret-key'
 
 type OpenBrowserTab = {
-  readonly client: Pick<ConcivClient, 'tabs' | 'event'>
-  readonly sessionId: string
+  readonly client: Pick<ConcivClient, 'tabs'>
+  readonly sessionId: string | undefined
   readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
   readonly redact: (href: string) => string
   readonly refused: (title: string) => void
@@ -90,17 +91,6 @@ const scopedSignal = Effect.acquireRelease(
   (controller) => Effect.sync(() => controller.abort()),
 ).pipe(Effect.map((controller) => controller.signal))
 
-function sessionCreated(input: OpenBrowserTab, signal: AbortSignal) {
-  return Stream.fromAsyncIterable(
-    input.client.event.subscribe({types: ['session.created'], signal}),
-    (cause) => cause,
-  ).pipe(
-    Stream.filter((event) => event.type === 'session.created' && event.data.sessionID === input.sessionId),
-    Stream.runHead,
-    Effect.map(Option.isSome),
-  )
-}
-
 function held(input: OpenBrowserTab, signal: AbortSignal): Effect.Effect<void, unknown> {
   const opened = Effect.suspend(() =>
     createEffectClient(input.client.tabs).open(
@@ -117,7 +107,7 @@ function held(input: OpenBrowserTab, signal: AbortSignal): Effect.Effect<void, u
     Effect.asVoid,
     Effect.catchIf(
       (cause) => readCode(cause) === 'NOT_FOUND',
-      () => sessionCreated(input, signal).pipe(Effect.flatMap((born) => (born ? held(input, signal) : Effect.void))),
+      () => Effect.void,
     ),
     Effect.catchIf(
       (cause) => readCode(cause) === 'UNAVAILABLE',

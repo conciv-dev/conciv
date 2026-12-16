@@ -2,7 +2,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import {z} from 'zod'
 import type {CodeReply} from '@conciv/protocol'
-import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
+import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, type BrowserTabId, type SessionId} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {externalCallProgram} from './call-tool.js'
 
@@ -18,7 +18,7 @@ const ReplySchema = z.object({
   isError: z.boolean().optional(),
 })
 
-export type OutsideAgent = {client?: string; tab?: string}
+export type OutsideAgent = {client?: string; tab?: BrowserTabId; session?: SessionId}
 
 export type OutsideReply = CodeReply
 
@@ -30,7 +30,10 @@ export type Outside = {
   call: (name: string, input?: unknown, options?: OutsideCallOptions) => Promise<OutsideReply>
   execute: (typescriptCode: string, options?: OutsideCallOptions) => Promise<OutsideReply>
   wait: (jobs?: string[]) => Promise<OutsideReply>
+  tabs: () => Promise<Record<string, unknown>[]>
 }
+
+const TabsSchema = z.object({tabs: z.array(z.record(z.string(), z.unknown()))})
 
 const RunningSchema = z.object({job: z.string(), status: z.literal('running')})
 
@@ -92,10 +95,13 @@ function readReply(raw: unknown): OutsideReply {
 
 export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent = {}): Outside {
   const client = agent.client ?? TERMINAL_CLIENT
-  const tab = agent.tab === undefined ? {} : {tab: agent.tab}
+  const target = {
+    ...(agent.tab === undefined ? {} : {tab: agent.tab}),
+    ...(agent.session === undefined ? {} : {session: agent.session}),
+  }
   const callTool = (name: string, args: Record<string, unknown>) =>
     connected(apiBase, token, client, async (mcp) =>
-      readReply(await mcp.callTool({name, arguments: {...args, ...tab}})),
+      readReply(await mcp.callTool({name, arguments: {...args, ...target}})),
     )
   const waitJobs = (jobs?: string[]) => callTool('wait_jobs', jobs === undefined ? {} : {jobs})
   const followed = async (reply: Promise<OutsideReply>, options: OutsideCallOptions = {}): Promise<OutsideReply> =>
@@ -116,5 +122,6 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
         .then((program) => execute(program, options)),
     execute,
     wait: waitJobs,
+    tabs: async () => TabsSchema.parse(replyJson(await callTool('list_tabs', {}))).tabs,
   }
 }

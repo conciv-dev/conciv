@@ -7,7 +7,7 @@ import type {ConcivClient} from '@conciv/client'
 import type {ServerRef as EngineServerRef, Servers as EngineServers} from '@conciv/client'
 import type {Persisted, StoreFrom, StoreType} from './core.js'
 import type {IconName, Link} from './registries.js'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 
 export type SessionModels = Awaited<ReturnType<ConcivClient['meta']['models']>>
 
@@ -241,11 +241,10 @@ export interface Sessions {
   list(): readonly SessionRef[]
   current(): MountedSession | undefined
   /**
-   * The session this page answers for, the one the engine and outside agents drive. While the panel shows a session
-   * it is that one. While the panel is closed, before its first open included, it is the session the panel last
-   * showed, else the newest session. Reactive.
+   * The session this page answers for, the one the engine and outside agents drive: the session the page shows, or
+   * none. While the panel is closed it is the session the panel last showed. Reactive.
    *
-   * @returns The attached session; undefined while no session is known.
+   * @returns The attached session; undefined while the page shows no session.
    */
   attached(): AttachedSession | undefined
 }

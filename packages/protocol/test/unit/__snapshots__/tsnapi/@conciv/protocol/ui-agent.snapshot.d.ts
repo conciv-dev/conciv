@@ -253,7 +253,7 @@ export declare const UiAgent: {
     };
     changed: {
       input: z.ZodObject<{
-        tabId: z.ZodString;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
         change: z.ZodObject<{
           ref: z.ZodString;
           component: z.ZodString;
@@ -284,7 +284,7 @@ export declare const UiAgent: {
     call: {
       schema: z.ZodObject<{
         requestId: z.ZodString;
-        tabId: z.ZodString;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
         request: z.ZodDiscriminatedUnion<[z.ZodObject<{
           type: z.ZodLiteral<"snapshot">;
         }, z.core.$strict>, z.ZodObject<{
@@ -331,7 +331,7 @@ export declare const UiAgent: {
     cancel: {
       schema: z.ZodObject<{
         requestId: z.ZodString;
-        tabId: z.ZodString;
+        tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
       }, z.core.$strip>;
     };
   };

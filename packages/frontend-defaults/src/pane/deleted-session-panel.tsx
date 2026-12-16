@@ -13,14 +13,13 @@ import {
   usePaneDrafts,
   type MovedDraft,
 } from './draft-storage.js'
-import {useStartSession} from '../app/start-session.js'
+import {SessionId} from '@conciv/types/chat-types'
 import {usePane} from '../app/pane-context.js'
 
 export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const log = useLog()
   const paneDrafts = usePaneDrafts()
   const announce = useAnnounce()
-  const startSession = useStartSession()
   const pane = usePane()
   const {keepDraft} = useLiveSessions()
   const [carried] = createResource(
@@ -41,7 +40,7 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const move = useMutation(() => ({
     mutationFn: async () => {
       const moved = await logMoveFailure(readMovedDraft(paneDrafts, keepDraft, props.sessionId))
-      const {sessionId} = await startSession()
+      const sessionId = SessionId.parse(`ses_${crypto.randomUUID()}`)
       if (!movesNothing(moved)) await logMoveFailure(carryMovedDraft(paneDrafts, keepDraft, sessionId, moved))
       await clearMovedDraft(paneDrafts, keepDraft, props.sessionId)
       return sessionId

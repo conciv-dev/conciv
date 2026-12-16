@@ -1,4 +1,4 @@
-import {describe, expect, test, it} from 'vitest'
+import {describe, expect, test, it, onTestFinished} from 'vitest'
 import {lazy, onCleanup, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
@@ -6,13 +6,13 @@ import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
-import {browserTabsOnceAnyShown, browserTabsOnceCounted} from '../utils/engine-client.js'
+import {addSession, browserTabsOnceAnyShown, browserTabsOnceCounted, readSession} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
-import {BrowserTabId, type HistoryCommand} from '@conciv/protocol/schema/browser-tab'
+import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {boardEngine} from '../utils/sample-engines.js'
 import {expectConnectionClosed, findSettingsRow, openConnection, pressSettings} from '../utils/connection-card.js'
 import {
@@ -384,10 +384,12 @@ describe('phone width', () => {
           })
       },
     })
+    const engine = boardEngine()
+    const phone = await addSession(engine, 'Phone')
     await mountShell({
-      engine: boardEngine(),
+      engine,
       plugins: [{id: 'shelf', plugin: shelf}],
-      initialEntries: ['/panel/ses_phone/shell-board:desk?open=true'],
+      initialEntries: [`/panel/${phone}/shell-board:desk?open=true`],
     })
 
     const desk = page.getByRole('tab', {name: 'Desk', exact: true})
@@ -454,6 +456,7 @@ describe('opening and closing the panel', () => {
     await mountShell({engine, initialEntries: ['/']})
 
     expect((await browserTabsOnceAnyShown(engine)).tabs.map((tab) => tab.title)).toEqual([document.title])
+    expect(await createORPCClient<EngineClient>(engine.connect().link).tabs.sessions()).toEqual([])
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const opened = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(opened).toBeVisible()
@@ -504,36 +507,64 @@ describe('opening and closing the panel', () => {
 
 describe('where the app opens', () => {
   it.each(['/?open=true', '/panel?open=true'])(
-    'the address %s opens the newest session, and /panel opens a session started on the engine outside this widget',
+    'the address %s opens an empty new chat at a fresh session id the engine does not have, and its first message makes the session, leaves the new chat address while the reply is still coming with the composer, its focus and its draft kept, and titles the header',
     async (address) => {
+      const user = userEvent.setup()
       const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
+      const gate = engine.gate()
+      engine.reply(FakeLLM.text('Here is the launch plan'))
       const history = createMemoryHistory({initialEntries: [address]})
       await mountShell({engine, history})
 
       expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-      expect(
-        await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'}),
-      ).toBeVisible()
-
-      const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.create(undefined)
-      history.push('/panel?open=true')
       expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
+      const sessionId = SessionId.parse(history.location.pathname.replace('/panel/', ''))
+      expect(new URLSearchParams(history.location.search).get('new')).toBe(sessionId)
+      await expect(readSession(engine, sessionId)).rejects.toMatchObject({code: 'NOT_FOUND'})
+
+      const composer = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+      const sent = Promise.withResolvers<void>()
+      onTestFinished(history.subscribe(() => !history.location.search.includes('new=') && sent.resolve()))
+      await user.type(composer, 'Plan the launch{Enter}')
+      await gate.started
+      await user.type(composer, 'And the rollback')
+      await sent.promise
       expect(history.location.pathname).toBe(`/panel/${sessionId}`)
+      expect(screen.queryByText('Here is the launch plan')).not.toBeInTheDocument()
+      expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toBe(composer)
+      await expect.element(composer).toHaveFocus()
+      expect(composer).toHaveTextContent('And the rollback')
+      gate.release()
+      expect(await screen.findByText('Here is the launch plan')).toBeVisible()
+      expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the launch'})).toBeVisible()
+      await expect(readSession(engine, sessionId)).resolves.toMatchObject({title: 'Plan the launch'})
+      await expect.element(composer).toHaveFocus()
+      expect(composer).toHaveTextContent('And the rollback')
     },
   )
 
-  test('the address of a session this engine never saw opens that session empty, not the newest one, and a widget unmounted as it mounts asks its engine for nothing', async () => {
+  test('the address of a session the engine does not have says it does not exist, its New session link opens a new chat, and a widget unmounted as it mounts asks its engine for nothing', async () => {
+    const user = userEvent.setup()
     const left = shellEngine()
     void mountShell({engine: left})
     cleanup()
     const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
-    await mountShell({engine, initialEntries: ['/panel/ses_shared-by-a-teammate?open=true']})
+    const history = createMemoryHistory({initialEntries: ['/panel/ses_shared-by-a-teammate?open=true']})
+    await mountShell({engine, history})
 
-    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    expect(within(panel).getByText("This session doesn't exist")).toBeVisible()
+    expect(within(panel).getByText('The link may be wrong, or the session was deleted.')).toBeVisible()
+    const newSession = within(panel).getByRole('link', {name: 'New session'})
+    await expect.element(newSession).toHaveFocus()
+    expect(within(panel).queryByRole('button', {name: 'Session options'})).not.toBeInTheDocument()
+
+    await user.click(newSession)
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
-    expect(
-      screen.queryByRole('button', {name: 'Session options', description: 'Plan the release'}),
-    ).not.toBeInTheDocument()
+    const sessionId = SessionId.parse(history.location.pathname.replace('/panel/', ''))
+    expect(sessionId).not.toBe('ses_shared-by-a-teammate')
+    expect(new URLSearchParams(history.location.search).get('new')).toBe(sessionId)
+    expect(screen.queryByText("This session doesn't exist")).not.toBeInTheDocument()
 
     expect((await createORPCClient<EngineClient>(left.connection.link).sessions.list()).sessions).toEqual([])
   })
@@ -564,8 +595,7 @@ describe('a named widget across a remount', () => {
 
     await mountShell({engine, browserTab, id: 'docs', settings: {defaultOpen: true}})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-    const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
-    expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
+    expect((await browserTabsOnceAnyShown(engine)).tabs[0]?.id).toBe(browserTab)
     await pressSettings(user, 'page')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()

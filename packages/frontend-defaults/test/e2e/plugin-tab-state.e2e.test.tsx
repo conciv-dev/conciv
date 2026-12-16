@@ -12,12 +12,11 @@ import {choosePlace} from '../utils/launcher-place.js'
 import {PANE_SESSION} from '../utils/sample-data.js'
 
 describe('a plugin works the layout', () => {
-  test('its tab is closed while the widget is closed, open while listed, and visible while active in the open widget, and a draft it opens starts a new session whose composer holds the prompt, unsent', async () => {
+  test('its tab is open while listed once the widget opens, visible while active in the open widget, and closed while the widget is closed, and a draft it opens starts a new session whose composer holds the prompt, unsent', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     await mountShell({engine, initialEntries: ['/'], plugins: [ledgerPlugin]})
 
-    expect(await screen.findByText('Ledger: closed')).toBeVisible()
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     expect(await screen.findByText('Ledger: open')).toBeVisible()
     await user.click(await screen.findByRole('tab', {name: 'Ledger'}))

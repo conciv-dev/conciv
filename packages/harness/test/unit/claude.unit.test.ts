@@ -24,7 +24,7 @@ describe('claude', () => {
             conciv: {
               type: 'http',
               url: 'http://127.0.0.1:4100/api/mcp',
-              headers: {'conciv-session-id': 'ses_one'},
+              headers: {'x-conciv-session-id': 'ses_one'},
             },
           },
         }),

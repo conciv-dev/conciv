@@ -3,7 +3,6 @@
  */
 // #region Types
 export type BrowserTab = z.infer<typeof BrowserTab>;
-export type BrowserTabId = z.infer<typeof BrowserTabId>;
 export type BrowserTabList = z.infer<typeof BrowserTabList>;
 export type BrowserTabOpen = z.infer<typeof BrowserTabOpen>;
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>;
@@ -18,28 +17,27 @@ export type WidgetId = z.infer<typeof WidgetId>;
 
 // #region Variables
 export declare const BrowserTab: z.ZodObject<{
-  id: z.ZodString;
+  id: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
   url: z.ZodString;
   title: z.ZodString;
   focused: z.ZodBoolean;
   visible: z.ZodBoolean;
 }, z.core.$strip>;
-export declare const BrowserTabId: z.ZodString;
 export declare const BrowserTabList: z.ZodObject<{
   tabs: z.ZodArray<z.ZodObject<{
-    id: z.ZodString;
+    id: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
     url: z.ZodString;
     title: z.ZodString;
     focused: z.ZodBoolean;
     visible: z.ZodBoolean;
   }, z.core.$strip>>;
-  focusedTabId: z.ZodNullable<z.ZodString>;
+  focusedTabId: z.ZodNullable<z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">>;
 }, z.core.$strip>;
 export declare const BrowserTabOpen: z.ZodObject<{
-  sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
+  sessionId: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">>;
   connectionId: z.ZodString;
   tab: z.ZodObject<{
-    id: z.ZodString;
+    id: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
     url: z.ZodString;
     title: z.ZodString;
     focused: z.ZodBoolean;
@@ -70,7 +68,7 @@ export declare const HistoryCommand: z.ZodDiscriminatedUnion<[z.ZodObject<{
 export declare const WIDGET_HISTORY_MAX_BYTES: number;
 export declare const WidgetHistoryAppend: z.ZodObject<{
   widget: z.ZodString;
-  tab: z.ZodString;
+  tab: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
   writer: z.ZodUUID;
   commands: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entry">;
@@ -141,7 +139,7 @@ export declare const WidgetHistoryLog: z.ZodObject<{
 }, z.core.$strip>;
 export declare const WidgetHistoryRead: z.ZodObject<{
   widget: z.ZodString;
-  tab: z.ZodString;
+  tab: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
   writer: z.ZodUUID;
 }, z.core.$strip>;
 export declare const WidgetId: z.ZodString;

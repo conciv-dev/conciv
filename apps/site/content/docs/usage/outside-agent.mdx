@@ -29,8 +29,8 @@ Log the browser in with the code your dev server prints. Learn how in [Logging i
 
 ### Open the conciv panel once
 
-Click the conciv button and let the panel open. Your tab joins a chat session the moment the panel opens. Before
-that, no agent can see it.
+Click the conciv button and let the panel open. Your tab joins a chat session the moment the panel opens. An agent
+sees the page before that too, by its browser tab id, as soon as the widget has loaded.
 
 </Step>
 <Step>
@@ -90,7 +90,7 @@ Your tab is listed, with the page it shows. This output leaves out the project's
   "data": {
     "tabs": [
       {
-        "tab": "ses_dde3add2effeorQX7E0tVdPN4s",
+        "session": "ses_dde3add2effeorQX7E0tVdPN4s",
         "project": "tanstack-start-example",
         "href": "http://localhost:3462/",
         "pageTitle": "TanStack Start Starter",
@@ -115,8 +115,9 @@ Your tab is listed, with the page it shows. This output leaves out the project's
 
 The agent sees the same list through its `list_tabs` tool: both ask each dev server's `list_tabs`. When your project
 gives conciv a system prompt, each row also carries `instructions`: the project's rules for that tab, which the agent
-follows on every call into it. A page whose widget still waits for its authorization code is listed too, with `state: "unauthorized"`, its
-`href` and `pageTitle`, and `authorize`: the agent asks you to enter the code your dev server printed, and acts in that
+follows on every call into it. A page whose panel never opened is a row of its own, with its browser tab id as `tab`
+and no session fields. A page whose widget still waits for its authorization code is listed too, with `state: "unauthorized"`, its
+`href` and `pageTitle`, and `authorize`, and no id: the agent asks you to enter the code your dev server printed, and acts in that
 page only once you do.
 
 </Step>
@@ -144,14 +145,14 @@ In the tab, the heading changes. Each page call the agent made shows in the pane
 **from claude**, so you can see what it read and did.
 
 A call that waits on you, for example on a card you have not answered yet, answers after 10 seconds with the job it
-started. The script keeps running. The agent reads its result with `wait_jobs`, passing the same tab:
+started. The script keeps running. The agent reads its result with `wait_jobs`, passing the session the reply names:
 
 ```json title="execute_typescript"
 {
   "result": {
     "job": "cm_23d0d0554001",
     "status": "running",
-    "wait": {"tool": "wait_jobs", "input": {"jobs": ["cm_23d0d0554001"], "tab": "ses_dde3add2effeorQX7E0tVdPN4s"}}
+    "wait": {"tool": "wait_jobs", "input": {"jobs": ["cm_23d0d0554001"], "session": "ses_dde3add2effeorQX7E0tVdPN4s"}}
   },
   "logs": []
 }
@@ -161,8 +162,9 @@ started. The script keeps running. The agent reads its result with `wait_jobs`, 
 
 A call with no tab named goes to a visible tab first, the one you focused last among them; else the tab you focused last. Two ids pick another one:
 
-- `--tab` takes a `tab` id from `tools tabs`. That is a chat session, on whichever dev server holds it.
-- `--tab-id` takes a browser tab id inside that session. Every browser tab with the panel open joins the session.
+- `--tab` takes a browser tab id (`tab_...`) from `tools tabs`: a page row's `tab`, or an `id` in a session's
+  `browserTabs`. The call acts on that page, whatever chat it shows, on whichever dev server holds it.
+- `--session` takes a session id (`ses_...`) from `tools tabs`. The call runs in that chat instead of your own.
 
 List the browser tabs of a session, the one that answers first:
 
@@ -198,7 +200,7 @@ npx @conciv/cli tools browser tabs_list
 Then point a call at the tab you want:
 
 ```bash title="Terminal"
-npx @conciv/cli tools page route --tab-id tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f
+npx @conciv/cli tools page route --tab tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f
 ```
 
 ```json title="Output"

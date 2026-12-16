@@ -61,7 +61,8 @@ npx @conciv/cli tools page click --name SubmitButton
 - `--ref`: a ref from the last snapshot
 - `--name`: a React component name
 
-`--tab` with a session id acts on that one tab, on whichever dev server holds it.
+`--tab` with a browser tab id acts on that one page, whatever chat it shows, on whichever dev server holds it.
+`--session` with a session id runs the call in that session instead of your own.
 
 `tools --help` lists every tool the running engine serves.
 
@@ -150,7 +151,7 @@ fails (offline, no `npm`), `mcp connect` writes
 `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent claude` instead.
 
 It offers four tools: `list_tabs`, `execute_typescript`, `discover_tools` and `wait_jobs`. It reads the running dev
-servers from the conciv home folder and passes each call to the dev server that holds the call's `tab`, as that dev
+servers from the conciv home folder and passes each call to the dev server that holds the call's `tab` (a page) or `session`, as that dev
 server's own MCP tools. So any version of it works with any dev server, and the agent's config needs no version.
 
 ## --version

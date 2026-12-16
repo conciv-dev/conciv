@@ -7,7 +7,7 @@ type OpenPage = {
   readonly config?: Parameters<EngineFixtures['createEngine']>[0]
   readonly page?: TestPlugin
   readonly plugins?: readonly TestPlugin[]
-  readonly initialEntries?: readonly string[]
+  readonly panelClosed?: boolean
 }
 
 export function pageServes(
@@ -24,7 +24,7 @@ export async function openPage(createEngine: EngineFixtures['createEngine'], opt
   await renderTestApp({
     engine,
     plugins: [options.page ?? pageTestPlugin, ...(options.plugins ?? [])],
-    initialEntries: options.initialEntries,
+    initialEntries: [`/panel/${engine.session.id}${options.panelClosed === true ? '' : '?open=true'}`],
   })
   await served.arrived
   return engine

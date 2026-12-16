@@ -1,5 +1,6 @@
 import {createMemo} from 'solid-js'
 import {z} from 'zod'
+import {isEqual} from 'es-toolkit'
 import {EvlogError} from 'evlog'
 import {useMutation, type CreateMutationResult, type ChatSession} from '@conciv/client'
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
@@ -7,6 +8,7 @@ import type {UiAnswerValue} from '@conciv/types/ui-types'
 import {useLiveSessions} from '../app/context.js'
 import {useRpc} from '../app/engine-provider.js'
 import type {EngineNotices} from '../shell/notice-context.js'
+import type {PaneDraftStorage} from './draft-storage.js'
 import {checkSend, checkSendState, type SendState, type SendVerdict} from './send-checks.js'
 import {SESSION_DELETED_MESSAGE, sessionDeleted} from './run-error-row.js'
 import {errorFix, rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
@@ -63,6 +65,7 @@ function recordedFailure(chat: ChatSession): RecordedFailure | undefined {
 
 type PaneMessagingDeps = {
   sessionId: string
+  draft: Pick<PaneDraftStorage, 'modelChoice' | 'setModelChoice'>
   chat: ChatSession
   reachability: EngineNotices['reachability']
   notices: EngineNotices['notices']
@@ -133,9 +136,11 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
   const onSend = async (content: string | SendContent): Promise<void> => {
     const verdict = checkSend(content, sendState())
     if (!verdict.ok) throw sendRejection(verdict)
-    await deps.chat.sendMessage(content).catch((error: unknown) => {
+    const sent = deps.draft.modelChoice()
+    await deps.chat.sendMessage(content, {body: sent}).catch((error: unknown) => {
       throw deps.chat.withdrawn() ? widgetErrors.SEND_SKIPPED() : error
     })
+    if (isEqual(deps.draft.modelChoice(), sent)) deps.draft.setModelChoice({model: undefined, effort: undefined})
   }
 
   const onAnswer = async (toolCallId: string, value: UiAnswerValue): Promise<void> => {

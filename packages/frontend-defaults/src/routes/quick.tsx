@@ -2,7 +2,8 @@ import {createFileRoute, redirect, retainSearchParams} from '@tanstack/solid-rou
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {quickSearchSchema} from '../lib/quick-search-schemas.js'
 import {ensureLoggedIn} from '../app/login-provider.js'
-import {newestSessionId} from '../app/warm-session.js'
+import {SessionId} from '@conciv/types/chat-types'
+import {ORPCError} from '@orpc/client'
 
 export const Route = createFileRoute('/quick')({
   validateSearch: quickSearchSchema,
@@ -10,8 +11,20 @@ export const Route = createFileRoute('/quick')({
   beforeLoad: async (input) => {
     if (!input.context.conciv.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})
     await ensureLoggedIn(input)
-    if (input.search.panes.some((id) => !input.context.conciv.sessions.deleted(id))) return
-    const sessionId = await newestSessionId(input.context.conciv.queryClient, input.context.conciv.rpc.utils)
+    const panes = input.search.panes.filter((id) => !input.context.conciv.sessions.deleted(id))
+    if (panes.length > 0) return {panes}
+    const sessionId = SessionId.parse(`ses_${crypto.randomUUID()}`)
     throw redirect({state: SYSTEM_MOVE, to: '/quick', search: (prev) => ({...prev, panes: [sessionId], focus: 0})})
+  },
+  loader: async ({context}) => {
+    await Promise.all(
+      context.panes.map((sessionId) =>
+        context.conciv.queryClient
+          .query({...context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId}}), staleTime: 'static'})
+          .catch((error: unknown) => {
+            if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) throw error
+          }),
+      ),
+    )
   },
 })

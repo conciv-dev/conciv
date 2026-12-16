@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
-import {and, desc, eq, getTableColumns, inArray, isNull, lt, max, ne, notExists, or, sql} from 'drizzle-orm'
+import {and, desc, eq, getTableColumns, inArray, isNull, lt, max, or, sql} from 'drizzle-orm'
 import {filterAsync, keyBy, mapValues, uniqBy} from 'es-toolkit'
 import {z} from 'zod'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
@@ -28,7 +28,7 @@ import type {
 } from '@conciv/types/harness-types'
 import {SessionId as SessionIdMaker} from '@conciv/protocol/schema/session-id'
 import {anchorKey, chatMetadata, chatRuns, TRANSCRIPT_NAMESPACE} from '../../db/run-schema.js'
-import {drafts, markers} from '../../db/schema.js'
+import {markers} from '../../db/schema.js'
 import {MarkerId} from '../../marker-id.js'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
@@ -193,6 +193,7 @@ export async function ensureRow(scope: RowScope, id: SessionId): Promise<void> {
     cwd: scope.cwd,
     deletedAt: null,
   })
+  await markNew(scope, id)
 }
 
 const LATEST_ROW_WINDOW = 50
@@ -217,9 +218,7 @@ async function latestRow(scope: RowScope): Promise<SessionRecord | null> {
 export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<{sessionId: SessionId} | null> {
   if (body.id && isSessionId(body.id)) {
     const existing = await rowById(scope, body.id)
-    if (existing) return existing.deletedAt === null ? {sessionId: existing.id} : null
-    await ensureRow(scope, body.id)
-    return {sessionId: body.id}
+    return existing?.deletedAt === null ? {sessionId: existing.id} : null
   }
   const nativeId = HarnessSessionIdSchema.safeParse(body.id)
   if (nativeId.success) {
@@ -314,34 +313,6 @@ export async function recordActivity(store: RowStore, sessionId: SessionId, titl
         title: sql`coalesce(${sessions.title}, iif(${sessions.origin} = 'chat', ${title === '' ? null : title}, null))`,
       })
       .where(and(eq(sessions.id, sessionId), isNull(sessions.deletedAt))),
-  )
-}
-
-export async function sweepEmptyRows(store: RowStore): Promise<void> {
-  await store.run(
-    store.db.delete(sessions).where(
-      and(
-        inArray(sessions.origin, ['chat', 'external']),
-        isNull(sessions.harnessSessionId),
-        isNull(sessions.title),
-        isNull(sessions.deletedAt),
-        notExists(
-          store.db
-            .select({sessionId: drafts.sessionId})
-            .from(drafts)
-            .where(
-              and(
-                eq(drafts.sessionId, sessions.id),
-                or(
-                  ne(drafts.text, ''),
-                  sql`json_array_length(${drafts.attachments}) > 0`,
-                  sql`json_array_length(${drafts.items}) > 0`,
-                ),
-              ),
-            ),
-        ),
-      ),
-    ),
   )
 }
 

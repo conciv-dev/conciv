@@ -5,9 +5,11 @@ import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
 import {z} from 'zod'
 import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
+import {widgetClient} from '../utils/page-attachment.js'
 import {openPage, pageServes} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
@@ -193,7 +195,7 @@ describe('the page plugin in the widget', () => {
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
     })
 
-    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered", async ({
+    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name whose Stop ends that call and the notice goes, on its next call Open shows its session and the notice goes, and with the panel closed the launcher raises the alert until another client stops the call", async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
@@ -211,7 +213,7 @@ describe('the page plugin in the widget', () => {
 
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
       const answered = engine
-        .outside({tab: engine.session.id})
+        .outside({session: SessionId.parse(engine.session.id)})
         .execute(
           [
             `await external_page_fill({selector: '#name', value: 'Ada'})`,
@@ -227,6 +229,42 @@ describe('the page plugin in the widget', () => {
 
       expect(answer.isError).not.toBe(true)
       await expect.element(mask).not.toBeInTheDocument()
+      expect(screen.queryByRole('status', {name: /is acting on this page$/})).not.toBeInTheDocument()
+
+      const user = userEvent.setup()
+      const listed = await engine.outside().tabs()
+      const [shown] = z
+        .object({browserTabs: z.array(z.object({id: BrowserTabId}))})
+        .parse(listed.find((row) => row.session === engine.session.id)).browserTabs
+      const tab = BrowserTabId.parse(shown?.id)
+      const agent = engine.outside({client: 'Claude Code', tab})
+      const waitOnPage = `await external_page_wait({selector: '#never', state: 'visible', timeout: 30000})`
+      const acting = page.getByRole('status', {name: 'Claude Code is acting on this page'})
+      const first = agent.execute(waitOnPage)
+      const notice = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
+      await user.click(within(notice).getByRole('button', {name: 'Stop'}))
+      await first
+      await expect.element(acting).not.toBeInTheDocument()
+
+      const second = agent.execute(waitOnPage)
+      const reraised = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
+      await user.click(within(reraised).getByRole('button', {name: 'Open'}))
+      const ShowingRow = z.object({session: SessionId, browserTabs: z.array(z.object({id: BrowserTabId}))})
+      const showing = async () =>
+        (await engine.outside().tabs())
+          .map((row) => ShowingRow.safeParse(row).data)
+          .find((row) => row?.browserTabs.some((shownTab) => shownTab.id === tab))?.session
+      await expect.poll(showing).toSatisfy((session) => session !== undefined && session !== engine.session.id)
+      const agentSession = SessionId.parse(await showing())
+      await expect.element(acting).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', {name: 'Close chat'}))
+      expect(
+        await screen.findByRole('button', {name: 'Open conciv chat, Claude Code is acting on this page'}),
+      ).toBeVisible()
+      await widgetClient(engine).chat.stop({sessionId: agentSession})
+      await second
+      expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     })
   })
 
@@ -489,7 +527,7 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the page follows the session the user switches to', () => {
-    test('after a switch the page answers the session the user picked and leaves the old one', async ({
+    test("after a switch the page answers the session the user picked, and the old session's call still reaches the page as the last one focused", async ({
       createEngine,
     }) => {
       const user = userEvent.setup()
@@ -511,9 +549,7 @@ describe('the page plugin in the widget', () => {
 
       expect(await alpha.tool('page_route').call({})).toMatchObject({pathname: '/'})
       await offBravo.arrived
-      expect(await bravo.tool('page_route').failure({})).toMatchObject({
-        message: expect.stringContaining("'external_page_route' is not defined"),
-      })
+      expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
     })
   })
 
@@ -658,7 +694,7 @@ describe('the page plugin in the widget', () => {
     }) => {
       const address = new URL(location.href)
       history.replaceState(null, '', `${address.pathname}?plant=fern&token=abc123#jwt=xyz789`)
-      const engine = await openPage(createEngine, {initialEntries: ['/']})
+      const engine = await openPage(createEngine, {panelClosed: true})
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
       const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 

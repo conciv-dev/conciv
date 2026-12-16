@@ -1,7 +1,7 @@
 import {emptyInputJsonSchema, type ToolDefinition} from '../../ai/effect.js'
 import {isRecord} from '../../util/record.js'
 import {toolErrors} from '@conciv/errors'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import * as Tool from '@conciv/protocol/schema/tool'
 import type {StandardJSONSchemaV1, StandardSchemaV1} from '@standard-schema/spec'
 import {Effect, JsonPointer, JsonSchema, Result, Schema, SchemaIssue, SchemaRepresentation} from 'effect'
@@ -169,6 +169,9 @@ const inTabInputJsonSchema = (
   tool: Pick<Tool.Info, 'name' | 'options'>,
   schema: JsonSchema.JsonSchema,
 ): JsonSchema.JsonSchema => {
+  const {anyOf} = schema
+  if (Array.isArray(anyOf))
+    return {...schema, anyOf: anyOf.map((member) => inTabInputJsonSchema(tool, isRecord(member) ? member : {}))}
   if (schema.type !== 'object') throw toolErrors.IN_TAB_INPUT_NOT_OBJECT({id: effectiveName(tool)})
   const {$schema: _, ...tabId} = toJSONSchema(BrowserTabId.describe(TAB_ID_DESCRIPTION), {target: 'draft-2020-12'})
   return {

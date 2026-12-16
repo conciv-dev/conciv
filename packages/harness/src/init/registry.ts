@@ -1,6 +1,11 @@
+import {z} from 'zod'
 import type {HarnessInitContribution, InitHarnessId} from '@conciv/types/harness-types'
 import {claudeInit} from './claude.js'
 import {CONCIV_MCP_SERVER} from './claude/names.js'
+
+const OpencodeMetaSchema = z.object({'ai.opencode/sessionID': z.string()})
+
+const CodexMetaSchema = z.object({'x-codex-turn-metadata': z.object({session_id: z.string()})})
 
 const piInit: HarnessInitContribution<'pi'> = {
   harnessId: 'pi',
@@ -14,6 +19,8 @@ const opencodeInit: HarnessInitContribution<'opencode'> = {
   hub: {
     name: 'OpenCode',
     shellEnv: 'OPENCODE',
+    sessionEnv: 'OPENCODE_SESSION_ID',
+    sessionMeta: (meta) => OpencodeMetaSchema.safeParse(meta).data?.['ai.opencode/sessionID'],
     add: (command, env) => [
       'opencode',
       'mcp',
@@ -54,6 +61,8 @@ const codexInit: HarnessInitContribution<'codex'> = {
   hub: {
     name: 'Codex',
     shellEnv: 'CODEX_THREAD_ID',
+    sessionEnv: 'CODEX_THREAD_ID',
+    sessionMeta: (meta) => CodexMetaSchema.safeParse(meta).data?.['x-codex-turn-metadata'].session_id,
     add: (command, env) => [
       'codex',
       'mcp',

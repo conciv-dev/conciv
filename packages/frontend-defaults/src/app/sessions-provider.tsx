@@ -1,13 +1,11 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {useQueryClient, type EngineClient} from '@conciv/client'
+import {useQueryClient} from '@conciv/client'
 import {followEngineSessions} from '../data/forget-deleted-sessions.js'
 import {useDrafts} from './drafts-provider.js'
 import {useEngine, usePluginClient, useRpc} from './engine-provider.js'
 import {createSimpleContext} from './simple-context.js'
 
 type SessionInput = {sessionId: string}
-
-type CreatedSession = Awaited<ReturnType<EngineClient['sessions']['create']>>
 
 export type Sessions = {
   readonly refresh: (sessionId?: string) => Promise<void>
@@ -40,16 +38,11 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
     const refreshInput = (_data: unknown, _error: unknown, input: SessionInput) => refresh(input.sessionId)
     for (const mutationKey of [
       utils.sessions.rename.mutationKey(),
-      utils.sessions.model.mutationKey(),
-      utils.sessions.effort.mutationKey(),
       utils.sessions.delete.mutationKey(),
       utils.sessions.compact.mutationKey(),
     ]) {
       queryClient.setMutationDefaults<unknown, Error, SessionInput>(mutationKey, {onSettled: refreshInput})
     }
-    queryClient.setMutationDefaults<CreatedSession, Error, void>(utils.sessions.create.mutationKey(), {
-      onSettled: (created) => (created ? refresh(created.sessionId) : undefined),
-    })
     queryClient.setMutationDefaults<unknown, Error, SessionInput>(utils.sessions.switchHarness.mutationKey(), {
       onSettled: async (_data, _error, {sessionId}) => {
         const input = {input: {sessionId}}

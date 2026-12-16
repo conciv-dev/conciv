@@ -13,7 +13,7 @@ import * as CodeMode from './codemode/codemode.js'
 import * as CodeModeCatalog from './core/codemode/catalog.js'
 import * as CodeModeToolRuntime from './codemode/tool-runtime.js'
 import {defineTool, type ChatTool} from '@conciv/types/chat-tool-types'
-import {CODE_MODE_EXTERNAL_PREFIX, type ChatContentPart} from '@conciv/types/chat-types'
+import {CODE_MODE_EXTERNAL_PREFIX, type BrowserTabId, type ChatContentPart} from '@conciv/types/chat-types'
 import type {ToolRequest} from '@conciv/types/tool-call-types'
 import type {ConcivServerTool} from './tools.js'
 
@@ -61,7 +61,7 @@ export function assistCapabilities(tools: ConcivServerTool[]): CodeCapability[] 
 
 type EffectRun<R> = <A, E>(effect: Effect.Effect<A, E, R>, signal: AbortSignal | undefined) => Promise<Exit.Exit<A, E>>
 
-type CurrentDomain<R> = Effect.Effect<ToolDomain, never, R>
+type CurrentDomain<R> = (browserTabId: BrowserTabId | null) => Effect.Effect<ToolDomain, never, R>
 
 function jsonSchemaOnly(schema: ReturnType<typeof ToolRuntime.definition>['inputSchema']): SchemaInput {
   return {...schema}
@@ -88,6 +88,7 @@ function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Context {
     origin: request.origin,
     client: request.client,
     clientSession: request.clientSession,
+    browserTabId: request.browserTabId,
     progress: () => Effect.void,
     permission: Permission.forCall(domain.permission, call),
     ...(request.signal === undefined ? {} : {cancel: waitForCancel(request.signal)}),
@@ -211,7 +212,7 @@ function codeModeCapabilities<R>(
         runTool(
           name,
           run,
-          Effect.flatMap(current, (domain) => currentExecute(domain, name, input, request)),
+          Effect.flatMap(current(request.browserTabId), (domain) => currentExecute(domain, name, input, request)),
           request.signal,
         ),
     }
@@ -238,7 +239,7 @@ function directCapabilities<R>(
       runTool(
         definition.name,
         run,
-        Effect.flatMap(current, (domain) =>
+        Effect.flatMap(current(request.browserTabId), (domain) =>
           domain.snapshot.execute(directCall(definition.name, input, toolContext(request, domain))),
         ),
         request.signal,
@@ -274,6 +275,7 @@ function directCall(name: string, input: unknown, context: Tool.Context): Parame
     origin: context.origin,
     client: context.client,
     clientSession: context.clientSession,
+    browserTabId: context.browserTabId,
     permission: context.permission,
     ...(context.cancel === undefined ? {} : {cancel: context.cancel}),
   }

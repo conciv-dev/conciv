@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {BrowserTabId} from './schema/browser-tab.js'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {define as defineRpc} from './schema/rpc.js'
 
 export const ChangeSourceSchema = z.enum(['mouse', 'touch', 'pen', 'keyboard', 'virtual', 'programmatic', 'agent'])

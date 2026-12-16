@@ -13,6 +13,7 @@ export interface Context {
   readonly origin: Origin;
   readonly client: string | null;
   readonly clientSession: string | null;
+  readonly browserTabId: BrowserTabId | null;
   readonly progress: (_: Metadata) => Effect.Effect<void>;
   readonly permission: CallPermission;
   readonly cancel?: Effect.Effect<void>;
@@ -39,6 +40,7 @@ export type Caller = {
   readonly origin: Origin;
   readonly client: string | null;
   readonly clientSession: string | null;
+  readonly browserTabId: BrowserTabId | null;
 };
 export type CallId = typeof CallId.Type;
 export type Content = Schema.Schema.Type<typeof Content>;

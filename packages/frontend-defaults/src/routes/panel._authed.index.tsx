@@ -1,10 +1,16 @@
 import {createFileRoute, redirect} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import {newestSessionId} from '../app/warm-session.js'
+import {SessionId} from '@conciv/types/chat-types'
 
 export const Route = createFileRoute('/panel/_authed/')({
-  beforeLoad: async ({context}) => {
-    const sessionId = await newestSessionId(context.conciv.queryClient, context.conciv.rpc.utils)
-    throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params: {sessionId}, search: true})
+  beforeLoad: () => {
+    const sessionId = SessionId.parse(`ses_${crypto.randomUUID()}`)
+    throw redirect({
+      state: SYSTEM_MOVE,
+      to: '/panel/$sessionId',
+      params: {sessionId},
+      search: (prev) => ({...prev, new: sessionId}),
+      replace: true,
+    })
   },
 })

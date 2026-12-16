@@ -1,6 +1,7 @@
 import type {EvlogError} from 'evlog'
 import {persistenceErrors, tabErrors} from '@conciv/errors'
-import {BrowserTabId, type WidgetId} from '@conciv/protocol/schema/browser-tab'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId, createBrowserTabId} from '@conciv/types/chat-types'
 import type {WebStorage} from '@internal/storage-history'
 import {
   startTabClaim,
@@ -20,10 +21,6 @@ type ClaimBrowserTabInput = {
 }
 
 type LockAnswer = Extract<TabClaimEvent, {type: 'lock-answered'}>['answer']
-
-export function freshTabId(): BrowserTabId {
-  return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
-}
 
 function readId(input: ClaimBrowserTabInput, key: string): TabClaimEvent {
   if (input.storage === undefined) return {type: 'id-read', read: 'unreadable'}
@@ -81,7 +78,7 @@ async function perform(input: ClaimBrowserTabInput, key: string, effect: TabClai
 async function settle(input: ClaimBrowserTabInput, key: string, step: TabClaimTransition): Promise<ClaimedTab> {
   if (step.state.type === 'claimed') return {tab: step.state.tab, persist: step.state.persist}
   const [effect] = step.effects
-  if (effect === undefined) return {tab: freshTabId(), persist: false}
+  if (effect === undefined) return {tab: createBrowserTabId(), persist: false}
   return settle(input, key, transitionTabClaim(step.state, await perform(input, key, effect)))
 }
 

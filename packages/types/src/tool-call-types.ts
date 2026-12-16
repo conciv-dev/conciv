@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {toolErrors} from '@conciv/errors'
-import type {SessionId} from './chat-types.js'
+import type {BrowserTabId, SessionId} from './chat-types.js'
 
 export type ToolRequest = {
   sessionId: SessionId
@@ -10,6 +10,7 @@ export type ToolRequest = {
   origin: 'hub' | 'mcp' | 'chat'
   client: string | null
   clientSession: string | null
+  browserTabId: BrowserTabId | null
   signal?: AbortSignal
 }
 

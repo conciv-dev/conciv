@@ -86,6 +86,7 @@ type ChatStore = {
   readonly history: Map<string, ChatMessage[]>
   readonly touch: () => void
   readonly now: () => number
+  readonly ensure: (sessionId: string, opening: readonly ChatMessage[]) => void
   readonly setUsage: (sessionId: string, usage: UsageSnapshot) => void
   readonly addMarker: (sessionId: string, afterMessageId: string | null) => void
 }
@@ -664,8 +665,24 @@ export function createChat(
     }),
     handlers: {
       events: ({sessionId}: {sessionId: string}, call: Call) => sessionPush(sessionId).read(call.signal),
-      send: ({sessionId, runId, messages}: {sessionId: string; runId: string; messages: unknown[]}, call: Call) => {
+      send: (
+        {
+          sessionId,
+          runId,
+          messages,
+          ...pick
+        }: {sessionId: string; runId: string; messages: unknown[]} & Partial<Pick<SessionMeta, 'model' | 'effort'>>,
+        call: Call,
+      ) => {
         const turn = recordSend(sessionId, messages)
+        store.ensure(sessionId, turn)
+        const meta = store.sessions.get(sessionId)
+        if (meta !== undefined)
+          store.sessions.set(sessionId, {
+            ...meta,
+            model: pick.model ?? meta.model,
+            effort: pick.effort === undefined ? meta.effort : pick.effort,
+          })
         const history = store.history.get(sessionId) ?? []
         const ids = new Set(history.map((message) => message.id))
         store.history.set(sessionId, [...history, ...turn.filter((message) => !ids.has(message.id))])
@@ -693,7 +710,7 @@ export function createChat(
           interrupts: null,
         }
       },
-      stop: async ({runIds}: {runIds: string[]}) => {
+      stop: async ({runIds = []}: {runIds?: string[]}) => {
         runIds.forEach((runId) => outsideStops.get(runId)?.abort())
         const stopping = runIds.flatMap((runId) => {
           const run = runs.get(runId)

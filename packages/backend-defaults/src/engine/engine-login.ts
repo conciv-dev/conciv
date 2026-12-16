@@ -1,4 +1,4 @@
-import {randomInt, randomUUID, timingSafeEqual} from 'node:crypto'
+import {randomInt, timingSafeEqual} from 'node:crypto'
 import {handlerGen} from '@orpc/effect'
 import {unwatchFile, watchFile} from 'node:fs'
 import {join} from 'node:path'
@@ -10,7 +10,6 @@ import {type ExchangeRefusal, type SocketPage, type SocketTrustFrame} from '@con
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {SessionId} from '@conciv/types/chat-types'
 import {createConcivStateDir} from '@conciv/home/state-dir'
 import {
   TRUSTED_BROWSERS_FILE,
@@ -249,7 +248,7 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
 
 const MAX_UNAUTHORIZED_PAGES = 32
 
-export type UnauthorizedPage = SocketPage & {tab: SessionId}
+export type UnauthorizedPage = SocketPage
 
 export type UnauthorizedPages = {
   seen: (connection: object, page: SocketPage) => void
@@ -261,9 +260,8 @@ function makeUnauthorizedPages(): UnauthorizedPages {
   const pages = new Map<object, UnauthorizedPage>()
   return {
     seen: (connection, page) => {
-      const known = pages.get(connection)
-      if (known === undefined && pages.size >= MAX_UNAUTHORIZED_PAGES) return
-      pages.set(connection, {...page, tab: known?.tab ?? SessionId.parse(`ses_${randomUUID()}`)})
+      if (!pages.has(connection) && pages.size >= MAX_UNAUTHORIZED_PAGES) return
+      pages.set(connection, page)
     },
     forget: (connection) => {
       pages.delete(connection)

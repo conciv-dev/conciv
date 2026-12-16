@@ -1,15 +1,11 @@
 import {index, integer, sqliteTable, text} from 'drizzle-orm/sqlite-core'
-import type {SessionId} from '@conciv/types/chat-types'
-import {sessions} from '../session/sql.js'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 
 export const TabTable = sqliteTable(
   'tabs',
   {
-    id: text().primaryKey(),
-    session_id: text()
-      .$type<SessionId>()
-      .notNull()
-      .references(() => sessions.id, {onDelete: 'cascade'}),
+    id: text().$type<BrowserTabId>().primaryKey(),
+    session_id: text().$type<SessionId>(),
     connection_id: text().notNull(),
     url: text().notNull(),
     title: text().notNull(),
