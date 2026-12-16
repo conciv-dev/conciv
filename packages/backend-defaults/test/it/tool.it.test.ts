@@ -1,5 +1,8 @@
 import {describe} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
+import {browserClient} from '@internal/engine-kit'
+import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
+import {BrowserTabId, CONCIV_BROWSER_TAB_HEADER, CONCIV_SESSION_HEADER, SessionId} from '@conciv/types/chat-types'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 
@@ -110,6 +113,104 @@ describe.concurrent('plugin tools', () => {
         }),
       ),
     )
+  })
+
+  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call with the tab header lands in that page while it shows another chat, and a malformed tab header is refused', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/toolbox'], hubAccess: 'open'})
+    await engine.reply(TestLLM.text('Ready'))
+    await engine.session.send('Hello')
+    const page = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000004')
+    const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const pageGone = new AbortController()
+    const holding = widget.tabs.open(
+      {
+        connectionId: 'never-opened',
+        tab: {id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true},
+      },
+      {signal: pageGone.signal},
+    )
+
+    await expect
+      .poll(() => engine.outside().tabs())
+      .toContainEqual(
+        expect.objectContaining({
+          tab: page,
+          href: 'http://localhost:5173/shelf',
+          pageTitle: 'Plant shelf',
+          state: 'visible',
+        }),
+      )
+    expect((await engine.outside().tabs()).find((row) => row.tab === page)).not.toHaveProperty('session')
+
+    const own = await engine.outside({tab: page}).call('measure_in_tab', {length: 2})
+    expect(own.isError).toBeUndefined()
+    expect(JSON.stringify(own)).toContain(page)
+    expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).not.toContain(page)
+
+    const named = await engine
+      .outside({tab: page, session: SessionId.parse(engine.session.id)})
+      .call('measure_in_tab', {length: 3})
+    expect(named.isError).toBeUndefined()
+    expect(JSON.stringify(named)).toContain(page)
+    expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).toContain(page)
+
+    const shelfPage = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000005')
+    const shelf = {
+      id: shelfPage,
+      url: 'http://localhost:5173/shelf',
+      title: 'Plant shelf',
+      focused: true,
+      visible: true,
+    }
+    const {sessionId: other} = await widget.sessions.create()
+    const shown = [
+      widget.tabs.open(
+        {sessionId: engine.session.id, connectionId: 'shelf-chat', tab: shelf},
+        {signal: pageGone.signal},
+      ),
+    ]
+    await expect.poll(() => widget.tabs.list({tabId: shelfPage})).toMatchObject({tabs: [{id: shelfPage}]})
+    const fromPage = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      session: () => engine.session.id,
+      tab: () => shelfPage,
+    })
+
+    const held = await engine.gate()
+    await engine.reply(TestLLM.toolCall('m1', 'measure_in_tab_direct', {length: 3}), TestLLM.text('Measured'))
+    const turn = await fromPage.rpc.chat.send({
+      sessionId: engine.session.id,
+      runId: 'run-from-page',
+      messages: [{id: 'message-from-page', role: 'user', content: 'Measure the shelf'}],
+    })
+    shown.push(widget.tabs.open({sessionId: other, connectionId: 'shelf-other', tab: shelf}, {signal: pageGone.signal}))
+    await expect.poll(() => widget.tabs.list({sessionId: other})).toMatchObject({tabs: [{id: shelfPage}]})
+    await held.release()
+    const replied: ChatEvent[] = []
+    for await (const event of turn) replied.push(event)
+    expect(replied).toContainEqual(
+      expect.objectContaining({type: ChatEventType.TOOL_CALL_RESULT, content: expect.stringContaining(shelfPage)}),
+    )
+
+    expect(await fromPage.rpc.registry.invoke({name: 'measure_in_tab_direct', input: {length: 4}})).toEqual({
+      tab: shelfPage,
+      input: {length: 4},
+    })
+
+    const malformed = makeRpcClient(engine.address.apiBase, {
+      token: engine.address.token,
+      headers: {[CONCIV_SESSION_HEADER]: engine.session.id, [CONCIV_BROWSER_TAB_HEADER]: 'tab_not-a-tab'},
+    })
+    await expect(malformed.registry.invoke({name: 'measure_in_tab_direct', input: {length: 5}})).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    })
+
+    fromPage.close()
+    pageGone.abort()
+    await Promise.all([holding, ...shown].map((open) => open.catch(() => 'closed')))
   })
 
   test('an outside agent calls a tool that is not in code mode by its own name, and code mode does not have it', async ({

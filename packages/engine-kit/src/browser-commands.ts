@@ -69,6 +69,7 @@ export type EngineCommands = {
     options?: OutsideCallOptions,
   ) => Promise<OutsideReply>
   concivOutsideWait: (engineId: string, agent: OutsideAgent, jobs: string[] | undefined) => Promise<OutsideReply>
+  concivOutsideTabs: (engineId: string, agent: OutsideAgent) => ReturnType<Outside['tabs']>
   concivReply: (engineId: string, replies: (Reply | 'hang')[]) => Promise<void>
   concivVersion: (engineId: string, version: string) => Promise<void>
   concivCommit: (engineId: string, message: string) => Promise<void>
@@ -198,6 +199,7 @@ export function engineCommands(
       concivOutsideExecute: (_context, engineId, agent, typescriptCode, options) =>
         engine(engineId).outside(agent).execute(typescriptCode, options),
       concivOutsideWait: (_context, engineId, agent, jobs) => engine(engineId).outside(agent).wait(jobs),
+      concivOutsideTabs: (_context, engineId, agent) => engine(engineId).outside(agent).tabs(),
       concivReply: (_context, engineId, replies) =>
         engine(engineId).reply(...replies.map((reply) => (reply === 'hang' ? hang() : reply))),
       concivVersion: (_context, engineId, version) => engine(engineId).version(version),

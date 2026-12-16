@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
 import {z} from 'zod'
 import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import {SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
@@ -211,7 +212,7 @@ describe('the page plugin in the widget', () => {
 
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
       const answered = engine
-        .outside({tab: engine.session.id})
+        .outside({session: SessionId.parse(engine.session.id)})
         .execute(
           [
             `await external_page_fill({selector: '#name', value: 'Ada'})`,

@@ -19,6 +19,7 @@ import {
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
   CONCIV_SESSION_HEADER,
+  SessionId,
 } from '@conciv/types/chat-types'
 
 describe.concurrent('outside agents', () => {
@@ -52,7 +53,9 @@ describe.concurrent('outside agents', () => {
     const rpc = connect(engine)
     const early = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
 
-    const called = engine.outside({tab: engine.session.id}).call('notes_publish', {title: 'Launch plan'})
+    const called = engine
+      .outside({session: SessionId.parse(engine.session.id)})
+      .call('notes_publish', {title: 'Launch plan'})
     const asking = await readThrough(early, isPendingAskRow)
     const late = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
     const during = await rpc.chat.hydrate({sessionId: engine.session.id})
@@ -113,7 +116,7 @@ describe.concurrent('outside agents', () => {
     await openTab(engine)
     const rpc = connect(engine)
     const events = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
-    const outside = engine.outside({tab: engine.session.id})
+    const outside = engine.outside({session: SessionId.parse(engine.session.id)})
     const outsideCalls = (chunks: ChatEvent[]) => chunks.flatMap((chunk) => outsideCallEvent.parse(chunk) ?? [])
 
     const publishing = outside.call('notes_publish', {title: 'Launch plan'})
@@ -253,14 +256,14 @@ describe.concurrent('outside agents', () => {
       {clock: 'test'},
     )
     await openTab(engine)
-    const terminal = (session: string) => ({
+    const terminal = (native: string) => ({
       [CONCIV_ORIGIN_HEADER]: 'hub',
       [CONCIV_CLIENT_HEADER]: 'terminal',
-      [CONCIV_CLAUDE_SESSION_HEADER]: session,
+      [CONCIV_CLAUDE_SESSION_HEADER]: native,
     })
     const hub = await mcpAgent(engine, terminal('terminal-one'))
     const sibling = await mcpAgent(engine, terminal('terminal-two'))
-    const tab = engine.session.id
+    const session = engine.session.id
     const readText = (reply: unknown): unknown =>
       JSON.parse(
         z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])}).parse(reply).content[0]
@@ -269,7 +272,7 @@ describe.concurrent('outside agents', () => {
     const execute = (text: string, caller = hub) =>
       caller.callTool({
         name: 'execute_typescript',
-        arguments: {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab},
+        arguments: {typescriptCode: `return await external_desk_echo({text: '${text}'})`, session},
       })
     const drainPast = async (left: Duration.Duration): Promise<void> => {
       if (Duration.isLessThanOrEqualTo(left, Duration.zero)) return
@@ -279,20 +282,20 @@ describe.concurrent('outside agents', () => {
     const handedOffJob = (reply: unknown): string => {
       const {result} = z.object({result: z.object({job: z.string()})}).parse(reply)
       expect(reply).toEqual({
-        result: {job: result.job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [result.job], tab}}},
+        result: {job: result.job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [result.job], session}}},
         logs: [],
       })
       return result.job
     }
 
     expect((await hub.callTool({name: 'list_tabs', arguments: {}})).structuredContent).toEqual({
-      tabs: [expect.objectContaining({tab, href: 'http://localhost:5173/', state: 'visible'})],
+      tabs: [expect.objectContaining({session, href: 'http://localhost:5173/', state: 'visible'})],
     })
 
     const firstAsk = await engine.event('permission.asked')
-    const discovered = hub.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})
+    const discovered = hub.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], session}})
     await firstAsk.arrived
-    expect(pendingAsks((await connect(engine).chat.hydrate({sessionId: tab})).messages)).toHaveLength(1)
+    expect(pendingAsks((await connect(engine).chat.hydrate({sessionId: session})).messages)).toHaveLength(1)
     await engine.session.approve()
     expect(await discovered).toEqual({
       content: [expect.objectContaining({type: 'text', text: expect.stringContaining('desk_echo')})],
@@ -300,22 +303,22 @@ describe.concurrent('outside agents', () => {
 
     const other = await connect(engine).sessions.create()
     const bound = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: other.sessionId})
-    expect(await bound.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], session: tab}})).toEqual(
-      {
-        content: [
-          {
-            type: 'text',
-            text: `${aiErrors.SESSION_NOT_YOURS.code}: session ${tab} is not yours to act in: a call acts in its own session; leave session out`,
-          },
-        ],
-        isError: true,
-      },
-    )
+    expect(
+      await bound.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], session: session}}),
+    ).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: `${aiErrors.SESSION_NOT_YOURS.code}: session ${session} is not yours to act in: a call acts in its own session; leave session out`,
+        },
+      ],
+      isError: true,
+    })
 
     withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'codex', Date.now()))
     const codex = await mcpAgent(engine, {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'codex'})
     const codexAsk = await engine.event('permission.asked')
-    const codexDiscover = codex.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})
+    const codexDiscover = codex.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], session}})
     await codexAsk.arrived
     await connect(engine).meta.disconnectHub({harness: 'codex'})
     await engine.session.approve()
@@ -329,22 +332,24 @@ describe.concurrent('outside agents', () => {
     const siblingJob = handedOffJob(readText(await engine.clock.advance(execute('Sibling', sibling))))
     await engine.session.approve()
 
-    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {tab}}))).toEqual({
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {session}}))).toEqual({
       jobs: [{job, status: 'completed', output: expect.stringContaining('Hello')}],
     })
-    expect(readText(await sibling.callTool({name: 'wait_jobs', arguments: {tab}}))).toEqual({
+    expect(readText(await sibling.callTool({name: 'wait_jobs', arguments: {session}}))).toEqual({
       jobs: [{job: siblingJob, status: 'completed', output: expect.stringContaining('Sibling')}],
     })
 
     const unreadJob = handedOffJob(readText(await engine.clock.advance(execute('Unread'))))
     await engine.session.approve()
     await drainPast(Duration.sum(UNREAD_HUB_JOB_KEEP, Duration.seconds(10)))
-    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [unreadJob], tab}}))).toEqual({jobs: []})
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [unreadJob], session}}))).toEqual({
+      jobs: [],
+    })
 
     const stoppedJob = handedOffJob(readText(await engine.clock.advance(execute('Again'))))
     await engine.session.stop()
 
-    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [stoppedJob], tab}}))).toEqual({
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [stoppedJob], session}}))).toEqual({
       jobs: [expect.objectContaining({job: stoppedJob, status: 'cancelled'})],
     })
 
@@ -355,7 +360,7 @@ describe.concurrent('outside agents', () => {
       TestLLM.text('Publishing once you allow it'),
     )
     await engine.clock.advance(engine.session.send('Publish the chat notes'))
-    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {tab}})))).toEqual({
+    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {session}})))).toEqual({
       jobs: [],
     })
     const woken = await engine.gate()
@@ -374,10 +379,10 @@ describe.concurrent('outside agents', () => {
       TestLLM.text('Publishing these too once you allow it'),
     )
     await engine.clock.advance(engine.session.send('Publish the own notes'))
-    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {tab}})))).toEqual({
+    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {session}})))).toEqual({
       jobs: [],
     })
-    const own = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: tab})
+    const own = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: session})
     const ownWait = own.callTool({name: 'wait_jobs', arguments: {}})
     await engine.session.approve()
     expect(readText(await ownWait)).toEqual({
@@ -400,7 +405,9 @@ describe.concurrent('outside agents', () => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'open'})
     await openTab(engine)
 
-    expect(await engine.outside({tab: engine.session.id}).call('desk_echo', {text: 'Hello'})).toEqual({
+    expect(
+      await engine.outside({session: SessionId.parse(engine.session.id)}).call('desk_echo', {text: 'Hello'}),
+    ).toEqual({
       content: [expect.objectContaining({type: 'text', text: expect.stringContaining('Hello')})],
     })
   })

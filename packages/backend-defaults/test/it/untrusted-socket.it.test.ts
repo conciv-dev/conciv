@@ -3,7 +3,7 @@ import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 
 describe('untrusted socket', () => {
-  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize and cannot act in it, the page is gone once it closes or logs in, and the browser may call everything once it logs in, where its page with no chat yet is listed with its href, title and state and no session', async ({
+  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize, with no id to act on it by, the page is gone once it closes or logs in, and the browser may call everything once it logs in, where its page with no chat yet is listed with its tab id, href, title and state and no session', async ({
     createEngine,
     untrusted,
     mcpAgent,
@@ -12,7 +12,7 @@ describe('untrusted socket', () => {
     const pricing = {href: 'http://localhost:5173/pricing', title: 'Pricing'}
     const engine = await createEngine()
     const agent = await mcpAgent(engine)
-    const listedTabs = async (args: {tab?: unknown}) =>
+    const listedTabs = async (args: Record<string, unknown>) =>
       z
         .object({tabs: z.array(z.record(z.string(), z.unknown()))})
         .parse((await agent.callTool({name: 'list_tabs', arguments: args})).structuredContent).tabs
@@ -28,15 +28,8 @@ describe('untrusted socket', () => {
     ])
     const [aboutRow] = listed
     expect(aboutRow?.authorize).toContain('6-digit code printed in the terminal running the dev server')
-    expect(await listedTabs({tab: aboutRow?.tab})).toEqual([aboutRow])
-    const acted = await agent.callTool({
-      name: 'execute_typescript',
-      arguments: {typescriptCode: 'return 1', tab: aboutRow?.tab},
-    })
-    expect(acted).toMatchObject({isError: true})
-    expect(JSON.stringify(acted.content)).toContain(
-      `ai.TAB_NOT_AUTHORIZED: tab ${String(aboutRow?.tab)} (${about.href}) is not authorized on this engine yet`,
-    )
+    expect(aboutRow).not.toHaveProperty('tab')
+    expect(aboutRow).not.toHaveProperty('session')
 
     closing.close()
     await expect.poll(() => listedTabs({})).toEqual([aboutRow])
@@ -67,7 +60,8 @@ describe('untrusted socket', () => {
       .poll(() => listedTabs({}))
       .toEqual([expect.objectContaining({href: about.href, pageTitle: about.title, state: 'visible'})])
     const [pageRow] = await listedTabs({})
-    expect(pageRow).not.toHaveProperty('tab')
+    expect(pageRow).toMatchObject({tab: 'tab_00000000-0000-4000-8000-000000000001'})
+    expect(pageRow).not.toHaveProperty('session')
     expect(pageRow).not.toHaveProperty('sessionTitle')
     pageClosed.abort()
     await expect(pageOpen).rejects.toThrow()

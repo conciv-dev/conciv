@@ -2,6 +2,7 @@ import {describe} from 'vitest'
 import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 import {aiErrors, toolErrors} from '@conciv/errors'
+import {createBrowserTabId, SessionId} from '@conciv/types/chat-types'
 
 describe.concurrent('agent tools', () => {
   test('a capability answers, an oversized answer is truncated, a photo comes back as an image, and a direct tool is called by name', async ({
@@ -102,7 +103,7 @@ describe.concurrent('agent tools', () => {
       `${toolErrors.DEFINITION_INVALID.code}: ${toolErrors.DEFINITION_INVALID({id: tool, reason: 'BigInt cannot be represented in JSON Schema'}).message}`
     const told = await hub.callTool({
       name: 'discover_tools',
-      arguments: {toolNames: ['shelf_count', 'shelf_stamp'], tab: engine.session.id},
+      arguments: {toolNames: ['shelf_count', 'shelf_stamp'], session: engine.session.id},
     })
     expect(told).toEqual({
       content: [
@@ -116,18 +117,20 @@ describe.concurrent('agent tools', () => {
     expect(JSON.parse(unavailablePart.text)).toEqual({
       unavailable: [{name: 'shelf_stamp', error: leftOut('shelf_stamp')}],
     })
-    expect(await hub.callTool({name: 'shelf_stamp_direct', arguments: {tab: engine.session.id, input: {}}})).toEqual({
+    expect(
+      await hub.callTool({name: 'shelf_stamp_direct', arguments: {session: engine.session.id, input: {}}}),
+    ).toEqual({
       content: [{type: 'text', text: leftOut('shelf_stamp_direct')}],
       isError: true,
     })
-    const stamped = await engine.outside({tab: engine.session.id}).call('shelf_stamp', {serial: 1})
+    const stamped = await engine.outside({session: SessionId.parse(engine.session.id)}).call('shelf_stamp', {serial: 1})
     expect(stamped).toMatchObject({isError: true})
     expect(JSON.stringify(stamped)).toContain(JSON.stringify(leftOut('shelf_stamp')).slice(1, -1))
-    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, input: {}}})).toEqual({
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {session: engine.session.id, input: {}}})).toEqual({
       content: [{type: 'text', text: '{"reset":true}'}],
     })
     expect(
-      await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, input: {shelf: 'poetry'}}}),
+      await hub.callTool({name: 'shelf_reset', arguments: {session: engine.session.id, input: {shelf: 'poetry'}}}),
     ).toEqual({
       content: [
         {
@@ -137,7 +140,7 @@ describe.concurrent('agent tools', () => {
       ],
       isError: true,
     })
-    const {sessionId: closed} = await widget.sessions.create()
+    const closed = createBrowserTabId()
     expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: closed, input: {}}})).toEqual({
       content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
       isError: true,

@@ -3,6 +3,7 @@ import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
+import {SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
 import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
@@ -308,12 +309,14 @@ describe('the agent writes in the composer', () => {
     const fresh = await engine.newSession()
     await showWidget(engine)
 
-    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
-      steps: [
-        {ref: 'Model: Opus 5.5', action: 'press'},
-        {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
-      ],
-    })
+    const outsideAct = await engine
+      .outside({client: 'conciv-test', session: SessionId.parse(engine.session.id)})
+      .call('agent_act', {
+        steps: [
+          {ref: 'Model: Opus 5.5', action: 'press'},
+          {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+        ],
+      })
     expect(outsideAct.isError).toBeUndefined()
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Sonnet 5.5')
 
@@ -330,12 +333,14 @@ describe('the agent writes in the composer', () => {
 
     const beforeShelving = (await engine.requests()).length
     await engine.reply(TestLLM.text('Shelved'))
-    const typedThenShip = engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
-      steps: [
-        {ref: 'Message the conciv agent', action: 'setValue', args: ['Shelve the crates']},
-        {ref: 'Ship the release', action: 'press'},
-      ],
-    })
+    const typedThenShip = engine
+      .outside({client: 'conciv-test', session: SessionId.parse(engine.session.id)})
+      .call('agent_act', {
+        steps: [
+          {ref: 'Message the conciv agent', action: 'setValue', args: ['Shelve the crates']},
+          {ref: 'Ship the release', action: 'press'},
+        ],
+      })
     const shelveAsk = await screen.findByRole('group', {name: 'Permission request'})
     await userEvent.click(within(shelveAsk).getByRole('button', {name: 'Allow once'}))
     await expect.element(shelveAsk).not.toBeInTheDocument()
@@ -429,7 +434,7 @@ describe('the agent writes in the composer', () => {
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
 
     await engine.reply(TestLLM.failAfter(new Error('The model is unavailable')))
-    const failedSend = engine.outside({client: 'conciv-test', tab: fresh.id}).call('agent_act', {
+    const failedSend = engine.outside({client: 'conciv-test', session: SessionId.parse(fresh.id)}).call('agent_act', {
       steps: [
         {ref: 'Message the conciv agent', action: 'setValue', args: ['Count the crates']},
         {ref: 'Message the conciv agent', action: 'submit'},
@@ -452,12 +457,14 @@ describe('the agent moves to another session on the same widget', () => {
     const engine = await startEngine(createEngine)
     const unwatched = await engine.newSession('Unwatched')
     await showWidget(engine)
-    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
-      steps: [
-        {ref: 'Model: Opus 5.5', action: 'press'},
-        {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
-      ],
-    })
+    const outsideAct = await engine
+      .outside({client: 'conciv-test', session: SessionId.parse(engine.session.id)})
+      .call('agent_act', {
+        steps: [
+          {ref: 'Model: Opus 5.5', action: 'press'},
+          {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+        ],
+      })
     expect(outsideAct.isError).toBeUndefined()
 
     const opened = z

@@ -3,7 +3,7 @@ import {test as it} from '@conciv/backend-test-utils'
 import {z} from 'zod'
 import {TestLLM} from '@conciv/backend-test-utils'
 import {makeRpcClient} from '@conciv/client'
-import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {CONCIV_SESSION_HEADER, SessionId} from '@conciv/types/chat-types'
 import page from '../../src/page.js'
 import {answerCommands, nextCommand, openPage, REDACTED_URL, SHOT, TAB, widgetClient} from '../utils/page-attachment.js'
 
@@ -133,7 +133,7 @@ describe('the agent reads the page in code mode', () => {
     const system = requests[0]?.system.join('\n')
     expect(system).toContain('external_page_click')
     expect(system).toContain('    <id>page</id>')
-    const found = await engine.outside({tab: engine.session.id}).discover(['page_click'])
+    const found = await engine.outside({session: SessionId.parse(engine.session.id)}).discover(['page_click'])
     expect(found).toMatchObject({content: [{type: 'text', text: expect.stringContaining('page_click')}]})
     expect(found).not.toMatchObject({content: [{type: 'text', text: expect.stringContaining('Unknown tool')}]})
     expect(requests[1]?.messages.at(-1)).toMatchObject({
@@ -169,10 +169,10 @@ describe('the agent reads the page in code mode', () => {
       },
       () => ({value: {ok: true}, files: []}),
     ])
-    const outside = engine.outside({tab: engine.session.id})
+    const outside = engine.outside({session: SessionId.parse(engine.session.id)})
     await outside.call('page_queue_async', {actions: [{tool: 'page_click', selector: '#buy'}]})
     await outsideAnswered
-    expect(await engine.outside({client: 'conciv-test', tab: engine.session.id}).wait()).toEqual({
+    expect(await engine.outside({client: 'conciv-test', session: SessionId.parse(engine.session.id)}).wait()).toEqual({
       content: [{type: 'text', text: '{"jobs":[]}'}],
     })
     const waited = await outside.wait([`pq_${outsideQueue.id}`])
