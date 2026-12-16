@@ -57,12 +57,12 @@ function PanelSession(): JSX.Element {
       <TitleBar.Root scroll={session.pane.chatScroll()}>
         <SessionHeader views={statusBarViews()} />
         <TitleBar.Content>
-          <NoticeSurface />
           <Show when={mounted.view()}>
             {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
           </Show>
           <Outlet />
         </TitleBar.Content>
+        <NoticeSurface />
       </TitleBar.Root>
       <StatusBar
         status={session.status()}
