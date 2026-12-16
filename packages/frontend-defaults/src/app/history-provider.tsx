@@ -52,8 +52,9 @@ function navigationHistory(): Navigation {
       : memoryHistoryAdapter()
   const stored = createStoredHistory({adapter, log: useLog(), writeDeadlineMs: HISTORY_WRITE_DEADLINE_MS})
   onCleanup(() => stored.history.destroy())
+  if (connection === undefined) return {history: stored.history, ready: true}
   const [read] = createResource(() => stored.ready)
-  return {history: stored.history, ready: connection === undefined || (() => read.state === 'ready')}
+  return {history: stored.history, ready: () => read.state === 'ready'}
 }
 
 export const {use: useHistory, provider: HistoryProvider} = createSimpleContext({

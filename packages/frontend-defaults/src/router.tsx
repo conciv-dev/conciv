@@ -71,11 +71,9 @@ export function createConcivRouter() {
   createKeyed(trust, (current) => {
     untrack(() => {
       if (current.isTrusted()) sweepGoneDrafts()
-      if (current.status() === 'revoked') void drafts.forgetLocalDrafts()
     })
     onCleanup(
       current.subscribe((status, previous) => {
-        if (status === 'revoked') void drafts.forgetLocalDrafts()
         if (status !== 'trusted' || previous === 'trusted') return
         void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
         void router.invalidate()

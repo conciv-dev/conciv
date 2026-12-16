@@ -1,7 +1,8 @@
-import {onCleanup} from 'solid-js'
+import {onCleanup, untrack} from 'solid-js'
 import {z} from 'zod'
 import {difference} from 'es-toolkit'
 import {ORPCError} from '@orpc/client'
+import {createKeyed} from '@conciv/frontend-plugin-api'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {QueryMutationObserver, isReachabilityError, useQueryClient} from '@conciv/client'
 import {DraftRowSchema, type DraftRow} from '@conciv/protocol'
@@ -20,7 +21,6 @@ export type Drafts = {
   readonly saveDraft: (save: DraftSave) => Promise<boolean>
   readonly endDraftSaves: (sessionId: string) => void
   readonly forgetGoneDrafts: (shown: readonly string[]) => Promise<void>
-  readonly forgetLocalDrafts: () => Promise<void>
 }
 
 const DraftSessionSchema = z.object({sessionId: z.string()})
@@ -57,7 +57,8 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
     const log = useLog()
     const queryClient = useQueryClient()
     const {client: rpc, utils} = useRpc()
-    const {locked: lockedOut} = useEngine().connection
+    const {engine, connection} = useEngine()
+    const lockedOut = connection.locked
     queryClient.setQueryDefaults(utils.drafts.get.key(), {staleTime: Infinity, gcTime: Infinity, retry: false})
     const draftQuery = (sessionId: string) => utils.drafts.get.queryOptions({input: {sessionId}})
     const removeDraftSaves = (
@@ -172,6 +173,17 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
         log.error({message: 'could not empty the local draft store', action: 'drafts', error})
       })
     }
+    createKeyed(
+      () => engine()?.connection.trust,
+      (trust) => {
+        if (untrack(trust.status) === 'revoked') void forgetLocalDrafts()
+        onCleanup(
+          trust.subscribe((status) => {
+            if (status === 'revoked') void forgetLocalDrafts()
+          }),
+        )
+      },
+    )
     return {
       store,
       readDraft: (sessionId) => queryClient.ensureQueryData(draftQuery(sessionId)),
@@ -179,7 +191,6 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
       saveDraft,
       endDraftSaves,
       forgetGoneDrafts,
-      forgetLocalDrafts,
     }
   },
 })

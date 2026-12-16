@@ -22,7 +22,8 @@ export type {ComposedPlugin} from './runtime/plugin/root.js'
 export type {ConnectedEngine, EngineSource, Platform} from './app/platform.js'
 
 function WidgetApp(): JSX.Element {
-  return <RouterProvider router={createConcivRouter()} />
+  const router = createConcivRouter()
+  return <RouterProvider router={router} />
 }
 
 export function ConcivApp(props: {platform: Platform}): JSX.Element {
