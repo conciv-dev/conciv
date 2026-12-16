@@ -2,7 +2,7 @@
 
 ## Overview
 
-Clawd, the Claude mascot, as a static Solid SVG: the neutral front-facing pose only (body, eyes, four front legs, both arms slightly raised), no motion. It marks Claude in the connected agents row.
+Clawd, the Claude mascot, as a static Solid SVG: the neutral front-facing pose only (body, eyes, four front legs, both arms slightly raised), no motion. It marks Claude wherever `../agent-icon.tsx:AgentIcon` shows an agent.
 
 ## Attribution
 

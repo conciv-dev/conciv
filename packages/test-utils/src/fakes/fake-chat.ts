@@ -710,7 +710,7 @@ export function createChat(
           interrupts: null,
         }
       },
-      stop: async ({runIds}: {runIds: string[]}) => {
+      stop: async ({runIds = []}: {runIds?: string[]}) => {
         runIds.forEach((runId) => outsideStops.get(runId)?.abort())
         const stopping = runIds.flatMap((runId) => {
           const run = runs.get(runId)

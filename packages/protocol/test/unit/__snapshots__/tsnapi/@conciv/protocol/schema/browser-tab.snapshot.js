@@ -3,7 +3,6 @@
  */
 // #region Variables
 export var BrowserTab /* const */
-export var BrowserTabId /* const */
 export var BrowserTabList /* const */
 export var BrowserTabOpen /* const */
 export var BrowserTabsChange /* const */

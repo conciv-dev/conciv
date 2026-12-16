@@ -1,14 +1,12 @@
 import type {EvlogError} from 'evlog'
 import {causeFrom, persistenceErrors} from '@conciv/errors'
 import type {
-  BrowserTabId,
   HistoryCommand,
   WidgetHistoryAppend,
   WidgetHistoryAppendOutcome,
   WidgetHistoryBatch,
   WidgetHistoryLog,
   WidgetHistoryRead,
-  WidgetId,
 } from '@conciv/protocol/schema/browser-tab'
 
 export type HistoryTrust = 'trusted' | 'checking' | 'untrusted'
@@ -29,7 +27,7 @@ type HistoryRpc = {
 
 export function engineHistoryAdapter(options: {
   readonly rpc: HistoryRpc
-  readonly key: {readonly widget: WidgetId; readonly tab: BrowserTabId}
+  readonly key: Pick<WidgetHistoryRead, 'widget' | 'tab'>
   readonly trust: HistoryAdapter['trust']
 }): HistoryAdapter {
   const {rpc, key, trust} = options

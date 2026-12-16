@@ -33,6 +33,7 @@ import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import {concivSandboxTools, concivSandboxToolNames, type ConcivToolContext} from '../tools.js'
 import {exposesPageData} from '../tools/log-level.js'
 import {
+  type BrowserTabId,
   type ChatTool,
   type HarnessSessionId,
   type SessionId,
@@ -77,6 +78,7 @@ import {
   Stream,
 } from 'effect'
 import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
+import * as Tab from '@conciv/backend-app-api/core/tab'
 import {SessionInbox} from '../index.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
@@ -86,7 +88,7 @@ import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage
 import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
-import {readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
+import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
@@ -874,22 +876,26 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
     {getCacheKey: (tool) => `${tool.name}\u0000${tool.error.code ?? ''}`},
   )
-  const withPluginTools = async (sessionId: SessionId, capabilities: CodeCapability[]): Promise<CodeCapability[]> =>
+  const withPluginTools = async (
+    sessionId: SessionId,
+    capabilities: CodeCapability[],
+    browserTabId: BrowserTabId | null,
+  ): Promise<CodeCapability[]> =>
     toolDomainCapabilities(
       capabilities,
-      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId)),
-      currentToolDomain(sessionId),
+      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId, browserTabId)),
+      (callTab) => currentToolDomain(sessionId, callTab),
       (effect, signal) => pluginHost.runUnitExit('tool.call', effect, {signal}),
       reportToolCollision,
     )
 
   const offeredCapabilities = (sessionId: SessionId): CodeCapability[] =>
     assistCapabilities(concivSandboxTools(makeToolCtx(sessionId)))
-  const codeModeCapabilities = (sessionId: SessionId): Promise<CodeCapability[]> =>
-    withPluginTools(sessionId, offeredCapabilities(sessionId))
+  const codeModeCapabilities = (sessionId: SessionId, browserTabId: BrowserTabId | null): Promise<CodeCapability[]> =>
+    withPluginTools(sessionId, offeredCapabilities(sessionId), browserTabId)
   const sessionTools = async (sessionId: SessionId): Promise<ChatTool[]> => {
     const offered = offeredCapabilities(sessionId)
-    const given = await withPluginTools(sessionId, offered)
+    const given = await withPluginTools(sessionId, offered, null)
     return differenceBy(given, offered, (capability) => capability.name).map(({name, description}) => ({
       name,
       description,
@@ -1023,16 +1029,20 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 
   const admitOutside = async (
     scope: SessionScope,
-    client: string | null,
+    {client, browserTabId}: {client: string | null; browserTabId: BrowserTabId | null},
     signal: AbortSignal,
   ): Promise<string | null> => {
     const row = await currentRow(rows, scope.id)
     const deleted = (row?.deletedAt ?? null) !== null
     if (opts.cfg.hubAccess === 'open' && !deleted) return null
     if (row === null || deleted) return `session "${scope.id}" does not exist`
-    const exit = await pluginHost.runUnitExit('mcp.request', assertOutsideAgent(scope.id, client ?? UNNAMED_CLIENT), {
-      signal,
-    })
+    const exit = await pluginHost.runUnitExit(
+      'mcp.request',
+      assertOutsideAgent({sessionId: scope.id, client: client ?? UNNAMED_CLIENT, browserTabId}),
+      {
+        signal,
+      },
+    )
     return readOutsideRefusal(exit, client)
   }
 
@@ -1053,13 +1063,24 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       plane.codeRunner(sessionId, publish, caller, capabilities),
     driving: (sessionId) => plane.driving(sessionId),
     outsideCapabilities: async (sessionId) =>
-      outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId))),
+      outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
     sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     forSession: (sessionId) => runtime.forSession(sessionId),
-    tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
+    tabOpen: (tabId) =>
+      pluginHost.runUnit(
+        'tabs.list',
+        Tab.Service.use((tabs) => tabs.byId(tabId)).pipe(
+          Effect.as(true),
+          Effect.catch(() => Effect.succeed(false)),
+        ),
+      ),
+    sessionExists: async (sessionId) => {
+      const row = await currentRow(rows, sessionId)
+      return row !== null && row.deletedAt === null
+    },
     admitOutside,
     hubRefusal: hub.refusal,
     runtime: pluginHost,

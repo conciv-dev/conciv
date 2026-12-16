@@ -62,7 +62,7 @@ type Waiting = Awaited<ReturnType<typeof nextCommand>>
 export async function answerCommands(engine: Engine, waiting: Waiting, answers: readonly Answer[]): Promise<void> {
   const [answer, ...rest] = answers
   if (answer === undefined) return
-  const owner = {sessionId: engine.session.id, tabId: TAB}
+  const owner = {tabId: TAB}
   const {requestId} = Asked.parse((await waiting.arrived).data)
   const command = Command.parse(await engine.rpc.call('experimental.page', 'command', {...owner, requestId}))
   const following = rest.length === 0 ? undefined : await nextCommand(engine)

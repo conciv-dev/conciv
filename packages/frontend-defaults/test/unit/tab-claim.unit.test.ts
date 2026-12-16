@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
 import type {EvlogError} from 'evlog'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import type {WebStorage} from '@internal/storage-history'
 import {claimBrowserTab} from '../../src/runtime/browser-tab/tab-claim.js'
 import {mapStorage, unreadableStorage} from '../utils/map-storage.js'
@@ -50,7 +50,12 @@ describe('a named widget claims its browser tab id', () => {
 
   const stored = BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
   it.each([
-    {name: 'a foreign stored value', storage: mapStorage({'conciv-tab-id:docs': 'nope'}), locks: true, saved: 'the id'},
+    {
+      name: 'a stored id of only hyphens',
+      storage: mapStorage({'conciv-tab-id:docs': `tab_${'-'.repeat(36)}`}),
+      locks: true,
+      saved: 'the id',
+    },
     {
       name: 'no lock manager',
       storage: mapStorage({'conciv-tab-id:docs': stored}),
@@ -64,6 +69,7 @@ describe('a named widget claims its browser tab id', () => {
     const {tab: id, persist} = await claim(storage, held.signal, locks ? navigator.locks : undefined)
     held.abort()
     expect(BrowserTabId.safeParse(id).success).toBe(true)
+    expect(id).toMatch(/^tab_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u)
     expect(persist).toBe(saved === 'the id')
     const expected = {'the id': id, 'the stored id': stored, nothing: undefined}[saved]
     expect(storage?.values.get('conciv-tab-id:docs')).toBe(expected)

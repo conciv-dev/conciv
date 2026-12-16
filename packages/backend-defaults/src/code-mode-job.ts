@@ -82,19 +82,19 @@ export type CodeModeJobInput<Value> = {
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
 
-function waitInput(id: string, tab: SessionId | null) {
-  return {tool: WAIT_JOBS_TOOL_NAME, input: tab === null ? {jobs: [id]} : {jobs: [id], tab}}
+function waitInput(id: string, session: SessionId | null) {
+  return {tool: WAIT_JOBS_TOOL_NAME, input: session === null ? {jobs: [id]} : {jobs: [id], session}}
 }
 
-export function handedOffReply(id: string, tab: SessionId | null = null) {
-  return {job: id, status: 'running', wait: waitInput(id, tab)}
+export function handedOffReply(id: string, session: SessionId | null = null) {
+  return {job: id, status: 'running', wait: waitInput(id, session)}
 }
 
-export function waitedReply(waited: readonly WaitedJob[], tab: SessionId | null = null) {
+export function waitedReply(waited: readonly WaitedJob[], session: SessionId | null = null) {
   return {
     jobs: waited.map((job) =>
       job.status === 'running'
-        ? {job: job.id, status: job.status, wait: waitInput(job.id, tab)}
+        ? {job: job.id, status: job.status, wait: waitInput(job.id, session)}
         : {
             job: job.id,
             status: job.status,

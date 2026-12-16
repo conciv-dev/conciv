@@ -20,7 +20,7 @@ function parsedData(data: string | undefined): unknown {
 
 async function runPluginCall(options: PluginCallOptions): Promise<CliOutcome> {
   const input = parsedData(options.data)
-  const engine = await engineOrigin(options.cwd, process.env, null)
+  const engine = await engineOrigin(options.cwd, process.env, {tab: null, session: null})
   const call = {rpcId: options.rpcId, method: options.method, ...(input === undefined ? {} : {input})}
   return {
     report: 'json',

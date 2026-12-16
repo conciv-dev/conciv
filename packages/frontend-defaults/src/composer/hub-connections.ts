@@ -69,6 +69,7 @@ export function useHubConnections() {
     connections,
     connecting,
     disconnecting,
+    readAgentName,
     busy: (harnessId: string): boolean =>
       [...connecting(), ...disconnecting()].some((agent) => agent.harnessId === harnessId),
     connect: (install: HubInstall) => connect.mutate({harness: install.harnessId}),

@@ -83,13 +83,22 @@ export default Plugin.define({
 
     createKeyed(
       () => {
-        const session = ctx.sessions.attached()
+        const server = ctx.servers
+          .list()
+          .flatMap((id) => ctx.servers.get(id) ?? [])
+          .find((listed) => listed.builtin)
 
-        return session?.server.compatible && session.server.connected ? session : undefined
+        return server?.compatible && server.connected ? server : undefined
       },
-      (session) => {
+      (server) => {
         const answering = Effect.runFork(
-          answerCommands({session, operations, registered: () => ctx.list(PageOperation), log: ctx.log}),
+          answerCommands({
+            client: server.client,
+            tabId: ctx.browserTab.id,
+            operations,
+            registered: () => ctx.list(PageOperation),
+            log: ctx.log,
+          }),
         )
 
         onCleanup(() => void Effect.runFork(Fiber.interrupt(answering)))

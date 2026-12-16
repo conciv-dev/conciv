@@ -33,7 +33,7 @@ test.describe('signing in to the widget on a vite react page', () => {
 })
 
 test.describe('the conciv CLI against the vite react dev server', () => {
-  test('the user lists the open tabs with conciv tools tabs, reads the page with --tab and no Allow card under the default open hub access and reads its react components', async ({
+  test('the user lists the open tabs with conciv tools tabs, reads the page with --tab and no Allow card under the default open hub access and reads its react components, and finds a page whose conciv panel never opened by its tab id and reads it with --tab while its panel stays closed', async ({
     page,
   }) => {
     const project = join(import.meta.dirname, '..')
@@ -53,7 +53,7 @@ test.describe('the conciv CLI against the vite react dev server', () => {
         data: {tabs: expect.arrayContaining([expect.objectContaining({href: page.url(), pageTitle: 'vite-react'})])},
       })
     const listed = await listTabs()
-    const tab = new RegExp(`"tab":"([^"]+)"[^{}]*"href":"${page.url()}"`).exec(listed)?.[1] ?? ''
+    const tab = new RegExp(`"(?:tab|id)":"(tab_[^"]+)"[^{}]*"href":"${page.url()}"`).exec(listed)?.[1] ?? ''
 
     const route = await text(
       spawn(process.execPath, [conciv, 'tools', 'page', 'route', '--tab', tab], {
@@ -79,6 +79,33 @@ test.describe('the conciv CLI against the vite react dev server', () => {
     )
     expect(JSON.parse(found)).toMatchObject({ok: true, data: {total: 1}})
     await expect(page.getByRole('group', {name: 'Permission request'})).toHaveCount(0)
+
+    const env = {PATH: process.env.PATH, HOME: process.env.HOME, CONCIV_HOME: process.env.CONCIV_HOME}
+    const unopened = await page.context().newPage()
+    await unopened.goto('/?panel=never-opened', {waitUntil: 'domcontentloaded', timeout: 60_000})
+    const launcher = unopened.getByRole('button', {name: /conciv chat$/})
+    await expect(launcher).toBeVisible()
+    await expect(launcher).toHaveAttribute('aria-expanded', 'false')
+
+    const listedRow = async () => {
+      const listing: {data: {tabs: Record<string, unknown>[]}} = JSON.parse(
+        await text(spawn(process.execPath, [conciv, 'tools', 'tabs'], {cwd: project, env}).stdout),
+      )
+      return listing.data.tabs.find((row) => row.href === unopened.url() && typeof row.tab === 'string')
+    }
+    await expect.poll(listedRow).toMatchObject({tab: expect.stringMatching(/^tab_/), pageTitle: 'vite-react'})
+    const row = await listedRow()
+    expect(row).not.toHaveProperty('session')
+
+    const unopenedHeading = await text(
+      spawn(process.execPath, [conciv, 'tools', 'page', 'text', '--selector', 'h1', '--tab', String(row?.tab)], {
+        cwd: project,
+        env,
+      }).stdout,
+    )
+    expect(JSON.parse(unopenedHeading)).toMatchObject({ok: true, data: {text: 'Get started'}})
+    await expect(launcher).toHaveAttribute('aria-expanded', 'false')
+    await unopened.close()
   })
 })
 

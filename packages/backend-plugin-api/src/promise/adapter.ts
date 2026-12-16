@@ -500,6 +500,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
           browserTabs: {
             list: (sessionId) => run(host.browserTabs.list(sessionId)),
             resolve: (sessionId, tabId) => run(host.browserTabs.resolve(sessionId, tabId)),
+            byId: (tabId) => run(host.browserTabs.byId(tabId)),
             sessions: () => run(host.browserTabs.sessions()),
           },
           job: {

@@ -37,10 +37,10 @@ import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/cha
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {isApprovalDenied} from './approval-denied.js'
-import {causeFrom, aiErrors, declaredText, SECRET_REFUSAL} from '@conciv/errors'
+import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {defineTool} from '@conciv/types/chat-tool-types'
 import {
   handedOffReply,
@@ -170,7 +170,12 @@ function endingCalls(tool: ChatTool): ChatTool {
   }
 }
 
-export type CodeModeJobBinding = {run: CodeModeJob; wait: CodeModeWait; sessionID: SessionId}
+export type CodeModeJobBinding = {
+  run: CodeModeJob
+  wait: CodeModeWait
+  sessionID: SessionId
+  browserTabId: BrowserTabId | null
+}
 
 function executeOutcome(value: unknown): CodeModeOutcome {
   const parsed = ExecuteResultSchema.safeParse(value)
@@ -223,7 +228,7 @@ function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
     execute: (args: unknown, context?: ToolContext) =>
       job.run({
         sessionID: job.sessionID,
-        caller: {origin: 'chat', client: null, clientSession: null},
+        caller: {origin: 'chat', client: null, clientSession: null, browserTabId: job.browserTabId},
         callId: readCallId(context),
         signal: context?.abortSignal,
         run: (signal, report) => execute(args, reporting(context, signal, report)),
@@ -246,7 +251,7 @@ function waitJobsTool(job: CodeModeJobBinding): ChatTool {
       await job.wait(
         job.sessionID,
         input.jobs,
-        {origin: 'chat', client: null, clientSession: null},
+        {origin: 'chat', client: null, clientSession: null, browserTabId: null},
         programEmit(context),
       ),
     ),
@@ -266,9 +271,9 @@ function typeText(schema: Record<string, unknown>, name: string): string {
   return rendered.declaration.startsWith(prefix) ? rendered.declaration.slice(prefix.length) : rendered.name
 }
 
-export function nestedInput(schema: SchemaInput, tab: JSONSchema): JSONSchema {
+export function nestedInput(schema: SchemaInput, target: {tab: JSONSchema; session: JSONSchema}): JSONSchema {
   const input = convertSchemaToJsonSchema(schema) ?? {type: 'object', properties: {}}
-  return {type: 'object', properties: {tab, input}, required: ['input']}
+  return {type: 'object', properties: {...target, input}, required: ['input']}
 }
 
 export function describeSchemas(
@@ -405,11 +410,6 @@ const SEARCH_DESCRIPTION = 'Search available tools'
 
 const ProgramInputSchema = z.object({typescriptCode: z.string()})
 
-const OWN_TAB_DESCRIPTION =
-  'Leave it out: this call acts in your own session. Only your own session id is accepted; another tab is refused.'
-
-const ProgramTabSchema = z.object({tab: z.string().optional()})
-
 const ExecuteResultSchema = z.object({
   success: z.boolean(),
   result: z.unknown().optional(),
@@ -476,18 +476,11 @@ export function codeModeTools({
     tools: serverTools.map((tool) => childCall(tool, secrets, [], tracer, ids)),
     lazyToolsConfig: {includeDescription: 'first-sentence'},
   })
-  const ownTab = job?.sessionID ?? null
   const program: ChatTool = {
     ...codeMode.tool,
-    ...(ownTab !== null && codeMode.tool.inputSchema instanceof z.ZodObject
-      ? {inputSchema: codeMode.tool.inputSchema.extend({tab: z.string().optional().describe(OWN_TAB_DESCRIPTION)})}
-      : {}),
     outputSchema: ExecuteResultSchema,
     execute: (args: unknown, context?: ToolContext) =>
       inSpan(tracer, 'CodeMode.execute', {'conciv.tool.call.id': context?.toolCallId ?? ''}, async () => {
-        const tab = ProgramTabSchema.parse(args).tab
-        if (tab !== undefined && tab !== ownTab)
-          return {success: false, error: {message: declaredText(aiErrors.TAB_NOT_YOURS({tab}))}, logs: []}
         const run: CallParts[] = []
         const {execute} = createCodeModeTool({
           ...config,

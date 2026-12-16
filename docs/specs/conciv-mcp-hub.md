@@ -20,7 +20,7 @@ several tabs match, the agent asks which one. Nothing is pasted.
 
 Every conciv tool is already callable from outside the browser: the engine serves them on `/api/mcp` (stateless
 Streamable HTTP; `discover_tools`, `execute_typescript`, and one top-level tool per `approval: 'ask'` capability;
-session routing by the `conciv-session-id` header; transcript mirroring through `scope.stream.publish`; result cap).
+session routing by the `x-conciv-session-id` header; transcript mirroring through `scope.stream.publish`; result cap).
 An outside session is missing: which engines are running, each engine's token, which tab is which, and the user's
 consent. The hub supplies the first three and forwards calls to `/api/mcp`; the engine asks the tab for the fourth.
 
@@ -93,7 +93,7 @@ agent CLI (any cwd) ──stdio──> conciv-hub  (`conciv mcp`, @conciv/cli; t
                                  │
    runner (live engine registered longest ago)     owner (the engine whose /api/tabs?session=<tab> says open)
    POST <apiBase>/api/mcp                           POST <owner apiBase>/api/mcp
-   headers: conciv-origin: hub, conciv-client       headers: conciv-session-id: <tab>, conciv-origin: hub, conciv-client
+   headers: x-conciv-origin: hub, x-conciv-client       headers: x-conciv-session-id: <tab>, x-conciv-origin: hub, x-conciv-client
    outside run: external_tabs({}) lists the tabs    session path: the tab's own capabilities, consent and marker
    of every live engine; anything else is NO_TAB
 ```
@@ -215,7 +215,7 @@ and visibility in its `page-serving` push frame), so `page` describes that brows
 
 ### Engine: outside calls, consent and marker
 
-- Headers on hub requests: `conciv-origin: hub` and `conciv-client: <harness name from the hub's MCP clientInfo>`.
+- Headers on hub requests: `x-conciv-origin: hub` and `x-conciv-client: <harness name from the hub's MCP clientInfo>`.
   New constants beside `CONCIV_SESSION_HEADER` in `@conciv/protocol/chat-types`; both zod-parsed
   (`z.enum(['hub']).optional().catch(undefined)`, `z.string().max(64).optional().catch(undefined)`).
 - Consent policy: `ConcivConfig.hubAccess?: 'open' | 'session' | 'project'` in
@@ -274,8 +274,8 @@ and visibility in its `page-serving` push frame), so `page` describes that brows
   (today's default, unchanged), else the most recently registered live engine in the home db. When `--tab` is held
   by more than one live engine, the CLI fails and names each engine's project root instead of picking one. The token comes from that engine's `apiBase`.
 - Tab choice (`packages/cli/src/request.ts`): a global `--tab <id>` flag, zod-parsed as `SessionId`, wins over
-  `CONCIV_SESSION_ID`; with neither, today's `sessions.resolve` default. A `--tab` call sends `conciv-origin: hub` and
-  `conciv-client: cli`, so the owner's Allow card and marker apply exactly as for MCP. An engine found through the home-db fallback (no `CONCIV_PORT`, no `.conciv/server.json`)
+  `CONCIV_SESSION_ID`; with neither, today's `sessions.resolve` default. A `--tab` call sends `x-conciv-origin: hub` and
+  `x-conciv-client: cli`, so the owner's Allow card and marker apply exactly as for MCP. An engine found through the home-db fallback (no `CONCIV_PORT`, no `.conciv/server.json`)
   is an outside caller too and sends the same headers; only the current folder's own engine is an inside caller. The
   CLI reads the first `--tab` from argv before loading any dynamic catalog, so the catalog and the call target the
   same engine. The engine enforces this on
@@ -293,7 +293,7 @@ and visibility in its `page-serving` push frame), so `page` describes that brows
 
 ### Engine: outside runs
 
-An outside run is an `execute_typescript` call on `/api/mcp` with `conciv-origin: hub` and no `conciv-session-id`.
+An outside run is an `execute_typescript` call on `/api/mcp` with `x-conciv-origin: hub` and no `x-conciv-session-id`.
 Since Revision 7, part 7, it only lists tabs: a block that drives a tab comes from the hub with that tab's session
 header and runs on the owner's session path, so nothing is forwarded between engines.
 
@@ -330,8 +330,8 @@ header and runs on the owner's session path, so nothing is forwarded between eng
   its own. Descriptions come from the runner's `tools/list` when one is live at startup, else from fixed text that
   names `external_tabs({})` and the `tab` input.
 - A call with `tab`: see Revision 7, part 7.
-- A call without `tab` (Revision 7): forward the call to the kept runner's `/api/mcp` with `conciv-origin: hub` and
-  `conciv-client: <agent>`, with no probe, and return the reply unchanged. The runner is the live engine registered
+- A call without `tab` (Revision 7): forward the call to the kept runner's `/api/mcp` with `x-conciv-origin: hub` and
+  `x-conciv-client: <agent>`, with no probe, and return the reply unchanged. The runner is the live engine registered
   longest ago (`checkEngines(home, {timeoutMs: 300})` at startup and after a failure only). A transport error drops
   the runner and picks again. A refused connection (`ECONNREFUSED`: nothing ran) sends the same call once to the
   new runner, silently; any other failure replies that the call failed on that engine and was not retried.
@@ -383,7 +383,7 @@ agent's name; the per-tab Allow card is the security boundary. Disconnect is for
 engine answering them and makes the user click Allow again.
 
 - Agent name: the hub command written into each agent's config is `npx -y @conciv/cli@<version> mcp serve --agent
-  <harness>` (bare `conciv mcp` becomes a group; `serve` is the old server). `serve` sends `conciv-client:
+  <harness>` (bare `conciv mcp` becomes a group; `serve` is the old server). `serve` sends `x-conciv-client:
   <harness>` from `--agent`, not the MCP clientInfo name. `conciv tools` on the outside path
   (`packages/cli/src/request.ts`, home-db fallback) names the agent from the env var each agent CLI sets for its
   shell commands (verify each name against the CLI pinned in CI before shipping; Claude Code sets `CLAUDECODE`),
@@ -594,7 +594,7 @@ the code inside an engine and is not changed.
 - With `tab`: the hub finds the engine where that tab is open (`GET <apiBase>/api/tabs?session=<tab>` on every
   live engine in parallel, 300 ms), keeps one MCP client per tab (an MCP client's headers are fixed at connect, and
   the session header differs per tab), and sends the call there with
-  `conciv-session-id: <tab>`, `conciv-origin: hub`, `conciv-client`. That is the session path `/api/mcp` already
+  `x-conciv-session-id: <tab>`, `x-conciv-origin: hub`, `x-conciv-client`. That is the session path `/api/mcp` already
   serves: the block runs in the owner's sandbox with that tab's own capability set, consent and the "from
   <client>" marker are applied by the owner as today, and no call is forwarded between engines.
 - The hub remembers the owner of each tab it resolved. It asks again only when the kept owner fails at the

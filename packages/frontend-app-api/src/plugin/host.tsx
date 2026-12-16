@@ -754,6 +754,9 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
       get servers() {
         return api('servers')
       },
+      get browserTab() {
+        return api('browserTab')
+      },
     }
 
     const sessions: ReturnType<typeof createSessionStore<object>>[] = []

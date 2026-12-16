@@ -3,7 +3,8 @@ import {Cause, Duration, Effect, Schedule, Semaphore} from 'effect'
 import {z} from 'zod'
 import {isEngineUnreachable, type ConcivClient} from '@conciv/client'
 import {createEffectClient} from '@orpc/effect'
-import {BrowserTab, type BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import {SECRET_KEY} from '@conciv/types/secret-key'
 
 type OpenBrowserTab = {

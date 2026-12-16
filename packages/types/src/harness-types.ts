@@ -88,6 +88,7 @@ type HarnessInitBase<Id extends string> = {
     name: string
     shellEnv: string
     sessionEnv?: string
+    sessionMeta?: (meta: Readonly<Record<string, unknown>>) => string | undefined
     add: (command: string[], env: Readonly<Record<string, string>>) => string[]
     remove?: string[]
   }

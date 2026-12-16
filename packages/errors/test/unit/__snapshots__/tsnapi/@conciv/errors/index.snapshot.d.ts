@@ -517,20 +517,19 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
   };
   readonly TAB_NOT_AUTHORIZED: {
     readonly status: 403;
-    readonly message: ({ tab, href }: {
-      tab: string;
+    readonly message: ({ href }: {
       href: string;
     }) => string;
     readonly why: "The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.";
     readonly fix: "ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again";
   };
-  readonly TAB_NOT_YOURS: {
+  readonly SESSION_NOT_YOURS: {
     readonly status: 403;
-    readonly message: ({ tab }: {
-      tab: string;
+    readonly message: ({ session }: {
+      session: string;
     }) => string;
-    readonly why: "A caller bound to a conciv session acts only in that session, and only the conciv hub names a tab to act in.";
-    readonly fix: "Leave tab out to act in your own session.";
+    readonly why: "A caller bound to a conciv session acts only in that session, and only the conciv hub names a session to act in.";
+    readonly fix: "Leave session out to act in your own session.";
   };
   readonly TOOL_SCHEMA_UNREADABLE: {
     readonly status: 500;
@@ -556,8 +555,8 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
       name: string;
       session: string;
     }) => string;
-    readonly why: "The tab's session has no such capability, or its permission rules forbid it.";
-    readonly fix: "Call discover_tools with the same tab, then use a capability it lists.";
+    readonly why: "The session has no such capability, or its permission rules forbid it.";
+    readonly fix: "Call discover_tools with the same session and tab, then use a capability it lists.";
   };
   readonly SECRET_PARAMETER: {
     readonly status: 400;
@@ -859,8 +858,8 @@ export declare const cliErrors: import("evlog").ErrorCatalog<"cli", {
   };
   readonly TAB_REPEATED: {
     readonly status: 400;
-    readonly message: "--tab was given more than once with different tab ids.";
-    readonly fix: "pass --tab once.";
+    readonly message: "--tab or --session was given more than once with different ids.";
+    readonly fix: "pass --tab and --session once each.";
   };
   readonly NO_ENGINE_STATE: {
     readonly status: 404;
@@ -1016,9 +1015,9 @@ export declare const cliErrors: import("evlog").ErrorCatalog<"cli", {
   };
   readonly HUB_TAB_INVALID: {
     readonly status: 400;
-    readonly message: "tab must be the id of a tab list_tabs listed";
-    readonly why: "The call passed a tab that is not a conciv tab id.";
-    readonly fix: "Call list_tabs and pass the tab of one of its rows.";
+    readonly message: "tab must be a tab id and session a session id that list_tabs listed";
+    readonly why: "The call passed a tab that is not a conciv tab id, or a session that is not a conciv session id.";
+    readonly fix: "Call list_tabs and pass the tab or the session of one of its rows.";
   };
   readonly NO_MCP_URL: {
     readonly status: 503;
@@ -2716,7 +2715,7 @@ export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
     readonly message: ({ tabId }: {
       tabId: string;
     }) => string;
-    readonly why: "The tab id names no open browser tab of this session.";
+    readonly why: "The tab id names no open browser tab.";
     readonly fix: "Call browser_tabs.list and pass an exact returned id as tabId, or leave tabId out. Never pass an element ref as tabId.";
   };
 }>;

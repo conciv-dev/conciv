@@ -404,7 +404,7 @@ async function sweepAbandonedRuns(runs: ChatStores['runs'], hooks: TurnHooks): P
   const now = Date.now()
   for (const record of await runs.listRunning()) {
     await runs.update(record.runId, {status: 'aborted', finishedAt: now})
-    const turn: Turn = {threadId: record.threadId, runId: record.runId, kind: 'chat', delivered: []}
+    const turn: Turn = {threadId: record.threadId, runId: record.runId, kind: 'chat', delivered: [], browserTabId: null}
     await hooks.end(turn, buildLifecycle({...record, status: 'aborted', finishedAt: now}))
   }
 }
@@ -859,7 +859,12 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
             debug,
             tracer,
             ids: config.ids,
-            job: {run: config.codeModeJob, wait: config.codeModeWait, sessionID: SessionId.parse(turn.threadId)},
+            job: {
+              run: config.codeModeJob,
+              wait: config.codeModeWait,
+              sessionID: SessionId.parse(turn.threadId),
+              browserTabId: turn.browserTabId,
+            },
           })
     return {
       tools: [...(coded?.tools ?? []), ...tools.direct],

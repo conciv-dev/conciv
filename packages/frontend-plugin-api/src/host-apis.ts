@@ -7,7 +7,7 @@ import type {ConcivClient} from '@conciv/client'
 import type {ServerRef as EngineServerRef, Servers as EngineServers} from '@conciv/client'
 import type {Persisted, StoreFrom, StoreType} from './core.js'
 import type {IconName, Link} from './registries.js'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 
 export type SessionModels = Awaited<ReturnType<ConcivClient['meta']['models']>>
 

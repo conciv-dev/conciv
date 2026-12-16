@@ -4,15 +4,17 @@ import {UsageSnapshotSchema} from './usage-types.js'
 import {WS_RPC_PAYLOAD_BUDGET_BYTES} from './rpc-types.js'
 import {INIT_HARNESS_IDS} from './harness-types.js'
 
-export const CONCIV_SESSION_HEADER = 'conciv-session-id'
+export const CONCIV_SESSION_HEADER = 'x-conciv-session-id'
 
 export const CHAT_HISTORY_PAGE_SIZE = 50
 
-export const CONCIV_CLAUDE_SESSION_HEADER = 'conciv-claude-session-id'
+export const CONCIV_HARNESS_SESSION_HEADER = 'x-conciv-harness-session-id'
 
-export const CONCIV_ORIGIN_HEADER = 'conciv-origin'
+export const CONCIV_ORIGIN_HEADER = 'x-conciv-origin'
 
-export const CONCIV_CLIENT_HEADER = 'conciv-client'
+export const CONCIV_CLIENT_HEADER = 'x-conciv-client'
+
+export const CONCIV_BROWSER_TAB_HEADER = 'x-conciv-browser-tab-id'
 
 export const DraftItemSchema = z.object({key: z.string(), value: z.json()})
 
@@ -74,6 +76,22 @@ export type SessionId = z.infer<typeof SessionId>
 
 export function isSessionId(id: unknown): id is SessionId {
   return SessionId.safeParse(id).success
+}
+
+const UUID_PATTERN = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
+
+export const BrowserTabId = z
+  .string()
+  .regex(new RegExp(`^tab_${UUID_PATTERN}(\\.${UUID_PATTERN}){0,7}$`, 'u'))
+  .brand<'ConcivBrowserTabId'>()
+export type BrowserTabId = z.infer<typeof BrowserTabId>
+
+export function isBrowserTabId(id: unknown): id is BrowserTabId {
+  return BrowserTabId.safeParse(id).success
+}
+
+export function createBrowserTabId(): BrowserTabId {
+  return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
 }
 
 export const HarnessSessionId = z

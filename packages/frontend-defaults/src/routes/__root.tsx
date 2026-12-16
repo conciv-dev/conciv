@@ -32,6 +32,7 @@ import {makeLiveSessions} from '../app/live-sessions.js'
 import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
 import {followCoreAttention} from '../app/attention-sources.js'
+import {followActingNotice} from '../app/acting-notice.js'
 import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
@@ -320,14 +321,19 @@ function RootChrome(props: {activeSession: () => string | null}) {
       }),
     )
   }
-  const showPanel = (state?: MoveState): Promise<void> => {
+  const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
     if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
     return openPanelOn(router, {
-      waitingOn: waiting().at(-1)?.sessionId,
+      waitingOn: sessionId,
       onPanel: Boolean(panelMatch() || connectMatch()),
       state,
     })
   }
+  followActingNotice({
+    active: () => props.activeSession(),
+    panelOpen,
+    open: (sessionId) => showPanel(undefined, sessionId),
+  })
   const closePanel = (restoreFocus = true): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
     const captured = hostRestoreTarget

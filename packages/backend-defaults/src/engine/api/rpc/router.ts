@@ -44,6 +44,8 @@ import {runsRouter} from './runs.js'
 import {readProject} from '../../lib/project.js'
 import {
   admitOutsideCall,
+  headerBrowserTabId,
+  headerNativeId,
   makeHubAdmission,
   makeSessionOs,
   makeToolCallOs,
@@ -57,6 +59,7 @@ import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {callTrace, type CallEnd} from '../call-trace.js'
 import {readHeldExit} from '../../runtime/outside-calls.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
+import type {Caller} from '@conciv/protocol/schema/tool'
 import {decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
@@ -73,7 +76,8 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
       }),
     ),
     send: os.chat.send.handler(
-      handlerGen(function* ({input, signal, lastEventId}) {
+      handlerGen(function* ({input, context, signal, lastEventId}) {
+        const browserTabId = yield* headerBrowserTabId(context)
         if (input.model !== undefined || input.effort !== undefined) {
           const outcome = yield* switchSessionChoice(deps.chat, input)
           if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
@@ -82,7 +86,7 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
         }
         return yield* Effect.sync(() =>
           deps.chat.plane.send(
-            {threadId: input.sessionId, runId: input.runId, messages: input.messages, lastEventId},
+            {threadId: input.sessionId, runId: input.runId, messages: input.messages, lastEventId, browserTabId},
             signal,
           ),
         )
@@ -230,21 +234,27 @@ function requireLiveSession(deps: RpcDeps, sessionId: SessionId): Effect.Effect<
   return Effect.gen(function* () {
     const row = yield* Effect.promise(() => rowById(deps.chat.rows, sessionId))
     if (row !== null && row.deletedAt === null) return
-    if (row === null && (yield* Effect.promise(() => deps.code.tabOpen(sessionId)))) return
     return yield* Effect.fail(engineErrors.APPROVAL_DENIED({message: `session "${sessionId}" does not exist`}))
   })
 }
 
 function runPluginTool(
   deps: RpcDeps,
-  call: {sessionId: SessionId; name: string; input: unknown; callId: string; widget: boolean; own: boolean},
+  call: {
+    sessionId: SessionId
+    name: string
+    input: unknown
+    callId: string
+    widget: boolean
+    caller: Caller
+  },
 ) {
   return Effect.gen(function* () {
     if (!call.widget) yield* requireLiveSession(deps, call.sessionId)
     const result = yield* callPluginTool(call.sessionId, call.name, call.input, {
       id: call.callId,
       widget: call.widget,
-      own: call.own,
+      caller: call.caller,
     }).pipe(Effect.catchCause((cause) => Effect.fail(pluginToolError(call.name, cause))))
     return registryAnswer(result)
   })
@@ -477,6 +487,17 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
           const plugin = assist === undefined ? yield* pluginSignature(input.name) : undefined
           if (assist === undefined && plugin === undefined) return yield* Effect.fail(engineErrors.UNKNOWN_TOOL())
           const trace = callTrace((header) => rpcHeader(context, header), deps.code.ids)
+          const widget = widgetCaller(context.callerOrigin, deps.allowedOrigins)
+          const {browserTabId} = context
+          const caller: Caller =
+            trace.hub === null
+              ? {
+                  origin: widget || input.agentSession === context.session.id ? 'chat' : 'mcp',
+                  client: null,
+                  clientSession: null,
+                  browserTabId,
+                }
+              : {origin: 'hub', client: trace.hub.client, clientSession: headerNativeId(context), browserTabId}
           const run =
             assist === undefined
               ? runPluginTool(deps, {
@@ -484,8 +505,8 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   name: input.name,
                   input: input.input,
                   callId: trace.callId,
-                  widget: widgetCaller(context.callerOrigin, deps.allowedOrigins),
-                  own: input.agentSession === context.session.id,
+                  widget,
+                  caller,
                 })
               : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
           return yield* admitOutsideCall(deps, context, context.session, path.join('.')).pipe(

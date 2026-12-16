@@ -4,7 +4,16 @@ import {middlewareGen, type EffectWrapOptions, type WithEffectContext} from '@or
 import {implement, type ORPCError, type Implementer} from '@orpc/server'
 import {answerCatalogErrors, contract, isCatalogError} from '@conciv/protocol'
 import {z} from 'zod'
-import {CONCIV_SESSION_HEADER, isSessionId, SessionId} from '@conciv/types/chat-types'
+import {
+  BrowserTabId,
+  CONCIV_BROWSER_TAB_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
+  CONCIV_SESSION_HEADER,
+  isHarnessSessionId,
+  isSessionId,
+  SessionId,
+  type HarnessSessionId,
+} from '@conciv/types/chat-types'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../../index.js'
@@ -113,7 +122,11 @@ export type RpcDeps = {
   runtime: CoreRuntime
   allowedOrigins: ReadonlySet<string>
   auth: AuthRouter
-  admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
+  admitOutside: (
+    scope: SessionScope,
+    caller: {client: string | null; browserTabId: BrowserTabId | null},
+    signal: AbortSignal,
+  ) => Promise<string | null>
   search: ReturnType<typeof createSessionSearch>
   settings: ReturnType<typeof createSettingsStorage>
   hub: ReturnType<typeof createHubInstaller>
@@ -179,18 +192,34 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
+export function headerBrowserTabId(context: RpcContext): Effect.Effect<BrowserTabId | null, EvlogError> {
+  const raw = rpcHeader(context, CONCIV_BROWSER_TAB_HEADER)?.trim()
+  if (!raw) return Effect.succeed(null)
+  const parsed = BrowserTabId.safeParse(raw)
+  if (parsed.success) return Effect.succeed(parsed.data)
+  return Effect.fail(
+    engineErrors.BAD_REQUEST({message: `the ${CONCIV_BROWSER_TAB_HEADER} header carries a malformed browser tab id`}),
+  )
+}
+
+export function headerNativeId(context: RpcContext): HarnessSessionId | null {
+  const raw = rpcHeader(context, CONCIV_HARNESS_SESSION_HEADER)?.trim()
+  return isHarnessSessionId(raw) ? raw : null
+}
+
 export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<SessionScope, EvlogError> {
   return headerSessionId(context).pipe(
-    Effect.flatMap((sessionId) =>
-      sessionId === null
-        ? Effect.fail(
-            engineErrors.BAD_REQUEST({
-              message: `this procedure acts on behalf of one session and the caller sent no ${CONCIV_SESSION_HEADER} header; resolve a session with sessions.resolve and send it on every call`,
-              fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
-            }),
-          )
-        : Effect.succeed(deps.runtime.forSession(sessionId)),
-    ),
+    Effect.flatMap((sessionId) => {
+      if (sessionId !== null) return Effect.succeed(deps.runtime.forSession(sessionId))
+      if (hubOrigin((header) => rpcHeader(context, header)) === null)
+        return Effect.fail(
+          engineErrors.BAD_REQUEST({
+            message: `this procedure acts on behalf of one session and the caller sent no ${CONCIV_SESSION_HEADER} header; resolve a session with sessions.resolve and send it on every call`,
+            fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
+          }),
+        )
+      return Effect.promise(() => deps.code.sessionFor(null, headerNativeId(context)))
+    }),
   )
 }
 
@@ -200,8 +229,9 @@ export function makeSessionOs(deps: RpcDeps): SessionOs {
   return os.use(
     middlewareGen(function* ({context, next}) {
       const scope = yield* callerScope(deps, context)
+      const browserTabId = yield* headerBrowserTabId(context)
       yield* admitHubCaller(deps, context, scope)
-      return yield* next({context: {session: scope}})
+      return yield* next({context: {session: scope, browserTabId}})
     }),
   )
 }
@@ -210,7 +240,8 @@ export function makeToolCallOs(deps: RpcDeps): SessionOs {
   return os.use(
     middlewareGen(function* ({context, next}) {
       const scope = yield* callerScope(deps, context)
-      return yield* next({context: {session: scope}})
+      const browserTabId = yield* headerBrowserTabId(context)
+      return yield* next({context: {session: scope, browserTabId}})
     }),
   )
 }
@@ -310,11 +341,12 @@ function admitHubCaller(deps: RpcDeps, context: RpcContext, scope: SessionScope)
   const hub = hubOrigin((header) => rpcHeader(context, header))
   if (hub === null) return Effect.void
   return Effect.gen(function* () {
+    const browserTabId = yield* headerBrowserTabId(context)
     const refusal =
-      (yield* Effect.promise((signal) => deps.admitOutside(scope, hub.client, signal))) ??
+      (yield* Effect.promise((signal) => deps.admitOutside(scope, {client: hub.client, browserTabId}, signal))) ??
       (yield* Effect.promise(() => deps.hub.refusal(hub.client)))
     if (refusal !== null) return yield* approvalDenied(refusal)
   })
 }
 
-export type SessionOs = ReturnType<typeof os.use<{session: SessionScope}>>
+export type SessionOs = ReturnType<typeof os.use<{session: SessionScope; browserTabId: BrowserTabId | null}>>
