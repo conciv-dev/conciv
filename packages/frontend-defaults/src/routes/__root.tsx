@@ -56,7 +56,7 @@ import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
-import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
+import {PluginOverlay} from '../shell/plugin-surfaces.js'
 import '../styles.css'
 import 'virtual:uno.css'
 
@@ -156,7 +156,6 @@ function AppRoot() {
               servers={servers}
             >
               <PluginAttachment>
-                <PluginPanelKeys />
                 <RootChrome activeSession={activeSession} />
                 <PluginOverlay />
               </PluginAttachment>

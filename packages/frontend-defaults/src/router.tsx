@@ -7,7 +7,6 @@ import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
 import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
 import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
-import type {EngineClient} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import type {ConcivSettings} from './data/settings.js'
@@ -16,49 +15,23 @@ import {PendingPane} from './shell/pending.js'
 import {useEngine, useRpc} from './app/engine-provider.js'
 import {useLogin, type Login} from './app/login-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
-import {useDrafts, type Drafts} from './app/drafts-provider.js'
+import {useDrafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
 import {RouteError} from './shell/route-error.js'
 import {SessionNotFound} from './shell/session-not-found.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
-export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
-
-type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
-
-type PluginPanels = {
-  bind: (lookup: PanelKeyLookup) => () => void
-  status: PanelKeyLookup
-}
-
 type ConcivApi = {
   readonly queryClient: QueryClient
-  readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils}
+  readonly rpc: QueryUtils
   readonly sessions: Sessions
-  readonly drafts: Drafts
   readonly log: Log
   readonly settings: ConcivSettings
   readonly login?: Login
-  readonly pluginPanels: PluginPanels
 }
 
 export type ConcivRouterContext = {conciv: ConcivApi}
-
-function createPluginPanels(): PluginPanels {
-  const bound: {lookup?: PanelKeyLookup} = {}
-
-  return {
-    bind(lookup) {
-      bound.lookup = lookup
-
-      return () => {
-        if (bound.lookup === lookup) bound.lookup = undefined
-      }
-    },
-    status: (input) => bound.lookup?.(input) ?? 'pending',
-  }
-}
 
 export function createConcivRouter() {
   const log = useLog()
@@ -67,9 +40,8 @@ export function createConcivRouter() {
   const drafts = useDrafts()
   const navigation = useHistory()
   const {engine} = useEngine()
-  const {client: rpc, utils} = useRpc()
+  const {utils} = useRpc()
   const settings = useSettings()
-  const pluginPanels = createPluginPanels()
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
   const router = createRouter({
     routeTree,
@@ -83,13 +55,11 @@ export function createConcivRouter() {
     context: {
       conciv: {
         queryClient,
-        rpc: {client: rpc, utils},
+        rpc: utils,
         sessions,
-        drafts,
         log,
         settings,
         login: useLogin(),
-        pluginPanels,
       },
     },
   })

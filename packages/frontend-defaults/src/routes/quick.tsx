@@ -20,7 +20,7 @@ export const Route = createFileRoute('/quick')({
     await Promise.all(
       context.panes.map((sessionId) =>
         context.conciv.queryClient
-          .query({...context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId}}), staleTime: 'static'})
+          .query({...context.conciv.rpc.sessions.get.queryOptions({input: {sessionId}}), staleTime: 'static'})
           .catch((error: unknown) => {
             if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) throw error
           }),

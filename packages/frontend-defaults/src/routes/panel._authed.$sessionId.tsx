@@ -12,7 +12,7 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
     if (search.new === params.sessionId) return {newChat: true}
     const resolved = await context.conciv.queryClient
       .ensureQueryData({
-        ...context.conciv.rpc.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
+        ...context.conciv.rpc.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
         networkMode: 'always',
         retry: false,
       })
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
   loader: async ({context, params}) => {
     if (!context.newChat)
       await context.conciv.queryClient.query({
-        ...context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
+        ...context.conciv.rpc.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
         staleTime: 'static',
       })
   },

@@ -1,7 +1,7 @@
 import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
-import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
+import {getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
 import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
 import {FocusTrap} from '@conciv/ui-kit-system'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
@@ -177,36 +177,32 @@ function routedKeyStatus(input: {
   return owners.some((item) => listed(item, input.key, view, screen, input.log)) ? 'listed' : 'unlisted'
 }
 
-export function PluginPanelKeys() {
+export function usePanelKeyStatus(input: Accessor<{sessionId: string; key: string}>) {
   const host = usePluginHost()
   const attachment = usePluginAttachment()
   const known = usePluginsKnown()
-  const panels = useRouter().options.context.conciv.pluginPanels
   const providers = createMemo(() => paneProviders(host))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const mobile = createMobileViews()
   const log = useLog()
 
-  onCleanup(
-    panels.bind(({sessionId, key}) =>
-      untrack(() => {
-        if (!host.ready() || known() === 'pending') return 'pending'
+  return createMemo(() => {
+    const {sessionId, key} = input()
 
-        return routedKeyStatus({
-          providers: providers(),
-          sessionId,
-          key,
-          view: attachment.current(),
-          screen: attachment.shownScreen(),
-          phone: phone(),
-          mobile,
-          log,
-        })
-      }),
-    ),
-  )
+    if (!isPluginView(key)) return 'unlisted'
+    if (!host.ready() || known() === 'pending') return 'pending'
 
-  return null
+    return routedKeyStatus({
+      providers: providers(),
+      sessionId,
+      key,
+      view: attachment.current(),
+      screen: attachment.shownScreen(),
+      phone: phone(),
+      mobile,
+      log,
+    })
+  })
 }
 
 export function PluginOverlay() {
@@ -272,11 +268,9 @@ export function PluginTabContent() {
   const attachment = usePluginAttachment()
   const host = usePluginHost()
   const known = usePluginsKnown()
-  const providers = createMemo(() => paneProviders(host))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const mobile = createMobileViews()
   const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
-  const log = useLog()
 
   return (
     <Show when={host.ready() && known() === 'known' ? attachment.shownRegion() : undefined}>
@@ -285,45 +279,29 @@ export function PluginTabContent() {
           {(view) => (
             <Show when={attachment.shownScreen()} keyed>
               {(screen) => (
-                <Show
-                  when={
-                    routedKeyStatus({
-                      providers: providers(),
-                      sessionId: params().sessionId,
-                      key: params().view,
-                      view: view(),
-                      screen,
-                      phone: phone(),
-                      mobile,
-                      log,
-                    }) === 'listed'
-                  }
-                  fallback={<Navigate to="/panel/$sessionId" params={{sessionId: params().sessionId}} replace />}
-                >
-                  <Show when={!phone() || !mobile.find(params().view)}>
-                    <div
-                      ref={(element) => {
-                        content.element = element
+                <Show when={!phone() || !mobile.find(params().view)}>
+                  <div
+                    ref={(element) => {
+                      content.element = element
+                    }}
+                    role="group"
+                    aria-label={region().entry(params().view)?.tab.title ?? params().view}
+                    tabindex={-1}
+                    class="relative flex flex-1 flex-col min-h-0 focus-visible:outline-focus focus-visible:-outline-offset-2"
+                  >
+                    <RegionContent
+                      pane={region().pane}
+                      view={view()}
+                      screen={screen}
+                      crashed={(plugin, retry) => tabCrash(`The ${plugin} plugin crashed`, retry)}
+                      frame={{
+                        placement: () => 'pane',
+                        present: () => true,
+                        animate: () => false,
+                        shown: widgetOpen,
                       }}
-                      role="group"
-                      aria-label={region().entry(params().view)?.tab.title ?? params().view}
-                      tabindex={-1}
-                      class="relative flex flex-1 flex-col min-h-0 focus-visible:outline-focus focus-visible:-outline-offset-2"
-                    >
-                      <RegionContent
-                        pane={region().pane}
-                        view={view()}
-                        screen={screen}
-                        crashed={(plugin, retry) => tabCrash(`The ${plugin} plugin crashed`, retry)}
-                        frame={{
-                          placement: () => 'pane',
-                          present: () => true,
-                          animate: () => false,
-                          shown: widgetOpen,
-                        }}
-                      />
-                    </div>
-                  </Show>
+                    />
+                  </div>
                 </Show>
               )}
             </Show>

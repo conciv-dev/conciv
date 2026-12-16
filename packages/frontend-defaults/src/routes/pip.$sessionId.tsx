@@ -7,7 +7,7 @@ export const Route = createFileRoute('/pip/$sessionId')({
   loader: async ({context, params}) => {
     await context.conciv.queryClient
       .query({
-        ...context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
+        ...context.conciv.rpc.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
         staleTime: 'static',
       })
       .catch((error: unknown) => {

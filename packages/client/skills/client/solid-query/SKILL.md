@@ -36,7 +36,7 @@ From `packages/frontend-defaults/src/routes/panel._authed.$sessionId.tsx:13-18` 
 
 ```ts
 const resolved = await context.conciv.queryClient.ensureQueryData({
-  ...context.conciv.rpc.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
+  ...context.conciv.rpc.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
   networkMode: 'always',
   retry: false,
 })
