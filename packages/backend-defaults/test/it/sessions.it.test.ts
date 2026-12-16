@@ -80,7 +80,7 @@ describe('sessions', () => {
     expect(await engine.rpc.call('insights-reader', 'runs', {})).toEqual(runs)
   })
 
-  test.concurrent('a new session previews as an empty page, a rename reaches the event stream and get answers the title cleaned, and an unknown id is refused until its first message makes it', async ({
+  test.concurrent('a new session previews as an empty page, a rename reaches the event stream and get answers the title cleaned, and an unknown id is refused until its first message makes it, readable before the reply ends', async ({
     createEngine,
     connect,
     expect,
@@ -113,12 +113,20 @@ describe('sessions', () => {
       expect.objectContaining({code: 'NOT_FOUND'}),
     )
 
+    const reply = await engine.gate()
     await engine.reply(TestLLM.text('Hello Ada'))
     const turn = await client.chat.send({
       sessionId: 'ses_00000000-0000-4000-8000-000000000000',
       runId: 'run-first-message',
       messages: [{id: 'message-1', role: 'user', content: 'My name is Ada'}],
     })
+    await expect(client.sessions.resolve({id: 'ses_00000000-0000-4000-8000-000000000000'})).resolves.toEqual({
+      sessionId: 'ses_00000000-0000-4000-8000-000000000000',
+    })
+    await expect(client.sessions.get({sessionId: 'ses_00000000-0000-4000-8000-000000000000'})).resolves.toMatchObject({
+      id: 'ses_00000000-0000-4000-8000-000000000000',
+    })
+    await reply.release()
     const replied: ChatEvent[] = []
     for await (const event of turn) replied.push(event)
 
