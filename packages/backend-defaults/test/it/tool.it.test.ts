@@ -195,7 +195,7 @@ describe.concurrent('plugin tools', () => {
       expect.objectContaining({type: ChatEventType.TOOL_CALL_RESULT, content: expect.stringContaining(shelfPage)}),
     )
 
-    expect(await fromPage.rpc.registry.invoke({name: 'measure_in_tab_direct', input: {length: 4}})).toEqual({
+    expect(await fromPage.rpc.registry.invoke({name: 'measure_in_tab', input: {length: 4}})).toEqual({
       tab: shelfPage,
       input: {length: 4},
     })
