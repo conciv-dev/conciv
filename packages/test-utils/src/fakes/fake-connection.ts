@@ -156,7 +156,8 @@ export function fakeConnection(
     attempt: number,
   ): Promise<unknown> =>
     invoke(path, input, callOptions).catch(async (error: unknown) => {
-      const asked = callOptions.context.shouldRetry
+      const {retry = Number.POSITIVE_INFINITY, shouldRetry: asked} = callOptions.context
+      if (callOptions.signal?.aborted === true || (typeof retry === 'number' && attempt > retry)) throw error
       const again =
         typeof asked === 'function'
           ? await asked({...callOptions, path: [...path], input, attempt, error, lastEventRetry: undefined})
