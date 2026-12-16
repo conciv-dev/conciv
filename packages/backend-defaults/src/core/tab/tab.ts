@@ -54,20 +54,17 @@ export const layer = Layer.effect(
     const close = (tabId: BrowserTabId, entry: Pick<Live, 'connectionId'>) =>
       bus.publish(BrowserTabEvent.Closed, {tabId, connectionId: entry.connectionId})
 
-    const assertHeld = (sessionIds: readonly SessionId[]) =>
-      Effect.forEach(
-        sessionIds,
-        (sessionId) =>
-          Effect.gen(function* () {
-            const session = yield* sessions
-              .get(sessionId, {includeDeleted: true})
-              .pipe(Effect.catchIf(isSessionMissing, () => Effect.succeed(undefined)))
-            if (session?.time.deleted !== undefined)
-              return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
-            if ((session?.location.directory ?? location.directory) !== location.directory)
-              return yield* Effect.fail(tabErrors.OTHER_LOCATION())
-          }),
-        {discard: true},
+    const withoutDeleted = (sessionIds: readonly SessionId[]) =>
+      Effect.filter(sessionIds, (sessionId) =>
+        Effect.gen(function* () {
+          const session = yield* sessions
+            .get(sessionId, {includeDeleted: true})
+            .pipe(Effect.catchIf(isSessionMissing, () => Effect.succeed(undefined)))
+          if (session?.time.deleted !== undefined) return false
+          if ((session?.location.directory ?? location.directory) !== location.directory)
+            return yield* Effect.fail(tabErrors.OTHER_LOCATION())
+          return true
+        }),
       )
 
     const closeAll = (entries: HashMap.HashMap<BrowserTabId, Live>) =>
@@ -158,20 +155,16 @@ export const layer = Layer.effect(
 
     return Service.of({
       open: Effect.fn('Tab.open')(function* (input) {
-        const entry: Live = {
-          sessionIds: input.sessionIds,
-          connectionId: input.connectionId,
-          tab: input.tab,
-          closed: yield* Deferred.make<Outcome>(),
-        }
+        const closed = yield* Deferred.make<Outcome>()
         yield* Effect.acquireRelease(
           lock.withPermit(
             Effect.gen(function* () {
-              yield* assertHeld(input.sessionIds)
+              const sessionIds = yield* withoutDeleted(input.sessionIds)
               const previous = HashMap.get(yield* Ref.get(live), input.tab.id)
+              const entry: Live = {sessionIds, connectionId: input.connectionId, tab: input.tab, closed}
               yield* Ref.update(live, HashMap.set(input.tab.id, entry))
               yield* bus.publish(BrowserTabEvent.Opened, {
-                sessionIDs: input.sessionIds,
+                sessionIDs: sessionIds,
                 tabId: input.tab.id,
                 connectionId: input.connectionId,
                 tab: input.tab,
@@ -183,13 +176,13 @@ export const layer = Layer.effect(
             lock.withPermit(
               Effect.gen(function* () {
                 const current = HashMap.get(yield* Ref.get(live), input.tab.id)
-                if (Option.isNone(current) || current.value !== entry) return
+                if (Option.isNone(current) || current.value.closed !== closed) return
                 yield* Ref.update(live, HashMap.remove(input.tab.id))
-                yield* close(input.tab.id, entry)
+                yield* close(input.tab.id, current.value)
               }),
             ),
         )
-        return yield* Deferred.await(entry.closed)
+        return yield* Deferred.await(closed)
       }),
       update: Effect.fn('Tab.update')(function* (input) {
         yield* lock.withPermit(
@@ -197,11 +190,11 @@ export const layer = Layer.effect(
             const entry = HashMap.get(yield* Ref.get(live), input.tab.id)
             if (Option.isNone(entry) || entry.value.connectionId !== input.connectionId)
               return yield* Effect.fail(tabErrors.NOT_OPEN())
-            yield* assertHeld(input.sessionIds)
-            const held: Live = {...entry.value, sessionIds: input.sessionIds, tab: input.tab}
+            const sessionIds = yield* withoutDeleted(input.sessionIds)
+            const held: Live = {...entry.value, sessionIds, tab: input.tab}
             yield* Ref.update(live, HashMap.set(input.tab.id, held))
             yield* bus.publish(BrowserTabEvent.Updated, {
-              sessionIDs: input.sessionIds,
+              sessionIDs: sessionIds,
               tabId: input.tab.id,
               tab: input.tab,
             })

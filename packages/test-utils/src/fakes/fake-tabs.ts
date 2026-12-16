@@ -44,10 +44,10 @@ export function createTabs(input: TabsInput) {
   }
   const handlers: FakeEngineHandlers['tabs'] = {
     open: async (request, call) => {
-      if (request.sessionIds.some(input.deleted)) throw new ORPCError('NOT_FOUND', {message: 'session not found'})
+      const sessionIds = request.sessionIds.filter((sessionId) => !input.deleted(sessionId))
       const previous = open.get(request.tab.id)
       const entry: OpenTab = {
-        sessionIds: request.sessionIds,
+        sessionIds,
         connectionId: request.connectionId,
         tab: request.tab,
         focusedAt: focusedAt(request.tab, previous),
@@ -56,7 +56,7 @@ export function createTabs(input: TabsInput) {
       open.delete(request.tab.id)
       open.set(request.tab.id, entry)
       changed('tab.opened', {
-        sessionIDs: request.sessionIds,
+        sessionIDs: sessionIds,
         tabId: request.tab.id,
         connectionId: request.connectionId,
         tab: request.tab,
@@ -64,7 +64,7 @@ export function createTabs(input: TabsInput) {
       previous?.ended.resolve('replaced')
       const closed = call.signal === undefined ? new Promise<never>(() => undefined) : aborted(call.signal)
       const outcome = await Promise.race([entry.ended.promise, closed.then(() => 'closed' as const)])
-      if (open.get(request.tab.id) === entry) {
+      if (open.get(request.tab.id)?.ended === entry.ended) {
         open.delete(request.tab.id)
         changed('tab.closed', {tabId: request.tab.id, connectionId: request.connectionId})
       }
@@ -74,14 +74,14 @@ export function createTabs(input: TabsInput) {
       const entry = open.get(request.tab.id)
       if (entry === undefined || !owns(entry, request))
         throw new ORPCError('UNAVAILABLE', {message: 'The browser tab is not open on this engine.'})
-      if (request.sessionIds.some(input.deleted)) throw new ORPCError('NOT_FOUND', {message: 'session not found'})
+      const sessionIds = request.sessionIds.filter((sessionId) => !input.deleted(sessionId))
       open.set(request.tab.id, {
         ...entry,
-        sessionIds: request.sessionIds,
+        sessionIds,
         tab: request.tab,
         focusedAt: focusedAt(request.tab, entry),
       })
-      changed('tab.updated', {sessionIDs: request.sessionIds, tabId: request.tab.id, tab: request.tab})
+      changed('tab.updated', {sessionIDs: sessionIds, tabId: request.tab.id, tab: request.tab})
       return {ok: true as const}
     },
     list: ({sessionId}) => list(sessionId),

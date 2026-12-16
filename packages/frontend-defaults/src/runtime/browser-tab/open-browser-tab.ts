@@ -116,10 +116,6 @@ function held(input: OpenBrowserTab, signal: AbortSignal): Effect.Effect<void, u
     Effect.retry({schedule: REOPEN, while: isEngineUnreachable}),
     Effect.asVoid,
     Effect.catchIf(
-      (cause) => readCode(cause) === 'NOT_FOUND',
-      () => Stream.runHead(shownChanges(input.sessionIds)).pipe(Effect.andThen(held(input, signal))),
-    ),
-    Effect.catchIf(
       (cause) => readCode(cause) === 'UNAVAILABLE',
       () => Effect.sync(() => input.refused(REFUSED)),
     ),

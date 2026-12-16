@@ -291,7 +291,7 @@ describe.concurrent('session.synthetic', () => {
     },
   )
 
-  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, the engine restarts, a deleted session takes its tabs, a tab opened while its session is deleted is closed or refused, a page tab opens with no session and then again on a session whose first message is not sent yet, and a session of another folder is refused and logged as a refusal', async ({
+  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, the engine restarts, a deleted session leaves its tabs open with no chat, a tab opened while its session is deleted stays open without that chat, a page tab opens with no session and then again on a session whose first message is not sent yet, and a session of another folder is refused and logged as a refusal', async ({
     createEngine,
     expect,
   }) => {
@@ -409,16 +409,21 @@ describe.concurrent('session.synthetic', () => {
     await restartedClosed.arrived
 
     const racing = await widget.sessions.create()
+    const racingOpened = await engine.event('tab.opened', {data: {connectionId: 'widget-5'}})
     const racingWidget = new AbortController()
     const racedOpen = widget.tabs.open(
       {sessionIds: [racing.sessionId], connectionId: 'widget-5', tab: openTab(FIRST_TAB, false)},
       {signal: racingWidget.signal},
     )
     await expect(widget.sessions.delete({sessionId: racing.sessionId})).resolves.toEqual({ok: true})
+    await racingOpened.arrived
     await expect(widget.tabs.list({sessionId: racing.sessionId})).resolves.toEqual({tabs: [], focusedTabId: null})
+    await expect(widget.tabs.list({})).resolves.toMatchObject({tabs: [{id: FIRST_TAB}]})
     await expect(widget.tabs.sessions()).resolves.toEqual([])
+    const racingClosed = await engine.event('tab.closed', {data: {connectionId: 'widget-5'}})
     racingWidget.abort()
     await expect(racedOpen).rejects.toThrow()
+    await racingClosed.arrived
 
     const pageOpened = await engine.event('tab.opened', {data: {connectionId: 'widget-6'}})
     const pageOpen = widget.tabs.open({sessionIds: [], connectionId: 'widget-6', tab: openTab(FIRST_TAB, false)})
