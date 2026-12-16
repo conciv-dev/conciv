@@ -91,7 +91,12 @@ export function fakeConnection(
       else reachabilityListeners.forEach((listener) => listener(signal.reachable))
     }
   }
-  const invoke = async (path: readonly string[], input: unknown, signal: AbortSignal | undefined): Promise<unknown> => {
+  const invoke = async (
+    path: readonly string[],
+    input: unknown,
+    caller: ClientOptions<RpcClientContext>,
+  ): Promise<unknown> => {
+    const signal = caller.signal
     const procedure = lookup(router, path)
     if (!(procedure instanceof Procedure))
       throw new ORPCError('NOT_FOUND', {message: `no procedure at ${path.join('.')}`})
@@ -107,13 +112,16 @@ export function fakeConnection(
     const ended = signal === undefined ? lifetime.signal : AbortSignal.any([signal, lifetime.signal])
     ended.addEventListener('abort', () => access.links.delete(lifetime), {once: true})
     try {
-      const result: unknown = await callProcedure(procedure, input, {signal: ended})
+      const result: unknown = await callProcedure(procedure, input, {
+        signal: ended,
+        context: {session: caller.context.concivSessionId},
+      })
       if (!isAsyncIterable(result)) access.links.delete(lifetime)
       return heldOpen(result, path, {
         link: lifetime.signal,
         caller: signal,
         back: () => backAndTrusted(signal),
-        reopen: () => invoke(path, input, signal),
+        reopen: () => invoke(path, input, caller),
       })
     } catch (error) {
       access.links.delete(lifetime)
@@ -147,7 +155,7 @@ export function fakeConnection(
     callOptions: ClientOptions<RpcClientContext>,
     attempt: number,
   ): Promise<unknown> =>
-    invoke(path, input, callOptions.signal).catch(async (error: unknown) => {
+    invoke(path, input, callOptions).catch(async (error: unknown) => {
       const asked = callOptions.context.shouldRetry
       const again =
         typeof asked === 'function'

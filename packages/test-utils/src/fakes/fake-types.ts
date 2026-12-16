@@ -7,7 +7,7 @@ import type {EngineConnection, EngineTokenSource} from '@conciv/client'
 
 export type Promisable<T> = T | Promise<T>
 
-export type Call = {readonly signal: AbortSignal | undefined}
+export type Call = {readonly signal: AbortSignal | undefined; readonly session?: string | undefined}
 
 type Handler<P> =
   P extends ProcedureContract<infer Input, infer Output, infer _Errors>

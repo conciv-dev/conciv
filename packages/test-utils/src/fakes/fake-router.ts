@@ -2,7 +2,7 @@ import {handlerGen} from '@orpc/effect'
 import {implement, ORPCError, type AnyRouter} from '@orpc/server'
 import {Effect} from 'effect'
 import {ProcedureContract, type RouterContract} from '@orpc/contract'
-import type {FakeEngineHandlers} from './fake-types.js'
+import type {Call, FakeEngineHandlers} from './fake-types.js'
 
 export function withSendRecorded(
   handlers: FakeEngineHandlers | undefined,
@@ -45,8 +45,8 @@ export function buildRouter(
 ): AnyRouter {
   if (node instanceof ProcedureContract) {
     const name = path.join('.')
-    return implement(node).handler(
-      handlerGen(function* ({input, signal}) {
+    return implement<typeof node, Pick<Call, 'session'>>(node).handler(
+      handlerGen(function* ({input, signal, context}) {
         const handler = layers.map((layer) => lookup(layer, path)).find((found) => typeof found === 'function')
         if (typeof handler !== 'function') return notImplemented(name, unanswered)
         const answer: unknown = yield* Effect.tryPromise({
@@ -54,7 +54,7 @@ export function buildRouter(
             const held = holds.get(name)
             held?.arrived()
             await held?.released
-            return handler(input, {signal})
+            return handler(input, {signal, session: context.session})
           },
           catch: (error) => error,
         })

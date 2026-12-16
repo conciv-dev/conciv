@@ -20,7 +20,7 @@ import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery, useQueryClient} from '@conciv/client'
 import {SessionId} from '@conciv/types/chat-types'
@@ -47,9 +47,9 @@ import type {
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {useActiveSession, useLiveSessions} from '../../app/context'
+import {useRoutedSessions} from '../../app/routed-sessions.js'
 import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
-import {createSessionRun} from '../../app/live-sessions.js'
+import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {quickSearchFor} from '../../lib/quick-search'
@@ -453,22 +453,6 @@ export type HostApis = ReturnType<typeof createHostApis>
 
 export {PluginAttachmentProvider} from './attachment'
 
-function useRoutedSessions() {
-  const params = useParams({strict: false})
-  const search = useSearch({strict: false})
-
-  return createMemo(() => {
-    const id = params().sessionId
-
-    if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
-    const shown: string[] | undefined = search().panes
-
-    if (shown === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
-
-    return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
-  })
-}
-
 export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
   const widgetLog = useContext(WidgetLogContext)
@@ -482,7 +466,6 @@ export function createPluginAttachment(apis: HostApis) {
   const router = useRouter()
   const route = useRoutedSessions()
   const inSettings = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
-  const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
   const [routedView, setRoutedView] = createSignal<Accessor<MountedSession | undefined>>()
@@ -543,9 +526,9 @@ export function createPluginAttachment(apis: HostApis) {
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 
   const attached = createMemo((): AttachedSession | undefined => {
-    const id = active()
+    const id = route().routed
 
-    if (id === null) return undefined
+    if (id === undefined) return undefined
 
     return {
       key: sessionKey(id),

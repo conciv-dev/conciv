@@ -6,11 +6,10 @@ import {
   useLocation,
   useMatchRoute,
   useRouterState,
-  getRouteApi,
   useRouter,
   type AnyRouter,
 } from '@tanstack/solid-router'
-import {useQuery, useQueryClient} from '@conciv/client'
+import {useQuery} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
@@ -26,9 +25,9 @@ import {
 import type {ConcivRouterContext} from '../router.js'
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
 import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
-import {makeLiveSessions} from '../app/live-sessions.js'
+import {LiveSessionsProvider, useLiveSessions} from '../app/live-sessions.js'
+import {useRoutedSessions} from '../app/routed-sessions.js'
 import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
 import {followCoreAttention} from '../app/attention-sources.js'
@@ -36,7 +35,6 @@ import {followActingNotice} from '../app/acting-notice.js'
 import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
-import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
 import {seedPlace, type Place} from '../shell/launcher/place.js'
@@ -103,51 +101,14 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 })
 
 function AppRoot() {
-  const queryClient = useQueryClient()
-  const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
-  const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
-  const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
-  const notices = useNotices()
-  const {engine, servers, session} = useEngine()
-  const {client: rpc} = useRpc()
-  const connection = () => engine()?.connection
+  const {servers} = useEngine()
   const platform = usePlatform()
   const rootNode = usePageHost().root
-  const timings = platform.timings ?? {}
-
-  const announce = useAnnounce()
-
   const layers = makeLayerStack()
-
-  const sessionFromRoute = (): string | null => {
-    const panel = panelParams()
-    if (panel) return panel.sessionId
-    const pip = pipParams()
-    if (pip) return pip.sessionId
-    const quick = quickSearch()
-    if (!quick) return null
-    return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
-  }
-  const activeSession = createMemo<string | null>((previous) => sessionFromRoute() ?? previous, null)
-  session.read = activeSession
-  const liveSessions = makeLiveSessions({
-    active: activeSession,
-    rpc,
-    connection,
-    queryClient,
-    announce,
-    notify: notices.notify,
-    timings,
-  })
-
-  const value: AppContextValue = {
-    liveSessions,
-    activeSession,
-  }
 
   return (
     <EnvironmentProvider value={() => rootNode}>
-      <AppContext.Provider value={value}>
+      <LiveSessionsProvider>
         <LayersContext.Provider value={layers}>
           <DialogProvider>
             <PluginRoot
@@ -157,18 +118,18 @@ function AppRoot() {
             >
               <PluginAttachment>
                 <PluginPanelKeys />
-                <RootChrome activeSession={activeSession} />
+                <RootChrome />
                 <PluginOverlay />
               </PluginAttachment>
             </PluginRoot>
           </DialogProvider>
         </LayersContext.Provider>
-      </AppContext.Provider>
+      </LiveSessionsProvider>
     </EnvironmentProvider>
   )
 }
 
-function RootChrome(props: {activeSession: () => string | null}) {
+function RootChrome() {
   const platform = usePlatform()
   const events = hostEvents(platform.host)
   const settings = useSettings()
@@ -176,6 +137,8 @@ function RootChrome(props: {activeSession: () => string | null}) {
   const layers = useLayers()
   const connected = useConnected()
   const liveSessions = useLiveSessions()
+  const route = useRoutedSessions()
+  const routed = () => route().routed ?? null
   const preferences = usePreferences()
   const router = useRouter()
   const matchRoute = useMatchRoute()
@@ -279,18 +242,15 @@ function RootChrome(props: {activeSession: () => string | null}) {
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
-  const activity = () => liveSessions.activityIn(props.activeSession())
-  const activeRowRunning = createStoredRunning(
-    () => (activity() === 'unmounted' ? props.activeSession() : null),
-    connected,
-  )
+  const activity = () => liveSessions.activityIn(routed())
+  const activeRowRunning = createStoredRunning(() => (activity() === 'unmounted' ? routed() : null), connected)
   const working = () => {
     if (activity() === 'unmounted') return activeRowRunning()
     return activity() === 'running'
   }
   const waiting = followCoreAttention({
     liveSessions,
-    active: () => props.activeSession(),
+    routed,
     panelOpen,
     working,
   })
@@ -330,7 +290,7 @@ function RootChrome(props: {activeSession: () => string | null}) {
     })
   }
   followActingNotice({
-    active: () => props.activeSession(),
+    routed,
     panelOpen,
     open: (sessionId) => showPanel(undefined, sessionId),
   })
@@ -448,7 +408,7 @@ function RootChrome(props: {activeSession: () => string | null}) {
     if (closedMatch()) return
     event.preventDefault()
     if (quickMatch()) return leaveQuick()
-    leaveScreen(router, props.activeSession())
+    leaveScreen(router, routed())
   }
 
   const switchQuick = () => {
@@ -535,10 +495,10 @@ function createKeptPlace(seed: Place) {
   return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed})
 }
 
-function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
+function createStoredRunning(routedSession: () => string | null, connected: () => boolean): () => boolean {
   const {utils} = useRpc()
   const activeRow = useQuery(() => {
-    const sessionId = activeSession()
+    const sessionId = routedSession()
     return {
       ...utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
       enabled: sessionId !== null && connected(),

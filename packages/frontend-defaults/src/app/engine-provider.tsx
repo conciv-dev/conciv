@@ -22,7 +22,6 @@ type EngineContext = {
   readonly engine: Accessor<ConnectedEngine | undefined>
   readonly servers: boolean
   readonly bind: (apiBase: string, token: string | undefined) => void
-  readonly session: {read: () => string | null}
   readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils}
   readonly pluginClient: ConcivClient
   readonly connection: ReturnType<typeof createConnectionStatus>
@@ -38,10 +37,9 @@ const engineContext = createSimpleContext({
     const engine = opened.engine
     const firstEngine = untrack(engine)
     const servers = firstEngine === undefined
-    const session = {read: (): string | null => null}
     const client = makeEngineRpcClient(
       servers ? () => engine()?.connection : callsOnceConnected(() => (engine() ?? firstEngine).connection),
-      {session: () => session.read(), tab: () => tab},
+      {tab: () => tab},
     )
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
@@ -52,7 +50,6 @@ const engineContext = createSimpleContext({
       engine,
       servers,
       bind,
-      session,
       rpc: {client, utils: makeQueryUtils(client)},
       pluginClient: Conciv.make(client, {server: () => engine()?.apiBase ?? ''}),
       connection: createConnectionStatus({engine, servers, platform}),

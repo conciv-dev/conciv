@@ -76,6 +76,7 @@ type Held = {readonly reply: FakeReply} | {readonly gate: PromiseWithResolvers<v
 
 type Pending = {
   readonly approvalId: string
+  readonly sessionId: string
   readonly settle: (reply: PermissionReply) => void
 }
 
@@ -338,7 +339,7 @@ export function createChat(
   const ask = (sessionId: string, call: AskedCall, request: FakeAsk, signal: AbortSignal): Promise<PermissionReply> => {
     const approvalId = `per_${crypto.randomUUID()}`
     const settled = Promise.withResolvers<PermissionReply>()
-    pending.push({approvalId, settle: settled.resolve})
+    pending.push({approvalId, sessionId, settle: settled.resolve})
     permissionEvent({
       type: 'asked',
       ask: {
@@ -720,8 +721,11 @@ export function createChat(
         await Promise.all(stopping.map(runEnded))
         return {ok: true as const}
       },
-      permissionDecision: ({approvalId, reply}: {approvalId: string; reply: PermissionReply}) => {
-        const card = pending.find((found) => found.approvalId === approvalId)
+      permissionDecision: ({approvalId, reply}: {approvalId: string; reply: PermissionReply}, call: Call) => {
+        const card = pending.find(
+          (found) =>
+            found.approvalId === approvalId && (call.session === undefined || found.sessionId === call.session),
+        )
         if (card === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending approval'})
         card.settle(reply)
         return {ok: true as const}

@@ -83,8 +83,6 @@ export type RpcClientContext = RetryLinkPluginContext & {
   concivHarnessSessionId?: HarnessSessionId
 }
 
-export type SessionAccessor = () => string | null
-
 export type TrustListener = (status: TrustStatus, previous: TrustStatus) => void
 
 export type ReachabilityListener = (reachable: boolean) => void

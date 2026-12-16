@@ -227,7 +227,6 @@ export type RpcQueryKey<D extends Rpc.PortableDefinition, Name extends keyof D['
 export type SelectedEvent<A extends {
   readonly type: string;
 }, Type extends string> = A extends unknown ? [Extract<Type, A['type']>] extends [never] ? never : A : never;
-export type SessionAccessor = () => string | null;
 export type Settings<T extends object = Record<string, unknown>> = {
   global: SettingsStore<T>;
   project: SettingsStore<T>;
@@ -288,7 +287,7 @@ export declare function isEngineUnreachable(_: unknown): value is EngineUnreacha
 export declare function isReachabilityError(_: unknown): boolean;
 export declare function makeBrowserEngineConnection(_: string, _?: BrowserEngineConnectionOptions): BrowserEngineConnection;
 export declare function makeEngineRpcClient(_: () => EngineConnection | undefined, _?: {
-  session?: SessionAccessor;
+  session?: () => string;
   tab?: () => BrowserTabId;
 }): EngineClient;
 export declare function makeQueryUtils(_: Omit<EngineClient, 'event'>, _?: QueryUtilsOptions): RouterUtils<Omit<EngineClient, 'event'>>;

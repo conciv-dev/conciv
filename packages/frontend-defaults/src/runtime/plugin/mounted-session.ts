@@ -17,7 +17,7 @@ import type {Composer, MountedSession, SessionScreen} from '@conciv/frontend-plu
 import type {DraftItem} from '@conciv/types/chat-types'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {useQuery} from '@conciv/client'
-import {useLiveSessions} from '../../app/context'
+import {useLiveSessions} from '../../app/live-sessions.js'
 import {useConnected, useRpc} from '../../app/engine-provider.js'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {usePluginAttachment} from './attachment'

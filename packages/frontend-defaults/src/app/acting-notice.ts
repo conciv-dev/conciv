@@ -14,7 +14,7 @@ import type {Attention} from './attention.js'
 import {useEngine, usePluginClient, useRpc} from './engine-provider.js'
 
 type ActingInput = {
-  readonly active: Accessor<string | null>
+  readonly routed: Accessor<string | null>
   readonly panelOpen: Accessor<boolean>
   readonly open: (sessionId: string) => Promise<void>
 }
@@ -45,7 +45,7 @@ function showActing(input: ActingNotice, session: {readonly id: string; readonly
   const name = (harnessId ? input.agentName(harnessId) : undefined) ?? input.title(session.id) ?? UNNAMED_AGENT
   const title = `${name} is acting on this page`
   createKeyed(
-    () => !(input.panelOpen() && input.active() === session.id),
+    () => !(input.panelOpen() && input.routed() === session.id),
     () => {
       input.notices.notify(title, {
         key,

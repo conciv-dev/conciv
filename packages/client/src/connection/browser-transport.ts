@@ -29,7 +29,6 @@ export {
   type EngineUnreachable,
   type ReachabilityListener,
   type RpcClientContext,
-  type SessionAccessor,
   type TrustListener,
 } from './engine-connection.js'
 

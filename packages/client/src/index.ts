@@ -117,7 +117,9 @@ export function useChatSession(options: UseChatSessionOptions): ChatSession {
       }),
     stop: (runIds) => options.rpc.chat.stop({sessionId: options.sessionId, runIds}),
     decide: async (approvalId, reply) => {
-      const answer = await safe(options.rpc.chat.permissionDecision({approvalId, reply}))
+      const answer = await safe(
+        options.rpc.chat.permissionDecision({approvalId, reply}, {context: {concivSessionId: options.sessionId}}),
+      )
       if (answer.isSuccess) return
       if (answer.definedError?.code === contractCode(engineErrors.UNKNOWN_REQUEST)) return
       throw answer.error

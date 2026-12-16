@@ -52,7 +52,7 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useLiveSessions} from '../app/context.js'
+import {useLiveSessions} from '../app/live-sessions.js'
 import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
 import {usePlatform} from '../app/platform.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'

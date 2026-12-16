@@ -7,7 +7,7 @@ import type {LiveSessions} from './live-sessions.js'
 
 type CoreAttention = {
   readonly liveSessions: LiveSessions
-  readonly active: Accessor<string | null>
+  readonly routed: Accessor<string | null>
   readonly panelOpen: Accessor<boolean>
   readonly working: Accessor<boolean>
 }
@@ -25,7 +25,7 @@ function sameAsks(previous: readonly ApprovalAsk[], next: readonly ApprovalAsk[]
 export function followCoreAttention(input: CoreAttention): Accessor<readonly AttentionNotice[]> {
   const attention = useAttention()
   const asks = createMemo(() => {
-    const sessionId = input.active()
+    const sessionId = input.routed()
     const pending = input.liveSessions.asksIn(sessionId)
     return pending.length > 0 ? {sessionId: sessionId ?? undefined, pending} : undefined
   })
@@ -50,7 +50,7 @@ export function followCoreAttention(input: CoreAttention): Accessor<readonly Att
   )
 
   createKeyed(
-    () => (input.working() ? (input.active() ?? undefined) : undefined),
+    () => (input.working() ? (input.routed() ?? undefined) : undefined),
     (sessionId) =>
       onCleanup(() => {
         if (untrack(input.panelOpen)) return
@@ -59,7 +59,7 @@ export function followCoreAttention(input: CoreAttention): Accessor<readonly Att
   )
 
   createKeyed(
-    () => (input.panelOpen() ? {sessionId: input.active()} : undefined),
+    () => (input.panelOpen() ? {sessionId: input.routed()} : undefined),
     ({sessionId}) => attention.seen(sessionId),
     {equals: (previous, next) => previous.sessionId === next.sessionId},
   )

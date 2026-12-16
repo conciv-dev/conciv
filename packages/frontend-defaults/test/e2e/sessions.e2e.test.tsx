@@ -11,13 +11,15 @@ import {
   addSession,
   browserTabsOnceCounted,
   renameFromElsewhere,
+  sendFromElsewhere,
   startSessionElsewhere,
   titleSentSession,
 } from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {centreOn, edgesOn, expectOpticalLabel, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
 import {returningUser} from '../utils/returning-user.js'
-import {harness, MODEL, textMessage} from '../utils/sample-data.js'
+import {harness, MODEL, PANE_SESSION, textMessage} from '../utils/sample-data.js'
+import {paneEngine} from '../utils/sample-engines.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
 
 describe('find and switch sessions', () => {
@@ -197,6 +199,32 @@ describe('swap a quick pane’s session', () => {
     history.forward()
     expect(await within(terminal).findByRole('region', {name: 'Session: Alpha'})).toBeVisible()
     await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
+  })
+})
+
+describe('an ask in a quick pane that is not focused', () => {
+  test('the user focuses the ask in a quick pane, splits the terminal with Mod+D so the new pane takes focus, and Ctrl+Enter on the ask still answers it in its own session: the ask goes and the tool runs on to the reply', async () => {
+    const mod = resolveModifier('Mod')
+    const user = userEvent.setup()
+    const engine = paneEngine()
+    engine.reply(FakeLLM.execute('c1', 'release_ship', {branch: 'main'}), FakeLLM.text('Main is shipped'))
+    const replied = sendFromElsewhere(engine, 'Ship main')
+    await mountShell({engine, initialEntries: [`/quick?panes=${JSON.stringify([PANE_SESSION])}&focus=0`]})
+
+    const terminal = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    const ask = await within(terminal).findByRole('group', {name: 'Permission request'})
+    expect(ask).toMatchTextContent('release_ship main')
+    await user.click(ask)
+    expect(ask).toHaveFocus()
+    await user.keyboard(`{${mod}>}d{/${mod}}`)
+    await expect.element(page.getByRole('region', {name: 'Session: New session'}).nth(1)).toBeVisible()
+    expect(within(terminal).getAllByRole('button', {name: 'Close pane'})).toHaveLength(2)
+    expect(ask).toHaveFocus()
+
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(await within(terminal).findByText('Main is shipped')).toBeVisible()
+    expect(within(terminal).queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    await replied
   })
 })
 
