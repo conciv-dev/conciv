@@ -256,12 +256,7 @@ function RootChrome() {
     if (activity() === 'unmounted') return activeRowRunning()
     return activity() === 'running'
   }
-  const waiting = followCoreAttention({
-    liveSessions,
-    routed,
-    panelOpen,
-    working,
-  })
+  const waiting = followCoreAttention({liveSessions, routed, panelOpen})
 
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined

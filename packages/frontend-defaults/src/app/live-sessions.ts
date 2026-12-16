@@ -46,6 +46,7 @@ export function createSessionRun(
 export type PaneDraftSinks = {queue: DraftSink; steered: DraftSink}
 
 export type LiveSessions = {
+  live: Accessor<readonly string[]>
   activityIn: (sessionId: string | null) => PaneActivity
   runLive: (sessionId: string) => boolean
   outsideLive: (sessionId: string) => boolean
@@ -206,6 +207,7 @@ function makeLiveSessions(): LiveSessions {
 
   return {
     keepDraft,
+    live: () => chats().map((entry) => entry.sessionId),
     runLive: (sessionId) => readRun(sessionId).live !== null,
     outsideLive: (sessionId) =>
       findChat(sessionId)
