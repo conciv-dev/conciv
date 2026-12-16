@@ -3,7 +3,7 @@ import {createStore} from 'solid-js/store'
 import {createMediaQuery} from '@solid-primitives/media'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip, cn} from '@conciv/ui-kit-system'
-import {Mascot, type EmitterRect} from '@conciv/mascot/solid'
+import {Mascot, robotSkin, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
 import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
@@ -14,6 +14,9 @@ import type {Band} from './panel/band.js'
 import type {PlaceApi} from './launcher/place/place.types.js'
 import type {DockHost} from './panel/dock.js'
 
+const HALFWAY_TO_HEAD_CENTRE_PERCENT =
+  ((0.5 - (robotSkin.headFractions.top + robotSkin.headFractions.bottom) / 2) / 2) * 100
+
 function FabRobot(props: {
   open: () => boolean
   working: () => boolean
@@ -22,6 +25,7 @@ function FabRobot(props: {
   return (
     <Mascot
       class="size-full"
+      style={{translate: `0 ${HALFWAY_TO_HEAD_CENTRE_PERCENT}%`}}
       state={props.open() && !props.working() ? 'awake' : 'rest'}
       working={props.working()}
       follow={!props.open()}
@@ -37,9 +41,9 @@ function FabRobot(props: {
 const FAB_LIFT_MOTION = 'transition-[transform,box-shadow] duration-140 ease-out'
 const FAB_PRESS = 'active:translate-y-0 active:scale-94'
 const FAB_ENTER = 'animate-chat-zoom-in animate-duration-[360ms] animate-ease-expo motion-reduce:animate-none'
-const FAB_BASE = `group relative w-max h-12 p-0.5 rounded-pill border border-base bg-base color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans ${FAB_LIFT_MOTION} ${FAB_ENTER} focus-ring ${FAB_PRESS}`
+const FAB_BASE = `group relative w-max p-[3px] rounded-pill border border-base bg-base color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans ${FAB_LIFT_MOTION} ${FAB_ENTER} focus-ring ${FAB_PRESS}`
 const FAB_LIFT = 'media-mouse:hover:-translate-y-0.5 media-mouse:hover:scale-100 media-mouse:hover:shadow-lg'
-const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.5 rounded-pill pointer-events-none'
+const FAB_BUSY = 'conciv-fab-busy absolute -inset-[3px] rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'
 const REVEAL_DELAY = 'delay-120 group-data-[revealed]:delay-0'
 const FAB_LOCK_MOTION = `transition-transform duration-240 ease-expo ${REVEAL_DELAY}`

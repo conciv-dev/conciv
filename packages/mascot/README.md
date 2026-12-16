@@ -99,7 +99,7 @@ new path, at most once per animation frame however often the value changes.
 
 ## Skin
 
-Every art-coupled value (the layer images, transform origins, origin and tip fractions, the awake
+Every art-coupled value (the layer images, transform origins, origin, tip and head fractions, the awake
 pose values, the emitter's reference antenna size) lives in one `MascotSkin`, defaulting to
 `robotSkin`. Controllers animate generic elements, so an alternate mascot is data, not code. Pass it
 once as `createMascot(config, skin)` or `<Mascot initialSkin={skin}>`; it is read when the service is
