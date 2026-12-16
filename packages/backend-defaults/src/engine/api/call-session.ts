@@ -56,6 +56,8 @@ export type CallDeps = {
   sessionFor: (header: SessionId | null, nativeId: HarnessSessionId | null) => Promise<SessionScope>
   forSession: (sessionId: SessionId) => SessionScope
   tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRow[]>
+  tabOpen: (tabId: BrowserTabId) => Promise<boolean>
+  sessionExists: (sessionId: SessionId) => Promise<boolean>
   admitOutside: (
     scope: SessionScope,
     caller: {client: string | null; browserTabId: BrowserTabId | null},
@@ -127,7 +129,8 @@ export async function admit(
   const refused = await admitCaller(deps, request)
   if (refused !== null) return refused
   const {tab, session} = target
-  if (tab !== undefined && (await deps.tabRows({tab})).length === 0) return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
+  if (kind === 'act' && tab !== undefined && !(await deps.tabOpen(tab)))
+    return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   const browserTabId = tab ?? null
   const hub = request.trace.hub
   if (hub !== null) return admitHub(deps, {client: hub.client, nativeId: request.nativeId, browserTabId}, target, kind)
@@ -153,8 +156,7 @@ async function admitHub(
 ): Promise<Admitted | string> {
   const {session} = target
   const {client, browserTabId} = caller
-  if (session !== undefined && (await deps.tabRows({session})).length === 0)
-    return `session "${session}" does not exist`
+  if (session !== undefined && !(await deps.sessionExists(session))) return `session "${session}" does not exist`
   const scope = session === undefined ? await deps.sessionFor(null, caller.nativeId) : deps.forSession(session)
   const named = session !== undefined || browserTabId !== null
   const allow = async (signal: AbortSignal) =>

@@ -78,6 +78,7 @@ import {
   Stream,
 } from 'effect'
 import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
+import * as Tab from '@conciv/backend-app-api/core/tab'
 import {SessionInbox} from '../index.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
@@ -1068,6 +1069,18 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     forSession: (sessionId) => runtime.forSession(sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
+    tabOpen: (tabId) =>
+      pluginHost.runUnit(
+        'tabs.list',
+        Tab.Service.use((tabs) => tabs.byId(tabId)).pipe(
+          Effect.as(true),
+          Effect.catch(() => Effect.succeed(false)),
+        ),
+      ),
+    sessionExists: async (sessionId) => {
+      const row = await currentRow(rows, sessionId)
+      return row !== null && row.deletedAt === null
+    },
     admitOutside,
     hubRefusal: hub.refusal,
     runtime: pluginHost,
