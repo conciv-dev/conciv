@@ -88,10 +88,10 @@ export function reportBrowserTabChanges(report: () => void, signal: AbortSignal)
   signal.addEventListener('abort', () => titles.disconnect(), {once: true})
 }
 
-const STATE_RETRY = {
-  retry: STATE_RETRIES,
-  retryDelay: ({attempt}: {attempt: number}) => STATE_RETRY_MS * 2 ** (attempt - 1),
-  shouldRetry: ({error}: {error: unknown}) => readCode(error) === 'UNAVAILABLE' || isEngineUnreachable(error),
+function waited(ms: number, signal: AbortSignal) {
+  return new Promise((resolve) =>
+    AbortSignal.any([signal, AbortSignal.timeout(ms)]).addEventListener('abort', resolve, {once: true}),
+  )
 }
 
 function tabOpen(input: OpenBrowserTab) {
@@ -106,9 +106,17 @@ export function openBrowserTab(input: OpenBrowserTab) {
   const {signal, log} = input
   const outbound = {turn: Promise.resolve()}
   const report = () => {
-    const open = tabOpen(input)
     outbound.turn = outbound.turn
-      .then(() => input.client.tabs.state(open, {signal, context: STATE_RETRY}))
+      .then(async () => {
+        for (let attempt = 0; !signal.aborted; attempt += 1) {
+          try {
+            return await input.client.tabs.state(tabOpen(input), {signal})
+          } catch (cause) {
+            if (readCode(cause) !== 'UNAVAILABLE' || attempt === STATE_RETRIES || signal.aborted) throw cause
+            await waited(STATE_RETRY_MS * 2 ** attempt, signal)
+          }
+        }
+      })
       .then(
         () => undefined,
         (cause: unknown) => {
@@ -116,19 +124,22 @@ export function openBrowserTab(input: OpenBrowserTab) {
         },
       )
   }
-  const held = (): Promise<unknown> =>
-    input.client.tabs.open(tabOpen(input), {signal}).catch(async (cause: unknown) => {
-      if (!isEngineUnreachable(cause) || signal.aborted) throw cause
-      await new Promise((resolve) =>
-        AbortSignal.any([signal, AbortSignal.timeout(REOPEN_MS)]).addEventListener('abort', resolve, {once: true}),
-      )
-      return held()
-    })
+  const held = async () => {
+    while (!signal.aborted) {
+      try {
+        return await input.client.tabs.open(tabOpen(input), {signal})
+      } catch (cause) {
+        if (!isEngineUnreachable(cause) || signal.aborted) throw cause
+        await waited(REOPEN_MS, signal)
+      }
+    }
+  }
   reportBrowserTabChanges(report, signal)
   held().catch((cause: unknown) => {
+    if (signal.aborted) return
     const code = readCode(cause)
     if (code === 'NOT_FOUND') return
     if (code === 'UNAVAILABLE') return input.refused(REFUSED)
-    if (!signal.aborted) log.warn({message: 'the browser tab could not open', action: 'browser tab', cause})
+    log.warn({message: 'the browser tab could not open', action: 'browser tab', cause})
   })
 }
