@@ -91,7 +91,7 @@ export function reportBrowserTabChanges(report: () => void, signal: AbortSignal)
 const STATE_RETRY = {
   retry: STATE_RETRIES,
   retryDelay: ({attempt}: {attempt: number}) => STATE_RETRY_MS * 2 ** (attempt - 1),
-  shouldRetry: ({error}: {error: unknown}) => readCode(error) === 'UNAVAILABLE',
+  shouldRetry: ({error}: {error: unknown}) => readCode(error) === 'UNAVAILABLE' || isEngineUnreachable(error),
 }
 
 function tabOpen(input: OpenBrowserTab) {
