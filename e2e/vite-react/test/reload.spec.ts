@@ -152,7 +152,9 @@ test.describe('a draft typed in another browser', () => {
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
     await composer.fill('Share this session')
     await composer.press('Enter')
-    await expect(page.getByRole('article', {name: /^You: Share this session/})).toBeVisible()
+    await expect(page.getByRole('button', {name: 'Session options', exact: true})).toHaveAccessibleDescription(
+      /^Share this session/,
+    )
     await composer.fill('the copy this browser kept')
 
     const otherFailures = collectFailures(secondPage)

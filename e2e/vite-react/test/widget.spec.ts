@@ -39,16 +39,20 @@ test.describe('the conciv CLI against the vite react dev server', () => {
     const project = join(import.meta.dirname, '..')
     const conciv = join(project, '.conciv', 'bin', 'conciv')
 
-    const listed = await text(
-      spawn(process.execPath, [conciv, 'tools', 'tabs'], {
-        cwd: project,
-        env: {PATH: process.env.PATH, HOME: process.env.HOME, CONCIV_HOME: process.env.CONCIV_HOME},
-      }).stdout,
-    )
-    expect(JSON.parse(listed)).toMatchObject({
-      ok: true,
-      data: {tabs: expect.arrayContaining([expect.objectContaining({href: page.url(), pageTitle: 'vite-react'})])},
-    })
+    const listTabs = () =>
+      text(
+        spawn(process.execPath, [conciv, 'tools', 'tabs'], {
+          cwd: project,
+          env: {PATH: process.env.PATH, HOME: process.env.HOME, CONCIV_HOME: process.env.CONCIV_HOME},
+        }).stdout,
+      )
+    await expect
+      .poll(async () => JSON.parse(await listTabs()))
+      .toMatchObject({
+        ok: true,
+        data: {tabs: expect.arrayContaining([expect.objectContaining({href: page.url(), pageTitle: 'vite-react'})])},
+      })
+    const listed = await listTabs()
     const tab = new RegExp(`"tab":"([^"]+)"[^{}]*"href":"${page.url()}"`).exec(listed)?.[1] ?? ''
 
     const route = await text(

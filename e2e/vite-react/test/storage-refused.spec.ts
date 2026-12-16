@@ -13,7 +13,9 @@ test.describe('the widget in a browser that refuses site storage', () => {
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
     await composer.fill('Share this refused-storage session')
     await composer.press('Enter')
-    await expect(page.getByRole('article', {name: /^You: Share this refused-storage session/})).toBeVisible()
+    await expect(page.getByRole('button', {name: 'Session options', exact: true})).toHaveAccessibleDescription(
+      /^Share this refused-storage session/,
+    )
     await composer.fill('a draft only the engine keeps')
 
     await loginWidget(secondPage)

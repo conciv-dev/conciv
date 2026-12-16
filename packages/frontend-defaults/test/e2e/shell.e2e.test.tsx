@@ -507,7 +507,7 @@ describe('opening and closing the panel', () => {
 
 describe('where the app opens', () => {
   it.each(['/?open=true', '/panel?open=true'])(
-    'the address %s opens an empty new chat at a fresh session id the engine does not have, and its first message makes the session, titles the header and keeps the composer and its focus',
+    'the address %s opens an empty new chat at a fresh session id the engine does not have, and its first message makes the session, leaves the new chat address while the reply is still coming with the composer, its focus and its draft kept, and titles the header',
     async (address) => {
       const user = userEvent.setup()
       const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
@@ -528,14 +528,16 @@ describe('where the app opens', () => {
       await user.type(composer, 'Plan the launch{Enter}')
       await gate.started
       await user.type(composer, 'And the rollback')
-      gate.release()
-      expect(await screen.findByText('Here is the launch plan')).toBeVisible()
-
       await sent.promise
       expect(history.location.pathname).toBe(`/panel/${sessionId}`)
+      expect(screen.queryByText('Here is the launch plan')).not.toBeInTheDocument()
+      expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toBe(composer)
+      await expect.element(composer).toHaveFocus()
+      expect(composer).toHaveTextContent('And the rollback')
+      gate.release()
+      expect(await screen.findByText('Here is the launch plan')).toBeVisible()
       expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the launch'})).toBeVisible()
       await expect(readSession(engine, sessionId)).resolves.toMatchObject({title: 'Plan the launch'})
-      expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toBe(composer)
       await expect.element(composer).toHaveFocus()
       expect(composer).toHaveTextContent('And the rollback')
     },
