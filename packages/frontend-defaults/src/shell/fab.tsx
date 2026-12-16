@@ -46,18 +46,24 @@ const FAB_LIFT = 'media-mouse:hover:-translate-y-0.5 media-mouse:hover:scale-100
 const FAB_BUSY = 'conciv-fab-busy absolute -inset-[3px] rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'
 const REVEAL_DELAY = 'delay-120 group-data-[revealed]:delay-0'
-const FAB_LOCK_MOTION = `transition-transform duration-240 ease-expo ${REVEAL_DELAY}`
+const FAB_LOCK_MOTION = `transition-opacity duration-120 ease-out ${REVEAL_DELAY} group-data-[revealed]:opacity-0`
 const FAB_LOCK = `absolute -bottom-px size-5 icon-sm inline-flex items-center justify-center color-warning pointer-events-none ${FAB_LOCK_MOTION}`
-const FAB_LOCK_TOWARD_END = 'left-8 group-data-[revealed]:translate-x-4 group-data-[revealed]:-translate-y-4'
-const FAB_LOCK_TOWARD_START = '-left-0.5 group-data-[revealed]:translate-x-2.5 group-data-[revealed]:-translate-y-4'
+const FAB_LOCK_TOWARD_END = 'left-8'
+const FAB_LOCK_TOWARD_START = 'right-8'
 const FAB_LOCK_CHROME = `absolute inset-0 rounded-pill border border-base bg-base transition-opacity duration-120 ease-out ${REVEAL_DELAY} group-data-[revealed]:opacity-0`
-const FAB_LOCK_ICON = `relative scale-75 ${FAB_LOCK_MOTION} group-data-[revealed]:scale-100`
+const FAB_LOCK_ICON = 'relative scale-75'
 const FAB_UNAUTHORIZED_TRACK = `grid grid-cols-[0fr] transition-[grid-template-columns] duration-240 ease-expo ${REVEAL_DELAY} group-data-[revealed]:grid-cols-[1fr]`
 const FAB_UNAUTHORIZED =
-  'min-w-0 overflow-hidden invisible opacity-0 [transition:opacity_120ms_var(--ease-out),visibility_0s_linear_120ms] group-data-[revealed]:visible group-data-[revealed]:opacity-100 group-data-[revealed]:[transition:opacity_200ms_var(--ease-out)_120ms,visibility_0s]'
+  'min-w-0 overflow-hidden invisible [transition:visibility_0s_linear_120ms] group-data-[revealed]:visible group-data-[revealed]:[transition:visibility_0s]'
+const FAB_LABEL_FADE =
+  'opacity-0 [transition:opacity_120ms_var(--ease-out)] group-data-[revealed]:opacity-100 group-data-[revealed]:[transition:opacity_200ms_var(--ease-out)_120ms]'
+const FAB_LABEL_ICON_FADE =
+  'opacity-0 [transition:opacity_120ms_var(--ease-out)] group-data-[revealed]:opacity-100 group-data-[revealed]:[transition:opacity_200ms_var(--ease-out)]'
+const FAB_LABEL_ROW = 'flex items-center gap-1.5 w-max text-base'
+const FAB_LABEL_ICON = `text-lg icon-md shrink-0 ${FAB_LABEL_ICON_FADE}`
 const FAB_LABEL = 'block text-cap-box w-max max-w-3xs truncate text-base leading-5 font-medium whitespace-nowrap'
-const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6 pe-2 color-warning'
-const FAB_UNAUTHORIZED_TOWARD_START = 'ps-8 pe-1 color-warning'
+const FAB_UNAUTHORIZED_TOWARD_END = 'ps-1 pe-2 color-warning'
+const FAB_UNAUTHORIZED_TOWARD_START = 'ps-2 pe-1 color-warning'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 color-base'
 const FAB_NOTICE_TOWARD_START = 'ps-3 pe-2 color-base'
 const FAB_FOOT = 'shadow-none border-transparent bg-transparent media-mouse:hover:shadow-none'
@@ -187,7 +193,12 @@ export function ShellFab(props: {
                   <>
                     <span class={FAB_UNAUTHORIZED_TRACK}>
                       <span class={FAB_UNAUTHORIZED}>
-                        <span class={`${FAB_LABEL} ${labelSpacing(props.locked(), towardStart())}`}>{text()}</span>
+                        <span class={`${FAB_LABEL_ROW} ${labelSpacing(props.locked(), towardStart())}`}>
+                          <Show when={props.locked()}>
+                            <TriangleAlert class={FAB_LABEL_ICON} aria-hidden="true" />
+                          </Show>
+                          <span class={`${FAB_LABEL} ${FAB_LABEL_FADE}`}>{text()}</span>
+                        </span>
                       </span>
                     </span>
                     <Show when={props.locked()}>
