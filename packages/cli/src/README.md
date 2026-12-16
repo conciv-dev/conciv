@@ -33,8 +33,12 @@ envelope with a suggested fix.
   headers: the terminal calls as the owner.
 - `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs, as
   `npx --prefix <home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`,
-  `@conciv/harness/init/hub`), under the server name `conciv`. It forwards the harness's session id when its
-  `hub.sessionEnv` is set (Claude Code's `CLAUDE_CODE_SESSION_ID`, as `x-conciv-claude-session-id`); the engine keeps it on every job a call starts, so each Claude Code session's `wait_jobs` reads only its own jobs, while an agent with no session id owns its jobs per agent. It is a
+  `@conciv/harness/init/hub`), under the server name `conciv`. Every call it forwards carries a harness session id as
+  `x-conciv-claude-session-id`, built per call: the agent's `hub.sessionMeta` read on that call's `_meta` (Codex's
+  `x-codex-turn-metadata.session_id`, opencode's `ai.opencode/sessionID`), else its `hub.sessionEnv` at start-up
+  (Claude Code's `CLAUDE_CODE_SESSION_ID`), else one id the process makes at start-up. The engine runs a call that
+  names no session in the conciv session of that id and keeps the id on every job a call starts, so each agent
+  conversation's `wait_jobs` reads only its own jobs, and one hub process with no id of its own keeps one session. It is a
   pass-through (`hub.ts`): it offers four fixed tools, `list_tabs`, `execute_typescript`, `discover_tools` and
   `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). It sends
   `instructions` (`HUB_INSTRUCTIONS`: what the tools are for and the order to call them) when a session opens, and

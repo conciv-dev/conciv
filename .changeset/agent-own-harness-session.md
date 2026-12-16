@@ -1,0 +1,7 @@
+---
+'@conciv/cli': patch
+'@conciv/harness': patch
+'@conciv/types': patch
+---
+
+Each outside agent runs in its own conciv session. `conciv mcp serve` sends a harness session id on every call it forwards: the one the call's `_meta` carries (Codex's `x-codex-turn-metadata.session_id`, opencode's `ai.opencode/sessionID`), else the agent's session env variable (`CLAUDE_CODE_SESSION_ID`), else one id the hub process makes at start-up, so Codex and opencode no longer share one anonymous session. A harness init's `hub` gains `sessionMeta`, the reader of a call's `_meta`; Codex declares `sessionEnv: 'CODEX_THREAD_ID'` and opencode `sessionEnv: 'OPENCODE_SESSION_ID'`.

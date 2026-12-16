@@ -10,6 +10,7 @@ import {
   CONCIV_CLAUDE_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
+  HarnessSessionId,
   SessionId,
 } from '@conciv/types/chat-types'
 import {initContributions} from '@conciv/harness/init/registry'
@@ -112,17 +113,25 @@ type Named = {tab?: BrowserTabId; session?: SessionId}
 
 export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Promise<CliOutcome> {
   const home = concivHome({env})
-  const sessionVariable = initContributions[agent].hub?.sessionEnv
-  const nativeId = sessionVariable === undefined ? '' : (env[sessionVariable]?.trim() ?? '')
-  const headers = {
-    [CONCIV_ORIGIN_HEADER]: 'hub',
-    [CONCIV_CLIENT_HEADER]: agent,
-    ...(nativeId === '' ? {} : {[CONCIV_CLAUDE_SESSION_HEADER]: nativeId}),
+  const declared = initContributions[agent].hub
+  const sessionVariable = declared?.sessionEnv
+  const startedSession =
+    HarnessSessionId.safeParse(sessionVariable === undefined ? undefined : env[sessionVariable]?.trim()).data ??
+    HarnessSessionId.parse(crypto.randomUUID())
+
+  function callSession(context: ServerContext): HarnessSessionId {
+    const fromCall = declared?.sessionMeta?.(context.mcpReq._meta ?? {})
+    return HarnessSessionId.safeParse(fromCall).data ?? startedSession
   }
 
   function callEngine(engine: Usable, params: CallParams, context: ServerContext, timeout = NO_TIMEOUT_MS) {
     const progressToken = context.mcpReq._meta?.progressToken
     const signal = AbortSignal.any([context.mcpReq.signal, AbortSignal.timeout(timeout)])
+    const headers = {
+      [CONCIV_ORIGIN_HEADER]: 'hub',
+      [CONCIV_CLIENT_HEADER]: agent,
+      [CONCIV_CLAUDE_SESSION_HEADER]: callSession(context),
+    }
     return withEngineMcp(engine.mcpUrl, headers, signal, (client) =>
       client.request(
         {method: 'tools/call', params},
