@@ -52,8 +52,8 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     location: {directory: string}
   }>()
   const publish = (type: string, data: Record<string, unknown>): void => {
-    if (type === 'session.deleted') tabs.forget(String(data['sessionID']))
     events.push({id: crypto.randomUUID(), type, created: Date.now(), data, location})
+    if (type === 'session.deleted') tabs.forget(String(data['sessionID']))
   }
   const store = createSessions(
     options.sessions ?? [],
