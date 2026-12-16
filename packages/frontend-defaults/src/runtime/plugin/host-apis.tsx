@@ -74,7 +74,7 @@ import {usePluginHost, type HostApiFactories} from '@internal/frontend-app-api/p
 import {createLocatedWrites} from '@internal/frontend-app-api/plugin/located'
 import {createMobileViews} from './mobile'
 import {mountOverlay} from './overlay'
-import {isPluginView, panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
+import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {Region} from '@internal/frontend-app-api/plugin/panels'
 import {
   deferredHandle,
@@ -718,29 +718,11 @@ export function createPluginAttachment(apis: HostApis) {
     },
   }
 
-  const recheckPluginView = () => {
-    const location = router.state.location
-    const views = router
-      .matchRoutes(location.pathname, location.search)
-      .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))
-
-    if (!views.some(isPluginView)) return
-    void router
-      .invalidate()
-      .catch((cause: unknown) => log.error({message: 'Route check failed', action: 'plugin', error: cause}))
-  }
-
   return {
     engine,
     browserTab,
     root: () => (project.isSuccess ? project.data?.root : undefined),
-    attach: (directory: string) => {
-      const detach = apis.attach({...mounted, directory})
-
-      recheckPluginView()
-
-      return detach
-    },
+    attach: (directory: string) => apis.attach({...mounted, directory}),
     current,
     mobile: {
       current: mobileView,
@@ -778,7 +760,6 @@ export function createPluginAttachment(apis: HostApis) {
     },
     region(value: Region) {
       setRegion(() => value)
-      recheckPluginView()
 
       return () => {
         if (region() === value) setRegion(undefined)

@@ -1,11 +1,9 @@
 import {createRouter} from '@tanstack/solid-router'
 import {onCleanup, untrack} from 'solid-js'
-import {useLog} from '@conciv/frontend-plugin-api/host'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
 import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
-import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
@@ -26,7 +24,6 @@ type ConcivApi = {
   readonly queryClient: QueryClient
   readonly rpc: QueryUtils
   readonly sessions: Sessions
-  readonly log: Log
   readonly settings: ConcivSettings
   readonly login?: Login
 }
@@ -34,7 +31,6 @@ type ConcivApi = {
 export type ConcivRouterContext = {conciv: ConcivApi}
 
 export function createConcivRouter() {
-  const log = useLog()
   const queryClient = useQueryClient()
   const sessions = useSessions()
   const drafts = useDrafts()
@@ -57,7 +53,6 @@ export function createConcivRouter() {
         queryClient,
         rpc: utils,
         sessions,
-        log,
         settings,
         login: useLogin(),
       },
