@@ -184,6 +184,7 @@ export type RpcCallOptions = {
 };
 export type RpcClientContext = RetryLinkPluginContext & {
   concivSessionId?: string;
+  concivBrowserTab?: BrowserTabId;
 };
 export type RpcClientOptions = {
   token?: string;
@@ -282,7 +283,10 @@ export declare function engineUnreachable(_: string): EngineUnreachable;
 export declare function isEngineUnreachable(_: unknown): value is EngineUnreachable;
 export declare function isReachabilityError(_: unknown): boolean;
 export declare function makeBrowserEngineConnection(_: string, _?: BrowserEngineConnectionOptions): BrowserEngineConnection;
-export declare function makeEngineRpcClient(_: () => EngineConnection | undefined, _?: SessionAccessor): EngineClient;
+export declare function makeEngineRpcClient(_: () => EngineConnection | undefined, _?: {
+  session?: SessionAccessor;
+  tab?: () => BrowserTabId;
+}): EngineClient;
 export declare function makeQueryUtils(_: Omit<EngineClient, 'event'>, _?: QueryUtilsOptions): RouterUtils<Omit<EngineClient, 'event'>>;
 export declare function makeRouterUtils<Router extends AnyNestedClient>(_: Router, _?: QueryUtilsOptions): RouterUtils<Router>;
 export declare function makeRpc(_: EngineClient, _: {

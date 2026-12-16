@@ -10,6 +10,7 @@ export type ToolRequest = {
   origin: 'hub' | 'mcp' | 'chat';
   client: string | null;
   clientSession: string | null;
+  browserTabId: BrowserTabId | null;
   signal?: AbortSignal;
 };
 // #endregion

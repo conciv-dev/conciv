@@ -95,7 +95,3 @@ type PortableEventValueSchema = StandardSchemaV1<unknown, EventDataObject> | (Js
 });
 type Simplify<A> = { readonly [K in keyof A]: A[K]; };
 // #endregion
-
-// #region Other
-export { BrowserTabId }
-// #endregion
