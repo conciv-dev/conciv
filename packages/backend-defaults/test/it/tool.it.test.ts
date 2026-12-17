@@ -31,7 +31,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that runs in a browser tab is offered with tabId, refused with no tab open, runs in a visible tab first or in the tab named, refuses a malformed or unknown tab id, and never sees tabId', async ({
+  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that runs in a browser tab is offered with tabId, refused with no tab open, runs in a visible tab first or in the tab named, refuses a malformed or unknown tab id, and never sees tabId; a chat no page ever showed is offered it while a page is open and runs it with no ask, and a deny that chat holds of its own outranks the page-open allow', async ({
     createEngine,
     expect,
   }) => {
@@ -111,6 +111,19 @@ describe.concurrent('plugin tools', () => {
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
       `The browser tab ${UNKNOWN} is not open. Call browser_tabs.list`,
     )
+
+    const stranger = await engine.newSession('Stranger')
+    expect(await stranger.tool('measure_in_tab_direct').call({length: 2})).toEqual({
+      tab: VISIBLE,
+      input: {length: 2},
+    })
+    expect(await stranger.tool('deny_tool').call({tool: 'measure_in_tab_direct'})).toEqual({ok: true})
+    await engine.reply(TestLLM.text('Nothing to measure'))
+    await stranger.send('What can you call?')
+    expect((await engine.requests()).at(-1)?.tools).toEqual(
+      expect.not.arrayContaining([expect.objectContaining({name: 'measure_in_tab_direct'})]),
+    )
+
     tabsGone.abort()
     await Promise.all(
       held.map((holding) =>
@@ -121,7 +134,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('with no page open a tool the agent rules deny is offered to nobody; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from, an rpc tool call that names the page in its input lands in that page, an outside call that claims a page with the tab header is refused, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names, a chat no page ever showed is offered that tool while a page is open and runs it with no ask, a deny that chat holds of its own outranks the page-open allow, and a malformed tab header is refused', async ({
+  test('with no page open a tool the agent rules deny is offered to nobody; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from, an rpc tool call that names the page in its input lands in that page, an outside call that claims a page with the tab header is refused, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names, and a malformed tab header is refused', async ({
     createEngine,
     expect,
   }) => {
@@ -245,18 +258,6 @@ describe.concurrent('plugin tools', () => {
     await engine.session.send('Measure the shelf page')
     expect((await engine.requests()).at(-1)?.messages).toContainEqual(
       expect.objectContaining({role: 'tool', toolCallId: 'm2', content: expect.stringContaining(page)}),
-    )
-
-    const stranger = await engine.newSession('Stranger')
-    expect(await stranger.tool('measure_in_tab_direct').call({length: 8, tabId: page})).toEqual({
-      tab: page,
-      input: {length: 8},
-    })
-    expect(await stranger.tool('deny_tool').call({tool: 'measure_in_tab_direct'})).toEqual({ok: true})
-    await engine.reply(TestLLM.text('Nothing to measure'))
-    await stranger.send('What can you call?')
-    expect((await engine.requests()).at(-1)?.tools).toEqual(
-      expect.not.arrayContaining([expect.objectContaining({name: 'measure_in_tab_direct'})]),
     )
 
     const malformed = makeRpcClient(engine.address.apiBase, {

@@ -368,10 +368,10 @@ describe.concurrent('session.synthetic', () => {
     await restarted.next()
     const afterRestart = widget.tabs.open({connectionId: 'widget-3', tab: openTab(FIRST_TAB, false)})
     await restarted.next()
-    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, false)], focusedTabId: null})
+    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, true)], focusedTabId: FIRST_TAB})
 
     await widget.sessions.delete({sessionId})
-    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, false)], focusedTabId: null})
+    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, true)], focusedTabId: FIRST_TAB})
     void afterRestart.catch(() => 'closed')
   })
 })

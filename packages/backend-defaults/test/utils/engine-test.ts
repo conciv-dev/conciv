@@ -23,7 +23,7 @@ import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
-const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
+export const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
 
 type Launched = {engine: Engine; client: EngineClient}
 

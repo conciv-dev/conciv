@@ -1,4 +1,4 @@
-import {and, desc, eq} from 'drizzle-orm'
+import {desc, eq} from 'drizzle-orm'
 import {Deferred, Effect, HashMap, Layer, Option, Ref, Semaphore, Stream, SubscriptionRef} from 'effect'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabOpen} from '@conciv/protocol/schema/browser-tab'
@@ -27,6 +27,11 @@ function byLastFocused(left: Row, right: Row) {
 
 function byServing(left: Row, right: Row) {
   return Number(right.visible) - Number(left.visible) || byLastFocused(left, right)
+}
+
+function readFocusedTabId(rows: readonly Row[]): BrowserTabId | null {
+  const [last] = rows.toSorted(byLastFocused)
+  return last === undefined || last.focused_at === null ? null : last.id
 }
 
 function isOwner(entry: Option.Option<Live>, input: BrowserTabOpen) {
@@ -86,8 +91,7 @@ export const layer = Layer.effect(
         .orderBy(desc(TabTable.updated_at))
         .all()
         .pipe(Effect.orDie)
-      const [last] = rows.toSorted(byLastFocused)
-      const focusedTabId = last === undefined || last.focused_at === null ? null : last.id
+      const focusedTabId = readFocusedTabId(rows)
       return {tabs: rows.toSorted(byServing).map((row) => readTab(row, focusedTabId)), focusedTabId}
     })
 
@@ -133,20 +137,16 @@ export const layer = Layer.effect(
       }),
       list,
       byId: Effect.fn('Tab.byId')(function* (tabId) {
-        const [row] = yield* db
-          .select()
-          .from(TabTable)
-          .where(and(eq(TabTable.id, tabId), eq(TabTable.open, true)))
-          .all()
-          .pipe(Effect.orDie)
+        const rows = yield* db.select().from(TabTable).where(eq(TabTable.open, true)).all().pipe(Effect.orDie)
+        const row = rows.find((open) => open.id === tabId)
         if (row === undefined) return yield* Effect.fail(tabErrors.UNKNOWN({tabId}))
-        return readTab(row, row.focused_at === null ? null : row.id)
+        return readTab(row, readFocusedTabId(rows))
       }),
       latest: Effect.fn('Tab.latest')(function* () {
         const rows = yield* db.select().from(TabTable).where(eq(TabTable.open, true)).all().pipe(Effect.orDie)
         const [serving] = rows.toSorted(byServing)
         if (serving === undefined) return yield* Effect.fail(tabErrors.NONE_OPEN())
-        return readTab(serving, serving.focused_at === null ? null : serving.id)
+        return readTab(serving, readFocusedTabId(rows))
       }),
       changes: SubscriptionRef.changes(version).pipe(Stream.map((current) => ({version: current}))),
     })

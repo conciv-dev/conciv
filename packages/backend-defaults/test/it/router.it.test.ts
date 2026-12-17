@@ -4,7 +4,7 @@ import {ConfigProvider, Duration} from 'effect'
 import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
 import {describe} from 'vitest'
 import {z} from 'zod'
-import {test} from '../utils/engine-test.js'
+import {BROWSER_TAB, test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {claude} from '@conciv/harness/claude'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -290,7 +290,14 @@ describe.concurrent('outside agents', () => {
     }
 
     expect((await hub.callTool({name: 'list_tabs', arguments: {}})).structuredContent).toEqual({
-      tabs: [expect.objectContaining({session, href: 'http://localhost:5173/', state: 'visible'})],
+      tabs: [
+        expect.objectContaining({
+          tab: BROWSER_TAB,
+          href: 'http://localhost:5173/',
+          pageTitle: 'Home',
+          state: 'visible',
+        }),
+      ],
     })
 
     const firstAsk = await engine.event('permission.asked')
