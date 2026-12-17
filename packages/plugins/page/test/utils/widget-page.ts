@@ -10,14 +10,30 @@ type OpenPage = {
   readonly panelClosed?: boolean
 }
 
+function onceSetUp(plugin: TestPlugin, ready: () => void): TestPlugin {
+  const {setup} = plugin.plugin
+  return {
+    ...plugin,
+    plugin: {
+      ...plugin.plugin,
+      setup: (ctx) => {
+        const started = setup?.(ctx)
+        ready()
+        return started
+      },
+    },
+  }
+}
+
 export async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
   const engine = await createEngine(options.config, {plugins: ['@internal/plugin-page']})
   const served = await engine.event('tab.opened')
+  const bound = Promise.withResolvers<void>()
   await renderTestApp({
     engine,
-    plugins: [options.page ?? pageTestPlugin, ...(options.plugins ?? [])],
+    plugins: [onceSetUp(options.page ?? pageTestPlugin, bound.resolve), ...(options.plugins ?? [])],
     initialEntries: [`/panel/${engine.session.id}${options.panelClosed === true ? '' : '?open=true'}`],
   })
-  await served.arrived
+  await Promise.all([served.arrived, bound.promise])
   return engine
 }
