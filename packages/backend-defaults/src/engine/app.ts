@@ -1152,20 +1152,25 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   if (opts.widgetPageDir) app.route(WIDGET_PAGE_PATH, makeWidgetPageApp(opts.widgetPageDir))
 
   const stopStep =
-    (span: string, name: string, step: () => unknown): ShutdownStep =>
+    (span: string) =>
+    (name: string, step: () => unknown): ShutdownStep =>
     () =>
       inSpan(tracer, `${span}.${name}`, {}, async () => step())
-  const workStep = (name: string, step: () => unknown): ShutdownStep => stopStep('Engine.endWork', name, step)
-  const disposeStep = (name: string, step: () => unknown): ShutdownStep => stopStep('Engine.dispose', name, step)
-  const inStopUnit = (span: string, steps: readonly ShutdownStep[], failed: string): Promise<void> =>
-    earlyRuntime.runUnit(
-      'engine.stop',
-      promiseInUnit(() => inSpan(tracer, span, {}, () => runInOrder(steps, failed))),
-    )
+  const stopUnit =
+    (span: string) =>
+    (steps: readonly ShutdownStep[], failed: string): Promise<void> =>
+      earlyRuntime.runUnit(
+        'engine.stop',
+        promiseInUnit(() => inSpan(tracer, span, {}, () => runInOrder(steps, failed))),
+      )
+  const workStep = stopStep('Engine.endWork')
+  const disposeStep = stopStep('Engine.dispose')
+  const workUnit = stopUnit('Engine.endWork')
+  const disposeUnit = stopUnit('Engine.dispose')
   const work: {ended: Promise<void> | null} = {ended: null}
-  const endWork = (): Promise<void> =>
-    (work.ended ??= inStopUnit(
-      'Engine.endWork',
+  const endWork = (): Promise<void> => {
+    if (work.ended) return work.ended
+    const ending = workUnit(
       [
         workStep('endListings', endListings),
         workStep('closeIdleTriggers', () => pluginHost.runUnit('engine.stop', Scope.close(idleScope, Exit.void))),
@@ -1175,14 +1180,16 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         workStep('endAllRuns', () => plane.endAllRuns()),
       ],
       'conciv: ending the engine work failed',
-    ))
+    )
+    work.ended = ending.catch(() => {})
+    return ending
+  }
   const dispose = (): Promise<void> =>
     runInOrder(
       [
         endWork,
         () =>
-          inStopUnit(
-            'Engine.dispose',
+          disposeUnit(
             [
               disposeStep('closeRpc', plugins.closeRpc),
               disposeStep('closePlugins', plugins.closePlugins),
@@ -1202,7 +1209,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
             'conciv: disposing the engine failed',
           ),
       ],
-      'conciv: disposing the engine failed',
+      'conciv: shutting the engine down failed',
     ).finally(releaseObservability)
 
   const fetch = makeEngineGate<ServeBindings>({
