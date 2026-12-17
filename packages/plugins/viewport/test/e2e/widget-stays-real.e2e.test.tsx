@@ -39,7 +39,13 @@ describe('the widget keeps the real window while the page is emulated', () => {
     const runtime = install()
     const real = runtime.real.innerWidth()
     const before = {style: element.getAttribute('style') ?? ''}
+    const measured = new Set<number>()
+    const sizes = new ResizeObserver((entries) => {
+      for (const entry of entries) measured.add(entry.contentRect.width)
+    })
+    sizes.observe(element)
     onTestFinished(() => {
+      sizes.disconnect()
       runtime.set(null)
       element.remove()
     })
@@ -55,6 +61,14 @@ describe('the widget keeps the real window while the page is emulated', () => {
     expect(element.getBoundingClientRect().width).toBe(real)
     expect(panel.getBoundingClientRect().width).toBe(real)
     expect(getComputedStyle(panel).outlineWidth).toBe('7px')
+    expect(measured).toEqual(new Set([real]))
+
+    runtime.set({width: 1280, height: 800})
+    await settled()
+
+    expect(window.innerWidth).toBe(1280)
+    expect(element.getBoundingClientRect().width).toBe(real)
+    expect(measured).toEqual(new Set([real]))
 
     const late = openHost()
 
@@ -71,5 +85,6 @@ describe('the widget keeps the real window while the page is emulated', () => {
     expect(element.matches(':popover-open')).toBe(false)
     expect(element.getBoundingClientRect().width).toBe(real)
     expect(getComputedStyle(panel).outlineWidth).toBe('7px')
+    expect(measured).toEqual(new Set([real]))
   })
 })
