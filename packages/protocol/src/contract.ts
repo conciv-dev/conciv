@@ -26,6 +26,7 @@ import {engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {
   BrowserTab,
+  BrowserTabActing,
   BrowserTabList,
   BrowserTabsChange,
   WidgetHistoryAppend,
@@ -440,6 +441,7 @@ export const contract = {
       .output(Ok),
     list: oc.input(z.object({tabId: BrowserTabId.optional()})).output(BrowserTabList),
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
+    acting: oc.input(z.object({tabId: BrowserTabId})).output(asyncIteratorObject(z.array(BrowserTabActing))),
   },
   history: {
     read: oc.input(WidgetHistoryRead).output(WidgetHistoryLog),

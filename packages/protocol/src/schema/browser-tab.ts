@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {BrowserTabId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 
 export const WidgetId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u)
 export type WidgetId = z.infer<typeof WidgetId>
@@ -59,3 +59,6 @@ export type BrowserTabList = z.infer<typeof BrowserTabList>
 
 export const BrowserTabsChange = z.object({version: z.number().int().nonnegative()})
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>
+
+export const BrowserTabActing = z.object({sessionId: SessionId, client: z.string().nullable()})
+export type BrowserTabActing = z.infer<typeof BrowserTabActing>

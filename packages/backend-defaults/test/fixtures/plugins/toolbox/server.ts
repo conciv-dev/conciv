@@ -58,6 +58,19 @@ export default Plugin.define({
         execute: async (input, context) => ({output: {tab: context.tab.id, input}}),
       })
       tools.add({
+        name: 'wait_in_tab',
+        description: 'Waits on the page open in a browser tab until the call is stopped',
+        input: z.object({}),
+        output: z.object({text: z.string()}),
+        options: {codemode: false, inTab: true},
+        execute: async (_input, context) => {
+          const aborted = Promise.withResolvers<void>()
+          context.signal.addEventListener('abort', () => aborted.resolve(), {once: true})
+          await aborted.promise
+          return {output: {text: 'stopped'}}
+        },
+      })
+      tools.add({
         name: 'deny_tool',
         description: 'Give the calling session a rule of its own that denies a tool',
         input: z.object({tool: z.string()}),

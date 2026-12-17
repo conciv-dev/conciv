@@ -1,5 +1,6 @@
 import {describe} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
+import {aiErrors} from '@conciv/errors'
 import {browserClient, type BrowserClient} from '@internal/engine-kit'
 import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import {BrowserTabId, CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
@@ -106,7 +107,7 @@ describe.concurrent('plugin tools', () => {
     for (const socket of sockets) socket.close()
   })
 
-  test('with no page open a tool the agent rules deny is offered to nobody; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from, an rpc tool call that names the page in its input lands in that page, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names', async ({
+  test('with no page open a tool the agent rules deny is offered to nobody; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names, is listed while it runs by tabs.acting for that page and leaves that list when it ends or is stopped, and stays out of the chat; a chat turn drives the page it was sent from, an rpc tool call that names the page in its input lands in that page, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names', async ({
     createEngine,
     expect,
   }) => {
@@ -147,18 +148,29 @@ describe.concurrent('plugin tools', () => {
       headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'},
     })
     const reading = new AbortController()
-    const acting = (await widget.event.subscribe({types: ['tab.acting']}, {signal: reading.signal}))[
-      Symbol.asyncIterator
-    ]()
-    expect((await acting.next()).value).toMatchObject({type: 'server.connected'})
+    const acting = (await widget.tabs.acting({tabId: page}, {signal: reading.signal}))[Symbol.asyncIterator]()
+    expect((await acting.next()).value).toEqual([])
     expect(await terminal.registry.invoke({name: 'measure_in_tab', input: {length: 6}, tabId: page})).toEqual({
       tab: page,
       input: {length: 6},
     })
-    expect((await acting.next()).value).toMatchObject({
-      type: 'tab.acting',
-      data: {tabId: page, origin: 'hub', client: 'terminal', phase: 'started'},
-    })
+    expect((await acting.next()).value).toEqual([{sessionId: expect.stringMatching(/^ses_/), client: 'terminal'}])
+    expect((await acting.next()).value).toEqual([])
+
+    const waiting = engine.outside({tab: page, session: SessionId.parse(engine.session.id)}).call('wait_in_tab')
+    expect((await acting.next()).value).toEqual([{sessionId: engine.session.id, client: 'terminal'}])
+    await engine.session.stop()
+    expect((await acting.next()).value).toEqual([])
+    expect(await waiting).toEqual(
+      expect.objectContaining({
+        isError: true,
+        content: [
+          expect.objectContaining({
+            text: expect.stringContaining(aiErrors.TOOL_STOPPED({name: 'execute_typescript'}).message),
+          }),
+        ],
+      }),
+    )
     reading.abort()
 
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).not.toContain(page)

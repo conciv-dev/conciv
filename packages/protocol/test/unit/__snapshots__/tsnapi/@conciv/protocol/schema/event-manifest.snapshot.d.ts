@@ -1362,54 +1362,6 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
   };
   readonly created: Schema.Finite;
   readonly metadata: Schema.decodeTo<Schema.optional<Schema.toType<Schema.$Record<Schema.String, Schema.Unknown>>>, Schema.optionalKey<Schema.$Record<Schema.String, Schema.Unknown>>, never, never>;
-  readonly type: Schema.Literal<"tab.acting">;
-  readonly location: Schema.decodeTo<Schema.optional<Schema.toType<Schema.Struct<{
-    readonly directory: Schema.brand<Schema.String, "AbsolutePath">;
-    readonly workspaceId: Schema.decodeTo<Schema.optional<Schema.toType<Schema.brand<Schema.String, "Workspace.ID"> & {
-      ascending: (ids: Maker, id?: string) => string & import("effect/Brand").Brand<"Workspace.ID">;
-      create: (ids: Maker) => string & import("effect/Brand").Brand<"Workspace.ID">;
-    }>>, Schema.optionalKey<Schema.brand<Schema.String, "Workspace.ID"> & {
-      ascending: (ids: Maker, id?: string) => string & import("effect/Brand").Brand<"Workspace.ID">;
-      create: (ids: Maker) => string & import("effect/Brand").Brand<"Workspace.ID">;
-    }>, never, never>;
-  }>>>, Schema.optionalKey<Schema.Struct<{
-    readonly directory: Schema.brand<Schema.String, "AbsolutePath">;
-    readonly workspaceId: Schema.decodeTo<Schema.optional<Schema.toType<Schema.brand<Schema.String, "Workspace.ID"> & {
-      ascending: (ids: Maker, id?: string) => string & import("effect/Brand").Brand<"Workspace.ID">;
-      create: (ids: Maker) => string & import("effect/Brand").Brand<"Workspace.ID">;
-    }>>, Schema.optionalKey<Schema.brand<Schema.String, "Workspace.ID"> & {
-      ascending: (ids: Maker, id?: string) => string & import("effect/Brand").Brand<"Workspace.ID">;
-      create: (ids: Maker) => string & import("effect/Brand").Brand<"Workspace.ID">;
-    }>, never, never>;
-  }>>, never, never>;
-  readonly data: Schema.Struct<{
-    readonly tabId: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
-    readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
-      create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
-    };
-    readonly origin: Schema.Literals<readonly ["hub", "mcp", "chat"]>;
-    readonly client: Schema.NullOr<Schema.String>;
-    readonly phase: Schema.Literals<readonly ["started", "ended"]>;
-  }>;
-}> & {
-  type: "tab.acting";
-  durability: 'ephemeral';
-  durable: undefined;
-  data: Schema.Struct<{
-    readonly tabId: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
-    readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
-      create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
-    };
-    readonly origin: Schema.Literals<readonly ["hub", "mcp", "chat"]>;
-    readonly client: Schema.NullOr<Schema.String>;
-    readonly phase: Schema.Literals<readonly ["started", "ended"]>;
-  }>;
-}, Schema.Struct<{
-  readonly id: Schema.brand<Schema.String, "Event.ID"> & {
-    create: (ids: Maker) => string & import("effect/Brand").Brand<"Event.ID">;
-  };
-  readonly created: Schema.Finite;
-  readonly metadata: Schema.decodeTo<Schema.optional<Schema.toType<Schema.$Record<Schema.String, Schema.Unknown>>>, Schema.optionalKey<Schema.$Record<Schema.String, Schema.Unknown>>, never, never>;
   readonly type: Schema.Literal<"bundler.diagnostic">;
   readonly location: Schema.decodeTo<Schema.optional<Schema.toType<Schema.Struct<{
     readonly directory: Schema.brand<Schema.String, "AbsolutePath">;

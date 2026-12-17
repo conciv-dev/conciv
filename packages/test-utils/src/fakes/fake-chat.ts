@@ -27,6 +27,8 @@ import {
 import type {
   Call,
   FakeAsk,
+  FakePlacedCall,
+  FakePlacement,
   FakeEngineOptions,
   FakeGate,
   FakeOutside,
@@ -89,6 +91,7 @@ type ChatStore = {
   readonly ensure: (sessionId: string, opening: readonly ChatMessage[]) => void
   readonly setUsage: (sessionId: string, usage: UsageSnapshot) => void
   readonly addMarker: (sessionId: string, afterMessageId: string | null) => void
+  readonly place: (call: FakePlacedCall) => FakePlacement
 }
 
 const CHARS_PER_TOKEN = 4
@@ -466,6 +469,22 @@ export function createChat(
         : {type: ChatEventType.RUN_ERROR, message: reply.message, code: reply.code}
     return finish(turn, 'failed', error, reply.message, reply.code ?? null)
   }
+  const placeInTab = (run: Run, reply: Extract<FakeReply, {kind: 'toolCall'}>): FakePlacement | undefined => {
+    if (options.tools?.[reply.name]?.inTab !== true) return undefined
+    const named = inputRecord(reply.input)['tabId']
+    return store.place({
+      callId: reply.id,
+      sessionId: run.sessionId,
+      client: null,
+      tabId: typeof named === 'string' ? named : undefined,
+    })
+  }
+  const refuse = (turn: Turn, toolCallId: string, message: string): false => {
+    const content = JSON.stringify({error: message})
+    result(turn, toolCallId, content, {tanstack: {state: 'output-error'}})
+    turn.parts.push({type: 'tool-result', toolCallId, content, state: 'error'})
+    return false
+  }
   const callTool = async (turn: Turn, reply: Extract<FakeReply, {kind: 'toolCall'}>): Promise<boolean> => {
     const {run, messageId} = turn
     const args = JSON.stringify(reply.input ?? {})
@@ -485,26 +504,32 @@ export function createChat(
       state: 'input-complete',
     }
     turn.parts.push(callPart)
-    const asked = options.tools?.[reply.name]?.ask
-    if (asked !== undefined) {
-      const call = {toolCallId: reply.id, toolName: asked.title ?? reply.name, input: reply.input, runId: run.id}
-      const decision = await ask(run.sessionId, call, asked, run.stopped.signal)
-      if (run.stopped.signal.aborted) return stopTurn(turn)
-      if (decision === 'reject') {
-        const content = JSON.stringify({error: NOT_APPROVED})
-        result(turn, reply.id, content, {tanstack: {state: 'output-error', toolResultOutcome: 'denied'}})
-        turn.parts.push({type: 'tool-result', toolCallId: reply.id, content, state: 'error', outcome: 'denied'})
-        return false
+    const placement = placeInTab(run, reply)
+    if (placement !== undefined && 'error' in placement) return refuse(turn, reply.id, placement.error)
+    try {
+      const asked = options.tools?.[reply.name]?.ask
+      if (asked !== undefined) {
+        const call = {toolCallId: reply.id, toolName: asked.title ?? reply.name, input: reply.input, runId: run.id}
+        const decision = await ask(run.sessionId, call, asked, run.stopped.signal)
+        if (run.stopped.signal.aborted) return stopTurn(turn)
+        if (decision === 'reject') {
+          const content = JSON.stringify({error: NOT_APPROVED})
+          result(turn, reply.id, content, {tanstack: {state: 'output-error', toolResultOutcome: 'denied'}})
+          turn.parts.push({type: 'tool-result', toolCallId: reply.id, content, state: 'error', outcome: 'denied'})
+          return false
+        }
       }
+      const settled = isLater(reply.result) ? reply.result() : reply.result
+      const value: unknown = await Promise.race([settled, aborted(run.stopped.signal)])
+      if (run.stopped.signal.aborted) return await stopTurn(turn)
+      const content = serialized(value)
+      turn.parts.splice(turn.parts.indexOf(callPart), 1, {...callPart, output: value})
+      result(turn, reply.id, content, reply.failed ? {tanstack: {state: 'output-error'}} : undefined)
+      turn.parts.push({type: 'tool-result', toolCallId: reply.id, content, state: reply.failed ? 'error' : 'complete'})
+      return false
+    } finally {
+      if (placement !== undefined && 'release' in placement) placement.release()
     }
-    const settled = isLater(reply.result) ? reply.result() : reply.result
-    const value: unknown = await Promise.race([settled, aborted(run.stopped.signal)])
-    if (run.stopped.signal.aborted) return stopTurn(turn)
-    const content = serialized(value)
-    turn.parts.splice(turn.parts.indexOf(callPart), 1, {...callPart, output: value})
-    result(turn, reply.id, content, reply.failed ? {tanstack: {state: 'output-error'}} : undefined)
-    turn.parts.push({type: 'tool-result', toolCallId: reply.id, content, state: reply.failed ? 'error' : 'complete'})
-    return false
   }
   const execute = async (turn: Turn, reply: Extract<FakeReply, {kind: 'execute'}>): Promise<boolean> => {
     const {run} = turn

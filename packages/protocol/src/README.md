@@ -13,9 +13,9 @@ those procedures use.
 - `source-location.ts`: the one declaration of the source-location types.
 - `code-reply.ts`: the one formatter from a code execution result to MCP content, used by the engine's MCP endpoint (`packages/backend-defaults/src/engine/api/mcp.ts`) and the CLI hub (`packages/cli/src/hub.ts`).
 - `schema/`: the event, session, message, permission, tool, job and plugin schemas, and the
-  browser tab schemas (`browser-tab.ts`) with their durable `tab.opened`, `tab.updated` and `tab.closed` events
-  and the ephemeral `tab.acting` (`{tabId, sessionID, origin, client, phase}`, `phase` `started` or `ended`: an
-  in-tab tool call placed in that tab, and its end) (`browser-tab-event.ts`).
+  browser tab schemas (`browser-tab.ts`, including `BrowserTabActing` (`{sessionId, client}`), one entry per session
+  with an in-tab call running on a page, which `tabs.acting` streams) with their durable `tab.opened`, `tab.updated`
+  and `tab.closed` events (`browser-tab-event.ts`).
 - `execute-schemas.ts`: the `execute_typescript` tool's input and output schemas.
 - `simulation.ts`: the drive contract (`uiContract`) the widget serves in drive mode.
 - `page.ts`: the page plugin's rpc contract (`Definition`, id `experimental.page`) and every schema it reaches: the page operations table (`Operations`, each with its input, output, action, `mutating` and `capture`), `Action`, `Command`, `Result` with its base64 `File` codec, `Outcome`, `Control`, the stored grab, the element captures, the action queue results and the symbolication input. The page plugin (`@internal/plugin-page`) implements it; other plugins call it through `ctx.rpc(Definition)`.

@@ -8,9 +8,10 @@ import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {aiErrors} from '@conciv/errors'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
-import {widgetClient} from '../utils/page-attachment.js'
+import {actingNow, widgetClient} from '../utils/page-attachment.js'
 import {openPage} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
@@ -196,7 +197,7 @@ describe('the page plugin in the widget', () => {
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
     })
 
-    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name whose Stop ends that call and the notice goes, on its next call Open shows its session and the notice goes, and with the panel closed the launcher raises the alert until another client stops the call", async ({
+    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name whose Stop ends that call and the notice goes, on its next call Open shows its session and the notice goes, and with the panel closed the launcher raises the alert until another client stops the call, and a call still running when the engine restarts leaves no alert behind once the engine is back and is answered with the engine-stopped error", async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
@@ -244,11 +245,10 @@ describe('the page plugin in the widget', () => {
       await first
       await expect.element(acting).not.toBeInTheDocument()
 
-      const acted = await engine.event('tab.acting', {data: {tabId: tab, phase: 'started'}})
       const second = agent.execute(waitOnPage)
       const reraised = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
       await user.click(within(reraised).getByRole('button', {name: 'Open'}))
-      const agentSession = z.object({sessionID: SessionId}).parse((await acted.arrived).data).sessionID
+      const agentSession = (await actingNow(engine, tab))[0]?.sessionId
       expect(agentSession).not.toBe(engine.session.id)
       await expect.element(acting).not.toBeInTheDocument()
 
@@ -256,9 +256,19 @@ describe('the page plugin in the widget', () => {
       expect(
         await screen.findByRole('button', {name: 'Open conciv chat, Claude Code is acting on this page'}),
       ).toBeVisible()
-      await widgetClient(engine).chat.stop({sessionId: agentSession})
+      await widgetClient(engine).chat.stop({sessionId: SessionId.parse(agentSession)})
       await second
       expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+
+      const third = agent.execute(waitOnPage)
+      await screen.findByRole('button', {name: 'Open conciv chat, Claude Code is acting on this page'})
+      await engine.restart()
+      expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+      expect(await actingNow(engine, tab)).toEqual([])
+      const ended = await third
+      expect(JSON.parse(ended.content.map((part) => (part.type === 'text' ? part.text : '')).join(''))).toEqual({
+        error: {message: aiErrors.ENGINE_STOPPED({name: 'execute_typescript'}).message},
+      })
     })
   })
 

@@ -70,6 +70,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       ensure: store.ensure,
       setUsage: store.setUsage,
       addMarker: store.addCompactMarker,
+      place: (call) => tabs.place(call),
     },
     options,
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),

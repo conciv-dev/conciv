@@ -1,7 +1,6 @@
 import {Schema} from 'effect'
 import {isBrowserTabId} from '@conciv/types/chat-types'
 import * as EventDefinition from './event.js'
-import {SessionId} from './session-id.js'
 
 const TabId = Schema.String.pipe(Schema.refine(isBrowserTabId))
 
@@ -45,16 +44,4 @@ export const Closed = EventDefinition.durable({
 })
 export type Closed = typeof Closed.Type
 
-export const Acting = EventDefinition.ephemeral({
-  type: 'tab.acting',
-  schema: {
-    tabId: TabId,
-    sessionID: SessionId,
-    origin: Schema.Literals(['hub', 'mcp', 'chat']),
-    client: Schema.NullOr(Schema.String),
-    phase: Schema.Literals(['started', 'ended']),
-  },
-})
-export type Acting = typeof Acting.Type
-
-export const Definitions = EventDefinition.inventory(Opened, Updated, Closed, Acting)
+export const Definitions = EventDefinition.inventory(Opened, Updated, Closed)

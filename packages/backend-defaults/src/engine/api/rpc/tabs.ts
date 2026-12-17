@@ -35,5 +35,13 @@ export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcCo
         return relayEvents(changes[Symbol.asyncIterator](), signal)
       }),
     ),
+    acting: os.tabs.acting.handler(
+      handlerGen(function* ({input, signal}) {
+        const acting = yield* Stream.toAsyncIterableEffect(
+          Stream.unwrap(Tab.Service.use((tabs) => Effect.succeed(tabs.acting(input.tabId)))),
+        )
+        return relayEvents(acting[Symbol.asyncIterator](), signal)
+      }),
+    ),
   }
 }
