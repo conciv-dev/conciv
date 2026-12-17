@@ -15,7 +15,7 @@ const ROOT =
   'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-sans data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
 const CONTROL =
   'grid place-items-center shrink-0 size-4 rounded-sm border border-control color-inverted trans-cbb data-checked:bg-primary data-checked:border-primary data-invalid:border-error data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
-const INDICATOR = 'size-3 data-checked:anim-presence-in'
+const INDICATOR = 'size-3 leading-3 icon-xl data-checked:anim-presence-in'
 const LABEL = 'block text-cap-box text-sm color-base'
 
 const HiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')
@@ -80,7 +80,7 @@ export function Checkbox(props: CheckboxProps): JSX.Element {
     >
       <Ark.Control class={CONTROL}>
         <Ark.Indicator class={INDICATOR}>
-          <Check class="size-3" stroke-width={3} aria-hidden="true" />
+          <Check stroke-width={3} aria-hidden="true" />
         </Ark.Indicator>
       </Ark.Control>
       <Ark.Label class={LABEL}>{local.label}</Ark.Label>

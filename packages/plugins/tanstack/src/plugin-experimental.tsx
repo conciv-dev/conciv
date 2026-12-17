@@ -42,8 +42,8 @@ const LABEL = 'TanStack inspector active'
 function InspectorChip(props: {readonly ui: Ui; readonly logo: IconName}): JSX.Element {
   return (
     <props.ui.Tooltip value={LABEL}>
-      <span role="status" aria-label={LABEL} class="inline-flex gap-1.25 whitespace-nowrap items-baseline">
-        <props.ui.Icon name={props.logo} size="small" class="block self-center" />
+      <span role="status" aria-label={LABEL} class="inline-flex gap-1 whitespace-nowrap items-baseline">
+        <props.ui.Icon name={props.logo} class="block self-center" />
         {LABEL}
       </span>
     </props.ui.Tooltip>
@@ -219,7 +219,7 @@ function RouteBranch(props: {ui: InternalUi; node: RouteBranchNode; root: boolea
     <>
       <CardRow>
         <Show when={!props.root}>
-          <props.ui.Icon name="corner-down-right" size="small" class="color-faint" />
+          <props.ui.Icon name="corner-down-right" class="color-faint self-center" />
         </Show>
         <props.ui.TruncatedText class="color-muted min-w-0" text={props.node.id} />
         <Show when={props.node.hasLoader}>

@@ -24,7 +24,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
               id={previousId}
               render={(actionProps) => (
                 <button {...triggerProps(actionProps)}>
-                  <ChevronLeft class="size-3.5" />
+                  <ChevronLeft />
                 </button>
               )}
             />
@@ -44,7 +44,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
               id={nextId}
               render={(actionProps) => (
                 <button {...triggerProps(actionProps)}>
-                  <ChevronRight class="size-3.5" />
+                  <ChevronRight />
                 </button>
               )}
             />

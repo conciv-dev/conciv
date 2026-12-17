@@ -11,7 +11,7 @@ const meta: Meta = {title: 'ui-kit-system/Select'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
 const NOTE = 'text-[0.75rem] color-muted'
 const LANGUAGES = [
   {value: 'en', label: 'English'},
@@ -43,7 +43,7 @@ function Choice(props: {
       <Select.Control>
         <Select.Trigger>
           <Select.ValueText placeholder={props.placeholder ?? 'Choose one'} />
-          <ChevronDown class="color-faint shrink-0 size-3.5" aria-hidden="true" />
+          <ChevronDown class="color-faint shrink-0" aria-hidden="true" />
         </Select.Trigger>
       </Select.Control>
       <Select.Positioner>
@@ -53,7 +53,7 @@ function Choice(props: {
               <Select.Item item={item}>
                 <Select.ItemText>{item.label}</Select.ItemText>
                 <Select.ItemIndicator>
-                  <Check class="color-primary size-3.5" aria-hidden="true" />
+                  <Check class="color-primary" aria-hidden="true" />
                 </Select.ItemIndicator>
               </Select.Item>
             )}

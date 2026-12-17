@@ -18,7 +18,7 @@ export const Circle: Story = {
 
 export const Bar: Story = {
   render: () => (
-    <Progress.Root value={60} class="flex flex-col gap-1 w-64">
+    <Progress.Root value={60} class="flex flex-col gap-1 w-3xs">
       <Progress.Label class="text-[0.75rem] color-muted">Uploading</Progress.Label>
       <Progress.Track class="rounded-pill bg-hover h-2 overflow-hidden">
         <Progress.Range class="bg-primary h-full" />

@@ -144,7 +144,7 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
 
     return (
       <ActionRow
-        leading={<Box class="size-3.75 shrink-0 color-muted" aria-hidden="true" />}
+        leading={<Box class="shrink-0 color-muted" aria-hidden="true" />}
         label={
           <>
             <bdi dir="ltr" class="min-w-0 truncate">

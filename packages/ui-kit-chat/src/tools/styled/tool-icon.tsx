@@ -1,6 +1,6 @@
 import type {JSX} from 'solid-js'
 import CircleHelp from 'lucide-solid/icons/circle-question-mark'
 
-type IconRender = (props: {size: number}) => JSX.Element
+type IconRender = () => JSX.Element
 
-export const GENERIC_TOOL_ICON: IconRender = (props) => <CircleHelp size={props.size} />
+export const GENERIC_TOOL_ICON: IconRender = () => <CircleHelp />

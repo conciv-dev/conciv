@@ -32,7 +32,7 @@ function snapshot(): unknown {
 
 function Demo() {
   return (
-    <div class="w-100">
+    <div class="w-sm">
       <VirtualJsonTree
         data={snapshot()}
         defaultExpandedDepth={1}
@@ -40,7 +40,7 @@ function Demo() {
         maxPreviewItems={5}
         groupArraysAfterLength={20}
         class={SHELL}
-        arrow={<ChevronRight size={12} aria-hidden="true" />}
+        arrow={<ChevronRight aria-hidden="true" />}
       />
     </div>
   )

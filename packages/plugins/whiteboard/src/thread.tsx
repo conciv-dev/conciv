@@ -231,7 +231,7 @@ export function ThreadPopover(props: {visible: boolean}): JSX.Element {
       onOpenChange={(open) => open || model.closeThread()}
       label="Comment thread"
     >
-      <div class="flex flex-col max-h-120 w-85 pointer-events-auto">
+      <div class="flex flex-col max-h-md w-xs pointer-events-auto">
         <ThreadContent onReplyReady={takeReply} />
       </div>
     </ui.Popover>

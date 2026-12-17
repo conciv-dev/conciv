@@ -7,8 +7,8 @@ type QueueStripProps = {queue: readonly QueuedMessage[]}
 
 const VISIBLE_LIMIT = 3
 
-const STRIP = `flex flex-col gap-0.75 py-2 ${CHAT_INSET_END} ps-chat-inset bg-sunken border-bs border-base`
-const HEADER = 'flex items-center gap-2.25'
+const STRIP = `flex flex-col gap-0.5 py-2 ${CHAT_INSET_END} ps-chat-inset bg-sunken border-bs border-base`
+const HEADER = 'flex items-center gap-2'
 const CAP = 'block text-cap-box'
 const HEADER_LABEL = `${CAP} font-mono text-xs leading-inherit uppercase tracking-chat-caps color-faint`
 const HEADER_META = `${CAP} font-mono text-xs leading-inherit color-faint`

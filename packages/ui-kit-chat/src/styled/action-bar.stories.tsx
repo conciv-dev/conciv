@@ -32,7 +32,7 @@ function Frame(): JSX.Element {
   const chat = createChat({threadId: 'action-bar', connection: storyConnection()})
   onMount(() => chat.setMessages([REPLY]))
   return (
-    <div class="p-3 bg-secondary w-96">
+    <div class="p-3 bg-secondary w-sm">
       <ChatProvider chat={chat}>
         <Thread.Root>
           <Thread.Viewport>

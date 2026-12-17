@@ -708,7 +708,7 @@ function LatestStrip(): JSX.Element {
       inert={viewport.isAtBottom() ? true : undefined}
     >
       <ThreadPrimitive.ScrollToBottom class={LATEST_CHIP}>
-        <ArrowDown class="icon-line" aria-hidden="true" />
+        <ArrowDown aria-hidden="true" />
         <span class="text-cap-box">Latest</span>
       </ThreadPrimitive.ScrollToBottom>
     </div>

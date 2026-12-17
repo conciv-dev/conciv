@@ -32,7 +32,7 @@ const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
 const CARD = 'flex flex-col gap-3 p-3 rounded-lg border border-base text-sm'
 
-const MOTION_SAMPLE = 'size-6 rounded-sm bg-primary transition-transform motion-safe:group-hover:translate-x-12'
+const MOTION_SAMPLE = 'size-6 rounded-sm bg-primary transition-transform motion-safe:group-hover:translate-x-8'
 
 const RootClass = createContext<{theme: string}>({theme: ''})
 

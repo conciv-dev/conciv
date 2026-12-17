@@ -8,11 +8,11 @@ import {pageToolCards} from './cards.js'
 
 export type StoryCall = ToolProps & {id: string}
 
-const TRACE_FRAME_CLASS = 'p-4 w-112 bg-base font-sans'
+const TRACE_FRAME_CLASS = 'p-4 w-md bg-base font-sans'
 
-export const STORY_FRAME_CLASS = 'p-4 w-136 bg-secondary font-sans'
+export const STORY_FRAME_CLASS = 'p-4 w-md bg-secondary font-sans'
 
-export const SESSION_STAGE_CLASS = 'p-4 w-160 bg-secondary font-sans'
+export const SESSION_STAGE_CLASS = 'p-4 w-2xl bg-secondary font-sans'
 
 export const SESSION_STAGE_ROOT_CLASS = 'flex w-full'
 

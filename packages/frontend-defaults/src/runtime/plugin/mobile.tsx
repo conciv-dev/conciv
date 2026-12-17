@@ -128,8 +128,8 @@ function MobileDrawerNavigation(props: ParentProps<{title: string; open: boolean
       <Show when={store.view}>
         {(view) => (
           <div class="flex flex-1 flex-col gap-2 min-h-0">
-            <Button variant="ghost" class="self-start min-h-11" aria-label="Go back" onClick={navigation.back}>
-              <ChevronLeft class="size-4" strokeWidth={1.5} aria-hidden="true" />
+            <Button variant="ghost" class="self-start min-h-11 icon-lg" aria-label="Go back" onClick={navigation.back}>
+              <ChevronLeft strokeWidth={1.5} aria-hidden="true" />
               {props.title}
             </Button>
             {view().content}

@@ -148,7 +148,7 @@ const recorder: Plugin.Definition = Plugin.define({
       pinned: true,
       label: () => (
         <>
-          <ctx.ui.Icon name="clapperboard" size="small" />
+          <ctx.ui.Icon name="clapperboard" />
           Recorder
         </>
       ),

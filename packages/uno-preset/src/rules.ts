@@ -8,6 +8,8 @@ const EM_STEP = 'calc(var(--optical-scale, 1) * 0.25em)'
 
 const STEP = String.raw`\d+(?:\.\d+)?`
 
+const ICON_SIZES: Record<string, string> = {xs: '1ex', sm: '1cap', md: '1em', lg: '0.875lh', xl: '1lh'}
+
 const INLINE_PADDING = ['px', 'ps', 'pe', 'pr', 'pl'] as const
 
 const BLOCK_PADDING = ['py', 'pbs', 'pbe', 'pt', 'pb'] as const
@@ -15,6 +17,12 @@ const BLOCK_PADDING = ['py', 'pbs', 'pbe', 'pt', 'pb'] as const
 export const ruleDefinitions: readonly RuleDefinition[] = [
   defineRule({name: 'px-chat-inset', css: {'padding-inline': CHAT_INSET}, replaces: INLINE_PADDING}),
   defineRule({name: 'ps-chat-inset', css: {'padding-inline-start': CHAT_INSET}, replaces: ['ps']}),
+  defineRule({
+    name: 'icon',
+    value: 'xs|sm|md|lg|xl',
+    css: (step) => ({'--icon-size': ICON_SIZES[step]}),
+    replaces: [],
+  }),
   defineRule({name: 'ps-chat-gutter', css: {'padding-inline-start': 'var(--chat-trace-gutter)'}, replaces: ['ps']}),
   defineRule({
     name: 'pad-optical',
@@ -39,11 +47,6 @@ export const ruleDefinitions: readonly RuleDefinition[] = [
     replaces: [],
   }),
   defineRule({name: 'px-optical-inset', css: {'padding-inline': 'var(--optical-inset)'}, replaces: INLINE_PADDING}),
-  defineRule({
-    name: 'icon-line',
-    css: {width: '1lh', height: '1lh', 'margin-inline': 'calc(var(--optical-py, 0px) - var(--optical-px, 0px))'},
-    replaces: ['size', 'w', 'h', 'mx', 'ms', 'me', 'mr', 'ml'],
-  }),
   defineRule({
     name: 'text-cap-box',
     css: (selector) =>

@@ -9,7 +9,7 @@ const meta: Meta = {title: 'ui-kit-system/HotkeyRecorder'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
 const NOTE = 'text-[0.75rem] color-muted'
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Control'
 

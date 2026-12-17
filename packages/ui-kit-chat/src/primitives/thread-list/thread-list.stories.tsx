@@ -40,7 +40,7 @@ export const SelectAndCreate: Story = {
           archive: (id) => setLog(`archived ${id}`),
         }}
       >
-        <ThreadList.Root class="flex flex-col gap-1 w-60">
+        <ThreadList.Root class="flex flex-col gap-1 w-56">
           <ThreadList.New class="text-[0.75rem] color-primary px-2 text-left">+ New chat</ThreadList.New>
           <ThreadList.Items components={{ThreadListItem: Row}} />
           <div>Active: {activeId()}</div>

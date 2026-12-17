@@ -8,7 +8,7 @@ type EmptyMediaVariant = 'icon' | 'default'
 const root = cva(
   '@container flex flex-1 flex-col w-full min-w-0 border-dashed rounded-lg font-sans text-center text-balance',
 )
-const LAYOUT = 'flex flex-1 flex-col items-center justify-center gap-6 min-w-0 @3xs:p-4 @sm:p-6 @md:p-12'
+const LAYOUT = 'flex flex-1 flex-col items-center justify-center gap-6 min-w-0 @3xs:p-4 @sm:p-6 @md:p-8'
 const header = cva('flex flex-col items-center gap-2 max-w-sm text-center')
 const MEDIA_SLOT = 'flex shrink-0 justify-center pb-2'
 const media = cva('flex shrink-0 items-center justify-center svg:pointer-events-none svg:shrink-0', {

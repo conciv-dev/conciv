@@ -43,9 +43,9 @@ export function UsagePending(): JSX.Element {
 export function ComposerActionsPending(): JSX.Element {
   return (
     <div class="flex gap-1 items-center" role="status">
-      <div class={`${SKEL} size-8.5 rounded-pill`} aria-hidden="true" />
-      <div class={`${SKEL} size-8.5 rounded-pill`} aria-hidden="true" />
-      <div class={`${SKEL} size-8.5 rounded-pill`} aria-hidden="true" />
+      <div class={`${SKEL} size-8 rounded-pill`} aria-hidden="true" />
+      <div class={`${SKEL} size-8 rounded-pill`} aria-hidden="true" />
+      <div class={`${SKEL} size-8 rounded-pill`} aria-hidden="true" />
       <span class="sr-only">Loading composer actions…</span>
     </div>
   )

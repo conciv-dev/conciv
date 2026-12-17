@@ -68,7 +68,7 @@ export const Default: Story = {
   },
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
 
 function Toggle(props: {checked: boolean; onCheckedChange?: (checked: boolean) => void}) {
   return (

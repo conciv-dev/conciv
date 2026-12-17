@@ -54,10 +54,10 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
 const SKINS = 'grid grid-cols-2 gap-2'
 const SKIN =
   'flex flex-col overflow-hidden rounded-sm border border-base cursor-pointer trans-border data-checked:border-primary-edge data-checked:shadow-chat-ring-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-readonly:cursor-default'
-const SKIN_PREVIEW = 'flex flex-col gap-1.25 h-14.5 p-2 bg-base'
-const SKIN_BAR = 'h-1.25 rounded-xs'
+const SKIN_PREVIEW = 'flex flex-col gap-1 h-16 p-2 bg-base'
+const SKIN_BAR = 'h-1 rounded-xs'
 const SKIN_CAPTION =
-  'flex items-center justify-between py-1.75 px-2.25 border-bs border-base text-sm leading-inherit color-base'
+  'flex items-center justify-between py-1.5 px-2 border-bs border-base text-sm leading-inherit color-base'
 const SKIN_TAG: Record<SkinName, string> = {conciv: 'default', terminal: 'mono'}
 
 function SkinPreview(props: {name: SkinName}): JSX.Element {
@@ -104,7 +104,7 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
   )
 }
 
-const SELECT_TRIGGER = 'w-37.5'
+const SELECT_TRIGGER = 'w-40'
 
 export function SelectRow(
   props: FieldProps & {
@@ -144,7 +144,7 @@ export function SelectRow(
           <Select.Trigger class={SELECT_TRIGGER}>
             <Select.ValueText />
             <Select.Indicator>
-              <ChevronDown class="size-3 color-faint" aria-hidden="true" />
+              <ChevronDown class="color-faint" aria-hidden="true" />
             </Select.Indicator>
           </Select.Trigger>
         </Select.Control>

@@ -44,7 +44,7 @@ const ConsolePayload = pageOperation('console').output
 
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'})
 
-const CONSOLE_LIST = `p-0 list-none block w-full max-h-55 overflow-auto text-xs leading-inherit ${SUNKEN_SURFACE}`
+const CONSOLE_LIST = `p-0 list-none block w-full max-h-56 overflow-auto text-xs leading-inherit ${SUNKEN_SURFACE}`
 const LEVEL = 'text-cap-box text-xs leading-inherit flex-none w-10 uppercase font-mono'
 const LEVEL_QUIET = `${LEVEL} color-faint`
 const LEVEL_DANGER = `${LEVEL} color-error`
@@ -441,7 +441,7 @@ export function EditLiveCard(props: ToolProps): JSX.Element {
 }
 
 const HTML_CLASS = 'max-w-full'
-const A11Y_LIST = `p-0 list-none max-h-55 w-full ${SUNKEN_SURFACE} overflow-auto`
+const A11Y_LIST = `p-0 list-none max-h-56 w-full ${SUNKEN_SURFACE} overflow-auto`
 const LIST_ITEM = `text-xs ${LIST_ROW_CLASS}`
 const ROLE = 'text-cap-box text-xs leading-inherit flex-none color-primary font-mono'
 const A11Y_NAME = 'text-cap-box flex-1 min-w-0 whitespace-nowrap text-ellipsis color-base overflow-hidden'

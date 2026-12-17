@@ -172,7 +172,7 @@ function TriggerHarness(props: {mode?: Mode}) {
   const collapsedPending = () => pending().slice(0, Math.max(pending().length - PENDING_DIRECT_LIMIT, 0))
   const directPending = () => pending().slice(-PENDING_DIRECT_LIMIT)
   return (
-    <div class="p-4 flex flex-col gap-3 max-w-100">
+    <div class="p-4 flex flex-col gap-3 max-w-sm">
       <RichTextField
         class="text-[0.8125rem] color-base outline-offset-2 border border-control rounded-lg border-solid bg-sunken focus-within:outline-focus [&[data-disabled]]:opacity-60"
         value={value()}

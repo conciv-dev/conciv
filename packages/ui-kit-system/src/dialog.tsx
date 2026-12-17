@@ -19,7 +19,7 @@ const TITLE = 'color-base text-base font-semibold margin-reset flex-1 min-w-0'
 const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto'
 const FOOTER = 'shrink-0 px-4 pb-4'
 const CONTENT_SIZE = {
-  md: 'w-90',
+  md: 'w-sm',
   lg: 'w-[min(34rem,calc(100vw-2rem))]',
   xl: 'w-[min(75rem,calc(100vw-2rem))]',
 }
@@ -87,7 +87,7 @@ function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asCh
       aria-label={local['aria-label'] ?? 'Close'}
       asChild={(triggerProps) => (
         <Button {...triggerProps()} variant="ghost" size="icon" class={cn('shrink-0', local.class)}>
-          <X size={16} aria-hidden="true" />
+          <X aria-hidden="true" />
         </Button>
       )}
     />

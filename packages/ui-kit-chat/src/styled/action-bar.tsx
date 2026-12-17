@@ -11,10 +11,9 @@ import {ActionBar, useCopyStatus, useExportMarkdown} from '../primitives/action-
 import {ActionBarMore} from '../primitives/action-bar-more/action-bar-more.js'
 import {FOCUS, HIGHLIGHT} from './classes.js'
 
-const ICON = 14
 const MORE_LABEL = 'More message actions'
 
-const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-xs leading-4 svg:icon-line rounded-sm color-muted cursor-pointer transition-colors duration-140 ease-out hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
+const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-xs leading-4 rounded-sm color-muted cursor-pointer transition-colors duration-140 ease-out hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
 const ICON_BUTTON = buttonClass({variant: 'ghost', size: 'icon-xs'})
 const MENU = 'p-1.5 rounded-lg border border-base bg-base shadow-lg anim-presence-in'
 const ITEM = `flex items-center pad-optical-2 text-sm rounded-md cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
@@ -23,7 +22,7 @@ function ExportMarkdownItem(): JSX.Element {
   const exportMarkdown = useExportMarkdown()
   return (
     <ActionBarMore.Item value="export-markdown" onSelect={exportMarkdown} class={ITEM}>
-      <Download size={14} />
+      <Download />
       Export as Markdown
     </ActionBarMore.Item>
   )
@@ -41,12 +40,12 @@ function CopySwap(): JSX.Element {
   return (
     <Swap.Root swap={status() !== 'idle'}>
       <Swap.Indicator type="on">
-        <Show when={status() === 'failed'} fallback={<Check size={ICON} />}>
-          <TriangleAlert size={ICON} class="color-error" />
+        <Show when={status() === 'failed'} fallback={<Check />}>
+          <TriangleAlert class="color-error" />
         </Show>
       </Swap.Indicator>
       <Swap.Indicator type="off">
-        <Copy size={ICON} />
+        <Copy />
       </Swap.Indicator>
     </Swap.Root>
   )
@@ -111,7 +110,7 @@ export function AssistantActionBar(props: {
                 disabled={props.refreshDisabled}
                 render={(actionProps) => (
                   <button {...triggerProps(actionProps)}>
-                    <RefreshCw size={ICON} />
+                    <RefreshCw />
                   </button>
                 )}
               />
@@ -127,7 +126,7 @@ export function AssistantActionBar(props: {
                 <ActionBarMore.Trigger
                   asChild={(menuProps) => (
                     <button {...triggerProps(menuProps())} class={TRIGGER}>
-                      <MoreHorizontal size={ICON} />
+                      <MoreHorizontal />
                     </button>
                   )}
                 />
@@ -164,7 +163,7 @@ export function UserActionBar(): JSX.Element {
               id={editId}
               render={(actionProps) => (
                 <button {...triggerProps(actionProps)}>
-                  <Pencil size={ICON} />
+                  <Pencil />
                 </button>
               )}
             />

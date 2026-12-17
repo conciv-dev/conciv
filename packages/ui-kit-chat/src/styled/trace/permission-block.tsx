@@ -74,7 +74,7 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
                   {(settled) => (
                     <span class={DECISION_CHIP[settled()].class}>
                       <Show when={settled() === 'denied'}>
-                        <Ban class="icon-line shrink-0" aria-hidden="true" />
+                        <Ban class="shrink-0" aria-hidden="true" />
                       </Show>
                       <span class="text-cap-box">{DECISION_CHIP[settled()].label}</span>
                     </span>

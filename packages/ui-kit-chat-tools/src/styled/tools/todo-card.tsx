@@ -15,7 +15,7 @@ const STATUS_ICON: Record<TodoItemStatus, LucideIcon> = {
   completed: CircleCheckBig,
 }
 
-const ROW = 'flex items-start gap-1.75 py-0.5'
+const ROW = 'flex items-start gap-1.5 py-0.5'
 const ROW_STATUS: Record<TodoItemStatus, string> = {
   pending: 'color-muted',
   in_progress: 'color-base',
@@ -29,7 +29,7 @@ const DOT_STATUS: Record<TodoItemStatus, string> = {
 }
 
 function Icon(): JSX.Element {
-  return <ListTodo size={14} aria-hidden="true" />
+  return <ListTodo aria-hidden="true" />
 }
 
 function Body(): JSX.Element {
@@ -41,7 +41,7 @@ function Body(): JSX.Element {
           {(todo) => (
             <li class={`${ROW}  ${ROW_STATUS[todo.status]}`}>
               <span class={`${DOT}  ${DOT_STATUS[todo.status]}`} aria-hidden="true">
-                <Dynamic component={STATUS_ICON[todo.status]} size={13} />
+                <Dynamic component={STATUS_ICON[todo.status]} />
               </span>
               <span class="text-cap-box">
                 {todo.status === 'in_progress' ? (todo.activeForm ?? todo.content) : todo.content}

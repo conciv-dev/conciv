@@ -8,7 +8,7 @@ const meta: Meta = {title: 'ui-kit-system/NumberInput'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
 const NOTE = 'text-[0.75rem] color-muted'
 
 function quantityError(quantity: number | undefined) {

@@ -11,7 +11,7 @@ const WIDE_IMAGE = `data:image/svg+xml,${encodeURIComponent(SVG)}`
 
 export const Default: Story = {
   render: () => (
-    <div class="p-4 flex flex-col w-96">
+    <div class="p-4 flex flex-col w-sm">
       <ZoomableImage src={WIDE_IMAGE} alt="Page screenshot" />
     </div>
   ),

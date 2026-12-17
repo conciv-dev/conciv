@@ -35,14 +35,14 @@ const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 const BAR_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const LIGHTS = 'flex items-center gap-2'
 const LIGHT =
-  'relative before:content-empty before:absolute before:-inset-1.25 size-3.5 shrink-0 p-0 rounded-pill cursor-pointer focus-ring hover:opacity-80'
+  'relative before:content-empty before:absolute before:-inset-1 size-3.5 shrink-0 p-0 rounded-pill cursor-pointer focus-ring hover:opacity-80'
 const ROW_BUTTON = `focus-ring rounded-lg ${TITLEBAR_BUTTON}`
-const ROW_ICON = 'icon-line block'
+const ROW_ICON = 'block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
 const POP_OUT_LIGHT = `${LIGHT} trans-press press-scale bg-warning`
 const OPTIONS_BUTTON = `${ROW_BUTTON} ${PRESSED}`
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
-const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
+const RAIL_MENU_CONTENT = 'p-2 w-2xs optical-inset-1.25 cursor-auto'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-canvas)',
   'border-color': 'var(--chat-border)',
@@ -360,7 +360,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
                         class={RAIL_MENU_ROW}
                         disabled={pane.chat().runInProgress() || pane.isRefreshing()}
                       >
-                        <RefreshCw class="icon-line block shrink-0" aria-hidden="true" />
+                        <RefreshCw class="block shrink-0" aria-hidden="true" />
                         Refresh the conversation
                       </Button>
                     )}
@@ -371,7 +371,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
                   class={cn(buttonClass({variant: 'plain', size: 'none'}), RAIL_MENU_ROW)}
                   onClick={popOut.click}
                 >
-                  <PictureInPicture2 class="icon-line block shrink-0" aria-hidden="true" />
+                  <PictureInPicture2 class="block shrink-0" aria-hidden="true" />
                   <ButtonLabel>Pop out to a window</ButtonLabel>
                 </Link>
               </div>

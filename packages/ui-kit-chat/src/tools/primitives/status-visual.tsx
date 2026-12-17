@@ -63,7 +63,6 @@ function IconVisual(props: {status: ToolStatus}): JSX.Element {
   return (
     <Dynamic
       component={ICON[props.status]}
-      size={16}
       role="img"
       aria-label={STATUS_LABEL[props.status]}
       class={icon({status: props.status})}

@@ -8,7 +8,7 @@ type Story = StoryObj<typeof ScrollArea.Root>
 
 export const Default: Story = {
   render: () => (
-    <ScrollArea.Root class="border border-base rounded-lg bg-sunken h-40 w-64">
+    <ScrollArea.Root class="border border-base rounded-lg bg-sunken h-40 w-3xs">
       <ScrollArea.Viewport
         class="p-3 h-full w-full focus-visible:outline-focus focus-visible:-outline-offset-2"
         role="group"

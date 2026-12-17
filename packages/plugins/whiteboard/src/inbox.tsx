@@ -6,7 +6,7 @@ import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
 
 const PANEL =
-  'flex-1 min-h-0 w-96 max-w-full pointer-events-auto flex flex-col bg-base color-base border border-base rounded-xl shadow-lg overflow-hidden anim-presence-in'
+  'flex-1 min-h-0 w-sm max-w-full pointer-events-auto flex flex-col bg-base color-base border border-base rounded-xl shadow-lg overflow-hidden anim-presence-in'
 const TOGGLE = 'pointer-events-auto shadow-lg'
 const FEED_ITEM =
   'w-full h-auto justify-start text-start text-sm leading-normal pad-optical-2.5 gap-[var(--optical-px)] rounded-none'
@@ -108,7 +108,7 @@ export function Inbox(): JSX.Element {
       <aside class={PANEL} aria-label="Comments inbox">
         <header class="pad-optical-4.25 text-sm border-b border-base flex items-center justify-between">
           <span class="text-cap-box color-base font-medium">Comments</span>
-          <span class="icon-line flex items-center justify-center">
+          <span class="flex size-1lh items-center justify-center">
             <ui.Tooltip value="Close inbox" placement="bottom">
               <ui.IconButton
                 icon="x"

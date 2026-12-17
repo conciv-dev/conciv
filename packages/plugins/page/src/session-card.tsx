@@ -80,7 +80,7 @@ const ROW_GLYPH = `${GLYPH_BOX} border-base`
 const ROW_GLYPH_DONE = `${GLYPH_BOX} border-success`
 const ROW_GLYPH_ERROR = `${GLYPH_BOX} border-error`
 const ROW_GLYPH_ACTIVE = `${GLYPH_BOX} border-primary`
-const GLYPH_ICON = 'icon-line inline-flex items-center justify-center'
+const GLYPH_ICON = 'size-1lh inline-flex items-center justify-center'
 const ROW_VERB =
   'inline-flex items-center gap-1 font-mono text-xs leading-inherit transition-color duration-140 ease-out'
 const ROW_VERB_NEUTRAL = `${ROW_VERB} color-faint group-hover:color-muted`
@@ -249,7 +249,7 @@ function StepRow(props: {step: PageSessionStep; index: number; streaming: boolea
       <StepGlyph step={props.step} ordinal={props.index + 1} streaming={props.streaming} />
       <span class={rowVerbClass(props.step.state, props.streaming)}>
         <span class="inline-flex shrink-0" aria-hidden="true">
-          <Dynamic component={view()?.icon ?? GENERIC_TOOL_ICON} size={12} />
+          <Dynamic component={view()?.icon ?? GENERIC_TOOL_ICON} />
         </span>
         <span class={ROW_VERB_LABEL}>{stepLabel(props.step, view())}</span>
       </span>

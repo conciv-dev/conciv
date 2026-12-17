@@ -24,7 +24,7 @@ function parseDetail(result: ToolCardProps['result']): CatalogDetailValue | null
 }
 
 function Icon(): JSX.Element {
-  return <Search size={14} />
+  return <Search />
 }
 
 function ChipCloud(props: {tools: CatalogEntryValue[]}): JSX.Element {

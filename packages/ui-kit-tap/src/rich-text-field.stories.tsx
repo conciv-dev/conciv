@@ -14,7 +14,7 @@ function Harness(props: {initialValue?: string; placeholder?: string; disabled?:
   const [filesPasted, setFilesPasted] = createSignal(0)
   const [handle, setHandle] = createSignal<RichTextFieldHandle | null>(null)
   return (
-    <div class="p-4 flex flex-col gap-3 max-w-100">
+    <div class="p-4 flex flex-col gap-3 max-w-sm">
       <RichTextField
         class={FIELD_SKIN}
         value={value()}

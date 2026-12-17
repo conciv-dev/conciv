@@ -14,7 +14,7 @@ module.exports = {
       ctx.add(ToolRegistry, {
         name: 'release_check',
         render: (props) => () => [
-          ctx.ui.Icon({name: ctx.icons.train, size: 'small'}),
+          ctx.ui.Icon({name: ctx.icons.train}),
           paragraph(`Release card for ${props.input.branch}`),
         ],
       })

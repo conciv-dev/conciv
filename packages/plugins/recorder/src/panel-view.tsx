@@ -197,7 +197,7 @@ export function RecorderPanel(props: {
 function LiveBadge(): JSX.Element {
   return (
     <div class="pad-optical-1.5 text-xs border border-base rounded-pill bg-hover flex select-none items-center">
-      <span class="icon-line grid place-items-center">
+      <span class="grid size-1lh place-items-center">
         <span class="size-1.5 relative">
           <span class="rounded-full bg-error inset-0 absolute anim-fab-ring" />
           <span class="rounded-full bg-error inset-0 absolute" />

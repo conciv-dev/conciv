@@ -128,7 +128,7 @@ Layout (Omri, 2026-12-10, replaces old decisions 1, 6 and 19)
    - reload and the bar's status icons 14px to 16px, the status dot half a line;
    - edge and gap spacing optically even (icon padding excluded from the visible gap).
      Measured in the prototype: no value moves more than 3px for a 2px change of panel width, 340px to 560px.
-7. **Icons take their size from the line** (the preset's `icon-line`, one line height), never a fixed size class.
+7. **Icons take their size from their text** (the preset's `1em` icon rule), never a fixed size class.
 8. **The page name sits centred and clamps to the field:** its position is the centred position, clamped between
    the field's start and the field's end minus the name's width, so it slides rather than snapping to the start.
 9. **The traffic lights stay 14px dots with a 24px hit area** around each; the dots' visible spacing is unchanged.

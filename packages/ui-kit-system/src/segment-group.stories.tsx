@@ -68,7 +68,7 @@ export const Scheme: Story = {
             {(option) => (
               <SegmentGroup.Item value={option.value}>
                 <SegmentGroup.ItemText>
-                  <option.icon size={14} aria-hidden="true" />
+                  <option.icon aria-hidden="true" />
                   {option.label}
                 </SegmentGroup.ItemText>
                 <SegmentGroup.ItemHiddenInput />
@@ -120,7 +120,7 @@ export const Disabled: Story = {
   ),
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
 const NOTE = 'text-[0.75rem] color-muted'
 const THEMES = [
   {value: 'auto', label: 'Auto', icon: Monitor},
@@ -162,7 +162,7 @@ function Segments(props: {
               <Show when={option.icon}>
                 {(icon) => {
                   const Icon = icon()
-                  return <Icon class="size-3.5" aria-hidden="true" />
+                  return <Icon class="icon-lg" aria-hidden="true" />
                 }}
               </Show>
               {option.label}

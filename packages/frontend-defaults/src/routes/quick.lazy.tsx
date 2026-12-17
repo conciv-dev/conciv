@@ -99,7 +99,7 @@ function QuickTerminalHeader(props: {
                     class={HEADER_LINK}
                     aria-label="Pop out to a window"
                   >
-                    <PictureInPicture2 class="size-5 block" aria-hidden="true" />
+                    <PictureInPicture2 class="block" aria-hidden="true" />
                   </Link>
                 )}
               />
@@ -112,7 +112,7 @@ function QuickTerminalHeader(props: {
         <Tooltip.Trigger
           asChild={(triggerProps) => (
             <Button {...triggerProps({onClick: props.onSplit})} variant="ghost" size="icon" aria-label="Split pane">
-              <Columns2 class="size-5 block" aria-hidden="true" />
+              <Columns2 class="block" aria-hidden="true" />
             </Button>
           )}
         />
@@ -125,7 +125,7 @@ function QuickTerminalHeader(props: {
         <Tooltip.Trigger
           asChild={(triggerProps) => (
             <Link {...props.exit} {...triggerProps()} class={HEADER_LINK} aria-label="Close quick terminal">
-              <ChevronUp class="size-5.5 block" aria-hidden="true" />
+              <ChevronUp class="block" aria-hidden="true" />
             </Link>
           )}
         />
@@ -256,7 +256,7 @@ function QuickLayer(): JSX.Element {
               <>
                 <Show when={index() > 0}>
                   <div
-                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-active before:content-empty before:transition-colors before:duration-120 before:ease-out before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-primary"
+                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-active before:content-empty before:transition-colors before:duration-120 before:ease-out before:inset-x-0.5 before:inset-y-0 before:absolute hover:before:bg-primary"
                     aria-hidden="true"
                     onPointerDown={onGutterDown}
                   />
@@ -274,7 +274,7 @@ function QuickLayer(): JSX.Element {
                     aria-labelledby={sessionPillId}
                     data-conciv-qt-pane
                     data-agent-hidden={focusedIndex() === index() ? undefined : ''}
-                    class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-out relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90' : 'opacity-62'}`}
+                    class={`flex flex-1 flex-col min-h-0 min-w-56 transition-opacity duration-160 ease-out relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90' : 'opacity-62'}`}
                     onPointerDown={() => focusPane(index())}
                     on:focusin={() => {
                       if (focusedIndex() !== index()) focusPane(index())
@@ -309,7 +309,7 @@ function QuickLayer(): JSX.Element {
                               size="icon-xs"
                               aria-label="Close pane"
                             >
-                              <X class="size-3.5" aria-hidden="true" />
+                              <X aria-hidden="true" />
                             </Button>
                           )}
                         />
@@ -325,7 +325,7 @@ function QuickLayer(): JSX.Element {
         </For>
       </div>
       <div
-        class="rounded-full bg-active color-faint h-2 w-11.5 cursor-ns-resize bottom-1.25 left-1/2 absolute z-raised focus-visible:outline-none focus-visible:bg-primary hover:bg-current -translate-x-1/2"
+        class="rounded-full bg-active color-faint h-2 w-11 cursor-ns-resize bottom-1 left-1/2 absolute z-raised focus-visible:outline-none focus-visible:bg-primary hover:bg-current -translate-x-1/2"
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize quick terminal height"

@@ -14,9 +14,9 @@ function Card(props: {name: string}): JSX.Element {
 
 export const CollapsedThenExpand: Story = {
   render: () => (
-    <div class="p-3 bg-secondary w-96">
+    <div class="p-3 bg-secondary w-sm">
       <Group.Root>
-        <Group.Trigger icon={<Wrench size={14} />} label="tool call" count={3} />
+        <Group.Trigger icon={<Wrench />} label="tool call" count={3} />
         <Group.Content class="pt-2">
           <Card name="read package.json" />
           <Card name="grep TODO" />
@@ -38,9 +38,9 @@ export const CollapsedThenExpand: Story = {
 
 export const SingularLabelOpen: Story = {
   render: () => (
-    <div class="p-3 bg-secondary w-96">
+    <div class="p-3 bg-secondary w-sm">
       <Group.Root defaultOpen>
-        <Group.Trigger icon={<Wrench size={14} />} label="tool call" count={1} />
+        <Group.Trigger icon={<Wrench />} label="tool call" count={1} />
         <Group.Content class="pt-2">
           <Card name="read README" />
         </Group.Content>
@@ -57,9 +57,9 @@ export const SingularLabelOpen: Story = {
 
 export const Streaming: Story = {
   render: () => (
-    <div class="p-3 bg-secondary w-96">
+    <div class="p-3 bg-secondary w-sm">
       <Group.Root streaming autoOpen>
-        <Group.Trigger icon={<Wrench size={14} />} label="Working…" />
+        <Group.Trigger icon={<Wrench />} label="Working…" />
         <Group.Content class="pt-2">
           <Card name="read package.json" />
         </Group.Content>

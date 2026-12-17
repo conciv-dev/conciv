@@ -30,7 +30,7 @@ export const Page: Story = {
     ),
   ],
   render: () => (
-    <div class="flex flex-col gap-10">
+    <div class="flex flex-col gap-8">
       <header class="flex flex-col gap-2">
         <h1 class="text-xl color-base font-medium">Tokens</h1>
         <p class={SENTENCE}>

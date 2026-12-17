@@ -44,7 +44,7 @@ import {
 } from '../primitives/model-selector/model-menu.js'
 
 const MODEL_SELECTOR_TRIGGER =
-  'text-sm font-sans color-muted leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center cursor-pointer rounded-pill bg-hover border border-base transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base hover:bg-active'
+  'text-sm font-sans color-muted leading-4 pad-optical-1 max-w-40 min-w-0 shrink inline-flex items-center cursor-pointer rounded-pill bg-hover border border-base transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base hover:bg-active'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -89,22 +89,22 @@ const PILL_LAYER = 'col-start-1 row-start-1 inline-flex items-center gap-1 min-w
 const PILL_GHOST = `${PILL_LAYER} invisible`
 const PILL_GHOST_NAME = `${PILL_NAME} before:content-[attr(data-label)]`
 const PILL_STATES = [PILL_LOADING, PILL_FAILED, PILL_EMPTY]
-const FAILED_ICON = 'color-faint shrink-0 size-3.5 block'
+const FAILED_ICON = 'color-faint shrink-0 block'
 const BARS = 'shrink-0 inline-flex items-end gap-0.5 h-0.75em'
 const BAR =
   'w-0 border-s-2 border-solid rounded-full transition-colors duration-160 ease-out motion-reduce:transition-none'
 const BAR_STEP_MS = 45
 const BAR_ON = `${BAR} border-current color-faint`
 const BAR_OFF = `${BAR} border-strong`
-const CONTENT = 'w-80 max-w-[var(--available-width)] p-1 font-sans'
+const CONTENT = 'w-xs max-w-[var(--available-width)] p-1 font-sans'
 const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 border-b border-base color-faint'
 const SEARCH_INPUT =
   'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-sm color-base placeholder:color-faint focus:outline-none'
-const LIST = 'max-h-80 overflow-y-auto overscroll-contain'
+const LIST = 'max-h-xs overflow-y-auto overscroll-contain'
 const GROUP_TRIGGER =
   'group flex w-full items-center pad-optical-2 text-base rounded-md border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-hover'
 const GROUP_CHEVRON =
-  'icon-line block color-faint transition-transform duration-200 ease-expo group-data-open:rotate-90 motion-reduce:transition-none'
+  'block color-faint transition-transform duration-200 ease-expo group-data-open:rotate-90 motion-reduce:transition-none'
 const RETRY =
   'flex w-full items-center pad-optical-2 rounded-md text-base color-base focus-ring trans-bg hover:bg-hover'
 const RETRY_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-start'
@@ -112,9 +112,9 @@ const MESSAGE = 'py-2 px-2.5 text-sm color-muted'
 const ROW_BODY = 'flex flex-col flex-1 min-w-0'
 const ROW_NAME = 'block truncate text-base color-base'
 const ROW_DESCRIPTION = 'block truncate text-sm color-muted'
-const ROW_END = 'size-4 shrink-0 grid place-items-center color-base'
+const ROW_END = 'size-4 shrink-0 grid place-items-center leading-4 icon-xl color-base'
 const SEPARATOR = 'px-1.5 py-1 before:block before:content-empty before:border-t before:border-solid before:border-base'
-const EFFORT = 'flex flex-col gap-2 px-1.5 py-1.75'
+const EFFORT = 'flex flex-col gap-2 px-1.5 py-2'
 const EFFORT_HEAD = 'flex items-baseline justify-between'
 const EFFORT_TITLE = 'text-sm font-medium color-base'
 const EFFORT_HINT_TEXT = 'text-xs leading-normal color-faint media-touch:hidden'
@@ -180,7 +180,7 @@ function RetryRow(props: {reason: string; onRetry: () => void}): JSX.Element {
         aria-label={`${props.reason}: ${RETRY_LABEL}`}
         onClick={props.onRetry}
       >
-        <RotateCw class="icon-line color-faint shrink-0 block" aria-hidden="true" />
+        <RotateCw class="color-faint shrink-0 block" aria-hidden="true" />
         <span class={RETRY_TEXT}>{RETRY_LABEL}</span>
       </Button>
     </>
@@ -224,7 +224,7 @@ function ModelRow(props: {row: ModelMenuRow}): JSX.Element {
       </span>
       <span class={ROW_END}>
         <Listbox.ItemIndicator>
-          <Check class="size-4 block" aria-hidden="true" />
+          <Check class="block" aria-hidden="true" />
         </Listbox.ItemIndicator>
       </span>
     </Listbox.Item>
@@ -506,7 +506,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
                     </span>
                     <For each={PILL_STATES}>{(label) => <PillGhost label={label} />}</For>
                   </span>
-                  <ChevronsUpDown class="icon-line opacity-70 shrink-0" aria-hidden="true" />
+                  <ChevronsUpDown class="opacity-70 shrink-0" aria-hidden="true" />
                 </Match>
                 <Match when={failed()}>
                   <FailedMark announce={props.announce} />
@@ -546,7 +546,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
                 >
                   <Listbox.Label class="sr-only">{MENU_LABEL}</Listbox.Label>
                   <div class={SEARCH_ROW}>
-                    <Search class="shrink-0 size-4 block" aria-hidden="true" />
+                    <Search class="shrink-0 block" aria-hidden="true" />
                     <Listbox.Input
                       autoHighlight
                       class={SEARCH_INPUT}

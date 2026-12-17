@@ -13,7 +13,7 @@ const TRIGGER =
 function Demo() {
   return (
     <Editable.Root
-      class="text-[0.875rem] color-base font-sans flex gap-1 w-60 items-center"
+      class="text-[0.875rem] color-base font-sans flex gap-1 w-56 items-center"
       defaultValue="Session title"
       activationMode="none"
       translations={{edit: 'Rename', input: 'Title'}}
@@ -23,7 +23,7 @@ function Demo() {
         <Editable.Preview class="truncate" />
       </Editable.Area>
       <Editable.EditTrigger class={TRIGGER}>
-        <Pencil class="size-3.5 block" aria-hidden="true" />
+        <Pencil class="block" aria-hidden="true" />
       </Editable.EditTrigger>
     </Editable.Root>
   )

@@ -1,6 +1,5 @@
 import {difference} from 'es-toolkit'
 import {For, Show, type JSX} from 'solid-js'
-import {Dynamic} from 'solid-js/web'
 import {z} from 'zod'
 import type {ToolCardProps, ToolViewMeta} from '@conciv/types/tool-view-types'
 import {cardPhase, clip, displayValue, QUIET_TEXT_CLASS, type CardPhase} from '../primitives/tool-presentation.js'
@@ -40,7 +39,7 @@ export function detailChips(
 }
 
 function cardIcon(iconClass: string | undefined): JSX.Element {
-  const rendered = <Dynamic component={GENERIC_TOOL_ICON} size={14} />
+  const rendered = <GENERIC_TOOL_ICON />
   return iconClass === undefined ? rendered : <span class={iconClass}>{rendered}</span>
 }
 

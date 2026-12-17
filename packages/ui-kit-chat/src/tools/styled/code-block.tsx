@@ -40,19 +40,22 @@ const PAINTLESS_HIGHLIGHT = '[--shiki-background:transparent]'
 const NO_GAPS = '[--diffs-gap-block:0rem] [--diffs-gap-inline:0rem]'
 const HEADED_GAP = '[--diffs-gap-block:0.5rem]'
 
-const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-sm'
+const BOX_BASE =
+  'relative block w-full min-w-0 overflow-hidden border rounded-sm has-[>[data-code-corner]]:flex has-[>[data-code-corner]]:flex-row-reverse has-[>[data-code-corner]]:[--py:calc(var(--spacing)*1.5)] has-[>[data-code-corner]]:py-$py'
 const BOX = `${BOX_BASE} bg-sunken`
 const BOX_FOLD = BOX_BASE
 const BOX_TONE: Record<CodeBlockTone, string> = {
   normal: 'border-base',
   error: 'border-transparent',
 }
-const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-[code-corner]:pe-14 peer-data-[code-header]:[--diffs-gap-block:0.5rem] peer-data-[code-header]:[--diffs-gap-inline:0.5rem]`
+const VIEWPORT = `relative flex-1 min-w-0 overflow-hidden ${NO_GAPS} peer-data-[code-header]:[--diffs-gap-block:0.5rem] peer-data-[code-header]:[--diffs-gap-inline:0.5rem]`
 const VIEWPORT_UNDER_HEADER =
   'relative min-w-0 overflow-hidden [--diffs-gap-block:0.5rem] [--diffs-gap-inline:0.5rem] border-t border-base'
-const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-raised flex items-center gap-0.5'
+const CORNER_ACTIONS =
+  'flex flex-none items-center justify-center gap-0.5 [--size:calc(1lh+var(--py))] h-$size min-w-$size [margin-block:calc((1lh-var(--size))/2)] [margin-inline-end:calc(var(--py)+(1lh-var(--size))/2)]'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
+const CORNER_BUTTON = `${ACTION_BUTTON} size-full`
 const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-xs leading-4'
 const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-base`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
@@ -66,11 +69,6 @@ const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
 const TEXT_SIZE = {
   xs: 'text-xs leading-chat-gutter',
-  sm: 'text-sm',
-}
-
-const CODE_TEXT_SIZE = {
-  xs: TEXT_SIZE.xs,
   sm: 'text-sm leading-5',
 }
 
@@ -92,7 +90,7 @@ type HeightCap = 'result' | 'log' | 'none'
 type CodeFile = {name: string; lang?: string; contents: string}
 
 const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP} font-mono`, {
-  variants: {size: CODE_TEXT_SIZE},
+  variants: {size: TEXT_SIZE},
   defaultVariants: {size: 'xs'},
 })
 
@@ -220,11 +218,12 @@ export function CodeBlockCopyButton(props: {
   writeText?: (text: string) => Promise<void>
 }): JSX.Element {
   const block = useCodeBlock()
+  const inHeader = useContext(HeaderPlacement)
   return (
     <ClipboardCopyButton
       text={block.text()}
       size="icon-xs"
-      class={ACTION_BUTTON}
+      class={inHeader ? ACTION_BUTTON : CORNER_BUTTON}
       labels={props.labels}
       resetMs={props.resetMs}
       writeText={props.writeText}
@@ -316,7 +315,7 @@ export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNum
       when={block}
       fallback={
         <HighlightedCode
-          class={`${CODE_CONTENT}  ${CODE_TEXT_SIZE.xs}  ${STANDALONE_LINE}`}
+          class={`${CODE_CONTENT}  ${TEXT_SIZE.xs}  ${STANDALONE_LINE}`}
           file={props.file}
           wrap={props.wrap ?? true}
           lineNumbers={props.lineNumbers ?? false}
@@ -326,7 +325,7 @@ export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNum
       {(current) => (
         <CodeBlockViewport>
           <HighlightedCode
-            class={`${CODE_CONTENT}  ${CODE_TEXT_SIZE[current().size()]}`}
+            class={`${CODE_CONTENT}  ${TEXT_SIZE[current().size()]}`}
             file={props.file}
             wrap={props.wrap ?? true}
             lineNumbers={props.lineNumbers ?? false}
@@ -339,7 +338,7 @@ export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNum
 
 export function CodeBlockStream(props: {file: CodeFile; streaming: boolean}): JSX.Element {
   const block = useCodeBlock()
-  const contentClass = () => `${CODE_CONTENT} ${CODE_TEXT_SIZE[block.size()]}`
+  const contentClass = () => `${CODE_CONTENT} ${TEXT_SIZE[block.size()]}`
   return (
     <CodeBlockViewport live={props.streaming}>
       <Show
@@ -355,7 +354,7 @@ export function CodeBlockStream(props: {file: CodeFile; streaming: boolean}): JS
 }
 
 export function diffBlockClass(size: CodeSize = 'xs', class_?: string): string {
-  return `${diffBlock({size})} max-h-80 overflow-auto ${SUNKEN_SURFACE} ${class_ ?? ''}`
+  return `${diffBlock({size})} max-h-xs overflow-auto ${SUNKEN_SURFACE} ${class_ ?? ''}`
 }
 
 export function DiffBlock(props: {

@@ -281,7 +281,7 @@ export interface SetupContext<D> extends Context {
    * @example
    * ```tsx
    * ctx.add(TitlebarItem, () => ({ id: "sync", label: ctx.t("sync"), icon: ctx.icons.logo, run: sync }))
-   * const mark = <ctx.ui.Icon name={ctx.icons.logo} size="small" />
+   * const mark = <ctx.ui.Icon name={ctx.icons.logo} />
    * ```
    */
   readonly icons: {readonly [K in keyof DeclaredIcons<D>]: PluginIconName}

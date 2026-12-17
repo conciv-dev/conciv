@@ -72,8 +72,8 @@ export function AttachmentUI(props: {onRemove?: RemoveAttachment; failure?: stri
             fallback={
               <Tooltip.Trigger type="button" class={`size-full block ${FOCUS_INSET}`} aria-label={label()}>
                 <span class={`flex size-full items-center justify-center ${failure() ? 'color-error' : 'color-faint'}`}>
-                  <Show when={failure()} fallback={<FileText size={28} />}>
-                    <TriangleAlert size={28} />
+                  <Show when={failure()} fallback={<FileText class="size-7" />}>
+                    <TriangleAlert class="size-7" />
                   </Show>
                 </span>
               </Tooltip.Trigger>

@@ -794,7 +794,6 @@ export interface Tabs {
 
 export interface UiIconProps {
   readonly name: IconName
-  readonly size?: 'small' | 'normal' | 'large'
   readonly class?: string
 }
 
@@ -1092,11 +1091,11 @@ export interface Ui {
   /**
    * An icon from the app's catalog, the artwork every `icon` field of the SDK names.
    *
-   * @param props - The icon and its size.
+   * @param props - The icon.
    *
    * @example
    * ```tsx
-   * <ctx.ui.Icon name="link" size="small" />
+   * <ctx.ui.Icon name="link" />
    * ```
    */
   Icon(props: UiIconProps): JSX.Element

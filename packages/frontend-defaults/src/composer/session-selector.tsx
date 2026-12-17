@@ -318,12 +318,12 @@ export function SessionSelector(props: {
           data-empty={canRename() ? undefined : ''}
           aria-label={`Session: ${triggerLabel()}`}
         >
-          <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0 icon-line" aria-hidden="true" />}>
-            <span class="rounded-pill bg-primary shrink-0 size-1.75" aria-hidden="true" />
+          <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0" aria-hidden="true" />}>
+            <span class="rounded-pill bg-primary shrink-0 size-1.5" aria-hidden="true" />
           </Show>
           <TruncatedText class="text-cap-box min-w-0 group-data-[empty]:color-muted" text={triggerLabel()} />
           <ChevronDown
-            class="opacity-45 shrink-0 icon-line trans-op-rotate group-data-open:opacity-90 group-hover:opacity-90 group-data-open:rotate-180"
+            class="opacity-45 shrink-0 trans-op-rotate group-data-open:opacity-90 group-hover:opacity-90 group-data-open:rotate-180"
             aria-hidden="true"
           />
         </Combobox.Trigger>
@@ -333,7 +333,7 @@ export function SessionSelector(props: {
           ref={(element) => {
             content = element
           }}
-          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-90 w-70 hidden shadow-lg z-dropdown focus-visible:outline-none data-open:flex data-open:anim-combo"
+          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-sm w-2xs hidden shadow-lg z-dropdown focus-visible:outline-none data-open:flex data-open:anim-combo"
         >
           <search role="search" class="border-b border-base flex flex-col">
             <div class="flex gap-1 items-center">
@@ -373,7 +373,7 @@ export function SessionSelector(props: {
                             size="icon-sm"
                             aria-label="Clear search"
                           >
-                            <X class="size-5 block" aria-hidden="true" />
+                            <X class="block" aria-hidden="true" />
                           </Button>
                         )}
                       />
@@ -391,7 +391,7 @@ export function SessionSelector(props: {
                       size="icon-sm"
                       aria-label="New session"
                     >
-                      <Plus class="size-5 block" aria-hidden="true" />
+                      <Plus class="block" aria-hidden="true" />
                     </Button>
                   )}
                 />
@@ -460,7 +460,7 @@ export function SessionSelector(props: {
                           aria-busy="true"
                         >
                           <span
-                            class="rounded-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
+                            class="rounded-pill bg-current color-faint shrink-0 size-1.5 anim-pulse"
                             aria-hidden="true"
                           />
                           <span class="block text-cap-box">Loading more…</span>
@@ -593,13 +593,13 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         </span>
       </div>
       <Show when={props.session.origin === 'conciv'}>
-        <Sparkles class="color-primary opacity-80 shrink-0 icon-line" aria-hidden="true" />
+        <Sparkles class="color-primary opacity-80 shrink-0" aria-hidden="true" />
       </Show>
       <Show when={props.session.running}>
-        <span class="rounded-pill bg-success shrink-0 size-1.75 anim-pulse" aria-hidden="true" />
+        <span class="rounded-pill bg-success shrink-0 size-1.5 anim-pulse" aria-hidden="true" />
       </Show>
       <Combobox.ItemIndicator class="color-primary ml-auto hidden data-checked:inline-flex">
-        <Check class="icon-line block" aria-hidden="true" />
+        <Check class="block" aria-hidden="true" />
       </Combobox.ItemIndicator>
     </Combobox.Item>
   )

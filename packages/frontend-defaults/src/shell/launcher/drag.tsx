@@ -28,10 +28,10 @@ const LAUNCHER_HIDDEN = 'invisible'
 const MARK =
   'fixed pointer-events-none z-drag border-primary bg-primary opacity-32 transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none'
 const HOT_CORNER_AT: Record<TriggerCorner, string> = {
-  'top-left': 'size-28 top-0 left-0 rounded-br-full border-b-2 border-r-2',
-  'top-right': 'size-28 top-0 right-0 rounded-bl-full border-b-2 border-l-2',
-  'bottom-left': 'size-28 bottom-0 left-0 rounded-tr-full border-t-2 border-r-2',
-  'bottom-right': 'size-28 bottom-0 right-0 rounded-tl-full border-t-2 border-l-2',
+  'top-left': 'size-24 top-0 left-0 rounded-br-full border-b-2 border-r-2',
+  'top-right': 'size-24 top-0 right-0 rounded-bl-full border-b-2 border-l-2',
+  'bottom-left': 'size-24 bottom-0 left-0 rounded-tr-full border-t-2 border-r-2',
+  'bottom-right': 'size-24 bottom-0 right-0 rounded-tl-full border-t-2 border-l-2',
 }
 const DOCK_MARK_AT: Record<TriggerEdge, string> = {
   left: 'inset-y-0 left-0 border-r-2',

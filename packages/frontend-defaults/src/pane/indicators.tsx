@@ -9,7 +9,7 @@ import {SKELETON_PULSE} from '../shell/skeleton-classes.js'
 
 const DIVIDER =
   'self-stretch flex items-center gap-2.5 px-0.5 anim-msg before:content-empty before:flex-1 before:h-0 before:border-t before:border-solid before:border-base after:content-empty after:flex-1 after:h-0 after:border-t after:border-solid after:border-base'
-const DIVIDER_LABEL = 'inline-flex items-center gap-1.25 text-xs leading-inherit font-medium tracking-wider uppercase'
+const DIVIDER_LABEL = 'inline-flex items-center gap-1 text-xs leading-inherit font-medium tracking-wider uppercase'
 
 type DividerKind = 'new' | 'compact' | 'stopped'
 
@@ -28,11 +28,7 @@ export function Divider(props: {kind: DividerKind; pending?: boolean}): JSX.Elem
       aria-label={label()}
     >
       <span class={DIVIDER_LABEL}>
-        <Dynamic
-          component={icon()}
-          class={`size-3 ${props.pending ? 'origin-center anim-compact' : ''}`}
-          aria-hidden="true"
-        />
+        <Dynamic component={icon()} class={props.pending ? 'origin-center anim-compact' : ''} aria-hidden="true" />
         {label()}
       </span>
     </div>
@@ -43,7 +39,7 @@ export function Notice(props: {label: string}): JSX.Element {
   return (
     <div class={`${DIVIDER} color-faint`} role="note" aria-label={props.label}>
       <span class={DIVIDER_LABEL}>
-        <Info class="size-3" aria-hidden="true" />
+        <Info aria-hidden="true" />
         {props.label}
       </span>
     </div>
@@ -52,11 +48,7 @@ export function Notice(props: {label: string}): JSX.Element {
 
 export function CompactSpinner(): JSX.Element {
   return (
-    <div
-      class="inline-flex shrink-0 size-8.5 items-center justify-center"
-      role="status"
-      aria-label="Compacting context…"
-    >
+    <div class="inline-flex shrink-0 size-8 items-center justify-center" role="status" aria-label="Compacting context…">
       <Progress.Root value={25} class="block [--size:1.375rem] [--thickness:0.15625rem]" aria-hidden="true">
         <Progress.Circle class="origin-center anim-compact">
           <Progress.CircleTrack class="stroke-current color-faint" />

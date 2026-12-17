@@ -32,7 +32,7 @@ const HEADER_METRIC_CLASS =
   'text-cap-box color-faint text-xs leading-4.5 flex-none min-w-0 max-w-35% truncate font-mono tabular-nums'
 
 function Icon(): JSX.Element {
-  return <SearchIcon size={14} />
+  return <SearchIcon />
 }
 
 function emptyLabel(status: ToolStatus): string {

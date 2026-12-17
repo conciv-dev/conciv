@@ -6,7 +6,7 @@ import {cn} from '@conciv/ui-kit-system'
 
 const ROOT = 'relative flex flex-col flex-1 min-h-0'
 const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden transition-opacity duration-200 ease-out'
-const SCREEN = 'flex-1 min-h-0 ps-3.5 py-3'
+const SCREEN = 'flex-1 min-h-0 ps-3 py-3'
 const CONNECTING = 'absolute inset-0 flex items-center justify-center text-sm leading-inherit color-faint'
 const BANNER =
   'pad-optical-3.5 flex items-center justify-between rounded-xl text-sm leading-inherit bg-sunken border border-base color-muted'

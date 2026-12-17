@@ -15,7 +15,7 @@ export const Default: Story = {
   render: () => {
     const [value, setValue] = createSignal([40])
     return (
-      <div class="w-60">
+      <div class="w-56">
         <Slider.Root value={value()} onValueChange={(details) => setValue(details.value)}>
           <Slider.Label>Opacity</Slider.Label>
           <Slider.Control>
@@ -42,7 +42,7 @@ export const Default: Story = {
 
 export const Disabled: Story = {
   render: () => (
-    <div class="w-60">
+    <div class="w-56">
       <Slider.Root defaultValue={[60]} disabled>
         <Slider.Label>Opacity</Slider.Label>
         <Slider.Control>
@@ -62,7 +62,7 @@ export const Disabled: Story = {
   },
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
 const MARKER = 'font-mono text-[0.625rem] color-faint -translate-x-1/2'
 
 function SliderWithInput(props: {

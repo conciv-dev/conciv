@@ -35,7 +35,7 @@ const CLOSE = 'Escape'
 const RESUME_TOOLTIPS = {idle: 'Copy resume command', copied: 'Copied', failed: 'Copy failed'}
 const FROM_THE_INPUT = {enableOnFormTags: true, preventDefault: true}
 const FAILED = 'flex items-center pad-optical-2 color-error text-sm leading-inherit'
-const EARLIER = 'absolute inset-inline-0 top-0 z-raised flex flex-col gap-2 px-5 py-2.5 bg-base'
+const EARLIER = 'absolute inset-inline-0 top-0 z-raised flex flex-col gap-2 px-4 py-2.5 bg-base'
 
 export function SessionPreview(props: {
   target: PreviewTarget | null
@@ -62,7 +62,7 @@ export function SessionPreview(props: {
       finalFocusEl={props.input}
     >
       <Popover.Positioner>
-        <Popover.Content class="w-104 max-w-viewport-inset overflow-hidden" aria-labelledby={titleId}>
+        <Popover.Content class="w-sm max-w-viewport-inset overflow-hidden" aria-labelledby={titleId}>
           <Show when={props.target} keyed>
             {(target) => <PreviewBody target={target} input={props.input} />}
           </Show>
@@ -92,7 +92,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
     ],
   })
   return (
-    <div class="flex flex-col h-90 min-h-0 anim-combo">
+    <div class="flex flex-col h-sm min-h-0 anim-combo">
       <header class="text-sm leading-inherit pad-optical-2.5 border-b border-base flex min-w-0 items-center">
         <Popover.Title class="text-cap-box color-base font-medium flex-1 min-w-0">
           <span class="sr-only">Preview of </span>
@@ -216,7 +216,7 @@ function PreviewThread(props: {
 
 function PreviewLoading(): JSX.Element {
   return (
-    <div class="px-5 pt-3">
+    <div class="px-4 pt-3">
       <ConversationSkeleton label="Loading session preview" />
     </div>
   )

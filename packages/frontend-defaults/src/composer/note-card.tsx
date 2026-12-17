@@ -34,7 +34,7 @@ function NoteChip(props: {note: NoteComment}): JSX.Element {
     <>
       <TruncatedText class={HEADING} text={noteHeading(props.note)} />
       <span class={META}>
-        <Icon name={props.note.icon} class="shrink-0 size-3" />
+        <Icon name={props.note.icon} class="shrink-0" />
         <TruncatedText class="block truncate" text={noteSubtitle(props.note)} />
       </span>
     </>
@@ -141,7 +141,7 @@ export function SentNotes(props: {
 
   return (
     <Show when={notes().length > 0}>
-      <ul aria-label="Notes on this message" class="flex flex-col gap-2 w-full max-w-80 list-none p-0">
+      <ul aria-label="Notes on this message" class="flex flex-col gap-2 w-full max-w-xs list-none p-0">
         <For each={notes()}>
           {(note) => (
             <li class="flex flex-col">

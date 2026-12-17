@@ -24,7 +24,7 @@ function CopyRow(props: {ui: InternalUi; label: string; text: string; onCopy: ()
   return (
     <div class="pad-optical-3.75 text-sm leading-inherit font-mono border border-base rounded-lg bg-hover flex items-center">
       <props.ui.TruncatedText class="text-cap-box color-muted text-start flex-1 min-w-0" text={props.text} />
-      <span class="icon-line flex items-center justify-center">
+      <span class="flex size-1lh items-center justify-center">
         <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
       </span>
     </div>
@@ -40,14 +40,14 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
           data-state={props.state}
           class="pad-optical-0.25 text-xs color-faint leading-inherit border border-base rounded-pill shrink-0 grid trans-cbb place-items-center data-[state=active]:color-primary data-[state=active]:border-primary-edge"
         >
-          <span class="icon-line grid place-items-center">
+          <span class="grid size-1lh place-items-center">
             <span class="text-cap-box">{props.index}</span>
           </span>
         </span>
       }
     >
       <span class="pad-optical-0.25 text-xs color-inverted leading-inherit border border-primary rounded-pill bg-primary shrink-0 grid place-items-center anim-pop">
-        <props.ui.Icon name="check" class="icon-line" />
+        <props.ui.Icon name="check" />
       </span>
     </Show>
   )
@@ -109,7 +109,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
   const npxText = () => `npx @conciv/try --token ${props.token}`
 
   return (
-    <div ref={autofocus} autofocus tabindex={-1} class="p-5 outline-none flex flex-col gap-3.5 h-full">
+    <div ref={autofocus} autofocus tabindex={-1} class="p-4 outline-none flex flex-col gap-3 h-full">
       <div class="flex shrink-0 flex-col gap-1.5 anim-rise">
         <h2 class="text-base color-base leading-inherit font-semibold">Drive this page with your agent.</h2>
         <p class="text-sm color-muted leading-relaxed">
@@ -118,7 +118,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
         </p>
       </div>
 
-      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto animate-chat-fade-in-up animate-duration-[320ms] animate-delay-[40ms] animate-fill-mode-backwards animate-ease-expo motion-reduce:animate-none">
+      <ol class="p-0 list-none flex flex-1 flex-col gap-3 min-h-0 overflow-y-auto animate-chat-fade-in-up animate-duration-[320ms] animate-delay-[40ms] animate-fill-mode-backwards animate-ease-expo motion-reduce:animate-none">
         <Step ui={props.ui} index={1} state={states().copy} title={STEP_TITLES.copy}>
           <CopyRow ui={props.ui} label="Copy connect command" text={npxText()} onCopy={props.onCopied} />
           <props.ui.Collapsible trigger="or hand it to your coding agent">

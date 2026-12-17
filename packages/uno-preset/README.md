@@ -16,6 +16,13 @@ needs no build. Source map: [src/README.md](./src/README.md).
   bracket: write the theme key (`text-sm`, `rounded-lg`, `ease-out`).
 - **Skins** are hand-written CSS variables in `packages/ui-kit-system/src/tokens.css`, switched by `data-theme`. The
   theme here names those variables; its only own values are the type scale, `leading`, `tracking` and the keyframes.
+- **Icons** are sized by one variable, as Ariakit's slots are: a preflight sizes every svg with the class `lucide` to
+  `var(--icon-size, 1em)` square and gives it a block margin of `(1lh - var(--icon-size, 1em)) / 2`, so its box is one
+  line tall and the icon sits centered on its line (`:where(svg.lucide)`, so any class wins). The size is a step
+  relative to the text, set on the icon or on its control (the variable inherits): `icon-xs` (`1ex`), `icon-sm`
+  (`1cap`), `icon-md` (`1em`, the default), `icon-lg` (`0.875lh`), `icon-xl` (`1lh`). No icon carries a `size-*`;
+  a row whose texts set `leading-none` owns its line height, and so does a fixed control smaller than a line. Only a
+  picture (an empty state, an error screen, an attachment tile) keeps a `size-*`.
 
 ## The theme
 
@@ -47,8 +54,9 @@ The neutral colors are shortcuts over the skin's variables: `bg-base`, `bg-secon
   `shadow-chat-*` shadows and `layers`, the z ladder below; `children-over-inline-styles` puts `!important` on its
   children's position, inset, size, transform, opacity, visibility, border, radius and shadow, to beat zag's inline
   styles in the PiP window.
-- `rules.ts`: optical spacing (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`, `icon-line`,
-  `text-cap-box`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`. Each is made by
+- `rules.ts`: optical spacing (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`,
+  `text-cap-box`), the icon steps (`icon-xs`, `icon-sm`, `icon-md`, `icon-lg`, `icon-xl`, each setting only
+  `--icon-size`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`. Each is made by
   `defineRule` (`define-rule.ts`): its name once, its CSS (an object, or a function of the value and the escaped
   selector), and `replaces`, the tailwind-merge group ids of the utilities it overrides.
 - `variants.ts`: `svg:`, any svg inside.
@@ -97,7 +105,24 @@ tooltip inside a dialog or drawer shows on top.
 - a margin, except `m*-auto`: space boxes with the parent's `gap` or padding;
 - an old chat color (`bg-chat-…`, `color-chat-…`, `border-chat-…`); the `shadow-chat-*` shortcuts are not colors;
 - on a color utility, a CSS variable shorthand (`bg-$chat-surface`), a one-off transparency (`bg-primary/10`) or a
-  Wind4 palette color (`bg-white`, `text-red-500`).
+  Wind4 palette color (`bg-white`, `text-red-500`);
+- a spacing or size number that is not on its list (below), behind any variant, with or without a minus sign
+  (`p-2.75`, `-translate-x-0.75`, `hover:h-13`, `w-64`). The message names the nearest allowed numbers.
+
+### Spacing and sizes
+
+A number is a multiple of `--spacing` (4px in the conciv skin). The two lists live once, in `blocklist.ts`:
+
+| Utilities                                                                                                                                                         | Allowed numbers                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| spacing: `p*`, `m*`, `gap*`, `space-*`, `inset*`, `top`/`right`/`bottom`/`left`/`start`/`end`, `translate*`, `scroll-m*`/`scroll-p*`, `indent`, `border-spacing*` | `0`, `px`, `0.5`, `1`, `1.5`, `2`, `2.5`, `3`, `4`, `6`, `8`                                                                                         |
+| sizes: `w`, `h`, `size`, and their `min-` and `max-` forms                                                                                                        | `0`, `px`, `0.5`, `1`, `1.5`, `2`, `3`, `3.5`, `4`, `4.5`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `14`, `16`, `20`, `24`, `32`, `40`, `48`, `56` |
+
+Above `56` (224px) a size takes Wind4's name, never a number: `3xs` 256px, `2xs` 288px, `xs` 320px, `sm` 384px, `md`
+448px, `lg` 512px, `xl` 576px, `2xl` 672px, `3xl` 768px and up. Keywords (`full`, `auto`, `fit`, `screen` …),
+fractions (`w-1/2`), units (`max-h-11lh`), `$` variables and brackets are not checked: a bracket is for one-off
+geometry in its component (`calc`, `min`, `clamp`, `var`), never for a token value. A shortcut's own expansion is never
+re-checked.
 
 `unocss/blocklist` (`.oxlintrc.json`, error) reports a blocked class in a JSX `class` literal, and
 `pnpm conciv-publish check-uno-blocklist` (CI repo checks) one in a const, a template or `cn(...)`. Storybook's config
@@ -105,9 +130,10 @@ passes `presetConciv({blocklist: false})`.
 
 ## Options
 
-- `presetConciv({sheet: 'plugin'})`: utilities and Wind4's properties layer only, with no theme variables and no
-  `@property` preflight, so a plugin's sheet adds nothing the app's sheet owns. `pluginSheetConfig(packageUrl)` is a
-  plugin's whole config, and `buildPluginSheet` (`./build-shadow-css`) writes its `src/.generated/css.ts`.
+- `presetConciv({sheet: 'plugin'})`: utilities and Wind4's properties layer only, with no theme variables, no
+  `@property` preflight and no icon preflight, so a plugin's sheet adds nothing the app's sheet owns.
+  `pluginSheetConfig(packageUrl)` is a plugin's whole config, and `buildPluginSheet` (`./build-shadow-css`) writes its
+  `src/.generated/css.ts`.
 - `presetConciv({blocklist: false})`: no blocklist.
 
 ## Invariants

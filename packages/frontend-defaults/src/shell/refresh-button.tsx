@@ -19,7 +19,7 @@ export function RefreshButton(props: {size: Extract<ButtonSize, 'icon-xs' | 'ico
             disabled={pane.chat().runInProgress() || pane.isRefreshing()}
             aria-busy={pane.isRefreshing()}
           >
-            <RefreshCw class={`size-3.5 block ${spinClass()}`} aria-hidden="true" />
+            <RefreshCw class={`icon-md block ${spinClass()}`} aria-hidden="true" />
           </Button>
         )}
       />

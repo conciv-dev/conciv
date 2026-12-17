@@ -57,7 +57,7 @@ export const Toolbar: ToolbarStory = {
     warmWindow: {control: {type: 'range', min: 0, max: 2000, step: 50}},
   },
   render: (args) => (
-    <div role="toolbar" aria-label="Formatting" class="pt-12 flex gap-1">
+    <div role="toolbar" aria-label="Formatting" class="pt-8 flex gap-1">
       <Tooltip.Provider openDelay={args.openDelay} warmWindow={args.warmWindow}>
         <For each={FORMATTING}>
           {(item) => (
@@ -136,7 +136,7 @@ function OneTooltipDemo(): JSX.Element {
   const [demo, setDemo] = createStore<OneTooltipDemo>({dismissable: true, copied: false})
   return (
     <EnvironmentProvider>
-      <div class="pt-12 flex flex-col gap-4 items-start">
+      <div class="pt-8 flex flex-col gap-4 items-start">
         <div role="toolbar" aria-label="Edit" class="flex gap-2">
           <For each={EDIT}>
             {(item) => (
@@ -177,7 +177,7 @@ function OneTooltipDemo(): JSX.Element {
             </For>
           </div>
         </Tooltip.Provider>
-        <div role="region" aria-label="Rows" class="pt-10 h-16 overflow-y-auto">
+        <div role="region" aria-label="Rows" class="pt-8 h-16 overflow-y-auto">
           <div class="h-48">
             <Tooltip.Root>
               <Tooltip.Trigger class={TRIGGER}>Row</Tooltip.Trigger>
@@ -282,7 +282,7 @@ export const LeanAndFuse: Story = {
   render: () => (
     <EnvironmentProvider>
       <Tooltip.Provider lean={6} fuse>
-        <div role="toolbar" aria-label="Edit" class="pt-12 flex gap-2">
+        <div role="toolbar" aria-label="Edit" class="pt-8 flex gap-2">
           <For each={EDIT}>
             {(item) => (
               <Tooltip.Root>

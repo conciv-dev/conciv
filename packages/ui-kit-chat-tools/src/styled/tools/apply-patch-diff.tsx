@@ -20,7 +20,7 @@ function diffOptions(disableFileHeader = false): FileDiffOptions<undefined, unde
 }
 
 function Icon(): JSX.Element {
-  return <FileDiff size={14} aria-hidden="true" />
+  return <FileDiff aria-hidden="true" />
 }
 
 function title(name: string, fileLabel: string): string {
