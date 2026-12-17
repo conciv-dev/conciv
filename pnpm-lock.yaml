@@ -5654,6 +5654,9 @@ importers:
       '@conciv/plugin-try-it':
         specifier: workspace:*
         version: link:../plugins/try-it
+      '@conciv/plugin-viewport':
+        specifier: workspace:*
+        version: link:../plugins/viewport
       '@conciv/plugin-whiteboard':
         specifier: workspace:*
         version: link:../plugins/whiteboard
