@@ -6,18 +6,95 @@ type Place = {host: object; key: string}
 
 type LiveList = {recheck: () => void}
 
+type LiveObserver = {rebuild: () => void}
+
+const POINT_METHODS = ['elementFromPoint', 'elementsFromPoint', 'caretPositionFromPoint', 'caretRangeFromPoint']
+
 export function patchSurfaces(frame: FrameHandle) {
   const root = document.documentElement
   const scroller = document.body
+  const live = {on: true}
+  const elementRect = Element.prototype.getBoundingClientRect
+  const elementRects = Element.prototype.getClientRects
+  const rangeRect = Range.prototype.getBoundingClientRect
+  const rangeRects = Range.prototype.getClientRects
+  const NativeObserver = IntersectionObserver
+  const observers = new Set<LiveObserver>()
   const clientWidth = accessor(Element.prototype, 'clientWidth')
   const clientHeight = accessor(Element.prototype, 'clientHeight')
   const scrollTop = accessor(Element.prototype, 'scrollTop')
   const scrollLeft = accessor(Element.prototype, 'scrollLeft')
   const scrollHeight = accessor(Element.prototype, 'scrollHeight')
   const scrollWidth = accessor(Element.prototype, 'scrollWidth')
+  const mouseX = accessor(MouseEvent.prototype, 'clientX')
+  const mouseY = accessor(MouseEvent.prototype, 'clientY')
+  const touchX = accessor(Touch.prototype, 'clientX')
+  const touchY = accessor(Touch.prototype, 'clientY')
   const askReal = window.matchMedia.bind(window)
   const lists = new Set<LiveList>()
   const scrollPage = (options: ScrollToOptions) => scroller.scrollTo(options)
+  const shiftRect = (rect: DOMRect) => {
+    const origin = frame.origin()
+    return new DOMRect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height)
+  }
+  const shiftRects = (rects: DOMRectList) => {
+    const shifted = Array.from(rects, shiftRect)
+    return Object.assign(shifted, {item: (index: number) => shifted[index] ?? null})
+  }
+  const rootFor = (options?: IntersectionObserverInit) => {
+    if (!live.on) return options?.root ?? null
+    return options?.root === undefined || options.root === null || options.root === document ? root : options.root
+  }
+  const liveObserver = (watch: {callback: IntersectionObserverCallback; options?: IntersectionObserverInit}) => {
+    const state = {
+      inner: new NativeObserver(watch.callback, {...watch.options, root: rootFor(watch.options)}),
+      targets: new Set<Element>(),
+    }
+    const facade = {
+      observe: (target: Element) => {
+        state.targets.add(target)
+        state.inner.observe(target)
+      },
+      unobserve: (target: Element) => {
+        state.targets.delete(target)
+        state.inner.unobserve(target)
+      },
+      disconnect: () => {
+        state.targets.clear()
+        state.inner.disconnect()
+      },
+      takeRecords: () => state.inner.takeRecords(),
+    }
+    Object.setPrototypeOf(facade, NativeObserver.prototype)
+    Object.defineProperties(facade, {
+      root: {configurable: true, get: () => state.inner.root},
+      rootMargin: {configurable: true, get: () => state.inner.rootMargin},
+      thresholds: {configurable: true, get: () => state.inner.thresholds},
+    })
+    observers.add({
+      rebuild: () => {
+        state.inner.disconnect()
+        state.inner = new NativeObserver(watch.callback, {...watch.options, root: rootFor(watch.options)})
+        for (const target of state.targets) state.inner.observe(target)
+      },
+    })
+    return facade
+  }
+  function FrameObserver(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+    return liveObserver({callback, options})
+  }
+  FrameObserver.prototype = NativeObserver.prototype
+  const pointMethod = (key: string) => {
+    const spot = place(Document.prototype, key)
+    const native = Object.getOwnPropertyDescriptor(spot.host, key)?.value
+    if (typeof native !== 'function') return undefined
+    return patch(spot, {
+      value: function (this: Document, x: number, y: number) {
+        const origin = frame.origin()
+        return native.call(this, x + origin.x, y + origin.y)
+      },
+    })
+  }
   const undoes = [
     patch(place(window, 'innerWidth'), {get: () => frame.size().width}),
     patch(place(window, 'innerHeight'), {get: () => frame.size().height}),
@@ -42,9 +119,9 @@ export function patchSurfaces(frame: FrameHandle) {
       value: (query: string) => {
         const asked = asProbeQuery(query)
         if (!sizeish(asked)) return askReal(query)
-        const live = liveList({media: query, matches: () => frame.probe(asked)})
-        lists.add(live)
-        return live.target
+        const list = liveList({media: query, matches: () => frame.probe(asked)})
+        lists.add(list)
+        return list.target
       },
     }),
     patch(place(root, 'clientWidth'), {
@@ -87,6 +164,78 @@ export function patchSurfaces(frame: FrameHandle) {
         return this === root ? scrollWidth.read(scroller) : scrollWidth.read(this)
       },
     }),
+    patch(place(Element.prototype, 'getBoundingClientRect'), {
+      value: function (this: Element) {
+        return shiftRect(elementRect.call(this))
+      },
+    }),
+    patch(place(Element.prototype, 'getClientRects'), {
+      value: function (this: Element) {
+        return shiftRects(elementRects.call(this))
+      },
+    }),
+    patch(place(Range.prototype, 'getBoundingClientRect'), {
+      value: function (this: Range) {
+        return shiftRect(rangeRect.call(this))
+      },
+    }),
+    patch(place(Range.prototype, 'getClientRects'), {
+      value: function (this: Range) {
+        return shiftRects(rangeRects.call(this))
+      },
+    }),
+    patch(place(MouseEvent.prototype, 'clientX'), {
+      get(this: MouseEvent) {
+        return mouseX.read(this) - frame.origin().x
+      },
+    }),
+    patch(place(MouseEvent.prototype, 'clientY'), {
+      get(this: MouseEvent) {
+        return mouseY.read(this) - frame.origin().y
+      },
+    }),
+    patch(place(MouseEvent.prototype, 'x'), {
+      get(this: MouseEvent) {
+        return mouseX.read(this) - frame.origin().x
+      },
+    }),
+    patch(place(MouseEvent.prototype, 'y'), {
+      get(this: MouseEvent) {
+        return mouseY.read(this) - frame.origin().y
+      },
+    }),
+    patch(place(MouseEvent.prototype, 'pageX'), {
+      get(this: MouseEvent) {
+        return mouseX.read(this) - frame.origin().x + scrollLeft.read(scroller)
+      },
+    }),
+    patch(place(MouseEvent.prototype, 'pageY'), {
+      get(this: MouseEvent) {
+        return mouseY.read(this) - frame.origin().y + scrollTop.read(scroller)
+      },
+    }),
+    patch(place(Touch.prototype, 'clientX'), {
+      get(this: Touch) {
+        return touchX.read(this) - frame.origin().x
+      },
+    }),
+    patch(place(Touch.prototype, 'clientY'), {
+      get(this: Touch) {
+        return touchY.read(this) - frame.origin().y
+      },
+    }),
+    patch(place(Touch.prototype, 'pageX'), {
+      get(this: Touch) {
+        return touchX.read(this) - frame.origin().x + scrollLeft.read(scroller)
+      },
+    }),
+    patch(place(Touch.prototype, 'pageY'), {
+      get(this: Touch) {
+        return touchY.read(this) - frame.origin().y + scrollTop.read(scroller)
+      },
+    }),
+    patch(place(window, 'IntersectionObserver'), {value: FrameObserver}),
+    ...POINT_METHODS.map(pointMethod).filter((step) => step !== undefined),
     // Deliberately not emulated. A positioning library reads visualViewport as its root boundary, and a
     // clipping rect always intersects that boundary, so faking it clips the widget's own menus to the device
     // instead of the window. Off is right for both sides: an element in the page is clipped by the frame as a
@@ -94,13 +243,20 @@ export function patchSurfaces(frame: FrameHandle) {
     // that an app reading visualViewport sees the real window; on a desktop browser nothing does, since there
     // is no on-screen keyboard and no pinch zoom.
   ]
+  const rebuild = () => {
+    for (const observer of observers) observer.rebuild()
+  }
   const undo = () => {
     for (const step of undoes.toReversed()) step()
+    live.on = false
+    rebuild()
+    observers.clear()
     lists.clear()
   }
   return Object.assign(undo, {
+    rebuild,
     recheck: () => {
-      for (const live of lists) live.recheck()
+      for (const list of lists) list.recheck()
     },
   })
 }
@@ -155,9 +311,9 @@ function accessor(prototype: object, key: string) {
   const read = descriptor?.get
   const write = descriptor?.set
   return {
-    read: (element: Element) => (read === undefined ? 0 : Number(read.call(element))),
-    write: (element: Element, value: number) => {
-      write?.call(element, value)
+    read: (target: object) => (read === undefined ? 0 : Number(read.call(target))),
+    write: (target: object, value: number) => {
+      write?.call(target, value)
     },
   }
 }
