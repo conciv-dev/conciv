@@ -13,7 +13,8 @@ const POINT_METHODS = ['elementFromPoint', 'elementsFromPoint', 'caretPositionFr
 export function patchSurfaces(frame: FrameHandle) {
   const root = document.documentElement
   const live = {on: true, locked: bodyLocked()}
-  const scroller = () => (live.locked ? root : document.body)
+  const scroller = () => document.body
+  const overflows = () => (live.locked ? root : document.body)
   const zeroed = (element: Element) => element === document.body && live.locked === false
   const elementRect = Element.prototype.getBoundingClientRect
   const elementRects = Element.prototype.getClientRects
@@ -157,12 +158,12 @@ export function patchSurfaces(frame: FrameHandle) {
     }),
     patch(place(root, 'scrollHeight'), {
       get(this: Element) {
-        return this === root ? scrollHeight.read(scroller()) : scrollHeight.read(this)
+        return this === root ? scrollHeight.read(overflows()) : scrollHeight.read(this)
       },
     }),
     patch(place(root, 'scrollWidth'), {
       get(this: Element) {
-        return this === root ? scrollWidth.read(scroller()) : scrollWidth.read(this)
+        return this === root ? scrollWidth.read(overflows()) : scrollWidth.read(this)
       },
     }),
     patch(place(Element.prototype, 'getBoundingClientRect'), {
@@ -238,11 +239,15 @@ export function patchSurfaces(frame: FrameHandle) {
     patch(place(window, 'IntersectionObserver'), {value: FrameObserver}),
     ...POINT_METHODS.map(pointMethod).filter((step) => step !== undefined),
     // Deliberately not emulated. A positioning library reads visualViewport as its root boundary, and a
-    // clipping rect always intersects that boundary, so faking it clips the widget's own menus to the device
-    // instead of the window. Off is right for both sides: an element in the page is clipped by the frame as a
-    // scrollable ancestor anyway, and an element in the top layer is clipped by the real window. The cost is
-    // that an app reading visualViewport sees the real window; on a desktop browser nothing does, since there
-    // is no on-screen keyboard and no pinch zoom.
+    // clipping rect always intersects that boundary, so faking it would clip the widget's own menus to the
+    // device instead of the window, which is the one thing that must not happen. Measured against
+    // @floating-ui/dom 1.8: a floating element in the top layer is bounded by the real window, and so is one
+    // in the page, because the library's clipping walk stops at <body> and drops it by name, so the frame's
+    // own clipping never reaches the boundary. An app popper near the frame's edge therefore runs into the
+    // surround instead of flipping inside the device: a fidelity gap, named here and asserted in
+    // test/e2e/geometry.e2e.test.ts, and cheaper than the widget's menus landing in the wrong place. An app
+    // reading visualViewport also sees the real window; on a desktop browser nothing does, since there is no
+    // on-screen keyboard and no pinch zoom.
   ]
   const rebuild = () => {
     for (const observer of observers) observer.rebuild()
@@ -251,8 +256,10 @@ export function patchSurfaces(frame: FrameHandle) {
     const locked = bodyLocked()
     if (locked === live.locked) return
     live.locked = locked
+    frame.lock(locked)
     rebuild()
   })
+  frame.lock(live.locked)
   watcher.observe(document.body, {attributeFilter: ['class', 'style'], attributes: true})
   const undo = () => {
     watcher.disconnect()

@@ -6,15 +6,7 @@ import {patchSurfaces} from '../../src/surfaces.js'
 describe('a page emulated at a device size answers positionally for the frame', () => {
   const PHONE = {width: 390, height: 844}
 
-  function withoutScrollbars() {
-    const sheet = document.createElement('style')
-    sheet.textContent = '*::-webkit-scrollbar {width: 0; height: 0}'
-    document.head.append(sheet)
-    return sheet
-  }
-
   test('a click lands on what is under it, by mouse and by touch', ({onTestFinished}) => {
-    const sheet = withoutScrollbars()
     const target = document.createElement('div')
     target.style.cssText = 'position: absolute; left: 50px; top: 50px; width: 100px; height: 100px;'
     document.body.append(target)
@@ -24,7 +16,6 @@ describe('a page emulated at a device size answers positionally for the frame', 
       undo()
       frame.close()
       target.remove()
-      sheet.remove()
     })
     const seen = {pointer: {x: 0, y: 0}, touch: {x: 0, y: 0}}
     target.addEventListener('pointerdown', (event) => {
@@ -52,7 +43,6 @@ describe('a page emulated at a device size answers positionally for the frame', 
   })
 
   test('a root-less IntersectionObserver reports the frame as its root', async ({onTestFinished}) => {
-    const sheet = withoutScrollbars()
     const box = document.createElement('div')
     box.style.cssText = 'width: 100px; height: 100px;'
     box.textContent = 'a box'
@@ -65,7 +55,6 @@ describe('a page emulated at a device size answers positionally for the frame', 
       undo()
       frame.close()
       box.remove()
-      sheet.remove()
     })
 
     const entry = await new Promise<IntersectionObserverEntry>((resolve) => {
@@ -82,11 +71,8 @@ describe('a page emulated at a device size answers positionally for the frame', 
     expect(entry.isIntersecting).toBe(true)
   })
 
-  test('a popper in the page is held by the frame, and one in the top layer by the real window', async ({
-    onTestFinished,
-  }) => {
-    const sheet = withoutScrollbars()
-    const real = window.innerWidth
+  test('a popper is bounded by the real window, in the top layer and in the page alike', async ({onTestFinished}) => {
+    const real = window.visualViewport?.width ?? window.innerWidth
     const reference = document.createElement('div')
     reference.style.cssText = 'position: absolute; left: 340px; top: 100px; width: 40px; height: 20px;'
     const inPage = document.createElement('div')
@@ -103,7 +89,6 @@ describe('a page emulated at a device size answers positionally for the frame', 
       undo()
       frame.close()
       for (const element of [reference, inPage, inTopLayer]) element.remove()
-      sheet.remove()
     })
     const room = {page: 0, topLayer: 0}
 
@@ -119,12 +104,13 @@ describe('a page emulated at a device size answers positionally for the frame', 
       ],
     })
 
-    expect(room.page).toBeLessThanOrEqual(390)
-    expect(page.x).toBeGreaterThanOrEqual(0)
-    expect(page.x + 120).toBeLessThanOrEqual(390)
+    expect(page.placement).toBe('right-start')
+    expect(page.x).toBe(380)
+    expect(room.page).toBe(real - 380)
+    expect(page.x + 120).toBeGreaterThan(390)
 
     inTopLayer.showPopover()
-    await computePosition(reference, inTopLayer, {
+    const topLayer = await computePosition(reference, inTopLayer, {
       placement: 'right-start',
       middleware: [
         flip(),
@@ -136,8 +122,9 @@ describe('a page emulated at a device size answers positionally for the frame', 
       ],
     })
 
-    expect(room.topLayer).toBeGreaterThan(390)
-    expect(room.topLayer).toBeGreaterThan(real - 400)
-    expect(room.topLayer).toBeLessThanOrEqual(real - 380)
+    expect(inTopLayer.matches(':popover-open')).toBe(true)
+    expect(topLayer.placement).toBe('right-start')
+    expect(room.topLayer).toBe(real - 380)
+    expect(room.topLayer).toBe(room.page)
   })
 })

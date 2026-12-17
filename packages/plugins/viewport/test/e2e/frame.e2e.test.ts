@@ -5,10 +5,18 @@ import {patchSurfaces} from '../../src/surfaces.js'
 describe('a page shown at a device size', () => {
   const PHONE = {width: 390, height: 844}
 
+  function platformScrollbar() {
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position: fixed; top: 0; left: 0; width: 100px; height: 100px; overflow: scroll;'
+    document.body.append(probe)
+    const width = probe.offsetWidth - probe.clientWidth
+    probe.remove()
+    return width
+  }
+
   test('the page lays out at the size, and the frame sits at the origin', ({onTestFinished}) => {
     const sheet = document.createElement('style')
-    sheet.textContent =
-      '*::-webkit-scrollbar {width: 0; height: 0} .card {width: 100%} @media (max-width: 600px) {.card {outline: 1px solid GrayText}}'
+    sheet.textContent = '.card {width: 100%} @media (max-width: 600px) {.card {outline: 1px solid GrayText}}'
     document.head.append(sheet)
     const card = document.createElement('div')
     card.className = 'card'
@@ -98,7 +106,7 @@ describe('a page shown at a device size', () => {
     onTestFinished,
   }) => {
     const sheet = document.createElement('style')
-    sheet.textContent = '*::-webkit-scrollbar {width: 0; height: 0} .header {position: sticky; top: 0; height: 40px}'
+    sheet.textContent = '.header {position: sticky; top: 0; height: 40px}'
     document.head.append(sheet)
     const header = document.createElement('div')
     header.className = 'header'
@@ -132,7 +140,7 @@ describe('a page shown at a device size', () => {
     await expect.poll(() => document.documentElement.scrollHeight).toBe(844)
 
     expect(window.scrollY).toBe(0)
-    expect(Math.round(document.body.getBoundingClientRect().y)).toBe(-200)
+    expect(Math.round(document.body.getBoundingClientRect().y)).toBe(-192)
     expect(Math.round(header.getBoundingClientRect().y)).toBe(0)
 
     window.scrollTo(0, 150)
@@ -147,16 +155,14 @@ describe('a page shown at a device size', () => {
     expect(window.scrollY).toBe(150)
   })
 
-  test('with classic scrollbars the content box matches a real narrow window', ({onTestFinished}) => {
-    const sheet = document.createElement('style')
-    sheet.textContent = '*::-webkit-scrollbar {width: 15px; height: 15px}'
-    document.head.append(sheet)
+  test('the scrollbar band is reserved while the page overflows and given back when it does not', async ({
+    onTestFinished,
+  }) => {
+    const platform = platformScrollbar()
     const banner = document.createElement('div')
     banner.style.cssText = 'position: fixed; left: 0; top: 0; right: 0; height: 20px;'
     banner.textContent = 'a banner'
-    const tall = document.createElement('div')
-    tall.style.height = '4000px'
-    document.body.append(banner, tall)
+    document.body.append(banner)
 
     const frame = openFrame(PHONE)
     const undo = patchSurfaces(frame)
@@ -164,14 +170,28 @@ describe('a page shown at a device size', () => {
       undo()
       frame.close()
       banner.remove()
-      tall.remove()
-      sheet.remove()
     })
 
-    expect(document.documentElement.style.getPropertyValue('--conciv-band')).toBe('15px')
-    expect(frame.content().width).toBe(375)
-    expect(document.documentElement.clientWidth).toBe(375)
-    expect(Math.round(banner.getBoundingClientRect().width)).toBe(375)
+    expect(document.documentElement.style.getPropertyValue('--conciv-band')).toBe('0px')
+    expect(document.documentElement.clientWidth).toBe(390)
+    expect(frame.content().width).toBe(390)
+
+    const tall = document.createElement('div')
+    tall.style.height = '4000px'
+    tall.textContent = 'a long page'
+    document.body.append(tall)
+
+    await expect.poll(() => document.documentElement.style.getPropertyValue('--conciv-band')).toBe(`${platform}px`)
+
+    expect(document.documentElement.clientWidth).toBe(390 - platform)
+    expect(frame.content().width).toBe(390 - platform)
+    expect(Math.round(banner.getBoundingClientRect().width)).toBe(390 - platform)
     expect(window.innerWidth).toBe(390)
+
+    tall.remove()
+
+    await expect.poll(() => document.documentElement.style.getPropertyValue('--conciv-band')).toBe('0px')
+
+    expect(document.documentElement.clientWidth).toBe(390)
   })
 })

@@ -1,5 +1,7 @@
 const CLASS = 'conciv-vp'
 
+const LOCK = 'conciv-vp-lock'
+
 const PROPERTIES = [
   '--conciv-w',
   '--conciv-h',
@@ -39,6 +41,9 @@ html.${CLASS} > body {
   overflow: auto !important;
   background-color: var(--conciv-body) !important;
 }
+html.${CLASS}.${LOCK} > body {
+  overflow: visible !important;
+}
 html.${CLASS}, html.${CLASS} > body {
   scrollbar-width: none !important;
 }
@@ -48,6 +53,10 @@ html.${CLASS}::-webkit-scrollbar, html.${CLASS} > body::-webkit-scrollbar {
 `
 
 const measure = Element.prototype.getBoundingClientRect
+
+const readClientHeight = reader('clientHeight')
+
+const readScrollHeight = reader('scrollHeight')
 
 const askReal = window.matchMedia.bind(window)
 
@@ -59,6 +68,7 @@ export type FrameHandle = {
   origin: () => {x: number; y: number}
   size: () => Size
   content: () => Size
+  lock: (locked: boolean) => void
 }
 
 export function openFrame(size: Size): FrameHandle {
@@ -67,18 +77,36 @@ export function openFrame(size: Size): FrameHandle {
   const hadClass = root.hasAttribute('class')
   const background = canvasBackground()
   const band = scrollbarBand()
+  const state = {reserved: 0, locked: false}
   const style = document.createElement('style')
   style.textContent = RULES
   document.head.append(style)
   setProperties(root, size, background)
-  root.style.setProperty('--conciv-band', `${band}px`)
+  root.style.setProperty('--conciv-band', '0px')
   root.classList.add(CLASS)
   const probe = openProbe(size)
+  const scroller = () => (state.locked ? root : document.body)
+  const reserve = () => {
+    const target = scroller()
+    const next = readScrollHeight(target) > readClientHeight(target) ? band : 0
+    if (next === state.reserved) return
+    state.reserved = next
+    root.style.setProperty('--conciv-band', `${next}px`)
+  }
+  const sizes = new ResizeObserver(reserve)
+  sizes.observe(root)
+  sizes.observe(document.body)
+  const content = new MutationObserver(reserve)
+  content.observe(document.body, {childList: true, subtree: true})
+  reserve()
   return {
     close: () => {
+      sizes.disconnect()
+      content.disconnect()
       probe.remove()
       style.remove()
       root.classList.remove(CLASS)
+      root.classList.remove(LOCK)
       for (const name of PROPERTIES) root.style.removeProperty(name)
       if (!hadStyle) root.removeAttribute('style')
       if (!hadClass) root.removeAttribute('class')
@@ -92,8 +120,18 @@ export function openFrame(size: Size): FrameHandle {
       return {x: rect.x, y: rect.y}
     },
     size: () => size,
-    content: () => ({width: size.width - band, height: size.height}),
+    content: () => ({width: size.width - state.reserved, height: size.height}),
+    lock: (locked: boolean) => {
+      state.locked = locked
+      root.classList.toggle(LOCK, locked)
+      reserve()
+    },
   }
+}
+
+function reader(key: 'clientHeight' | 'scrollHeight') {
+  const get = Object.getOwnPropertyDescriptor(Element.prototype, key)?.get
+  return (element: Element) => (get === undefined ? 0 : Number(get.call(element)))
 }
 
 function scrollbarBand(): number {
