@@ -1,4 +1,4 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, onTestFinished, test} from 'vitest'
 import {openFrame} from '../../src/frame.js'
 import {applySheets} from '../../src/sheets.js'
 
@@ -56,6 +56,11 @@ describe('the page answers for the device while the frame is open', () => {
 
     const frame = openFrame({width: 390, height: 844})
     const restore = applySheets(frame)
+    onTestFinished(() => {
+      restore()
+      frame.close()
+      for (const node of [style, box]) node.remove()
+    })
 
     expect(getComputedStyle(box).marginLeft).toBe('3px')
     expect(getComputedStyle(box).color).toBe(dark ? 'rgb(1, 2, 3)' : 'rgb(0, 0, 0)')
@@ -66,8 +71,6 @@ describe('the page answers for the device while the frame is open', () => {
     restore()
     frame.close()
     expect(getComputedStyle(box).marginLeft).toBe(real)
-    style.remove()
-    box.remove()
   })
 
   test('viewport units follow the frame', () => {
@@ -77,20 +80,25 @@ describe('the page answers for the device while the frame is open', () => {
 
     const frame = openFrame({width: 390, height: 844})
     const restore = applySheets(frame)
+    onTestFinished(() => {
+      restore()
+      frame.close()
+      for (const node of [style, box]) node.remove()
+    })
 
     expect(getComputedStyle(box).width).toBe('195px')
 
     restore()
     frame.close()
     expect(getComputedStyle(box).width).toBe(real)
-    style.remove()
-    box.remove()
   })
 
   test('a stylesheet the page cannot read is skipped and the rest still applies', () => {
     const style = addStyle('@media (max-width: 600px) {.vp-skip {margin-left: 3px}}')
-    const blocked = addStyle('.vp-skip {margin-left: 1px}')
+    const blocked = addStyle('.vp-blocked {margin-left: 1px}')
+    const after = addStyle('@media (max-width: 600px) {.vp-after {margin-left: 7px}}')
     const box = addBox('vp-skip')
+    const afterBox = addBox('vp-after')
     const sheet = blocked.sheet
     expect(sheet).not.toBeNull()
     if (sheet !== null)
@@ -102,15 +110,15 @@ describe('the page answers for the device while the frame is open', () => {
 
     const frame = openFrame({width: 390, height: 844})
     const restore = applySheets(frame)
+    onTestFinished(() => {
+      restore()
+      frame.close()
+      for (const node of [style, blocked, after, box, afterBox]) node.remove()
+    })
 
     expect(getComputedStyle(box).marginLeft).toBe('3px')
+    expect(getComputedStyle(afterBox).marginLeft).toBe('7px')
     expect(restore.unreadable()).toBeGreaterThan(0)
-
-    restore()
-    frame.close()
-    style.remove()
-    blocked.remove()
-    box.remove()
   })
 
   test('every sheet is byte-identical after restore', () => {
@@ -125,52 +133,73 @@ describe('the page answers for the device while the frame is open', () => {
 
     const frame = openFrame({width: 390, height: 844})
     const restore = applySheets(frame)
+    onTestFinished(() => {
+      restore()
+      frame.close()
+      style.remove()
+    })
     expect(readSheets()).not.toEqual(before)
 
     restore()
     frame.close()
     expect(readSheets()).toEqual(before)
-    style.remove()
   })
 
   test('CSS that arrives after the frame opens is rewritten too', async () => {
     const adoptedBefore = document.adoptedStyleSheets
+    const nodes: Element[] = []
     const frame = openFrame({width: 390, height: 844})
     const restore = applySheets(frame)
+    onTestFinished(() => {
+      restore()
+      frame.close()
+      document.adoptedStyleSheets = adoptedBefore
+      for (const node of nodes) node.remove()
+    })
 
     const appended = addStyle(lateCss('vp-appended'))
     const appendedBox = addBox('vp-appended')
+    nodes.push(appended, appendedBox)
     await expect.poll(() => getComputedStyle(appendedBox).marginLeft).toBe('5px')
 
     const host = addStyle('')
     for (const rule of lateCss('vp-inserted').split('\n')) host.sheet?.insertRule(rule, host.sheet.cssRules.length)
     const insertedBox = addBox('vp-inserted')
+    nodes.push(host, insertedBox)
     expect(getComputedStyle(insertedBox).marginLeft).toBe('5px')
 
     const constructed = new CSSStyleSheet()
     constructed.replaceSync(lateCss('vp-adopted'))
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, constructed]
     const adoptedBox = addBox('vp-adopted')
+    nodes.push(adoptedBox)
     expect(getComputedStyle(adoptedBox).marginLeft).toBe('5px')
 
     const replaced = new CSSStyleSheet()
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, replaced]
     replaced.replaceSync(lateCss('vp-replaced'))
     const replacedBox = addBox('vp-replaced')
+    nodes.push(replacedBox)
     expect(getComputedStyle(replacedBox).marginLeft).toBe('5px')
 
     restore()
     frame.close()
     document.adoptedStyleSheets = adoptedBefore
     expect(getComputedStyle(appendedBox).marginLeft).toBe(realAnswer())
-    for (const node of [appended, host, appendedBox, insertedBox, adoptedBox, replacedBox]) node.remove()
   })
 
   test('a shadow root created while emulating is rewritten, and the widget own root is left alone', () => {
+    const nodes: Element[] = []
     const frame = openFrame({width: 390, height: 844})
     const restore = applySheets(frame)
+    onTestFinished(() => {
+      restore()
+      frame.close()
+      for (const node of nodes) node.remove()
+    })
 
     const host = addBox('vp-host')
+    nodes.push(host)
     const root = host.attachShadow({mode: 'open'})
     const sheet = new CSSStyleSheet()
     sheet.replaceSync(lateCss('vp-inner'))
@@ -181,6 +210,7 @@ describe('the page answers for the device while the frame is open', () => {
     expect(getComputedStyle(inner).marginLeft).toBe('5px')
 
     const widgetHost = addBox('vp-widget')
+    nodes.push(widgetHost)
     widgetHost.setAttribute('data-conciv-root', '')
     const widgetRoot = widgetHost.attachShadow({mode: 'open'})
     const widgetSheet = new CSSStyleSheet()
@@ -199,7 +229,5 @@ describe('the page answers for the device while the frame is open', () => {
     restore()
     frame.close()
     expect(getComputedStyle(inner).marginLeft).toBe(realAnswer())
-    host.remove()
-    widgetHost.remove()
   })
 })
