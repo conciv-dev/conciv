@@ -93,7 +93,7 @@ function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' 
 }
 
 function shellNavigation(options: MountShellOptions): Platform['navigation'] {
-  if (options.id !== undefined) return 'stored'
+  if (options.id !== undefined && options.history === undefined && options.initialEntries === undefined) return 'stored'
   return {
     history:
       options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),

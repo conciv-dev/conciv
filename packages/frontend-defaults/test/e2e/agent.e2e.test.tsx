@@ -3,7 +3,7 @@ import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
 import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
@@ -18,19 +18,27 @@ describe('an agent reaches the page it names', () => {
 
     expect((await unwatched.tool('agent_snapshot').failure({})).message).toContain('No browser tab is open.')
 
-    const ownTab = await engine.event('tab.opened')
-    const elsewhereTab = await engine.event('tab.opened')
-    await mountShell({engine: {address: engine.address}, initialEntries: [`/panel/${elsewhere.id}?open=true`]})
+    const ownTabId = BrowserTabId.parse('tab_00000000-0000-4000-8000-0000000000a1')
+    const elsewhereTabId = BrowserTabId.parse('tab_00000000-0000-4000-8000-0000000000a2')
+    const ownTab = await engine.event('tab.opened', {data: {tabId: ownTabId}})
+    const elsewhereTab = await engine.event('tab.opened', {data: {tabId: elsewhereTabId}})
     await mountShell({
       engine: {address: engine.address},
+      id: 'elsewhere-widget',
+      browserTab: elsewhereTabId,
+      initialEntries: [`/panel/${elsewhere.id}?open=true`],
+    })
+    await mountShell({
+      engine: {address: engine.address},
+      id: 'own-widget',
+      browserTab: ownTabId,
       plugins: [releaseDesk()],
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'}).nth(1)).toBeVisible()
     expect(screen.getAllByRole('textbox', {name: 'Message the conciv agent'})).toHaveLength(2)
-    const tabOpened = z.object({data: z.object({tabId: z.string()})})
-    const ownTabId = tabOpened.parse(await ownTab.arrived).data.tabId
-    const elsewhereTabId = tabOpened.parse(await elsewhereTab.arrived).data.tabId
+    await ownTab.arrived
+    await elsewhereTab.arrived
 
     expect(await engine.session.tool('agent_snapshot').call({tabId: ownTabId})).toEqual(
       expect.arrayContaining([
