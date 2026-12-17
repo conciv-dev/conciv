@@ -81,6 +81,7 @@ catalog:
   '@opentelemetry/sdk-trace-node': 2.8.0
   '@excalidraw/excalidraw': '^0.18.1'
   '@excalidraw/mermaid-to-excalidraw': '3.0.0'
+  '@floating-ui/dom': '^1.8.0'
   '@hono/node-server': '^2.1.5'
   '@lydell/node-pty': ^1.1.0
   '@orama/orama': 3.1.18

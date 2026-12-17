@@ -42,6 +42,9 @@ catalogs:
     '@ff-labs/fff-node':
       specifier: 0.10.5
       version: 0.10.5
+    '@floating-ui/dom':
+      specifier: ^1.8.0
+      version: 1.8.0
     '@hono/node-server':
       specifier: ^2.1.5
       version: 2.1.5
@@ -5149,7 +5152,7 @@ importers:
         specifier: workspace:*
         version: link:../../unplugin
       '@floating-ui/dom':
-        specifier: ^1.8.0
+        specifier: 'catalog:'
         version: 1.8.0
       '@internal/frontend-app-api':
         specifier: workspace:*
@@ -6701,7 +6704,7 @@ importers:
         specifier: workspace:*
         version: link:../ui-kit-system
       '@floating-ui/dom':
-        specifier: ^1.8.0
+        specifier: 'catalog:'
         version: 1.8.0
       '@tiptap/core':
         specifier: 'catalog:'
