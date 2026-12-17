@@ -1,13 +1,12 @@
 import {createMemo, onCleanup, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {useComposer, useComposerContext} from '@conciv/ui-kit-chat'
 import type {MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
-import {createMediaQuery} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {usePluginAttachment} from '../runtime/plugin/attachment'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {PluginLinks, PluginSlot} from '@internal/frontend-app-api/plugin/render'
 import type {ComposerInputHandle} from './composer-input-adapter'
 import {PluginComposerPills} from './plugin-composer-pills'
+import {useWidgetBox} from '../app/page-host-provider.js'
 
 type PaneSession = ReturnType<typeof createPaneSession>
 
@@ -45,7 +44,7 @@ function SessionParts(props: {
 }
 
 export function SessionHeaderSlot(props: {pane: PaneSession}) {
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const phone = useWidgetBox().phone
 
   return (
     <SessionParts pane={props.pane}>

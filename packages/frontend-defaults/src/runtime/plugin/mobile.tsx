@@ -4,13 +4,12 @@ import {Panel, type MountedSession, type PanelTab, type SessionScreen} from '@co
 import {DrawerContext} from '@conciv/frontend-plugin-api/host'
 import {Button} from '@conciv/ui-kit-system'
 import ChevronLeft from 'lucide-solid/icons/chevron-left'
-import {createMediaQuery} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {usePluginAttachment} from './attachment'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import {MobilePanel, type Region, type RegionEntry} from '@internal/frontend-app-api/plugin/panels'
+import {useWidgetBox} from '../../app/page-host-provider.js'
 
 export type MobileEntry = RegionEntry & {readonly mobile: NonNullable<Panel['mobile']>}
 
@@ -45,7 +44,7 @@ export type MobileViews = ReturnType<typeof createMobileViews>
 
 export function MobileViewContent(props: {region: Region; view: MountedSession; screen: SessionScreen}): JSX.Element {
   const attachment = usePluginAttachment()
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const phone = useWidgetBox().phone
   const mobile = createMobileViews()
   const mobileView = attachment.mobile.current
   const [store, setStore] = createStore<{mobileCached: string[]}>({mobileCached: []})

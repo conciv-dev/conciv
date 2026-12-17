@@ -7,7 +7,7 @@ import {PANEL} from '@internal/uno-preset/panel'
 import {GUTTER, isSideEdge, stackRoom, type TriggerEdge} from '../launcher/geometry.js'
 import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
 import type {Kept} from '../launcher/kept.js'
-import {remToPx, viewportHeight, type LauncherLayout, type Size} from '../launcher/layout.js'
+import {remToPx, type LauncherLayout, type Size} from '../launcher/layout.js'
 import type {Boxes} from '../launcher/boxes.js'
 
 export const SHEET_DEFAULT = 0.7
@@ -39,8 +39,8 @@ function panelMin(): Size {
   return panelMinSize(remToPx(1))
 }
 
-export function panelDefault(): Size {
-  const height = viewportHeight()
+export function panelDefault(box: Size): Size {
+  const height = box.height
   return {
     width: PANEL.defaultWidth,
     height: Math.min(PANEL.defaultHeight, height * PANEL.defaultHeightShare, height - remToPx(PANEL.heightInsetRem)),
@@ -206,7 +206,7 @@ export function createPanelSize(options: {
         return
       }
       if (!save) gesture.mode ??= look
-      if (!save && (gesture.mode !== look || !layout.knowsWindow())) return
+      if (!save && (gesture.mode !== look || !layout.knowsBox())) return
       setSize(look, details.size)
       if (save) currentStore(look).save()
       else showWhen(!collapses(look, details.size))
@@ -272,7 +272,7 @@ export function createPanelSize(options: {
   }
 
   const resetSize = (): void => {
-    stored.size.set(panelDefault())
+    stored.size.set(panelDefault(viewport()))
     stored.size.save()
   }
   const resetSheet = (): void => {

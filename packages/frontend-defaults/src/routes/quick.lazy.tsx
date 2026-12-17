@@ -27,6 +27,7 @@ import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useSessions} from '../app/sessions-provider.js'
+import {useWidgetBox} from '../app/page-host-provider.js'
 
 const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon'})
 
@@ -197,7 +198,7 @@ function QuickLayer(): JSX.Element {
   }
 
   const resize = createResizable({
-    initial: Math.round(window.innerHeight * 0.52),
+    initial: Math.round(useWidgetBox().read().height * 0.52),
     min: 200,
     collapseAt: 120,
     storageKey: 'conciv-qt-height',

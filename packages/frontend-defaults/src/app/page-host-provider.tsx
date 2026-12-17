@@ -8,8 +8,9 @@ import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
 import {widgetSheet} from '../lib/widget-styles.js'
 import {WIDGET_LAYER} from '../lib/widget-layer.js'
 import {usePlatform, type Platform} from './platform.js'
+import {createWidgetBox, type WidgetBox} from './widget-box.js'
 
-const PageHostContext = createContext<{readonly root: ShadowRoot | Document}>()
+const PageHostContext = createContext<{readonly root: ShadowRoot | Document; readonly box: WidgetBox}>()
 
 const KEYBOARD_EVENTS = ['keydown', 'keypress', 'keyup'] as const
 
@@ -95,13 +96,15 @@ export function PageHostProvider(props: ParentProps): JSX.Element {
   const host = usePlatform().host
   registerFonts(CHAT_FONTS)
   if (host.kind === 'document') {
-    return <PageHostContext.Provider value={{root: document}}>{props.children}</PageHostContext.Provider>
+    const page = {root: document, box: createWidgetBox(document)}
+    return <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>
   }
   onCleanup(removePageTagsOnceNoWidgetIsLeft)
   const root = host.kind === 'shadow' ? host.root : openHostElement(host)
   root.adoptedStyleSheets = [widgetSheet()]
   registerWind4Properties()
-  insert(root, () => <PageHostContext.Provider value={{root}}>{props.children}</PageHostContext.Provider>)
+  const page = {root, box: createWidgetBox(root)}
+  insert(root, () => <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>)
   return undefined
 }
 
@@ -109,4 +112,8 @@ export function usePageHost() {
   const value = useContext(PageHostContext)
   if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook: 'usePageHost', provider: 'PageHost'})
   return value
+}
+
+export function useWidgetBox(): WidgetBox {
+  return usePageHost().box
 }
