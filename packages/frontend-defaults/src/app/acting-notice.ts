@@ -82,6 +82,7 @@ export function followActingNotice(input: ActingInput): void {
   createKeyed(useEngine().engine, () => {
     const acting = useQuery(() => ({
       ...utils.tabs.acting.liveOptions({input: {tabId: notice.tab}}),
+      placeholderData: (): BrowserTabActing[] => [],
       refetchOnReconnect: 'always' as const,
     }))
     const listed = createMemo<readonly BrowserTabActing[]>((previous = []) => {

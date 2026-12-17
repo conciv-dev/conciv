@@ -161,16 +161,11 @@ describe.concurrent('plugin tools', () => {
     expect((await acting.next()).value).toEqual([{sessionId: engine.session.id, client: 'terminal'}])
     await engine.session.stop()
     expect((await acting.next()).value).toEqual([])
-    expect(await waiting).toEqual(
-      expect.objectContaining({
-        isError: true,
-        content: [
-          expect.objectContaining({
-            text: expect.stringContaining(aiErrors.TOOL_STOPPED({name: 'execute_typescript'}).message),
-          }),
-        ],
-      }),
-    )
+    const stopped = await waiting
+    expect(stopped.isError).toBe(true)
+    expect(JSON.parse(stopped.content.map((part) => (part.type === 'text' ? part.text : '')).join(''))).toEqual({
+      error: {message: aiErrors.TOOL_STOPPED({name: 'execute_typescript'}).message},
+    })
     reading.abort()
 
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).not.toContain(page)
