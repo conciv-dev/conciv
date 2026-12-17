@@ -2,10 +2,11 @@ import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
 import {test as it} from '@conciv/backend-test-utils'
+import {createBrowserTabId} from '@conciv/types/chat-types'
 import {cli} from '../utils/cli.js'
 
 describe('tools', () => {
-  it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, a call from the session's own agent runs as that agent while one from outside runs as another agent, one run inside Codex runs as Codex in its own session, and a plugin rpc method runs through plugin call", async ({
+  it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, a call from the session's own agent runs as that agent while one from outside runs as another agent, one run inside Codex runs as Codex in its own session, a plugin rpc method runs through plugin call, and a call that names an open page with --tab runs in that page", async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/plant-shelf']})
@@ -59,5 +60,28 @@ describe('tools', () => {
     const called = await cli(['plugin', 'call', 'plant-shelf', 'count', '--data', '{"plant": "fern"}'], {engine})
     expect(called.exitCode).toBe(0)
     expect(JSON.parse(called.stdout)).toEqual({ok: true, data: counted})
+
+    const page = createBrowserTabId()
+    const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
+    await changes.next()
+    const closed = new AbortController()
+    const open = widget.tabs
+      .open(
+        {
+          sessionId: engine.session.id,
+          connectionId: 'widget-1',
+          tab: {id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true},
+        },
+        {signal: closed.signal},
+      )
+      .catch(() => 'closed')
+    await changes.next()
+    await changes.return?.()
+
+    const acted = await cli(['tools', 'shelf', 'caller', '--tab', page], {engine})
+
+    expect(JSON.parse(acted.stdout)).toEqual({ok: true, data: {origin: 'hub', tab: page}})
+    closed.abort()
+    await open
   })
 })

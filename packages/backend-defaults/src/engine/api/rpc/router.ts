@@ -509,7 +509,12 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   caller,
                 })
               : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
-          return yield* admitOutsideCall(deps, context, context.session, path.join('.')).pipe(
+          return yield* admitOutsideCall(deps, {
+            context,
+            session: context.session,
+            procedure: path.join('.'),
+            browserTabId,
+          }).pipe(
             Effect.andThen(hubTraced(deps, context, {name: input.name, input: input.input, trace}, run)),
             Effect.catchCause((cause) => Effect.fail(registryCallError(Cause.squash(cause)))),
           )

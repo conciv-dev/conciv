@@ -99,10 +99,12 @@ export default Plugin.define({
       })
       tools.add({
         name: 'shelf_caller',
-        description: 'Say whose agent a call on the shelf runs as',
+        description: 'Say whose agent a call on the shelf runs as, and the page it acts in',
         input: z.object({}),
-        output: z.object({origin: z.string()}),
-        execute: async (_input, tool) => ({output: {origin: tool.origin}}),
+        output: z.object({origin: z.string(), tab: z.string().optional()}),
+        execute: async (_input, tool) => ({
+          output: {origin: tool.origin, ...(tool.browserTabId === null ? {} : {tab: tool.browserTabId})},
+        }),
       })
       tools.add({
         name: 'shelf_restock',

@@ -25,8 +25,9 @@ envelope with a suggested fix.
 - Who calls is one oRPC client context (`whoCalls` in `request.ts`), handed to `makeRpcClient` as every call's
   default; the client's `callHeaders` turns it into headers. A call sends `x-conciv-session-id` from `--session`, else `CONCIV_SESSION_ID` (the chat agent's own CLI), else,
   when it is not an outside call, the resolved session; an outside call sends none, so the engine runs it in the
-  caller's own session and never in the chat a page shows. It sends `x-conciv-browser-tab-id` from `--tab`
-  (`concivBrowserTab`), so the engine runs its in-tab tools on that page.
+  caller's own session and never in the chat a page shows. It never sends `x-conciv-browser-tab-id`, which
+  names the page a call comes from and an outside caller has none: `--tab` rides the call's own input (`tabId` on
+  `registry.invoke`, `tools.ts`), so the engine runs its in-tab tools on that page.
 - Outside calls ask first: a `--tab` or `--session` call, one to an engine found through the home db, or one run
   inside an agent (a harness whose `hub.shellEnv` is set in the CLI's env: `CLAUDECODE`, `CODEX_THREAD_ID`,
   `GEMINI_CLI`, `OPENCODE`) with no `CONCIV_SESSION_ID`, carries `x-conciv-origin: hub` and `x-conciv-client: <agent>`,

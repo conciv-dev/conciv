@@ -504,6 +504,7 @@ export const contract = {
           name: z.string().min(1),
           input: z.record(z.string(), z.unknown()),
           agentSession: SessionId.optional(),
+          tabId: BrowserTabId.optional(),
         }),
       )
       .output(z.unknown()),

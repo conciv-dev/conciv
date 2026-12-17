@@ -122,7 +122,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call with the tab header lands in that page while it shows another chat, a chat turn sent from no page runs a page tool the session denies on the page its input names, and a malformed tab header is refused', async ({
+  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call that names the page in its input lands in that page while it shows another chat, an outside call that claims a page with the tab header is refused, a chat turn sent from no page runs a page tool the session denies on the page its input names, and a malformed tab header is refused', async ({
     createEngine,
     expect,
   }) => {
@@ -161,14 +161,14 @@ describe.concurrent('plugin tools', () => {
     expect(JSON.stringify(own)).toContain(page)
     const terminal = makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
-      headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal', [CONCIV_BROWSER_TAB_HEADER]: page},
+      headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'},
     })
     const reading = new AbortController()
     const acting = (await widget.event.subscribe({types: ['tab.acting']}, {signal: reading.signal}))[
       Symbol.asyncIterator
     ]()
     expect((await acting.next()).value).toMatchObject({type: 'server.connected'})
-    expect(await terminal.registry.invoke({name: 'measure_in_tab', input: {length: 6}})).toEqual({
+    expect(await terminal.registry.invoke({name: 'measure_in_tab', input: {length: 6}, tabId: page})).toEqual({
       tab: page,
       input: {length: 6},
     })
@@ -177,6 +177,21 @@ describe.concurrent('plugin tools', () => {
       data: {tabId: page, origin: 'hub', client: 'terminal', phase: 'started'},
     })
     reading.abort()
+
+    const claiming = makeRpcClient(engine.address.apiBase, {
+      token: engine.address.token,
+      headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal', [CONCIV_BROWSER_TAB_HEADER]: page},
+    })
+    await expect(claiming.registry.invoke({name: 'measure_in_tab', input: {length: 6}})).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: expect.stringContaining("name the page to act on as the call's tabId input"),
+    })
+    await expect(
+      claiming.registry.invoke({name: 'measure_in_tab', input: {length: 6}, tabId: page}),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: expect.stringContaining("name the page to act on as the call's tabId input"),
+    })
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).not.toContain(page)
 
     const named = await engine
