@@ -7,6 +7,7 @@ export type ToolRequest = {
   agentId: string;
   model: string | null;
   toolCallId?: string;
+  runId: string;
   origin: 'hub' | 'mcp' | 'chat';
   client: string | null;
   clientSession: string | null;

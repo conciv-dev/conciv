@@ -57,7 +57,7 @@ import {
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {callTrace, type CallEnd} from '../call-trace.js'
-import {readHeldExit} from '../../runtime/outside-calls.js'
+import {mirrorRunId, readHeldExit} from '../../runtime/outside-calls.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {decidePermissionCard} from '../../runtime/permission-cards.js'
@@ -245,6 +245,7 @@ function runPluginTool(
     name: string
     input: unknown
     callId: string
+    runId: string
     widget: boolean
     caller: Caller
   },
@@ -253,6 +254,7 @@ function runPluginTool(
     if (!call.widget) yield* requireLiveSession(deps, call.sessionId)
     const result = yield* callPluginTool(call.sessionId, call.name, call.input, {
       id: call.callId,
+      runId: call.runId,
       widget: call.widget,
       caller: call.caller,
     }).pipe(Effect.catchCause((cause) => Effect.fail(pluginToolError(call.name, cause))))
@@ -505,6 +507,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   name: input.name,
                   input: input.input,
                   callId: trace.callId,
+                  runId: mirrorRunId(trace.callId),
                   widget,
                   caller,
                 })

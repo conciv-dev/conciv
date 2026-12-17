@@ -39,7 +39,7 @@ import {
   type ProgramSink,
 } from '../../code-mode-job.js'
 import type {callTrace, CallEnd} from './call-trace.js'
-import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
+import {mirrorRunId, runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
 import type {TabRow} from './tab-rows.js'
 
 export type CallDeps = {
@@ -47,6 +47,7 @@ export type CallDeps = {
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
     caller: Caller,
+    runId: string,
     capabilities?: readonly CodeCapability[],
   ) => Promise<CodeRunner | null>
   outsideCapabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
@@ -216,7 +217,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
     void mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)])
   }
   const capabilities = admitted.outside ? await deps.outsideCapabilities(scope.id) : undefined
-  const runner = await deps.codeRunner(scope.id, publish, caller, capabilities)
+  const runner = await deps.codeRunner(scope.id, publish, caller, mirrorRunId(request.trace.callId), capabilities)
   const calls: CallPublisher = {
     publish: mirror.publish,
     settle: mirror.settle,

@@ -121,6 +121,7 @@ export type ChatPlane = {
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
     caller: Caller,
+    runId: string,
     capabilities?: readonly CodeCapability[],
   ) => Promise<CodeRunner | null>
   wake: (sessionId: SessionId) => Promise<void>
@@ -311,13 +312,14 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
     caller: Caller,
+    runId: string,
     given: readonly CodeCapability[] | undefined,
   ): Promise<CodeRunner | null> => {
     const model = (await deps.sessions.row(sessionId))?.model ?? null
     const capabilities = given ?? (await deps.capabilities(sessionId, caller.browserTabId))
     const toolSet = chatToolSet(
       capabilities,
-      {sessionId, agentId: sessionId, model, ...caller},
+      {sessionId, agentId: sessionId, model, runId, ...caller},
       deps.driver !== null,
       deps.runtime,
     )
@@ -400,9 +402,9 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       return active === null ? [] : [sessionRunEvent.create({runId: active.runId})]
     },
     wake: (sessionId) => wake(sessionId).catch(wakeFailed(sessionId)),
-    codeRunner: (sessionId, publish, caller, given) =>
+    codeRunner: (sessionId, publish, caller, runId, given) =>
       inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>
-        buildCodeRunner(sessionId, publish, caller, given),
+        buildCodeRunner(sessionId, publish, caller, runId, given),
       ),
   }
 }

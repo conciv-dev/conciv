@@ -1421,6 +1421,7 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
       create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
     };
+    readonly runId: Schema.String;
     readonly origin: Schema.Literals<readonly ["hub", "mcp", "chat"]>;
     readonly client: Schema.NullOr<Schema.String>;
     readonly phase: Schema.Literals<readonly ["started", "ended"]>;
@@ -1434,6 +1435,7 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     readonly sessionID: Schema.refine<string & import("zod").$brand<"ConcivSessionId">, Schema.String> & {
       create: (ids: Maker) => string & import("zod").$brand<"ConcivSessionId">;
     };
+    readonly runId: Schema.String;
     readonly origin: Schema.Literals<readonly ["hub", "mcp", "chat"]>;
     readonly client: Schema.NullOr<Schema.String>;
     readonly phase: Schema.Literals<readonly ["started", "ended"]>;

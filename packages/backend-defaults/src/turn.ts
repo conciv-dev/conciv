@@ -326,6 +326,7 @@ export function turnHooks(
             sessionId,
             agentId: sessionId,
             model,
+            runId: turn.runId,
             origin: 'chat',
             client: null,
             clientSession: null,

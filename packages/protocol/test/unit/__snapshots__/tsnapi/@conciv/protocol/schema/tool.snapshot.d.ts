@@ -10,6 +10,7 @@ export interface Context {
   readonly agent: Id;
   readonly messageId: Id$2 | undefined;
   readonly id: CallId;
+  readonly runId: string;
   readonly origin: Origin;
   readonly client: string | null;
   readonly clientSession: string | null;

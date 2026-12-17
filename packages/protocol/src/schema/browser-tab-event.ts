@@ -52,6 +52,7 @@ export const Acting = EventDefinition.ephemeral({
   schema: {
     tabId: TabId,
     sessionID: SessionId,
+    runId: Schema.String,
     origin: Schema.Literals(['hub', 'mcp', 'chat']),
     client: Schema.NullOr(Schema.String),
     phase: Schema.Literals(['started', 'ended']),

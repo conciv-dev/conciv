@@ -484,7 +484,16 @@ export const contract = {
       .output(ChatHydrationSchema),
     stop: oc
       .errors(engineContractErrors('APPROVAL_DENIED'))
-      .input(SessionIdInput.extend({runIds: z.array(z.string().min(1)).optional()}))
+      .input(
+        SessionIdInput.extend({
+          runIds: z
+            .array(z.string().min(1))
+            .optional()
+            .describe(
+              'The runs to end: a run id, or the mirror id of an outside call ("mirror-<callId>"). Left out, the session\'s run and every Code Mode job of it stop.',
+            ),
+        }),
+      )
       .output(Ok),
     permissionDecision: oc
       .errors(engineContractErrors('APPROVAL_DENIED', 'UNKNOWN_REQUEST'))

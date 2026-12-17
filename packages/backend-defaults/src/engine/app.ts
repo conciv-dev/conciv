@@ -1059,8 +1059,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost, unauthorized: trust.unauthorized.list}
   const mcp: McpVars['mcp'] = {
-    codeRunner: (sessionId, publish, caller, capabilities) =>
-      plane.codeRunner(sessionId, publish, caller, capabilities),
+    codeRunner: (sessionId, publish, caller, runId, capabilities) =>
+      plane.codeRunner(sessionId, publish, caller, runId, capabilities),
     driving: (sessionId) => plane.driving(sessionId),
     outsideCapabilities: async (sessionId) =>
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),

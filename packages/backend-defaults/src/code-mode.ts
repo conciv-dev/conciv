@@ -85,6 +85,7 @@ function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Context {
   }
   return {
     ...call,
+    runId: request.runId,
     origin: request.origin,
     client: request.client,
     clientSession: request.clientSession,
@@ -272,6 +273,7 @@ function directCall(name: string, input: unknown, context: Tool.Context): Parame
     agent: context.agent,
     messageId: context.messageId,
     call: {type: 'tool-call', id: context.id, name, input},
+    runId: context.runId,
     origin: context.origin,
     client: context.client,
     clientSession: context.clientSession,

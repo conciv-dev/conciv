@@ -26,6 +26,8 @@ export interface Context {
   readonly agent: Agent.Id
   readonly messageId: SessionMessage.Id | undefined
   readonly id: CallId
+  /** @remarks The run this call belongs to, the id `chat.stop` takes to end this call alone: the mirror id of an outside call, else the run id of the chat turn. */
+  readonly runId: string
   readonly origin: Origin
   readonly client: string | null
   readonly clientSession: string | null

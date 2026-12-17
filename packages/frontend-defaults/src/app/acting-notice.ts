@@ -24,20 +24,26 @@ type ActingNotice = ActingInput & {
   readonly tab: BrowserTabId
   readonly title: (sessionId: string) => string | undefined
   readonly agentName: (harnessId: string) => string
-  readonly stop: (sessionId: string) => Promise<unknown>
+  readonly stop: (sessionId: string, runIds: string[]) => Promise<unknown>
   readonly notices: NoticeStore
   readonly reportFailure: (message: string, error: unknown) => void
   readonly attention: Attention
   readonly log: Log
 }
 
-type ActingSessions = Partial<Record<string, {readonly count: number; readonly harnessId: string | null}>>
+type ActingSessions = Partial<Record<string, {readonly runIds: readonly string[]; readonly harnessId: string | null}>>
 
 type ActingRun = {acting: ActingSessions; setActing: SetStoreFunction<ActingSessions>; signal: AbortSignal}
 
 const UNNAMED_AGENT = 'An agent'
 const OPEN_FAILED = 'Couldn’t open that chat. Try again.'
 const STOP_FAILED = 'Couldn’t stop that agent. Try again.'
+
+function actingRuns(runIds: readonly string[], runId: string, phase: 'started' | 'ended'): readonly string[] {
+  if (phase === 'started') return [...runIds, runId]
+  const index = runIds.indexOf(runId)
+  return index === -1 ? runIds : [...runIds.slice(0, index), ...runIds.slice(index + 1)]
+}
 
 function showActing(input: ActingNotice, session: {readonly id: string; readonly acting: ActingSessions}): void {
   const key = `acting:${session.id}`
@@ -58,7 +64,10 @@ function showActing(input: ActingNotice, session: {readonly id: string; readonly
           },
           {
             label: 'Stop',
-            run: () => void input.stop(session.id).catch((error) => input.reportFailure(STOP_FAILED, error)),
+            run: () =>
+              void input
+                .stop(session.id, [...(session.acting[session.id]?.runIds ?? [])])
+                .catch((error) => input.reportFailure(STOP_FAILED, error)),
           },
         ],
       })
@@ -79,9 +88,9 @@ async function noticeActing(input: ActingNotice, run: ActingRun): Promise<void> 
     for await (const event of input.client.event.subscribe({types: ['tab.acting'], signal: run.signal})) {
       if (run.signal.aborted) return
       if (event.type !== 'tab.acting' || event.data.tabId !== input.tab) continue
-      const {sessionID, client, phase} = event.data
-      const count = (run.acting[sessionID]?.count ?? 0) + (phase === 'started' ? 1 : -1)
-      run.setActing(sessionID, count > 0 ? {count, harnessId: client} : undefined)
+      const {sessionID, client, phase, runId} = event.data
+      const runIds = actingRuns(run.acting[sessionID]?.runIds ?? [], runId, phase)
+      run.setActing(sessionID, runIds.length > 0 ? {runIds, harnessId: client} : undefined)
     }
   } catch (error) {
     if (!run.signal.aborted)
@@ -98,7 +107,7 @@ export function followActingNotice(input: ActingInput): void {
     tab: useBrowserTab().tab,
     agentName: useHubConnections().readAgentName,
     title: (sessionId) => queryClient.getQueryData(utils.sessions.get.queryKey({input: {sessionId}}))?.title,
-    stop: (sessionId) => rpc.chat.stop({sessionId}),
+    stop: (sessionId, runIds) => rpc.chat.stop({sessionId, runIds}),
     notices: useNotices(),
     reportFailure: useReportFailure(),
     attention: useAttention(),

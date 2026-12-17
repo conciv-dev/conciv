@@ -62,7 +62,7 @@ export function callPluginTool(
   sessionId: SessionId,
   name: string,
   input: unknown,
-  call: {id: string; widget: boolean; caller: Caller},
+  call: {id: string; runId: string; widget: boolean; caller: Caller},
 ): Effect.Effect<
   Tool.NormalizedResult,
   Tool.Error,
@@ -84,6 +84,7 @@ export function callPluginTool(
       }
       const context: Tool.Context = {
         ...ids,
+        runId: call.runId,
         ...call.caller,
         progress: () => Effect.void,
         permission: Permission.forCall(permission, ids),

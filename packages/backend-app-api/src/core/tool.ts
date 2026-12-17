@@ -65,6 +65,7 @@ export interface Snapshot {
     readonly agent: Agent.Id
     readonly messageId: SessionMessage.Id | undefined
     readonly call: ToolCall
+    readonly runId: string
     readonly origin: Tool.Origin
     readonly client: string | null
     readonly clientSession: string | null
@@ -91,6 +92,7 @@ export const layer = Layer.effect(
         .publish(BrowserTabEvent.Acting, {
           tabId: context.tab.id,
           sessionID: context.sessionId,
+          runId: context.runId,
           origin: context.origin,
           client: context.client,
           phase,
@@ -301,6 +303,7 @@ export const layer = Layer.effect(
                 agent: input.agent,
                 messageId: input.messageId,
                 id: Tool.CallId.make(input.call.id),
+                runId: input.runId,
                 origin: input.origin,
                 client: input.client,
                 clientSession: input.clientSession,

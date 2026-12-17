@@ -174,7 +174,13 @@ describe.concurrent('plugin tools', () => {
     })
     expect((await acting.next()).value).toMatchObject({
       type: 'tab.acting',
-      data: {tabId: page, origin: 'hub', client: 'terminal', phase: 'started'},
+      data: {
+        tabId: page,
+        origin: 'hub',
+        client: 'terminal',
+        phase: 'started',
+        runId: expect.stringMatching(/^mirror-/),
+      },
     })
     reading.abort()
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).not.toContain(page)
