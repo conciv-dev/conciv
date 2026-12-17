@@ -17,6 +17,15 @@ export default defineConfig([
     fixedExtension: false,
   },
   {
+    entry: ['src/runtime-entry.ts'],
+    platform: 'browser',
+    tsconfig: 'tsconfig.build.json',
+    dts: false,
+    clean: false,
+    fixedExtension: false,
+    deps: {alwaysBundle: () => true, onlyBundle: false, onlyImport: []},
+  },
+  {
     entry: ['src/plugin-experimental.tsx'],
     platform: 'browser',
     tsconfig: 'tsconfig.build.json',
