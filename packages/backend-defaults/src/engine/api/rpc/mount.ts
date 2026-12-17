@@ -243,7 +243,7 @@ export function makeSessionOs(deps: RpcDeps): SessionOs {
     middlewareGen(function* ({context, next}) {
       const scope = yield* callerScope(deps, context)
       const browserTabId = yield* headerBrowserTabId(context)
-      yield* admitHubCaller(deps, context, scope, browserTabId)
+      yield* admitHubCaller(deps, {context, session: scope, browserTabId})
       return yield* next({context: {session: scope, browserTabId}})
     }),
   )
@@ -264,16 +264,11 @@ const ADMITTED_INSIDE_THE_TOOL: readonly string[] = ['registry.invoke']
 
 export function admitOutsideCall(
   deps: RpcDeps,
-  context: RpcContext,
-  scope: SessionScope,
-  procedure: string,
-  browserTabId: BrowserTabId | null,
+  call: {context: RpcContext; session: SessionScope; procedure: string; browserTabId: BrowserTabId | null},
 ): Effect.Effect<void, EvlogError> {
-  const hub = hubOrigin((header) => rpcHeader(context, header))
+  const hub = hubOrigin((header) => rpcHeader(call.context, header))
   if (hub === null) return Effect.void
-  return refuseOutside(deps, hub.client, procedure).pipe(
-    Effect.andThen(admitHubCaller(deps, context, scope, browserTabId)),
-  )
+  return refuseOutside(deps, hub.client, call.procedure).pipe(Effect.andThen(admitHubCaller(deps, call)))
 }
 
 const DECIDING_PROCEDURES: readonly string[] = ['chat.permissionDecision']
@@ -326,7 +321,11 @@ export function makeHubAdmission(deps: RpcDeps) {
     if (hub !== null && !ADMITTED_INSIDE_THE_TOOL.includes(procedure)) yield* refuseOutside(deps, hub.client, procedure)
     const named = NamedSessionSchema.safeParse(input)
     if (named.success)
-      yield* admitHubCaller(deps, context, deps.runtime.forSession(named.data.sessionId), namedPage(input))
+      yield* admitHubCaller(deps, {
+        context,
+        session: deps.runtime.forSession(named.data.sessionId),
+        browserTabId: namedPage(input),
+      })
     return yield* next()
   })
 }
@@ -357,16 +356,15 @@ function refuseOutside(deps: RpcDeps, client: string | null, procedure: string):
 
 function admitHubCaller(
   deps: RpcDeps,
-  context: RpcContext,
-  scope: SessionScope,
-  browserTabId: BrowserTabId | null,
+  call: {context: RpcContext; session: SessionScope; browserTabId: BrowserTabId | null},
 ): Effect.Effect<void, EvlogError> {
-  const hub = hubOrigin((header) => rpcHeader(context, header))
+  const hub = hubOrigin((header) => rpcHeader(call.context, header))
   if (hub === null) return Effect.void
   return Effect.gen(function* () {
     const refusal =
-      (yield* Effect.promise((signal) => deps.admitOutside(scope, {client: hub.client, browserTabId}, signal))) ??
-      (yield* Effect.promise(() => deps.hub.refusal(hub.client)))
+      (yield* Effect.promise((signal) =>
+        deps.admitOutside(call.session, {client: hub.client, browserTabId: call.browserTabId}, signal),
+      )) ?? (yield* Effect.promise(() => deps.hub.refusal(hub.client)))
     if (refusal !== null) return yield* approvalDenied(refusal)
   })
 }
