@@ -5139,12 +5139,18 @@ importers:
       '@conciv/backend-plugin-api':
         specifier: workspace:^
         version: link:../../backend-plugin-api
+      '@conciv/backend-test-utils':
+        specifier: workspace:*
+        version: link:../../backend-test-utils
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
       '@conciv/unplugin':
         specifier: workspace:*
         version: link:../../unplugin
+      '@floating-ui/dom':
+        specifier: ^1.8.0
+        version: 1.8.0
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
@@ -28685,7 +28691,7 @@ snapshots:
       '@tanstack/store': 0.11.2
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      use-sync-external-store: 1.6.0(react@19.3.1)
+      use-sync-external-store: 1.7.0(react@19.3.1)
 
   '@tanstack/redact@0.2.3(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(vite@8.3.5)':
     dependencies:
