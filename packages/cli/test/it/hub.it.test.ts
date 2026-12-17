@@ -1,4 +1,5 @@
 import {once} from 'node:events'
+import {realpathSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
@@ -33,6 +34,11 @@ describe('the hub', () => {
   }
 
   const TextReplySchema = z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])})
+
+  const PageListingSchema = z.object({
+    tabs: z.tuple([z.object({root: z.string()}).loose()]),
+    unreachable: z.array(z.unknown()),
+  })
 
   function readText(reply: unknown): unknown {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
@@ -119,19 +125,21 @@ describe('the hub', () => {
       tools: tools.map((tool) => ({name: tool.name, _meta: alwaysLoaded})),
     })
 
-    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+    const listed = PageListingSchema.parse(readText(await agent.callTool('list_tabs', {})))
+    expect(listed).toEqual({
       tabs: [
         expect.objectContaining({
-          session,
+          tab: BROWSER_TAB,
+          root: expect.any(String),
           href: SHELF_URL,
           pageTitle: 'Plant shelf',
           state: 'visible',
-          browserTabs: [{id: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'}],
           instructions: 'Water plants before noon.',
         }),
       ],
       unreachable: [],
     })
+    expect(realpathSync(listed.tabs[0].root)).toBe(engine.root)
     const unpaired = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
       page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing'}),
     })
@@ -145,13 +153,16 @@ describe('the hub', () => {
       authorize: expect.stringContaining('the 6-digit code printed in the terminal running the dev server'),
     })
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
-      tabs: [expect.objectContaining({session, state: 'visible'}), unauthorized],
+      tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, state: 'visible'}), unauthorized],
       unreachable: [],
     })
     const toolsTabs = await cli(['tools', 'tabs'], {engine})
     expect(JSON.parse(toolsTabs.stdout)).toEqual({
       ok: true,
-      data: {tabs: [expect.objectContaining({session, state: 'visible'}), unauthorized], unreachable: []},
+      data: {
+        tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, state: 'visible'}), unauthorized],
+        unreachable: [],
+      },
     })
     unpaired.dispose()
 
@@ -249,7 +260,7 @@ describe('the hub', () => {
 
     const uninitialized = rawHub(engine.home)
     expect(readText(await uninitialized.request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
-      tabs: [expect.objectContaining({session})],
+      tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'})],
       unreachable: [],
     })
     expect(uninitialized.heard()).toEqual([
@@ -258,7 +269,17 @@ describe('the hub', () => {
         id: 1,
         result: {
           content: [{type: 'text', text: expect.any(String)}],
-          structuredContent: {tabs: [expect.objectContaining({session})], unreachable: []},
+          structuredContent: {
+            tabs: [
+              expect.objectContaining({
+                tab: BROWSER_TAB,
+                href: SHELF_URL,
+                pageTitle: 'Plant shelf',
+                state: 'visible',
+              }),
+            ],
+            unreachable: [],
+          },
         },
       },
     ])
@@ -335,7 +356,12 @@ describe('the hub', () => {
     ).toEqual(noSuchTool)
     const listed = await v2026.request('tools/call', {...envelope, name: 'list_tabs', arguments: {}})
     expect(z.object({structuredContent: z.unknown()}).parse(listed)).toEqual({
-      structuredContent: {tabs: [expect.objectContaining({session})], unreachable: []},
+      structuredContent: {
+        tabs: [
+          expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'}),
+        ],
+        unreachable: [],
+      },
     })
     expect(v2026.heard()).toMatchObject([
       {id: 1, result: {}},
