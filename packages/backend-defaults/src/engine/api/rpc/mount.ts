@@ -144,6 +144,8 @@ export const os: Implementer<typeof contract, EngineRpcContext> = implement(cont
 function catalogFailure(failure: unknown): unknown {
   if (isCatalogError(sessionErrors._prefix, failure) && failure.code === sessionErrors.NOT_FOUND.code)
     return engineErrors.NOT_FOUND({cause: failure})
+  if (isCatalogError(sessionErrors._prefix, failure) && failure.code === sessionErrors.DELETED.code)
+    return engineErrors.DELETED({cause: failure})
   if (isCatalogError(tabErrors._prefix, failure))
     return engineErrors.UNAVAILABLE({message: failure.message, cause: failure})
   return failure

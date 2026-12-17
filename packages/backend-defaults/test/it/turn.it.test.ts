@@ -149,7 +149,7 @@ describe.concurrent('model and harness', () => {
 
     await rpc.sessions.delete({sessionId})
     await expect(sendTurn(rpc, sessionId, 'After', {model: 'sonnet', effort: 'high'})).rejects.toMatchObject({
-      code: 'NOT_FOUND',
+      code: 'DELETED',
     })
     await rpc.sessions.restore({sessionId})
     expect(await rpc.sessions.get({sessionId})).toMatchObject({model: 'claude-haiku-4-5', effort: null})

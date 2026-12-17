@@ -11,6 +11,7 @@ import type {TtySession} from '../../pty/pty-sessions.js'
 import {Agent, Event, Location, Permission, Plugin, Rpc, Skill, Tool} from '@conciv/backend-app-api'
 import {FileSystem} from '../../../index.js'
 import {approvalDenied} from '../../../ai.js'
+import {deletedSessionError} from '../../../turn.js'
 import * as EventFeed from '../../event-feed.js'
 import {
   cappedText,
@@ -78,7 +79,7 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
         const browserTabId = yield* Effect.promise(() => callerPage(context))
         if (input.model !== undefined || input.effort !== undefined) {
           const outcome = yield* switchSessionChoice(deps.chat, input)
-          if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
+          if (outcome === 'deleted') return yield* Effect.fail(deletedSessionError(input.sessionId))
           if (outcome === 'unknownHarness') return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
           if (outcome === 'unknown') return yield* Effect.fail(engineErrors.UNKNOWN_MODEL())
           if (outcome === 'unsupported') return yield* Effect.fail(engineErrors.UNSUPPORTED_EFFORT())

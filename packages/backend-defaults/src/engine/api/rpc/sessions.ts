@@ -37,6 +37,7 @@ import {
   type NativePage,
 } from '../../sessions/session-rows.js'
 import {createChatSession, deleteSession, renameSession} from '../../sessions/session-actions.js'
+import {deletedSessionError} from '../../../turn.js'
 import type {createSessionSearch} from '../../sessions/session-search.js'
 import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount.js'
 import {inSpan} from '../../../ai.js'
@@ -291,10 +292,10 @@ async function checkSessionChoice(
 export function switchSessionChoice(
   chat: ChatContext,
   choice: SessionChoice,
-): Effect.Effect<'switched' | 'missing' | 'unknownHarness' | 'unknown' | 'unsupported'> {
+): Effect.Effect<'switched' | 'deleted' | 'unknownHarness' | 'unknown' | 'unsupported'> {
   return Effect.gen(function* () {
     const before = yield* Effect.promise(() => rowById(chat.rows, choice.sessionId))
-    if (before !== null && before.deletedAt !== null) return 'missing' as const
+    if (before !== null && before.deletedAt !== null) return 'deleted' as const
     const harness =
       before === null ? chat.defaultHarness : chat.harnesses.find((adapter) => adapter.id === before.harnessKind)
     if (harness === undefined) return 'unknownHarness' as const
@@ -436,7 +437,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     model: os.sessions.model.handler(
       handlerGen(function* ({input}) {
         const outcome = yield* switchSessionChoice(chat, {sessionId: input.sessionId, model: input.model})
-        if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
+        if (outcome === 'deleted') return yield* Effect.fail(deletedSessionError(input.sessionId))
         if (outcome === 'unknownHarness') return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
         if (outcome === 'unknown') return yield* Effect.fail(engineErrors.UNKNOWN_MODEL())
         return {model: input.model}
@@ -467,7 +468,8 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     compact: os.sessions.compact.handler(
       handlerGen(function* ({input}) {
         const row = yield* Effect.promise(() => rowById(scope, input.sessionId))
-        if (row === null || row.deletedAt !== null) return yield* Effect.fail(engineErrors.NOT_FOUND())
+        if (row === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
+        if (row.deletedAt !== null) return yield* Effect.fail(deletedSessionError(input.sessionId))
         yield* Effect.promise(() => deps.runtime.forSession(input.sessionId).run.compact())
         return {ok: true as const}
       }),
