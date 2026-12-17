@@ -1,3 +1,3 @@
 import {install} from './runtime.js'
 
-install()
+if (typeof document !== 'undefined') install()

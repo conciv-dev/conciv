@@ -2,7 +2,12 @@ import {describe, expect, test} from 'vitest'
 import {viewportErrors} from '../../src/errors/errors.js'
 
 describe('the runtime where there is no document', () => {
-  test('it imports in node, and install reports the catalog error rather than a ReferenceError', async () => {
+  test('the injected entry installs nothing, and install reports the catalog error rather than a ReferenceError', async () => {
+    const entry = await import('../../src/runtime-entry.js')
+
+    expect(entry).toBeDefined()
+    expect(Object.hasOwn(globalThis, '__concivViewport')).toBe(false)
+
     const runtime = await import('../../src/runtime.js')
 
     expect(typeof runtime.install).toBe('function')
