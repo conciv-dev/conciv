@@ -40,7 +40,7 @@ import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 import {useEngineReachability, useRpc} from '../app/engine-provider.js'
 
 const ROOT = 'flex flex-1 min-w-0 h-full'
-const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-xl trans-chip'
+const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full px-1 rounded-xl trans-chip'
 const ADDRESS = `${ADDRESS_FRAME} outline-2 outline-solid outline-transparent data-[focus]:bg-secondary data-[focus]:outline-primary-focus`
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-sm leading-inherit whitespace-nowrap'
@@ -68,7 +68,7 @@ const INFO_VALUE = 'flex-1 min-w-0 truncate text-sm color-base'
 const INFO_SUB = 'color-faint'
 const INFO_SEPARATOR = 'px-2.5 py-1'
 const INFO_RULE = 'w-full border-base'
-const BAR_ACTION = `focus-ring rounded-lg ${TITLEBAR_BAR_ICON} p-1 shrink-0`
+const BAR_ACTION = `focus-ring rounded-lg ${TITLEBAR_BAR_ICON} shrink-0`
 const BAR_ACTION_ICON = 'block'
 const SITE_HOLD = 'site'
 const CONTENT = `hidden data-open:flex flex-col max-h-sm overflow-y-auto data-open:anim-combo ${LIST_PANEL}`
