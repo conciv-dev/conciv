@@ -1165,12 +1165,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     scope: Scope.Closeable,
     phase: {span: string; failed: (cause: Cause.Cause<never>) => Effect.Effect<void>},
   ): Effect.Effect<Effect.Effect<void>> =>
-    Effect.cached(
-      Scope.close(scope, Exit.void).pipe(
-        Effect.catchCause((cause) => phase.failed(cause).pipe(Effect.andThen(Effect.failCause(cause)))),
-        Effect.withSpan(phase.span),
-      ),
-    )
+    Effect.cached(Scope.close(scope, Exit.void).pipe(Effect.withSpan(phase.span), Effect.catchCause(phase.failed)))
   const stopping = await earlyRuntime.runUnit(
     'engine.start',
     Effect.gen(function* () {
