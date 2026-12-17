@@ -59,8 +59,21 @@ describe('a page shown at a device size', () => {
     expect(window.scrollY).toBe(0)
   })
 
-  test('everything is put back when it closes', () => {
+  test('everything is put back when it closes', ({onTestFinished}) => {
+    const ours = [
+      '--conciv-w',
+      '--conciv-h',
+      '--conciv-vw',
+      '--conciv-vh',
+      '--conciv-vmin',
+      '--conciv-vmax',
+      '--conciv-body',
+    ]
     const real = {width: window.innerWidth, frames: document.querySelectorAll('iframe').length}
+    document.documentElement.style.setProperty('--app-own', 'kept')
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty('--app-own')
+    })
 
     const frame = openFrame(PHONE)
     const undo = patchSurfaces(frame)
@@ -72,8 +85,8 @@ describe('a page shown at a device size', () => {
     frame.close()
 
     expect(window.innerWidth).toBe(real.width)
-    expect(document.documentElement.style.getPropertyValue('--conciv-w')).toBe('')
-    expect(document.documentElement.getAttribute('style')).toBeNull()
+    for (const property of ours) expect(document.documentElement.style.getPropertyValue(property)).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--app-own')).toBe('kept')
     expect(document.documentElement).not.toHaveClass('conciv-vp')
     expect(document.querySelectorAll('iframe')).toHaveLength(real.frames)
     expect(window.matchMedia('(max-width: 600px)').matches).toBe(false)
