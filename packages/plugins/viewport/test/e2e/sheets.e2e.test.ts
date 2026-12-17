@@ -17,6 +17,17 @@ describe('the page answers for the device while the frame is open', () => {
     return box
   }
 
+  const realAnswer = () => {
+    if (window.matchMedia('(min-width: 900px)').matches) return '95px'
+    return window.matchMedia('(max-width: 600px)').matches ? '5px' : '0px'
+  }
+
+  const lateCss = (name: string) =>
+    [
+      `@media (max-width: 600px) {.${name} {margin-left: 5px}}`,
+      `@media (min-width: 900px) {.${name} {margin-left: 95px}}`,
+    ].join('\n')
+
   const readSheets = () => {
     const texts: string[] = []
     for (const sheet of Array.from(document.styleSheets)) {
@@ -120,5 +131,75 @@ describe('the page answers for the device while the frame is open', () => {
     frame.close()
     expect(readSheets()).toEqual(before)
     style.remove()
+  })
+
+  test('CSS that arrives after the frame opens is rewritten too', async () => {
+    const adoptedBefore = document.adoptedStyleSheets
+    const frame = openFrame({width: 390, height: 844})
+    const restore = applySheets(frame)
+
+    const appended = addStyle(lateCss('vp-appended'))
+    const appendedBox = addBox('vp-appended')
+    await expect.poll(() => getComputedStyle(appendedBox).marginLeft).toBe('5px')
+
+    const host = addStyle('')
+    for (const rule of lateCss('vp-inserted').split('\n')) host.sheet?.insertRule(rule, host.sheet.cssRules.length)
+    const insertedBox = addBox('vp-inserted')
+    expect(getComputedStyle(insertedBox).marginLeft).toBe('5px')
+
+    const constructed = new CSSStyleSheet()
+    constructed.replaceSync(lateCss('vp-adopted'))
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, constructed]
+    const adoptedBox = addBox('vp-adopted')
+    expect(getComputedStyle(adoptedBox).marginLeft).toBe('5px')
+
+    const replaced = new CSSStyleSheet()
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, replaced]
+    replaced.replaceSync(lateCss('vp-replaced'))
+    const replacedBox = addBox('vp-replaced')
+    expect(getComputedStyle(replacedBox).marginLeft).toBe('5px')
+
+    restore()
+    frame.close()
+    document.adoptedStyleSheets = adoptedBefore
+    expect(getComputedStyle(appendedBox).marginLeft).toBe(realAnswer())
+    for (const node of [appended, host, appendedBox, insertedBox, adoptedBox, replacedBox]) node.remove()
+  })
+
+  test('a shadow root created while emulating is rewritten, and the widget own root is left alone', () => {
+    const frame = openFrame({width: 390, height: 844})
+    const restore = applySheets(frame)
+
+    const host = addBox('vp-host')
+    const root = host.attachShadow({mode: 'open'})
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(lateCss('vp-inner'))
+    root.adoptedStyleSheets = [sheet]
+    const inner = document.createElement('div')
+    inner.className = 'vp-inner'
+    root.append(inner)
+    expect(getComputedStyle(inner).marginLeft).toBe('5px')
+
+    const widgetHost = addBox('vp-widget')
+    widgetHost.setAttribute('data-conciv-root', '')
+    const widgetRoot = widgetHost.attachShadow({mode: 'open'})
+    const widgetSheet = new CSSStyleSheet()
+    widgetSheet.replaceSync(lateCss('vp-inner'))
+    widgetRoot.adoptedStyleSheets = [widgetSheet]
+    const widgetInner = document.createElement('div')
+    widgetInner.className = 'vp-inner'
+    widgetRoot.append(widgetInner)
+    expect(getComputedStyle(widgetInner).marginLeft).toBe(realAnswer())
+    expect(
+      Array.from(widgetSheet.cssRules)
+        .map((rule) => rule.cssText)
+        .join('\n'),
+    ).toContain('(max-width: 600px)')
+
+    restore()
+    frame.close()
+    expect(getComputedStyle(inner).marginLeft).toBe(realAnswer())
+    host.remove()
+    widgetHost.remove()
   })
 })
