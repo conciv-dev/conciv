@@ -1,13 +1,12 @@
 import {ORPCError} from '@orpc/server'
-import type {BrowserTab, BrowserTabList, BrowserTabOpen} from '@conciv/protocol/schema/browser-tab'
-import {aborted, channel} from './fake-channel.js'
-import type {FakeEngineHandlers} from './fake-types.js'
+import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import {channel} from './fake-channel.js'
+import type {FakeEngineHandlers, FakePages} from './fake-types.js'
 
 type OpenTab = {
-  readonly connectionId: string
+  readonly owner: object
   readonly tab: BrowserTab
   readonly focusedAt: number | null
-  readonly ended: PromiseWithResolvers<'closed' | 'replaced'>
 }
 
 type TabsInput = {
@@ -26,8 +25,6 @@ export function createTabs(input: TabsInput) {
   }
   const focusedAt = (tab: BrowserTab, previous: OpenTab | undefined) =>
     tab.focused ? input.now() : (previous?.focusedAt ?? null)
-  const owns = (entry: OpenTab | undefined, request: BrowserTabOpen) =>
-    entry !== undefined && entry.connectionId === request.connectionId
   const list = (): BrowserTabList => {
     const byLastFocused = (left: OpenTab, right: OpenTab) => (right.focusedAt ?? -1) - (left.focusedAt ?? -1)
     const ordered = [...open.values()].toReversed()
@@ -38,30 +35,22 @@ export function createTabs(input: TabsInput) {
     )
     return {tabs: serving.map((entry) => ({...entry.tab, focused: entry.tab.id === focusedTabId})), focusedTabId}
   }
+  const show: FakePages['show'] = (tab) => {
+    const owner = {}
+    const previous = open.get(tab.id)
+    open.delete(tab.id)
+    open.set(tab.id, {owner, tab, focusedAt: focusedAt(tab, previous)})
+    changed('tab.opened', {tabId: tab.id, tab})
+    return () => {
+      if (open.get(tab.id)?.owner !== owner) return
+      open.delete(tab.id)
+      changed('tab.closed', {tabId: tab.id})
+    }
+  }
   const handlers: FakeEngineHandlers['tabs'] = {
-    open: async (request, call) => {
-      const previous = open.get(request.tab.id)
-      const entry: OpenTab = {
-        connectionId: request.connectionId,
-        tab: request.tab,
-        focusedAt: focusedAt(request.tab, previous),
-        ended: Promise.withResolvers(),
-      }
-      open.delete(request.tab.id)
-      open.set(request.tab.id, entry)
-      changed('tab.opened', {tabId: request.tab.id, connectionId: request.connectionId, tab: request.tab})
-      previous?.ended.resolve('replaced')
-      const closed = call.signal === undefined ? new Promise<never>(() => undefined) : aborted(call.signal)
-      const outcome = await Promise.race([entry.ended.promise, closed.then(() => 'closed' as const)])
-      if (open.get(request.tab.id) === entry) {
-        open.delete(request.tab.id)
-        changed('tab.closed', {tabId: request.tab.id, connectionId: request.connectionId})
-      }
-      return outcome
-    },
     state: (request) => {
       const entry = open.get(request.tab.id)
-      if (entry === undefined || !owns(entry, request))
+      if (entry === undefined)
         throw new ORPCError('UNAVAILABLE', {message: 'The browser tab is not open on this engine.'})
       open.set(request.tab.id, {...entry, tab: request.tab, focusedAt: focusedAt(request.tab, entry)})
       changed('tab.updated', {tabId: request.tab.id, tab: request.tab})
@@ -80,5 +69,5 @@ export function createTabs(input: TabsInput) {
       yield* later
     },
   }
-  return {handlers}
+  return {handlers, show}
 }

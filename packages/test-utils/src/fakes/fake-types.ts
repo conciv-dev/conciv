@@ -4,6 +4,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {ChatCommand, ChatModels} from '@conciv/types/chat-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import type {EngineConnection, EngineTokenSource} from '@conciv/client'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 
 export type Promisable<T> = T | Promise<T>
 
@@ -114,6 +115,8 @@ export type FakeSynthetic = {
 }
 
 export type FakeSend = {readonly sessionId: string; readonly messages: readonly ChatMessage[]}
+
+export type FakePages = {readonly show: (tab: BrowserTab) => () => void}
 
 export type FakeConnectOptions = {readonly token?: string; readonly tokenSource?: EngineTokenSource}
 

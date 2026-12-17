@@ -1,18 +1,22 @@
-import {onCleanup, untrack, type Accessor} from 'solid-js'
+import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
 
 import {
   Conciv,
   makeEngineRpcClient,
   makeQueryUtils,
+  mutationOptions,
+  QueryMutationObserver,
   trustedAgain,
+  useQueryClient,
   type ConcivClient,
   type EngineClient,
   type EngineConnection,
   type QueryUtils,
 } from '@conciv/client'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {widgetErrors} from '@conciv/errors'
 
-import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
+import {reportBrowserTabChanges, useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
 import {createBrowserEngine} from './browser-engine.js'
 import {createConnectionStatus} from './connection-status.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
@@ -33,16 +37,18 @@ const engineContext = createSimpleContext({
   gate: false,
   init: (): EngineContext => {
     const platform = usePlatform()
-    const {tab} = useBrowserTab()
+    const {page} = useBrowserTab()
     const opened = openEngine(platform.engine, platform.timings?.engine)
-    const engine = opened.engine
+    const engine = showingPage(opened.engine, page)
     const firstEngine = untrack(engine)
     const servers = firstEngine === undefined
     const session = {read: (): string | null => null}
     const client = makeEngineRpcClient(
       servers ? () => engine()?.connection : callsOnceConnected(() => (engine() ?? firstEngine).connection),
-      {session: () => session.read(), tab: () => tab},
+      {session: () => session.read()},
     )
+    const utils = makeQueryUtils(client)
+    reportPage(client, utils, page)
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
@@ -53,7 +59,7 @@ const engineContext = createSimpleContext({
       servers,
       bind,
       session,
-      rpc: {client, utils: makeQueryUtils(client)},
+      rpc: {client, utils},
       pluginClient: Conciv.make(client, {server: () => engine()?.apiBase ?? ''}),
       connection: createConnectionStatus({engine, servers, platform}),
     }
@@ -66,6 +72,34 @@ export const useEngineReachability = () => engineContext.use().connection.reacha
 export const useConnected = () => engineContext.use().connection.connected
 export const useRpc = (): EngineContext['rpc'] => engineContext.use().rpc
 export const usePluginClient = (): ConcivClient => engineContext.use().pluginClient
+
+function showingPage(
+  engine: Accessor<ConnectedEngine | undefined>,
+  page: () => BrowserTab,
+): Accessor<ConnectedEngine | undefined> {
+  return createMemo(() => {
+    const connected = engine()
+    if (connected !== undefined) onCleanup(connected.connection.present(page))
+    return connected
+  })
+}
+
+function reportPage(client: EngineClient, utils: QueryUtils, page: () => BrowserTab): void {
+  const reporting = new QueryMutationObserver(
+    useQueryClient(),
+    mutationOptions({
+      mutationKey: utils.tabs.state.mutationKey(),
+      mutationFn: (tab: BrowserTab) => client.tabs.state({tab}),
+      networkMode: 'always',
+    }),
+  )
+  const changes = new AbortController()
+  onCleanup(() => {
+    changes.abort()
+    reporting.reset()
+  })
+  reportBrowserTabChanges(() => void reporting.mutate(page()).catch(() => undefined), changes.signal)
+}
 
 function openEngine(
   source: EngineSource,

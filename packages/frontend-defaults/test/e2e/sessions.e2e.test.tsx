@@ -9,6 +9,7 @@ import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
 import {pastSessions} from '../fixtures/past-sessions.js'
 import {
   addSession,
+  browserPagesVersion,
   browserTabsOnceCounted,
   renameFromElsewhere,
   startSessionElsewhere,
@@ -31,6 +32,7 @@ describe('find and switch sessions', () => {
 
     const shown = await browserTabsOnceCounted(engine, 1)
     expect(shown.tabs.map((tab) => tab.title)).toEqual([document.title])
+    const pagesBefore = await browserPagesVersion(engine)
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Beta'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Beta'}))
     expect(await screen.findByText('Today')).toBeVisible()
@@ -66,6 +68,7 @@ describe('find and switch sessions', () => {
     await expect.element(page.getByText(`On session ${beta}`)).not.toBeInTheDocument()
     const stayed = await browserTabsOnceCounted(engine, 1)
     expect(stayed.tabs.map((tab) => tab.id)).toEqual(shown.tabs.map((tab) => tab.id))
+    expect(await browserPagesVersion(engine)).toBe(pagesBefore)
 
     await user.click(screen.getByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))

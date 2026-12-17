@@ -82,9 +82,9 @@ export async function readTabRows(
     ...sessions,
     ...pages.map((page) => openPageRow(project, page)),
     ...unauthorized.map((page): UnauthorizedRow => ({
-      ...pageRow(project, page.href, page.title),
+      ...pageRow(project, page.url, page.title),
       state: 'unauthorized',
-      authorize: aiErrors.TAB_NOT_AUTHORIZED({href: page.href}).fix ?? '',
+      authorize: aiErrors.TAB_NOT_AUTHORIZED({href: page.url}).fix ?? '',
     })),
   ]
 }

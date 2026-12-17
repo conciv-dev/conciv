@@ -1,0 +1,17 @@
+---
+'@conciv/protocol': minor
+'@conciv/types': minor
+'@conciv/client': minor
+'@conciv/backend-app-api': minor
+'@conciv/backend-defaults': minor
+'@conciv/frontend-plugin-api': minor
+'@conciv/app': minor
+---
+
+A page registers itself with the engine when its socket connects. The socket's trust frame carries the whole page
+(`id, url, title, focused, visible`), the engine shows it while that socket is trusted and closes it when the socket
+goes, and a reconnect's new socket takes the page over without closing it. `tabs.open`, the request the engine never
+answered, and the widget's reopen loop for it are gone, so a reload no longer logs a failed request. A call's page is
+the page its socket shows: the `x-conciv-browser-tab-id` header and the client's `tab` option are gone, and an
+outside caller still names the page it acts on in the call's input. `tabs.state` takes `{tab}` and is accepted only
+from the socket that shows that page. `connectionId` leaves the page, its events and its row.

@@ -9,13 +9,20 @@ import {
   type ConnectionEvent,
   type ConnectionState,
 } from '@conciv/client'
-import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientContext, TrustListener} from '@conciv/client'
+import type {
+  EngineConnection,
+  EngineTrust,
+  PageSource,
+  ReachabilityListener,
+  RpcClientContext,
+  TrustListener,
+} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import type {ExchangeResult} from '@conciv/protocol'
 import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
-import type {FakeConnectOptions} from './fake-types.js'
+import type {FakeConnectOptions, FakePages} from './fake-types.js'
 
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
 const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
@@ -44,6 +51,7 @@ function refusedTrust(error: unknown): boolean {
 }
 
 export type Access = {
+  readonly pages: FakePages
   required: string | undefined
   code: string | undefined
   failures: number
@@ -57,6 +65,7 @@ type FakeConnection = {
   readonly connection: EngineConnection
   readonly revoke: () => void
   readonly reachable: (reachable: boolean) => void
+  readonly hide: () => void
 }
 
 function accepts(access: Access, token: string | undefined): boolean {
@@ -79,6 +88,19 @@ export function fakeConnection(
   options: FakeConnectOptions,
 ): FakeConnection {
   const state: {current: ConnectionState} = {current: {...createConnectionState(options.token), socket: 'open'}}
+  const page: {source: PageSource | undefined; hide: (() => void) | null} = {source: undefined, hide: null}
+  const hidePage = (): void => {
+    const stop = page.hide
+    page.hide = null
+    stop?.()
+  }
+  const showPage = (): void => {
+    const tab = page.source?.()
+    if (tab === undefined || access.up !== undefined) return
+    const stop = page.hide
+    page.hide = access.pages.show(tab)
+    stop?.()
+  }
   const trustListeners = new Set<TrustListener>()
   const reachabilityListeners = new Set<ReachabilityListener>()
   const dispatch = (event: ConnectionEvent): void => {
@@ -206,6 +228,15 @@ export function fakeConnection(
     connection: {
       link,
       trust,
+      present: (source) => {
+        page.source = source
+        showPage()
+        return () => {
+          if (page.source !== source) return
+          page.source = undefined
+          hidePage()
+        }
+      },
       reset: () => undefined,
       subscribeReachability: (listener) => {
         reachabilityListeners.add(listener)
@@ -214,8 +245,16 @@ export function fakeConnection(
       },
       version: async () => version(),
     },
-    revoke: () => dispatch({type: 'socket-closed', attempt: state.current.attempt, code: REVOKED_SOCKET_CLOSE_CODE}),
-    reachable: (reachable) => reachabilityListeners.forEach((listener) => listener(reachable)),
+    revoke: () => {
+      hidePage()
+      dispatch({type: 'socket-closed', attempt: state.current.attempt, code: REVOKED_SOCKET_CLOSE_CODE})
+    },
+    reachable: (reachable) => {
+      if (reachable) showPage()
+      else hidePage()
+      reachabilityListeners.forEach((listener) => listener(reachable))
+    },
+    hide: hidePage,
   }
 }
 

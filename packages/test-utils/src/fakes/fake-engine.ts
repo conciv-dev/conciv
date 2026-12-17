@@ -90,6 +90,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
   const drafts = new Map<string, DraftRow>()
   const required = options.loggedIn === false ? (options.token ?? crypto.randomUUID()) : options.token
   const access: Access = {
+    pages: tabs,
     required,
     code: undefined,
     failures: 0,
@@ -212,6 +213,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     dispose: () => {
       events.end()
       endLinks(access)
+      access.connections.forEach((made) => made.hide())
       access.connections.clear()
     },
   }

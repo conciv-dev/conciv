@@ -14,8 +14,6 @@ export const CONCIV_ORIGIN_HEADER = 'x-conciv-origin'
 
 export const CONCIV_CLIENT_HEADER = 'x-conciv-client'
 
-export const CONCIV_BROWSER_TAB_HEADER = 'x-conciv-browser-tab-id'
-
 export const DraftItemSchema = z.object({key: z.string(), value: z.json()})
 
 export type DraftItem = z.infer<typeof DraftItemSchema>

@@ -1,12 +1,6 @@
 import {Effect, Exit, Scope} from 'effect'
 import {Socket} from 'effect/socket'
-import {SOCKET_PAGE_HREF_MAX_LENGTH, SOCKET_PAGE_TITLE_MAX_LENGTH, type SocketPage} from '@conciv/protocol'
-import {
-  makeEngineConnection,
-  type EngineConnection,
-  type EngineTokenSource,
-  type PageSource,
-} from './engine-connection.js'
+import {makeEngineConnection, type EngineConnection, type EngineTokenSource} from './engine-connection.js'
 import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 
 export {
@@ -28,6 +22,7 @@ export {
   type EngineTrust,
   type EngineUnreachable,
   type ReachabilityListener,
+  type PageSource,
   type RpcClientContext,
   type SessionAccessor,
   type TrustListener,
@@ -39,15 +34,6 @@ export type BrowserEngineConnectionOptions = {
   readonly token?: string
   readonly tokenSource?: EngineTokenSource
   readonly timings?: Partial<EngineConnectionTimings>
-  readonly page?: PageSource
-}
-
-function currentPage(): SocketPage | undefined {
-  if (typeof location === 'undefined' || typeof document === 'undefined') return undefined
-  return {
-    href: `${location.origin}${location.pathname}`.slice(0, SOCKET_PAGE_HREF_MAX_LENGTH),
-    title: document.title.slice(0, SOCKET_PAGE_TITLE_MAX_LENGTH),
-  }
 }
 
 export function normalizeApiBase(apiBase: string): string {
@@ -67,7 +53,6 @@ export function makeBrowserEngineConnection(
       {...defaultEngineConnectionTimings, ...options.timings},
       options.token,
       options.tokenSource,
-      options.page ?? currentPage,
     ).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
   )
   return {

@@ -2,7 +2,7 @@ import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
-import {makeRpcClient} from '@conciv/client'
+import {makeBrowserEngineConnection, makeRpcClient} from '@conciv/client'
 import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
@@ -559,9 +559,7 @@ describe('the agent moves to another session on the same widget', () => {
 })
 
 describe('a page that connects again', () => {
-  test('the same page opening again from another connection ends the call that waited on it', async ({
-    createEngine,
-  }) => {
+  test('the same page presented again by another socket ends the call that waited on it', async ({createEngine}) => {
     const engine = await startEngine(createEngine)
     await showWidget(engine)
     const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
@@ -570,10 +568,8 @@ describe('a page that connects again', () => {
     const [shownTab] = (await host.tabs.list({})).tabs
     expect(shownTab).toEqual(expect.objectContaining({id: expect.any(String)}))
     const reopened = await engine.event('tab.opened', {data: {tabId: shownTab?.id}})
-    const left = new AbortController()
-    const staleOpen =
-      shownTab &&
-      host.tabs.open({connectionId: crypto.randomUUID(), tab: shownTab}, {signal: left.signal}).catch(() => 'left')
+    const reconnected = makeBrowserEngineConnection(engine.address.apiBase, {token: engine.address.token})
+    if (shownTab !== undefined) reconnected.present(() => shownTab)
     await reopened.arrived
     expect(JSON.parse((await lateShip).message)).toEqual(
       expect.objectContaining({
@@ -581,8 +577,7 @@ describe('a page that connects again', () => {
       }),
     )
     await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    left.abort()
-    expect(await staleOpen).toBe('left')
+    reconnected.dispose()
   })
 })
 

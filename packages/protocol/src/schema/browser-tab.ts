@@ -57,11 +57,5 @@ export type BrowserTab = z.infer<typeof BrowserTab>
 export const BrowserTabList = z.object({tabs: z.array(BrowserTab), focusedTabId: BrowserTabId.nullable()})
 export type BrowserTabList = z.infer<typeof BrowserTabList>
 
-export const BrowserTabOpen = z.object({
-  connectionId: z.string().min(1).max(256),
-  tab: BrowserTab,
-})
-export type BrowserTabOpen = z.infer<typeof BrowserTabOpen>
-
 export const BrowserTabsChange = z.object({version: z.number().int().nonnegative()})
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>

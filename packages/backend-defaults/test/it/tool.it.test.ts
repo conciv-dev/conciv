@@ -1,15 +1,8 @@
 import {describe} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
-import {browserClient} from '@internal/engine-kit'
+import {browserClient, type BrowserClient} from '@internal/engine-kit'
 import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
-import {
-  BrowserTabId,
-  CONCIV_BROWSER_TAB_HEADER,
-  CONCIV_CLIENT_HEADER,
-  CONCIV_ORIGIN_HEADER,
-  CONCIV_SESSION_HEADER,
-  SessionId,
-} from '@conciv/types/chat-types'
+import {BrowserTabId, CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 
@@ -63,28 +56,16 @@ describe.concurrent('plugin tools', () => {
     expect((await measure.failure({length: 2})).message).toContain(
       'No browser tab is open. Ask the user to open the page with the conciv panel',
     )
-    const VISIBLE = 'tab_00000000-0000-4000-8000-000000000001'
-    const HIDDEN = 'tab_00000000-0000-4000-8000-000000000002'
-    const UNKNOWN = 'tab_00000000-0000-4000-8000-000000000003'
-    const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    const tabsGone = new AbortController()
-    const held: Promise<unknown>[] = []
-    const open = async (id: string, visible: boolean) => {
+    const VISIBLE = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
+    const HIDDEN = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
+    const UNKNOWN = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000003')
+    const sockets: BrowserClient[] = []
+    const open = async (id: BrowserTabId, visible: boolean) => {
       const opened = await engine.event('tab.opened', {data: {tabId: id}})
-      const holding = widget.tabs.open(
-        {
-          connectionId: `connection-${id}`,
-          tab: {id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible},
-        },
-        {signal: tabsGone.signal},
-      )
-      held.push(holding)
-      await Promise.race([
-        opened.arrived,
-        holding.then((outcome) => {
-          throw new Error(`The tab ${id} ended ${String(outcome)} before it opened`)
-        }),
-      ])
+      const socket = browserClient(engine.address.apiBase, {token: engine.address.token})
+      sockets.push(socket)
+      socket.present(() => ({id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible}))
+      await opened.arrived
     }
     await open(VISIBLE, true)
     await open(HIDDEN, false)
@@ -111,7 +92,6 @@ describe.concurrent('plugin tools', () => {
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
       `The browser tab ${UNKNOWN} is not open. Call browser_tabs.list`,
     )
-
     const stranger = await engine.newSession('Stranger')
     expect(await stranger.tool('measure_in_tab_direct').call({length: 2})).toEqual({
       tab: VISIBLE,
@@ -124,17 +104,10 @@ describe.concurrent('plugin tools', () => {
       expect.not.arrayContaining([expect.objectContaining({name: 'measure_in_tab_direct'})]),
     )
 
-    tabsGone.abort()
-    await Promise.all(
-      held.map((holding) =>
-        holding.catch((error: unknown) => {
-          if (error !== tabsGone.signal.reason) throw error
-        }),
-      ),
-    )
+    for (const socket of sockets) socket.close()
   })
 
-  test('with no page open a tool the agent rules deny is offered to nobody; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from, an rpc tool call that names the page in its input lands in that page, an outside call that claims a page with the tab header is refused, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names, and a malformed tab header is refused', async ({
+  test('with no page open a tool the agent rules deny is offered to nobody; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from, an rpc tool call that names the page in its input lands in that page, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names', async ({
     createEngine,
     expect,
   }) => {
@@ -150,14 +123,14 @@ describe.concurrent('plugin tools', () => {
     )
     const page = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000004')
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    const pageGone = new AbortController()
-    const holding = widget.tabs.open(
-      {
-        connectionId: 'never-opened',
-        tab: {id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true},
-      },
-      {signal: pageGone.signal},
-    )
+    const neverOpened = browserClient(engine.address.apiBase, {token: engine.address.token})
+    neverOpened.present(() => ({
+      id: page,
+      url: 'http://localhost:5173/shelf',
+      title: 'Plant shelf',
+      focused: true,
+      visible: true,
+    }))
 
     await expect
       .poll(() => engine.outside().tabs())
@@ -193,20 +166,6 @@ describe.concurrent('plugin tools', () => {
     })
     reading.abort()
 
-    const claiming = makeRpcClient(engine.address.apiBase, {
-      token: engine.address.token,
-      headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal', [CONCIV_BROWSER_TAB_HEADER]: page},
-    })
-    await expect(claiming.registry.invoke({name: 'measure_in_tab', input: {length: 6}})).rejects.toMatchObject({
-      code: 'BAD_REQUEST',
-      message: expect.stringContaining("name the page to act on as the call's tabId input"),
-    })
-    await expect(
-      claiming.registry.invoke({name: 'measure_in_tab', input: {length: 6}, tabId: page}),
-    ).rejects.toMatchObject({
-      code: 'BAD_REQUEST',
-      message: expect.stringContaining("name the page to act on as the call's tabId input"),
-    })
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: engine.session.id})).messages)).not.toContain(page)
 
     const named = await engine
@@ -224,13 +183,12 @@ describe.concurrent('plugin tools', () => {
       focused: true,
       visible: true,
     }
-    const shown = [widget.tabs.open({connectionId: 'shelf-chat', tab: shelf}, {signal: pageGone.signal})]
-    await expect.poll(() => widget.tabs.list({tabId: shelfPage})).toMatchObject({tabs: [{id: shelfPage}]})
     const fromPage = browserClient(engine.address.apiBase, {
       token: engine.address.token,
       session: () => engine.session.id,
-      tab: () => shelfPage,
     })
+    fromPage.present(() => shelf)
+    await expect.poll(() => widget.tabs.list({tabId: shelfPage})).toMatchObject({tabs: [{id: shelfPage}]})
 
     const held = await engine.gate()
     await engine.reply(TestLLM.toolCall('m1', 'measure_in_tab_direct', {length: 3}), TestLLM.text('Measured'))
@@ -260,17 +218,8 @@ describe.concurrent('plugin tools', () => {
       expect.objectContaining({role: 'tool', toolCallId: 'm2', content: expect.stringContaining(page)}),
     )
 
-    const malformed = makeRpcClient(engine.address.apiBase, {
-      token: engine.address.token,
-      headers: {[CONCIV_SESSION_HEADER]: engine.session.id, [CONCIV_BROWSER_TAB_HEADER]: 'tab_not-a-tab'},
-    })
-    await expect(malformed.registry.invoke({name: 'measure_in_tab_direct', input: {length: 5}})).rejects.toMatchObject({
-      code: 'BAD_REQUEST',
-    })
-
     fromPage.close()
-    pageGone.abort()
-    await Promise.all([holding, ...shown].map((open) => open.catch(() => 'closed')))
+    neverOpened.close()
   })
 
   test('an outside agent calls a tool that is not in code mode by its own name, and code mode does not have it', async ({

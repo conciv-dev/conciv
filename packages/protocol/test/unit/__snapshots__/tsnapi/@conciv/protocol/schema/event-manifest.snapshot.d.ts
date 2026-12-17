@@ -1229,7 +1229,6 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
   }>>, never, never>;
   readonly data: Schema.Struct<{
     readonly tabId: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
-    readonly connectionId: Schema.String;
     readonly tab: Schema.Struct<{
       readonly id: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
       readonly url: Schema.String;
@@ -1247,7 +1246,6 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
   };
   data: Schema.Struct<{
     readonly tabId: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
-    readonly connectionId: Schema.String;
     readonly tab: Schema.Struct<{
       readonly id: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
       readonly url: Schema.String;
@@ -1346,8 +1344,7 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     }>, never, never>;
   }>>, never, never>;
   readonly data: Schema.Struct<{
-    readonly tabId: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
-    readonly connectionId: Schema.String;
+    tabId: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
   }>;
 }> & {
   type: "tab.closed";
@@ -1357,8 +1354,7 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
     readonly aggregate: string;
   };
   data: Schema.Struct<{
-    readonly tabId: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
-    readonly connectionId: Schema.String;
+    tabId: Schema.refine<string & import("zod").$brand<"ConcivBrowserTabId">, Schema.String>;
   }>;
 }, Schema.Struct<{
   readonly id: Schema.brand<Schema.String, "Event.ID"> & {

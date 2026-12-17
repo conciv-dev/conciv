@@ -25,7 +25,7 @@ import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {
-  BrowserTabOpen,
+  BrowserTab,
   BrowserTabList,
   BrowserTabsChange,
   WidgetHistoryAppend,
@@ -232,21 +232,10 @@ export const ENGINE_TOKEN_MAX_LENGTH = 512
 
 export const SOCKET_TRUST_FRAME = 'conciv:trust'
 
-export const SOCKET_PAGE_HREF_MAX_LENGTH = 2_048
-
-export const SOCKET_PAGE_TITLE_MAX_LENGTH = 256
-
-export const SocketPageSchema = z.object({
-  href: z.url({protocol: /^https?$/}).max(SOCKET_PAGE_HREF_MAX_LENGTH),
-  title: z.string().max(SOCKET_PAGE_TITLE_MAX_LENGTH),
-})
-
-export type SocketPage = z.infer<typeof SocketPageSchema>
-
 export const SocketTrustFrameSchema = z.object({
   type: z.literal(SOCKET_TRUST_FRAME),
   token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
-  page: SocketPageSchema.optional().catch(undefined),
+  page: BrowserTab.optional().catch(undefined),
 })
 
 export type SocketTrustFrame = z.infer<typeof SocketTrustFrameSchema>
@@ -445,8 +434,10 @@ export const contract = {
       .output(z.object({harnessId: z.string()})),
   },
   tabs: {
-    open: oc.input(BrowserTabOpen).output(z.enum(['closed', 'replaced'])),
-    state: oc.errors(engineContractErrors('UNAVAILABLE')).input(BrowserTabOpen).output(Ok),
+    state: oc
+      .errors(engineContractErrors('UNAVAILABLE'))
+      .input(z.object({tab: BrowserTab}))
+      .output(Ok),
     list: oc.input(z.object({tabId: BrowserTabId.optional()})).output(BrowserTabList),
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },

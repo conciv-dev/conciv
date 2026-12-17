@@ -211,12 +211,12 @@ export interface Composer {
 }
 
 export interface AttachedSession extends SessionRef {
-  readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
+  readonly browserTab: {readonly id: BrowserTabId}
 }
 
 export interface MountedSession extends SessionRef {
   readonly visit: object
-  readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
+  readonly browserTab: {readonly id: BrowserTabId}
   readonly directory: string
   /** @remarks Not implemented yet. Always undefined in this version. */
   readonly local: boolean | undefined

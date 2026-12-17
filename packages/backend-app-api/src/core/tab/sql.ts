@@ -3,7 +3,6 @@ import type {BrowserTabId} from '@conciv/types/chat-types'
 
 export const TabTable = sqliteTable('tabs', {
   id: text().$type<BrowserTabId>().primaryKey(),
-  connection_id: text().notNull(),
   url: text().notNull(),
   title: text().notNull(),
   focused_at: integer(),

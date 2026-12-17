@@ -75,6 +75,18 @@ async function onceTabsRead<T>(engine: FakeEngine, read: (client: EngineClient) 
   throw new Error('the engine stopped reporting browser tab changes')
 }
 
+export async function browserPagesVersion(engine: FakeEngine): Promise<number> {
+  const watching = new AbortController()
+  try {
+    const changes = await engineClient(engine).tabs.changes(undefined, {signal: watching.signal})
+    const first = await changes.next()
+    if (first.done === true) throw new Error('the engine ended the browser tab changes')
+    return first.value.version
+  } finally {
+    watching.abort()
+  }
+}
+
 export function browserTabsOnceCounted(engine: FakeEngine, count: number) {
   return onceTabsRead(engine, async (client) => {
     const listed = await client.tabs.list({})

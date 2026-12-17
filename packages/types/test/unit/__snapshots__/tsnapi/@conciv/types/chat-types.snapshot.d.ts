@@ -189,7 +189,6 @@ export declare const ChatToolsSchema: z.ZodObject<{
 }, z.core.$strip>;
 export declare const CODE_MODE_EXTERNAL_PREFIX: string;
 export declare const CODE_MODE_TIMEOUT_MS: number;
-export declare const CONCIV_BROWSER_TAB_HEADER: string;
 export declare const CONCIV_CLIENT_HEADER: string;
 export declare const CONCIV_HARNESS_SESSION_HEADER: string;
 export declare const CONCIV_ORIGIN_HEADER: string;

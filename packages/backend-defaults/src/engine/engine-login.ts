@@ -6,8 +6,9 @@ import {Effect} from 'effect'
 import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
 import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
-import {type ExchangeRefusal, type SocketPage, type SocketTrustFrame} from '@conciv/protocol'
+import {type ExchangeRefusal, type SocketTrustFrame} from '@conciv/protocol'
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {createConcivStateDir} from '@conciv/home/state-dir'
@@ -248,10 +249,10 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
 
 const MAX_UNAUTHORIZED_PAGES = 32
 
-export type UnauthorizedPage = SocketPage
+export type UnauthorizedPage = BrowserTab
 
 export type UnauthorizedPages = {
-  seen: (connection: object, page: SocketPage) => void
+  seen: (connection: object, page: BrowserTab) => void
   forget: (connection: object) => void
   list: () => UnauthorizedPage[]
 }
@@ -297,9 +298,24 @@ type GatedConnection =
   | {phase: 'open'; socket: EngineSocket; release: (() => void) | null}
   | {phase: 'closed'}
 
-export function rpcSocketGate(trust: ConnectionTrust, connectUrl: string): RpcSocketGate {
-  const presented = connectToken(connectUrl)
+export type ShowPage = (page: BrowserTab) => () => void
+
+export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: string; show: ShowPage}): RpcSocketGate {
+  const presented = connectToken(socket.connectUrl)
   const connection: {current: GatedConnection} = {current: {phase: 'connecting'}}
+  const page: {held: BrowserTab | undefined; hide: (() => void) | null} = {held: undefined, hide: null}
+  const trusted = (): boolean => connection.current.phase === 'open' && connection.current.release !== null
+  const hide = (): void => {
+    const stop = page.hide
+    page.hide = null
+    stop?.()
+  }
+  const show = (): void => {
+    if (page.held === undefined || !trusted()) return
+    const stop = page.hide
+    page.hide = socket.show(page.held)
+    stop?.()
+  }
   const admit = (token: string): boolean => {
     const current = connection.current
     if (current.phase !== 'open') return false
@@ -308,31 +324,34 @@ export function rpcSocketGate(trust: ConnectionTrust, connectUrl: string): RpcSo
     current.release?.()
     connection.current = {...current, release}
     trust.unauthorized.forget(connection)
+    show()
     return true
   }
   const allows = (path: readonly string[]): boolean => {
     const current = connection.current
     if (current.phase === 'closed') return false
-    return (current.phase === 'open' && current.release !== null) || isAuthProcedure(path)
+    return trusted() || isAuthProcedure(path)
   }
   return {
-    trust: {allows, admit},
+    trust: {allows, admit, page: () => (page.hide === null ? null : (page.held?.id ?? null))},
     engineCaller: trust.isEngine(presented),
-    open: (socket) => {
+    open: (opened) => {
       if (connection.current.phase !== 'connecting') return
-      connection.current = {phase: 'open', socket, release: null}
+      connection.current = {phase: 'open', socket: opened, release: null}
       if (presented !== '') admit(presented)
     },
     present: (frame: SocketTrustFrame) => {
+      page.held = frame.page
       if (admit(frame.token)) return
-      const current = connection.current
-      if (current.phase === 'open' && current.release === null && frame.page !== undefined)
-        trust.unauthorized.seen(connection, frame.page)
+      show()
+      if (trusted() || frame.page === undefined) return
+      trust.unauthorized.seen(connection, frame.page)
     },
     close: () => {
       const current = connection.current
       connection.current = {phase: 'closed'}
       trust.unauthorized.forget(connection)
+      hide()
       if (current.phase === 'open') current.release?.()
     },
   }

@@ -48,16 +48,15 @@ import {
 import {Socket} from 'effect/socket'
 import {focusManager} from '@tanstack/query-core'
 import {
-  CONCIV_BROWSER_TAB_HEADER,
   CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
   CONCIV_SESSION_HEADER,
-  type BrowserTabId,
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
-import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult, type SocketPage} from '@conciv/protocol'
+import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult} from '@conciv/protocol'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {
@@ -77,7 +76,6 @@ import {Log} from '@internal/log'
 
 export type RpcClientContext = RetryLinkPluginContext & {
   concivSessionId?: string
-  concivBrowserTab?: BrowserTabId
   concivOrigin?: 'hub'
   concivClient?: string
   concivHarnessSessionId?: HarnessSessionId
@@ -91,7 +89,7 @@ export type ReachabilityListener = (reachable: boolean) => void
 
 export type EngineTokenSource = () => Promise<string>
 
-export type PageSource = () => SocketPage | undefined
+export type PageSource = () => BrowserTab | undefined
 
 export type EngineTrust = {
   isTrusted: () => boolean
@@ -106,6 +104,7 @@ export type EngineTrust = {
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>
   readonly trust: EngineTrust
+  readonly present: (page: PageSource) => () => void
   readonly reset: () => void
   readonly subscribeReachability: (listener: ReachabilityListener) => () => void
   readonly version: () => Promise<string | null>
@@ -216,10 +215,9 @@ function closeCode(error: Socket.SocketError): number {
 }
 
 export function callHeaders(options: ClientOptions<RpcClientContext>): Record<string, string> {
-  const {concivSessionId, concivBrowserTab, concivOrigin, concivClient, concivHarnessSessionId} = options.context
+  const {concivSessionId, concivOrigin, concivClient, concivHarnessSessionId} = options.context
   return {
     ...(concivSessionId ? {[CONCIV_SESSION_HEADER]: concivSessionId} : {}),
-    ...(concivBrowserTab ? {[CONCIV_BROWSER_TAB_HEADER]: concivBrowserTab} : {}),
     ...(concivOrigin ? {[CONCIV_ORIGIN_HEADER]: concivOrigin} : {}),
     ...(concivClient ? {[CONCIV_CLIENT_HEADER]: concivClient} : {}),
     ...(concivHarnessSessionId ? {[CONCIV_HARNESS_SESSION_HEADER]: concivHarnessSessionId} : {}),
@@ -289,7 +287,6 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   timings: EngineConnectionTimings = defaultEngineConnectionTimings,
   engineToken?: string,
   engineTokenSource?: EngineTokenSource,
-  page?: PageSource,
 ) {
   const services = yield* Effect.context<never>()
   const run = Effect.runPromiseWith(services)
@@ -323,6 +320,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const transitions = yield* Semaphore.make(1)
   const frames = yield* PubSub.sliding<void>(1)
   const visible = yield* Ref.make(true)
+  const shown = yield* Ref.make(Option.none<PageSource>())
 
   const current = (): ConnectionState => SubscriptionRef.getUnsafe(state)
   const disposed = (): boolean => current().socket === 'disposed'
@@ -465,9 +463,22 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     )
 
   const sendTrustFrame = (token: string) =>
-    writer
-      .write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: page?.()}))
-      .pipe(Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})))
+    Ref.get(shown).pipe(
+      Effect.flatMap((page) =>
+        writer.write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: Option.getOrUndefined(page)?.()})),
+      ),
+      Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})),
+    )
+
+  const presentPage = (page: PageSource): Effect.Effect<void> =>
+    Ref.set(shown, Option.some(page)).pipe(
+      Effect.andThen(
+        Effect.suspend(() => {
+          const held = current()
+          return held.socket === 'open' && held.token !== undefined ? sendTrustFrame(held.token) : Effect.void
+        }),
+      ),
+    )
 
   const after = (delay: Duration.Duration, event: ConnectionEvent) =>
     Effect.andThen(Duration.isZero(delay) ? Effect.void : Effect.sleep(delay), dispatch(event))
@@ -777,6 +788,14 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const connection: EngineConnection = {
     link,
     trust,
+    present: (page) => {
+      runDetached(presentPage(page))
+      return () => {
+        runDetached(
+          Ref.update(shown, (held) => (Option.exists(held, (source) => source === page) ? Option.none() : held)),
+        )
+      }
+    },
     reset: () => {
       runDetached(dispatch({type: 'reset-requested'}))
     },

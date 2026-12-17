@@ -15,6 +15,7 @@ export type RpcHeaders = Readonly<Record<string, string | string[] | undefined>>
 export type RpcSocketTrust = {
   allows: (_: readonly string[]) => boolean;
   admit: (_: string) => boolean;
+  page: () => BrowserTabId | null;
 };
 // #endregion
 

@@ -4,7 +4,6 @@
 // #region Types
 export type BrowserTab = z.infer<typeof BrowserTab>;
 export type BrowserTabList = z.infer<typeof BrowserTabList>;
-export type BrowserTabOpen = z.infer<typeof BrowserTabOpen>;
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>;
 export type HistoryCommand = z.infer<typeof HistoryCommand>;
 export type WidgetHistoryAppend = z.infer<typeof WidgetHistoryAppend>;
@@ -32,16 +31,6 @@ export declare const BrowserTabList: z.ZodObject<{
     visible: z.ZodBoolean;
   }, z.core.$strip>>;
   focusedTabId: z.ZodNullable<z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">>;
-}, z.core.$strip>;
-export declare const BrowserTabOpen: z.ZodObject<{
-  connectionId: z.ZodString;
-  tab: z.ZodObject<{
-    id: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
-    url: z.ZodString;
-    title: z.ZodString;
-    focused: z.ZodBoolean;
-    visible: z.ZodBoolean;
-  }, z.core.$strip>;
 }, z.core.$strip>;
 export declare const BrowserTabsChange: z.ZodObject<{
   version: z.ZodNumber;

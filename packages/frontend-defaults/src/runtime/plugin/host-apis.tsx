@@ -1,8 +1,7 @@
-import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
-  createRenderEffect,
   createSignal,
   from,
   getOwner,
@@ -10,13 +9,10 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
-  useContext,
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
-import {Effect, Fiber} from 'effect'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
-import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
@@ -471,7 +467,6 @@ function useRoutedSessions() {
 
 export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
-  const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
   const {utils} = useRpc()
   const paneDrafts = usePaneDrafts()
@@ -533,11 +528,9 @@ export function createPluginAttachment(apis: HostApis) {
     return key && view?.key === key ? view : undefined
   })
 
-  const browserTab = Object.freeze({
-    id: useBrowserTab().tab,
-    connectionId: crypto.randomUUID(),
-  })
-  const redact = (href: string) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)
+  const page = useBrowserTab()
+  const browserTab = Object.freeze({id: page.tab})
+  onCleanup(page.redactUrls((href) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)))
 
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 
@@ -561,20 +554,6 @@ export function createPluginAttachment(apis: HostApis) {
       },
     }
   })
-
-  createRenderEffect(
-    on([connection, attachedRoot], ([connected, root]) => {
-      if (!connected || root === undefined || !engine.compatible) return
-      const held = Effect.runFork(
-        openBrowserTab({
-          client: engine.client,
-          browserTab,
-          redact: (href) => untrack(() => redact(href)),
-        }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),
-      )
-      onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))
-    }),
-  )
 
   const phone = usePageHost().phone
   const mobileViews = createMobileViews()

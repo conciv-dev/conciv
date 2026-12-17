@@ -3,19 +3,16 @@ import type {ContractedRouter} from '@orpc/server'
 import {Effect, Stream} from 'effect'
 import type {contract} from '@conciv/protocol'
 import * as Tab from '@conciv/backend-app-api/core/tab'
-import {os, type EngineRpcContext} from './mount.js'
+import {tabErrors} from '@conciv/errors'
+import {callerPage, os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
 export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcContext> {
   return {
-    open: os.tabs.open.handler(
-      handlerGen(function* ({input}) {
-        return yield* Tab.Service.use((tabs) => tabs.open(input)).pipe(Effect.scoped)
-      }),
-    ),
     state: os.tabs.state.handler(
-      handlerGen(function* ({input}) {
-        yield* Tab.Service.use((tabs) => tabs.update(input))
+      handlerGen(function* ({input, context}) {
+        if (callerPage(context) !== input.tab.id) return yield* Effect.fail(tabErrors.NOT_OPEN())
+        yield* Tab.Service.use((tabs) => tabs.update(input.tab))
         return {ok: true as const}
       }),
     ),

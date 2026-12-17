@@ -1,5 +1,7 @@
 import {describe} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
+import {browserClient} from '@internal/engine-kit'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 
@@ -291,14 +293,14 @@ describe.concurrent('session.synthetic', () => {
     },
   )
 
-  test('a page opens with no chat, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, the engine restarts and the page opens again, and deleting a chat leaves the page open', async ({
+  test('a page is listed while its socket is connected, a second joins, focus moves, a reconnect takes the page over so the old socket leaves it open, the closing socket closes it once, no other socket updates it, the engine restarts and the page connects again, and deleting a chat leaves the page open', async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine({logLevel: 'info'})
-    const FIRST_TAB = 'tab_00000000-0000-4000-8000-000000000001'
-    const SECOND_TAB = 'tab_00000000-0000-4000-8000-000000000002'
-    const openTab = (id: string, focused: boolean) => ({
+    const FIRST_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
+    const SECOND_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
+    const openTab = (id: BrowserTabId, focused: boolean) => ({
       id,
       url: 'http://localhost:5173/shelf',
       title: 'Plant shelf',
@@ -308,70 +310,66 @@ describe.concurrent('session.synthetic', () => {
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const {sessionId} = await widget.sessions.create()
     await widget.sessions.rename({sessionId, title: 'Plant shelf'})
+    const reading = new AbortController()
+    const closings = (await widget.event.subscribe({types: ['tab.closed']}, {signal: reading.signal}))[
+      Symbol.asyncIterator
+    ]()
     const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await changes.next()
-    const secondWidget = new AbortController()
+    const first = browserClient(engine.address.apiBase, {token: engine.address.token})
+    const second = browserClient(engine.address.apiBase, {token: engine.address.token})
+    const reconnected = browserClient(engine.address.apiBase, {token: engine.address.token})
 
-    const firstOpen = widget.tabs.open({connectionId: 'widget-1', tab: openTab(FIRST_TAB, false)})
+    first.present(() => openTab(FIRST_TAB, false))
     await changes.next()
-    const secondOpen = widget.tabs.open(
-      {connectionId: 'widget-2', tab: openTab(SECOND_TAB, true)},
-      {signal: secondWidget.signal},
-    )
+    second.present(() => openTab(SECOND_TAB, true))
     await changes.next()
     await expect(widget.tabs.list({})).resolves.toEqual({
       tabs: [openTab(SECOND_TAB, true), openTab(FIRST_TAB, false)],
       focusedTabId: SECOND_TAB,
     })
 
-    await widget.tabs.state({connectionId: 'widget-1', tab: openTab(FIRST_TAB, true)})
+    await first.rpc.tabs.state({tab: openTab(FIRST_TAB, true)})
     await changes.next()
     await expect(widget.tabs.list({})).resolves.toEqual({
       tabs: [openTab(FIRST_TAB, true), openTab(SECOND_TAB, false)],
       focusedTabId: FIRST_TAB,
     })
 
-    const reopen = widget.tabs.open({connectionId: 'widget-1', tab: openTab(FIRST_TAB, true)})
-    await expect(firstOpen).resolves.toBe('replaced')
+    reconnected.present(() => openTab(FIRST_TAB, true))
     await changes.next()
-    await expect(widget.tabs.list({})).resolves.toMatchObject({tabs: [{id: FIRST_TAB}, {id: SECOND_TAB}]})
-
-    const letGo = 'data.rpc.method == "tabs.open" && has(data.abort)'
-    const letGoRow = expect.objectContaining({
-      level: 'info',
-      data: expect.objectContaining({
-        abort: expect.objectContaining({reason: 'AbortError: Client connection prematurely closed.'}),
-      }),
-    })
-    const letGoTail = await widget.logs.tail({where: letGo})
-    const letGoLogged = letGoTail.next()
-    secondWidget.abort()
-    await expect(secondOpen).rejects.toThrow()
-    expect((await letGoLogged).value).toEqual(letGoRow)
-    await letGoTail.return()
-    expect((await widget.logs.query({where: letGo})).events).toEqual([letGoRow])
+    first.close()
+    second.close()
     await changes.next()
+    expect((await closings.next()).value).toMatchObject({type: 'tab.closed', data: {tabId: SECOND_TAB}})
     await expect(widget.tabs.list({})).resolves.toEqual({
       tabs: [openTab(FIRST_TAB, true)],
       focusedTabId: FIRST_TAB,
     })
-    await expect(widget.tabs.state({connectionId: 'widget-2', tab: openTab(SECOND_TAB, true)})).rejects.toThrow(
+    await expect(widget.tabs.state({tab: openTab(FIRST_TAB, true)})).rejects.toThrow(
       expect.objectContaining({code: 'UNAVAILABLE'}),
     )
+    await expect(reconnected.rpc.tabs.state({tab: openTab(SECOND_TAB, true)})).rejects.toThrow(
+      expect.objectContaining({code: 'UNAVAILABLE'}),
+    )
+    expect((await widget.logs.query({where: 'has(data.abort)'})).events).toEqual([])
 
-    const reopenEnded = Promise.allSettled([reopen])
+    reading.abort()
+    await changes.return?.()
+    reconnected.close()
     await engine.restart()
-    await reopenEnded
     await expect(widget.tabs.list({})).resolves.toEqual({tabs: [], focusedTabId: null})
 
     const restarted = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await restarted.next()
-    const afterRestart = widget.tabs.open({connectionId: 'widget-3', tab: openTab(FIRST_TAB, false)})
+    const afterRestart = browserClient(engine.address.apiBase, {token: engine.address.token})
+    afterRestart.present(() => openTab(FIRST_TAB, false))
     await restarted.next()
     await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, true)], focusedTabId: FIRST_TAB})
 
     await widget.sessions.delete({sessionId})
     await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, true)], focusedTabId: FIRST_TAB})
-    void afterRestart.catch(() => 'closed')
+    await restarted.return?.()
+    afterRestart.close()
   })
 })

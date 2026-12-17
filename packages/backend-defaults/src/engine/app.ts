@@ -126,6 +126,7 @@ import {
   type ConnectionTrust,
   type GatedFetch,
   type LoginAnnouncement,
+  type ShowPage,
   type TrustedBrowsers,
 } from './engine-login.js'
 import type {OpenInEditor} from './editor/open.js'
@@ -361,6 +362,22 @@ const HealthSchema = z.object({
 
 export type CoreVars = CorsVars & McpVars
 
+function showPageOn(runtime: PluginHost): ShowPage {
+  return (page) => {
+    const scope = Scope.makeUnsafe()
+    const failed = (cause: Cause.Cause<never>) => Log.error('[core] a page the engine shows failed', {cause})
+    const shown = runtime.runUnit(
+      'tabs.show',
+      Tab.Service.use((tabs) => tabs.show(page)).pipe(Scope.provide(scope), Effect.catchCause(failed)),
+    )
+    return () => {
+      void shown.then(() =>
+        runtime.runUnit('tabs.close', Scope.close(scope, Exit.void).pipe(Effect.catchCause(failed))),
+      )
+    }
+  }
+}
+
 function composeRoutes(
   vars: CoreVars & {harnessId: string},
   rpc: ReturnType<typeof makeRpcRouter>,
@@ -369,6 +386,7 @@ function composeRoutes(
     version: (() => string | undefined) | undefined
     onShutdown?: () => void
     trust: ConnectionTrust
+    showPage: ShowPage
     runtime: EngineRuntime
     tracer: Tracer | undefined
     callContext: (logger: RequestLogger | undefined) => Promise<object>
@@ -404,7 +422,7 @@ function composeRoutes(
         upgrade: upgradeWebSocket,
         onError: (message) =>
           deps.runtime.logInUnit('rpc.socket', Log.error('the rpc socket failed', {detail: message})),
-        gate: (c) => rpcSocketGate(deps.trust, c.req.url),
+        gate: (c) => rpcSocketGate(deps.trust, {connectUrl: c.req.url, show: deps.showPage}),
         callContext: deps.callContext,
         events: deps.events,
       }),
@@ -1141,6 +1159,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       version: opts.app?.version,
       onShutdown: opts.onShutdown,
       trust,
+      showPage: showPageOn(pluginHost),
       runtime: pluginHost,
       tracer,
       callContext: makeCallContext(pluginHost),
