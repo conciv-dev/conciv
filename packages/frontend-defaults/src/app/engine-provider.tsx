@@ -84,6 +84,16 @@ function showingPage(
   })
 }
 
+function samePage(left: BrowserTab, right: BrowserTab): boolean {
+  return (
+    left.id === right.id &&
+    left.url === right.url &&
+    left.title === right.title &&
+    left.focused === right.focused &&
+    left.visible === right.visible
+  )
+}
+
 function reportPage(client: EngineClient, utils: QueryUtils, page: () => BrowserTab): void {
   const reporting = new QueryMutationObserver(
     useQueryClient(),
@@ -98,7 +108,13 @@ function reportPage(client: EngineClient, utils: QueryUtils, page: () => Browser
     changes.abort()
     reporting.reset()
   })
-  reportBrowserTabChanges(() => void reporting.mutate(page()).catch(() => undefined), changes.signal)
+  const sent = {page: page()}
+  reportBrowserTabChanges(() => {
+    const next = page()
+    if (samePage(sent.page, next)) return
+    sent.page = next
+    void reporting.mutate(next).catch(() => undefined)
+  }, changes.signal)
 }
 
 function openEngine(

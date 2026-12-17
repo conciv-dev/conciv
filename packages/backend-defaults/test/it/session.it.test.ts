@@ -314,6 +314,7 @@ describe.concurrent('session.synthetic', () => {
     const closings = (await widget.event.subscribe({types: ['tab.closed']}, {signal: reading.signal}))[
       Symbol.asyncIterator
     ]()
+    expect((await closings.next()).value).toMatchObject({type: 'server.connected'})
     const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await changes.next()
     const first = browserClient(engine.address.apiBase, {token: engine.address.token})

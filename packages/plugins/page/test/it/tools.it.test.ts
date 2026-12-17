@@ -105,14 +105,13 @@ describe('the agent reads the page in code mode', () => {
     const engine = await createEngine({}, {plugins: [page]})
     await openPage(engine)
     const HIDDEN_TAB = BrowserTabId.parse('tab_44444444-4444-4444-8444-444444444444')
-    const hiddenOpened = await engine.event('tab.opened', {data: {tabId: HIDDEN_TAB}})
     const hidden = await openPage(engine, {
       session: engine.session,
       id: HIDDEN_TAB,
       url: 'http://localhost:3000/cart',
       title: 'Cart',
+      visible: false,
     })
-    await hiddenOpened.arrived
     const served = await engine.event('rpc.experimental.page.control', {data: {type: 'command'}})
     const clicked = engine.session.tool('page_click').call({selector: '#buy'})
     expect((await served.arrived).data).toMatchObject({tabId: TAB})

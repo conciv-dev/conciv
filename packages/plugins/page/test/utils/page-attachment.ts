@@ -26,13 +26,15 @@ type OpenedTab = {
   readonly id: BrowserTabId
   readonly url: string
   readonly title: string
+  readonly visible?: boolean
 }
 
 export async function openPage(engine: Engine, opened?: OpenedTab): Promise<BrowserClient> {
   const tab = opened ?? {session: engine.session, id: TAB, url: REDACTED_URL, title: 'Checkout'}
+  const page = {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: tab.visible ?? true}
   const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
   const socket = browserClient(engine.address.apiBase, {token: engine.address.token})
-  socket.present(() => ({id: tab.id, url: tab.url, title: tab.title, focused: true, visible: true}))
+  socket.present(() => page)
   await shown.arrived
   return socket
 }

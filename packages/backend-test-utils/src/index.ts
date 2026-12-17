@@ -2,7 +2,7 @@ import {test as base, type TestAPI} from 'vitest'
 import {createBackend} from '@conciv/backend-defaults/backend'
 import {engineFixture, pluginDirectory, type EngineFixtures} from '@internal/engine-kit'
 
-export {browserClient} from '@internal/engine-kit'
+export {browserClient} from '@internal/engine-kit/browser-client'
 
 export type {
   BrowserClient,
