@@ -62,7 +62,7 @@ export default Plugin.define({
         description: 'Waits on the page open in a browser tab until the call is stopped',
         input: z.object({}),
         output: z.object({text: z.string()}),
-        options: {codemode: false, inTab: true},
+        options: {inTab: true},
         execute: async (_input, context) => {
           const aborted = Promise.withResolvers<void>()
           context.signal.addEventListener('abort', () => aborted.resolve(), {once: true})

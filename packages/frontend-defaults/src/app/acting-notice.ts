@@ -80,15 +80,17 @@ export function followActingNotice(input: ActingInput): void {
     attention: useAttention(),
   }
   createKeyed(useEngine().engine, () => {
-    const acting = useQuery(() => utils.tabs.acting.liveOptions({input: {tabId: notice.tab}}))
-    const listed = createMemo<readonly BrowserTabActing[]>((previous = []) =>
-      acting.isSuccess
-        ? acting.data.map(
-            (entry) =>
-              previous.find((seen) => seen.sessionId === entry.sessionId && seen.client === entry.client) ?? entry,
-          )
-        : previous,
-    )
+    const acting = useQuery(() => ({
+      ...utils.tabs.acting.liveOptions({input: {tabId: notice.tab}}),
+      refetchOnReconnect: 'always' as const,
+    }))
+    const listed = createMemo<readonly BrowserTabActing[]>((previous = []) => {
+      const current = acting.isSuccess ? acting.data : undefined
+      if (current === undefined) return previous
+      return current.map(
+        (entry) => previous.find((seen) => seen.sessionId === entry.sessionId && seen.client === entry.client) ?? entry,
+      )
+    })
     return createMemo(mapArray(listed, (entry) => showActing(notice, entry)))
   })
 }
