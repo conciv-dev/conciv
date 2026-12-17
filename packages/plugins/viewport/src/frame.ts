@@ -1,3 +1,5 @@
+import {viewportErrors} from './errors/errors.js'
+
 const CLASS = 'conciv-vp'
 
 const LOCK = 'conciv-vp-lock'
@@ -72,13 +74,7 @@ html.${CLASS}::-webkit-scrollbar, html.${CLASS} > body::-webkit-scrollbar {
 }
 `
 
-const measure = Element.prototype.getBoundingClientRect
-
-const readClientHeight = reader('clientHeight')
-
-const readScrollHeight = reader('scrollHeight')
-
-const askReal = window.matchMedia.bind(window)
+const originals = capture()
 
 export type Size = {width: number; height: number}
 
@@ -92,6 +88,7 @@ export type FrameHandle = {
 }
 
 export function openFrame(size: Size): FrameHandle {
+  if (originals === undefined) throw viewportErrors.NO_RUNTIME()
   const root = document.documentElement
   const hadStyle = root.hasAttribute('style')
   const hadClass = root.hasAttribute('class')
@@ -111,7 +108,7 @@ export function openFrame(size: Size): FrameHandle {
   const scroller = () => (state.locked ? root : document.body)
   const reserve = () => {
     const target = scroller()
-    const next = readScrollHeight(target) > readClientHeight(target) ? band : 0
+    const next = originals.readScrollHeight(target) > originals.readClientHeight(target) ? band : 0
     if (next === state.reserved) return
     state.reserved = next
     root.style.setProperty('--conciv-band', `${next}px`)
@@ -142,10 +139,10 @@ export function openFrame(size: Size): FrameHandle {
     },
     probe: (query) => {
       const view = probe.contentWindow
-      return view === null ? askReal(query).matches : view.matchMedia(query).matches
+      return view === null ? originals.askReal(query).matches : view.matchMedia(query).matches
     },
     origin: () => {
-      const rect = measure.call(root)
+      const rect = originals.measure.call(root)
       return {x: rect.x, y: rect.y}
     },
     size: () => size,
@@ -201,6 +198,16 @@ function flowOffsets(): {top: number; lift: number} {
   const first = document.body.firstElementChild
   const child = first === null ? 0 : Number.parseFloat(getComputedStyle(first).marginTop)
   return {top, lift: Math.min(Number.isFinite(top) ? top : 0, Number.isFinite(child) ? child : 0)}
+}
+
+function capture() {
+  if (typeof document === 'undefined') return undefined
+  return {
+    measure: Element.prototype.getBoundingClientRect,
+    readClientHeight: reader('clientHeight'),
+    readScrollHeight: reader('scrollHeight'),
+    askReal: window.matchMedia.bind(window),
+  }
 }
 
 function reader(key: 'clientHeight' | 'scrollHeight') {

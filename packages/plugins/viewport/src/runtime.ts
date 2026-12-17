@@ -1,3 +1,4 @@
+import {viewportErrors} from './errors/errors.js'
 import {openFrame, type FrameHandle, type Size} from './frame.js'
 import {applySheets} from './sheets.js'
 import {patchSurfaces} from './surfaces.js'
@@ -19,6 +20,7 @@ const HANDLE = '__concivViewport'
 const REAL_HANDLE = '__concivRealViewport'
 
 export function install(): ViewportRuntime {
+  if (typeof document === 'undefined') throw viewportErrors.NO_RUNTIME()
   const already = readInstalled()
   if (already !== undefined) return already
   const askReal = window.matchMedia.bind(window)
