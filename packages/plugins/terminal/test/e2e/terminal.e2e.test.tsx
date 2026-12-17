@@ -202,9 +202,7 @@ describe('the terminal', () => {
   }) => {
     const user = userEvent.setup()
     const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
-    const served = await engine.event('rpc.experimental.page.permissions.synced', {
-      data: {sessionId: engine.session.id, allow: true},
-    })
+    const served = await engine.event('tab.opened')
     await renderTestApp({
       engine,
       plugins: [{id: 'terminal', plugin: terminal, builtin: true}, pageTestPlugin],

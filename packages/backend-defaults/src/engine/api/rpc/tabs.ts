@@ -22,16 +22,11 @@ export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcCo
     list: os.tabs.list.handler(
       handlerGen(function* ({input}) {
         const tabId = input.tabId
-        if (tabId === undefined) return yield* Tab.Service.use((tabs) => tabs.list(input.sessionId))
+        if (tabId === undefined) return yield* Tab.Service.use((tabs) => tabs.list())
         return yield* Tab.Service.use((tabs) => tabs.byId(tabId)).pipe(
           Effect.map((tab) => ({tabs: [tab], focusedTabId: tab.focused ? tab.id : null})),
           Effect.catch(() => Effect.succeed({tabs: [], focusedTabId: null})),
         )
-      }),
-    ),
-    sessions: os.tabs.sessions.handler(
-      handlerGen(function* () {
-        return yield* Tab.Service.use((tabs) => tabs.sessions())
       }),
     ),
     changes: os.tabs.changes.handler(

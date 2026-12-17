@@ -1,6 +1,5 @@
 import {Schema} from 'effect'
 import {isBrowserTabId} from '@conciv/types/chat-types'
-import {optional} from '../schema.js'
 import * as EventDefinition from './event.js'
 import {SessionId} from './session-id.js'
 
@@ -15,14 +14,13 @@ const BrowserTab = Schema.Struct({
 })
 
 const Ref = {
-  sessionID: SessionId.pipe(optional),
   tabId: TabId,
 }
 
 const options = {
   durable: {
     aggregate: 'tabId',
-    version: 2,
+    version: 3,
   },
 } as const
 

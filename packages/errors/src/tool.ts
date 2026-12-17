@@ -59,9 +59,9 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
   },
   WIDGET_LEFT: {
     status: 410,
-    message: 'The conciv widget showing this session closed before it answered.',
+    message: 'The conciv widget on that page closed before it answered.',
     why: 'The browser tab that took the call closed or navigated away before it sent its answer.',
-    fix: 'Open the conciv widget on this session again, then repeat the call.',
+    fix: 'Open the page with the conciv widget again, then repeat the call.',
   },
   HISTORY_SEEK_NOT_OWN: {
     status: 403,

@@ -90,22 +90,12 @@ Your tab is listed, with the page it shows. This output leaves out the project's
   "data": {
     "tabs": [
       {
-        "session": "ses_dde3add2effeorQX7E0tVdPN4s",
+        "tab": "tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f",
         "project": "tanstack-start-example",
+        "root": "/Users/you/code/tanstack-start-example",
         "href": "http://localhost:3462/",
         "pageTitle": "TanStack Start Starter",
-        "state": "visible",
-        "sessionTitle": "New session",
-        "running": false,
-        "harness": "claude",
-        "browserTabs": [
-          {
-            "id": "tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f",
-            "href": "http://localhost:3462/",
-            "pageTitle": "TanStack Start Starter",
-            "state": "visible"
-          }
-        ]
+        "state": "visible"
       }
     ],
     "unreachable": []
@@ -115,8 +105,7 @@ Your tab is listed, with the page it shows. This output leaves out the project's
 
 The agent sees the same list through its `list_tabs` tool: both ask each dev server's `list_tabs`. When your project
 gives conciv a system prompt, each row also carries `instructions`: the project's rules for that tab, which the agent
-follows on every call into it. A page whose panel never opened is a row of its own, with its browser tab id as `tab`
-and no session fields. A page whose widget still waits for its authorization code is listed too, with `state: "unauthorized"`, its
+follows on every call into it. Every open page is a row of its own, with its browser tab id as `tab` and no chat fields; a page carries no chat. A page whose widget still waits for its authorization code is listed too, with `state: "unauthorized"`, its
 `href` and `pageTitle`, and `authorize`, and no id: the agent asks you to enter the code your dev server printed, and acts in that
 page only once you do.
 
@@ -162,11 +151,11 @@ started. The script keeps running. The agent reads its result with `wait_jobs`, 
 
 A call with no tab named goes to a visible tab first, the one you focused last among them; else the tab you focused last. Two ids pick another one:
 
-- `--tab` takes a browser tab id (`tab_...`) from `tools tabs`: a page row's `tab`, or an `id` in a session's
-  `browserTabs`. The call acts on that page, whatever chat it shows, on whichever dev server holds it.
+- `--tab` takes a browser tab id (`tab_...`) from `tools tabs`: a page row's `tab`. The call acts on that page, on
+  whichever dev server holds it.
 - `--session` takes a session id (`ses_...`) from `tools tabs`. The call runs in that chat instead of your own.
 
-List the browser tabs of a session, the one that answers first:
+List the open browser pages of the engine that answers first:
 
 ```bash title="Terminal"
 npx @conciv/cli tools browser tabs_list

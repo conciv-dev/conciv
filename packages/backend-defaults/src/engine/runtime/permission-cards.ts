@@ -70,11 +70,15 @@ export function permissionSessions(db: ConcivDb) {
 
 function sessionRules(
   sessionId: SessionId,
-): Effect.Effect<{agent: Agent.Id; rules: Permission.Ruleset}, never, Agent.Interface | Permission.SessionsInterface> {
+): Effect.Effect<
+  {agent: Agent.Id; agentRules: Permission.Ruleset; ownRules: Permission.Ruleset},
+  never,
+  Agent.Interface | Permission.SessionsInterface
+> {
   return Effect.gen(function* () {
     const session = yield* (yield* Permission.PermissionSessions).get(SessionSchema.Id.make(sessionId))
     const agent = yield* (yield* Agent.Service).select(session?.agent)
-    return {agent: agent.id, rules: Permission.merge(agent.info?.permissions ?? [], session?.permissions ?? [])}
+    return {agent: agent.id, agentRules: agent.info?.permissions ?? [], ownRules: session?.permissions ?? []}
   })
 }
 
@@ -92,7 +96,7 @@ export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(functi
   | Tab.Interface
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
-  const {agent, rules} = yield* sessionRules(sessionId)
+  const {agent, agentRules, ownRules} = yield* sessionRules(sessionId)
   const tools = yield* Tool.Service
   const tabs = yield* Tab.Service
   const tabOpen = yield* (browserTabId === null ? tabs.latest() : tabs.byId(browserTabId)).pipe(
@@ -107,7 +111,7 @@ export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(functi
       )
     : []
   return {
-    snapshot: yield* tools.snapshot(Permission.merge(rules, tab)),
+    snapshot: yield* tools.snapshot(Permission.merge(agentRules, tab, ownRules)),
     agent,
     ids: yield* Identifier.Service,
     permission: yield* Permission.Service,
@@ -163,14 +167,15 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   const journal = yield* EventJournal.Service
   const units = contextUnitRuntime(yield* Effect.context<LogSettings.Interface>())
   const id = SessionSchema.Id.make(sessionId)
-  const skills = yield* (yield* SkillInstructions.Service).load((yield* sessionRules(sessionId)).rules)
+  const ruleset = yield* sessionRules(sessionId)
+  const skills = yield* (yield* SkillInstructions.Service).load(Permission.merge(ruleset.agentRules, ruleset.ownRules))
   const entries = yield* loadInstructionEntries(yield* KV.Service, id)
   const instructions = Instructions.combine([CodeModeInstructions.make(inventory), skills, entries])
-  const read = yield* Instructions.read(instructions)
+  const values = yield* Instructions.read(instructions)
   const {previewed, observation} = yield* db
     .transaction(() =>
       Effect.gen(function* () {
-        const previewed = yield* InstructionState.preview(db, id, instructions, read)
+        const previewed = yield* InstructionState.preview(db, id, instructions, values)
         const observation = yield* InstructionState.observe(db, instructions, id)
         return {previewed, observation}
       }),
@@ -191,7 +196,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   return {
     initial:
       reset === 'reset'
-        ? Instructions.join(Instructions.renderInitial(instructions, observedValues(read)))
+        ? Instructions.join(Instructions.renderInitial(instructions, observedValues(values)))
         : Instructions.join(previewed.initial),
     update: reset === 'reset' ? '' : previewed.update,
     told: once(() => units.runInCurrentUnit(commit.pipe(Effect.orDie))),

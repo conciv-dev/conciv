@@ -58,7 +58,6 @@ describe('the hub', () => {
       const ended = widget.tabs
         .open(
           {
-            sessionId: session,
             connectionId: 'widget-1',
             tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
           },

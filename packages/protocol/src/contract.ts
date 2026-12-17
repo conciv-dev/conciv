@@ -445,13 +445,9 @@ export const contract = {
       .output(z.object({harnessId: z.string()})),
   },
   tabs: {
-    open: oc
-      .errors(engineContractErrors('NOT_FOUND', 'UNAVAILABLE'))
-      .input(BrowserTabOpen)
-      .output(z.enum(['closed', 'replaced'])),
+    open: oc.input(BrowserTabOpen).output(z.enum(['closed', 'replaced'])),
     state: oc.errors(engineContractErrors('UNAVAILABLE')).input(BrowserTabOpen).output(Ok),
-    list: oc.input(z.object({sessionId: SessionId.optional(), tabId: BrowserTabId.optional()})).output(BrowserTabList),
-    sessions: oc.output(z.array(SessionId)),
+    list: oc.input(z.object({tabId: BrowserTabId.optional()})).output(BrowserTabList),
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },
   history: {

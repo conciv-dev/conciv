@@ -61,7 +61,7 @@ describe.concurrent('plugin tools', () => {
     const measure = engine.session.tool('measure_in_tab_direct')
     const coded = engine.session.tool('measure_in_tab')
     expect((await measure.failure({length: 2})).message).toContain(
-      'No browser tab of this session is open. Ask the user to open the page with the conciv panel',
+      'No browser tab is open. Ask the user to open the page with the conciv panel',
     )
     const VISIBLE = 'tab_00000000-0000-4000-8000-000000000001'
     const HIDDEN = 'tab_00000000-0000-4000-8000-000000000002'
@@ -73,7 +73,6 @@ describe.concurrent('plugin tools', () => {
       const opened = await engine.event('tab.opened', {data: {tabId: id}})
       const holding = widget.tabs.open(
         {
-          sessionId: engine.session.id,
           connectionId: `connection-${id}`,
           tab: {id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible},
         },
@@ -122,7 +121,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from after that page switches to another chat, an rpc tool call that names the page in its input lands in that page while it shows another chat, an outside call that claims a page with the tab header is refused, a chat turn sent from no page runs a page tool the session denies on the page its input names, and a malformed tab header is refused', async ({
+  test('a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names and stays out of the chat; a chat turn drives the page it was sent from, an rpc tool call that names the page in its input lands in that page, an outside call that claims a page with the tab header is refused, a chat turn sent from no page runs a page tool the session denies on the page its input names, and a malformed tab header is refused', async ({
     createEngine,
     expect,
   }) => {
@@ -209,13 +208,7 @@ describe.concurrent('plugin tools', () => {
       focused: true,
       visible: true,
     }
-    const {sessionId: other} = await widget.sessions.create()
-    const shown = [
-      widget.tabs.open(
-        {sessionId: engine.session.id, connectionId: 'shelf-chat', tab: shelf},
-        {signal: pageGone.signal},
-      ),
-    ]
+    const shown = [widget.tabs.open({connectionId: 'shelf-chat', tab: shelf}, {signal: pageGone.signal})]
     await expect.poll(() => widget.tabs.list({tabId: shelfPage})).toMatchObject({tabs: [{id: shelfPage}]})
     const fromPage = browserClient(engine.address.apiBase, {
       token: engine.address.token,
@@ -230,8 +223,6 @@ describe.concurrent('plugin tools', () => {
       runId: 'run-from-page',
       messages: [{id: 'message-from-page', role: 'user', content: 'Measure the shelf'}],
     })
-    shown.push(widget.tabs.open({sessionId: other, connectionId: 'shelf-other', tab: shelf}, {signal: pageGone.signal}))
-    await expect.poll(() => widget.tabs.list({sessionId: other})).toMatchObject({tabs: [{id: shelfPage}]})
     await held.release()
     const replied: ChatEvent[] = []
     for await (const event of turn) replied.push(event)
@@ -264,6 +255,40 @@ describe.concurrent('plugin tools', () => {
     fromPage.close()
     pageGone.abort()
     await Promise.all([holding, ...shown].map((open) => open.catch(() => 'closed')))
+  })
+
+  test('a tool placed in a tab is offered to a chat that was never shown in a page while any page is open, and runs with no ask, but a deny the chat holds of its own outranks the page-open allow', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/toolbox']})
+    const stranger = await engine.newSession('Stranger')
+    const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const page = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000009')
+    const gone = new AbortController()
+    const opened = await engine.event('tab.opened', {data: {tabId: page}})
+    const holding = widget.tabs
+      .open(
+        {
+          connectionId: 'stranger-page',
+          tab: {id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true},
+        },
+        {signal: gone.signal},
+      )
+      .catch(() => 'closed')
+    await opened.arrived
+
+    expect(await stranger.tool('measure_in_tab_direct').call({length: 2})).toEqual({tab: page, input: {length: 2}})
+
+    expect(await stranger.tool('deny_tool').call({tool: 'measure_in_tab_direct'})).toEqual({ok: true})
+    await engine.reply(TestLLM.text('Nothing to measure'))
+    await stranger.send('What can you call?')
+    expect((await engine.requests()).at(-1)?.tools).toEqual(
+      expect.not.arrayContaining([expect.objectContaining({name: 'measure_in_tab_direct'})]),
+    )
+
+    gone.abort()
+    await holding
   })
 
   test('an outside agent calls a tool that is not in code mode by its own name, and code mode does not have it', async ({

@@ -3,10 +3,8 @@ import {Skill} from '@conciv/backend-plugin-api'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {Operations} from '@conciv/protocol/page'
 
-export const id = 'page'
-
 export const info: Skill.Info = {
-  id: Skill.Id.make(id),
+  id: Skill.Id.make('page'),
   name: Skill.Name.make('Page'),
   description:
     "Drive the user's live page: read it, act on it with the pointer, restyle it, inspect its React components and wait for hot updates. Load it before your first page tool call.",

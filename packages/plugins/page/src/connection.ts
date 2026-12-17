@@ -35,11 +35,11 @@ import {
   type SessionCaptures,
 } from '@conciv/protocol/page'
 import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
-import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions} from './machine.js'
+import {ACCESS, disconnectedBeforeDispatch} from './machine.js'
 import {PageQueue} from './queue.js'
 import type {GrabStore} from './grabs.js'
 import type {Symbolicator} from './symbolicate.js'
-import {SESSION_NOT_FOUND_CODE, pageErrors} from './errors/errors.js'
+import {pageErrors} from './errors/errors.js'
 import {EvlogError} from 'evlog'
 import type {StorageEntry} from '@conciv/backend-plugin-api/effect'
 import {Log} from '@conciv/backend-plugin-api/effect'
@@ -51,7 +51,6 @@ const TAB_RETURN_POLL = Schedule.max([Schedule.exponential(Duration.millis(50), 
 const Windows = z.object({
   pageReplyTimeoutMs: z.number().int().positive().default(5000),
   queuedActionTimeoutMs: z.number().int().positive().default(7000),
-  permissionSyncTimeoutMs: z.number().int().positive().default(10_000),
 })
 
 const TRANSPORT_CODES = ['disconnected', 'timeout']
@@ -158,10 +157,6 @@ function timedOut(action: Work, timeoutMs: number) {
   return Tool.toolError({message, metadata: {code: 'timeout', message}})
 }
 
-function sessionNotFound(error: unknown): boolean {
-  return EvlogError.isEvlogError(error) && error.code === SESSION_NOT_FOUND_CODE
-}
-
 function queueJobNotice(jobID: string, result: PageQueueResult) {
   return {
     description: `Queued page actions ${result.status}`,
@@ -188,7 +183,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
   symbolicator: Symbolicator,
   grabs: GrabStore,
 ) {
-  const {pageReplyTimeoutMs, queuedActionTimeoutMs, permissionSyncTimeoutMs} = Windows.parse(ctx.options)
+  const {pageReplyTimeoutMs, queuedActionTimeoutMs} = Windows.parse(ctx.options)
   yield* ctx.agent.transform((editor) =>
     editor
       .list()
@@ -201,31 +196,6 @@ export const make = Effect.fn('PageConnection.make')(function* (
     lookup: (_call: PageCall) => Effect.all({reply: Deferred.make<Outcome>(), gone: Deferred.make<void>()}),
   }).pipe(Scope.provide(work))
   const lanes = yield* RcMap.make({lookup: (_tabId: BrowserTabId) => Semaphore.make(1)}).pipe(Scope.provide(work))
-  const grants = yield* RcMap.make({lookup: (_sessionId: SessionId) => Semaphore.make(1)}).pipe(Scope.provide(work))
-
-  const syncPermissions = (sessionId: SessionId, allow?: boolean) =>
-    withLane(
-      grants,
-      sessionId,
-      Effect.gen(function* () {
-        const open = allow ?? (yield* ctx.browserTabs.list(sessionId)).tabs.length > 0
-        const session = yield* ctx.session.get({sessionId})
-        const permissions = reconcilePagePermissions(session.permissions, open)
-        if (permissions) yield* ctx.session.update({sessionId, permissions})
-        yield* registration.events.emit('permissions.synced', {sessionId, allow: open})
-      }),
-    ).pipe(
-      Effect.timeoutOption(Duration.millis(permissionSyncTimeoutMs)),
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Log.warn('the page permission sync timed out', {sessionId}),
-          onSome: () => Effect.void,
-        }),
-      ),
-      Effect.catchIf(sessionNotFound, () => Effect.void),
-      Effect.catchCause((cause) => Log.warn('the page permission sync failed', {sessionId, cause})),
-    )
-
   const emitCancel = (tabId: BrowserTabId, requestId: string) =>
     registration.events
       .emit('control', {type: 'cancel', tabId, requestId})
@@ -543,7 +513,6 @@ export const make = Effect.fn('PageConnection.make')(function* (
 
   const deleted = (sessionId: SessionId) =>
     Effect.gen(function* () {
-      yield* RcMap.invalidate(grants, sessionId)
       yield* queues.cancelSession(sessionId)
       const owned = Arr.filter(yield* RcMap.keys(calls), (call) => call.sessionId === sessionId)
       yield* Effect.forEach(owned, ({tabId, requestId}) => emitCancel(tabId, requestId), {discard: true})
@@ -552,33 +521,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
     })
 
   yield* ctx.event.on(['tab.opened', 'tab.closed', 'session.deleted'], (event) =>
-    event.type === 'session.deleted'
-      ? deleted(event.data.sessionID)
-      : ended((call) => call.tabId === event.data.tabId).pipe(
-          Effect.andThen(
-            event.data.sessionID === undefined
-              ? Effect.void
-              : Effect.forkIn(syncPermissions(event.data.sessionID), work),
-          ),
-          Effect.asVoid,
-        ),
-  )
-  yield* ctx.browserTabs
-    .sessions()
-    .pipe(
-      Effect.flatMap((open) =>
-        Effect.forEach(open, (sessionId) => Effect.forkIn(syncPermissions(sessionId), work), {discard: true}),
-      ),
-    )
-  yield* Effect.addFinalizer(() =>
-    ctx.browserTabs.sessions().pipe(
-      Effect.flatMap((open) =>
-        Effect.forEach(open, (sessionId) => syncPermissions(sessionId, false), {
-          concurrency: 'unbounded',
-          discard: true,
-        }),
-      ),
-    ),
+    event.type === 'session.deleted' ? deleted(event.data.sessionID) : ended((call) => call.tabId === event.data.tabId),
   )
 
   return {

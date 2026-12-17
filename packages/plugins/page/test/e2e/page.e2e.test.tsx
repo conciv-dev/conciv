@@ -10,7 +10,7 @@ import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
 import {widgetClient} from '../utils/page-attachment.js'
-import {openPage, pageServes} from '../utils/widget-page.js'
+import {openPage} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
 
@@ -526,29 +526,25 @@ describe('the page plugin in the widget', () => {
     })
   })
 
-  describe('the page follows the session the user switches to', () => {
-    test("after a switch the page answers the session the user picked, and the old session's call still reaches the page as the last one focused", async ({
+  describe('the page stays one page while the user switches chats', () => {
+    test('after a switch the page answers the chat the user picked, and the chat they left still reaches the page', async ({
       createEngine,
     }) => {
       const user = userEvent.setup()
       const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
       const alpha = await engine.newSession('Alpha')
       const bravo = await engine.newSession('Bravo')
-      const onBravo = await pageServes(engine, bravo.id)
+      const opened = await engine.event('tab.opened')
       await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: [`/panel/${bravo.id}?open=true`]})
-      await onBravo.arrived
+      await opened.arrived
       expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
 
       await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Bravo'}))
       await user.click(await screen.findByRole('button', {name: 'Session: Bravo'}))
-      const onAlpha = await pageServes(engine, alpha.id)
-      const offBravo = await pageServes(engine, bravo.id, false)
       await user.click(await screen.findByRole('option', {name: /^Alpha, Edited/}))
       expect(await screen.findByText('Switched to Alpha')).toBeVisible()
-      await onAlpha.arrived
 
       expect(await alpha.tool('page_route').call({})).toMatchObject({pathname: '/'})
-      await offBravo.arrived
       expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
     })
   })

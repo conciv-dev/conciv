@@ -16,7 +16,7 @@ export const Plugin = {
       .transform((editor) => {
         editor.namespace({
           name: 'browser_tabs',
-          description: "This session's browser tabs, where tools that run in a tab act.",
+          description: 'The open browser pages, where tools that run in a tab act.',
         })
         editor.add({
           name: 'list',
@@ -24,8 +24,7 @@ export const Plugin = {
           input: z.object({}),
           output: BrowserTabList,
           options: {namespace: 'browser_tabs', codemode: true},
-          execute: (_input, context) =>
-            ctx.browserTabs.list(context.sessionId).pipe(Effect.map((output) => ({output, content: [UNTRUSTED]}))),
+          execute: () => ctx.browserTabs.list().pipe(Effect.map((output) => ({output, content: [UNTRUSTED]}))),
         })
       })
       .pipe(Effect.orDie)

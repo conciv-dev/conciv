@@ -58,6 +58,20 @@ export default Plugin.define({
         execute: async (input, context) => ({output: {tab: context.tab.id, input}}),
       })
       tools.add({
+        name: 'deny_tool',
+        description: 'Give the calling session a rule of its own that denies a tool',
+        input: z.object({tool: z.string()}),
+        output: z.object({ok: z.boolean()}),
+        options: {codemode: false},
+        execute: async ({tool}, context) => {
+          await ctx.session.update({
+            sessionId: context.sessionId,
+            permissions: [{action: tool, resource: '*', effect: 'deny'}],
+          })
+          return {output: {ok: true}}
+        },
+      })
+      tools.add({
         name: 'explode',
         description: 'Always fails',
         input: z.object({}),

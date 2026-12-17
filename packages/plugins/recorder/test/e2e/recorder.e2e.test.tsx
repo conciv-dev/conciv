@@ -132,9 +132,7 @@ describe('the agent records during a reply', () => {
       }),
     )
     render(() => <button type="button">Pay now</button>)
-    const served = await engine.event('rpc.experimental.page.permissions.synced', {
-      data: {sessionId: engine.session.id, allow: true},
-    })
+    const served = await engine.event('tab.opened')
     await renderTestApp({
       engine,
       plugins: [pageTestPlugin],

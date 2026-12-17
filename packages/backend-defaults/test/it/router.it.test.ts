@@ -390,13 +390,12 @@ describe.concurrent('outside agents', () => {
       jobs: [expect.objectContaining({status: 'completed', output: expect.stringContaining('Own notes')})],
     })
 
-    const [pageA] = (await connect(engine).tabs.list({sessionId: session})).tabs
+    const [pageA] = (await connect(engine).tabs.list({})).tabs
     const pageB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
     const pageBGone = new AbortController()
     const pageBOpen = connect(engine)
       .tabs.open(
         {
-          sessionId: session,
           connectionId: 'widget-2',
           tab: {id: pageB, url: 'http://localhost:5173/b', title: 'Page B', focused: false, visible: true},
         },

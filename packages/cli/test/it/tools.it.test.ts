@@ -68,7 +68,6 @@ describe('tools', () => {
     const open = widget.tabs
       .open(
         {
-          sessionId: engine.session.id,
           connectionId: 'widget-1',
           tab: {id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true},
         },

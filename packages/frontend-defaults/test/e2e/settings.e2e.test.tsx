@@ -48,8 +48,7 @@ describe('moving around settings', () => {
 
     await pressSettings(user, 'page')
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    const [sessionId] = await client.tabs.sessions()
-    const [tab] = sessionId === undefined ? [] : (await client.tabs.list({sessionId})).tabs
+    const [tab] = (await client.tabs.list({})).tabs
     engine.emit('rpc.conciv.ui-agent.call', {
       requestId: 'agent-opens-settings',
       tabId: tab?.id,
