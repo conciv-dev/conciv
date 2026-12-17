@@ -7,6 +7,7 @@ import {
   getOwner,
   on,
   onCleanup,
+  onMount,
   runWithOwner,
   untrack,
   type Accessor,
@@ -530,7 +531,9 @@ export function createPluginAttachment(apis: HostApis) {
 
   const page = useBrowserTab()
   const browserTab = Object.freeze({id: page.tab})
-  onCleanup(page.redactUrls((href) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)))
+  onMount(() =>
+    onCleanup(page.redactUrls((href) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href))),
+  )
 
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 

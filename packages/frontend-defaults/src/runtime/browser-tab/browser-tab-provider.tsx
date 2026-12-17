@@ -78,7 +78,8 @@ const {use: useBrowserTab, provider: ClaimedTabProvider} = createSimpleContext({
   init: (props: {value: ClaimedTab}) => {
     const claim = untrack(() => props.value)
     const [redactors, setRedactors] = createStore<{entries: RedactUrl[]}>({entries: []})
-    const redact = (href: string) => redactors.entries.reduce((url, entry) => entry(url), redactedUrl(href))
+    const redact = (href: string) =>
+      untrack(() => redactors.entries.reduce((url, entry) => entry(url), redactedUrl(href)))
     return {
       ...claim,
       page: (): BrowserTab => ({
