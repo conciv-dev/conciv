@@ -74,13 +74,14 @@ probe iframe, and answers the page's own measurements for the device. The mechan
 It reaches the page through `ctx.bundler`, with no core change:
 
 ```ts
-yield* ctx.bundler.transform((editor) =>
-  editor.add({
-    resolveId: (id) => Effect.succeed(id === RUNTIME_ID ? RESOLVED : null),
-    load: (id) => Effect.succeed(id === RESOLVED ? runtimeSource : null),
-    transform: (code, id) => Effect.succeed(claims(id) ? `import ${JSON.stringify(RUNTIME_ID)}\n${code}` : null),
-  }),
-)
+yield *
+  ctx.bundler.transform((editor) =>
+    editor.add({
+      resolveId: (id) => Effect.succeed(id === RUNTIME_ID ? RESOLVED : null),
+      load: (id) => Effect.succeed(id === RESOLVED ? runtimeSource : null),
+      transform: (code, id) => Effect.succeed(claims(id) ? `import ${JSON.stringify(RUNTIME_ID)}\n${code}` : null),
+    }),
+  )
 ```
 
 `BundlerDomain` is `packages/backend-plugin-api/src/effect/bundler.ts:22-39`. The unplugin registers these as a
@@ -143,17 +144,18 @@ tab focused last — fails the call when there is none, and calls `execute` with
 Registered as `packages/plugins/page/src/tools.ts:128-150` does:
 
 ```ts
-yield* ctx.tool.transform((editor) => {
-  editor.namespace({name: 'viewport', description: '…'})
-  editor.add({
-    name: 'set',
-    description: '…',
-    input: SetInput,
-    output: ViewportStateSchema,
-    options: {namespace: 'viewport', permission: 'viewport', codemode: false, inTab: true},
-    execute: (input, tool) => apply(input, tool),
+yield *
+  ctx.tool.transform((editor) => {
+    editor.namespace({name: 'viewport', description: '…'})
+    editor.add({
+      name: 'set',
+      description: '…',
+      input: SetInput,
+      output: ViewportStateSchema,
+      options: {namespace: 'viewport', permission: 'viewport', codemode: false, inTab: true},
+      execute: (input, tool) => apply(input, tool),
+    })
   })
-})
 ```
 
 A hyphen in the name makes the engine skip the registration, so it is `set`. It is a direct tool rather than
@@ -166,7 +168,8 @@ permission name — the page plugin groups its tools under one name the same way
 
 ```ts
 const page = ctx.rpc(PageDefinition)
-const value = yield* page.operate({sessionId: tool.sessionId, tabId: tool.tab.id, name: 'viewport.set', input, reading: false})
+const value =
+  yield * page.operate({sessionId: tool.sessionId, tabId: tool.tab.id, name: 'viewport.set', input, reading: false})
 ```
 
 `reading: false` is load-bearing: a reading call is re-sent once when its tab reloads, a changing call never is
@@ -231,7 +234,7 @@ a Solid bridge of `createStore` + `reconcile` with `onCleanup` interrupting the 
 **Where solid-query belongs, and where it does not.** A request/response read from the engine is a `useQuery`
 with keys from the oRPC utils (`makeQueryUtils(ctx.client)`), hooks imported from `@conciv/client`, options
 passed as a function, signals read inside it, the result never destructured — as the insights panel does. A
-*live* feed is not a query: the test-runner follows `client.event.subscribe` into a machine, and viewport's live
+_live_ feed is not a query: the test-runner follows `client.event.subscribe` into a machine, and viewport's live
 state is page state that never leaves the browser, so it is the machine. Do not wrap the live path in a query,
 and do not hand-roll a fetch for a plain read.
 
@@ -288,21 +291,21 @@ Item 2 changes `ui-kit-system`'s positioner defaults, so it needs the maintainer
 
 ## 6. Edge cases
 
-| Case | Behaviour |
-| --- | --- |
-| Page reload | Emulation ends; the panel offers the last preset as one click. The dispatch channel already says so: a changing call is never re-sent when its tab reloads (`page.ts:602-604`). Re-applying would need the size synchronously at parse time, and the only synchronous store in the page is `localStorage` — the hand-built state the plugin rules forbid. |
-| A tab on an older build | The page answers `UNSUPPORTED`, which already says to reload so the page matches the engine (`attachment.ts:20-25`). The tool surfaces that text. |
-| Engine restart | `ctx.client` is new after a restart, so it is read where it is called, never captured (`core.ts:112-125`). A `server.connected` event means read again (`follow.ts:30-33`). The frame is DOM and is unaffected. |
-| Plugin reload or disable | Everything from `ctx.add` is withdrawn and `ctx.signal` aborts; the cleanup turns emulation off. The runtime stays installed and idle. |
-| Tab closed mid-call | The channel answers `tab_gone` with `dispatched` (`design/check/page.ts:34-38`); the tool maps it to its own error. |
-| No tab | `inTab` fails the call before `execute` runs (`tool.ts:56-62`). |
-| Two calls at once | Serialised per tab by the page plugin (`connection.ts:346`), and the machine's `attempt` drops a stale answer. |
-| SPA navigation | The frame is on `<html>` and survives; new sheets are caught by the observer and the patched CSSOM methods. |
-| HMR | Proven in the spike: CSS hot updates stay emulated. |
-| Shadow root created later | `attachShadow` is wrapped; a new root is rewritten and observed at once, except under `data-conciv-root`. |
-| Widget unmounted | `mountConciv` returns `{unmount}`; same path as a disable. |
-| App locks scroll with `body{position:fixed}` | Detected from computed style; scroller, observer root and scroll delegation move to `<html>`. A lock that mutates nothing observable is missed. |
-| Classic scrollbars | Geometry exact; the 15px strip is not painted. |
+| Case                                         | Behaviour                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page reload                                  | Emulation ends; the panel offers the last preset as one click. The dispatch channel already says so: a changing call is never re-sent when its tab reloads (`page.ts:602-604`). Re-applying would need the size synchronously at parse time, and the only synchronous store in the page is `localStorage` — the hand-built state the plugin rules forbid. |
+| A tab on an older build                      | The page answers `UNSUPPORTED`, which already says to reload so the page matches the engine (`attachment.ts:20-25`). The tool surfaces that text.                                                                                                                                                                                                         |
+| Engine restart                               | `ctx.client` is new after a restart, so it is read where it is called, never captured (`core.ts:112-125`). A `server.connected` event means read again (`follow.ts:30-33`). The frame is DOM and is unaffected.                                                                                                                                           |
+| Plugin reload or disable                     | Everything from `ctx.add` is withdrawn and `ctx.signal` aborts; the cleanup turns emulation off. The runtime stays installed and idle.                                                                                                                                                                                                                    |
+| Tab closed mid-call                          | The channel answers `tab_gone` with `dispatched` (`design/check/page.ts:34-38`); the tool maps it to its own error.                                                                                                                                                                                                                                       |
+| No tab                                       | `inTab` fails the call before `execute` runs (`tool.ts:56-62`).                                                                                                                                                                                                                                                                                           |
+| Two calls at once                            | Serialised per tab by the page plugin (`connection.ts:346`), and the machine's `attempt` drops a stale answer.                                                                                                                                                                                                                                            |
+| SPA navigation                               | The frame is on `<html>` and survives; new sheets are caught by the observer and the patched CSSOM methods.                                                                                                                                                                                                                                               |
+| HMR                                          | Proven in the spike: CSS hot updates stay emulated.                                                                                                                                                                                                                                                                                                       |
+| Shadow root created later                    | `attachShadow` is wrapped; a new root is rewritten and observed at once, except under `data-conciv-root`.                                                                                                                                                                                                                                                 |
+| Widget unmounted                             | `mountConciv` returns `{unmount}`; same path as a disable.                                                                                                                                                                                                                                                                                                |
+| App locks scroll with `body{position:fixed}` | Detected from computed style; scroller, observer root and scroll delegation move to `<html>`. A lock that mutates nothing observable is missed.                                                                                                                                                                                                           |
+| Classic scrollbars                           | Geometry exact; the 15px strip is not painted.                                                                                                                                                                                                                                                                                                            |
 
 ## 7. Tests
 
@@ -343,17 +346,17 @@ runtime really emulates it. Two harnesses, both used by the test-runner's own e2
 
 The flows:
 
-1. *A person picks a size and puts it back.* Open the Viewport tab, click 390×844, and assert against the
+1. _A person picks a size and puts it back._ Open the Viewport tab, click 390×844, and assert against the
    document: an element under `@media (max-width: 600px)` takes its narrow value, `matchMedia` matches and fired
    `change`, `innerWidth` is 390, a `100vw` element is 390 wide. Click Off; assert each returns.
-2. *The agent sets the size during a reply.* The fake-engine harness, answering the permission card as a user
+2. _The agent sets the size during a reply._ The fake-engine harness, answering the permission card as a user
    does, then the same document facts plus the tool card in the thread.
-3. *The cases that were bugs.* A shadow root with `adoptedStyleSheets` takes its narrow colour; an app locking
+3. _The cases that were bugs._ A shadow root with `adoptedStyleSheets` takes its narrow colour; an app locking
    scroll with `body{position:fixed}` paints where a real narrow window paints; a root-less
    `IntersectionObserver` reports the frame as its root; a touch hits the element under it.
-4. *The widget is not emulated.* With the frame on, the widget's own panel keeps its real size and its popovers
+4. _The widget is not emulated._ With the frame on, the widget's own panel keeps its real size and its popovers
    land in place.
-5. *Teardown.* Disabling the plugin leaves the page at its real size.
+5. _Teardown._ Disabling the plugin leaves the page at its real size.
 
 **Not automatable here:** pixel parity against a really-resized window needs two real windows and Playwright,
 which lives only in the root `e2e/`, where nothing plugin-related goes. The pixel script stays in the plugin and
