@@ -4,7 +4,7 @@ import {asProbeQuery, literalUnits, rewriteQuery, rewriteSizes, rewriteUnits, si
 describe('the css rewriters', () => {
   const matches = (leaf: string) => leaf.includes('max-width: 600px')
 
-  test('each size leaf becomes a constant and every non-size part stays live', () => {
+  test('each size leaf becomes a constant, every non-size part stays live, and a device feature is asked as its non-device twin', () => {
     expect(rewriteQuery('(max-width: 600px)', matches)).toBe('(width >= 0px)')
     expect(rewriteQuery('(min-width: 900px)', matches)).toBe('(width < 0px)')
     expect(rewriteQuery('print', matches)).toBe('print')
@@ -19,9 +19,6 @@ describe('the css rewriters', () => {
     expect(rewriteQuery('((max-width: 600px) or (orientation: landscape))', matches)).toBe(
       '((width >= 0px) or (width < 0px))',
     )
-  })
-
-  test('a device feature is asked as its non-device twin, since the probe is a frame and not a screen', () => {
     expect(asProbeQuery('(min-device-width: 700px)')).toBe('(min-width: 700px)')
     expect(sizeish('(min-device-width: 700px)')).toBe(true)
     expect(sizeish('(prefers-color-scheme: dark)')).toBe(false)

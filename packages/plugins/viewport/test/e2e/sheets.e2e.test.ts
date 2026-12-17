@@ -40,7 +40,7 @@ describe('the page answers for the device while the frame is open', () => {
     return texts
   }
 
-  test('a narrow rule applies, a wide one does not, and a non-size query is left alone', () => {
+  test('a narrow rule applies, a wide one does not, a non-size query is left alone, viewport units follow the frame, and every sheet is byte-identical after restore', () => {
     const style = addStyle(
       [
         '.vp-box {margin-left: 0px; color: rgb(0, 0, 0)}',
@@ -50,16 +50,27 @@ describe('the page answers for the device while the frame is open', () => {
         '@media print {.vp-box {color: rgb(4, 5, 6)}}',
       ].join('\n'),
     )
+    const units = addStyle('.vp-wide {width: 50vw}')
+    const grouped = addStyle(
+      [
+        '@media screen and (max-width: 600px) {.vp-same {margin-left: 3px}}',
+        '@supports (display: grid) {@media (min-width: 900px) {.vp-same {width: 25vw}}}',
+        '@media (prefers-color-scheme: dark) {.vp-same {color: rgb(1, 2, 3)}}',
+      ].join('\n'),
+    )
     const box = addBox('vp-box')
+    const wide = addBox('vp-wide')
     const real = getComputedStyle(box).marginLeft
+    const realWidth = getComputedStyle(wide).width
     const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const before = readSheets()
 
     const frame = openFrame({width: 390, height: 844})
     const restore = applySheets(frame)
     onTestFinished(() => {
       restore()
       frame.close()
-      for (const node of [style, box]) node.remove()
+      for (const node of [style, units, grouped, box, wide]) node.remove()
     })
 
     expect(getComputedStyle(box).marginLeft).toBe('3px')
@@ -67,30 +78,15 @@ describe('the page answers for the device while the frame is open', () => {
     const texts = Array.from(style.sheet?.cssRules ?? []).map((rule) => rule.cssText)
     expect(texts.join('\n')).toContain('(prefers-color-scheme: dark)')
     expect(texts.join('\n')).toContain('@media print')
+    expect(getComputedStyle(wide).width).toBe('195px')
+    expect(readSheets()).not.toEqual(before)
 
     restore()
     frame.close()
+
     expect(getComputedStyle(box).marginLeft).toBe(real)
-  })
-
-  test('viewport units follow the frame', () => {
-    const style = addStyle('.vp-wide {width: 50vw}')
-    const box = addBox('vp-wide')
-    const real = getComputedStyle(box).width
-
-    const frame = openFrame({width: 390, height: 844})
-    const restore = applySheets(frame)
-    onTestFinished(() => {
-      restore()
-      frame.close()
-      for (const node of [style, box]) node.remove()
-    })
-
-    expect(getComputedStyle(box).width).toBe('195px')
-
-    restore()
-    frame.close()
-    expect(getComputedStyle(box).width).toBe(real)
+    expect(getComputedStyle(wide).width).toBe(realWidth)
+    expect(readSheets()).toEqual(before)
   })
 
   test('a stylesheet the page cannot read is skipped and the rest still applies', () => {
@@ -119,30 +115,6 @@ describe('the page answers for the device while the frame is open', () => {
     expect(getComputedStyle(box).marginLeft).toBe('3px')
     expect(getComputedStyle(afterBox).marginLeft).toBe('7px')
     expect(restore.unreadable()).toBeGreaterThan(0)
-  })
-
-  test('every sheet is byte-identical after restore', () => {
-    const style = addStyle(
-      [
-        '@media screen and (max-width: 600px) {.vp-same {margin-left: 3px}}',
-        '@supports (display: grid) {@media (min-width: 900px) {.vp-same {width: 25vw}}}',
-        '@media (prefers-color-scheme: dark) {.vp-same {color: rgb(1, 2, 3)}}',
-      ].join('\n'),
-    )
-    const before = readSheets()
-
-    const frame = openFrame({width: 390, height: 844})
-    const restore = applySheets(frame)
-    onTestFinished(() => {
-      restore()
-      frame.close()
-      style.remove()
-    })
-    expect(readSheets()).not.toEqual(before)
-
-    restore()
-    frame.close()
-    expect(readSheets()).toEqual(before)
   })
 
   test('CSS that arrives after the frame opens is rewritten too', async () => {

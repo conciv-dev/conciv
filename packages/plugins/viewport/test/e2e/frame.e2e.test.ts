@@ -15,7 +15,19 @@ describe('a page shown at a device size', () => {
     return width
   }
 
-  test('the page lays out at the size, and the frame sits at the origin', ({onTestFinished}) => {
+  test('the page lays out at the size, the frame sits at the origin, and everything is put back when it closes', ({
+    onTestFinished,
+  }) => {
+    const ours = [
+      '--conciv-w',
+      '--conciv-h',
+      '--conciv-vw',
+      '--conciv-vh',
+      '--conciv-vmin',
+      '--conciv-vmax',
+      '--conciv-body',
+      '--conciv-band',
+    ]
     const sheet = document.createElement('style')
     sheet.textContent = '.card {width: 100%} @media (max-width: 600px) {.card {outline: 1px solid GrayText}}'
     document.head.append(sheet)
@@ -23,12 +35,15 @@ describe('a page shown at a device size', () => {
     card.className = 'card'
     card.textContent = 'a card'
     document.body.append(card)
+    const real = {width: window.innerWidth, frames: document.querySelectorAll('iframe').length}
+    document.documentElement.style.setProperty('--app-own', 'kept')
 
     const frame = openFrame(PHONE)
     const undo = patchSurfaces(frame)
     onTestFinished(() => {
       undo()
       frame.close()
+      document.documentElement.style.removeProperty('--app-own')
       card.remove()
       sheet.remove()
     })
@@ -39,6 +54,17 @@ describe('a page shown at a device size', () => {
     expect(window.innerHeight).toBe(844)
     expect(document.documentElement.clientWidth).toBe(390)
     expect(window.matchMedia('(max-width: 600px)').matches).toBe(true)
+    expect(document.documentElement.style.getPropertyValue('--conciv-w')).toBe('390px')
+
+    undo()
+    frame.close()
+
+    expect(window.innerWidth).toBe(real.width)
+    for (const property of ours) expect(document.documentElement.style.getPropertyValue(property)).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--app-own')).toBe('kept')
+    expect(document.documentElement).not.toHaveClass('conciv-vp')
+    expect(document.querySelectorAll('iframe')).toHaveLength(real.frames)
+    expect(window.matchMedia('(max-width: 600px)').matches).toBe(false)
   })
 
   test('scrolling runs through the page, and documentElement answers for it', ({onTestFinished}) => {
@@ -67,40 +93,6 @@ describe('a page shown at a device size', () => {
     document.documentElement.scrollTop = 0
 
     expect(window.scrollY).toBe(0)
-  })
-
-  test('everything is put back when it closes', ({onTestFinished}) => {
-    const ours = [
-      '--conciv-w',
-      '--conciv-h',
-      '--conciv-vw',
-      '--conciv-vh',
-      '--conciv-vmin',
-      '--conciv-vmax',
-      '--conciv-body',
-      '--conciv-band',
-    ]
-    const real = {width: window.innerWidth, frames: document.querySelectorAll('iframe').length}
-    document.documentElement.style.setProperty('--app-own', 'kept')
-    onTestFinished(() => {
-      document.documentElement.style.removeProperty('--app-own')
-    })
-
-    const frame = openFrame(PHONE)
-    const undo = patchSurfaces(frame)
-
-    expect(window.innerWidth).toBe(390)
-    expect(document.documentElement.style.getPropertyValue('--conciv-w')).toBe('390px')
-
-    undo()
-    frame.close()
-
-    expect(window.innerWidth).toBe(real.width)
-    for (const property of ours) expect(document.documentElement.style.getPropertyValue(property)).toBe('')
-    expect(document.documentElement.style.getPropertyValue('--app-own')).toBe('kept')
-    expect(document.documentElement).not.toHaveClass('conciv-vp')
-    expect(document.querySelectorAll('iframe')).toHaveLength(real.frames)
-    expect(window.matchMedia('(max-width: 600px)').matches).toBe(false)
   })
 
   test('an app that locks scroll with a fixed body paints where a real narrow window paints', async ({
