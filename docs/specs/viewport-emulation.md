@@ -259,8 +259,12 @@ The widget is in a shadow root: `packages/frontend-defaults/src/app/page-host-pr
 
 - **Its CSS is never rewritten.** The runtime reaches a shadow root only through its patched `attachShadow`, and
   skips hosts carrying `data-conciv-root`. A DOM check, so it holds in dev, in a build and in vitest alike.
-- **Its geometry is right.** With the frame anchored top-left the frame origin is `(0, 0)`, so the rect shift is
-  a no-op, and the host is hoisted into the top layer so `contain: layout` does not trap it.
+- **Its geometry needs one thing done for it.** With the frame anchored top-left the frame origin is `(0, 0)`, so
+  the rect shift is a no-op. But `contain: layout` on `<html>` makes it the containing block for every
+  `position: fixed` descendant, and the widget's host is exactly that — measured at 390px wide with the frame at
+  390×844, against a real window of 1280. The containment is not negotiable, since it is what pins an app's own
+  fixed elements to the device, so the host is lifted into the top layer while the frame is open, which is the
+  only escape from it, and put back exactly as it was when the frame closes.
 
 A shadow root does not isolate the window object, so two things remain, and neither is free:
 
