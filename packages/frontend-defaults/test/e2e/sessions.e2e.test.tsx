@@ -32,8 +32,8 @@ describe('find and switch sessions', () => {
 
     const shown = await browserTabsOnceCounted(engine, 1)
     expect(shown.tabs.map((tab) => tab.title)).toEqual([document.title])
-    const pagesBefore = await browserPagesVersion(engine)
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Beta'}))
+    const pagesBefore = await browserPagesVersion(engine)
     await user.click(await screen.findByRole('button', {name: 'Session: Beta'}))
     expect(await screen.findByText('Today')).toBeVisible()
     expect(await screen.findByRole('option', {name: /^Alpha, Edited/})).toBeVisible()

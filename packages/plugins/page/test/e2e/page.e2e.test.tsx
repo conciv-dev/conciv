@@ -703,7 +703,7 @@ describe('the page plugin in the widget', () => {
   describe('a plugin adds its own page operation', () => {
     test('the operation reads the page, and a name no plugin registered is refused', async ({createEngine}) => {
       const engine = await openPage(createEngine, {plugins: [{id: 'basket-reader', plugin: basketReader}]})
-      expect(await screen.findByText('Basket reader ready')).toBeVisible()
+      await expect.element(page.getByText('Basket reader ready')).toBeVisible()
       render(() => (
         <ul id="basket">
           <li>Boston fern</li>
