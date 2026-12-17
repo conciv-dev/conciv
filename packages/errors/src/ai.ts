@@ -20,6 +20,13 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
       `The call to tool "${name}" was stopped before it finished: the program or the agent that made it stopped waiting for it.`,
     why: 'The caller went away first, for example an outside agent whose request timed out while the call waited for approval.',
   },
+  ENGINE_STOPPED: {
+    status: 503,
+    message: ({name}: {name: string}) =>
+      `The call to tool "${name}" was ended: the conciv engine stopped; call again once it is back.`,
+    why: 'The engine ends every running call before it closes its connections, so a caller is answered instead of waiting out its own request timeout.',
+    fix: 'Call the tool again once the engine is back.',
+  },
   NO_TAB: {
     status: 409,
     message: 'pass tab to execute_typescript; list_tabs lists the open tabs',

@@ -1,4 +1,6 @@
 import {once} from 'node:events'
+import {Server} from 'node:http'
+import {aborted} from 'node:util'
 import {serve, upgradeWebSocket, type Http2Bindings, type HttpBindings, type ServerType} from '@hono/node-server'
 import {WebSocketServer} from 'ws'
 import {WS_MAX_PAYLOAD_BYTES} from '@conciv/types/rpc-types'
@@ -27,8 +29,7 @@ function boundPort(server: ServerType, fallback: number): number {
   return typeof address === 'object' && address !== null ? address.port : fallback
 }
 
-async function closeLiveSockets(wss: WebSocketServer, timeoutMs: number): Promise<void> {
-  const deadline = AbortSignal.timeout(timeoutMs)
+async function closeLiveSockets(wss: WebSocketServer, deadline: AbortSignal): Promise<void> {
   while (wss.clients.size > 0 && !deadline.aborted) {
     const sockets = [...wss.clients]
     sockets.forEach((socket) => socket.close(SHUTTING_DOWN_CLOSE_CODE, 'server shutting down'))
@@ -40,9 +41,13 @@ async function closeLiveSockets(wss: WebSocketServer, timeoutMs: number): Promis
 
 function closeServer(server: ServerType, wss: WebSocketServer, gracefulCloseMs: number): () => Promise<void> {
   return async () => {
+    const deadline = AbortSignal.timeout(gracefulCloseMs)
     const stopped = new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
-    await closeLiveSockets(wss, gracefulCloseMs)
-    if ('closeAllConnections' in server) server.closeAllConnections()
+    const connections = server instanceof Server ? server : undefined
+    await closeLiveSockets(wss, deadline)
+    connections?.closeIdleConnections()
+    await Promise.race([stopped.catch(() => {}), aborted(deadline, server)])
+    connections?.closeAllConnections()
     await stopped
   }
 }

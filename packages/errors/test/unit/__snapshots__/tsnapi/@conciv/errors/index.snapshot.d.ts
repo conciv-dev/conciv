@@ -501,6 +501,14 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
     }) => string;
     readonly why: "The caller went away first, for example an outside agent whose request timed out while the call waited for approval.";
   };
+  readonly ENGINE_STOPPED: {
+    readonly status: 503;
+    readonly message: ({ name }: {
+      name: string;
+    }) => string;
+    readonly why: "The engine ends every running call before it closes its connections, so a caller is answered instead of waiting out its own request timeout.";
+    readonly fix: "Call the tool again once the engine is back.";
+  };
   readonly NO_TAB: {
     readonly status: 409;
     readonly message: "pass tab to execute_typescript; list_tabs lists the open tabs";
