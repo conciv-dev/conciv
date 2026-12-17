@@ -1,4 +1,5 @@
 import {describe, expect, test} from 'vitest'
+import {page} from 'vitest/browser'
 import {openFrame} from '../../src/frame.js'
 import {patchSurfaces} from '../../src/surfaces.js'
 
@@ -105,6 +106,7 @@ describe('a page shown at a device size', () => {
   test('an app that locks scroll with a fixed body paints where a real narrow window paints', async ({
     onTestFinished,
   }) => {
+    const host = {width: window.innerWidth, height: window.innerHeight}
     const sheet = document.createElement('style')
     sheet.textContent = '.header {position: sticky; top: 0; height: 40px}'
     document.head.append(sheet)
@@ -115,44 +117,66 @@ describe('a page shown at a device size', () => {
     tall.style.height = '4000px'
     tall.textContent = 'a long page'
     document.body.append(header, tall)
+    const lock = () => {
+      document.body.style.position = 'fixed'
+      document.body.style.top = '-200px'
+      document.body.style.left = '0'
+      document.body.style.right = '0'
+    }
+    const release = () => {
+      for (const property of ['position', 'top', 'left', 'right']) document.body.style.removeProperty(property)
+    }
+    const locked = () => ({
+      headerFromBody: header.getBoundingClientRect().y - document.body.getBoundingClientRect().y,
+      scrollY: window.scrollY,
+      scrollHeight: document.documentElement.scrollHeight,
+    })
+    onTestFinished(async () => {
+      release()
+      header.remove()
+      tall.remove()
+      sheet.remove()
+      window.scrollTo(0, 0)
+      await page.viewport(host.width, host.height)
+    })
+
+    await page.viewport(PHONE.width, PHONE.height)
+    window.scrollTo(0, 200)
+    lock()
+    const real = locked()
+    window.scrollTo(0, 150)
+    const realWhileLocked = window.scrollY
+    release()
+    window.scrollTo(0, 150)
+    const realAfterRelease = window.scrollY
+    window.scrollTo(0, 0)
+    await page.viewport(host.width, host.height)
 
     const frame = openFrame(PHONE)
     const undo = patchSurfaces(frame)
     onTestFinished(() => {
       undo()
       frame.close()
-      for (const property of ['position', 'top', 'left', 'right']) document.body.style.removeProperty(property)
-      header.remove()
-      tall.remove()
-      sheet.remove()
     })
 
     window.scrollTo(0, 200)
 
     expect(window.scrollY).toBe(200)
-    expect(document.documentElement.scrollHeight).toBeGreaterThan(844)
 
-    document.body.style.position = 'fixed'
-    document.body.style.top = '-200px'
-    document.body.style.left = '0'
-    document.body.style.right = '0'
+    lock()
 
-    await expect.poll(() => document.documentElement.scrollHeight).toBe(844)
-
-    expect(window.scrollY).toBe(0)
-    expect(Math.round(document.body.getBoundingClientRect().y)).toBe(-192)
-    expect(Math.round(header.getBoundingClientRect().y)).toBe(0)
+    await expect.poll(locked).toEqual(real)
 
     window.scrollTo(0, 150)
 
-    expect(window.scrollY).toBe(0)
+    expect(window.scrollY).toBe(realWhileLocked)
 
-    for (const property of ['position', 'top', 'left', 'right']) document.body.style.removeProperty(property)
-    await expect.poll(() => document.documentElement.scrollHeight).toBeGreaterThan(844)
+    release()
+    await expect.poll(() => document.documentElement.scrollHeight).toBeGreaterThan(real.scrollHeight)
 
     window.scrollTo(0, 150)
 
-    expect(window.scrollY).toBe(150)
+    expect(window.scrollY).toBe(realAfterRelease)
   })
 
   test('the scrollbar band is reserved while the page overflows and given back when it does not', async ({
