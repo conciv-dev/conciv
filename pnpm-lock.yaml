@@ -5151,6 +5151,15 @@ importers:
       '@floating-ui/dom':
         specifier: ^1.8.0
         version: 1.8.0
+      '@internal/frontend-app-api':
+        specifier: workspace:*
+        version: link:../../frontend-app-api
+      '@internal/frontend-test-utils':
+        specifier: workspace:*
+        version: link:../../frontend-test-utils
+      '@internal/test-utils':
+        specifier: workspace:*
+        version: link:../../test-utils
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
@@ -5160,6 +5169,12 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../../vitest-config
+      '@solidjs/testing-library':
+        specifier: 'catalog:'
+        version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.20))(solid-js@1.9.20)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.8(@testing-library/dom@10.4.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
