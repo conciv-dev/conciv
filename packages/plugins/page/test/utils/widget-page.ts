@@ -25,6 +25,10 @@ function onceSetUp(plugin: TestPlugin, ready: () => void): TestPlugin {
   }
 }
 
+function painted(): Promise<void> {
+  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+}
+
 export async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
   const engine = await createEngine(options.config, {plugins: ['@internal/plugin-page']})
   const served = await engine.event('tab.opened')
@@ -36,5 +40,6 @@ export async function openPage(createEngine: EngineFixtures['createEngine'], opt
     initialEntries: [`/panel/${engine.session.id}${options.panelClosed === true ? '' : '?open=true'}`],
   })
   await Promise.all([served.arrived, ...bound.map((plugin) => plugin.promise)])
+  await painted()
   return engine
 }
