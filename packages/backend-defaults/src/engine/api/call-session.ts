@@ -135,7 +135,7 @@ export async function admit(
     return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   const browserTabId = tab ?? null
   const hub = request.trace.hub
-  if (hub !== null) return admitHub(deps, {client: hub.client, nativeId: request.nativeId, browserTabId}, target, kind)
+  if (hub !== null) return admitHub(deps, {client: hub.client, nativeId: request.nativeId, browserTabId, session, kind})
   const scope =
     request.header !== null || request.nativeId !== null
       ? await deps.sessionFor(request.header, request.nativeId)
@@ -152,14 +152,17 @@ export async function admit(
 
 async function admitHub(
   deps: CallDeps,
-  caller: {client: string | null; nativeId: HarnessSessionId | null; browserTabId: BrowserTabId | null},
-  target: {tab?: BrowserTabId; session?: SessionId},
-  kind: CallKind,
+  ask: {
+    client: string | null
+    nativeId: HarnessSessionId | null
+    browserTabId: BrowserTabId | null
+    session: SessionId | undefined
+    kind: CallKind
+  },
 ): Promise<Admitted | string> {
-  const {session} = target
-  const {client, browserTabId} = caller
+  const {client, browserTabId, session, kind} = ask
   if (session !== undefined && !(await deps.sessionExists(session))) return `session "${session}" does not exist`
-  const scope = session === undefined ? await deps.sessionFor(null, caller.nativeId) : deps.forSession(session)
+  const scope = session === undefined ? await deps.sessionFor(null, ask.nativeId) : deps.forSession(session)
   const named = session !== undefined || browserTabId !== null
   const allow = async (signal: AbortSignal) =>
     (await deps.admitOutside(scope, {client, browserTabId}, signal)) ?? (await deps.hubRefusal(client))
@@ -192,8 +195,11 @@ export function refusedReply(refusal: string): CodeReply {
   return {content: [{type: 'text', text: refusal}], isError: true}
 }
 
-async function allowedRun(admitted: Admitted, signal: AbortSignal, run: () => Promise<CodeReply>): Promise<CodeReply> {
-  const refused = await admitted.allow(signal)
+async function allowedRun(
+  call: {admitted: Admitted; signal: AbortSignal},
+  run: () => Promise<CodeReply>,
+): Promise<CodeReply> {
+  const refused = await call.admitted.allow(call.signal)
   return refused === null ? run() : refusedReply(refused)
 }
 
@@ -265,7 +271,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
       return codeExecuteReply(result)
     },
     discover: (toolNames) =>
-      allowedRun(admitted, request.signal, async () => {
+      allowedRun({admitted, signal: request.signal}, async () => {
         if (toolNames.length === 0 && sandbox !== null) return listedReply(sandbox)
         const discover = sandbox?.discover ?? null
         const {asked, told} = splitUnavailable(runner, toolNames)
@@ -277,7 +283,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
         return {...reply, content: [...reply.content, {type: 'text', text: safeStringify({unavailable: told})}]}
       }),
     direct: (name, input) =>
-      allowedRun(admitted, request.signal, async () => {
+      allowedRun({admitted, signal: request.signal}, async () => {
         const tool = runner?.direct.find((candidate) => candidate.name === name)
         const unavailable = runner?.unavailable.find((candidate) => candidate.name === name)
         if (unavailable !== undefined) return refusedReply(declaredText(unavailable.error))
@@ -346,7 +352,7 @@ async function runExecute(
     }),
     call.signal,
   )
-  const typed = typedResult(readExecuted(exit, call), sandbox.declaredCodes, children)
+  const typed = typedResult(readExecuted(exit, call), {declaredCodes: sandbox.declaredCodes, calls: children})
   const reply = codeExecuteReply(typed)
   await publishResult(call, {exit, reply})
   return typed
@@ -386,11 +392,15 @@ function executeError(result: ExecuteResult, declaredCodes: ReadonlySet<string>)
   }
 }
 
-function typedResult(result: ExecuteResult, declaredCodes: ReadonlySet<string>, calls: string[]): CodeExecuteResult {
+function typedResult(
+  result: ExecuteResult,
+  frame: {declaredCodes: ReadonlySet<string>; calls: string[]},
+): CodeExecuteResult {
+  const {calls} = frame
   const logs = cappedLogs(result.logs ?? [])
   const files = result.files === undefined ? {} : {files: result.files}
   if (result.success) return {ok: true, result: cappedValue(result.result), logs, ...files, calls}
-  const error = executeError(result, declaredCodes)
+  const error = executeError(result, frame.declaredCodes)
   return {ok: false, error: {...error, message: cappedText(error.message)}, logs, ...files, calls}
 }
 
