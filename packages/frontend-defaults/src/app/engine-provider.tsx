@@ -84,14 +84,10 @@ function showingPage(
   })
 }
 
-function samePage(left: BrowserTab, right: BrowserTab): boolean {
-  return (
-    left.id === right.id &&
-    left.url === right.url &&
-    left.title === right.title &&
-    left.focused === right.focused &&
-    left.visible === right.visible
-  )
+function pageChanged(sent: BrowserTab, next: BrowserTab): boolean {
+  if (sent.id !== next.id || sent.url !== next.url || sent.title !== next.title || sent.visible !== next.visible)
+    return true
+  return next.focused && !sent.focused
 }
 
 function reportPage(client: EngineClient, utils: QueryUtils, page: () => BrowserTab): void {
@@ -111,7 +107,7 @@ function reportPage(client: EngineClient, utils: QueryUtils, page: () => Browser
   const sent = {page: page()}
   reportBrowserTabChanges(() => {
     const next = page()
-    if (samePage(sent.page, next)) return
+    if (!pageChanged(sent.page, next)) return
     sent.page = next
     void reporting.mutate(next).catch(() => undefined)
   }, changes.signal)

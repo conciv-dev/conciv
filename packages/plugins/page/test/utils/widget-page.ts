@@ -28,12 +28,13 @@ function onceSetUp(plugin: TestPlugin, ready: () => void): TestPlugin {
 export async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
   const engine = await createEngine(options.config, {plugins: ['@internal/plugin-page']})
   const served = await engine.event('tab.opened')
-  const bound = Promise.withResolvers<void>()
+  const given = [options.page ?? pageTestPlugin, ...(options.plugins ?? [])]
+  const bound = given.map(() => Promise.withResolvers<void>())
   await renderTestApp({
     engine,
-    plugins: [onceSetUp(options.page ?? pageTestPlugin, bound.resolve), ...(options.plugins ?? [])],
+    plugins: given.map((plugin, at) => onceSetUp(plugin, bound[at]?.resolve ?? (() => {}))),
     initialEntries: [`/panel/${engine.session.id}${options.panelClosed === true ? '' : '?open=true'}`],
   })
-  await Promise.all([served.arrived, bound.promise])
+  await Promise.all([served.arrived, ...bound.map((plugin) => plugin.promise)])
   return engine
 }
