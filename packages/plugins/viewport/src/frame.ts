@@ -2,6 +2,22 @@ const CLASS = 'conciv-vp'
 
 const LOCK = 'conciv-vp-lock'
 
+const WIDGET = '[data-conciv-root]'
+
+const TOP_LAYER = [
+  ['margin', '0'],
+  ['border', '0'],
+  ['padding', '0'],
+  ['width', 'auto'],
+  ['height', 'auto'],
+  ['max-width', 'none'],
+  ['max-height', 'none'],
+  ['background', 'transparent'],
+  ['overflow', 'visible'],
+  ['position', 'fixed'],
+  ['inset', '0'],
+]
+
 const PROPERTIES = [
   '--conciv-w',
   '--conciv-h',
@@ -100,16 +116,22 @@ export function openFrame(size: Size): FrameHandle {
     state.reserved = next
     root.style.setProperty('--conciv-band', `${next}px`)
   }
+  const widgets = hoistWidgets()
   const sizes = new ResizeObserver(reserve)
   sizes.observe(root)
   sizes.observe(document.body)
-  const content = new MutationObserver(reserve)
-  content.observe(document.body, {childList: true, subtree: true})
+  const content = new MutationObserver(() => {
+    reserve()
+    widgets.hoist()
+  })
+  content.observe(root, {childList: true, subtree: true})
   reserve()
+  widgets.hoist()
   return {
     close: () => {
       sizes.disconnect()
       content.disconnect()
+      widgets.release()
       probe.remove()
       style.remove()
       root.classList.remove(CLASS)
@@ -134,6 +156,44 @@ export function openFrame(size: Size): FrameHandle {
       reserve()
     },
   }
+}
+
+function hoistWidgets() {
+  const held = new Map<HTMLElement, {popover: string | null; style: string | null}>()
+  return {
+    hoist: () => {
+      for (const host of held.keys()) if (!host.isConnected) held.delete(host)
+      for (const node of document.querySelectorAll(WIDGET)) {
+        if (!hoistable(node) || held.has(node)) continue
+        held.set(node, {popover: node.getAttribute('popover'), style: node.getAttribute('style')})
+        lift(node)
+      }
+    },
+    release: () => {
+      for (const [host, kept] of held) putBack(host, kept)
+      held.clear()
+    },
+  }
+}
+
+function hoistable(node: Element): node is HTMLElement {
+  if (!(node instanceof HTMLElement) || typeof node.showPopover !== 'function') return false
+  if (node.matches(':popover-open')) return false
+  return getComputedStyle(node).position === 'fixed'
+}
+
+function lift(host: HTMLElement): void {
+  host.setAttribute('popover', 'manual')
+  host.showPopover()
+  for (const [name, value] of TOP_LAYER) host.style.setProperty(name ?? '', value ?? '', 'important')
+}
+
+function putBack(host: HTMLElement, kept: {popover: string | null; style: string | null}): void {
+  if (host.isConnected && host.matches(':popover-open')) host.hidePopover()
+  if (kept.popover === null) host.removeAttribute('popover')
+  else host.setAttribute('popover', kept.popover)
+  if (kept.style === null) host.removeAttribute('style')
+  else host.setAttribute('style', kept.style)
 }
 
 function flowOffsets(): {top: number; lift: number} {
