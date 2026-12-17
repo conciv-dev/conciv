@@ -7,7 +7,8 @@ describe('a page shown at a device size', () => {
 
   test('the page lays out at the size, and the frame sits at the origin', ({onTestFinished}) => {
     const sheet = document.createElement('style')
-    sheet.textContent = '.card {width: 100%} @media (max-width: 600px) {.card {outline: 1px solid GrayText}}'
+    sheet.textContent =
+      '*::-webkit-scrollbar {width: 0; height: 0} .card {width: 100%} @media (max-width: 600px) {.card {outline: 1px solid GrayText}}'
     document.head.append(sheet)
     const card = document.createElement('div')
     card.className = 'card'
@@ -68,6 +69,7 @@ describe('a page shown at a device size', () => {
       '--conciv-vmin',
       '--conciv-vmax',
       '--conciv-body',
+      '--conciv-band',
     ]
     const real = {width: window.innerWidth, frames: document.querySelectorAll('iframe').length}
     document.documentElement.style.setProperty('--app-own', 'kept')
@@ -90,5 +92,86 @@ describe('a page shown at a device size', () => {
     expect(document.documentElement).not.toHaveClass('conciv-vp')
     expect(document.querySelectorAll('iframe')).toHaveLength(real.frames)
     expect(window.matchMedia('(max-width: 600px)').matches).toBe(false)
+  })
+
+  test('an app that locks scroll with a fixed body paints where a real narrow window paints', async ({
+    onTestFinished,
+  }) => {
+    const sheet = document.createElement('style')
+    sheet.textContent = '*::-webkit-scrollbar {width: 0; height: 0} .header {position: sticky; top: 0; height: 40px}'
+    document.head.append(sheet)
+    const header = document.createElement('div')
+    header.className = 'header'
+    header.textContent = 'a header'
+    const tall = document.createElement('div')
+    tall.style.height = '4000px'
+    tall.textContent = 'a long page'
+    document.body.append(header, tall)
+
+    const frame = openFrame(PHONE)
+    const undo = patchSurfaces(frame)
+    onTestFinished(() => {
+      undo()
+      frame.close()
+      for (const property of ['position', 'top', 'left', 'right']) document.body.style.removeProperty(property)
+      header.remove()
+      tall.remove()
+      sheet.remove()
+    })
+
+    window.scrollTo(0, 200)
+
+    expect(window.scrollY).toBe(200)
+    expect(document.documentElement.scrollHeight).toBeGreaterThan(844)
+
+    document.body.style.position = 'fixed'
+    document.body.style.top = '-200px'
+    document.body.style.left = '0'
+    document.body.style.right = '0'
+
+    await expect.poll(() => document.documentElement.scrollHeight).toBe(844)
+
+    expect(window.scrollY).toBe(0)
+    expect(Math.round(document.body.getBoundingClientRect().y)).toBe(-200)
+    expect(Math.round(header.getBoundingClientRect().y)).toBe(0)
+
+    window.scrollTo(0, 150)
+
+    expect(window.scrollY).toBe(0)
+
+    for (const property of ['position', 'top', 'left', 'right']) document.body.style.removeProperty(property)
+    await expect.poll(() => document.documentElement.scrollHeight).toBeGreaterThan(844)
+
+    window.scrollTo(0, 150)
+
+    expect(window.scrollY).toBe(150)
+  })
+
+  test('with classic scrollbars the content box matches a real narrow window', ({onTestFinished}) => {
+    const sheet = document.createElement('style')
+    sheet.textContent = '*::-webkit-scrollbar {width: 15px; height: 15px}'
+    document.head.append(sheet)
+    const banner = document.createElement('div')
+    banner.style.cssText = 'position: fixed; left: 0; top: 0; right: 0; height: 20px;'
+    banner.textContent = 'a banner'
+    const tall = document.createElement('div')
+    tall.style.height = '4000px'
+    document.body.append(banner, tall)
+
+    const frame = openFrame(PHONE)
+    const undo = patchSurfaces(frame)
+    onTestFinished(() => {
+      undo()
+      frame.close()
+      banner.remove()
+      tall.remove()
+      sheet.remove()
+    })
+
+    expect(document.documentElement.style.getPropertyValue('--conciv-band')).toBe('15px')
+    expect(frame.content().width).toBe(375)
+    expect(document.documentElement.clientWidth).toBe(375)
+    expect(Math.round(banner.getBoundingClientRect().width)).toBe(375)
+    expect(window.innerWidth).toBe(390)
   })
 })

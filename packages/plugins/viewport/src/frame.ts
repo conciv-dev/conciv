@@ -8,6 +8,7 @@ const PROPERTIES = [
   '--conciv-vmin',
   '--conciv-vmax',
   '--conciv-body',
+  '--conciv-band',
 ]
 
 const RULES = `html.${CLASS} {
@@ -20,7 +21,9 @@ const RULES = `html.${CLASS} {
   max-height: none !important;
   margin: 0 !important;
   padding: 0 !important;
-  border: 0 !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 0 var(--conciv-band) 0 0 !important;
   contain: layout !important;
   overflow: auto !important;
   display: flex !important;
@@ -36,6 +39,12 @@ html.${CLASS} > body {
   overflow: auto !important;
   background-color: var(--conciv-body) !important;
 }
+html.${CLASS}, html.${CLASS} > body {
+  scrollbar-width: none !important;
+}
+html.${CLASS}::-webkit-scrollbar, html.${CLASS} > body::-webkit-scrollbar {
+  display: none !important;
+}
 `
 
 const measure = Element.prototype.getBoundingClientRect
@@ -49,6 +58,7 @@ export type FrameHandle = {
   probe: (query: string) => boolean
   origin: () => {x: number; y: number}
   size: () => Size
+  content: () => Size
 }
 
 export function openFrame(size: Size): FrameHandle {
@@ -56,10 +66,12 @@ export function openFrame(size: Size): FrameHandle {
   const hadStyle = root.hasAttribute('style')
   const hadClass = root.hasAttribute('class')
   const background = canvasBackground()
+  const band = scrollbarBand()
   const style = document.createElement('style')
   style.textContent = RULES
   document.head.append(style)
   setProperties(root, size, background)
+  root.style.setProperty('--conciv-band', `${band}px`)
   root.classList.add(CLASS)
   const probe = openProbe(size)
   return {
@@ -80,7 +92,19 @@ export function openFrame(size: Size): FrameHandle {
       return {x: rect.x, y: rect.y}
     },
     size: () => size,
+    content: () => ({width: size.width - band, height: size.height}),
   }
+}
+
+function scrollbarBand(): number {
+  const probe = document.createElement('div')
+  probe.style.cssText =
+    'position: fixed; top: 0; left: 0; width: 100px; height: 100px; overflow: scroll; visibility: hidden;'
+  probe.setAttribute('aria-hidden', 'true')
+  document.body.append(probe)
+  const band = probe.offsetWidth - probe.clientWidth
+  probe.remove()
+  return band
 }
 
 function setProperties(root: HTMLElement, size: Size, background: string): void {

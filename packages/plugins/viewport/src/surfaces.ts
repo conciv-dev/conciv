@@ -12,8 +12,9 @@ const POINT_METHODS = ['elementFromPoint', 'elementsFromPoint', 'caretPositionFr
 
 export function patchSurfaces(frame: FrameHandle) {
   const root = document.documentElement
-  const scroller = document.body
-  const live = {on: true}
+  const live = {on: true, locked: bodyLocked()}
+  const scroller = () => (live.locked ? root : document.body)
+  const zeroed = (element: Element) => element === document.body && live.locked === false
   const elementRect = Element.prototype.getBoundingClientRect
   const elementRects = Element.prototype.getClientRects
   const rangeRect = Range.prototype.getBoundingClientRect
@@ -32,7 +33,7 @@ export function patchSurfaces(frame: FrameHandle) {
   const touchY = accessor(Touch.prototype, 'clientY')
   const askReal = window.matchMedia.bind(window)
   const lists = new Set<LiveList>()
-  const scrollPage = (options: ScrollToOptions) => scroller.scrollTo(options)
+  const scrollPage = (options: ScrollToOptions) => scroller().scrollTo(options)
   const shiftRect = (rect: DOMRect) => {
     const origin = frame.origin()
     return new DOMRect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height)
@@ -104,16 +105,16 @@ export function patchSurfaces(frame: FrameHandle) {
     patch(place(screen, 'height'), {get: () => frame.size().height}),
     patch(place(screen, 'availWidth'), {get: () => frame.size().width}),
     patch(place(screen, 'availHeight'), {get: () => frame.size().height}),
-    patch(place(window, 'scrollX'), {get: () => scrollLeft.read(scroller)}),
-    patch(place(window, 'pageXOffset'), {get: () => scrollLeft.read(scroller)}),
-    patch(place(window, 'scrollY'), {get: () => scrollTop.read(scroller)}),
-    patch(place(window, 'pageYOffset'), {get: () => scrollTop.read(scroller)}),
+    patch(place(window, 'scrollX'), {get: () => scrollLeft.read(scroller())}),
+    patch(place(window, 'pageXOffset'), {get: () => scrollLeft.read(scroller())}),
+    patch(place(window, 'scrollY'), {get: () => scrollTop.read(scroller())}),
+    patch(place(window, 'pageYOffset'), {get: () => scrollTop.read(scroller())}),
     patch(place(window, 'scrollTo'), {
       value: (x?: number | ScrollToOptions, y?: number) => scrollPage(asOptions(x, y)),
     }),
     patch(place(window, 'scroll'), {value: (x?: number | ScrollToOptions, y?: number) => scrollPage(asOptions(x, y))}),
     patch(place(window, 'scrollBy'), {
-      value: (x?: number | ScrollToOptions, y?: number) => scroller.scrollBy(asOptions(x, y)),
+      value: (x?: number | ScrollToOptions, y?: number) => scroller().scrollBy(asOptions(x, y)),
     }),
     patch(place(window, 'matchMedia'), {
       value: (query: string) => {
@@ -126,42 +127,42 @@ export function patchSurfaces(frame: FrameHandle) {
     }),
     patch(place(root, 'clientWidth'), {
       get(this: Element) {
-        return this === root ? frame.size().width : clientWidth.read(this)
+        return this === root ? frame.content().width : clientWidth.read(this)
       },
     }),
     patch(place(root, 'clientHeight'), {
       get(this: Element) {
-        return this === root ? frame.size().height : clientHeight.read(this)
+        return this === root ? frame.content().height : clientHeight.read(this)
       },
     }),
     patch(place(root, 'scrollTop'), {
       get(this: Element) {
-        if (this === root) return scrollTop.read(scroller)
-        return this === scroller ? 0 : scrollTop.read(this)
+        if (this === root) return scrollTop.read(scroller())
+        return zeroed(this) ? 0 : scrollTop.read(this)
       },
       set(this: Element, value: number) {
-        if (this === root) scrollTop.write(scroller, value)
-        else if (this !== scroller) scrollTop.write(this, value)
+        if (this === root) scrollTop.write(scroller(), value)
+        else if (!zeroed(this)) scrollTop.write(this, value)
       },
     }),
     patch(place(root, 'scrollLeft'), {
       get(this: Element) {
-        if (this === root) return scrollLeft.read(scroller)
-        return this === scroller ? 0 : scrollLeft.read(this)
+        if (this === root) return scrollLeft.read(scroller())
+        return zeroed(this) ? 0 : scrollLeft.read(this)
       },
       set(this: Element, value: number) {
-        if (this === root) scrollLeft.write(scroller, value)
-        else if (this !== scroller) scrollLeft.write(this, value)
+        if (this === root) scrollLeft.write(scroller(), value)
+        else if (!zeroed(this)) scrollLeft.write(this, value)
       },
     }),
     patch(place(root, 'scrollHeight'), {
       get(this: Element) {
-        return this === root ? scrollHeight.read(scroller) : scrollHeight.read(this)
+        return this === root ? scrollHeight.read(scroller()) : scrollHeight.read(this)
       },
     }),
     patch(place(root, 'scrollWidth'), {
       get(this: Element) {
-        return this === root ? scrollWidth.read(scroller) : scrollWidth.read(this)
+        return this === root ? scrollWidth.read(scroller()) : scrollWidth.read(this)
       },
     }),
     patch(place(Element.prototype, 'getBoundingClientRect'), {
@@ -206,12 +207,12 @@ export function patchSurfaces(frame: FrameHandle) {
     }),
     patch(place(MouseEvent.prototype, 'pageX'), {
       get(this: MouseEvent) {
-        return mouseX.read(this) - frame.origin().x + scrollLeft.read(scroller)
+        return mouseX.read(this) - frame.origin().x + scrollLeft.read(scroller())
       },
     }),
     patch(place(MouseEvent.prototype, 'pageY'), {
       get(this: MouseEvent) {
-        return mouseY.read(this) - frame.origin().y + scrollTop.read(scroller)
+        return mouseY.read(this) - frame.origin().y + scrollTop.read(scroller())
       },
     }),
     patch(place(Touch.prototype, 'clientX'), {
@@ -226,12 +227,12 @@ export function patchSurfaces(frame: FrameHandle) {
     }),
     patch(place(Touch.prototype, 'pageX'), {
       get(this: Touch) {
-        return touchX.read(this) - frame.origin().x + scrollLeft.read(scroller)
+        return touchX.read(this) - frame.origin().x + scrollLeft.read(scroller())
       },
     }),
     patch(place(Touch.prototype, 'pageY'), {
       get(this: Touch) {
-        return touchY.read(this) - frame.origin().y + scrollTop.read(scroller)
+        return touchY.read(this) - frame.origin().y + scrollTop.read(scroller())
       },
     }),
     patch(place(window, 'IntersectionObserver'), {value: FrameObserver}),
@@ -246,7 +247,15 @@ export function patchSurfaces(frame: FrameHandle) {
   const rebuild = () => {
     for (const observer of observers) observer.rebuild()
   }
+  const watcher = new MutationObserver(() => {
+    const locked = bodyLocked()
+    if (locked === live.locked) return
+    live.locked = locked
+    rebuild()
+  })
+  watcher.observe(document.body, {attributeFilter: ['class', 'style'], attributes: true})
   const undo = () => {
+    watcher.disconnect()
     for (const step of undoes.toReversed()) step()
     live.on = false
     rebuild()
@@ -259,6 +268,10 @@ export function patchSurfaces(frame: FrameHandle) {
       for (const list of lists) list.recheck()
     },
   })
+}
+
+function bodyLocked(): boolean {
+  return getComputedStyle(document.body).position === 'fixed'
 }
 
 function liveList(query: {media: string; matches: () => boolean}) {
