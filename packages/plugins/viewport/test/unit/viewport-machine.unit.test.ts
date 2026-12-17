@@ -21,7 +21,16 @@ describe('the viewport state machine', () => {
     const failed = transition(applying.state, {type: 'failed', attempt: 1, error: 'NO_RUNTIME'})
     expect(failed.state.status).toBe('off')
     expect(failed.effects).toEqual([{type: 'report-failed', error: 'NO_RUNTIME'}])
-    const disposed = transition(failed.state, {type: 'disposed'})
+    const reapplying = transition(failed.state, {type: 'requested', size: {width: 390, height: 844}})
+    const on = transition(reapplying.state, {type: 'applied', attempt: 2, size: {width: 390, height: 844}})
+    const clearing = transition(on.state, {type: 'requested', size: null})
+    const clearFailed = transition(clearing.state, {type: 'failed', attempt: 3, error: 'PAGE'})
+    expect(clearFailed.state).toEqual({status: 'on', attempt: 3, size: {width: 390, height: 844}})
+    expect(clearFailed.effects).toEqual([{type: 'report-failed', error: 'PAGE'}])
+    expect(transition(clearFailed.state, {type: 'requested', size: null}).effects).toEqual([
+      {type: 'clear', attempt: 4},
+    ])
+    const disposed = transition(clearFailed.state, {type: 'disposed'})
     expect(transition(disposed.state, {type: 'requested', size: {width: 390, height: 844}})).toEqual({
       state: disposed.state,
       effects: [],

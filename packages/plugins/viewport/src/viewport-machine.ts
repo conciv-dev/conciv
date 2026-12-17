@@ -5,9 +5,9 @@ export type ErrorCode = 'NO_RUNTIME' | 'SIZE_REFUSED' | 'PAGE'
 
 export type State =
   | {readonly status: 'off'; readonly attempt: number}
-  | {readonly status: 'applying'; readonly attempt: number}
+  | {readonly status: 'applying'; readonly attempt: number; readonly size: Size}
   | {readonly status: 'on'; readonly attempt: number; readonly size: Size}
-  | {readonly status: 'clearing'; readonly attempt: number}
+  | {readonly status: 'clearing'; readonly attempt: number; readonly size: Size}
   | {readonly status: 'disposed'; readonly attempt: number}
 
 export type Event =
@@ -30,17 +30,26 @@ export function transition(state: State, event: Event): Transition {
   if (event.type === 'disposed') return {state: {status: 'disposed', attempt: state.attempt}, effects: []}
 
   if (event.type === 'requested') {
-    if (event.size === null && state.status === 'off') return {state, effects: []}
     const attempt = state.attempt + 1
-    if (event.size === null) return {state: {status: 'clearing', attempt}, effects: [{type: 'clear', attempt}]}
-    return {state: {status: 'applying', attempt}, effects: [{type: 'apply', attempt, size: event.size}]}
+    if (event.size !== null)
+      return {
+        state: {status: 'applying', attempt, size: event.size},
+        effects: [{type: 'apply', attempt, size: event.size}],
+      }
+    if (state.status === 'off') return {state, effects: []}
+    return {state: {status: 'clearing', attempt, size: state.size}, effects: [{type: 'clear', attempt}]}
   }
 
   const pending = state.status === 'applying' || state.status === 'clearing'
   if (!pending || state.attempt !== event.attempt) return {state, effects: []}
 
   const off: State = {status: 'off', attempt: state.attempt}
-  if (event.type === 'failed') return {state: off, effects: [{type: 'report-failed', error: event.error}]}
+  if (event.type === 'failed') {
+    const reported: readonly Effect[] = [{type: 'report-failed', error: event.error}]
+    if (state.status === 'clearing')
+      return {state: {status: 'on', attempt: state.attempt, size: state.size}, effects: reported}
+    return {state: off, effects: reported}
+  }
   if (event.size === null) return {state: off, effects: []}
   return {state: {status: 'on', attempt: state.attempt, size: event.size}, effects: []}
 }
