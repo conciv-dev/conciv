@@ -20,10 +20,11 @@ describe('the frame against a really-resized window', () => {
     '.pinned-left {position: fixed; top: 0; bottom: 0; left: 0; width: 12px}',
     '.pinned-right {position: fixed; top: 0; bottom: 0; right: 0; width: 12px}',
     '.header {position: sticky; top: 0; height: 40px}',
+    '.sticky-top {position: sticky; top: 0; height: 24px}',
     '.tall {height: 4000px}',
   ].join('\n')
 
-  const FLOW = ['lead', 'narrow', 'wide', 'viewport-wide', 'viewport-tall', 'header', 'tall', 'picture']
+  const FLOW = ['lead', 'sticky-top', 'narrow', 'wide', 'viewport-wide', 'viewport-tall', 'header', 'tall', 'picture']
   const PINNED = ['pinned-top', 'pinned-bottom', 'pinned-left', 'pinned-right']
 
   function svg(width: number) {
@@ -85,18 +86,6 @@ describe('the frame against a really-resized window', () => {
     }
   }
 
-  function lifted(flow: Record<string, {x: number; y: number; width: number; height: number}>, by: number) {
-    return Object.fromEntries(Object.entries(flow).map(([name, rect]) => [name, {...rect, y: rect.y - by}]))
-  }
-
-  function suppressedCollapse() {
-    const first = document.body.firstElementChild ?? document.body
-    return Math.min(
-      Number.parseFloat(getComputedStyle(document.body).marginTop),
-      Number.parseFloat(getComputedStyle(first).marginTop),
-    )
-  }
-
   async function settled() {
     for (const frames of [0, 1, 2]) await new Promise((resolve) => requestAnimationFrame(() => resolve(frames)))
   }
@@ -138,14 +127,11 @@ describe('the frame against a really-resized window', () => {
     const emulatedScrolled = snapshot(made)
     window.scrollTo(0, 0)
 
-    const collapse = suppressedCollapse()
-
     expect(emulatedTop.fields).toEqual(realTop.fields)
     expect(emulatedTop.pinned).toEqual(realTop.pinned)
-    expect(lifted(emulatedTop.flow, collapse)).toEqual(realTop.flow)
+    expect(emulatedTop.flow).toEqual(realTop.flow)
     expect(emulatedScrolled.fields).toEqual(realScrolled.fields)
     expect(emulatedScrolled.pinned).toEqual(realScrolled.pinned)
-    expect(lifted(emulatedScrolled.flow, collapse)).toEqual(realScrolled.flow)
-    expect((emulatedTop.flow.lead?.y ?? 0) - (realTop.flow.lead?.y ?? 0)).toBe(collapse)
+    expect(emulatedScrolled.flow).toEqual(realScrolled.flow)
   })
 })

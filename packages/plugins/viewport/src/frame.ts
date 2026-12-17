@@ -11,6 +11,8 @@ const PROPERTIES = [
   '--conciv-vmax',
   '--conciv-body',
   '--conciv-band',
+  '--conciv-top',
+  '--conciv-lift',
 ]
 
 const RULES = `html.${CLASS} {
@@ -39,10 +41,12 @@ html.${CLASS} > body {
   min-height: 0 !important;
   max-height: none !important;
   overflow: auto !important;
+  margin-top: calc(var(--conciv-top) - var(--conciv-lift)) !important;
   background-color: var(--conciv-body) !important;
 }
 html.${CLASS}.${LOCK} > body {
   overflow: visible !important;
+  margin-top: var(--conciv-top) !important;
 }
 html.${CLASS}, html.${CLASS} > body {
   scrollbar-width: none !important;
@@ -81,7 +85,10 @@ export function openFrame(size: Size): FrameHandle {
   const style = document.createElement('style')
   style.textContent = RULES
   document.head.append(style)
+  const flow = flowOffsets()
   setProperties(root, size, background)
+  root.style.setProperty('--conciv-top', `${flow.top}px`)
+  root.style.setProperty('--conciv-lift', `${flow.lift}px`)
   root.style.setProperty('--conciv-band', '0px')
   root.classList.add(CLASS)
   const probe = openProbe(size)
@@ -127,6 +134,13 @@ export function openFrame(size: Size): FrameHandle {
       reserve()
     },
   }
+}
+
+function flowOffsets(): {top: number; lift: number} {
+  const top = Number.parseFloat(getComputedStyle(document.body).marginTop)
+  const first = document.body.firstElementChild
+  const child = first === null ? 0 : Number.parseFloat(getComputedStyle(first).marginTop)
+  return {top, lift: Math.min(Number.isFinite(top) ? top : 0, Number.isFinite(child) ? child : 0)}
 }
 
 function reader(key: 'clientHeight' | 'scrollHeight') {
