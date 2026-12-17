@@ -472,10 +472,11 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const presentPage = (page: PageSource): Effect.Effect<void> =>
     Ref.set(shown, Option.some(page)).pipe(
+      Effect.andThen(dispatch({type: 'call-started'})),
       Effect.andThen(
         Effect.suspend(() => {
           const held = current()
-          return held.socket === 'open' && held.token !== undefined ? sendTrustFrame(held.token) : Effect.void
+          return held.socket === 'open' ? sendTrustFrame(held.token ?? '') : Effect.void
         }),
       ),
     )

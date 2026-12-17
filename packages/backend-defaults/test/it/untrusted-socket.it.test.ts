@@ -47,22 +47,26 @@ describe('untrusted socket', () => {
     closing.close()
     await expect.poll(() => listedTabs({})).toEqual([aboutRow])
 
+    const signedIn = await engine.event('tab.opened', {data: {tabId: about.id}})
     await expect(browser.rpc.auth.exchange({code: await engine.loginCode()})).resolves.toEqual({
       type: 'trusted',
       token: expect.any(String),
     })
     await expect(browser.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
     await expect(browser.rpc.auth.issueCode()).rejects.toMatchObject({code: 'FORBIDDEN'})
+    await signedIn.arrived
 
-    await expect
-      .poll(() => listedTabs({}))
-      .toEqual([expect.objectContaining({href: about.url, pageTitle: about.title, state: 'visible'})])
+    expect(await listedTabs({})).toEqual([
+      expect.objectContaining({href: about.url, pageTitle: about.title, state: 'visible'}),
+    ])
     const [pageRow] = await listedTabs({})
     expect(pageRow).toMatchObject({tab: about.id})
     expect(pageRow).not.toHaveProperty('session')
     expect(pageRow).not.toHaveProperty('sessionTitle')
 
+    const left = await engine.event('tab.closed', {data: {tabId: about.id}})
     browser.close()
-    await expect.poll(() => listedTabs({})).toEqual([])
+    await left.arrived
+    expect(await listedTabs({})).toEqual([])
   })
 })

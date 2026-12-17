@@ -123,6 +123,7 @@ describe.concurrent('plugin tools', () => {
     )
     const page = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000004')
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const neverOpenedShown = await engine.event('tab.opened', {data: {tabId: page}})
     const neverOpened = browserClient(engine.address.apiBase, {token: engine.address.token})
     neverOpened.present(() => ({
       id: page,
@@ -131,17 +132,16 @@ describe.concurrent('plugin tools', () => {
       focused: true,
       visible: true,
     }))
+    await neverOpenedShown.arrived
 
-    await expect
-      .poll(() => engine.outside().tabs())
-      .toContainEqual(
-        expect.objectContaining({
-          tab: page,
-          href: 'http://localhost:5173/shelf',
-          pageTitle: 'Plant shelf',
-          state: 'visible',
-        }),
-      )
+    expect(await engine.outside().tabs()).toContainEqual(
+      expect.objectContaining({
+        tab: page,
+        href: 'http://localhost:5173/shelf',
+        pageTitle: 'Plant shelf',
+        state: 'visible',
+      }),
+    )
     expect((await engine.outside().tabs()).find((row) => row.tab === page)).not.toHaveProperty('session')
 
     const own = await engine.outside({tab: page}).call('measure_in_tab', {length: 2})
@@ -183,12 +183,14 @@ describe.concurrent('plugin tools', () => {
       focused: true,
       visible: true,
     }
+    const shelfShown = await engine.event('tab.opened', {data: {tabId: shelfPage}})
     const fromPage = browserClient(engine.address.apiBase, {
       token: engine.address.token,
       session: () => engine.session.id,
     })
     fromPage.present(() => shelf)
-    await expect.poll(() => widget.tabs.list({tabId: shelfPage})).toMatchObject({tabs: [{id: shelfPage}]})
+    await shelfShown.arrived
+    expect(await widget.tabs.list({tabId: shelfPage})).toMatchObject({tabs: [{id: shelfPage}]})
 
     const held = await engine.gate()
     await engine.reply(TestLLM.toolCall('m1', 'measure_in_tab_direct', {length: 3}), TestLLM.text('Measured'))

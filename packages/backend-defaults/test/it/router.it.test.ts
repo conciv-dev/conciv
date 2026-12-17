@@ -400,6 +400,7 @@ describe.concurrent('outside agents', () => {
 
     const [pageA] = (await connect(engine).tabs.list({})).tabs
     const pageB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
+    const pageBShown = await engine.event('tab.opened', {data: {tabId: pageB}})
     const pageBSocket = browserClient(engine.address.apiBase, {token: engine.address.token})
     pageBSocket.present(() => ({
       id: pageB,
@@ -408,7 +409,8 @@ describe.concurrent('outside agents', () => {
       focused: false,
       visible: true,
     }))
-    await expect.poll(() => connect(engine).tabs.list({tabId: pageB})).toMatchObject({tabs: [{id: pageB}]})
+    await pageBShown.arrived
+    expect(await connect(engine).tabs.list({tabId: pageB})).toMatchObject({tabs: [{id: pageB}]})
     const discoverOn = (tab: BrowserTabId) =>
       hub.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], session, tab}})
     const discoveredEcho = {
