@@ -19,5 +19,7 @@ repeats only what they do not catch.
   `.github/skills/code-review/SKILL.md`.
 - Styling is UnoCSS classes. Colors come from tokens and a value the theme has is its class (breakpoints use the
   named container variants `@xs`/`@sm`/`@md`/`@lg`, never `@[360px]`); a one-off value is fine as a bracket in its
-  component. Add to the preset only what two packages share. No new `.css` files or rules.
+  component. Add to the preset only what two packages share. No new `.css` files or rules. Spacing and size numbers
+  come from the lists in `packages/uno-preset/README.md` (over 56 a size is named, never a number), an icon takes an
+  `icon-*` step and never a `size-*`, and no part is hand-sized to fit another.
 - oxfmt: no semicolons, single quotes, no bracket spacing, trailing commas, printWidth 120.

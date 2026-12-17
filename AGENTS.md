@@ -27,6 +27,8 @@ Detail lives in topic files; read one when the task matches its line.
 - `docs/agents/code-style.md`: the full code style, including what lint already enforces.
 - `docs/agents/toolchain.md`: before changing a build (tsdown, Vite, UnoCSS sheets), turbo config, the dev loop or
   hooks, or when a gate, cache or `intent list` misbehaves.
+- `packages/uno-preset/README.md`: before writing any class — the allowed spacing and size numbers, the named sizes
+  above 56, the icon steps, and every blocklist rule with the message it shows.
 - `docs/agents/releasing.md`: before a release, a changeset, or adding a published package.
 - `docs/agents/frameworks.md`: before TanStack Router work, or a zag/Ark component in Solid.
 - `docs/agents/fallow.md`: when fallow flags something, before deleting "unused" code, or for the fallow task map.
@@ -94,6 +96,13 @@ in a tool that does not.
   `useEffect`/`useLayoutEffect`.
 - Style with UnoCSS classes. Colors come from tokens and a value the theme has is its class; a one-off value is fine
   as a bracket in its component. Add to the preset only what two packages share. No new `.css` files or rules.
+- Spacing and size numbers come from the two short lists in `packages/uno-preset/README.md`; the blocklist refuses the
+  rest, in the generator and in lint, stories included. Over 56 a size takes a named one (`sm`, `md`, `lg` …), never a
+  number.
+- An icon is as big as its text: it carries no `size-*`, and a control that wants another size sets a step
+  (`icon-xs` … `icon-xl`) on itself or on the icon.
+- Never hand-size one part to fit another: no number, bracket or `calc` that restates another element's size. A part
+  sits in a slot one line tall and the layout gives it its size.
 - Write no code comments (lint deletes them); name things so the code explains itself.
 
 ## Tests
