@@ -618,6 +618,7 @@
     "@conciv/plugin-tanstack",
     "@conciv/plugin-test-runner",
     "@conciv/plugin-try-it",
+    "@conciv/plugin-viewport",
     "@conciv/plugin-whiteboard",
     "@conciv/preact",
     "@conciv/types",
