@@ -37,7 +37,10 @@ Two flows, one machinery:
 ## Non-goals
 
 - The x-ray overlay. Not in this package, not in this document.
-- Image-as-design (OCR, segmentation). The source interface admits it later; no implementation now.
+- Image-as-design (OCR, segmentation). **Figma is the only source.** `DesignSource` has exactly one
+  implementation and no second one is planned; the interface is a seam because every source yields the
+  same FOM tree, not because another source is coming. Nothing in this package may branch on which
+  source a design came from, and no OCR, segmentation or ONNX dependency enters it.
 - A run history, a rounds table, or any per-iteration record. State is current state.
 - Judging aesthetics. The plugin reports what the design asks and what the page does.
 
@@ -642,6 +645,28 @@ agent "your code does not compile, the rest of this report is meaningless".
 **Not every node must be built.** `requiredOf` excludes nodes whose gate kind is `decoration`, so
 decorative art never blocks `done`. Some rows only report and never block: a font-family row tells the
 agent the family differs without failing the region, because the fix may not be in its hands.
+
+## Decoration, and what must be built
+
+Figma gives no mark for "this is decoration", so the reader derives it. From
+`origin/design-catalog`'s `sources/structure.ts`, which is kept:
+
+A node is decoration when it has no children, is not `TEXT`, is not the root, and any of:
+
+- it is art (`ELLIPSE`, `BOOLEAN_OPERATION`, `VECTOR`) or a `GROUP`, and it leaves its parent's box
+- it is art and it touches a `TEXT` sibling, or a sibling that has children — a blob behind a heading
+- it is absolutely positioned, touches a sibling, and does not cover its parent (under 90% either way)
+
+The mark then spreads through the subtree, so the children of a decoration are decoration.
+
+This matters twice over: a decorative node never blocks `done`, and the collapse pass folds it into its
+parent's paint stack instead of demanding an element for it. Get this wrong in either direction and the
+plugin either nags about a blob forever, or silently ignores a real part of the design.
+
+The same reader invents the structure Figma withholds: wrappers (`w:`) where children share a row or a
+column that has no frame of its own, and layers (`l:`) where children overlap rather than flow. Those
+implied nodes carry the same ids downstream as real ones, which is what lets a hint name a row the
+designer never drew.
 
 ## Measuring
 
