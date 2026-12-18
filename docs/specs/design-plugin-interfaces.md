@@ -1,0 +1,589 @@
+# The design plugin: interfaces
+
+Status: design, decided 2026-12-17. Interfaces only. No runtime is written from this document; the
+next step after approval is the plan.
+
+Package: `packages/plugins/design-experimental`, private and unpublished. The current
+`packages/plugins/design` keeps working and is deleted when the new one reaches parity. Nothing is
+carried over from it except the Figma key handling and its options.
+
+## Intent
+
+An agent is given a Figma URL and a page. The plugin tells it what to build, as data, and later tells
+it whether what it built honours the design. The product claim is that the plugin never hands the
+agent a hard-coded pixel: everything it says is a token, a relationship, or an intrinsic CSS value,
+so the result is responsive by construction rather than by a later pass.
+
+Two flows, one machinery:
+
+- **A — empty page.** The agent gets the design in terms of the repo's own components and tokens,
+  builds, and verifies region by region until each is done.
+- **B — existing page, design changed.** The same calls, except identity already exists, so only what
+  moved is re-computed and re-reported.
+
+## Goals
+
+- Every value the agent receives is a token reference, a named relation, an intrinsic CSS value, or
+  an explicit escape that carries a reason.
+- Pairing between the design and the code is computed once, frozen when confident, and does not move
+  on its own afterwards.
+- Identity survives edits, dev-server restarts, branch switches and file moves, with nothing written
+  into the user's source files.
+- Every stage is a pure function that can be run, tested and replaced alone.
+- Any pairing algorithm can be swapped by replacing one Effect Layer, with no other code change.
+- Both tools are fast enough to sit inside an agent's edit loop, and the interfaces make the slow
+  implementation impossible to write.
+
+## Non-goals
+
+- The x-ray overlay. Not in this package, not in this document.
+- Image-as-design (OCR, segmentation). The source interface admits it later; no implementation now.
+- A run history, a rounds table, or any per-iteration record. State is current state.
+- Judging aesthetics. The plugin reports what the design asks and what the page does.
+
+## Anti-goals
+
+Things that mean this failed even if it runs:
+
+- A hint that contains a pixel outside `escape`.
+- A pair that changes between two calls with no change in the design or the code.
+- A stage that cannot be run without a browser, a dev server, or a Figma key.
+- A path where the agent is asked to write or maintain ids.
+
+## Constraints
+
+- Functions only, no classes. No IIFEs. No code comments.
+- **zod is the law.** The hint vocabulary is written in zod and used directly as the tools' output
+  schema, so the published schema is the real one and `z.number()` can be counted in one file.
+  Effect is the grammar for services, Layers, scopes and error channels; `Schema` is not used for the
+  vocabulary.
+- Plugins use the plugin APIs, never the app APIs behind them.
+- State is created by its owner and passed in. No module-level state.
+- No code exists for tests: a test reaches the product through the rpc, the plugin API or the config.
+
+## Approaches considered
+
+**Packaging.** One package (chosen). A pure core plus a plugin shell was rejected: the plugin API
+already provides what is needed, and the second package buys enforcement at the cost of a build edge
+and a split to navigate on every change. A third bench package was rejected for now; the benchmark
+lives in this package's tests until it earns its own home.
+
+**Build order.** Interfaces first, no runtime: every service, machine signature and schema, so the
+shape of the work and its gaps are visible before anything is implemented. This replaces an earlier
+plan of a thin vertical slice; the pairing algorithm is expected to be replaced more than once, and
+discovering a missing seam after three stages are written costs more than writing the seams first.
+
+## Done, for the interfaces change
+
+- Every type, service tag and machine signature compiles.
+- The hint schema is real, and its tests prove what it **refuses**: a pixel outside `escape`, a
+  margin, an offset, a width or height as a value, a line-height in pixels.
+- Services have tags and no Layers. Machines have signatures and no bodies.
+- `z.number()` appears once in the vocabulary file, inside `escape`; a test asserts the count.
+- The package is private, so it takes no changeset. Unimplemented stages are declared to fallow as
+  intentionally unreferenced until the plan's first slice lands.
+
+## The five models
+
+Each model is read by its own reader, keyed by its own native key, with no knowledge that the others
+exist. Each can be constructed, tested and replaced alone.
+
+| model                     | key                     | holds                                                                                    | read by       |
+| ------------------------- | ----------------------- | ---------------------------------------------------------------------------------------- | ------------- |
+| COM — Conciv Object Model | stamp key               | project id, session id, page id, route, call site, instance, fingerprint                 | `ComReader`   |
+| FOM — Figma Object Model  | Figma node id           | design tree: boxes, text, fills, auto-layout, variables, variants                        | `FomReader`   |
+| DOM                       | element path, per width | tag, box, text, children, image marks, role and label                                    | `DomReader`   |
+| CSSOM                     | declaration             | winning declarations, authored form, custom properties, cascade order, container context | `CssomReader` |
+| SRC                       | `file:line:column`      | call site, the component it instantiates, props shape                                    | `SrcReader`   |
+
+No model is the spine. A spine is a projection, chosen per read.
+
+The repo's component catalog stays inside SRC rather than becoming a sixth model: it is the same
+evidence (`file:line:column` and what is rendered there), aggregated. If a second consumer appears
+that needs the catalog without SRC, it earns its own model then.
+
+## Shared types
+
+```ts
+type Tree<N> = {readonly root: N; readonly byKey: Readonly<Record<string, N>>}
+
+type Hashed = {readonly hash: string}
+
+type Fingerprint = string & {readonly brand: unique symbol}
+
+type Deadline = {readonly ms: number}
+
+type Partial<A> = {readonly value: A; readonly complete: boolean; readonly pending: readonly Ref[]}
+```
+
+`hash` is a subtree hash carried on every node and on every machine's input and output. A machine
+compares the incoming hash with `previous` and returns `previous` when they are equal; the hash is
+data, never a separate parameter.
+
+## Edges
+
+Relations live outside the trees.
+
+```ts
+type Model = 'com' | 'fom' | 'dom' | 'cssom' | 'src'
+type Ref = {readonly model: Model; readonly key: string}
+
+type EdgeKind = 'fom-com' | 'fom-dom' | 'fom-src' | 'fom-fom' | 'com-dom' | 'com-src' | 'dom-cssom'
+
+type Cardinality = 'one' | 'many-to-one' | 'one-to-many' | 'painted-by'
+
+type EdgeReason =
+  | {readonly by: 'stamp'}
+  | {readonly by: 'cascade'}
+  | {readonly by: 'vote'; readonly ballots: readonly Ballot[]}
+  | {readonly by: 'name'; readonly term: string}
+  | {readonly by: 'carried'; readonly from: Ref}
+  | {readonly by: 'declared'}
+
+type Moved = {readonly from: Ref; readonly why: EdgeReason}
+
+type Edge = {
+  readonly kind: EdgeKind
+  readonly left: Ref
+  readonly right: Ref
+  readonly cardinality: Cardinality
+  readonly reason: EdgeReason
+  readonly confidence: number
+  readonly margin: number
+  readonly pinned: boolean
+  readonly moved: Moved | null
+}
+
+type Ballot = {readonly candidate: Ref; readonly score: number; readonly won: boolean}
+```
+
+The set of kinds is closed. A new strategy that needs a new pair of models adds a kind here first.
+
+Exact kinds carry `confidence: 1`, `margin: 1` and a `reason.by` of `stamp` or `cascade`:
+`com-dom` (the stamp is on the element), `com-src` (the stamp carries the location), `dom-cssom`
+(the cascade names the winner). Computed kinds are produced by a `Pairer`: `fom-com`, `fom-dom`,
+`fom-src`, `fom-fom`.
+
+A pin is an edge with `pinned: true`, whatever it joins. The pin store keeps edges.
+
+`moved` holds the **last** move only, not a log: enough to see a flapping pair without keeping
+history. It is cleared when the edge is pinned.
+
+### Projections
+
+```ts
+type Attached = Hashed & {
+  readonly ref: Ref
+  readonly fom: readonly Ref[]
+  readonly com: readonly Ref[]
+  readonly dom: readonly Ref[]
+  readonly cssom: readonly Ref[]
+  readonly src: readonly Ref[]
+  readonly children: readonly Attached[]
+}
+
+type View = (input: {readonly spine: Model; readonly edges: readonly Edge[]}) => Tree<Attached>
+```
+
+`view({spine: 'com'})` yields the joined tree with the other models hanging off stamp keys.
+`view({spine: 'fom'})` pivots the same data on design nodes. Projections are pure walks.
+
+## Regions
+
+```ts
+type Region = Ref & {readonly model: 'fom'}
+```
+
+A region is a FOM node — in practice a frame or a section of the design. FOM exists before anything
+is built, so flow A can name regions on an empty page, and a region keeps its name across a rebuild
+because Figma node ids are stable. `design_check` takes exactly one region; no interface accepts a
+page.
+
+## Services
+
+Effect services, each replaceable by Layer. Signatures are the contract; implementations are not part
+of this document.
+
+**Where each one runs.** Engine: `DesignSource`, `Catalog`, `Vocabulary`, `Pairer`, `Scorer`,
+`Collapser`, `Resolver`, `PinStore`, `Judge`. Browser (reached over the plugin rpc): `Measurer`,
+and the `DomReader`/`CssomReader` it drives. Bundler hooks: `Stamper`, `Carrier`. Every machine runs
+in the engine.
+
+```ts
+type DesignSource = {
+  readonly read: (input: {readonly ref: DesignRef}) => Effect.Effect<Tree<FomNode>, DesignError>
+}
+
+type Stamper = {
+  readonly transform: (input: {
+    readonly code: string
+    readonly file: string
+    readonly root: string
+  }) => Effect.Effect<{readonly code: string; readonly map: SourceMap} | null, DesignError>
+}
+
+type Carrier = {
+  readonly carry: (input: {
+    readonly before: KeyedFile | null
+    readonly after: readonly Opening[]
+  }) => Readonly<Record<number, string>>
+  readonly changed: (input: {readonly root: string}) => Effect.Effect<readonly string[], DesignError>
+}
+
+type Catalog = {
+  readonly at: (fingerprint: Fingerprint) => Effect.Effect<Tree<SrcNode>, DesignError>
+}
+
+type Vocabulary = {
+  readonly at: (fingerprint: Fingerprint) => Effect.Effect<Dialect, DesignError>
+}
+
+type Dialect = {
+  readonly tokens: readonly TokenEntry[]
+  readonly authored: (token: string) => AuthoredForm | null
+  readonly containerQueries: boolean
+}
+
+type Measurer = {
+  readonly read: (input: {
+    readonly page: PageRef
+    readonly widths: readonly number[]
+    readonly region: Region | null
+    readonly deadline: Deadline
+  }) => Effect.Effect<Partial<readonly Measured[]>, DesignError>
+}
+
+type Measured = {
+  readonly width: number
+  readonly dom: Tree<DomNode>
+  readonly cssom: Tree<CssomNode>
+}
+
+type Pairer = (input: {
+  readonly kind: EdgeKind
+  readonly left: Tree<Node>
+  readonly right: Tree<Node>
+  readonly pins: readonly Edge[]
+  readonly scorer: Scorer
+  readonly deadline: Deadline
+}) => Effect.Effect<Partial<readonly Edge[]>, DesignError>
+
+type Scorer = (input: {readonly left: Node; readonly right: Node; readonly context: ScoreContext}) => number
+
+type ScoreContext = {
+  readonly parent: Edge | null
+  readonly rules: Tolerances
+  readonly dialect: Dialect
+}
+
+type Collapser = {
+  readonly fold: (tree: Tree<FomNode>) => {readonly tree: Tree<FomNode>; readonly painted: readonly Edge[]}
+}
+
+type Resolver = {
+  readonly resolve: (input: {readonly value: DesignValue; readonly dialect: Dialect}) => Resolved
+}
+
+type Resolved =
+  | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm}
+  | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
+  | {readonly tier: 'escape'; readonly px: number; readonly why: string}
+
+type PinStore = {
+  readonly edges: (input: {
+    readonly route: string
+    readonly design: DesignRef
+  }) => Effect.Effect<readonly Edge[], DesignError>
+  readonly write: (input: {
+    readonly route: string
+    readonly design: DesignRef
+    readonly edges: readonly Edge[]
+  }) => Effect.Effect<void, DesignError>
+  readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
+  readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
+}
+
+type Judge = {
+  readonly verdict: (input: {readonly deltas: readonly Delta[]; readonly coverage: Coverage}) => Verdict
+}
+
+type Verdict = 'unbuilt' | 'partial' | 'done'
+```
+
+The pairer receives pins as input rather than looking them up, so on every call after the first its
+search space is the unpinned remainder. The scorer is shared: the terms are not an algorithm's
+private property, and a new `Pairer` Layer reuses them.
+
+`DesignError` is one tagged union per failure the agent can act on (unreachable source, refused key,
+unparsed file, page gone, deadline passed), following the existing `designErrors` style.
+
+## Machines
+
+Pure functions, one folder each, no IO, no service access.
+
+```ts
+type Machine<In extends Hashed, Out extends Hashed> = (input: In, previous: Out | null) => Out
+```
+
+| folder      | machine            | in to out                                             |
+| ----------- | ------------------ | ----------------------------------------------------- |
+| `design/`   | `tree-machine`     | source document to FOM tree                           |
+| `collapse/` | `collapse-machine` | FOM tree to tree plus `painted-by` edges              |
+| `layout/`   | `layout-machine`   | FOM tree to axis, wrap and align per container        |
+| `widths/`   | `widths-machine`   | FOM tree plus page queries to the widths that matter  |
+| `identity/` | `key-machine`      | openings before and after to carried keys             |
+| `identity/` | `site-machine`     | JSX to call sites and instances                       |
+| `page/`     | `elements-machine` | measured DOM and CSSOM to elements per width          |
+| `pair/`     | `anchor-machine`   | edges to anchors and the subtree each owns            |
+| `pin/`      | `pin-machine`      | edges plus margins to pins, demotions and reasons     |
+| `resolve/`  | `token-machine`    | design value plus dialect to a `Resolved`             |
+| `hint/`     | `hint-machine`     | projection to the hint set for a region               |
+| `check/`    | `delta-machine`    | hints plus observed to honoured or violated, per hint |
+| `check/`    | `verdict-machine`  | deltas plus coverage to a verdict                     |
+
+## The hint vocabulary
+
+A hint is one row the agent acts on. There is no prose in the output.
+
+Values resolve down a ladder and stop at the first tier that expresses the intent:
+
+1. **token** — a name that exists in the repo, emitted in the repo's authored form.
+2. **intrinsic or relative** — `1fr`, `min-content`, `fit-content`, `auto-fit` with `minmax`,
+   `aspect-ratio`, and units anchored to type (`em`, `ch`, `lh`) or to the container (`%`, `cqi`).
+3. **escape** — a raw number with a mandatory reason.
+
+```ts
+const Amount = z.union([Token, Relation]) // no number in this union
+const Token = z.object({token: z.string(), as: z.string()}) // `as` is the authored form
+const Relation = z.enum(['remaining', 'content', 'min-content', 'fit-content', 'equal', 'parent'])
+
+const Flow = z.object({
+  kind: z.literal('flow'),
+  target: RefSchema,
+  axis: z.enum(['row', 'column', 'layered']),
+  wrap: z.enum(['none', 'at-child-min', 'auto-fit']),
+  align: z.enum(['start', 'center', 'end', 'baseline', 'stretch']),
+  justify: z.enum(['start', 'center', 'end', 'between', 'around']),
+})
+
+const Gap = z.object({
+  kind: z.literal('gap'),
+  target: RefSchema,
+  amount: Amount,
+  axis: z.enum(['both', 'row', 'column']),
+})
+
+const Pad = z.object({kind: z.literal('pad'), target: RefSchema, block: Amount, inline: Amount})
+
+const Fill = z.object({kind: z.literal('fill'), target: RefSchema, share: Relation, basis: z.enum(['content', 'zero'])})
+
+const Place = z.object({
+  kind: z.literal('place'),
+  target: RefSchema,
+  at: z
+    .enum(['top-start', 'top', 'top-end', 'start', 'center', 'end', 'bottom-start', 'bottom', 'bottom-end'])
+    .nullable(),
+  overhang: z.enum(['inside', 'half', 'outside']),
+  x: Percent.nullable(),
+  y: Percent.nullable(),
+  anchor: RefSchema.nullable(),
+})
+
+const Media = z.object({
+  kind: z.literal('media'),
+  target: RefSchema,
+  as: z.enum(['icon', 'art', 'photo', 'logo', 'background']),
+  ratio: z.string().nullable(),
+  size: z.union([z.literal('1em'), IconStep, Percent, Token]),
+  fit: z.enum(['cover', 'contain', 'none']),
+  decorative: z.boolean(),
+})
+
+const Type = z.object({
+  kind: z.literal('type'),
+  target: RefSchema,
+  token: Token,
+  measure: Ch.nullable(),
+  lines: LinesAtWidth.nullable(),
+  trim: z.enum(['none', 'cap-alphabetic']).nullable(),
+})
+
+const Paint = z.object({kind: z.literal('paint'), target: RefSchema, stack: z.array(PaintLayer)}) // ordered, tokens only
+
+const Reflow = z.object({
+  kind: z.literal('reflow'),
+  target: RefSchema,
+  on: z.enum(['container', 'viewport']),
+  at: z.number().int(),
+  becomes: z.enum(['row', 'column', 'wrap']),
+  order: z.array(RefSchema).nullable(),
+})
+
+const Align = z.object({kind: z.literal('align'), target: RefSchema, push: z.enum(['auto', 'start', 'end'])})
+
+const Bleed = z.object({
+  kind: z.literal('bleed'),
+  target: RefSchema,
+  edge: z.enum(['inline', 'block', 'both']),
+  to: z.enum(['container', 'viewport']),
+  why: z.string().min(1),
+})
+
+const PaintedBy = z.object({kind: z.literal('painted-by'), node: RefSchema, parent: RefSchema, layer: z.number().int()})
+
+const Setup = z.object({
+  kind: z.literal('setup'),
+  need: z.enum(['vocabulary', 'page', 'key']),
+  run: z.string(),
+  why: z.string().min(1),
+})
+
+const Escape = z.object({
+  kind: z.literal('escape'),
+  target: RefSchema,
+  property: z.string(),
+  px: z.number(),
+  why: z.string().min(1),
+})
+```
+
+`Reflow.at` is a width in CSS pixels; it names a breakpoint, not a size applied to an element, and is
+the one number outside `escape` that is allowed. `PaintedBy.layer` and `Place` percentages are
+likewise structural rather than dimensional. Everything that sizes or positions an element goes
+through `Amount`, `Relation`, a ratio, or `escape`.
+
+**Container queries are the default stance**, with a viewport fallback: `Reflow.on` is `container`
+unless the dialect shows no container usage and the component appears in exactly one context, in
+which case it is `viewport`.
+
+What the vocabulary cannot express, by construction:
+
+- margins, except `Align.push` and `Bleed`
+- `top`, `left`, `right`, `bottom` offsets: position is `Place`
+- `width` and `height` as values: size is `Fill`, a ratio, or a percentage of a container
+- `line-height` in pixels: tokens or unitless only
+
+Media sizes follow what the thing is: an icon beside text is `1em`; an icon in a control takes a named
+step; art is a ratio plus a percentage width; a photo is a ratio plus `object-fit`; a logo is a ratio
+plus a height in `em`.
+
+A decorative element with no edge relationship uses `Place` with `x`/`y` percentages; `escape` is for
+what percentages cannot say.
+
+## The two tools
+
+No rounds, no iteration counters, no per-call history. Each tool is one Effect that calls services for
+the outside world and hands pure data through machines in order.
+
+```
+design_get:   DesignSource -> tree -> collapse -> layout -> widths
+              -> elements (Measurer, Catalog, Vocabulary)
+              -> pair -> anchor -> pin -> resolve -> hint
+
+design_check: PinStore -> elements at each width
+              -> pair, inside anchors only -> delta -> verdict -> hint
+```
+
+```ts
+const GetInput = z.object({
+  design: z.string(), // the Figma URL
+  page: PageRefSchema.nullable(), // defaults to the calling tab
+  region: RegionSchema.nullable(), // defaults to the whole design
+  document: z.unknown().nullable(), // a pasted Figma document instead of REST
+})
+
+const GetOutput = z.object({
+  design: DesignRefSchema,
+  regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
+  hints: z.array(Hint),
+  unpaired: z.array(RefSchema),
+  pins: z.number().int(),
+  complete: z.boolean(),
+  pending: z.array(RefSchema),
+})
+
+const CheckInput = z.object({
+  region: RegionSchema,
+  page: PageRefSchema.nullable(),
+})
+
+const CheckOutput = z.object({
+  region: RegionSchema,
+  verdict: VerdictSchema,
+  hints: z.array(Hint), // what is still violated, same vocabulary
+  honoured: z.array(RefSchema),
+  unpaired: z.array(RefSchema),
+  complete: z.boolean(),
+  pending: z.array(RefSchema),
+})
+```
+
+`design_get` is the pairing authority: it is the only caller that mints anchors. `design_check` takes
+pins as given and may mint only inside an anchor that `design_get` created; anything outside a pinned
+region returns in `unpaired`. So every pin traces back to a `design_get`.
+
+Each call carries, from the plugin context rather than from the agent: session id, page or tab id,
+route, project root, git fingerprint, design ref, and the widths the page can render.
+
+### Speed, stated in the types
+
+- every machine is incremental: input and output carry a subtree hash, and an equal hash returns
+  `previous` untouched
+- `Measurer.read(widths)` is batched; no interface measures one width, so the slow loop cannot be
+  written
+- `Catalog.at(fingerprint)` and `Vocabulary.at(fingerprint)` are cache-shaped, so a stale read is not
+  expressible and a fresh read covers only changed files
+- the pairer takes pins as input, so its cost falls as the page is matched
+- every tool takes a deadline and answers `Partial`: a slow page degrades to fewer hints, never to a
+  hang
+- `design_check` takes a region, and no interface accepts a whole page
+
+## Identity
+
+Identity is mechanical; pairing is computed once and then frozen.
+
+- The bundler transform stamps every JSX opening with `data-conciv-key`, `data-conciv-source`
+  (`relative/path.tsx:line:column`, read from the file on disk) and `data-conciv-site` (the call site,
+  so a kit component is credited with what it renders). Nothing is written into the user's files.
+- Key resolution order: a key literally present in the file, then a key carried across the edit, then
+  a newly minted key.
+- Carrying is two passes over the file's JSX openings: a diff on exact opening text, then, inside each
+  gap, alignment by tag alone. A styling edit, an attribute change, an inserted sibling or a deleted
+  one all keep their keys.
+- The keyed openings persist per project, so a dev-server restart, a branch switch or a pull diffs the
+  persisted version against disk rather than re-minting. Git is the change oracle: the tree hash plus
+  the dirty list bounds which files are diffed at all. Renames are handled by git rather than ignored.
+- Pins are per project, keyed by route and design ref, so a new chat does not re-pair a matched page.
+- A pin is reopened only by a changed Figma node hash or by an element that no longer exists. A
+  challenger must beat a pin by a margin, not by a point, and a pair that moves records `moved`, so a
+  flapping pair is a visible defect.
+
+## Scoring and stability
+
+Every stage emits its own score: collapse (is this node paint), layout (is this a row), pair
+(best minus second), token (how near the named token), verdict (is this region done).
+
+A pair's confidence is bounded by its parent's: a child cannot be surer than the container it was
+searched inside. Confident pairs become anchors and pin the structure; the search for everything else
+happens inside them. A later stage may contradict an earlier one, which demotes the pair and triggers
+a local re-pair rather than patching the output.
+
+The unit that re-pairs is the subtree under an anchor, so a region that is `done` can be frozen and
+left alone, which is what lets the agent work region by region and receive the same hints.
+
+## What is left to the builder
+
+- The fields of `FomNode`, `DomNode`, `CssomNode`, `SrcNode`, `ComNode` and `Tolerances`.
+- Which terms `Scorer` exposes beyond overlap, text, parent containment, kind and name.
+- The storage format behind `PinStore`.
+- The recoverability of each `DesignError` case.
+- Provisional thresholds (pin margin, demotion margin, deadline defaults) ship as named constants in
+  one file. They are calibrated later against the labelled corpus in the `design-driver-journal`
+  repository, which is not in this workspace and has to be fetched for that step.
+
+## Open questions
+
+None blocking. Decided during design: zod is the law; the old plugin stays until parity; the
+interfaces change is done when the schema's refusals are tested; container queries are the default
+stance with a viewport fallback; the catalog stays inside SRC; decorative placement uses percentages
+before `escape`.
