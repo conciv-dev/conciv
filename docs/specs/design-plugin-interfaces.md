@@ -571,11 +571,44 @@ a local re-pair rather than patching the output.
 The unit that re-pairs is the subtree under an anchor, so a region that is `done` can be frozen and
 left alone, which is what lets the agent work region by region and receive the same hints.
 
+## Storage
+
+`PinStore` is the only service that persists anything. It follows the pattern the current design plugin
+already uses (`packages/plugins/design/src/store/check-store.ts` on `origin/main`), so nothing here is
+new machinery:
+
+- drizzle `sqliteTable` schemas in `src/store/store-schema.ts`
+- generated migrations in `src/store/migrations.gen.ts`, applied with `migrate` from
+  `drizzle-orm/sqlite-core/effect/session` when the layer is built
+- `SqliteClient` from `@effect/sql-sqlite-node`, `makeWithDefaults()` from
+  `drizzle-orm/effect-sqlite-node`, exposed as a `Layer` over the `PinStore` tag
+- the file lives at `join(ctx.storage.directory, 'store')`, per project, local to the machine
+- dependencies `drizzle-orm` and `@effect/sql-sqlite-node`, both already in the catalog
+
+Two tables, no more. The design keeps current state, not history, so there is no runs, rounds, votes or
+artifacts table; the old plugin had seventeen and most of them recorded history this design does not
+keep.
+
+| table      | key                                                 | holds                                                                 |
+| ---------- | --------------------------------------------------- | --------------------------------------------------------------------- |
+| `edges`    | `project, route, design, kind, left_key, right_key` | cardinality, reason (json), confidence, margin, pinned, moved (json)  |
+| `openings` | `project, file`                                     | the keyed JSX openings (json) and the git tree hash they were read at |
+
+`project` and `tree` follow the convention the current plugin's tables already use
+(`components(project, tree, id)`, `component_sites(project, tree, component_id)`): `tree` is the git
+tree hash, so a working tree identifies itself.
+
+Anything a person chooses, rather than the engine derives, does not belong here: per
+`packages/plugins/AGENTS.md`, a plugin's saved state goes through the browser part's
+`ctx.storage.store(key, {schema, initial, scope})`.
+
+The `Catalog` and `Vocabulary` caches are derived data keyed by fingerprint and are not tables; they are
+rebuilt when the fingerprint moves.
+
 ## What is left to the builder
 
 - The fields of `FomNode`, `DomNode`, `CssomNode`, `SrcNode`, `ComNode` and `Tolerances`.
 - Which terms `Scorer` exposes beyond overlap, text, parent containment, kind and name.
-- The storage format behind `PinStore`.
 - The recoverability of each `DesignError` case.
 - Provisional thresholds (pin margin, demotion margin, deadline defaults) ship as named constants in
   one file. They are calibrated later against the labelled corpus in the `design-driver-journal`
