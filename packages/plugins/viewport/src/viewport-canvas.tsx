@@ -7,7 +7,13 @@ const SURROUND = 'fixed inset-0 pointer-events-none'
 
 const FRAME = 'absolute [box-shadow:0_0_0_1px_var(--chat-border-strong),0_0_0_100vmax_var(--chat-canvas)]'
 
-const LABEL = 'absolute bottom-full start-0 pb-1 text-xs font-mono tabular-nums color-muted whitespace-nowrap'
+const LABEL = 'absolute start-0 text-xs font-mono tabular-nums color-muted whitespace-nowrap'
+
+const ABOVE = `${LABEL} bottom-full pb-1`
+
+const INSIDE = `${LABEL} top-0 p-1`
+
+const ROOM = 20
 
 type ViewportCanvasProps = {
   readonly size: () => Size | null
@@ -38,7 +44,7 @@ export function ViewportCanvas(props: ViewportCanvasProps): JSX.Element {
               height: `${live().height}px`,
             }}
           >
-            <span class={LABEL}>{asked()}</span>
+            <span class={live().y < ROOM ? INSIDE : ABOVE}>{asked()}</span>
           </div>
         </div>
       )}

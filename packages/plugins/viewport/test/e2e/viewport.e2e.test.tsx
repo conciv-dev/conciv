@@ -21,14 +21,19 @@ import {
 } from '../utils/emulated-page.js'
 
 describe('a person looks at their page as a phone', () => {
-  test('the page reflows to the phone, and Off puts it back', async ({createEngine}) => {
+  test('the page reflows to the phone on a canvas with its size above it, and Off puts it back', async ({
+    createEngine,
+  }) => {
     const user = userEvent.setup()
     const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
     const fixture = buildPage()
-    await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
+    await renderTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
 
     const panel = await openViewportTab(user)
+    const onTheCanvas = () => screen.queryAllByText('390 × 844').filter((node) => !panel.contains(node))
+
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
+    expect(onTheCanvas()[0] ?? null).not.toBeInTheDocument()
 
     await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
     await expect.poll(() => window.innerWidth).toBe(390)
@@ -36,6 +41,15 @@ describe('a person looks at their page as a phone', () => {
     expect(getComputedStyle(fixture.card).marginLeft).toBe('7px')
     expect(getComputedStyle(fixture.wide).width).toBe('390px')
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 390 × 844')
+    await expect.poll(() => onTheCanvas()).toHaveLength(1)
+
+    const written = onTheCanvas()[0] ?? fixture.card
+    const framed = install().box() ?? {x: 0, y: 0, width: 0, height: 0}
+
+    expect(written).toBeVisible()
+    expect(written.getBoundingClientRect().top).toBeGreaterThanOrEqual(0)
+    expect(written.getBoundingClientRect().bottom).toBeLessThanOrEqual(framed.y + framed.height)
+    expect(document.elementFromPoint(2, 2)?.closest('[data-conciv-root]') ?? null).not.toBeInTheDocument()
 
     await user.click(within(panel).getByRole('button', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).toBe(fixture.width)
@@ -43,6 +57,7 @@ describe('a person looks at their page as a phone', () => {
     expect(getComputedStyle(fixture.card).marginLeft).toBe('0px')
     expect(getComputedStyle(fixture.wide).width).toBe(`${fixture.width}px`)
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
+    expect(onTheCanvas()[0] ?? null).not.toBeInTheDocument()
   })
 })
 
