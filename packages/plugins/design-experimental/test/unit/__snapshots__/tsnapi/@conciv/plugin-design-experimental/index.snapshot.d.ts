@@ -98,6 +98,12 @@ export type ContainerContext = {
   readonly name: string | null;
   readonly type: 'normal' | 'inline-size' | 'size';
 };
+export type Counts = {
+  readonly much: number;
+  readonly noticeably: number;
+  readonly pins: number;
+  readonly other: number;
+};
 export type Coverage = {
   readonly paired: readonly Ref[];
   readonly unpaired: readonly Ref[];
@@ -113,6 +119,7 @@ export type CssomReader = (_: {
 export type Deadline = {
   readonly ms: number;
 };
+export type Decision = z.infer<typeof DecisionSchema>;
 export type Declaration = {
   readonly property: string;
   readonly value: string;
@@ -138,11 +145,16 @@ export type DesignRef = z.infer<typeof DesignRefSchema>;
 export type DesignSource = {
   readonly read: (_: {
     readonly ref: DesignRef;
+  } | {
+    readonly pasted: Pasted;
   }) => Effect.Effect<Tree<FomNode>, DesignError>;
 };
 export type DesignValue = {
   readonly property: string;
   readonly px: number;
+} | {
+  readonly property: string;
+  readonly text: string;
 };
 export type Dialect = {
   readonly tokens: readonly TokenEntry[];
@@ -172,6 +184,7 @@ export type ElementsOutput = Hashed & {
   readonly elements: readonly Measured[];
   readonly edges: readonly Edge[];
 };
+export type Em = z.infer<typeof EmSchema>;
 export type Escape = z.infer<typeof EscapeSchema>;
 export type Fill = z.infer<typeof FillSchema>;
 export type Fingerprint = string & {
@@ -232,14 +245,27 @@ export type Insets = {
 };
 export type IntrinsicValue = Relation | Ratio | Percent | Ch;
 export type Judge = {
-  readonly verdict: (_: {
-    readonly deltas: readonly Delta[];
-    readonly coverage: Coverage;
-  }) => Verdict;
+  readonly verdict: (_: Judged) => Verdict;
+};
+export type Judged = {
+  readonly deltas: readonly Delta[];
+  readonly coverage: Coverage;
+  readonly compiled: boolean;
+  readonly settled: boolean;
+  readonly unrendered: readonly Ref[];
+  readonly counts: {
+    readonly current: Counts;
+    readonly previous: Counts | null;
+  };
 };
 export type KeyedFile = {
   readonly file: string;
-  readonly keys: Readonly<Record<number, string>>;
+  readonly openings: Readonly<Record<number, KeyedOpening>>;
+};
+export type KeyedOpening = {
+  readonly key: string;
+  readonly tag: string;
+  readonly text: string;
 };
 export type KeyInput = Hashed & {
   readonly before: KeyedFile | null;
@@ -299,6 +325,7 @@ export type Pairer = (_: {
   readonly scorer: Scorer;
   readonly deadline: Deadline;
 }) => Effect.Effect<Answer<readonly Edge[]>, DesignError>;
+export type Pasted = z.infer<typeof PastedSchema>;
 export type Percent = z.infer<typeof PercentSchema>;
 export type PinInput = Hashed & {
   readonly edges: readonly Edge[];
@@ -315,11 +342,21 @@ export type PinStore = {
     readonly route: string;
     readonly design: DesignRef;
   }) => Effect.Effect<readonly Edge[], DesignError>;
-  readonly write: (_: {
+  readonly replace: (_: {
     readonly route: string;
     readonly design: DesignRef;
+    readonly under: Ref | null;
     readonly edges: readonly Edge[];
   }) => Effect.Effect<void, DesignError>;
+  readonly decide: (_: {
+    readonly route: string;
+    readonly design: DesignRef;
+    readonly decision: Decision;
+  }) => Effect.Effect<void, DesignError>;
+  readonly decisions: (_: {
+    readonly route: string;
+    readonly design: DesignRef;
+  }) => Effect.Effect<readonly Decision[], DesignError>;
   readonly openings: (_: string) => Effect.Effect<KeyedFile | null, DesignError>;
   readonly keep: (_: {
     readonly file: string;
@@ -356,6 +393,7 @@ export type Resolver = {
     readonly dialect: Dialect;
   }) => Resolved;
 };
+export type Score = z.infer<typeof ScoreSchema>;
 export type ScoreContext = {
   readonly parent: Edge | null;
   readonly rules: Tolerances;
@@ -365,7 +403,7 @@ export type Scorer = (_: {
   readonly left: AnyNode;
   readonly right: AnyNode;
   readonly context: ScoreContext;
-}) => number;
+}) => Score;
 export type Setup = z.infer<typeof SetupSchema>;
 export type SiteInput = Hashed & {
   readonly jsx: string;
@@ -406,7 +444,13 @@ export type TextRun = {
   readonly typography: Typography;
 };
 export type Token = z.infer<typeof TokenSchema>;
-export type TokenEntry = Token;
+export type TokenEntry = {
+  readonly name: string;
+  readonly value: string;
+  readonly scheme: TokenScheme;
+  readonly source: string;
+  readonly from: TokenSource;
+};
 export type TokenInput = Hashed & {
   readonly value: DesignValue;
   readonly dialect: Dialect;
@@ -415,6 +459,8 @@ export type TokenMachine = Machine<TokenInput, TokenOutput>;
 export type TokenOutput = Hashed & {
   readonly resolved: Resolved;
 };
+export type TokenScheme = 'light' | 'dark' | 'any';
+export type TokenSource = 'parsed' | 'cssom';
 export type Tolerances = {
   readonly pairMargin: number;
   readonly demotionMargin: number;
@@ -429,7 +475,7 @@ export type Tree<N> = {
   readonly byKey: Readonly<Record<string, N>>;
 };
 export type TreeInput = Hashed & {
-  readonly source: Tree<FomNode>;
+  readonly source: Pasted;
 };
 export type TreeMachine = Machine<TreeInput, TreeOutput>;
 export type TreeOutput = Hashed & {
@@ -446,10 +492,7 @@ export type Typography = {
   readonly baseline: number;
 };
 export type Verdict = z.infer<typeof VerdictSchema>;
-export type VerdictInput = Hashed & {
-  readonly deltas: readonly Delta[];
-  readonly coverage: Coverage;
-};
+export type VerdictInput = Hashed & Judged;
 export type VerdictMachine = Machine<VerdictInput, VerdictOutput>;
 export type VerdictOutput = Hashed & {
   readonly verdict: Verdict;
@@ -489,11 +532,11 @@ export declare const AlignSchema: z.ZodObject<{
     end: "end";
     start: "start";
   }>;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const AmountSchema: z.ZodUnion<readonly [z.ZodObject<{
   token: z.ZodString;
   as: z.ZodString;
-}, z.core.$strip>, z.ZodEnum<{
+}, z.core.$strict>, z.ZodEnum<{
   content: "content";
   equal: "equal";
   "fit-content": "fit-content";
@@ -513,7 +556,10 @@ export declare const BallotSchema: z.ZodObject<{
     }>;
     key: z.ZodString;
   }, z.core.$strip>;
-  score: z.ZodNumber;
+  score: z.ZodObject<{
+    total: z.ZodNumber;
+    terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+  }, z.core.$strip>;
   won: z.ZodBoolean;
 }, z.core.$strip>;
 export declare const BleedSchema: z.ZodObject<{
@@ -538,7 +584,7 @@ export declare const BleedSchema: z.ZodObject<{
     viewport: "viewport";
   }>;
   why: z.ZodString;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const CardinalitySchema: z.ZodEnum<{
   "many-to-one": "many-to-one";
   one: "one";
@@ -563,9 +609,11 @@ export declare const CheckOutputSchema: z.ZodObject<{
     model: z.ZodLiteral<"fom">;
   }, z.core.$strip>;
   verdict: z.ZodEnum<{
+    broken: "broken";
     done: "done";
-    partial: "partial";
-    unbuilt: "unbuilt";
+    "not-yet": "not-yet";
+    stalled: "stalled";
+    unsettled: "unsettled";
   }>;
   hints: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"flow">;
@@ -603,7 +651,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       end: "end";
       start: "start";
     }>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"gap">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -618,7 +666,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
     amount: z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>, z.ZodEnum<{
+    }, z.core.$strict>, z.ZodEnum<{
       content: "content";
       equal: "equal";
       "fit-content": "fit-content";
@@ -631,7 +679,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       column: "column";
       row: "row";
     }>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"pad">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -646,7 +694,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
     block: z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>, z.ZodEnum<{
+    }, z.core.$strict>, z.ZodEnum<{
       content: "content";
       equal: "equal";
       "fit-content": "fit-content";
@@ -657,7 +705,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
     inline: z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>, z.ZodEnum<{
+    }, z.core.$strict>, z.ZodEnum<{
       content: "content";
       equal: "equal";
       "fit-content": "fit-content";
@@ -665,7 +713,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       parent: "parent";
       remaining: "remaining";
     }>]>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"fill">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -689,7 +737,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       content: "content";
       zero: "zero";
     }>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"align">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -706,7 +754,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       end: "end";
       start: "start";
     }>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"bleed">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -728,7 +776,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       viewport: "viewport";
     }>;
     why: z.ZodString;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"reflow">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -760,7 +808,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       }>;
       key: z.ZodString;
     }, z.core.$strip>>>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"place">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -800,7 +848,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       }>;
       key: z.ZodString;
     }, z.core.$strip>>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"media">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -820,7 +868,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       photo: "photo";
     }>;
     ratio: z.ZodNullable<z.ZodString>;
-    size: z.ZodUnion<readonly [z.ZodLiteral<"1em">, z.ZodEnum<{
+    size: z.ZodUnion<readonly [z.ZodString, z.ZodEnum<{
       "icon-lg": "icon-lg";
       "icon-md": "icon-md";
       "icon-sm": "icon-sm";
@@ -829,14 +877,14 @@ export declare const CheckOutputSchema: z.ZodObject<{
     }>, z.ZodString, z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>]>;
+    }, z.core.$strict>]>;
     fit: z.ZodEnum<{
       contain: "contain";
       cover: "cover";
       none: "none";
     }>;
     decorative: z.ZodBoolean;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"type">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -851,17 +899,17 @@ export declare const CheckOutputSchema: z.ZodObject<{
     token: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
+    }, z.core.$strict>;
     measure: z.ZodNullable<z.ZodString>;
     lines: z.ZodNullable<z.ZodObject<{
       lines: z.ZodString;
       at: z.ZodString;
-    }, z.core.$strip>>;
+    }, z.core.$strict>>;
     trim: z.ZodNullable<z.ZodEnum<{
       "cap-alphabetic": "cap-alphabetic";
       none: "none";
     }>>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"paint">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -878,18 +926,18 @@ export declare const CheckOutputSchema: z.ZodObject<{
       color: z.ZodObject<{
         token: z.ZodString;
         as: z.ZodString;
-      }, z.core.$strip>;
-    }, z.core.$strip>, z.ZodObject<{
+      }, z.core.$strict>;
+    }, z.core.$strict>, z.ZodObject<{
       layer: z.ZodLiteral<"gradient">;
       angle: z.ZodString;
       stops: z.ZodArray<z.ZodObject<{
         color: z.ZodObject<{
           token: z.ZodString;
           as: z.ZodString;
-        }, z.core.$strip>;
+        }, z.core.$strict>;
         at: z.ZodString;
-      }, z.core.$strip>>;
-    }, z.core.$strip>, z.ZodObject<{
+      }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
       layer: z.ZodLiteral<"image">;
       source: z.ZodObject<{
         model: z.ZodEnum<{
@@ -907,19 +955,19 @@ export declare const CheckOutputSchema: z.ZodObject<{
         none: "none";
       }>;
       repeat: z.ZodBoolean;
-    }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strict>, z.ZodObject<{
       layer: z.ZodLiteral<"shadow">;
       token: z.ZodObject<{
         token: z.ZodString;
         as: z.ZodString;
-      }, z.core.$strip>;
+      }, z.core.$strict>;
       color: z.ZodObject<{
         token: z.ZodString;
         as: z.ZodString;
-      }, z.core.$strip>;
+      }, z.core.$strict>;
       inset: z.ZodBoolean;
-    }, z.core.$strip>], "layer">>;
-  }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strict>], "layer">>;
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"painted-by">;
     node: z.ZodObject<{
       model: z.ZodEnum<{
@@ -942,7 +990,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       key: z.ZodString;
     }, z.core.$strip>;
     layer: z.ZodNumber;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"setup">;
     need: z.ZodEnum<{
       key: "key";
@@ -951,7 +999,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
     }>;
     run: z.ZodString;
     why: z.ZodString;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"escape">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -966,7 +1014,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
     property: z.ZodString;
     px: z.ZodNumber;
     why: z.ZodString;
-  }, z.core.$strip>], "kind">>;
+  }, z.core.$strict>], "kind">>;
   honoured: z.ZodArray<z.ZodObject<{
     model: z.ZodEnum<{
       com: "com";
@@ -1001,6 +1049,41 @@ export declare const CheckOutputSchema: z.ZodObject<{
 }, z.core.$strip>;
 export declare const ChSchema: z.ZodString;
 export declare const Collapser: Context.Service<Collapser, Collapser>;
+export declare const DecisionSchema: z.ZodObject<{
+  node: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  element: z.ZodNullable<z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>>;
+  kind: z.ZodEnum<{
+    "com-dom": "com-dom";
+    "com-src": "com-src";
+    "dom-cssom": "dom-cssom";
+    "fom-com": "fom-com";
+    "fom-dom": "fom-dom";
+    "fom-fom": "fom-fom";
+    "fom-src": "fom-src";
+  }>;
+  who: z.ZodEnum<{
+    agent: "agent";
+    person: "person";
+  }>;
+}, z.core.$strip>;
 export declare const designErrors: import("evlog").ErrorCatalog<"design-experimental", {
   readonly SOURCE_UNREACHABLE: {
     readonly status: 502;
@@ -1073,7 +1156,10 @@ export declare const EdgeReasonSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
       }>;
       key: z.ZodString;
     }, z.core.$strip>;
-    score: z.ZodNumber;
+    score: z.ZodObject<{
+      total: z.ZodNumber;
+      terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+    }, z.core.$strip>;
     won: z.ZodBoolean;
   }, z.core.$strip>>;
 }, z.core.$strip>, z.ZodObject<{
@@ -1147,7 +1233,10 @@ export declare const EdgeSchema: z.ZodObject<{
         }>;
         key: z.ZodString;
       }, z.core.$strip>;
-      score: z.ZodNumber;
+      score: z.ZodObject<{
+        total: z.ZodNumber;
+        terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+      }, z.core.$strip>;
       won: z.ZodBoolean;
     }, z.core.$strip>>;
   }, z.core.$strip>, z.ZodObject<{
@@ -1199,7 +1288,10 @@ export declare const EdgeSchema: z.ZodObject<{
           }>;
           key: z.ZodString;
         }, z.core.$strip>;
-        score: z.ZodNumber;
+        score: z.ZodObject<{
+          total: z.ZodNumber;
+          terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        }, z.core.$strip>;
         won: z.ZodBoolean;
       }, z.core.$strip>>;
     }, z.core.$strip>, z.ZodObject<{
@@ -1222,6 +1314,7 @@ export declare const EdgeSchema: z.ZodObject<{
     }, z.core.$strip>], "by">;
   }, z.core.$strip>>;
 }, z.core.$strip>;
+export declare const EmSchema: z.ZodString;
 export declare const EscapeSchema: z.ZodObject<{
   kind: z.ZodLiteral<"escape">;
   target: z.ZodObject<{
@@ -1237,7 +1330,7 @@ export declare const EscapeSchema: z.ZodObject<{
   property: z.ZodString;
   px: z.ZodNumber;
   why: z.ZodString;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const FillSchema: z.ZodObject<{
   kind: z.ZodLiteral<"fill">;
   target: z.ZodObject<{
@@ -1262,7 +1355,7 @@ export declare const FillSchema: z.ZodObject<{
     content: "content";
     zero: "zero";
   }>;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const FlowSchema: z.ZodObject<{
   kind: z.ZodLiteral<"flow">;
   target: z.ZodObject<{
@@ -1299,7 +1392,7 @@ export declare const FlowSchema: z.ZodObject<{
     end: "end";
     start: "start";
   }>;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const GapSchema: z.ZodObject<{
   kind: z.ZodLiteral<"gap">;
   target: z.ZodObject<{
@@ -1315,7 +1408,7 @@ export declare const GapSchema: z.ZodObject<{
   amount: z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>, z.ZodEnum<{
+  }, z.core.$strict>, z.ZodEnum<{
     content: "content";
     equal: "equal";
     "fit-content": "fit-content";
@@ -1328,7 +1421,7 @@ export declare const GapSchema: z.ZodObject<{
     column: "column";
     row: "row";
   }>;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const GetInputSchema: z.ZodObject<{
   design: z.ZodString;
   page: z.ZodNullable<z.ZodObject<{
@@ -1352,9 +1445,11 @@ export declare const GetOutputSchema: z.ZodObject<{
       model: z.ZodLiteral<"fom">;
     }, z.core.$strip>;
     verdict: z.ZodEnum<{
+      broken: "broken";
       done: "done";
-      partial: "partial";
-      unbuilt: "unbuilt";
+      "not-yet": "not-yet";
+      stalled: "stalled";
+      unsettled: "unsettled";
     }>;
   }, z.core.$strip>>;
   hints: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -1393,7 +1488,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       end: "end";
       start: "start";
     }>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"gap">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1408,7 +1503,7 @@ export declare const GetOutputSchema: z.ZodObject<{
     amount: z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>, z.ZodEnum<{
+    }, z.core.$strict>, z.ZodEnum<{
       content: "content";
       equal: "equal";
       "fit-content": "fit-content";
@@ -1421,7 +1516,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       column: "column";
       row: "row";
     }>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"pad">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1436,7 +1531,7 @@ export declare const GetOutputSchema: z.ZodObject<{
     block: z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>, z.ZodEnum<{
+    }, z.core.$strict>, z.ZodEnum<{
       content: "content";
       equal: "equal";
       "fit-content": "fit-content";
@@ -1447,7 +1542,7 @@ export declare const GetOutputSchema: z.ZodObject<{
     inline: z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>, z.ZodEnum<{
+    }, z.core.$strict>, z.ZodEnum<{
       content: "content";
       equal: "equal";
       "fit-content": "fit-content";
@@ -1455,7 +1550,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       parent: "parent";
       remaining: "remaining";
     }>]>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"fill">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1479,7 +1574,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       content: "content";
       zero: "zero";
     }>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"align">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1496,7 +1591,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       end: "end";
       start: "start";
     }>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"bleed">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1518,7 +1613,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       viewport: "viewport";
     }>;
     why: z.ZodString;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"reflow">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1550,7 +1645,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       }>;
       key: z.ZodString;
     }, z.core.$strip>>>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"place">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1590,7 +1685,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       }>;
       key: z.ZodString;
     }, z.core.$strip>>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"media">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1610,7 +1705,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       photo: "photo";
     }>;
     ratio: z.ZodNullable<z.ZodString>;
-    size: z.ZodUnion<readonly [z.ZodLiteral<"1em">, z.ZodEnum<{
+    size: z.ZodUnion<readonly [z.ZodString, z.ZodEnum<{
       "icon-lg": "icon-lg";
       "icon-md": "icon-md";
       "icon-sm": "icon-sm";
@@ -1619,14 +1714,14 @@ export declare const GetOutputSchema: z.ZodObject<{
     }>, z.ZodString, z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>]>;
+    }, z.core.$strict>]>;
     fit: z.ZodEnum<{
       contain: "contain";
       cover: "cover";
       none: "none";
     }>;
     decorative: z.ZodBoolean;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"type">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1641,17 +1736,17 @@ export declare const GetOutputSchema: z.ZodObject<{
     token: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
+    }, z.core.$strict>;
     measure: z.ZodNullable<z.ZodString>;
     lines: z.ZodNullable<z.ZodObject<{
       lines: z.ZodString;
       at: z.ZodString;
-    }, z.core.$strip>>;
+    }, z.core.$strict>>;
     trim: z.ZodNullable<z.ZodEnum<{
       "cap-alphabetic": "cap-alphabetic";
       none: "none";
     }>>;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"paint">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1668,18 +1763,18 @@ export declare const GetOutputSchema: z.ZodObject<{
       color: z.ZodObject<{
         token: z.ZodString;
         as: z.ZodString;
-      }, z.core.$strip>;
-    }, z.core.$strip>, z.ZodObject<{
+      }, z.core.$strict>;
+    }, z.core.$strict>, z.ZodObject<{
       layer: z.ZodLiteral<"gradient">;
       angle: z.ZodString;
       stops: z.ZodArray<z.ZodObject<{
         color: z.ZodObject<{
           token: z.ZodString;
           as: z.ZodString;
-        }, z.core.$strip>;
+        }, z.core.$strict>;
         at: z.ZodString;
-      }, z.core.$strip>>;
-    }, z.core.$strip>, z.ZodObject<{
+      }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
       layer: z.ZodLiteral<"image">;
       source: z.ZodObject<{
         model: z.ZodEnum<{
@@ -1697,19 +1792,19 @@ export declare const GetOutputSchema: z.ZodObject<{
         none: "none";
       }>;
       repeat: z.ZodBoolean;
-    }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strict>, z.ZodObject<{
       layer: z.ZodLiteral<"shadow">;
       token: z.ZodObject<{
         token: z.ZodString;
         as: z.ZodString;
-      }, z.core.$strip>;
+      }, z.core.$strict>;
       color: z.ZodObject<{
         token: z.ZodString;
         as: z.ZodString;
-      }, z.core.$strip>;
+      }, z.core.$strict>;
       inset: z.ZodBoolean;
-    }, z.core.$strip>], "layer">>;
-  }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strict>], "layer">>;
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"painted-by">;
     node: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1732,7 +1827,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       key: z.ZodString;
     }, z.core.$strip>;
     layer: z.ZodNumber;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"setup">;
     need: z.ZodEnum<{
       key: "key";
@@ -1741,7 +1836,7 @@ export declare const GetOutputSchema: z.ZodObject<{
     }>;
     run: z.ZodString;
     why: z.ZodString;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"escape">;
     target: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1756,7 +1851,7 @@ export declare const GetOutputSchema: z.ZodObject<{
     property: z.ZodString;
     px: z.ZodNumber;
     why: z.ZodString;
-  }, z.core.$strip>], "kind">>;
+  }, z.core.$strict>], "kind">>;
   unpaired: z.ZodArray<z.ZodObject<{
     model: z.ZodEnum<{
       com: "com";
@@ -1784,9 +1879,9 @@ export declare const GradientStopSchema: z.ZodObject<{
   color: z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>;
+  }, z.core.$strict>;
   at: z.ZodString;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const HINT_KINDS: readonly Hint['kind'][];
 export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   kind: z.ZodLiteral<"flow">;
@@ -1824,7 +1919,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     end: "end";
     start: "start";
   }>;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"gap">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -1839,7 +1934,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   amount: z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>, z.ZodEnum<{
+  }, z.core.$strict>, z.ZodEnum<{
     content: "content";
     equal: "equal";
     "fit-content": "fit-content";
@@ -1852,7 +1947,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     column: "column";
     row: "row";
   }>;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"pad">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -1867,7 +1962,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   block: z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>, z.ZodEnum<{
+  }, z.core.$strict>, z.ZodEnum<{
     content: "content";
     equal: "equal";
     "fit-content": "fit-content";
@@ -1878,7 +1973,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   inline: z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>, z.ZodEnum<{
+  }, z.core.$strict>, z.ZodEnum<{
     content: "content";
     equal: "equal";
     "fit-content": "fit-content";
@@ -1886,7 +1981,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     parent: "parent";
     remaining: "remaining";
   }>]>;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"fill">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -1910,7 +2005,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     content: "content";
     zero: "zero";
   }>;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"align">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -1927,7 +2022,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     end: "end";
     start: "start";
   }>;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"bleed">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -1949,7 +2044,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     viewport: "viewport";
   }>;
   why: z.ZodString;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"reflow">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -1981,7 +2076,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>;
     key: z.ZodString;
   }, z.core.$strip>>>;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"place">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -2021,7 +2116,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>;
     key: z.ZodString;
   }, z.core.$strip>>;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"media">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -2041,7 +2136,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     photo: "photo";
   }>;
   ratio: z.ZodNullable<z.ZodString>;
-  size: z.ZodUnion<readonly [z.ZodLiteral<"1em">, z.ZodEnum<{
+  size: z.ZodUnion<readonly [z.ZodString, z.ZodEnum<{
     "icon-lg": "icon-lg";
     "icon-md": "icon-md";
     "icon-sm": "icon-sm";
@@ -2050,14 +2145,14 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   }>, z.ZodString, z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>]>;
+  }, z.core.$strict>]>;
   fit: z.ZodEnum<{
     contain: "contain";
     cover: "cover";
     none: "none";
   }>;
   decorative: z.ZodBoolean;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"type">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -2072,17 +2167,17 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   token: z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>;
+  }, z.core.$strict>;
   measure: z.ZodNullable<z.ZodString>;
   lines: z.ZodNullable<z.ZodObject<{
     lines: z.ZodString;
     at: z.ZodString;
-  }, z.core.$strip>>;
+  }, z.core.$strict>>;
   trim: z.ZodNullable<z.ZodEnum<{
     "cap-alphabetic": "cap-alphabetic";
     none: "none";
   }>>;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"paint">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -2099,18 +2194,18 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     color: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
-  }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strict>;
+  }, z.core.$strict>, z.ZodObject<{
     layer: z.ZodLiteral<"gradient">;
     angle: z.ZodString;
     stops: z.ZodArray<z.ZodObject<{
       color: z.ZodObject<{
         token: z.ZodString;
         as: z.ZodString;
-      }, z.core.$strip>;
+      }, z.core.$strict>;
       at: z.ZodString;
-    }, z.core.$strip>>;
-  }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strict>>;
+  }, z.core.$strict>, z.ZodObject<{
     layer: z.ZodLiteral<"image">;
     source: z.ZodObject<{
       model: z.ZodEnum<{
@@ -2128,19 +2223,19 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
       none: "none";
     }>;
     repeat: z.ZodBoolean;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     layer: z.ZodLiteral<"shadow">;
     token: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
+    }, z.core.$strict>;
     color: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
+    }, z.core.$strict>;
     inset: z.ZodBoolean;
-  }, z.core.$strip>], "layer">>;
-}, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>], "layer">>;
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"painted-by">;
   node: z.ZodObject<{
     model: z.ZodEnum<{
@@ -2163,7 +2258,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     key: z.ZodString;
   }, z.core.$strip>;
   layer: z.ZodNumber;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"setup">;
   need: z.ZodEnum<{
     key: "key";
@@ -2172,7 +2267,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   }>;
   run: z.ZodString;
   why: z.ZodString;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"escape">;
   target: z.ZodObject<{
     model: z.ZodEnum<{
@@ -2187,7 +2282,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   property: z.ZodString;
   px: z.ZodNumber;
   why: z.ZodString;
-}, z.core.$strip>], "kind">;
+}, z.core.$strict>], "kind">;
 export declare const IconStepSchema: z.ZodEnum<{
   "icon-lg": "icon-lg";
   "icon-md": "icon-md";
@@ -2199,7 +2294,7 @@ export declare const Judge: Context.Service<Judge, Judge>;
 export declare const LinesAtWidthSchema: z.ZodObject<{
   lines: z.ZodString;
   at: z.ZodString;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const Measurer: Context.Service<Measurer, Measurer>;
 export declare const MediaSchema: z.ZodObject<{
   kind: z.ZodLiteral<"media">;
@@ -2221,7 +2316,7 @@ export declare const MediaSchema: z.ZodObject<{
     photo: "photo";
   }>;
   ratio: z.ZodNullable<z.ZodString>;
-  size: z.ZodUnion<readonly [z.ZodLiteral<"1em">, z.ZodEnum<{
+  size: z.ZodUnion<readonly [z.ZodString, z.ZodEnum<{
     "icon-lg": "icon-lg";
     "icon-md": "icon-md";
     "icon-sm": "icon-sm";
@@ -2230,14 +2325,14 @@ export declare const MediaSchema: z.ZodObject<{
   }>, z.ZodString, z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>]>;
+  }, z.core.$strict>]>;
   fit: z.ZodEnum<{
     contain: "contain";
     cover: "cover";
     none: "none";
   }>;
   decorative: z.ZodBoolean;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const ModelSchema: z.ZodEnum<{
   com: "com";
   cssom: "cssom";
@@ -2273,7 +2368,10 @@ export declare const MovedSchema: z.ZodObject<{
         }>;
         key: z.ZodString;
       }, z.core.$strip>;
-      score: z.ZodNumber;
+      score: z.ZodObject<{
+        total: z.ZodNumber;
+        terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+      }, z.core.$strip>;
       won: z.ZodBoolean;
     }, z.core.$strip>>;
   }, z.core.$strip>, z.ZodObject<{
@@ -2310,7 +2408,7 @@ export declare const PadSchema: z.ZodObject<{
   block: z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>, z.ZodEnum<{
+  }, z.core.$strict>, z.ZodEnum<{
     content: "content";
     equal: "equal";
     "fit-content": "fit-content";
@@ -2321,7 +2419,7 @@ export declare const PadSchema: z.ZodObject<{
   inline: z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>, z.ZodEnum<{
+  }, z.core.$strict>, z.ZodEnum<{
     content: "content";
     equal: "equal";
     "fit-content": "fit-content";
@@ -2329,7 +2427,7 @@ export declare const PadSchema: z.ZodObject<{
     parent: "parent";
     remaining: "remaining";
   }>]>;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const PageRefSchema: z.ZodObject<{
   tab: z.ZodString;
   route: z.ZodString;
@@ -2357,24 +2455,24 @@ export declare const PaintedBySchema: z.ZodObject<{
     key: z.ZodString;
   }, z.core.$strip>;
   layer: z.ZodNumber;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const PaintLayerSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   layer: z.ZodLiteral<"solid">;
   color: z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>;
-}, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>;
+}, z.core.$strict>, z.ZodObject<{
   layer: z.ZodLiteral<"gradient">;
   angle: z.ZodString;
   stops: z.ZodArray<z.ZodObject<{
     color: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
+    }, z.core.$strict>;
     at: z.ZodString;
-  }, z.core.$strip>>;
-}, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>>;
+}, z.core.$strict>, z.ZodObject<{
   layer: z.ZodLiteral<"image">;
   source: z.ZodObject<{
     model: z.ZodEnum<{
@@ -2392,18 +2490,18 @@ export declare const PaintLayerSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     none: "none";
   }>;
   repeat: z.ZodBoolean;
-}, z.core.$strip>, z.ZodObject<{
+}, z.core.$strict>, z.ZodObject<{
   layer: z.ZodLiteral<"shadow">;
   token: z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>;
+  }, z.core.$strict>;
   color: z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>;
+  }, z.core.$strict>;
   inset: z.ZodBoolean;
-}, z.core.$strip>], "layer">;
+}, z.core.$strict>], "layer">;
 export declare const PaintSchema: z.ZodObject<{
   kind: z.ZodLiteral<"paint">;
   target: z.ZodObject<{
@@ -2421,18 +2519,18 @@ export declare const PaintSchema: z.ZodObject<{
     color: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
-  }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strict>;
+  }, z.core.$strict>, z.ZodObject<{
     layer: z.ZodLiteral<"gradient">;
     angle: z.ZodString;
     stops: z.ZodArray<z.ZodObject<{
       color: z.ZodObject<{
         token: z.ZodString;
         as: z.ZodString;
-      }, z.core.$strip>;
+      }, z.core.$strict>;
       at: z.ZodString;
-    }, z.core.$strip>>;
-  }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strict>>;
+  }, z.core.$strict>, z.ZodObject<{
     layer: z.ZodLiteral<"image">;
     source: z.ZodObject<{
       model: z.ZodEnum<{
@@ -2450,20 +2548,21 @@ export declare const PaintSchema: z.ZodObject<{
       none: "none";
     }>;
     repeat: z.ZodBoolean;
-  }, z.core.$strip>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodObject<{
     layer: z.ZodLiteral<"shadow">;
     token: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
+    }, z.core.$strict>;
     color: z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
-    }, z.core.$strip>;
+    }, z.core.$strict>;
     inset: z.ZodBoolean;
-  }, z.core.$strip>], "layer">>;
-}, z.core.$strip>;
+  }, z.core.$strict>], "layer">>;
+}, z.core.$strict>;
 export declare const Pairer: Context.Service<Pairer, Pairer>;
+export declare const PastedSchema: z.ZodUnknown;
 export declare const PercentSchema: z.ZodString;
 export declare const PinStore: Context.Service<PinStore, PinStore>;
 export declare const PlaceSchema: z.ZodObject<{
@@ -2506,7 +2605,7 @@ export declare const PlaceSchema: z.ZodObject<{
     }>;
     key: z.ZodString;
   }, z.core.$strip>>;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const RatioSchema: z.ZodString;
 export declare const ReflowSchema: z.ZodObject<{
   kind: z.ZodLiteral<"reflow">;
@@ -2540,7 +2639,7 @@ export declare const ReflowSchema: z.ZodObject<{
     }>;
     key: z.ZodString;
   }, z.core.$strip>>>;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const RefSchema: z.ZodObject<{
   model: z.ZodEnum<{
     com: "com";
@@ -2565,6 +2664,10 @@ export declare const RelationSchema: z.ZodEnum<{
 }>;
 export declare const Resolver: Context.Service<Resolver, Resolver>;
 export declare const Scorer: Context.Service<Scorer, Scorer>;
+export declare const ScoreSchema: z.ZodObject<{
+  total: z.ZodNumber;
+  terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+}, z.core.$strip>;
 export declare const SetupSchema: z.ZodObject<{
   kind: z.ZodLiteral<"setup">;
   need: z.ZodEnum<{
@@ -2574,12 +2677,12 @@ export declare const SetupSchema: z.ZodObject<{
   }>;
   run: z.ZodString;
   why: z.ZodString;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const Stamper: Context.Service<Stamper, Stamper>;
 export declare const TokenSchema: z.ZodObject<{
   token: z.ZodString;
   as: z.ZodString;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const TypeSchema: z.ZodObject<{
   kind: z.ZodLiteral<"type">;
   target: z.ZodObject<{
@@ -2595,21 +2698,23 @@ export declare const TypeSchema: z.ZodObject<{
   token: z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
-  }, z.core.$strip>;
+  }, z.core.$strict>;
   measure: z.ZodNullable<z.ZodString>;
   lines: z.ZodNullable<z.ZodObject<{
     lines: z.ZodString;
     at: z.ZodString;
-  }, z.core.$strip>>;
+  }, z.core.$strict>>;
   trim: z.ZodNullable<z.ZodEnum<{
     "cap-alphabetic": "cap-alphabetic";
     none: "none";
   }>>;
-}, z.core.$strip>;
+}, z.core.$strict>;
 export declare const VerdictSchema: z.ZodEnum<{
+  broken: "broken";
   done: "done";
-  partial: "partial";
-  unbuilt: "unbuilt";
+  "not-yet": "not-yet";
+  stalled: "stalled";
+  unsettled: "unsettled";
 }>;
 export declare const Vocabulary: Context.Service<Vocabulary, Vocabulary>;
 // #endregion

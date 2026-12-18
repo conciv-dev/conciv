@@ -14,6 +14,7 @@ export var CheckInputSchema /* const */
 export var CheckOutputSchema /* const */
 export var ChSchema /* const */
 export var Collapser /* const */
+export var DecisionSchema /* const */
 export var designErrors /* const */
 export var DesignRefSchema /* const */
 export var DesignSource /* const */
@@ -21,6 +22,7 @@ export var EdgeKindSchema /* const */
 export var edgeModels /* const */
 export var EdgeReasonSchema /* const */
 export var EdgeSchema /* const */
+export var EmSchema /* const */
 export var EscapeSchema /* const */
 export var FillSchema /* const */
 export var FlowSchema /* const */
@@ -43,6 +45,7 @@ export var PaintedBySchema /* const */
 export var PaintLayerSchema /* const */
 export var PaintSchema /* const */
 export var Pairer /* const */
+export var PastedSchema /* const */
 export var PercentSchema /* const */
 export var PinStore /* const */
 export var PlaceSchema /* const */
@@ -53,6 +56,7 @@ export var RegionSchema /* const */
 export var RelationSchema /* const */
 export var Resolver /* const */
 export var Scorer /* const */
+export var ScoreSchema /* const */
 export var SetupSchema /* const */
 export var Stamper /* const */
 export var TokenSchema /* const */
