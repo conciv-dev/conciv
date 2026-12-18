@@ -1,0 +1,37 @@
+{
+  "name": "@conciv/plugin-design-experimental",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The interface surface of the conciv design plugin: the types, schemas and service shapes its parts agree on, private and unpublished.",
+  "homepage": "https://conciv.dev",
+  "bugs": "https://github.com/conciv-dev/conciv/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/plugins/design-experimental"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsdown": "catalog:",
+    "tsnapi": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 34
+  }
+}
