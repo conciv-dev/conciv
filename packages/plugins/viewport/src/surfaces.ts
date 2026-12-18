@@ -20,7 +20,7 @@ export function patchSurfaces(frame: FrameHandle) {
   const elementRects = Element.prototype.getClientRects
   const rangeRect = Range.prototype.getBoundingClientRect
   const rangeRects = Range.prototype.getClientRects
-  const NativeObserver = IntersectionObserver
+  const NativeObserver = window.IntersectionObserver
   const observers = new Set<LiveObserver>()
   const clientWidth = accessor(Element.prototype, 'clientWidth')
   const clientHeight = accessor(Element.prototype, 'clientHeight')
@@ -30,8 +30,6 @@ export function patchSurfaces(frame: FrameHandle) {
   const scrollWidth = accessor(Element.prototype, 'scrollWidth')
   const mouseX = accessor(MouseEvent.prototype, 'clientX')
   const mouseY = accessor(MouseEvent.prototype, 'clientY')
-  const touchX = accessor(Touch.prototype, 'clientX')
-  const touchY = accessor(Touch.prototype, 'clientY')
   const askReal = window.matchMedia.bind(window)
   const lists = new Set<LiveList>()
   const scrollPage = (options: ScrollToOptions) => scroller().scrollTo(options)
@@ -85,7 +83,40 @@ export function patchSurfaces(frame: FrameHandle) {
   function FrameObserver(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
     return liveObserver({callback, options})
   }
-  FrameObserver.prototype = NativeObserver.prototype
+  const observerFixes = () => {
+    if (typeof NativeObserver !== 'function') return []
+    FrameObserver.prototype = NativeObserver.prototype
+    return [patch(place(window, 'IntersectionObserver'), {value: FrameObserver})]
+  }
+  const touchFixes = () => {
+    const Touched = window.Touch
+    if (typeof Touched !== 'function') return []
+    const prototype = Touched.prototype
+    const readX = accessor(prototype, 'clientX')
+    const readY = accessor(prototype, 'clientY')
+    return [
+      patch(place(prototype, 'clientX'), {
+        get(this: object) {
+          return readX.read(this) - frame.origin().x
+        },
+      }),
+      patch(place(prototype, 'clientY'), {
+        get(this: object) {
+          return readY.read(this) - frame.origin().y
+        },
+      }),
+      patch(place(prototype, 'pageX'), {
+        get(this: object) {
+          return readX.read(this) - frame.origin().x + scrollLeft.read(scroller())
+        },
+      }),
+      patch(place(prototype, 'pageY'), {
+        get(this: object) {
+          return readY.read(this) - frame.origin().y + scrollTop.read(scroller())
+        },
+      }),
+    ]
+  }
   const pointMethod = (key: string) => {
     const spot = place(Document.prototype, key)
     const native = Object.getOwnPropertyDescriptor(spot.host, key)?.value
@@ -216,27 +247,8 @@ export function patchSurfaces(frame: FrameHandle) {
         return mouseY.read(this) - frame.origin().y + scrollTop.read(scroller())
       },
     }),
-    patch(place(Touch.prototype, 'clientX'), {
-      get(this: Touch) {
-        return touchX.read(this) - frame.origin().x
-      },
-    }),
-    patch(place(Touch.prototype, 'clientY'), {
-      get(this: Touch) {
-        return touchY.read(this) - frame.origin().y
-      },
-    }),
-    patch(place(Touch.prototype, 'pageX'), {
-      get(this: Touch) {
-        return touchX.read(this) - frame.origin().x + scrollLeft.read(scroller())
-      },
-    }),
-    patch(place(Touch.prototype, 'pageY'), {
-      get(this: Touch) {
-        return touchY.read(this) - frame.origin().y + scrollTop.read(scroller())
-      },
-    }),
-    patch(place(window, 'IntersectionObserver'), {value: FrameObserver}),
+    ...touchFixes(),
+    ...observerFixes(),
     ...POINT_METHODS.map(pointMethod).filter((step) => step !== undefined),
     // Deliberately not emulated. A positioning library reads visualViewport as its root boundary, and a
     // clipping rect always intersects that boundary, so faking it would clip the widget's own menus to the
@@ -283,7 +295,8 @@ function bodyLocked(): boolean {
 
 function liveList(query: {media: string; matches: () => boolean}) {
   const target = new EventTarget()
-  Object.setPrototypeOf(target, MediaQueryList.prototype)
+  const Listed = window.MediaQueryList
+  if (typeof Listed === 'function') Object.setPrototypeOf(target, Listed.prototype)
   const state: {current: boolean; handler: ((event: Event) => void) | null} = {
     current: query.matches(),
     handler: null,
@@ -317,9 +330,14 @@ function liveList(query: {media: string; matches: () => boolean}) {
       const next = query.matches()
       if (next === state.current) return
       state.current = next
-      target.dispatchEvent(new MediaQueryListEvent('change', {media: query.media, matches: next}))
+      target.dispatchEvent(changed({media: query.media, matches: next}))
     },
   }
+}
+
+function changed(answer: {media: string; matches: boolean}): Event {
+  const Changed = window.MediaQueryListEvent
+  return typeof Changed === 'function' ? new Changed('change', answer) : new Event('change')
 }
 
 function asOptions(x?: number | ScrollToOptions, y?: number): ScrollToOptions {

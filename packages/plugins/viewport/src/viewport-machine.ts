@@ -1,7 +1,7 @@
 export * as ViewportMachine from './viewport-machine.js'
 import type {Size} from './rpc.js'
 
-export type ErrorCode = 'NO_RUNTIME' | 'SIZE_REFUSED' | 'PAGE'
+export type ErrorCode = 'NO_RUNTIME' | 'SIZE_REFUSED' | 'APPLY_FAILED' | 'PAGE'
 
 export type State =
   | {readonly status: 'off'; readonly attempt: number}

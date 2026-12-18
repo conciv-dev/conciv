@@ -11,6 +11,11 @@ export const viewportErrors = /* @__PURE__ */ defineErrorCatalog('viewport', {
     why: 'Each side must be a whole number of pixels between 200 and 4000.',
     fix: 'Ask for a size a real device has, such as 390×844 for a phone or 768×1024 for a tablet.',
   },
+  APPLY_FAILED: {
+    message: 'The page could not be shown at that viewport size',
+    why: 'The frame was being applied when something in the page refused the change.',
+    fix: 'Read the viewport line in the log for what the page reported, then try the size again.',
+  },
   PAGE: {
     message: 'The page answered the viewport operation with something unexpected',
     why: 'The operation reached the page, but its answer was not a viewport state.',

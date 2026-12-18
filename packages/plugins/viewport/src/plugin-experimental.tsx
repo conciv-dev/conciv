@@ -58,19 +58,25 @@ type ViewportApi = {
 
 export const ViewportContract = Contract.define<ViewportApi, 'viewport'>('viewport')
 
+function reasonFor(cause: unknown): ViewportMachine.ErrorCode {
+  const code = typeof cause === 'object' && cause !== null ? Object.getOwnPropertyDescriptor(cause, 'code') : undefined
+  return code?.value === viewportErrors.NO_RUNTIME.code ? 'NO_RUNTIME' : 'APPLY_FAILED'
+}
+
 const drive = Effect.fn('Viewport.drive')(function* (report: (error: ViewportMachine.ErrorCode) => void) {
   const state = yield* SubscriptionRef.make(ViewportMachine.initial)
   const transitions = yield* Semaphore.make(1)
   const applying = yield* FiberHandle.make<void, never>()
 
   const apply = (attempt: number, size: Size | null): Effect.Effect<void> =>
-    Effect.try(() => install().set(size)).pipe(
+    Effect.try({try: () => install().set(size), catch: (cause) => ({cause, error: reasonFor(cause)})}).pipe(
       Effect.matchEffect({
         onSuccess: () => dispatch({type: 'applied', attempt, size}),
-        onFailure: (cause) =>
-          Log.error('the page could not be shown at that viewport size', {plugin: 'viewport', cause}).pipe(
-            Effect.andThen(dispatch({type: 'failed', attempt, error: 'NO_RUNTIME'})),
-          ),
+        onFailure: (failure) =>
+          Log.error('the page could not be shown at that viewport size', {
+            plugin: 'viewport',
+            cause: failure.cause,
+          }).pipe(Effect.andThen(dispatch({type: 'failed', attempt, error: failure.error}))),
       }),
     )
 
