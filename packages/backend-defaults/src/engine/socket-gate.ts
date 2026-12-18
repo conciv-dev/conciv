@@ -182,7 +182,7 @@ export function rpcSocketGate(
     open: (opened) => {
       apply({type: 'opened', socket: opened})
       held.unwatch = trust.unauthorized.watch(() => exposed().unauthorized)
-      if (offered !== '') admit(offered)
+      if (offered !== undefined) admit(offered)
     },
     present: (frame) => {
       if (frame.token !== undefined) admit(frame.token)

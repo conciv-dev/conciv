@@ -47,8 +47,8 @@ export function isOpenPath(pathname: string): boolean {
   return OPEN_PATHS.some((open) => (open.endsWith('/*') ? pathname.startsWith(open.slice(0, -1)) : pathname === open))
 }
 
-export function connectToken(requestUrl: string): string {
-  return new URL(requestUrl).searchParams.get(CONCIV_AUTH_TOKEN_QUERY_PARAM) ?? ''
+export function connectToken(requestUrl: string): string | undefined {
+  return new URL(requestUrl).searchParams.get(CONCIV_AUTH_TOKEN_QUERY_PARAM) ?? undefined
 }
 
 export function engineMcpUrl(origin: string, token: string): string {
@@ -275,15 +275,15 @@ function makeUnauthorizedPages(): UnauthorizedPages {
 }
 
 export type ConnectionTrust = {
-  trusts: (token: string) => boolean
-  isEngine: (token: string) => boolean
+  trusts: (token: string | undefined) => boolean
+  isEngine: (token: string | undefined) => boolean
   trustConnection: (socket: EngineSocket, token: string) => (() => void) | null
   unauthorized: UnauthorizedPages
 }
 
 export function makeConnectionTrust(agentToken: string, browsers: TrustedBrowsers): ConnectionTrust {
-  const isEngine = (token: string): boolean => token !== '' && sameCode(token, agentToken)
-  const trusts = (token: string): boolean => isEngine(token) || (token !== '' && browsers.has(token))
+  const isEngine = (token: string | undefined): boolean => token !== undefined && sameCode(token, agentToken)
+  const trusts = (token: string | undefined): boolean => isEngine(token) || (token !== undefined && browsers.has(token))
   return {
     trusts,
     isEngine,
@@ -309,8 +309,9 @@ export function makeAuthRouter(deps: {
     trust: os.auth.trust.handler(
       handlerGen(function* ({input, context}) {
         return yield* Effect.sync(() => {
-          const trusted = deps.trust.trusts(input.token)
-          if (trusted) context.socket?.admit(input.token)
+          const offered = input.token
+          const trusted = offered !== undefined && deps.trust.trusts(offered)
+          if (trusted) context.socket?.admit(offered)
           return {trusted}
         })
       }),
@@ -373,7 +374,7 @@ function isSocketUpgrade(request: Request): boolean {
 
 export function makeEngineGate<Env>(opts: {
   fetch: GatedFetch<Env>
-  trusts: (token: string) => boolean
+  trusts: (token: string | undefined) => boolean
   allowedOrigins: readonly string[]
   version?: () => string | undefined
   onTrusted?: () => void
@@ -383,7 +384,7 @@ export function makeEngineGate<Env>(opts: {
     if (isOpenPath(new URL(request.url).pathname)) return opts.fetch(request, env)
     if (request.method === 'OPTIONS') return refuse.fetch(request)
     const presented = connectToken(request.url)
-    if (presented === '' && isSocketUpgrade(request)) return opts.fetch(request, env)
+    if (presented === undefined && isSocketUpgrade(request)) return opts.fetch(request, env)
     if (!opts.trusts(presented)) return refuse.fetch(request)
     opts.onTrusted?.()
     return opts.fetch(request, env)

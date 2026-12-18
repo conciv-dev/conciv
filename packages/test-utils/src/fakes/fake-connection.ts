@@ -191,7 +191,7 @@ export function fakeConnection(
     call: (path, input, callOptions) => retried(path, input, callOptions, 1),
   }
   const auth = createORPCClient<EngineClient>(link).auth
-  const trustWithToken = async (token: string): Promise<boolean> => {
+  const trustWithToken = async (token: string | undefined): Promise<boolean> => {
     const {trusted} = await auth.trust({token})
     dispatch(trusted ? {type: 'trusted', token} : {type: 'trust-refused', token})
     return trusted
@@ -200,7 +200,7 @@ export function fakeConnection(
     options.tokenSource === undefined ? undefined : options.tokenSource().catch(() => undefined)
   const requestTrust = async (storedOnly: boolean): Promise<boolean> => {
     if (state.current.trust === 'trusted') return true
-    const held = state.current.token ?? ''
+    const held = state.current.token
     if (options.tokenSource === undefined) return trustWithToken(held)
     const {trusted} = await auth.trust({token: held})
     if (trusted) return trustWithToken(held)
@@ -299,7 +299,7 @@ export function authHandlers(access: Access) {
     return access.required
   }
   return {
-    trust: ({token}: {token: string}) => ({trusted: accepts(access, token)}),
+    trust: ({token}: {token?: string | undefined}) => ({trusted: accepts(access, token)}),
     requestCode: ({reissue}: {reissue?: boolean | undefined}) => {
       if (reissue === true || access.code === undefined) issueCode(access)
       return {expiresAt: Date.now() + 60_000}

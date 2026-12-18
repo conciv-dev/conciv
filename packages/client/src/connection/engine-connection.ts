@@ -689,20 +689,20 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     ),
   )
 
-  const trustAnswer = (token: string): Effect.Effect<boolean, unknown> =>
+  const trustAnswer = (token: string | undefined): Effect.Effect<boolean, unknown> =>
     socketOpen.pipe(
       Effect.andThen(answered(auth.trust({token}, {context: {retry: 0}}))),
       Effect.map(({trusted}) => trusted),
       Effect.catchIf(unauthorized, () => Effect.succeed(false)),
     )
 
-  const settle = (token: string, trusted: boolean): Effect.Effect<boolean> =>
+  const settle = (token: string | undefined, trusted: boolean): Effect.Effect<boolean> =>
     dispatch(trusted ? {type: 'trusted', token} : {type: 'trust-refused', token}).pipe(Effect.as(trusted))
 
-  const askWithToken = (token: string): Effect.Effect<boolean, unknown> =>
+  const askWithToken = (token: string | undefined): Effect.Effect<boolean, unknown> =>
     trustAnswer(token).pipe(Effect.flatMap((trusted) => settle(token, trusted)))
 
-  const askHeldThenSource = (held: string, source: EngineTokenSource, storedOnly: boolean) =>
+  const askHeldThenSource = (held: string | undefined, source: EngineTokenSource, storedOnly: boolean) =>
     Effect.gen(function* () {
       if (yield* trustAnswer(held)) return yield* settle(held, true)
       if (storedOnly) return false
@@ -715,7 +715,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const ask = (storedOnly: boolean): Effect.Effect<boolean> =>
     Effect.gen(function* () {
-      const held = current().token ?? (yield* readStoredToken(key)) ?? ''
+      const held = current().token ?? (yield* readStoredToken(key))
       const source = setup.tokenSource
       if (source === undefined) return yield* askWithToken(held)
       return yield* askHeldThenSource(held, source, storedOnly)

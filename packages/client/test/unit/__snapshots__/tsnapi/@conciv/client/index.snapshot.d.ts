@@ -100,10 +100,10 @@ export type ConnectionEvent = {
   readonly attempt: number;
 } | {
   readonly type: 'trusted';
-  readonly token: string;
+  readonly token: string | undefined;
 } | {
   readonly type: 'trust-refused';
-  readonly token: string;
+  readonly token: string | undefined;
 } | {
   readonly type: 'trust-unanswered';
 } | {

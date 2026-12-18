@@ -55,8 +55,8 @@ export type ConnectionEvent =
   | {readonly type: 'socket-opened'; readonly attempt: number}
   | {readonly type: 'socket-closed'; readonly attempt: number; readonly code: number}
   | {readonly type: 'uptime-reached'; readonly attempt: number}
-  | {readonly type: 'trusted'; readonly token: string}
-  | {readonly type: 'trust-refused'; readonly token: string}
+  | {readonly type: 'trusted'; readonly token: string | undefined}
+  | {readonly type: 'trust-refused'; readonly token: string | undefined}
   | {readonly type: 'trust-unanswered'}
   | {readonly type: 'unauthorized'; readonly token: string | undefined}
   | {readonly type: 'token-stored'}
@@ -159,15 +159,17 @@ function distrust(state: ConnectionState, refused: string | undefined): Connecti
   return {state: next.state, effects: [...forget, ...next.effects]}
 }
 
-function refuse(state: ConnectionState, token: string): ConnectionTransition {
+function refuse(state: ConnectionState, token: string | undefined): ConnectionTransition {
   if (state.trust === 'trusted' && state.token !== token) return unchanged(state)
   const next = withTrust({...state, token: state.token === token ? undefined : state.token}, refusedStatus(token))
-  return {state: next.state, effects: [{type: 'forget-token', token}, ...next.effects]}
+  const forget: ConnectionEffect[] = token === undefined ? [] : [{type: 'forget-token', token}]
+  return {state: next.state, effects: [...forget, ...next.effects]}
 }
 
-function trustWith(state: ConnectionState, token: string): ConnectionTransition {
+function trustWith(state: ConnectionState, token: string | undefined): ConnectionTransition {
   const next = withTrust({...state, token}, 'trusted')
-  return {state: next.state, effects: [{type: 'store-token', token}, ...next.effects]}
+  const store: ConnectionEffect[] = token === undefined ? [] : [{type: 'store-token', token}]
+  return {state: next.state, effects: [...store, ...next.effects]}
 }
 
 function open(state: ConnectionState): ConnectionTransition {

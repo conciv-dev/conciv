@@ -390,7 +390,7 @@ const PTY_WRITE_MAX = 1024 * 1024
 export const contract = {
   auth: {
     trust: oc
-      .input(z.object({token: z.string().max(ENGINE_TOKEN_MAX_LENGTH)}))
+      .input(z.object({token: z.string().max(ENGINE_TOKEN_MAX_LENGTH).optional()}))
       .output(z.object({trusted: z.boolean()})),
     exchange: oc.input(z.object({code: z.string().regex(LOGIN_CODE_PATTERN)})).output(ExchangeResultSchema),
     requestCode: oc.input(z.object({reissue: z.boolean().optional()})).output(z.object({expiresAt: z.number()})),
