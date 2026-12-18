@@ -63,7 +63,7 @@ function outOfRange(value: string): boolean {
 type SizeFieldsProps = {
   readonly ui: Ui
   readonly fields: Fields
-  readonly editable: boolean
+  readonly swappable: boolean
   readonly showRefusal: boolean
   readonly onWrite: (axis: Axis, value: string) => void
   readonly onSubmit: () => void
@@ -77,7 +77,6 @@ function SizeFields(props: SizeFieldsProps): JSX.Element {
         class={FIELD}
         label={`Width in pixels, ${RANGE}`}
         value={props.fields.width}
-        disabled={!props.editable}
         invalid={props.showRefusal && outOfRange(props.fields.width)}
         onInput={(value) => props.onWrite('width', value)}
         onSubmit={props.onSubmit}
@@ -89,13 +88,12 @@ function SizeFields(props: SizeFieldsProps): JSX.Element {
         class={FIELD}
         label={`Height in pixels, ${RANGE}`}
         value={props.fields.height}
-        disabled={!props.editable}
         invalid={props.showRefusal && outOfRange(props.fields.height)}
         onInput={(value) => props.onWrite('height', value)}
         onSubmit={props.onSubmit}
       />
       <props.ui.Tooltip value={SWAP}>
-        <props.ui.IconButton icon="arrow-left-right" label={SWAP} disabled={!props.editable} onClick={props.onSwap} />
+        <props.ui.IconButton icon="arrow-left-right" label={SWAP} disabled={!props.swappable} onClick={props.onSwap} />
       </props.ui.Tooltip>
     </div>
   )
@@ -121,7 +119,6 @@ export function ViewportControls(props: ViewportControlsProps): JSX.Element {
     if (props.size === null) return OFF
     return presetId(props.size) ?? CUSTOM
   }
-  const editable = () => picked() === CUSTOM
   const asked = () => SizeInput.safeParse({width: Number(fields().width), height: Number(fields().height)})
   const apply = (size: Size) => {
     setDraft({open: presetId(size) === null, showRefusal: false, ...readFields(size)})
@@ -157,7 +154,7 @@ export function ViewportControls(props: ViewportControlsProps): JSX.Element {
       <SizeFields
         ui={props.ui}
         fields={fields()}
-        editable={editable()}
+        swappable={asked().success}
         showRefusal={draft.showRefusal}
         onWrite={write}
         onSubmit={submit}

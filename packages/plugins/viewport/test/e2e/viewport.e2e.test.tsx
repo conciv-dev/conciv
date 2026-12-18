@@ -80,11 +80,9 @@ describe('a person types a size of their own', () => {
 
     expect(within(panel).getByRole('radio', {name: 'Off'})).toBeChecked()
     expect(width()).toHaveValue(String(fixture.width))
-    expect(width()).toBeDisabled()
+    expect(width()).toBeEnabled()
 
     await user.click(within(panel).getByRole('radio', {name: 'Custom'}))
-
-    expect(width()).toBeEnabled()
 
     await user.clear(width())
     await user.type(width(), '123{Enter}')
@@ -134,7 +132,11 @@ describe('a person puts the page back to the real window', () => {
 
     expect(mark).toHaveStyle({transitionProperty: 'left, top, width, height'})
     expect(within(panel).getByRole('textbox', {name: /^Height/})).toHaveValue('844')
-    expect(within(panel).getByRole('textbox', {name: /^Width/})).toBeDisabled()
+    await user.type(within(panel).getByRole('textbox', {name: /^Width/}), '5')
+
+    expect(within(panel).getByRole('radio', {name: 'Custom'})).toBeChecked()
+    expect(within(panel).getByRole('radio', {name: 'Phone'})).not.toBeChecked()
+    expect(within(panel).getByRole('textbox', {name: /^Width/})).toHaveValue('3905')
 
     await user.click(within(panel).getByRole('radio', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).toBe(fixture.width)
