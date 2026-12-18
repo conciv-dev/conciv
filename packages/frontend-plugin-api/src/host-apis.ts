@@ -1000,7 +1000,7 @@ export interface UiSegmentGroupItem {
 
 export interface UiSegmentGroupProps {
   readonly items: readonly UiSegmentGroupItem[]
-  readonly value: string
+  readonly value: string | null
   readonly onChange: (value: string) => void
   readonly label: string
   readonly disabled?: boolean
@@ -1303,7 +1303,7 @@ export interface Ui {
   /**
    * A row of segments of which one is chosen, for a choice between a few options shown side by side.
    *
-   * @param props - The segments, the chosen value and its handler.
+   * @param props - The segments, the chosen value, `null` while nothing is chosen, and its handler.
    *
    * @example
    * ```tsx
