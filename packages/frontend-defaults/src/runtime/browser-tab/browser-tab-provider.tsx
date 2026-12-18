@@ -8,6 +8,7 @@ import {createSimpleContext} from '../../app/simple-context.js'
 import {usePlatform} from '../../app/platform.js'
 import {useSetupErrors} from '../../app/setup-errors.js'
 import {readSessionStorage} from '../persistence/session-storage.js'
+import {documentPage} from '../../app/document-page.js'
 import {createBrowserPage} from './page.js'
 import {claimBrowserTab, tabIdKey} from './tab-claim.js'
 import type {ClaimedTab} from './tab-claim-machine.js'
@@ -25,7 +26,8 @@ const {use: useBrowserTab, provider: ClaimedTabProvider} = createSimpleContext({
   name: 'BrowserTab',
   init: (props: {value: ClaimedTab}) => {
     const claim = untrack(() => props.value)
-    return {...claim, ...createBrowserPage(claim.tab)}
+    const {host} = usePlatform()
+    return {...claim, ...createBrowserPage(claim.tab, host.page ?? documentPage())}
   },
 })
 

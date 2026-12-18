@@ -1,4 +1,4 @@
-import {onCleanup, type JSX, type ParentProps} from 'solid-js'
+import {createMemo, createResource, on, onCleanup, type JSX, type ParentProps} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import {startWidgetLog} from '@internal/log/client'
 import {readLogRedact} from '@conciv/types/config-types'
@@ -22,15 +22,14 @@ export function WidgetLogProvider(props: ParentProps): JSX.Element {
   })
   for (const error of setupErrors.collect())
     widgetLog.log.warn({message: 'the widget met an error while it was set up', action: 'setup', cause: error})
-  const reported = useMutation(() =>
+  const write = useMutation(() =>
     utils.tabs.state.mutationOptions({
       networkMode: 'always',
       onError: (cause) =>
         widgetLog.log.warn({message: 'the page change could not be reported', action: 'browser tab', cause}),
     }),
   )
-  const changes = new AbortController()
-  onCleanup(() => changes.abort())
-  page.onChange((next) => reported.mutate({tab: next}), changes.signal)
+  const changed = createMemo(on(page.reported, (tab) => tab, {defer: true}))
+  createResource(changed, (tab) => write.mutateAsync({tab}).catch(() => undefined))
   return <WidgetLogContext.Provider value={widgetLog}>{props.children}</WidgetLogContext.Provider>
 }

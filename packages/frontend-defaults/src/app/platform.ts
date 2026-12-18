@@ -21,6 +21,16 @@ export type ConcivTimings = {
   logBatchMs?: number
 }
 
+export type HostPage = {
+  readonly read: () => {
+    readonly url: string
+    readonly title: string
+    readonly focused: boolean
+    readonly visible: boolean
+  }
+  readonly watch: (notice: () => void, signal: AbortSignal) => void
+}
+
 export type ConnectedEngine = {readonly apiBase: string; readonly connection: BrowserEngineConnection}
 
 export type EngineSource =
@@ -32,10 +42,11 @@ export type Platform = {
   id: WidgetId
   tab: 'claim' | 'fresh'
   navigation: 'browser' | 'stored' | {history: RouterHistory}
-  host:
+  host: {readonly page?: HostPage} & (
     | {readonly kind: 'element'; readonly el: HTMLElement; readonly surface: ConcivSurface}
     | {readonly kind: 'shadow'; readonly root: ShadowRoot}
     | {readonly kind: 'document'}
+  )
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins
