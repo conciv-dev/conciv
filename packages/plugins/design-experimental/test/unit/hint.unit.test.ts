@@ -29,7 +29,7 @@ describe('the escape valve', () => {
 describe('the hint union', () => {
   it('holds every kind exactly once', () => {
     expect(new Set(HINT_KINDS).size).toBe(HINT_KINDS.length)
-    expect(HINT_KINDS).toHaveLength(14)
+    expect(HINT_KINDS).toHaveLength(17)
   })
 
   it('refuses a kind it does not know', () => {
