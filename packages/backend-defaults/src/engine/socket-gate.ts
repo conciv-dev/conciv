@@ -110,9 +110,8 @@ export function rpcSocketGate(
   socket: {readonly connectUrl: string; readonly show: ShowPage},
 ): RpcSocketGate {
   const offered = connectToken(socket.connectUrl)
-  const held: {state: SocketGateState} = {state: socketGateStart}
+  const held: {state: SocketGateState; unwatch: () => void} = {state: socketGateStart, unwatch: () => {}}
   const exposed = (): SocketGateExposure => socketGateExposure(held.state)
-  const unwatch = trust.unauthorized.watch(() => exposed().unauthorized)
   const apply = (event: SocketGateEvent): void => {
     const next = transitionSocketGate(held.state, event)
     held.state = next.state
@@ -145,6 +144,7 @@ export function rpcSocketGate(
     engineCaller: trust.isEngine(offered),
     open: (opened) => {
       apply({type: 'opened', socket: opened})
+      held.unwatch = trust.unauthorized.watch(() => exposed().unauthorized)
       if (offered !== '') admit(offered)
     },
     present: (frame) => {
@@ -153,7 +153,8 @@ export function rpcSocketGate(
     },
     close: () => {
       apply({type: 'closed'})
-      unwatch()
+      held.unwatch()
+      held.unwatch = () => {}
     },
   }
 }

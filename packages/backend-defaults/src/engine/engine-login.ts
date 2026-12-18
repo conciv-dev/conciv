@@ -260,18 +260,17 @@ function makeUnauthorizedPages(): UnauthorizedPages {
   const sockets = new Set<() => UnauthorizedPage | null>()
   return {
     watch: (read) => {
+      if (sockets.size >= MAX_UNAUTHORIZED_PAGES) return () => {}
       sockets.add(read)
       return () => {
         sockets.delete(read)
       }
     },
     list: () =>
-      [...sockets]
-        .flatMap((read) => {
-          const page = read()
-          return page === null ? [] : [page]
-        })
-        .slice(0, MAX_UNAUTHORIZED_PAGES),
+      [...sockets].flatMap((read) => {
+        const page = read()
+        return page === null ? [] : [page]
+      }),
   }
 }
 
