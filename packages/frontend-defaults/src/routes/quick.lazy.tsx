@@ -198,7 +198,7 @@ function QuickLayer(): JSX.Element {
   }
 
   const resize = createResizable({
-    initial: Math.round(untrack(() => usePageHost().size.height) * 0.52),
+    initial: Math.round(untrack(() => usePageHost().height()) * 0.52),
     min: 200,
     collapseAt: 120,
     storageKey: 'conciv-qt-height',

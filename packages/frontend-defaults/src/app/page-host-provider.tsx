@@ -1,7 +1,7 @@
-import {createContext, createMemo, onCleanup, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {createContext, onCleanup, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {insert} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {createElementSize, createWindowSize, type Size} from '@solid-primitives/resize-observer'
+import {createElementSize, createWindowSize} from '@solid-primitives/resize-observer'
 import {widgetErrors} from '@conciv/errors'
 import type {ConcivSurface} from '@conciv/types/config-types'
 import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
@@ -13,7 +13,8 @@ import {usePlatform, type Platform} from './platform.js'
 
 type PageHost = {
   readonly root: ShadowRoot | Document
-  readonly size: Readonly<Size>
+  readonly width: Accessor<number>
+  readonly height: Accessor<number>
   readonly phone: Accessor<boolean>
 }
 
@@ -99,24 +100,23 @@ function openHostElement(host: Extract<Platform['host'], {kind: 'element'}>): Sh
   return root
 }
 
-function createPageHost(root: ShadowRoot | Document, host: Element | null): PageHost {
-  const size: Readonly<Size> = host === null ? createWindowSize() : createElementSize(host)
-  const phone = createMemo<boolean>(() => isPhoneBox(size))
-  return {root, size, phone}
+function pageHost(root: ShadowRoot | Document): PageHost {
+  const size = root instanceof ShadowRoot ? createElementSize(root.host) : createWindowSize()
+  return {root, width: () => size.width, height: () => size.height, phone: () => isPhoneBox(size)}
 }
 
 export function PageHostProvider(props: ParentProps): JSX.Element {
   const host = usePlatform().host
   registerFonts(CHAT_FONTS)
   if (host.kind === 'document') {
-    const page = createPageHost(document, null)
+    const page = pageHost(document)
     return <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>
   }
   onCleanup(removePageTagsOnceNoWidgetIsLeft)
   const root = host.kind === 'shadow' ? host.root : openHostElement(host)
   root.adoptedStyleSheets = [widgetSheet()]
   registerWind4Properties()
-  const page = createPageHost(root, root.host)
+  const page = pageHost(root)
   insert(root, () => <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>)
   return undefined
 }

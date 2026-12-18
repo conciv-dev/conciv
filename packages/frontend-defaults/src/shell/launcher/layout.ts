@@ -28,9 +28,9 @@ function focusHolds(at: HoldAt): boolean {
 }
 
 export function createLauncherLayout() {
-  const box = usePageHost().size
-  const viewport = createMemo((): Size => ({width: box.width, height: box.height}))
-  const narrow = createMemo(() => isSheetBox(box, remToPx(1)))
+  const page = usePageHost()
+  const viewport = createMemo((): Size => ({width: page.width(), height: page.height()}))
+  const narrow = createMemo(() => isSheetBox(viewport(), remToPx(1)))
   const [held, setHeld] = createSignal(false)
   const [focusCheck, setFocusCheck] = createSignal<HoldAt | null>(null)
 
