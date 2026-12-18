@@ -19,7 +19,7 @@
 - Plugin API unchanged: `ctx.ui.Tooltip`, `ctx.ui.TruncatedText`, `ctx.ui.Chip` `tooltip` keep their props.
 - Repo rules: no raw `createSignal`/`createEffect` in new code (`createStore`, `createMemo`, `@solid-primitives/*`); no `as`/`any`; functions, no classes; no code comments; imports in three sorted groups.
 - Lanes commit locally, never push, never run tests (typecheck, lint, build only). The orchestrator runs every test.
-- FIR-126 (`feat/uno-preset-thin`) also edits kit styles (button base, kit CSS layer). Rebase on main before Task 4 if it has landed.
+- CONCIV-126 (`feat/uno-preset-thin`) also edits kit styles (button base, kit CSS layer). Rebase on main before Task 4 if it has landed.
 
 ## Review Focus
 
@@ -67,7 +67,7 @@
 - [ ] **Step 3: Implement `tooltip-provider.tsx`**: one `useTooltip` machine (Ark) with `ids`, `positioning: {strategy: 'fixed', gutter: 6, ...active}`, `openDelay` from the active member (`0` while warm or reduced motion), `closeDelay` 80; a `createStore` registry of members keyed by trigger value (`{positioning, openDelay, closeDelay, disabled, onOpenChange, content}`); the warm window as a `@solid-primitives/timer` after close; touch hold (500ms, 10px) and press-keeps-closed as today's `GroupRoot` does them; one `LayerPortal` + `Ark.Positioner` + `Ark.Content` rendering the active member's content in the group look with its arrow, `role="tooltip"`, and `popIn` on cold open.
 - [ ] **Step 4: Implement `tooltip.tsx`**: `Root` registers a member (value from `ids.trigger` or `createUniqueId`), and provides Ark's tooltip context (`Ark.RootProvider`) with the one machine's api scoped to its value: `open` = `api.open && api.triggerValue === value`, `getTriggerProps(p)` = `api.getTriggerProps({...p, value})`, `setOpen(open)` sets the trigger value first. Several `Trigger value` inside one `Root` map to their own values. `Positioner` renders its children only; `Content` hands its children to the member; `Arrow`/`ArrowTip` render nothing (the one label owns its arrow). `Trigger` stays `nativeFocusPart(Ark.Trigger, 'button')`.
 - [ ] **Step 5: Run the journey and the kit e2e**: `pnpm exec vitest run tooltip` in `apps/storybook`, then `TURBO_CONCURRENCY=70% pnpm turbo run test --filter=@conciv/ui-kit-system`. Expected: PASS, including `agent.e2e.test.tsx` "a tooltip group whose buttons leave while one shows its tooltip".
-- [ ] **Step 6: Commit** `feat(ui-kit-system): one tooltip per widget on one zag machine, behind Ark's tooltip API (FIR-130)`.
+- [ ] **Step 6: Commit** `feat(ui-kit-system): one tooltip per widget on one zag machine, behind Ark's tooltip API (CONCIV-130)`.
 
 ### Task 2: Move: glide, swap, lean, fuse
 
@@ -89,7 +89,7 @@
 - [ ] **Step 2: Run and see the new steps fail.**
 - [ ] **Step 3: Implement the move in `tooltip-provider.tsx`** from today's `tooltip-group.tsx` (git history): on a trigger value change while open (`onTriggerValueChange` with `open` true, not reduced motion), keep the leaving layer and `swapOut` it in the direction of travel (`across` when stacked), `swapIn` the new layer, and glide the box and arrow from the old geometry to the new with `element.animate` (`springEasing({duration: travel, bounce: 0.1})`). Lean runs on `createFrameLoop` with `leanStep`/`leanRotation` when `lean > 0`; fuse is today's `Fuse` keyed to the arming member. Keyboard focus (instant) and reduced motion skip all of it.
 - [ ] **Step 4: Run the journey and the kit tests.** Expected: PASS. Then the orchestrator checks reduced motion by hand in Chromium and Firefox (Playwright `reducedMotion: 'reduce'` on the Storybook story): no delay, no glide, no pop.
-- [ ] **Step 5: Commit** `feat(ui-kit-system): the one tooltip glides and swaps between triggers, with lean and fuse (FIR-130)`.
+- [ ] **Step 5: Commit** `feat(ui-kit-system): the one tooltip glides and swaps between triggers, with lean and fuse (CONCIV-130)`.
 
 ### Task 3: Clipped text on the one tooltip
 
@@ -109,7 +109,7 @@
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Implement**: `TruncatedText` is a `Tooltip.Root` whose `disabled` is "not clipped" measured on pointer enter and focus; the chip's clip reveal becomes the same `TruncatedText`-style root; `TruncatedTextGroup` callers drop the wrapper.
 - [ ] **Step 4: Run the story and `turbo run test --filter=@conciv/ui-kit-system --filter=@conciv/ui-kit-chat`.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(ui-kit-system): clipped text reveals through the one tooltip (FIR-130)`.
+- [ ] **Step 5: Commit** `feat(ui-kit-system): clipped text reveals through the one tooltip (CONCIV-130)`.
 
 ### Task 4: TooltipIconButton and Tooltip.Group go
 
@@ -129,7 +129,7 @@
 - [ ] **Step 2: Run them and see the new steps fail.**
 - [ ] **Step 3: Migrate every caller listed**: `<TooltipIconButton tooltip="X" shortcut="K" side="bottom" …>` becomes `Tooltip.Root positioning={{placement: 'bottom'}}` + `Tooltip.Trigger asChild` on the kit `Button` (`variant`, `size` as before) + `Tooltip.Positioner`/`Tooltip.Content` with `X` and `<Kbd>K</Kbd>`; `keepOpenOnClick` becomes `closeOnClick={false}`; `ClipboardCopyButton`'s "Copied" text is its content. Add the Storybook decorator.
 - [ ] **Step 4: Run** `TURBO_CONCURRENCY=70% pnpm turbo run test --filter=@conciv/ui-kit-system --filter=@conciv/ui-kit-chat --filter=@internal/frontend-defaults`, then the full Storybook suite (`cd apps/storybook && pnpm exec vitest run`). Expected: PASS.
-- [ ] **Step 5: Commit** `refactor: TooltipIconButton and Tooltip.Group go (FIR-130)`.
+- [ ] **Step 5: Commit** `refactor: TooltipIconButton and Tooltip.Group go (CONCIV-130)`.
 
 ### Task 5: Native title tooltips, plugin API, docs, changeset
 
@@ -144,4 +144,4 @@
 - [ ] **Step 2: Run and see them fail.**
 - [ ] **Step 3: Implement**, update READMEs, add the changeset, `pnpm conciv-publish check-changesets --require-coverage --base origin/main`.
 - [ ] **Step 4: Run** `pnpm test:affected` and `pnpm typecheck:affected` with `TURBO_CONCURRENCY=70%`, `pnpm lint`, `fallow audit`. Expected: green.
-- [ ] **Step 5: Commit** `feat(frontend-defaults): the last native title tooltips use the one tooltip (FIR-130)`.
+- [ ] **Step 5: Commit** `feat(frontend-defaults): the last native title tooltips use the one tooltip (CONCIV-130)`.

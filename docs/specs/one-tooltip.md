@@ -1,4 +1,4 @@
-# One tooltip for the whole widget (FIR-130)
+# One tooltip for the whole widget (CONCIV-130)
 
 Decided by Omri on 2026-12-11. Lines marked **(my call)** are proposals he has not ruled on yet.
 
