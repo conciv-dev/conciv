@@ -98,8 +98,8 @@ export const layer = Layer.effect(
               Effect.gen(function* () {
                 const current = HashMap.get(yield* Ref.get(live), tab.id)
                 if (Option.isNone(current) || current.value !== holder) return
-                yield* Ref.update(live, HashMap.remove(tab.id))
                 yield* close(tab.id)
+                yield* Ref.update(live, HashMap.remove(tab.id))
               }),
             ),
         )

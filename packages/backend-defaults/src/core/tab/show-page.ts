@@ -1,32 +1,33 @@
-import {Effect, type Cause} from 'effect'
+import {Cause, Effect, type Fiber} from 'effect'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import {Log} from '@internal/log'
 
-export type Showing = {
-  readonly holder: () => Tab.Holder | null
-  readonly release: () => void
-}
+export type Settled = (holder: Tab.Holder | null) => void
 
-export type ShowPage = (tab: BrowserTab) => Showing
+export type ShowPage = (tab: BrowserTab, settled: Settled) => () => void
 
 type PageRuntime = {
-  readonly forkUnit: (action: string, effect: Effect.Effect<void, never, Tab.Interface>) => unknown
+  readonly forkUnit: (action: string, effect: Effect.Effect<void, never, Tab.Interface>) => Fiber.Fiber<void, never>
 }
 
 export function showPageOn(runtime: PageRuntime): ShowPage {
-  return (tab) => {
-    const held: {holder: Tab.Holder | null} = {holder: null}
-    const released = Promise.withResolvers<void>()
-    runtime.forkUnit(
+  return (tab, settled) => {
+    const showing = runtime.forkUnit(
       'tabs.show',
       Tab.Service.use((tabs) => tabs.show(tab)).pipe(
-        Effect.tap((holder) => Effect.sync(() => (held.holder = holder))),
-        Effect.andThen(Effect.promise(() => released.promise)),
+        Effect.tap((holder) => Effect.sync(() => settled(holder))),
+        Effect.andThen(Effect.never),
         Effect.scoped,
-        Effect.catchCause((cause: Cause.Cause<never>) => Log.error('[core] a page the engine shows failed', {cause})),
+        Effect.catchCause((cause: Cause.Cause<never>) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.void
+            : Effect.sync(() => settled(null)).pipe(
+                Effect.andThen(Log.error('[core] a page the engine shows failed', {cause})),
+              ),
+        ),
       ),
     )
-    return {holder: () => held.holder, release: released.resolve}
+    return () => showing.interruptUnsafe()
   }
 }

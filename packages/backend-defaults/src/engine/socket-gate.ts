@@ -2,30 +2,40 @@ import {Match} from 'effect'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import type {RpcShownPage} from '@conciv/types/rpc-types'
-import type {Showing, ShowPage} from '../core/tab/show-page.js'
+import type {Holder} from '@conciv/backend-app-api/core/tab'
+import type {ShowPage} from '../core/tab/show-page.js'
 import {AUTH_PROCEDURE_PATHS, connectToken, type ConnectionTrust, type EngineSocket} from './engine-login.js'
 
-type Hold = {readonly trusted: false} | {readonly trusted: true; readonly release: () => void}
+type Acquired =
+  | {readonly state: 'acquiring'}
+  | {readonly state: 'held'; readonly holder: Holder}
+  | {readonly state: 'failed'}
 
-type Page =
-  | {readonly shows: 'nothing'}
-  | {readonly shows: 'unauthorized'; readonly tab: BrowserTab}
-  | {readonly shows: 'page'; readonly tab: BrowserTab; readonly showing: Showing}
+type Shown = {readonly tab: BrowserTab; readonly acquired: Acquired; readonly release: () => void}
 
-type OpenSocket = {
-  readonly phase: 'open'
-  readonly socket: EngineSocket
-  readonly hold: Hold
-  readonly page: Page
-}
+type OpenSocket =
+  | {
+      readonly phase: 'open'
+      readonly socket: EngineSocket
+      readonly trusted: false
+      readonly seen: BrowserTab | undefined
+    }
+  | {
+      readonly phase: 'open'
+      readonly socket: EngineSocket
+      readonly trusted: true
+      readonly hold: () => void
+      readonly page: Shown | undefined
+    }
 
 type SocketGateState = {readonly phase: 'connecting'} | OpenSocket | {readonly phase: 'closed'}
 
 type SocketGateEvent =
   | {readonly type: 'opened'; readonly socket: EngineSocket}
-  | {readonly type: 'admitted'; readonly release: () => void}
+  | {readonly type: 'admitted'; readonly hold: () => void}
   | {readonly type: 'presented'; readonly tab: BrowserTab}
-  | {readonly type: 'shown'; readonly tab: BrowserTab; readonly showing: Showing}
+  | {readonly type: 'showing'; readonly tab: BrowserTab; readonly release: () => void}
+  | {readonly type: 'settled'; readonly tab: BrowserTab; readonly acquired: Acquired}
   | {readonly type: 'closed'}
 
 type SocketGateEffect =
@@ -44,39 +54,56 @@ const socketGateStart: SocketGateState = {phase: 'connecting'}
 
 function socketGateExposure(state: SocketGateState): SocketGateExposure {
   if (state.phase !== 'open') return {access: 'none', shown: null, unauthorized: null}
+  if (!state.trusted) return {access: 'auth', shown: null, unauthorized: state.seen ?? null}
   const page = state.page
+  const held = page !== undefined && page.acquired.state === 'held' ? page.acquired.holder : null
   return {
-    access: state.hold.trusted ? 'all' : 'auth',
-    shown: page.shows === 'page' ? {page: page.tab.id, holder: page.showing.holder()} : null,
-    unauthorized: page.shows === 'unauthorized' ? page.tab : null,
+    access: 'all',
+    shown: page === undefined || held === null ? null : {page: page.tab.id, holder: held},
+    unauthorized: null,
   }
 }
 
-function letGoOfPage(page: Page): readonly SocketGateEffect[] {
-  return page.shows === 'page' ? [{type: 'let-go', release: page.showing.release}] : []
+function letGoOfOpen(state: OpenSocket): readonly SocketGateEffect[] {
+  if (!state.trusted) return []
+  const page = state.page
+  const shown: readonly SocketGateEffect[] = page === undefined ? [] : [{type: 'let-go', release: page.release}]
+  return [{type: 'let-go', release: state.hold}, ...shown]
 }
 
-function letGoOfHold(hold: Hold): readonly SocketGateEffect[] {
-  return hold.trusted ? [{type: 'let-go', release: hold.release}] : []
-}
-
-function admitted(state: OpenSocket, release: () => void): SocketGateTransition {
-  const hold = {trusted: true, release} as const
-  const held = letGoOfHold(state.hold)
-  if (state.page.shows !== 'unauthorized') return {state: {...state, hold}, effects: held}
-  return {state: {...state, hold, page: {shows: 'nothing'}}, effects: [...held, {type: 'show', tab: state.page.tab}]}
+function admitted(state: OpenSocket, hold: () => void): SocketGateTransition {
+  if (state.trusted) return {state: {...state, hold}, effects: [{type: 'let-go', release: state.hold}]}
+  const seen = state.seen
+  const trusted = {phase: 'open', socket: state.socket, trusted: true, hold, page: undefined} as const
+  return {state: trusted, effects: seen === undefined ? [] : [{type: 'show', tab: seen}]}
 }
 
 function presented(state: OpenSocket, tab: BrowserTab): SocketGateTransition {
-  if (state.page.shows !== 'nothing' && state.page.tab.id === tab.id) return {state, effects: []}
-  const held = letGoOfPage(state.page)
-  if (!state.hold.trusted) return {state: {...state, page: {shows: 'unauthorized', tab}}, effects: held}
-  return {state: {...state, page: {shows: 'nothing'}}, effects: [...held, {type: 'show', tab}]}
+  if (!state.trusted) {
+    if (state.seen !== undefined && state.seen.id !== tab.id) return {state, effects: []}
+    return {state: {...state, seen: tab}, effects: []}
+  }
+  const page = state.page
+  if (page === undefined) return {state, effects: [{type: 'show', tab}]}
+  if (page.tab.id !== tab.id || page.acquired.state !== 'failed') return {state, effects: []}
+  return {state: {...state, page: undefined}, effects: [{type: 'show', tab}]}
 }
 
-function closed(state: SocketGateState): SocketGateTransition {
-  if (state.phase !== 'open') return {state: {phase: 'closed'}, effects: []}
-  return {state: {phase: 'closed'}, effects: [...letGoOfPage(state.page), ...letGoOfHold(state.hold)]}
+function showing(state: SocketGateState, event: {tab: BrowserTab; release: () => void}): SocketGateTransition {
+  if (state.phase !== 'open' || !state.trusted || state.page !== undefined)
+    return {state, effects: [{type: 'let-go', release: event.release}]}
+  return {
+    state: {...state, page: {tab: event.tab, acquired: {state: 'acquiring'}, release: event.release}},
+    effects: [],
+  }
+}
+
+function settled(state: SocketGateState, event: {tab: BrowserTab; acquired: Acquired}): SocketGateTransition {
+  if (state.phase !== 'open' || !state.trusted) return {state, effects: []}
+  const page = state.page
+  if (page === undefined || page.tab.id !== event.tab.id || page.acquired.state !== 'acquiring')
+    return {state, effects: []}
+  return {state: {...state, page: {...page, acquired: event.acquired}}, effects: []}
 }
 
 function transitionSocketGate(state: SocketGateState, event: SocketGateEvent): SocketGateTransition {
@@ -84,19 +111,20 @@ function transitionSocketGate(state: SocketGateState, event: SocketGateEvent): S
     Match.discriminatorsExhaustive('type')({
       opened: (open): SocketGateTransition =>
         state.phase === 'connecting'
-          ? {state: {phase: 'open', socket: open.socket, hold: {trusted: false}, page: {shows: 'nothing'}}, effects: []}
+          ? {state: {phase: 'open', socket: open.socket, trusted: false, seen: undefined}, effects: []}
           : {state, effects: []},
       admitted: (admit): SocketGateTransition =>
         state.phase === 'open'
-          ? admitted(state, admit.release)
-          : {state, effects: [{type: 'let-go', release: admit.release}]},
+          ? admitted(state, admit.hold)
+          : {state, effects: [{type: 'let-go', release: admit.hold}]},
       presented: (present): SocketGateTransition =>
         state.phase === 'open' ? presented(state, present.tab) : {state, effects: []},
-      shown: (page): SocketGateTransition =>
+      showing: (page): SocketGateTransition => showing(state, page),
+      settled: (page): SocketGateTransition => settled(state, page),
+      closed: (): SocketGateTransition =>
         state.phase === 'open'
-          ? {state: {...state, page: {shows: 'page', tab: page.tab, showing: page.showing}}, effects: []}
-          : {state, effects: [{type: 'let-go', release: page.showing.release}]},
-      closed: (): SocketGateTransition => closed(state),
+          ? {state: {phase: 'closed'}, effects: letGoOfOpen(state)}
+          : {state: {phase: 'closed'}, effects: []},
     }),
   )
 }
@@ -119,7 +147,16 @@ export function rpcSocketGate(
       Match.value(effect).pipe(
         Match.discriminatorsExhaustive('type')({
           'let-go': (going) => going.release(),
-          show: (showing) => apply({type: 'shown', tab: showing.tab, showing: socket.show(showing.tab)}),
+          show: (wanted) => {
+            const release = socket.show(wanted.tab, (holder) =>
+              apply({
+                type: 'settled',
+                tab: wanted.tab,
+                acquired: holder === null ? {state: 'failed'} : {state: 'held', holder},
+              }),
+            )
+            apply({type: 'showing', tab: wanted.tab, release})
+          },
         }),
       ),
     )
@@ -127,9 +164,9 @@ export function rpcSocketGate(
   const admit = (token: string): boolean => {
     const current = held.state
     if (current.phase !== 'open') return false
-    const release = trust.trustConnection(current.socket, token)
-    if (release === null) return false
-    apply({type: 'admitted', release})
+    const hold = trust.trustConnection(current.socket, token)
+    if (hold === null) return false
+    apply({type: 'admitted', hold})
     return exposed().access === 'all'
   }
   return {
