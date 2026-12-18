@@ -18,7 +18,7 @@ import type {LogsDomain} from './logs.js'
 import type {SkillDomain} from './skill.js'
 import type {StorageDomain} from './storage.js'
 import type {ToolDomain} from './tool.js'
-import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import type {EvlogError} from 'evlog'
 import type {LogSettings} from '@internal/log/server'
@@ -61,12 +61,10 @@ export interface Context {
 }
 
 export interface BrowserTabDomain {
-  readonly list: (sessionId: SessionId) => Effect.Effect<BrowserTabList>
-  /** @remarks The tab a call runs in: the one named, else the first `list` lists; fails `tab.NONE_OPEN` or `tab.UNKNOWN`. */
-  readonly resolve: (sessionId: SessionId, tabId?: string) => Effect.Effect<BrowserTab, EvlogError>
-  /** @remarks The open tab with that id, whatever session it shows; fails `tab.UNKNOWN`. */
+  /** @remarks Every open page, the visible ones first, each group by the last focused. */
+  readonly list: () => Effect.Effect<BrowserTabList>
+  /** @remarks The open page with that id; fails `tab.UNKNOWN`. */
   readonly byId: (tabId: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>
-  readonly sessions: () => Effect.Effect<SessionId[]>
 }
 
 export type Services =

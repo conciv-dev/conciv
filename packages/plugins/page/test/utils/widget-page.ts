@@ -10,17 +10,9 @@ type OpenPage = {
   readonly panelClosed?: boolean
 }
 
-export function pageServes(
-  engine: Awaited<ReturnType<EngineFixtures['createEngine']>>,
-  sessionId: string,
-  allow = true,
-) {
-  return engine.event('rpc.experimental.page.permissions.synced', {data: {sessionId, allow}})
-}
-
 export async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
   const engine = await createEngine(options.config, {plugins: ['@internal/plugin-page']})
-  const served = await pageServes(engine, engine.session.id)
+  const served = await engine.event('tab.opened')
   await renderTestApp({
     engine,
     plugins: [options.page ?? pageTestPlugin, ...(options.plugins ?? [])],

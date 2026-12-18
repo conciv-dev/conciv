@@ -23,7 +23,7 @@ import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
-const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
+export const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
 
 type Launched = {engine: Engine; client: EngineClient}
 
@@ -98,9 +98,7 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
       await changes.next()
       const gone = new AbortController()
       const tab = {id: BROWSER_TAB, url: 'http://localhost:5173/', title: 'Home', focused: true, visible: true}
-      const closed = client.rpc.tabs
-        .open({sessionId: engine.session.id, connectionId: 'widget-1', tab}, {signal: gone.signal})
-        .catch(() => 'closed')
+      const closed = client.rpc.tabs.open({connectionId: 'widget-1', tab}, {signal: gone.signal}).catch(() => 'closed')
       opened.push({client, gone, closed})
       await changes.next()
       await changes.return?.()

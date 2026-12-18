@@ -52,7 +52,6 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     location: {directory: string}
   }>()
   const publish = (type: string, data: Record<string, unknown>): void => {
-    if (type === 'session.deleted') tabs.forget(String(data['sessionID']))
     events.push({id: crypto.randomUUID(), type, created: Date.now(), data, location})
   }
   const store = createSessions(
@@ -75,11 +74,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     options,
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
   )
-  const tabs = createTabs({
-    deleted: (sessionId) => store.sessions.get(sessionId)?.hidden === true,
-    now: store.now,
-    publish,
-  })
+  const tabs = createTabs({now: store.now, publish})
   const uiAgent = createUiAgent()
   const plugins = createPlugins(
     {...options, plugins: {[UiAgent.id]: uiAgent.handlers, ...options.plugins}},

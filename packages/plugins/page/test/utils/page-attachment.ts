@@ -30,12 +30,9 @@ type OpenedTab = {
 
 export async function openPage(engine: Engine, opened?: OpenedTab): Promise<{ended: Promise<string>}> {
   const tab = opened ?? {session: engine.session, id: TAB, url: REDACTED_URL, title: 'Checkout'}
-  const granted = await engine.event('rpc.experimental.page.permissions.synced', {
-    data: {sessionId: tab.session.id, allow: true},
-  })
+  const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
   const call = widgetClient(engine).tabs.open(
     {
-      sessionId: tab.session.id,
       connectionId: `connection-${tab.id}`,
       tab: {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: true},
     },
@@ -45,7 +42,7 @@ export async function openPage(engine: Engine, opened?: OpenedTab): Promise<{end
     (result) => (result === 'replaced' ? 'replaced' : 'closed'),
     () => 'closed',
   )
-  await granted.arrived
+  await shown.arrived
   return {ended}
 }
 

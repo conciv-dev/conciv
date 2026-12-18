@@ -1085,12 +1085,6 @@ export declare const Definition: {
         sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
       }, z.core.$strip>;
     };
-    'permissions.synced': {
-      schema: z.ZodObject<{
-        sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
-        allow: z.ZodBoolean;
-      }, z.core.$strip>;
-    };
     'queue.finished': {
       schema: z.ZodObject<{
         sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;

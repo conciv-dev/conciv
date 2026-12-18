@@ -327,9 +327,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
     },
     browserTabs: {
       list: browserTabs.list,
-      resolve: browserTabs.resolve,
       byId: browserTabs.byId,
-      sessions: browserTabs.sessions,
     },
     job: {
       start: jobs.start,

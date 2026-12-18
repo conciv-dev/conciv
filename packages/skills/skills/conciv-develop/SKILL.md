@@ -287,9 +287,10 @@ with `buildPluginSheet(import.meta.url)` (`@internal/uno-preset/build-shadow-css
 and adds it with `ctx.add(Style, css)` (`packages/plugins/whiteboard/src/plugin-experimental.tsx`). A popover it opens keeps the fence through
 `LayerAreaContext` (`packages/ui-kit-system/src/layer-portal.tsx`).
 
-A mounted session's `browserTab` (`packages/frontend-plugin-api/src/host-apis.ts:213`) is the browser tab this
-widget opened for it, the id the engine lists in `tabs.list`; the engine part reads the list with
-`ctx.browserTabs` (`packages/backend-plugin-api/src/effect/plugin.ts:52`).
+A browser tab is a page and carries no chat: the widget opens it once for the life of the mount, a chat switch
+leaves it open, and `browserTab` (`packages/frontend-plugin-api/src/host-apis.ts:213`) is the id the engine lists in
+`tabs.list`. The engine part reads the open pages with `ctx.browserTabs.list()` or `ctx.browserTabs.byId(tabId)`
+(`packages/backend-plugin-api/src/effect/plugin.ts:52`).
 
 `experimental()` from `@conciv/frontend-plugin-api/vite` builds `src/plugin-experimental.tsx` into
 `dist/plugin-experimental.cjs` by default; `entry` and `outFile` change both

@@ -75,18 +75,10 @@ async function onceTabsRead<T>(engine: FakeEngine, read: (client: EngineClient) 
   throw new Error('the engine stopped reporting browser tab changes')
 }
 
-export function browserTabsOnceCounted(engine: FakeEngine, sessionId: SessionId, count: number) {
+export function browserTabsOnceCounted(engine: FakeEngine, count: number) {
   return onceTabsRead(engine, async (client) => {
-    const listed = await client.tabs.list({sessionId})
+    const listed = await client.tabs.list({})
     return listed.tabs.length === count ? listed : undefined
-  })
-}
-
-export function browserTabsOnceAnyShown(engine: FakeEngine) {
-  return onceTabsRead(engine, async (client) => {
-    const [sessionId] = await client.tabs.sessions()
-    const listed = await client.tabs.list({sessionId})
-    return listed.tabs.length === 0 ? undefined : listed
   })
 }
 

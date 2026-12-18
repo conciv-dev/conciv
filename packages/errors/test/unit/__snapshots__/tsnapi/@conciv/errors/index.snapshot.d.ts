@@ -2693,12 +2693,6 @@ export declare const storyErrors: import("evlog").ErrorCatalog<"story", {
   };
 }>;
 export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
-  readonly OTHER_LOCATION: {
-    readonly status: 503;
-    readonly message: "Session belongs to another location.";
-    readonly why: "The session was started in another project folder than this engine serves.";
-    readonly fix: "Open the tab on the engine that serves the session folder.";
-  };
   readonly NOT_CLAIMED: {
     readonly message: ({ name }: {
       name: string;
@@ -2714,8 +2708,8 @@ export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
   };
   readonly NONE_OPEN: {
     readonly status: 409;
-    readonly message: "No browser tab of this session is open.";
-    readonly why: "The call runs in a browser tab, and no page with the conciv panel is connected to this session.";
+    readonly message: "No browser tab is open.";
+    readonly why: "The call runs in a browser tab, and no page with the conciv panel is connected.";
     readonly fix: "Ask the user to open the page with the conciv panel and wait for it to connect, then call browser_tabs.list. Repeating the call while no tab is open will not help.";
   };
   readonly UNKNOWN: {
@@ -3029,9 +3023,9 @@ export declare const toolErrors: import("evlog").ErrorCatalog<"tool", {
   };
   readonly WIDGET_LEFT: {
     readonly status: 410;
-    readonly message: "The conciv widget showing this session closed before it answered.";
+    readonly message: "The conciv widget on that page closed before it answered.";
     readonly why: "The browser tab that took the call closed or navigated away before it sent its answer.";
-    readonly fix: "Open the conciv widget on this session again, then repeat the call.";
+    readonly fix: "Open the page with the conciv widget again, then repeat the call.";
   };
   readonly HISTORY_SEEK_NOT_OWN: {
     readonly status: 403;

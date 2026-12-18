@@ -10,7 +10,7 @@ import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
 import {widgetClient} from '../utils/page-attachment.js'
-import {openPage, pageServes} from '../utils/widget-page.js'
+import {openPage} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
 
@@ -232,11 +232,8 @@ describe('the page plugin in the widget', () => {
       expect(screen.queryByRole('status', {name: /is acting on this page$/})).not.toBeInTheDocument()
 
       const user = userEvent.setup()
-      const listed = await engine.outside().tabs()
-      const [shown] = z
-        .object({browserTabs: z.array(z.object({id: BrowserTabId}))})
-        .parse(listed.find((row) => row.session === engine.session.id)).browserTabs
-      const tab = BrowserTabId.parse(shown?.id)
+      const [shown] = z.tuple([z.object({tab: BrowserTabId}).loose()]).parse(await engine.outside().tabs())
+      const tab = shown.tab
       const agent = engine.outside({client: 'Claude Code', tab})
       const waitOnPage = `await external_page_wait({selector: '#never', state: 'visible', timeout: 30000})`
       const acting = page.getByRole('status', {name: 'Claude Code is acting on this page'})
@@ -246,16 +243,12 @@ describe('the page plugin in the widget', () => {
       await first
       await expect.element(acting).not.toBeInTheDocument()
 
+      const acted = await engine.event('tab.acting', {data: {tabId: tab, phase: 'started'}})
       const second = agent.execute(waitOnPage)
       const reraised = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
       await user.click(within(reraised).getByRole('button', {name: 'Open'}))
-      const ShowingRow = z.object({session: SessionId, browserTabs: z.array(z.object({id: BrowserTabId}))})
-      const showing = async () =>
-        (await engine.outside().tabs())
-          .map((row) => ShowingRow.safeParse(row).data)
-          .find((row) => row?.browserTabs.some((shownTab) => shownTab.id === tab))?.session
-      await expect.poll(showing).toSatisfy((session) => session !== undefined && session !== engine.session.id)
-      const agentSession = SessionId.parse(await showing())
+      const agentSession = z.object({sessionID: SessionId}).parse((await acted.arrived).data).sessionID
+      expect(agentSession).not.toBe(engine.session.id)
       await expect.element(acting).not.toBeInTheDocument()
 
       await user.click(screen.getByRole('button', {name: 'Close chat'}))
@@ -526,29 +519,25 @@ describe('the page plugin in the widget', () => {
     })
   })
 
-  describe('the page follows the session the user switches to', () => {
-    test("after a switch the page answers the session the user picked, and the old session's call still reaches the page as the last one focused", async ({
+  describe('the page stays one page while the user switches chats', () => {
+    test('after a switch the page answers the chat the user picked, and the chat they left still reaches the page', async ({
       createEngine,
     }) => {
       const user = userEvent.setup()
       const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
       const alpha = await engine.newSession('Alpha')
       const bravo = await engine.newSession('Bravo')
-      const onBravo = await pageServes(engine, bravo.id)
+      const opened = await engine.event('tab.opened')
       await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: [`/panel/${bravo.id}?open=true`]})
-      await onBravo.arrived
+      await opened.arrived
       expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
 
       await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Bravo'}))
       await user.click(await screen.findByRole('button', {name: 'Session: Bravo'}))
-      const onAlpha = await pageServes(engine, alpha.id)
-      const offBravo = await pageServes(engine, bravo.id, false)
       await user.click(await screen.findByRole('option', {name: /^Alpha, Edited/}))
       expect(await screen.findByText('Switched to Alpha')).toBeVisible()
-      await onAlpha.arrived
 
       expect(await alpha.tool('page_route').call({})).toMatchObject({pathname: '/'})
-      await offBravo.arrived
       expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
     })
   })

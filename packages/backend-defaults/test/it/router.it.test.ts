@@ -4,7 +4,7 @@ import {ConfigProvider, Duration} from 'effect'
 import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
 import {describe} from 'vitest'
 import {z} from 'zod'
-import {test} from '../utils/engine-test.js'
+import {BROWSER_TAB, test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {claude} from '@conciv/harness/claude'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -290,7 +290,14 @@ describe.concurrent('outside agents', () => {
     }
 
     expect((await hub.callTool({name: 'list_tabs', arguments: {}})).structuredContent).toEqual({
-      tabs: [expect.objectContaining({session, href: 'http://localhost:5173/', state: 'visible'})],
+      tabs: [
+        expect.objectContaining({
+          tab: BROWSER_TAB,
+          href: 'http://localhost:5173/',
+          pageTitle: 'Home',
+          state: 'visible',
+        }),
+      ],
     })
 
     const firstAsk = await engine.event('permission.asked')
@@ -390,13 +397,12 @@ describe.concurrent('outside agents', () => {
       jobs: [expect.objectContaining({status: 'completed', output: expect.stringContaining('Own notes')})],
     })
 
-    const [pageA] = (await connect(engine).tabs.list({sessionId: session})).tabs
+    const [pageA] = (await connect(engine).tabs.list({})).tabs
     const pageB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
     const pageBGone = new AbortController()
     const pageBOpen = connect(engine)
       .tabs.open(
         {
-          sessionId: session,
           connectionId: 'widget-2',
           tab: {id: pageB, url: 'http://localhost:5173/b', title: 'Page B', focused: false, visible: true},
         },

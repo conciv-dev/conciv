@@ -1,12 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const tabErrors = /* @__PURE__ */ defineErrorCatalog('tab', {
-  OTHER_LOCATION: {
-    status: 503,
-    message: 'Session belongs to another location.',
-    why: 'The session was started in another project folder than this engine serves.',
-    fix: 'Open the tab on the engine that serves the session folder.',
-  },
   NOT_CLAIMED: {
     message: ({name}: {name: string}) => `the browser tab lock ${name} could not be requested`,
     why: 'The browser refused the Web Lock request.',
@@ -20,8 +14,8 @@ export const tabErrors = /* @__PURE__ */ defineErrorCatalog('tab', {
   },
   NONE_OPEN: {
     status: 409,
-    message: 'No browser tab of this session is open.',
-    why: 'The call runs in a browser tab, and no page with the conciv panel is connected to this session.',
+    message: 'No browser tab is open.',
+    why: 'The call runs in a browser tab, and no page with the conciv panel is connected.',
     fix: 'Ask the user to open the page with the conciv panel and wait for it to connect, then call browser_tabs.list. Repeating the call while no tab is open will not help.',
   },
   UNKNOWN: {

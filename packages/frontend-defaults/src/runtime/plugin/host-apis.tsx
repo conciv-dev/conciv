@@ -537,7 +537,6 @@ export function createPluginAttachment(apis: HostApis) {
     id: useBrowserTab().tab,
     connectionId: crypto.randomUUID(),
   })
-  const notices = useNotices()
   const redact = (href: string) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)
 
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
@@ -564,15 +563,13 @@ export function createPluginAttachment(apis: HostApis) {
   })
 
   createRenderEffect(
-    on([attached, connection, attachedRoot], ([session, connected, root]) => {
+    on([connection, attachedRoot], ([connected, root]) => {
       if (!connected || root === undefined || !engine.compatible) return
       const held = Effect.runFork(
         openBrowserTab({
           client: engine.client,
-          sessionId: session?.id,
           browserTab,
           redact: (href) => untrack(() => redact(href)),
-          refused: (title) => void notices.notify(title, {tone: 'danger'}),
         }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),
       )
       onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))

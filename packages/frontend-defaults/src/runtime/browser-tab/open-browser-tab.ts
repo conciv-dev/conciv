@@ -9,10 +9,8 @@ import {SECRET_KEY} from '@conciv/types/secret-key'
 
 type OpenBrowserTab = {
   readonly client: Pick<ConcivClient, 'tabs'>
-  readonly sessionId: string | undefined
   readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
   readonly redact: (href: string) => string
-  readonly refused: (title: string) => void
 }
 
 const TAB_EVENTS = ['focus', 'blur']
@@ -20,8 +18,6 @@ const TAB_EVENTS = ['focus', 'blur']
 const URL_MAX = BrowserTab.shape.url.maxLength ?? Number.POSITIVE_INFINITY
 
 const TITLE_MAX = BrowserTab.shape.title.maxLength ?? Number.POSITIVE_INFINITY
-
-const REFUSED = 'This page couldn’t open in this session. Reload the page or start a new session.'
 
 const STATE_RETRY = Schedule.max([Schedule.exponential(Duration.millis(250)), Schedule.recurs(6)])
 
@@ -95,32 +91,19 @@ function held(input: OpenBrowserTab, signal: AbortSignal): Effect.Effect<void, u
   const opened = Effect.suspend(() =>
     createEffectClient(input.client.tabs).open(
       {
-        sessionId: input.sessionId,
         connectionId: input.browserTab.connectionId,
         tab: readBrowserTab(input.browserTab.id, input.redact),
       },
       {signal},
     ),
   )
-  return opened.pipe(
-    Effect.retry({schedule: REOPEN, while: isEngineUnreachable}),
-    Effect.asVoid,
-    Effect.catchIf(
-      (cause) => readCode(cause) === 'NOT_FOUND',
-      () => Effect.void,
-    ),
-    Effect.catchIf(
-      (cause) => readCode(cause) === 'UNAVAILABLE',
-      () => Effect.sync(() => input.refused(REFUSED)),
-    ),
-  )
+  return opened.pipe(Effect.retry({schedule: REOPEN, while: isEngineUnreachable}), Effect.asVoid)
 }
 
 function reported(input: OpenBrowserTab, signal: AbortSignal) {
   return createEffectClient(input.client.tabs)
     .state(
       {
-        sessionId: input.sessionId,
         connectionId: input.browserTab.connectionId,
         tab: readBrowserTab(input.browserTab.id, input.redact),
       },

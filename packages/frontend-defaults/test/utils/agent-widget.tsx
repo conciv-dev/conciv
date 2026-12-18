@@ -50,7 +50,7 @@ export function startEngine(createEngine: EngineFixtures['createEngine']): Promi
 }
 
 export async function showWidget(engine: Engine): Promise<void> {
-  const shown = await engine.event('tab.opened', {data: {sessionID: engine.session.id}})
+  const shown = await engine.event('tab.opened')
   await mountShell({
     engine: {address: engine.address},
     plugins: [releaseDesk()],
