@@ -5,13 +5,13 @@ import {
   makeEngineRpcClient,
   makeQueryUtils,
   trustedAgain,
-  useMutation,
   type ConcivClient,
   type EngineClient,
   type EngineConnection,
   type PageSource,
   type QueryUtils,
 } from '@conciv/client'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {causeFrom, tabErrors, widgetErrors} from '@conciv/errors'
 
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
@@ -50,7 +50,7 @@ const engineContext = createSimpleContext({
       {session: () => session.read()},
     )
     const utils = makeQueryUtils(client)
-    reportPage(page, utils)
+    reportPage(page, client)
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
@@ -76,20 +76,20 @@ export const useConnected = () => engineContext.use().connection.connected
 export const useRpc = (): EngineContext['rpc'] => engineContext.use().rpc
 export const useWidgetPage = (): BrowserPage => engineContext.use().page
 
-function reportPage(page: BrowserPage, utils: QueryUtils): void {
+function reportPage(page: BrowserPage, client: EngineClient): void {
   const {report} = useSetupErrors()
-  const write = useMutation(() =>
-    utils.tabs.state.mutationOptions({
-      networkMode: 'always',
-      onError: (cause) => report(tabErrors.NOT_REPORTED(causeFrom(cause))),
-    }),
-  )
+  const sending = new AbortController()
+  onCleanup(() => sending.abort())
+  const write = (tab: BrowserTab): void => {
+    client.tabs.state({tab}, {signal: sending.signal}).catch((cause: unknown) => {
+      if (!sending.signal.aborted) report(tabErrors.NOT_REPORTED(causeFrom(cause)))
+    })
+  }
   createEffect(
     on(
       page.page,
       (tab, sent) => {
-        if (sent !== undefined && !keptByTheEngine(sent, tab)) return
-        write.mutate({tab})
+        if (sent === undefined || keptByTheEngine(sent, tab)) write(tab)
       },
       {defer: true},
     ),

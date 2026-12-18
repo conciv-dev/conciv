@@ -228,7 +228,11 @@ function checkStoredToken(state: ConnectionState): ConnectionTransition {
 }
 
 function dispose(state: ConnectionState): ConnectionTransition {
-  return {state: {...state, socket: 'disposed'}, effects: [{type: 'close-socket'}, {type: 'close-peer'}]}
+  const gone = withTrust(state, 'unreachable')
+  return {
+    state: {...gone.state, socket: 'disposed'},
+    effects: [...gone.effects, {type: 'close-socket'}, {type: 'close-peer'}],
+  }
 }
 
 export function transitionConnection(state: ConnectionState, event: ConnectionEvent): ConnectionTransition {
