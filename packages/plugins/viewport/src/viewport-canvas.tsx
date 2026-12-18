@@ -11,9 +11,7 @@ const FRAME = `absolute left-$left top-$top w-$width h-$height origin-top-left $
 
 const EDGE = 'absolute inset-0 [box-shadow:0_0_0_1px_var(--chat-border-strong),0_0_0_100vmax_var(--chat-canvas)]'
 
-const ANCHOR = `absolute left-$left top-$top w-$width origin-top-left ${GLIDE} [transform:translate(var(--dx,0px),var(--dy,0px))]`
-
-const SLOT = 'flex justify-center pb-1 [transform:translateY(max(-100%,calc(-1*var(--top))))]'
+const BAR = 'absolute inset-x-0 top-0 flex justify-center p-1'
 
 const TOOLBAR = 'pointer-events-auto w-max shrink-0 p-1 rounded-md bg-base border border-base shadow-sm'
 
@@ -81,10 +79,8 @@ export function ViewportCanvas(props: ViewportCanvasProps): JSX.Element {
           <div class={FRAME}>
             <div class={EDGE} aria-hidden="true" />
           </div>
-          <div class={ANCHOR}>
-            <div class={SLOT}>
-              <div class={TOOLBAR}>{props.children}</div>
-            </div>
+          <div class={BAR}>
+            <div class={TOOLBAR}>{props.children}</div>
           </div>
         </div>
       )}

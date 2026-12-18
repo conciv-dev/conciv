@@ -45,10 +45,20 @@ export function applySheets(frame: FrameHandle, ledger: Ledger) {
     attributes: new WeakMap(),
     unreadable: 0,
   }
+  excludeWidgets(pass)
   addOpenRoots(pass, document)
   sweep(pass)
   watch(pass)
   return {unreadable: () => pass.unreadable}
+}
+
+function excludeWidgets(pass: Pass): void {
+  for (const host of Array.from(document.querySelectorAll(WIDGET))) {
+    const root = host.shadowRoot
+    if (root === null) continue
+    for (const sheet of root.adoptedStyleSheets) exclude(pass, sheet)
+    for (const sheet of Array.from(root.styleSheets)) exclude(pass, sheet)
+  }
 }
 
 function addOpenRoots(pass: Pass, from: Document | ShadowRoot): void {
@@ -80,6 +90,8 @@ function sweepSheet(pass: Pass, sheet: CSSStyleSheet) {
 
 function sweepRule(pass: Pass, rule: CSSRule | undefined) {
   if (rule === undefined) return
+  const owner = rule.parentStyleSheet
+  if (owner !== null && pass.excluded.has(owner)) return
   const found = startFound(pass)
   collectRule(found, rule)
   write(found, answer(found))
@@ -221,6 +233,10 @@ function exclude(pass: Pass, sheet: CSSStyleSheet): void {
 }
 
 function collectRoot(found: Found, root: Document | ShadowRoot) {
+  if (isWidget(root)) {
+    for (const sheet of root.adoptedStyleSheets) exclude(found.pass, sheet)
+    return
+  }
   for (const sheet of Array.from(root.styleSheets)) collectSheet(found, sheet)
   for (const sheet of root.adoptedStyleSheets) collectSheet(found, sheet)
   for (const element of Array.from(root.querySelectorAll(TARGETS))) collectElement(found, element)
