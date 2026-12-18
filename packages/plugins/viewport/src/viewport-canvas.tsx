@@ -5,7 +5,9 @@ import type {Size} from './rpc.js'
 
 const SURROUND = 'fixed inset-0 pointer-events-none'
 
-const FRAME = 'absolute [box-shadow:0_0_0_1px_var(--chat-border-strong),0_0_0_100vmax_var(--chat-canvas)]'
+const EDGE = '[box-shadow:0_0_0_1px_var(--chat-border-strong),0_0_0_100vmax_var(--chat-canvas)]'
+
+const FRAME = `absolute left-$left top-$top w-$width h-$height ${EDGE}`
 
 const LABEL = 'absolute start-0 text-xs font-mono tabular-nums color-muted whitespace-nowrap'
 
@@ -38,10 +40,10 @@ export function ViewportCanvas(props: ViewportCanvasProps): JSX.Element {
           <div
             class={FRAME}
             style={{
-              left: `${live().x}px`,
-              top: `${live().y}px`,
-              width: `${live().width}px`,
-              height: `${live().height}px`,
+              '--left': `${live().x}px`,
+              '--top': `${live().y}px`,
+              '--width': `${live().width}px`,
+              '--height': `${live().height}px`,
             }}
           >
             <span class={live().y < ROOM ? INSIDE : ABOVE}>{asked()}</span>
