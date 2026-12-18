@@ -1,7 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {EdgeKindSchema, EdgeSchema, edgeModels} from '../../src/model/edge.js'
-import {RefSchema, type Model} from '../../src/model/ref.js'
-import type {Attached, View} from '../../src/model/view.js'
+import {RefSchema} from '../../src/model/ref.js'
 
 describe('an edge', () => {
   it('refuses a model outside the five', () => {
@@ -54,22 +53,5 @@ describe('an edge', () => {
 
   it('names the two models of every kind', () => {
     expect(edgeModels('dom-cssom')).toEqual(['dom', 'cssom'])
-  })
-
-  it('pivots on any model', () => {
-    const spine: Model = 'fom'
-    const rootAt = (model: Model): Attached => ({
-      hash: 'h0',
-      ref: {model, key: 'root'},
-      fom: [],
-      com: [],
-      dom: [],
-      cssom: [],
-      src: [],
-      children: [],
-    })
-    const projection: View = (input) => ({root: rootAt(input.spine), byKey: {}})
-    expect(projection({spine, edges: []}).root.ref).toEqual({model: 'fom', key: 'root'})
-    expect(projection({spine: 'cssom', edges: []}).byKey).toEqual({})
   })
 })

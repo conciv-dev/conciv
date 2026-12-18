@@ -24,19 +24,4 @@ export const HintSchema = z.discriminatedUnion('kind', [
 
 export type Hint = z.infer<typeof HintSchema>
 
-export const HINT_KINDS: readonly Hint['kind'][] = [
-  'flow',
-  'gap',
-  'pad',
-  'fill',
-  'align',
-  'bleed',
-  'reflow',
-  'place',
-  'media',
-  'type',
-  'paint',
-  'painted-by',
-  'setup',
-  'escape',
-]
+export const HINT_KINDS: readonly Hint['kind'][] = HintSchema.options.map((option) => option.shape.kind.value)
