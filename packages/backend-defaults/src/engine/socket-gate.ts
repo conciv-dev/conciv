@@ -3,11 +3,11 @@ import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import type {RpcShownPage} from '@conciv/types/rpc-types'
 import type {Holder} from '@conciv/backend-app-api/core/tab'
-import type {ShowPage} from '../core/tab/show-page.js'
+import type {Showing, ShowPage} from '../core/tab/show-page.js'
 import {AUTH_PROCEDURE_PATHS, connectToken, type ConnectionTrust, type EngineSocket} from './engine-login.js'
 
 type Acquired =
-  | {readonly state: 'acquiring'}
+  | {readonly state: 'acquiring'; readonly settled: Promise<Holder | null>}
   | {readonly state: 'held'; readonly holder: Holder}
   | {readonly state: 'failed'}
 
@@ -34,7 +34,7 @@ type SocketGateEvent =
   | {readonly type: 'opened'; readonly socket: EngineSocket}
   | {readonly type: 'admitted'; readonly hold: () => void}
   | {readonly type: 'presented'; readonly tab: BrowserTab}
-  | {readonly type: 'showing'; readonly tab: BrowserTab; readonly release: () => void}
+  | {readonly type: 'showing'; readonly tab: BrowserTab; readonly showing: Showing}
   | {readonly type: 'settled'; readonly tab: BrowserTab; readonly acquired: Acquired}
   | {readonly type: 'closed'}
 
@@ -89,13 +89,11 @@ function presented(state: OpenSocket, tab: BrowserTab): SocketGateTransition {
   return {state: {...state, page: undefined}, effects: [{type: 'show', tab}]}
 }
 
-function showing(state: SocketGateState, event: {tab: BrowserTab; release: () => void}): SocketGateTransition {
+function showing(state: SocketGateState, event: {tab: BrowserTab; showing: Showing}): SocketGateTransition {
   if (state.phase !== 'open' || !state.trusted || state.page !== undefined)
-    return {state, effects: [{type: 'let-go', release: event.release}]}
-  return {
-    state: {...state, page: {tab: event.tab, acquired: {state: 'acquiring'}, release: event.release}},
-    effects: [],
-  }
+    return {state, effects: [{type: 'let-go', release: event.showing.release}]}
+  const acquired = {state: 'acquiring', settled: event.showing.settled} as const
+  return {state: {...state, page: {tab: event.tab, acquired, release: event.showing.release}}, effects: []}
 }
 
 function settled(state: SocketGateState, event: {tab: BrowserTab; acquired: Acquired}): SocketGateTransition {
@@ -148,14 +146,15 @@ export function rpcSocketGate(
         Match.discriminatorsExhaustive('type')({
           'let-go': (going) => going.release(),
           show: (wanted) => {
-            const release = socket.show(wanted.tab, (holder) =>
+            const showing = socket.show(wanted.tab)
+            apply({type: 'showing', tab: wanted.tab, showing})
+            void showing.settled.then((holder) =>
               apply({
                 type: 'settled',
                 tab: wanted.tab,
                 acquired: holder === null ? {state: 'failed'} : {state: 'held', holder},
               }),
             )
-            apply({type: 'showing', tab: wanted.tab, release})
           },
         }),
       ),
@@ -177,6 +176,12 @@ export function rpcSocketGate(
       },
       admit,
       shown: () => exposed().shown,
+      settled: async () => {
+        const waiting = held.state
+        if (waiting.phase === 'open' && waiting.trusted && waiting.page?.acquired.state === 'acquiring')
+          await waiting.page.acquired.settled
+        return exposed().shown
+      },
     },
     engineCaller: trust.isEngine(offered),
     open: (opened) => {

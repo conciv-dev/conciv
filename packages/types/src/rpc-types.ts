@@ -21,6 +21,7 @@ export type RpcSocketTrust = {
   allows: (path: readonly string[]) => boolean
   admit: (token: string) => boolean
   shown: () => RpcShownPage | null
+  settled: () => Promise<RpcShownPage | null>
 }
 
 export type RpcContext = {

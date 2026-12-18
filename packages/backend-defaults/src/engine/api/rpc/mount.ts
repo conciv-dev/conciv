@@ -191,8 +191,12 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
-export function callerShown(context: RpcContext): RpcShownPage | null {
+function callerShown(context: RpcContext): RpcShownPage | null {
   return context.socket?.shown() ?? null
+}
+
+export function callerSettled(context: RpcContext): Promise<RpcShownPage | null> {
+  return context.socket?.settled() ?? Promise.resolve(null)
 }
 
 export function callerPage(context: RpcContext): BrowserTabId | null {

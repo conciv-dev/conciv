@@ -20,6 +20,7 @@ export type RpcSocketTrust = {
   allows: (_: readonly string[]) => boolean;
   admit: (_: string) => boolean;
   shown: () => RpcShownPage | null;
+  settled: () => Promise<RpcShownPage | null>;
 };
 // #endregion
 
