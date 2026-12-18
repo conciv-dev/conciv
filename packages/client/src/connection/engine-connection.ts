@@ -114,6 +114,7 @@ const MIN_UPTIME = Duration.seconds(1)
 const NORMAL_CLOSE_CODE = 1000
 const ABNORMAL_CLOSE_CODE = 1006
 const WEBSOCKET_OPEN = 1
+const NO_ENGINE_TOKEN = ''
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
 const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
 const EVENT_STREAM_ENDED_MESSAGE = 'The engine ended the event stream.'
@@ -349,7 +350,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const settled = (signal: AbortSignal | undefined): Effect.Effect<void> =>
     Effect.gen(function* () {
-      yield* dispatch({type: 'call-started'})
+      yield* dispatch({type: 'socket-needed'})
       const start = yield* SubscriptionRef.get(state)
       if (start.socket === 'open' || start.socket === 'disposed') return
       yield* SubscriptionRef.changes(state).pipe(
@@ -462,21 +463,27 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       ),
     )
 
-  const sendTrustFrame = (token: string) =>
+  const sendTrustFrame = (token: string | undefined) =>
     Ref.get(shown).pipe(
       Effect.flatMap((page) =>
-        writer.write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: Option.getOrUndefined(page)?.()})),
+        writer.write(
+          JSON.stringify({
+            type: SOCKET_TRUST_FRAME,
+            token: token ?? NO_ENGINE_TOKEN,
+            page: Option.getOrUndefined(page)?.(),
+          }),
+        ),
       ),
       Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})),
     )
 
   const presentPage = (page: PageSource): Effect.Effect<void> =>
     Ref.set(shown, Option.some(page)).pipe(
-      Effect.andThen(dispatch({type: 'call-started'})),
+      Effect.andThen(dispatch({type: 'socket-needed'})),
       Effect.andThen(
         Effect.suspend(() => {
           const held = current()
-          return held.socket === 'open' ? sendTrustFrame(held.token ?? '') : Effect.void
+          return held.socket === 'open' ? sendTrustFrame(held.token) : Effect.void
         }),
       ),
     )
@@ -646,7 +653,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const link: ClientLink<RpcClientContext> = {
     call: (path, input, options) => {
-      runDetached(dispatch({type: 'call-started'}))
+      runDetached(dispatch({type: 'socket-needed'}))
       if (isStreamingCall(path))
         return watchedWhileOpen(() =>
           rpc.call(path, input, {
@@ -676,7 +683,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const answered = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
     call.pipe(Effect.timeout(Duration.millis(timings.authTimeoutMs)))
 
-  const socketOpen = dispatch({type: 'call-started'}).pipe(
+  const socketOpen = dispatch({type: 'socket-needed'}).pipe(
     Effect.andThen(
       SubscriptionRef.changes(state).pipe(
         Stream.filter(

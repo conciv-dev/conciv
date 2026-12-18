@@ -74,7 +74,7 @@ export type ClientConnectionStatus = 'connected' | 'connecting' | 'reconnecting'
 export type ConcivClient = ReturnType<typeof make>;
 export type ConcivEvent = ServerEvent | RpcEvent | ServerConnected;
 export type ConnectionEvent = {
-  readonly type: 'call-started';
+  readonly type: 'socket-needed';
 } | {
   readonly type: 'reset-requested';
 } | {

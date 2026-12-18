@@ -45,7 +45,7 @@ export type ConnectionSignal =
   | {readonly type: 'status'; readonly status: TrustStatus; readonly previous: TrustStatus}
 
 export type ConnectionEvent =
-  | {readonly type: 'call-started'}
+  | {readonly type: 'socket-needed'}
   | {readonly type: 'reset-requested'}
   | {readonly type: 'stalled'}
   | {readonly type: 'stream-ended'}
@@ -235,7 +235,7 @@ export function transitionConnection(state: ConnectionState, event: ConnectionEv
   if (state.socket === 'disposed') return unchanged(state)
   return Match.value(event).pipe(
     Match.discriminatorsExhaustive('type')({
-      'call-started': () => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
+      'socket-needed': () => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
       'reset-requested': () => resetSocket(state),
       stalled: () => (state.socket === 'open' ? dropAndReconnect({...state, healthFirst: true}) : unchanged(state)),
       'stream-ended': () => (state.socket === 'open' ? endAndReconnect(state) : unchanged(state)),
