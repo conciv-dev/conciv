@@ -12,7 +12,7 @@ const TITLE_MAX = BrowserTab.shape.title.maxLength ?? Number.POSITIVE_INFINITY
 type RedactUrl = (href: string) => string
 
 export type BrowserPage = {
-  readonly page: Accessor<BrowserTab>
+  readonly read: Accessor<BrowserTab>
   readonly redactUrls: (redactors: readonly RedactUrl[]) => () => void
 }
 
@@ -49,7 +49,7 @@ export function keptByTheEngine(sent: BrowserTab, next: BrowserTab): boolean {
 
 export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPage {
   const [contributed, contribute] = createSignal<readonly (readonly RedactUrl[])[]>([])
-  const page = createMemo<BrowserTab, undefined>(
+  const read = createMemo<BrowserTab, undefined>(
     () => {
       const current = host()
       return {
@@ -64,7 +64,7 @@ export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPag
     {equals: samePage},
   )
   return {
-    page,
+    read,
     redactUrls: (redactors) => {
       contribute((held) => [...held, redactors])
       return () => contribute((held) => held.filter((entries) => entries !== redactors))

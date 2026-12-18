@@ -19,26 +19,26 @@ describe('a page the widget derives from its host', () => {
         visible: true,
       }))
 
-      expect(page.page().url).toBe('https://shop.test')
+      expect(page.read().url).toBe('https://shop.test')
       const release = page.redactUrls([(href) => href])
-      expect(page.page().url).toBe('https://shop.test/checkout?plant=fern&token=%5Bredacted%5D')
+      expect(page.read().url).toBe('https://shop.test/checkout?plant=fern&token=%5Bredacted%5D')
 
-      const unfocused = page.page()
+      const unfocused = page.read()
       expect(unfocused.focused).toBe(false)
       refocused(true)
-      const gained = page.page()
+      const gained = page.read()
       expect(gained).toEqual({...unfocused, focused: true})
       expect(keptByTheEngine(unfocused, gained)).toBe(true)
 
       refocused(false)
-      const lost = page.page()
+      const lost = page.read()
       expect(lost.focused).toBe(false)
       expect(keptByTheEngine(gained, lost)).toBe(false)
       refocused(true)
-      expect(keptByTheEngine(lost, page.page())).toBe(true)
+      expect(keptByTheEngine(lost, page.read())).toBe(true)
 
       release()
-      expect(page.page().url).toBe('https://shop.test')
+      expect(page.read().url).toBe('https://shop.test')
       dispose()
     })
   })

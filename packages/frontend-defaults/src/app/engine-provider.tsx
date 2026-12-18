@@ -40,7 +40,7 @@ const engineContext = createSimpleContext({
   init: (): EngineContext => {
     const platform = usePlatform()
     const page = createBrowserPage(useBrowserTab().tab, platform.host.page ?? documentPage())
-    const opened = openEngine(platform, page.page)
+    const opened = openEngine(platform, page.read)
     const engine = opened.engine
     const firstEngine = untrack(engine)
     const servers = firstEngine === undefined
@@ -87,7 +87,7 @@ function reportPage(page: BrowserPage, client: EngineClient): void {
   }
   createEffect(
     on(
-      page.page,
+      page.read,
       (tab, sent) => {
         if (sent === undefined || keptByTheEngine(sent, tab)) write(tab)
       },
