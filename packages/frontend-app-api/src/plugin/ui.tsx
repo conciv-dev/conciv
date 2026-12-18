@@ -37,6 +37,7 @@ import {
   LIST_PANEL_ITEM,
   Loader,
   Menu,
+  NumberInput,
   Popover,
   RelativeTime,
   FormatNumber,
@@ -370,6 +371,21 @@ const publicUi: Ui = {
         event.preventDefault()
         props.onSubmit(event.currentTarget.value)
       }}
+    />
+  ),
+  NumberInput: (props) => (
+    <NumberInput
+      value={props.value}
+      onValueChange={(value) => props.onChange(value)}
+      onValueCommit={(value) => props.onCommit?.(value)}
+      min={props.min}
+      max={props.max}
+      step={props.step}
+      unit={props.unit}
+      aria-label={props.label}
+      disabled={props.disabled}
+      invalid={props.invalid}
+      class={props.class}
     />
   ),
   Select: (props) => (

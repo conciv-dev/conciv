@@ -1020,6 +1020,20 @@ export interface UiTextInputProps {
   readonly class?: string
 }
 
+export interface UiNumberInputProps {
+  readonly value: number | undefined
+  readonly onChange: (value: number | undefined) => void
+  readonly onCommit?: (value: number | undefined) => void
+  readonly label: string
+  readonly min?: number
+  readonly max?: number
+  readonly step?: number
+  readonly unit?: string
+  readonly disabled?: boolean
+  readonly invalid?: boolean
+  readonly class?: string
+}
+
 export interface UiChipProps {
   readonly value: string
   readonly tone?: 'neutral' | 'accent' | 'success' | 'danger'
@@ -1330,6 +1344,21 @@ export interface Ui {
    * ```
    */
   TextInput(props: UiTextInputProps): JSX.Element
+  /**
+   * A one-line number field with stepper buttons, for a count, a size or any other number: it takes digits only, steps
+   * with the arrow keys and by ten with Page Up and Page Down, and reads its value with `unit` after it. `value` is
+   * `undefined` while the field is empty. `onChange` reports every edit, so the field it draws stays in step with
+   * `value`; `onCommit` reports only the value the user settles on, when they leave the field or press Enter, for work
+   * too costly to run on each keystroke.
+   *
+   * @param props - Its number, accessible name, handlers and bounds.
+   *
+   * @example
+   * ```tsx
+   * <ctx.ui.NumberInput label="Width" unit="px" min={320} max={3840} value={width()} onCommit={resize} onChange={setWidth} />
+   * ```
+   */
+  NumberInput(props: UiNumberInputProps): JSX.Element
   /**
    * A select that opens a list of choices, as the app's settings rows do. The value is a string; `T` narrows it to
    * your choices' values.
