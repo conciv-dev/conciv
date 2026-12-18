@@ -46,8 +46,10 @@
   "dependencies": {
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
+    "@csstools/media-query-list-parser": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
+    "postcss-value-parser": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

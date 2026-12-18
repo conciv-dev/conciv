@@ -9,7 +9,9 @@ position and its open dialogs. A person picks a size from the Viewport tab; an a
 asks before it changes anything and acts in the browser tab the call came from.
 
 It works by making `<html>` the device box and rewriting every readable stylesheet's size media queries through
-the CSSOM, each one decided by a hidden probe iframe that really is that size — so `print`,
+the CSSOM — read with `@csstools/media-query-list-parser` and `postcss-value-parser`, so a nested group, a `not`,
+a range query and a `url()` or a string in a declaration value are all read as the spec defines them — each one
+decided by a hidden probe iframe that really is that size — so `print`,
 `prefers-color-scheme` and `hover` keep answering for the real browser. Viewport units follow the frame,
 `@media (min-device-width: …)` is asked as its non-device twin, and stylesheets that arrive later — a late
 `<style>`, an `insertRule`, a constructed sheet, a new shadow root — are caught as they land. The page's own

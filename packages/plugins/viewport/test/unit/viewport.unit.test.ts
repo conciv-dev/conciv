@@ -22,7 +22,12 @@ describe('the css rewriters', () => {
     expect(rewriteQuery('((max-width: 600px) or (orientation: landscape))', matches)).toBe(
       '((width >= 0px) or (width < 0px))',
     )
+    expect(rewriteQuery('(not ((max-width: 600px) and (orientation: portrait)))', matches)).toBe(
+      '(not ((width >= 0px) and (width < 0px)))',
+    )
+    expect(rewriteQuery('junk ((', matches)).toBe('junk ((')
     expect(asProbeQuery('(min-device-width: 700px)')).toBe('(min-width: 700px)')
+    expect(asProbeQuery('(-webkit-device-pixel-ratio: 2)')).toBe('(-webkit-device-pixel-ratio: 2)')
     expect(sizeish('(min-device-width: 700px)')).toBe(true)
     expect(sizeish('(prefers-color-scheme: dark)')).toBe(false)
   })
@@ -32,6 +37,8 @@ describe('the css rewriters', () => {
     expect(rewriteUnits('background: url(a-50vw.png)')).toBe('background: url(a-50vw.png)')
     expect(rewriteUnits('height: 100dvh')).toBe('height: calc(100 * var(--conciv-vh, 1vh))')
     expect(rewriteUnits('content: "50vw"')).toBe('content: "50vw"')
+    expect(rewriteUnits('width: 1.5e2vw')).toBe('width: calc(150 * var(--conciv-vw, 1vw))')
+    expect(rewriteUnits('width: 50VW')).toBe('width: calc(50 * var(--conciv-vw, 1vw))')
     expect(literalUnits('50vw', {width: 390, height: 844})).toBe('195px')
     expect(literalUnits('10vmin 10vmax', {width: 390, height: 844})).toBe('39px 84.4px')
     expect(rewriteSizes('(max-width: 600px) 100vw, 50vw', matches, {width: 390, height: 844})).toBe(
