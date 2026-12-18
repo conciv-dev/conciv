@@ -68,8 +68,8 @@ function afterLock(
   answer: Extract<TabClaimEvent, {type: 'lock-answered'}>['answer'],
 ): TabClaimTransition {
   if (answer === 'granted') return claimed(state.tab, true)
-  if (answer !== 'refused' || state.refusals > 0) return claimed(state.tab, false)
-  return making(state.tab, true, state.refusals + 1)
+  if (answer === 'refused' && state.refusals === 0) return making(state.tab, true, state.refusals + 1)
+  return making(undefined, false, state.refusals + 1)
 }
 
 export function transitionTabClaim(state: TabClaimState, event: TabClaimEvent): TabClaimTransition {

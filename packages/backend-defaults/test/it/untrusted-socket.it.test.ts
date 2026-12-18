@@ -63,9 +63,20 @@ describe('untrusted socket', () => {
     expect(pageRow).not.toHaveProperty('sessionTitle')
 
     const left = await engine.event('tab.closed', {data: {tabId: about.id}})
-    closing.close()
     browser.close()
     await left.arrived
+    expect(await listedTabs({})).toEqual([
+      expect.objectContaining({href: pricing.url, pageTitle: pricing.title, state: 'unauthorized'}),
+    ])
+
+    const signedInToo = await engine.event('tab.opened', {data: {tabId: pricing.id}})
+    await expect(closing.rpc.auth.exchange({code: await engine.loginCode()})).resolves.toMatchObject({
+      type: 'trusted',
+    })
+    await signedInToo.arrived
+    const lastLeft = await engine.event('tab.closed', {data: {tabId: pricing.id}})
+    closing.close()
+    await lastLeft.arrived
     expect(await listedTabs({})).toEqual([])
   })
 })

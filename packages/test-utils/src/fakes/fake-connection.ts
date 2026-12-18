@@ -19,6 +19,7 @@ import type {
 import type {EngineClient} from '@conciv/client'
 import type {ExchangeResult} from '@conciv/protocol'
 import type {BrowserTabHolder} from '@conciv/types/chat-types'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
@@ -87,7 +88,18 @@ export function fakeConnection(
   options: FakeConnectOptions,
 ): FakeConnection {
   const state: {current: ConnectionState} = {current: {...createConnectionState(options.token), socket: 'open'}}
-  const shown: {holder: BrowserTabHolder | null; hide: (() => void) | null} = {holder: null, hide: null}
+  const shown: {holder: BrowserTabHolder | null; hide: (() => void) | null; gone: boolean} = {
+    holder: null,
+    hide: null,
+    gone: false,
+  }
+  const read = (): BrowserTab | undefined => {
+    try {
+      return options.page?.()
+    } catch {
+      return undefined
+    }
+  }
   const hidePage = (): void => {
     const stop = shown.hide
     shown.holder = null
@@ -95,8 +107,8 @@ export function fakeConnection(
     stop?.()
   }
   const reconcilePage = (): void => {
-    const tab = options.page?.()
-    if (tab === undefined || access.up !== undefined || !accepts(access, state.current.token)) {
+    const tab = read()
+    if (shown.gone || tab === undefined || access.up !== undefined || !accepts(access, state.current.token)) {
       hidePage()
       return
     }
@@ -238,7 +250,10 @@ export function fakeConnection(
       link,
       trust,
       reset: () => undefined,
-      dispose: hidePage,
+      dispose: () => {
+        shown.gone = true
+        hidePage()
+      },
       subscribeReachability: (listener) => {
         reachabilityListeners.add(listener)
         listener(access.up === undefined)

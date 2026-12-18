@@ -28,7 +28,7 @@ function onceSetUp(plugin: TestPlugin, ready: () => void): TestPlugin {
 export async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
   const engine = await createEngine(options.config, {plugins: ['@internal/plugin-page']})
   const served = await engine.event('tab.opened')
-  const redacted = await engine.event('tab.updated')
+  const redacted = await engine.event('tab.updated', {data: {tab: {url: new URL(location.href).href}}})
   const given = [options.page ?? pageTestPlugin, ...(options.plugins ?? [])]
   const bound = given.map(() => Promise.withResolvers<void>())
   await renderTestApp({
