@@ -4,6 +4,7 @@
 // #region Types
 export type Align = z.infer<typeof AlignSchema>;
 export type Amount = z.infer<typeof AmountSchema>;
+export type Angle = z.infer<typeof AngleSchema>;
 export type Answer<A> = {
   readonly value: A;
   readonly complete: boolean;
@@ -28,29 +29,40 @@ export type Deadline = {
 export type Edge = z.infer<typeof EdgeSchema>;
 export type EdgeKind = z.infer<typeof EdgeKindSchema>;
 export type EdgeReason = z.infer<typeof EdgeReasonSchema>;
+export type Escape = z.infer<typeof EscapeSchema>;
 export type Fill = z.infer<typeof FillSchema>;
 export type Fingerprint = string & {
   readonly [fingerprint]: true;
 };
 export type Flow = z.infer<typeof FlowSchema>;
 export type Gap = z.infer<typeof GapSchema>;
+export type GradientStop = z.infer<typeof GradientStopSchema>;
 export type Hashed = {
   readonly hash: string;
 };
+export type Hint = z.infer<typeof HintSchema>;
 export type IconStep = z.infer<typeof IconStepSchema>;
+export type LinesAtWidth = z.infer<typeof LinesAtWidthSchema>;
+export type Media = z.infer<typeof MediaSchema>;
 export type Model = z.infer<typeof ModelSchema>;
 export type Moved = z.infer<typeof MovedSchema>;
 export type Pad = z.infer<typeof PadSchema>;
+export type Paint = z.infer<typeof PaintSchema>;
+export type PaintedBy = z.infer<typeof PaintedBySchema>;
+export type PaintLayer = z.infer<typeof PaintLayerSchema>;
 export type Percent = z.infer<typeof PercentSchema>;
+export type Place = z.infer<typeof PlaceSchema>;
 export type Ratio = z.infer<typeof RatioSchema>;
 export type Ref = z.infer<typeof RefSchema>;
 export type Reflow = z.infer<typeof ReflowSchema>;
 export type Relation = z.infer<typeof RelationSchema>;
+export type Setup = z.infer<typeof SetupSchema>;
 export type Token = z.infer<typeof TokenSchema>;
 export type Tree<N> = {
   readonly root: N;
   readonly byKey: Readonly<Record<string, N>>;
 };
+export type Type = z.infer<typeof TypeSchema>;
 export type View = (_: {
   readonly spine: Model;
   readonly edges: readonly Edge[];
@@ -87,6 +99,7 @@ export declare const AmountSchema: z.ZodUnion<readonly [z.ZodObject<{
   parent: "parent";
   remaining: "remaining";
 }>]>;
+export declare const AngleSchema: z.ZodString;
 export declare const BallotSchema: z.ZodObject<{
   candidate: z.ZodObject<{
     model: z.ZodEnum<{
@@ -307,6 +320,22 @@ export declare const EdgeSchema: z.ZodObject<{
     }, z.core.$strip>], "by">;
   }, z.core.$strip>>;
 }, z.core.$strip>;
+export declare const EscapeSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"escape">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  property: z.ZodString;
+  px: z.ZodNumber;
+  why: z.ZodString;
+}, z.core.$strip>;
 export declare const FillSchema: z.ZodObject<{
   kind: z.ZodLiteral<"fill">;
   target: z.ZodObject<{
@@ -398,6 +427,414 @@ export declare const GapSchema: z.ZodObject<{
     row: "row";
   }>;
 }, z.core.$strip>;
+export declare const GradientStopSchema: z.ZodObject<{
+  color: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>;
+  at: z.ZodString;
+}, z.core.$strip>;
+export declare const HINT_KINDS: readonly Hint['kind'][];
+export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+  kind: z.ZodLiteral<"flow">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  axis: z.ZodEnum<{
+    column: "column";
+    layered: "layered";
+    row: "row";
+  }>;
+  wrap: z.ZodEnum<{
+    "at-child-min": "at-child-min";
+    "auto-fit": "auto-fit";
+    none: "none";
+  }>;
+  align: z.ZodEnum<{
+    baseline: "baseline";
+    center: "center";
+    end: "end";
+    start: "start";
+    stretch: "stretch";
+  }>;
+  justify: z.ZodEnum<{
+    around: "around";
+    between: "between";
+    center: "center";
+    end: "end";
+    start: "start";
+  }>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"gap">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  amount: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  axis: z.ZodEnum<{
+    both: "both";
+    column: "column";
+    row: "row";
+  }>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"pad">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  block: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  inline: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"fill">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  share: z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>;
+  basis: z.ZodEnum<{
+    content: "content";
+    zero: "zero";
+  }>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"align">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  push: z.ZodEnum<{
+    auto: "auto";
+    end: "end";
+    start: "start";
+  }>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"bleed">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  edge: z.ZodEnum<{
+    block: "block";
+    both: "both";
+    inline: "inline";
+  }>;
+  to: z.ZodEnum<{
+    container: "container";
+    viewport: "viewport";
+  }>;
+  why: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"reflow">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  on: z.ZodEnum<{
+    container: "container";
+    viewport: "viewport";
+  }>;
+  at: z.ZodNumber;
+  becomes: z.ZodEnum<{
+    column: "column";
+    row: "row";
+    wrap: "wrap";
+  }>;
+  order: z.ZodNullable<z.ZodArray<z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>>>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"place">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  at: z.ZodNullable<z.ZodEnum<{
+    bottom: "bottom";
+    "bottom-end": "bottom-end";
+    "bottom-start": "bottom-start";
+    center: "center";
+    end: "end";
+    start: "start";
+    top: "top";
+    "top-end": "top-end";
+    "top-start": "top-start";
+  }>>;
+  overhang: z.ZodEnum<{
+    half: "half";
+    inside: "inside";
+    outside: "outside";
+  }>;
+  x: z.ZodNullable<z.ZodString>;
+  y: z.ZodNullable<z.ZodString>;
+  anchor: z.ZodNullable<z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"media">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  as: z.ZodEnum<{
+    art: "art";
+    background: "background";
+    icon: "icon";
+    logo: "logo";
+    photo: "photo";
+  }>;
+  ratio: z.ZodNullable<z.ZodString>;
+  size: z.ZodUnion<readonly [z.ZodLiteral<"1em">, z.ZodEnum<{
+    "icon-lg": "icon-lg";
+    "icon-md": "icon-md";
+    "icon-sm": "icon-sm";
+    "icon-xl": "icon-xl";
+    "icon-xs": "icon-xs";
+  }>, z.ZodString, z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>]>;
+  fit: z.ZodEnum<{
+    contain: "contain";
+    cover: "cover";
+    none: "none";
+  }>;
+  decorative: z.ZodBoolean;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"type">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  token: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>;
+  measure: z.ZodNullable<z.ZodString>;
+  lines: z.ZodNullable<z.ZodObject<{
+    lines: z.ZodString;
+    at: z.ZodString;
+  }, z.core.$strip>>;
+  trim: z.ZodNullable<z.ZodEnum<{
+    "cap-alphabetic": "cap-alphabetic";
+    none: "none";
+  }>>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"paint">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  stack: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+    layer: z.ZodLiteral<"solid">;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strip>;
+  }, z.core.$strip>, z.ZodObject<{
+    layer: z.ZodLiteral<"gradient">;
+    angle: z.ZodString;
+    stops: z.ZodArray<z.ZodObject<{
+      color: z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strip>;
+      at: z.ZodString;
+    }, z.core.$strip>>;
+  }, z.core.$strip>, z.ZodObject<{
+    layer: z.ZodLiteral<"image">;
+    source: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    fit: z.ZodEnum<{
+      contain: "contain";
+      cover: "cover";
+      none: "none";
+    }>;
+    repeat: z.ZodBoolean;
+  }, z.core.$strip>, z.ZodObject<{
+    layer: z.ZodLiteral<"shadow">;
+    token: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strip>;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strip>;
+    inset: z.ZodBoolean;
+  }, z.core.$strip>], "layer">>;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"painted-by">;
+  node: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  parent: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  layer: z.ZodNumber;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"setup">;
+  need: z.ZodEnum<{
+    key: "key";
+    page: "page";
+    vocabulary: "vocabulary";
+  }>;
+  run: z.ZodString;
+  why: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+  kind: z.ZodLiteral<"escape">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  property: z.ZodString;
+  px: z.ZodNumber;
+  why: z.ZodString;
+}, z.core.$strip>], "kind">;
 export declare const IconStepSchema: z.ZodEnum<{
   "icon-lg": "icon-lg";
   "icon-md": "icon-md";
@@ -405,6 +842,47 @@ export declare const IconStepSchema: z.ZodEnum<{
   "icon-xl": "icon-xl";
   "icon-xs": "icon-xs";
 }>;
+export declare const LinesAtWidthSchema: z.ZodObject<{
+  lines: z.ZodString;
+  at: z.ZodString;
+}, z.core.$strip>;
+export declare const MediaSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"media">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  as: z.ZodEnum<{
+    art: "art";
+    background: "background";
+    icon: "icon";
+    logo: "logo";
+    photo: "photo";
+  }>;
+  ratio: z.ZodNullable<z.ZodString>;
+  size: z.ZodUnion<readonly [z.ZodLiteral<"1em">, z.ZodEnum<{
+    "icon-lg": "icon-lg";
+    "icon-md": "icon-md";
+    "icon-sm": "icon-sm";
+    "icon-xl": "icon-xl";
+    "icon-xs": "icon-xs";
+  }>, z.ZodString, z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>]>;
+  fit: z.ZodEnum<{
+    contain: "contain";
+    cover: "cover";
+    none: "none";
+  }>;
+  decorative: z.ZodBoolean;
+}, z.core.$strip>;
 export declare const ModelSchema: z.ZodEnum<{
   com: "com";
   cssom: "cssom";
@@ -497,7 +975,177 @@ export declare const PadSchema: z.ZodObject<{
     remaining: "remaining";
   }>]>;
 }, z.core.$strip>;
+export declare const PaintedBySchema: z.ZodObject<{
+  kind: z.ZodLiteral<"painted-by">;
+  node: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  parent: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  layer: z.ZodNumber;
+}, z.core.$strip>;
+export declare const PaintLayerSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+  layer: z.ZodLiteral<"solid">;
+  color: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>;
+}, z.core.$strip>, z.ZodObject<{
+  layer: z.ZodLiteral<"gradient">;
+  angle: z.ZodString;
+  stops: z.ZodArray<z.ZodObject<{
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strip>;
+    at: z.ZodString;
+  }, z.core.$strip>>;
+}, z.core.$strip>, z.ZodObject<{
+  layer: z.ZodLiteral<"image">;
+  source: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  fit: z.ZodEnum<{
+    contain: "contain";
+    cover: "cover";
+    none: "none";
+  }>;
+  repeat: z.ZodBoolean;
+}, z.core.$strip>, z.ZodObject<{
+  layer: z.ZodLiteral<"shadow">;
+  token: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>;
+  color: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>;
+  inset: z.ZodBoolean;
+}, z.core.$strip>], "layer">;
+export declare const PaintSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"paint">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  stack: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+    layer: z.ZodLiteral<"solid">;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strip>;
+  }, z.core.$strip>, z.ZodObject<{
+    layer: z.ZodLiteral<"gradient">;
+    angle: z.ZodString;
+    stops: z.ZodArray<z.ZodObject<{
+      color: z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strip>;
+      at: z.ZodString;
+    }, z.core.$strip>>;
+  }, z.core.$strip>, z.ZodObject<{
+    layer: z.ZodLiteral<"image">;
+    source: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    fit: z.ZodEnum<{
+      contain: "contain";
+      cover: "cover";
+      none: "none";
+    }>;
+    repeat: z.ZodBoolean;
+  }, z.core.$strip>, z.ZodObject<{
+    layer: z.ZodLiteral<"shadow">;
+    token: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strip>;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strip>;
+    inset: z.ZodBoolean;
+  }, z.core.$strip>], "layer">>;
+}, z.core.$strip>;
 export declare const PercentSchema: z.ZodString;
+export declare const PlaceSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"place">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  at: z.ZodNullable<z.ZodEnum<{
+    bottom: "bottom";
+    "bottom-end": "bottom-end";
+    "bottom-start": "bottom-start";
+    center: "center";
+    end: "end";
+    start: "start";
+    top: "top";
+    "top-end": "top-end";
+    "top-start": "top-start";
+  }>>;
+  overhang: z.ZodEnum<{
+    half: "half";
+    inside: "inside";
+    outside: "outside";
+  }>;
+  x: z.ZodNullable<z.ZodString>;
+  y: z.ZodNullable<z.ZodString>;
+  anchor: z.ZodNullable<z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>>;
+}, z.core.$strip>;
 export declare const RatioSchema: z.ZodString;
 export declare const ReflowSchema: z.ZodObject<{
   kind: z.ZodLiteral<"reflow">;
@@ -550,8 +1198,44 @@ export declare const RelationSchema: z.ZodEnum<{
   parent: "parent";
   remaining: "remaining";
 }>;
+export declare const SetupSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"setup">;
+  need: z.ZodEnum<{
+    key: "key";
+    page: "page";
+    vocabulary: "vocabulary";
+  }>;
+  run: z.ZodString;
+  why: z.ZodString;
+}, z.core.$strip>;
 export declare const TokenSchema: z.ZodObject<{
   token: z.ZodString;
   as: z.ZodString;
+}, z.core.$strip>;
+export declare const TypeSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"type">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  token: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strip>;
+  measure: z.ZodNullable<z.ZodString>;
+  lines: z.ZodNullable<z.ZodObject<{
+    lines: z.ZodString;
+    at: z.ZodString;
+  }, z.core.$strip>>;
+  trim: z.ZodNullable<z.ZodEnum<{
+    "cap-alphabetic": "cap-alphabetic";
+    none: "none";
+  }>>;
 }, z.core.$strip>;
 // #endregion
