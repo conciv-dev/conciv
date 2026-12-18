@@ -37,9 +37,14 @@ function shownUrl(href: string, redactors: readonly RedactUrl[]): string {
   return redactors.reduce((url, redact) => redact(url), redactedUrl(href))
 }
 
-function keptByTheEngine(sent: BrowserTab, next: BrowserTab): boolean {
-  if (sent.url !== next.url || sent.title !== next.title || sent.visible !== next.visible) return false
-  return !(next.focused && !sent.focused)
+function samePage(sent: BrowserTab, next: BrowserTab): boolean {
+  if (sent.url !== next.url || sent.title !== next.title) return false
+  return sent.visible === next.visible && sent.focused === next.focused
+}
+
+export function keptByTheEngine(sent: BrowserTab, next: BrowserTab): boolean {
+  if (sent.url !== next.url || sent.title !== next.title || sent.visible !== next.visible) return true
+  return next.focused && !sent.focused
 }
 
 export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPage {
@@ -56,7 +61,7 @@ export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPag
       }
     },
     undefined,
-    {equals: keptByTheEngine},
+    {equals: samePage},
   )
   return {
     page,

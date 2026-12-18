@@ -15,7 +15,7 @@ import {
 import {causeFrom, tabErrors, widgetErrors} from '@conciv/errors'
 
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
-import {createBrowserPage, type BrowserPage} from '../runtime/browser-tab/page.js'
+import {createBrowserPage, keptByTheEngine, type BrowserPage} from '../runtime/browser-tab/page.js'
 import {documentPage} from './document-page.js'
 import {createBrowserEngine} from './browser-engine.js'
 import {createConnectionStatus} from './connection-status.js'
@@ -84,7 +84,16 @@ function reportPage(page: BrowserPage, utils: QueryUtils): void {
       onError: (cause) => report(tabErrors.NOT_REPORTED(causeFrom(cause))),
     }),
   )
-  createEffect(on(page.page, (tab) => void write.mutate({tab}), {defer: true}))
+  createEffect(
+    on(
+      page.page,
+      (tab, sent) => {
+        if (sent !== undefined && !keptByTheEngine(sent, tab)) return
+        write.mutate({tab})
+      },
+      {defer: true},
+    ),
+  )
 }
 export const usePluginClient = (): ConcivClient => engineContext.use().pluginClient
 

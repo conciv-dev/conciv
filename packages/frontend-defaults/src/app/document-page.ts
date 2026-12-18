@@ -8,11 +8,11 @@ const HEAD_MUTATIONS = {childList: true, subtree: true, characterData: true}
 export function documentPage(): HostPage {
   const [titles, retitled] = createSignal(0)
   createMutationObserver(document.head, HEAD_MUTATIONS, () => retitled((seen) => seen + 1))
-  const windowFocus = createEventSignal(window, ['focus', 'blur'])
+  const windowChanges = createEventSignal(window, ['focus', 'blur', 'popstate', 'hashchange'])
   const documentChanges = createEventSignal(document, ['focusin', 'focusout', 'visibilitychange'])
   const route = typeof navigation === 'undefined' ? undefined : createEventSignal(navigation, 'currententrychange')
   return createMemo(() => {
-    void [windowFocus(), documentChanges(), route?.(), titles()]
+    void [windowChanges(), documentChanges(), route?.(), titles()]
     return {
       url: location.href,
       title: document.title,
