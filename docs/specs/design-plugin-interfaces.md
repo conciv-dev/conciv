@@ -668,6 +668,34 @@ column that has no frame of its own, and layers (`l:`) where children overlap ra
 implied nodes carry the same ids downstream as real ones, which is what lets a hint name a row the
 designer never drew.
 
+## Between two checks
+
+`design_check` answers for one region, but an agent that fixes nothing needs to be told so. From
+`origin/design-catalog`'s `progress.ts` and `drift.ts`, both kept:
+
+**A row has an identity across checks**: `[node, magnitude, text, width]`. With that, each check knows
+which rows it `closed`, which it `opened`, and which it `kept` — and for a kept row, how many
+consecutive checks it has survived. A row surviving three checks is the signal that the agent is
+repeating itself.
+
+**Which nodes started and stopped rendering** is carried too (`gained`, `lost`), because a fix that
+renders one node by unrendering another looks like progress in the row count alone.
+
+**The page is compared with itself, not only with the design.** The previous check's raster against this
+one gives a changed ratio, clustered into regions, each region labelled with the design ids inside it
+and capped with a `truncated` flag. From it comes the one sentence that makes `stalled` worth saying:
+_"your edits since the last check changed no pixels."_ An agent told that stops guessing at the same
+row and goes looking for why its edit had no effect.
+
+This is what `Judge` needs to reach `stalled` at all, and it is why the verdict's inputs carry the last
+two checks rather than only the current one.
+
+**Drift is reported once, at its cause.** When many nodes are shifted the same way, naming each one is
+noise: one wrong height at the top moves everything under it. `drift.ts` finds where the drift _grows_ —
+the step between siblings — and names the node that introduced it, reporting a handful of causes instead
+of a page of symptoms. The same instinct belongs in every delta: report the cause, not every node the
+cause moved.
+
 ## Measuring
 
 Three operational rules from `origin/design-catalog`, each of which was learned the hard way:
