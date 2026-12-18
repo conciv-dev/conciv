@@ -94,20 +94,23 @@ export function fakeConnection(
     shown.hide = null
     stop?.()
   }
-  const showPage = (): void => {
+  const reconcilePage = (): void => {
     const tab = options.page?.()
-    if (tab === undefined || access.up !== undefined) return
-    const stop = shown.hide
+    if (tab === undefined || access.up !== undefined || !accepts(access, state.current.token)) {
+      hidePage()
+      return
+    }
+    if (shown.hide !== null) return
     const opened = access.pages.show(tab)
     shown.holder = opened.holder
     shown.hide = opened.release
-    stop?.()
   }
   const trustListeners = new Set<TrustListener>()
   const reachabilityListeners = new Set<ReachabilityListener>()
   const dispatch = (event: ConnectionEvent): void => {
     const next = transitionConnection(state.current, event)
     state.current = {...next.state, socket: 'open'}
+    reconcilePage()
     for (const effect of next.effects) {
       if (effect.type !== 'publish') continue
       const signal = effect.signal
@@ -229,7 +232,7 @@ export function fakeConnection(
       await auth.requestCode({reissue: requested.reissue ?? false})
     },
   }
-  showPage()
+  reconcilePage()
   return {
     connection: {
       link,
@@ -244,12 +247,11 @@ export function fakeConnection(
       version: async () => version(),
     },
     revoke: () => {
-      hidePage()
       dispatch({type: 'socket-closed', attempt: state.current.attempt, code: REVOKED_SOCKET_CLOSE_CODE})
+      hidePage()
     },
     reachable: (reachable) => {
-      if (reachable) showPage()
-      else hidePage()
+      reconcilePage()
       reachabilityListeners.forEach((listener) => listener(reachable))
     },
   }
