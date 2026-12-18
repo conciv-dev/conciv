@@ -6,6 +6,7 @@ export var AlignSchema /* const */
 export var AmountSchema /* const */
 export var AngleSchema /* const */
 export var BallotSchema /* const */
+export var BehaviourSchema /* const */
 export var BleedSchema /* const */
 export var CardinalitySchema /* const */
 export var Carrier /* const */
@@ -14,6 +15,7 @@ export var CheckInputSchema /* const */
 export var CheckOutputSchema /* const */
 export var ChSchema /* const */
 export var Collapser /* const */
+export var ControlSchema /* const */
 export var DecisionSchema /* const */
 export var designErrors /* const */
 export var DesignRefSchema /* const */
@@ -22,6 +24,8 @@ export var EdgeKindSchema /* const */
 export var edgeModels /* const */
 export var EdgeReasonSchema /* const */
 export var EdgeSchema /* const */
+export var EffectLayerSchema /* const */
+export var EffectSchema /* const */
 export var EmSchema /* const */
 export var EscapeSchema /* const */
 export var FillSchema /* const */
@@ -59,6 +63,8 @@ export var Scorer /* const */
 export var ScoreSchema /* const */
 export var SetupSchema /* const */
 export var Stamper /* const */
+export var StrokeSchema /* const */
+export var StrokeSideSchema /* const */
 export var TokenSchema /* const */
 export var TypeSchema /* const */
 export var VerdictSchema /* const */

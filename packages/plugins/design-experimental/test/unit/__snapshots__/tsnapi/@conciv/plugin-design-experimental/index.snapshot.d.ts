@@ -43,6 +43,7 @@ export type AutoLayout = {
 };
 export type Axis = 'row' | 'column';
 export type Ballot = z.infer<typeof BallotSchema>;
+export type Behaviour = z.infer<typeof BehaviourSchema>;
 export type Bleed = z.infer<typeof BleedSchema>;
 export type Box = Size & {
   readonly x: number;
@@ -56,10 +57,10 @@ export type Carrier = {
   }) => Readonly<Record<number, string>>;
   readonly changed: (_: {
     readonly root: string;
-  }) => Effect.Effect<readonly string[], DesignError>;
+  }) => Effect$1.Effect<readonly string[], DesignError>;
 };
 export type Catalog = {
-  readonly at: (_: Fingerprint) => Effect.Effect<Tree<SrcNode>, DesignError>;
+  readonly at: (_: Fingerprint) => Effect$1.Effect<Tree<SrcNode>, DesignError>;
 };
 export type Ch = z.infer<typeof ChSchema>;
 export type CheckInput = z.infer<typeof CheckInputSchema>;
@@ -98,6 +99,7 @@ export type ContainerContext = {
   readonly name: string | null;
   readonly type: 'normal' | 'inline-size' | 'size';
 };
+export type Control = z.infer<typeof ControlSchema>;
 export type Counts = {
   readonly much: number;
   readonly noticeably: number;
@@ -129,7 +131,7 @@ export type Declaration = {
 };
 export type Delta = {
   readonly hint: Hint;
-  readonly honoured: boolean;
+  readonly honoured: 'honoured' | 'violated' | 'advisory';
   readonly observed: string | null;
 };
 export type DeltaInput = Hashed & {
@@ -147,7 +149,7 @@ export type DesignSource = {
     readonly ref: DesignRef;
   } | {
     readonly pasted: Pasted;
-  }) => Effect.Effect<Tree<FomNode>, DesignError>;
+  }) => Effect$1.Effect<Tree<FomNode>, DesignError>;
 };
 export type DesignValue = {
   readonly property: string;
@@ -176,6 +178,8 @@ export type DomReader = (_: {
 export type Edge = z.infer<typeof EdgeSchema>;
 export type EdgeKind = z.infer<typeof EdgeKindSchema>;
 export type EdgeReason = z.infer<typeof EdgeReasonSchema>;
+export type Effect = z.infer<typeof EffectSchema>;
+export type EffectLayer = z.infer<typeof EffectLayerSchema>;
 export type ElementsInput = Hashed & {
   readonly measured: readonly Measured[];
 };
@@ -301,7 +305,7 @@ export type Measurer = {
     readonly widths: readonly number[];
     readonly region: Region | null;
     readonly deadline: Deadline;
-  }) => Effect.Effect<Answer<readonly Measured[]>, DesignError>;
+  }) => Effect$1.Effect<Answer<readonly Measured[]>, DesignError>;
 };
 export type Media = z.infer<typeof MediaSchema>;
 export type Model = z.infer<typeof ModelSchema>;
@@ -324,7 +328,7 @@ export type Pairer = (_: {
   readonly pins: readonly Edge[];
   readonly scorer: Scorer;
   readonly deadline: Deadline;
-}) => Effect.Effect<Answer<readonly Edge[]>, DesignError>;
+}) => Effect$1.Effect<Answer<readonly Edge[]>, DesignError>;
 export type Pasted = z.infer<typeof PastedSchema>;
 export type Percent = z.infer<typeof PercentSchema>;
 export type PinInput = Hashed & {
@@ -341,27 +345,27 @@ export type PinStore = {
   readonly edges: (_: {
     readonly route: string;
     readonly design: DesignRef;
-  }) => Effect.Effect<readonly Edge[], DesignError>;
+  }) => Effect$1.Effect<readonly Edge[], DesignError>;
   readonly replace: (_: {
     readonly route: string;
     readonly design: DesignRef;
     readonly under: Ref | null;
     readonly edges: readonly Edge[];
-  }) => Effect.Effect<void, DesignError>;
+  }) => Effect$1.Effect<void, DesignError>;
   readonly decide: (_: {
     readonly route: string;
     readonly design: DesignRef;
     readonly decision: Decision;
-  }) => Effect.Effect<void, DesignError>;
+  }) => Effect$1.Effect<void, DesignError>;
   readonly decisions: (_: {
     readonly route: string;
     readonly design: DesignRef;
-  }) => Effect.Effect<readonly Decision[], DesignError>;
-  readonly openings: (_: string) => Effect.Effect<KeyedFile | null, DesignError>;
+  }) => Effect$1.Effect<readonly Decision[], DesignError>;
+  readonly openings: (_: string) => Effect$1.Effect<KeyedFile | null, DesignError>;
   readonly keep: (_: {
     readonly file: string;
     readonly keyed: KeyedFile;
-  }) => Effect.Effect<void, DesignError>;
+  }) => Effect$1.Effect<void, DesignError>;
 };
 export type Place = z.infer<typeof PlaceSchema>;
 export type Props = readonly PropShape[];
@@ -434,11 +438,13 @@ export type Stamper = {
     readonly code: string;
     readonly file: string;
     readonly root: string;
-  }) => Effect.Effect<{
+  }) => Effect$1.Effect<{
     readonly code: string;
     readonly map: SourceMap;
   } | null, DesignError>;
 };
+export type Stroke = z.infer<typeof StrokeSchema>;
+export type StrokeSide = z.infer<typeof StrokeSideSchema>;
 export type TextRun = {
   readonly content: string;
   readonly typography: Typography;
@@ -502,7 +508,7 @@ export type View = (_: {
   readonly edges: readonly Edge[];
 }) => Tree<Attached>;
 export type Vocabulary = {
-  readonly at: (_: Fingerprint) => Effect.Effect<Dialect, DesignError>;
+  readonly at: (_: Fingerprint) => Effect$1.Effect<Dialect, DesignError>;
 };
 export type WidthsInput = Hashed & {
   readonly tree: Tree<FomNode>;
@@ -562,6 +568,14 @@ export declare const BallotSchema: z.ZodObject<{
   }, z.core.$strip>;
   won: z.ZodBoolean;
 }, z.core.$strip>;
+export declare const BehaviourSchema: z.ZodEnum<{
+  "arrow-keys": "arrow-keys";
+  drag: "drag";
+  "open-menu": "open-menu";
+  select: "select";
+  toggle: "toggle";
+  type: "type";
+}>;
 export declare const BleedSchema: z.ZodObject<{
   kind: z.ZodLiteral<"bleed">;
   target: z.ZodObject<{
@@ -968,6 +982,217 @@ export declare const CheckOutputSchema: z.ZodObject<{
       inset: z.ZodBoolean;
     }, z.core.$strict>], "layer">>;
   }, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"stroke">;
+    target: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    align: z.ZodEnum<{
+      center: "center";
+      inside: "inside";
+      outside: "outside";
+    }>;
+    weight: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>;
+    sides: z.ZodArray<z.ZodObject<{
+      side: z.ZodEnum<{
+        bottom: "bottom";
+        end: "end";
+        start: "start";
+        top: "top";
+      }>;
+      weight: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+    }, z.core.$strict>>;
+  }, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"effect">;
+    target: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    layers: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+      x: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      y: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      blur: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      spread: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      color: z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>;
+      layer: z.ZodLiteral<"inner-shadow">;
+    }, z.core.$strict>, z.ZodObject<{
+      x: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      y: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      blur: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      spread: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      color: z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>;
+      layer: z.ZodLiteral<"drop-shadow">;
+    }, z.core.$strict>, z.ZodObject<{
+      layer: z.ZodLiteral<"layer-blur">;
+      radius: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+    }, z.core.$strict>, z.ZodObject<{
+      layer: z.ZodLiteral<"background-blur">;
+      radius: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+    }, z.core.$strict>], "layer">>;
+  }, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"control">;
+    target: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    role: z.ZodString;
+    behaviours: z.ZodArray<z.ZodEnum<{
+      "arrow-keys": "arrow-keys";
+      drag: "drag";
+      "open-menu": "open-menu";
+      select: "select";
+      toggle: "toggle";
+      type: "type";
+    }>>;
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"painted-by">;
     node: z.ZodObject<{
       model: z.ZodEnum<{
@@ -1049,6 +1274,28 @@ export declare const CheckOutputSchema: z.ZodObject<{
 }, z.core.$strip>;
 export declare const ChSchema: z.ZodString;
 export declare const Collapser: Context.Service<Collapser, Collapser>;
+export declare const ControlSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"control">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  role: z.ZodString;
+  behaviours: z.ZodArray<z.ZodEnum<{
+    "arrow-keys": "arrow-keys";
+    drag: "drag";
+    "open-menu": "open-menu";
+    select: "select";
+    toggle: "toggle";
+    type: "type";
+  }>>;
+}, z.core.$strict>;
 export declare const DecisionSchema: z.ZodObject<{
   node: z.ZodObject<{
     model: z.ZodEnum<{
@@ -1314,6 +1561,273 @@ export declare const EdgeSchema: z.ZodObject<{
     }, z.core.$strip>], "by">;
   }, z.core.$strip>>;
 }, z.core.$strip>;
+export declare const EffectLayerSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+  x: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  y: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  blur: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  spread: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  color: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>;
+  layer: z.ZodLiteral<"inner-shadow">;
+}, z.core.$strict>, z.ZodObject<{
+  x: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  y: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  blur: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  spread: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  color: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>;
+  layer: z.ZodLiteral<"drop-shadow">;
+}, z.core.$strict>, z.ZodObject<{
+  layer: z.ZodLiteral<"layer-blur">;
+  radius: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+}, z.core.$strict>, z.ZodObject<{
+  layer: z.ZodLiteral<"background-blur">;
+  radius: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+}, z.core.$strict>], "layer">;
+export declare const EffectSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"effect">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  layers: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+    x: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    y: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    blur: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    spread: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>;
+    layer: z.ZodLiteral<"inner-shadow">;
+  }, z.core.$strict>, z.ZodObject<{
+    x: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    y: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    blur: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    spread: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>;
+    layer: z.ZodLiteral<"drop-shadow">;
+  }, z.core.$strict>, z.ZodObject<{
+    layer: z.ZodLiteral<"layer-blur">;
+    radius: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+  }, z.core.$strict>, z.ZodObject<{
+    layer: z.ZodLiteral<"background-blur">;
+    radius: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+  }, z.core.$strict>], "layer">>;
+}, z.core.$strict>;
 export declare const EmSchema: z.ZodString;
 export declare const EscapeSchema: z.ZodObject<{
   kind: z.ZodLiteral<"escape">;
@@ -1805,6 +2319,217 @@ export declare const GetOutputSchema: z.ZodObject<{
       inset: z.ZodBoolean;
     }, z.core.$strict>], "layer">>;
   }, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"stroke">;
+    target: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    align: z.ZodEnum<{
+      center: "center";
+      inside: "inside";
+      outside: "outside";
+    }>;
+    weight: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>;
+    sides: z.ZodArray<z.ZodObject<{
+      side: z.ZodEnum<{
+        bottom: "bottom";
+        end: "end";
+        start: "start";
+        top: "top";
+      }>;
+      weight: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+    }, z.core.$strict>>;
+  }, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"effect">;
+    target: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    layers: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+      x: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      y: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      blur: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      spread: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      color: z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>;
+      layer: z.ZodLiteral<"inner-shadow">;
+    }, z.core.$strict>, z.ZodObject<{
+      x: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      y: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      blur: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      spread: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+      color: z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>;
+      layer: z.ZodLiteral<"drop-shadow">;
+    }, z.core.$strict>, z.ZodObject<{
+      layer: z.ZodLiteral<"layer-blur">;
+      radius: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+    }, z.core.$strict>, z.ZodObject<{
+      layer: z.ZodLiteral<"background-blur">;
+      radius: z.ZodUnion<readonly [z.ZodObject<{
+        token: z.ZodString;
+        as: z.ZodString;
+      }, z.core.$strict>, z.ZodEnum<{
+        content: "content";
+        equal: "equal";
+        "fit-content": "fit-content";
+        "min-content": "min-content";
+        parent: "parent";
+        remaining: "remaining";
+      }>]>;
+    }, z.core.$strict>], "layer">>;
+  }, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"control">;
+    target: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    role: z.ZodString;
+    behaviours: z.ZodArray<z.ZodEnum<{
+      "arrow-keys": "arrow-keys";
+      drag: "drag";
+      "open-menu": "open-menu";
+      select: "select";
+      toggle: "toggle";
+      type: "type";
+    }>>;
+  }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"painted-by">;
     node: z.ZodObject<{
       model: z.ZodEnum<{
@@ -2235,6 +2960,217 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>;
     inset: z.ZodBoolean;
   }, z.core.$strict>], "layer">>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"stroke">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  align: z.ZodEnum<{
+    center: "center";
+    inside: "inside";
+    outside: "outside";
+  }>;
+  weight: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  color: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>;
+  sides: z.ZodArray<z.ZodObject<{
+    side: z.ZodEnum<{
+      bottom: "bottom";
+      end: "end";
+      start: "start";
+      top: "top";
+    }>;
+    weight: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+  }, z.core.$strict>>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"effect">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  layers: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+    x: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    y: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    blur: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    spread: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>;
+    layer: z.ZodLiteral<"inner-shadow">;
+  }, z.core.$strict>, z.ZodObject<{
+    x: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    y: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    blur: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    spread: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+    color: z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>;
+    layer: z.ZodLiteral<"drop-shadow">;
+  }, z.core.$strict>, z.ZodObject<{
+    layer: z.ZodLiteral<"layer-blur">;
+    radius: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+  }, z.core.$strict>, z.ZodObject<{
+    layer: z.ZodLiteral<"background-blur">;
+    radius: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+  }, z.core.$strict>], "layer">>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"control">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  role: z.ZodString;
+  behaviours: z.ZodArray<z.ZodEnum<{
+    "arrow-keys": "arrow-keys";
+    drag: "drag";
+    "open-menu": "open-menu";
+    select: "select";
+    toggle: "toggle";
+    type: "type";
+  }>>;
 }, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"painted-by">;
   node: z.ZodObject<{
@@ -2679,6 +3615,77 @@ export declare const SetupSchema: z.ZodObject<{
   why: z.ZodString;
 }, z.core.$strict>;
 export declare const Stamper: Context.Service<Stamper, Stamper>;
+export declare const StrokeSchema: z.ZodObject<{
+  kind: z.ZodLiteral<"stroke">;
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  align: z.ZodEnum<{
+    center: "center";
+    inside: "inside";
+    outside: "outside";
+  }>;
+  weight: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+  color: z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>;
+  sides: z.ZodArray<z.ZodObject<{
+    side: z.ZodEnum<{
+      bottom: "bottom";
+      end: "end";
+      start: "start";
+      top: "top";
+    }>;
+    weight: z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>;
+  }, z.core.$strict>>;
+}, z.core.$strict>;
+export declare const StrokeSideSchema: z.ZodObject<{
+  side: z.ZodEnum<{
+    bottom: "bottom";
+    end: "end";
+    start: "start";
+    top: "top";
+  }>;
+  weight: z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>;
+}, z.core.$strict>;
 export declare const TokenSchema: z.ZodObject<{
   token: z.ZodString;
   as: z.ZodString;
