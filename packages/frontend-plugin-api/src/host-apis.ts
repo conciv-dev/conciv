@@ -992,6 +992,20 @@ export interface UiSwitchProps {
   readonly disabled?: boolean
 }
 
+export interface UiSegmentGroupItem {
+  readonly value: string
+  readonly label: string
+  readonly icon?: IconName
+}
+
+export interface UiSegmentGroupProps {
+  readonly items: readonly UiSegmentGroupItem[]
+  readonly value: string
+  readonly onChange: (value: string) => void
+  readonly label: string
+  readonly disabled?: boolean
+}
+
 export interface UiTextInputProps {
   readonly value: string
   readonly onInput: (value: string) => void
@@ -1286,6 +1300,25 @@ export interface Ui {
    * ```
    */
   Switch(props: UiSwitchProps): JSX.Element
+  /**
+   * A row of segments of which one is chosen, for a choice between a few options shown side by side.
+   *
+   * @param props - The segments, the chosen value and its handler.
+   *
+   * @example
+   * ```tsx
+   * <ctx.ui.SegmentGroup
+   *   label="Density"
+   *   items={[
+   *     { value: "comfortable", label: "Comfortable" },
+   *     { value: "compact", label: "Compact" },
+   *   ]}
+   *   value={density()}
+   *   onChange={setDensity}
+   * />
+   * ```
+   */
+  SegmentGroup(props: UiSegmentGroupProps): JSX.Element
   /**
    * A one-line text field.
    *
