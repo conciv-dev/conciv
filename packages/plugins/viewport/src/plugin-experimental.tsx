@@ -1,12 +1,13 @@
 import {onCleanup} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {z} from 'zod'
-import {Contract, createKeyed, Panel, Plugin, Style, type PanelTab} from '@conciv/frontend-plugin-api'
+import {Contract, createKeyed, Panel, Plugin, Slot, Style, type PanelTab} from '@conciv/frontend-plugin-api'
 import {PageOperation} from '@conciv/frontend-plugin-api/page'
 import pluginCss from './.generated/css.js'
 import {viewportErrors} from './errors/errors.js'
 import type {Size, ViewportState} from './rpc.js'
 import {install} from './runtime.js'
+import {ViewportCanvas} from './viewport-canvas.js'
 import {ViewportMachine} from './viewport-machine.js'
 import {presetId, SizeInput, ViewportPanel} from './viewport-panel.js'
 
@@ -136,6 +137,12 @@ const viewport: Plugin.Definition = Plugin.define({
           onPick={(size) => void choose(size)}
         />
       ),
+    })
+
+    ctx.add(Slot, {
+      at: 'page.overlay',
+      hides: false,
+      render: () => <ViewportCanvas size={() => install().size()} box={() => install().box()} />,
     })
 
     ctx.provide(ViewportContract, {size: shown, set: (size) => void choose(size)})
