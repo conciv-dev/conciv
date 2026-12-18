@@ -197,7 +197,7 @@ describe('the page plugin in the widget', () => {
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
     })
 
-    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name whose Stop ends that call and the notice goes, on its next call Open shows its session and the notice goes, and with the panel closed the launcher raises the alert until another client stops the call, and a call still running when the engine restarts leaves no alert behind once the engine is back and is answered with the engine-stopped error", async ({
+    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name whose Stop ends that call and the notice goes, on its next call Open shows its session and the notice goes, and with the panel closed the launcher raises the alert until another client stops the call, and a call still running when the engine restarts leaves nothing acting on the page once the engine is back, with no notice and no launcher alert left, and is answered with the engine-stopped error", async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
@@ -212,39 +212,32 @@ describe('the page plugin in the widget', () => {
           </button>
         </form>
       ))
-
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
-      const answered = engine
-        .outside({session: SessionId.parse(engine.session.id)})
-        .execute(
-          [
-            `await external_page_fill({selector: '#name', value: 'Ada'})`,
-            `try { await external_page_wait({selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
-            `await external_page_click({selector: '#buy'})`,
-            `return 'bought'`,
-          ].join('\n'),
-        )
+      const script = [
+        `await external_page_fill({selector: '#name', value: 'Ada'})`,
+        `try { await external_page_wait({selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
+        `await external_page_click({selector: '#buy'})`,
+        `return 'bought'`,
+      ].join('\n')
+      const answered = engine.outside({session: SessionId.parse(engine.session.id)}).execute(script)
       const mask = await masked
       await expect.element(screen.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
       expect(mask).toBeInTheDocument()
       const answer = await answered
-
       expect(answer.isError).not.toBe(true)
       await expect.element(mask).not.toBeInTheDocument()
       expect(screen.queryByRole('status', {name: /is acting on this page$/})).not.toBeInTheDocument()
-
       const user = userEvent.setup()
-      const [shown] = z.tuple([z.object({tab: BrowserTabId}).loose()]).parse(await engine.outside().tabs())
-      const tab = shown.tab
+      const [{tab}] = z.tuple([z.object({tab: BrowserTabId}).loose()]).parse(await engine.outside().tabs())
       const agent = engine.outside({client: 'Claude Code', tab})
       const waitOnPage = `await external_page_wait({selector: '#never', state: 'visible', timeout: 30000})`
       const acting = page.getByRole('status', {name: 'Claude Code is acting on this page'})
+      const alerted = 'Open conciv chat, Claude Code is acting on this page'
       const first = agent.execute(waitOnPage)
       const notice = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
       await user.click(within(notice).getByRole('button', {name: 'Stop'}))
       await first
       await expect.element(acting).not.toBeInTheDocument()
-
       const second = agent.execute(waitOnPage)
       const reraised = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
       await user.click(within(reraised).getByRole('button', {name: 'Open'}))
@@ -253,22 +246,18 @@ describe('the page plugin in the widget', () => {
       await expect.element(acting).not.toBeInTheDocument()
 
       await user.click(screen.getByRole('button', {name: 'Close chat'}))
-      expect(
-        await screen.findByRole('button', {name: 'Open conciv chat, Claude Code is acting on this page'}),
-      ).toBeVisible()
+      expect(await screen.findByRole('button', {name: alerted})).toBeVisible()
       await widgetClient(engine).chat.stop({sessionId: SessionId.parse(agentSession)})
       await second
       expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
-
       const third = agent.execute(waitOnPage)
-      await screen.findByRole('button', {name: 'Open conciv chat, Claude Code is acting on this page'})
+      await screen.findByRole('button', {name: alerted})
       await engine.restart()
-      expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
       expect(await actingNow(engine, tab)).toEqual([])
-      const ended = await third
-      expect(JSON.parse(ended.content.map((part) => (part.type === 'text' ? part.text : '')).join(''))).toEqual({
-        error: {message: aiErrors.ENGINE_STOPPED({name: 'execute_typescript'}).message},
-      })
+      await expect.element(acting).not.toBeInTheDocument()
+      await expect.element(page.getByRole('button', {name: /is acting on this page$/})).not.toBeInTheDocument()
+      const ended = JSON.parse((await third).content.map((part) => (part.type === 'text' ? part.text : '')).join(''))
+      expect(ended).toEqual({error: {message: aiErrors.ENGINE_STOPPED({name: 'execute_typescript'}).message}})
     })
   })
 
