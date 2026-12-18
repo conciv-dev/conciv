@@ -30,7 +30,7 @@ describe('a person looks at their page as a phone', () => {
     await renderTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
 
     const panel = await openViewportTab(user)
-    const onTheCanvas = () => screen.queryAllByText('390 × 844').filter((node) => !panel.contains(node))
+    const onTheCanvas = () => screen.queryAllByRole('textbox', {name: /^Width/}).filter((node) => !panel.contains(node))
 
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
     expect(onTheCanvas()[0] ?? null).not.toBeInTheDocument()
@@ -47,10 +47,12 @@ describe('a person looks at their page as a phone', () => {
     const framed = install().box() ?? {x: 0, y: 0, width: 0, height: 0}
 
     expect(written).toBeVisible()
+    expect(written).toHaveValue('390')
     expect(written.getBoundingClientRect().top).toBeGreaterThanOrEqual(0)
     expect(written.getBoundingClientRect().bottom).toBeLessThanOrEqual(framed.y + framed.height)
-    expect(document.elementFromPoint(2, 2)?.closest('[data-conciv-root]') ?? null).not.toBeInTheDocument()
+    const belowTheToolbar = document.elementFromPoint(framed.x + 2, framed.y + framed.height - 2)
 
+    expect(belowTheToolbar?.closest('[data-conciv-root]') ?? null).not.toBeInTheDocument()
     expect(within(panel).getByRole('radio', {name: 'Off'})).toBeVisible()
 
     await user.click(within(panel).getByRole('radio', {name: 'Off'}))
@@ -135,6 +137,42 @@ describe('a person puts the page back to the real window', () => {
     expect(within(panel).getByRole('radio', {name: 'Off'})).toBeChecked()
     expect(within(panel).getByRole('radio', {name: 'Phone'})).not.toBeChecked()
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
+  })
+})
+
+describe('a person reaches for the controls beside the page itself', () => {
+  test('the toolbar on the canvas picks a device, the panel follows it, and the page around the toolbar is still the page', async ({
+    createEngine,
+  }) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
+    const fixture = buildPage()
+    await renderTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
+    const panel = await openViewportTab(user)
+    onTestFinished(() => install().set(null))
+
+    await user.click(within(panel).getByRole('radio', {name: 'Phone'}))
+    await expect.poll(() => window.innerWidth).toBe(390)
+
+    const beside = screen.getAllByRole('radio', {name: 'Tablet'}).filter((node) => !panel.contains(node))
+    const onTheCanvas = beside[0] ?? fixture.card
+
+    expect(beside).toHaveLength(1)
+    expect(onTheCanvas).toBeVisible()
+
+    await user.click(onTheCanvas)
+    await expect.poll(() => window.innerWidth).toBe(768)
+
+    expect(within(panel).getByRole('radio', {name: 'Tablet'})).toBeChecked()
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 768 × 1024')
+    expect(screen.getAllByRole('textbox', {name: /^Width/}).filter((node) => !panel.contains(node))[0]).toHaveValue(
+      '768',
+    )
+
+    const framed = install().box() ?? {x: 0, y: 0, width: 0, height: 0}
+    const besideTheToolbar = document.elementFromPoint(framed.x + 2, framed.y + framed.height - 2)
+
+    expect(besideTheToolbar?.closest('[data-conciv-root]') ?? null).not.toBeInTheDocument()
   })
 })
 

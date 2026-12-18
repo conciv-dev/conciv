@@ -1,25 +1,20 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {createEventSignal} from '@solid-primitives/event-listener'
 import type {Box} from './runtime.js'
-import type {Size} from './rpc.js'
 
 const SURROUND = 'fixed inset-0 pointer-events-none z-under'
 
-const EDGE = '[box-shadow:0_0_0_1px_var(--chat-border-strong),0_0_0_100vmax_var(--chat-canvas)]'
+const FRAME = 'absolute left-$left top-$top w-$width h-$height'
 
-const FRAME = `absolute left-$left top-$top w-$width h-$height ${EDGE}`
+const EDGE = 'absolute inset-0 [box-shadow:0_0_0_1px_var(--chat-border-strong),0_0_0_100vmax_var(--chat-canvas)]'
 
-const LABEL = 'absolute start-0 text-xs font-mono tabular-nums color-muted whitespace-nowrap'
+const SLOT = 'absolute start-0 top-0 pb-1 [transform:translateY(max(-100%,calc(-1*var(--top))))]'
 
-const ABOVE = `${LABEL} bottom-full pb-1`
-
-const INSIDE = `${LABEL} top-0 p-1`
-
-const ROOM = 20
+const TOOLBAR = 'pointer-events-auto flex p-1 rounded-md bg-base border border-base shadow-sm'
 
 type ViewportCanvasProps = {
-  readonly size: () => Size | null
   readonly box: () => Box | null
+  readonly children: JSX.Element
 }
 
 export function ViewportCanvas(props: ViewportCanvasProps): JSX.Element {
@@ -28,15 +23,10 @@ export function ViewportCanvas(props: ViewportCanvasProps): JSX.Element {
     moved()
     return props.box()
   })
-  const asked = createMemo<string>(() => {
-    moved()
-    const size = props.size()
-    return size === null ? '' : `${size.width} × ${size.height}`
-  })
   return (
     <Show when={box()}>
       {(live) => (
-        <div class={SURROUND} aria-hidden="true">
+        <div class={SURROUND}>
           <div
             class={FRAME}
             style={{
@@ -46,7 +36,10 @@ export function ViewportCanvas(props: ViewportCanvasProps): JSX.Element {
               '--height': `${live().height}px`,
             }}
           >
-            <span class={live().y < ROOM ? INSIDE : ABOVE}>{asked()}</span>
+            <div class={EDGE} aria-hidden="true" />
+            <div class={SLOT}>
+              <div class={TOOLBAR}>{props.children}</div>
+            </div>
           </div>
         </div>
       )}

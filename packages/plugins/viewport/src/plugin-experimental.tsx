@@ -9,7 +9,7 @@ import type {Size, ViewportState} from './rpc.js'
 import {install} from './runtime.js'
 import {ViewportCanvas} from './viewport-canvas.js'
 import {ViewportMachine} from './viewport-machine.js'
-import {presetId, SizeInput, ViewportPanel} from './viewport-panel.js'
+import {presetId, SizeInput, ViewportControls, ViewportPanel} from './viewport-panel.js'
 
 const GET_OPERATION = 'viewport.get'
 
@@ -142,7 +142,17 @@ const viewport: Plugin.Definition = Plugin.define({
     ctx.add(Slot, {
       at: 'page.overlay',
       hides: false,
-      render: () => <ViewportCanvas size={() => install().size()} box={() => install().box()} />,
+      render: () => (
+        <ViewportCanvas box={() => install().box()}>
+          <ViewportControls
+            ui={ctx.ui}
+            size={shown()}
+            real={() => ({width: install().real.innerWidth(), height: install().real.innerHeight()})}
+            busy={view.busy}
+            onPick={(size) => void choose(size)}
+          />
+        </ViewportCanvas>
+      ),
     })
 
     ctx.provide(ViewportContract, {size: shown, set: (size) => void choose(size)})

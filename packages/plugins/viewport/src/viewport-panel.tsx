@@ -101,7 +101,7 @@ function SizeFields(props: SizeFieldsProps): JSX.Element {
   )
 }
 
-type ViewportPanelProps = {
+type ViewportControlsProps = {
   readonly ui: Ui
   readonly size: Size | null
   readonly real: () => Size
@@ -109,7 +109,7 @@ type ViewportPanelProps = {
   readonly onPick: (size: Size | null) => void
 }
 
-export function ViewportPanel(props: ViewportPanelProps): JSX.Element {
+export function ViewportControls(props: ViewportControlsProps): JSX.Element {
   const resized = createEventSignal<{resize: Event}>(window, 'resize')
   const [draft, setDraft] = createStore({open: false, width: '', height: '', showRefusal: false})
   const atPage = createMemo<Size>(() => {
@@ -153,10 +153,7 @@ export function ViewportPanel(props: ViewportPanelProps): JSX.Element {
     if (preset) apply(preset.size)
   }
   return (
-    <div class="p-3 flex flex-col gap-3 items-start">
-      <p role="status" aria-live="polite" class="text-sm color-muted">
-        {sizeSentence(props.size)}
-      </p>
+    <div class="flex flex-wrap gap-2 items-center">
       <props.ui.SegmentGroup label="Device" items={SEGMENTS} value={picked()} onChange={choose} disabled={props.busy} />
       <SizeFields
         ui={props.ui}
@@ -172,6 +169,17 @@ export function ViewportPanel(props: ViewportPanelProps): JSX.Element {
           {REFUSED}
         </p>
       </Show>
+    </div>
+  )
+}
+
+export function ViewportPanel(props: ViewportControlsProps): JSX.Element {
+  return (
+    <div class="p-3 flex flex-col gap-3 items-start">
+      <p role="status" aria-live="polite" class="text-sm color-muted">
+        {sizeSentence(props.size)}
+      </p>
+      <ViewportControls ui={props.ui} size={props.size} real={props.real} busy={props.busy} onPick={props.onPick} />
     </div>
   )
 }
