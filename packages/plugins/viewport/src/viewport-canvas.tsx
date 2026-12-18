@@ -13,9 +13,9 @@ const EDGE = 'absolute inset-0 [box-shadow:0_0_0_1px_var(--chat-border-strong),0
 
 const ANCHOR = `absolute left-$left top-$top w-$width origin-top-left ${GLIDE} [transform:translate(var(--dx,0px),var(--dy,0px))]`
 
-const SLOT = 'pb-1 [transform:translateY(max(-100%,calc(-1*var(--top))))]'
+const SLOT = 'flex justify-center pb-1 [transform:translateY(max(-100%,calc(-1*var(--top))))]'
 
-const TOOLBAR = 'pointer-events-auto inline-flex p-1 rounded-md bg-base border border-base shadow-sm'
+const TOOLBAR = 'pointer-events-auto w-max shrink-0 p-1 rounded-md bg-base border border-base shadow-sm'
 
 const IDENTITY = {'--dx': '0px', '--dy': '0px', '--sx': '1', '--sy': '1'}
 
