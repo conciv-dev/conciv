@@ -1,4 +1,4 @@
-import {createMemo, createSignal, untrack, type Accessor} from 'solid-js'
+import {createMemo, createSignal, type Accessor} from 'solid-js'
 import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId} from '@conciv/types/chat-types'
@@ -11,9 +11,8 @@ const TITLE_MAX = BrowserTab.shape.title.maxLength ?? Number.POSITIVE_INFINITY
 
 type RedactUrl = (href: string) => string
 
-type BrowserPage = {
-  readonly page: () => BrowserTab
-  readonly reported: Accessor<BrowserTab>
+export type BrowserPage = {
+  readonly page: Accessor<BrowserTab>
   readonly redactUrls: (redactors: readonly RedactUrl[]) => () => void
 }
 
@@ -45,7 +44,7 @@ function keptByTheEngine(sent: BrowserTab, next: BrowserTab): boolean {
 
 export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPage {
   const [contributed, contribute] = createSignal<readonly (readonly RedactUrl[])[]>([])
-  const shown = createMemo<BrowserTab, undefined>(
+  const page = createMemo<BrowserTab, undefined>(
     () => {
       const current = host()
       return {
@@ -60,8 +59,7 @@ export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPag
     {equals: keptByTheEngine},
   )
   return {
-    page: () => untrack(shown),
-    reported: shown,
+    page,
     redactUrls: (redactors) => {
       contribute((held) => [...held, redactors])
       return () => contribute((held) => held.filter((entries) => entries !== redactors))

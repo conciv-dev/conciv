@@ -3,14 +3,18 @@ import {createSimpleContext} from './simple-context.js'
 
 function createSetupErrors(): {
   readonly report: (error: EvlogError) => void
-  readonly collect: () => readonly EvlogError[]
+  readonly shipTo: (ship: (error: EvlogError) => void) => void
 } {
-  const errors: EvlogError[] = []
+  const held: {errors: EvlogError[]; ship: ((error: EvlogError) => void) | undefined} = {errors: [], ship: undefined}
   return {
     report: (error) => {
-      errors.push(error)
+      if (held.ship === undefined) held.errors.push(error)
+      else held.ship(error)
     },
-    collect: () => errors.splice(0),
+    shipTo: (ship) => {
+      held.ship = ship
+      held.errors.splice(0).forEach(ship)
+    },
   }
 }
 
