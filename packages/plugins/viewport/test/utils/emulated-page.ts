@@ -59,6 +59,13 @@ export function mountComponent() {
   return inner
 }
 
+export function placeWidgetOverThePage() {
+  const host = document.querySelector('[data-conciv-root]')
+  if (!(host instanceof HTMLElement)) return
+  host.style.position = 'fixed'
+  host.style.inset = '0'
+}
+
 export async function openViewportTab(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('tab', {name: 'Viewport'}))
   return screen.findByRole('tabpanel', {name: 'Viewport'})

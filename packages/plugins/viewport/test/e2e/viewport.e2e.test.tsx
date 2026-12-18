@@ -14,6 +14,7 @@ import {
   mountComponent,
   openViewportTab,
   PHONE,
+  placeWidgetOverThePage,
   settled,
   TABLET,
   withoutGlobal,
@@ -52,6 +53,7 @@ describe('the page the person was reading stays where they were', () => {
     buildPage()
     await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
     const panel = await openViewportTab(user)
+    placeWidgetOverThePage()
     onTestFinished(() => window.scrollTo(0, 0))
 
     window.scrollTo(0, 400)
