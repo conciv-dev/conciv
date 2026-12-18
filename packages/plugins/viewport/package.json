@@ -57,7 +57,6 @@
     "@conciv/backend-test-utils": "workspace:*",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@conciv/unplugin": "workspace:*",
-    "@floating-ui/dom": "catalog:",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/test-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",
@@ -84,6 +83,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 20
+    "testBudget": 19
   }
 }

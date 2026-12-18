@@ -381,7 +381,7 @@ describe('nothing of ours is left behind', () => {
     expect(documentState()).toEqual(before)
     expect(Object.hasOwn(window, 'pageYOffset')).toBe(false)
     expect(window.innerWidth).toBe(fixture.width)
-    expect(runtime.size()).toBeNull()
+    expect(runtime.box()).toBeNull()
   })
 })
 

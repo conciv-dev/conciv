@@ -48,38 +48,30 @@ describe('the css rewriters', () => {
 })
 
 describe('the viewport state machine', () => {
-  test('a second request supersedes the first, and the first answer is dropped when it lands late', () => {
-    const first = transition(initial, {type: 'requested', size: {width: 390, height: 844}})
-    expect(first.effects).toEqual([{type: 'apply', attempt: 1, size: {width: 390, height: 844}}])
-    const second = transition(first.state, {type: 'requested', size: {width: 1280, height: 800}})
-    expect(second.effects).toEqual([{type: 'apply', attempt: 2, size: {width: 1280, height: 800}}])
-    expect(transition(second.state, {type: 'applied', attempt: 1, size: {width: 390, height: 844}})).toEqual({
-      state: second.state,
-      effects: [],
-    })
-    expect(
-      transition(second.state, {type: 'applied', attempt: 2, size: {width: 1280, height: 800}}).state,
-    ).toMatchObject({status: 'on', size: {width: 1280, height: 800}})
-  })
+  test('a size turns it on and asks for it, another size replaces it, off clears it once, a failure reports and lands off, and disposed absorbs everything after it', () => {
+    const phone = transition(initial, {type: 'requested', size: {width: 390, height: 844}})
 
-  test('a failure reports and returns to off, turning it off clears the page and lands in off, an off page is not asked to clear again, and disposed absorbs everything after it', () => {
-    const applying = transition(initial, {type: 'requested', size: {width: 390, height: 844}})
-    const failed = transition(applying.state, {type: 'failed', attempt: 1, error: 'NO_RUNTIME'})
-    expect(failed.state.status).toBe('off')
-    expect(failed.effects).toEqual([{type: 'report-failed', error: 'NO_RUNTIME'}])
-    const reapplying = transition(failed.state, {type: 'requested', size: {width: 390, height: 844}})
-    const on = transition(reapplying.state, {type: 'applied', attempt: 2, size: {width: 390, height: 844}})
-    const clearing = transition(on.state, {type: 'requested', size: null})
-    const clearFailed = transition(clearing.state, {type: 'failed', attempt: 3, error: 'PAGE'})
-    expect(clearFailed.state).toEqual({status: 'on', attempt: 3, size: {width: 390, height: 844}})
-    expect(clearFailed.effects).toEqual([{type: 'report-failed', error: 'PAGE'}])
-    const clearingAgain = transition(clearFailed.state, {type: 'requested', size: null})
-    expect(clearingAgain.effects).toEqual([{type: 'clear', attempt: 4}])
-    expect(clearingAgain.state.status).toBe('clearing')
-    const off = transition(clearingAgain.state, {type: 'applied', attempt: 4, size: null})
-    expect(off).toEqual({state: {status: 'off', attempt: 4}, effects: []})
+    expect(phone.state).toEqual({status: 'on', size: {width: 390, height: 844}})
+    expect(phone.effects).toEqual([{type: 'apply', size: {width: 390, height: 844}}])
+
+    const laptop = transition(phone.state, {type: 'requested', size: {width: 1280, height: 800}})
+
+    expect(laptop.state).toEqual({status: 'on', size: {width: 1280, height: 800}})
+    expect(laptop.effects).toEqual([{type: 'apply', size: {width: 1280, height: 800}}])
+
+    const off = transition(laptop.state, {type: 'requested', size: null})
+
+    expect(off.state).toEqual({status: 'off'})
+    expect(off.effects).toEqual([{type: 'clear'}])
     expect(transition(off.state, {type: 'requested', size: null})).toEqual({state: off.state, effects: []})
-    const disposed = transition(clearFailed.state, {type: 'disposed'})
+
+    const failed = transition(phone.state, {type: 'failed', error: 'NO_RUNTIME'})
+
+    expect(failed.state).toEqual({status: 'off'})
+    expect(failed.effects).toEqual([{type: 'report-failed', error: 'NO_RUNTIME'}])
+
+    const disposed = transition(phone.state, {type: 'disposed'})
+
     expect(transition(disposed.state, {type: 'requested', size: {width: 390, height: 844}})).toEqual({
       state: disposed.state,
       effects: [],

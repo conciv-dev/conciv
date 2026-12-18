@@ -10,14 +10,11 @@ export type Box = {x: number; y: number; width: number; height: number}
 
 export type ViewportRuntime = {
   set: (size: Size | null) => void
-  size: () => Size | null
   box: () => Box | null
   real: Real
 }
 
 const HANDLE = '__concivViewport'
-
-const REAL_HANDLE = '__concivRealViewport'
 
 export function install(): ViewportRuntime {
   if (typeof document === 'undefined') throw viewportErrors.NO_RUNTIME()
@@ -30,7 +27,7 @@ export function install(): ViewportRuntime {
     matchMedia: askReal,
   }
   const ledger = openLedger()
-  const open: {frame: FrameHandle | null; surfaces: {rebuild: () => void} | null} = {frame: null, surfaces: null}
+  const open: {frame: FrameHandle | null} = {frame: null}
   const realSize = () => ({width: real.innerWidth(), height: real.innerHeight()})
   const handle: FrameHandle = {
     probe: (query) => (open.frame === null ? askReal(query).matches : open.frame.probe(query)),
@@ -48,11 +45,10 @@ export function install(): ViewportRuntime {
     const offset = {left: window.scrollX, top: window.scrollY}
     ledger.undo(emulation)
     open.frame = null
-    open.surfaces = null
     if (size !== null) {
       open.frame = openFrame(size, ledger)
       applySheets(handle, ledger)
-      open.surfaces = patchSurfaces(handle, ledger)
+      patchSurfaces(handle, ledger)
     }
     media.recheck()
     window.scrollTo(offset.left, offset.top)
@@ -65,9 +61,8 @@ export function install(): ViewportRuntime {
     const content = open.frame.content()
     return {x: origin.x, y: origin.y, width: content.width, height: content.height}
   }
-  const runtime: ViewportRuntime = {set, size: () => open.frame?.size() ?? null, box, real}
+  const runtime: ViewportRuntime = {set, box, real}
   Object.defineProperty(window, HANDLE, {configurable: true, value: runtime})
-  Object.defineProperty(window, REAL_HANDLE, {configurable: true, value: real})
   return runtime
 }
 
@@ -79,7 +74,7 @@ function readInstalled(): ViewportRuntime | undefined {
 function isRuntime(value: unknown): value is ViewportRuntime {
   if (typeof value !== 'object' || value === null) return false
   const field = (key: string) => Object.getOwnPropertyDescriptor(value, key)?.value
-  return typeof field('set') === 'function' && typeof field('size') === 'function' && typeof field('real') === 'object'
+  return typeof field('set') === 'function' && typeof field('box') === 'function' && typeof field('real') === 'object'
 }
 
 function nativeSize(key: 'innerWidth' | 'innerHeight') {

@@ -1,7 +1,7 @@
 import {onCleanup} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {z} from 'zod'
-import {Contract, createKeyed, Panel, Plugin, Slot, Style, type PanelTab} from '@conciv/frontend-plugin-api'
+import {createKeyed, Panel, Plugin, Slot, Style, type PanelTab} from '@conciv/frontend-plugin-api'
 import {PageOperation} from '@conciv/frontend-plugin-api/page'
 import pluginCss from './.generated/css.js'
 import {viewportErrors} from './errors/errors.js'
@@ -20,13 +20,6 @@ const SetInput = z.object({size: SizeInput.nullable()})
 const KeptSize = z.object({size: SizeInput.nullable()})
 
 type MachineEffect = ReturnType<typeof ViewportMachine.transition>['effects'][number]
-
-type ViewportApi = {
-  readonly size: () => Size | null
-  readonly set: (size: Size | null) => void
-}
-
-export const ViewportContract = Contract.define<ViewportApi, 'viewport'>('viewport')
 
 function reasonFor(cause: unknown): ViewportMachine.ErrorCode {
   const code = typeof cause === 'object' && cause !== null ? Object.getOwnPropertyDescriptor(cause, 'code') : undefined
@@ -55,15 +48,12 @@ const viewport: Plugin.Definition = Plugin.define({
         ctx.toast.show({title: viewportErrors[effect.error].message, variant: 'error'})
         return
       }
-      const size = effect.type === 'apply' ? effect.size : null
       try {
-        install().set(size)
+        install().set(effect.type === 'apply' ? effect.size : null)
       } catch (error) {
         ctx.log.error({message: 'the page could not be shown at that viewport size', action: 'viewport', error})
-        dispatch({type: 'failed', attempt: effect.attempt, error: reasonFor(error)})
-        return
+        dispatch({type: 'failed', error: reasonFor(error)})
       }
-      dispatch({type: 'applied', attempt: effect.attempt, size})
     }
 
     const dispatch = (event: ViewportMachine.Event): void => {
@@ -149,8 +139,6 @@ const viewport: Plugin.Definition = Plugin.define({
         </ViewportCanvas>
       ),
     })
-
-    ctx.provide(ViewportContract, {size: shown, set: (size) => void choose(size)})
   },
 })
 
