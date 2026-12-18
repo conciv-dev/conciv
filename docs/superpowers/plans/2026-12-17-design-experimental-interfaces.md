@@ -4,7 +4,7 @@
 
 **Goal:** Create `packages/plugins/design-experimental` holding the complete interface surface of the new design plugin — the zod hint vocabulary, the model and edge types, every service tag and every machine signature — with no runtime.
 
-**Architecture:** One private package. zod is the law: the hint vocabulary is the tools' output schema, and `z.number()` appears in exactly one file. Services are Effect `Context.Service` tags with no Layers; machines are exported function _types_ with no bodies. Tests prove what the schema refuses, not what any implementation does.
+**Architecture:** One private package. zod is the law: the hint vocabulary is the tools' output schema, and inside it `z.number()` appears only in `escape.ts` and `reflow.ts`. Services are Effect `Context.Service` tags with no Layers; machines are exported function _types_ with no bodies. Tests prove what the schema refuses, not what any implementation does.
 
 **Tech Stack:** TypeScript, zod (catalog), effect (catalog), vitest, tsdown, tsnapi.
 
@@ -17,7 +17,7 @@
 - No `any`, no `as`, no `@ts-ignore`.
 - Imports in three sorted groups. Files under 600 lines.
 - Dependencies come from the catalog (`"zod": "catalog:"`, `"effect": "catalog:"`); no new dependency is added.
-- `z.number()` and `z.number().int()` appear only in `src/hints/escape.ts` and `src/hints/reflow.ts`. Every other numeric field is a token, a relation, a percentage string or a ratio string.
+- Inside `src/hints/`, `z.number()` and `z.number().int()` appear only in `escape.ts` and `reflow.ts`: every other hint field is a token, a relation, a percentage string or a ratio string. Outside `src/hints/` a number is a number (`confidence`, `margin`, a ballot score, a count), which is why the test that guards the invariant scopes itself to `src/hints/`.
 - Spacing, size and icon rules of `packages/uno-preset/README.md` do not apply: this package ships no CSS.
 - `packages/plugins/design` is not touched by any task in this plan.
 
