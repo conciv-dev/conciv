@@ -58,7 +58,6 @@
     "@conciv/frontend-plugin-api": "workspace:^",
     "@conciv/unplugin": "workspace:*",
     "@floating-ui/dom": "catalog:",
-    "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/test-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",

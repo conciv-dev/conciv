@@ -162,8 +162,10 @@ describe('the agent shows the user a phone layout', () => {
     const reply = await screen.findByRole('article', {name: 'Reply to: Show me this on a phone'})
     expect(await within(reply).findByText('Here is the storefront at phone width')).toBeVisible()
     const card = within(within(reply).getByRole('list', {name: 'Execution trace'})).getByRole('listitem')
-    expect(within(card).getByRole('button', {name: /Showed the page at 390 × 844/})).toBeVisible()
-    expect(within(card).getByRole('status')).toHaveTextContent('The page is at 390 × 844')
+    const trigger = within(card).getByRole('button', {name: 'succeeded Called viewport_set'})
+    expect(trigger).toBeVisible()
+    await user.click(trigger)
+    expect(within(card).getByText(/width: 390, height: 844/)).toBeVisible()
   })
 })
 

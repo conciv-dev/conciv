@@ -16,7 +16,7 @@ const PRESETS: readonly Preset[] = [
   {id: 'laptop', size: {width: 1280, height: 800}},
 ]
 
-export function sizeLabel(size: Size): string {
+function sizeLabel(size: Size): string {
   return `${size.width} × ${size.height}`
 }
 
@@ -25,7 +25,7 @@ export function presetId(size: Size | null): string | null {
   return PRESETS.find((preset) => preset.size.width === size.width && preset.size.height === size.height)?.id ?? null
 }
 
-export function sizeSentence(size: Size | null): string {
+function sizeSentence(size: Size | null): string {
   return size === null ? 'The page is at the real window size' : `The page is at ${sizeLabel(size)}`
 }
 

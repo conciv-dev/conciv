@@ -5169,9 +5169,6 @@ importers:
       '@floating-ui/dom':
         specifier: 'catalog:'
         version: 1.8.0
-      '@internal/frontend-app-api':
-        specifier: workspace:*
-        version: link:../../frontend-app-api
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
