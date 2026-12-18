@@ -1,0 +1,65 @@
+import {z} from 'zod'
+import {HintSchema} from '../hints/hint.js'
+import {RefSchema} from '../model/ref.js'
+
+export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
+
+export type Region = z.infer<typeof RegionSchema>
+
+export const VerdictSchema = z.enum(['unbuilt', 'partial', 'done'])
+
+export type Verdict = z.infer<typeof VerdictSchema>
+
+export const DesignRefSchema = z.object({file: z.string().trim().min(1), node: z.string().trim().min(1)})
+
+export type DesignRef = z.infer<typeof DesignRefSchema>
+
+export const PageRefSchema = z.object({tab: z.string().trim().min(1), route: z.string().min(1)})
+
+export type PageRef = z.infer<typeof PageRefSchema>
+
+const nothingPendingWhenComplete = (answer: {complete: boolean; pending: readonly unknown[]}) =>
+  !answer.complete || answer.pending.length === 0
+
+const COMPLETE_MEANS_NOTHING_PENDING = 'a complete answer lists nothing pending'
+
+export const GetInputSchema = z.object({
+  design: z.string().trim().min(1),
+  page: PageRefSchema.nullable(),
+  region: RegionSchema.nullable(),
+  document: z.unknown().nullable(),
+})
+
+export type GetInput = z.infer<typeof GetInputSchema>
+
+export const GetOutputSchema = z
+  .object({
+    design: DesignRefSchema,
+    regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
+    hints: z.array(HintSchema),
+    unpaired: z.array(RefSchema),
+    pins: z.number().int().nonnegative(),
+    complete: z.boolean(),
+    pending: z.array(RefSchema),
+  })
+  .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
+
+export type GetOutput = z.infer<typeof GetOutputSchema>
+
+export const CheckInputSchema = z.object({region: RegionSchema, page: PageRefSchema.nullable()})
+
+export type CheckInput = z.infer<typeof CheckInputSchema>
+
+export const CheckOutputSchema = z
+  .object({
+    region: RegionSchema,
+    verdict: VerdictSchema,
+    hints: z.array(HintSchema),
+    honoured: z.array(RefSchema),
+    unpaired: z.array(RefSchema),
+    complete: z.boolean(),
+    pending: z.array(RefSchema),
+  })
+  .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
+
+export type CheckOutput = z.infer<typeof CheckOutputSchema>
