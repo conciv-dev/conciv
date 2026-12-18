@@ -367,9 +367,13 @@ describe.concurrent('session.synthetic', () => {
     )
     expect((await widget.logs.query({where: 'has(data.abort)'})).events).toEqual([])
 
+    reconnected.close()
+    await changes.next()
+    expect((await closings.next()).value).toMatchObject({type: 'tab.closed', data: {tabId: FIRST_TAB}})
+    await expect(widget.tabs.list({})).resolves.toEqual({tabs: [], focusedTabId: null})
+
     reading.abort()
     await changes.return?.()
-    reconnected.close()
     await engine.restart()
     await expect(widget.tabs.list({})).resolves.toEqual({tabs: [], focusedTabId: null})
 

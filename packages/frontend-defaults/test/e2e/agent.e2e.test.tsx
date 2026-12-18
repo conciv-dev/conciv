@@ -2,7 +2,7 @@ import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
-import {makeBrowserEngineConnection, makeRpcClient} from '@conciv/client'
+import {makeRpcClient} from '@conciv/client'
 import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
@@ -558,31 +558,34 @@ describe('the agent moves to another session on the same widget', () => {
   })
 })
 
-describe('a second page that connects', () => {
-  test('it is listed beside the page a call waits on and ends no call; that page closing ends it', async ({
+describe('a second document of the same named widget', () => {
+  test('it claims an id of its own, both pages are listed, the call waiting on the first page is untouched, and that page closing ends it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
-    await showWidget(engine)
     const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    const lateShip = engine.session.tool('agent_act').failure({steps: [{ref: 'Ship the release', action: 'press'}]})
-    await screen.findByRole('group', {name: 'Permission request'})
+    const first = await engine.event('tab.opened')
+    await mountShell({
+      engine: {address: engine.address},
+      id: 'release-desk',
+      plugins: [releaseDesk()],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
+    })
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await first.arrived
     const [shownTab] = (await host.tabs.list({})).tabs
     expect(shownTab).toEqual(expect.objectContaining({id: expect.any(String)}))
-    const otherTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-0000000000b1')
-    const otherOpened = await engine.event('tab.opened', {data: {tabId: otherTab}})
-    const other = makeBrowserEngineConnection(engine.address.apiBase, {
-      token: engine.address.token,
-      page: () => ({
-        id: otherTab,
-        url: 'http://localhost:5173/other',
-        title: 'Another page',
-        focused: false,
-        visible: true,
-      }),
-    })
-    await otherOpened.arrived
-    expect((await host.tabs.list({})).tabs.map((tab) => tab.id).toSorted()).toEqual([shownTab?.id, otherTab].toSorted())
+
+    const lateShip = engine.session.tool('agent_act').failure({steps: [{ref: 'Ship the release', action: 'press'}]})
+    await screen.findByRole('group', {name: 'Permission request'})
+    const second = await engine.event('tab.opened')
+    await mountShell({engine: {address: engine.address}, id: 'release-desk', initialEntries: ['/']})
+    await second.arrived
+
+    const listed = (await host.tabs.list({})).tabs
+    expect(listed).toHaveLength(2)
+    const claimed = listed.map((tab) => tab.id).filter((id) => id !== shownTab?.id)
+    expect(claimed).toEqual([expect.stringMatching(new RegExp(`^${shownTab?.id}\\.[0-9a-f-]+$`))])
     await expect.element(page.getByRole('group', {name: 'Permission request'})).toBeInTheDocument()
 
     cleanup()
@@ -591,7 +594,6 @@ describe('a second page that connects', () => {
         error: expect.objectContaining({message: 'The conciv widget on that page closed before it answered.'}),
       }),
     )
-    other.dispose()
   })
 })
 

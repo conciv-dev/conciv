@@ -4,7 +4,7 @@ import {test} from '../utils/engine-test.js'
 import {BrowserTabId} from '@conciv/types/chat-types'
 
 describe('untrusted socket', () => {
-  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize, with no id to act on it by, the page is gone once it closes or logs in, and the browser may call everything once it logs in, where its page with no chat yet is listed with its tab id, href, title and state and no session', async ({
+  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize, with no id to act on it by, signing in turns that page into a shown page listed with its tab id, href, title and state and no session while the page of a browser that has not signed in stays one to authorize, and every page is gone once its socket closes', async ({
     createEngine,
     untrusted,
     mcpAgent,
@@ -44,9 +44,6 @@ describe('untrusted socket', () => {
     expect(aboutRow).not.toHaveProperty('tab')
     expect(aboutRow).not.toHaveProperty('session')
 
-    closing.close()
-    await expect.poll(() => listedTabs({})).toEqual([aboutRow])
-
     const signedIn = await engine.event('tab.opened', {data: {tabId: about.id}})
     await expect(browser.rpc.auth.exchange({code: await engine.loginCode()})).resolves.toEqual({
       type: 'trusted',
@@ -58,6 +55,7 @@ describe('untrusted socket', () => {
 
     expect(await listedTabs({})).toEqual([
       expect.objectContaining({href: about.url, pageTitle: about.title, state: 'visible'}),
+      expect.objectContaining({href: pricing.url, pageTitle: pricing.title, state: 'unauthorized'}),
     ])
     const [pageRow] = await listedTabs({})
     expect(pageRow).toMatchObject({tab: about.id})
@@ -65,6 +63,7 @@ describe('untrusted socket', () => {
     expect(pageRow).not.toHaveProperty('sessionTitle')
 
     const left = await engine.event('tab.closed', {data: {tabId: about.id}})
+    closing.close()
     browser.close()
     await left.arrived
     expect(await listedTabs({})).toEqual([])
