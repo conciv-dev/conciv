@@ -16,6 +16,7 @@ export declare const Viewport: {
   readonly methods: {
     get: {
       input: z.ZodObject<{
+        sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
         tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
       }, z.core.$strip>;
       output: z.ZodObject<{
@@ -29,6 +30,7 @@ export declare const Viewport: {
     };
     set: {
       input: z.ZodObject<{
+        sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
         tabId: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
         size: z.ZodNullable<z.ZodObject<{
           width: z.ZodInt;

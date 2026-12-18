@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import * as Rpc from '@conciv/protocol/schema/rpc'
-import {BrowserTabId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 
 const Side = z.int().min(200).max(4000)
 
@@ -19,8 +19,11 @@ export type ViewportState = z.infer<typeof ViewportStateSchema>
 export const Viewport = Rpc.define({
   id: 'viewport',
   methods: {
-    get: {input: z.object({tabId: BrowserTabId}), output: ViewportStateSchema},
-    set: {input: z.object({tabId: BrowserTabId, size: SizeSchema.nullable()}), output: ViewportStateSchema},
+    get: {input: z.object({sessionId: SessionId, tabId: BrowserTabId}), output: ViewportStateSchema},
+    set: {
+      input: z.object({sessionId: SessionId, tabId: BrowserTabId, size: SizeSchema.nullable()}),
+      output: ViewportStateSchema,
+    },
   },
   events: {changed: {schema: ViewportStateSchema}},
 })

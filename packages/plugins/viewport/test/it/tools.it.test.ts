@@ -15,7 +15,7 @@ describe('the agent shows the page at another viewport size', () => {
     expect(request?.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(['viewport_set']))
 
     const refused = await engine.session.tool('viewport_set').failure({size: {width: 390, height: 844}})
-    expect(refused.message).toContain('No browser tab of this session is open.')
+    expect(refused.message).toContain('No browser tab is open.')
     expect(refused.message).toContain('Ask the user to open the page with the conciv panel')
   })
 })

@@ -1,12 +1,11 @@
 import {readFile} from 'node:fs/promises'
-import {Effect, Option} from 'effect'
+import {Effect} from 'effect'
 import {z} from 'zod'
 import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {RpcClient} from '@conciv/backend-plugin-api/effect/rpc'
 import {Definition as PageDefinition} from '@conciv/protocol/page'
 import type {SystemError} from '@conciv/protocol/schema/rpc'
-import type {BrowserTabId} from '@conciv/types/chat-types'
 import {viewportErrors} from './errors/errors.js'
 import {RESOLVED_RUNTIME_ID, RUNTIME_ID, claims, withRuntimeImport} from './inject.js'
 import {Viewport, ViewportStateSchema, type Size} from './rpc.js'
@@ -52,33 +51,10 @@ function dispatch(ctx: Pick<Context, 'rpc'>): Dispatch {
   }
 }
 
-function findSession(ctx: Pick<Context, 'browserTabs'>, tabId: BrowserTabId) {
-  return ctx.browserTabs.sessions().pipe(
-    Effect.flatMap((sessions) =>
-      Effect.findFirst(sessions, (sessionId) =>
-        ctx.browserTabs.list(sessionId).pipe(Effect.map((listed) => listed.tabs.some((tab) => tab.id === tabId))),
-      ),
-    ),
-    Effect.flatMap((found) =>
-      Option.isSome(found)
-        ? Effect.succeed(found.value)
-        : Effect.fail(viewportErrors.NO_RUNTIME({data: {detail: `no session holds the browser tab ${tabId}`}})),
-    ),
-  )
-}
-
-function registerRpc(ctx: Pick<Context, 'rpc' | 'browserTabs'>, page: Dispatch) {
+function registerRpc(ctx: Pick<Context, 'rpc'>, page: Dispatch) {
   return ctx.rpc.register(Viewport, {
-    get: ({tabId}) =>
-      findSession(ctx, tabId).pipe(
-        Effect.flatMap((sessionId) => page.get({sessionId, tabId})),
-        Effect.orDie,
-      ),
-    set: ({tabId, size}) =>
-      findSession(ctx, tabId).pipe(
-        Effect.flatMap((sessionId) => page.set({sessionId, tabId}, size)),
-        Effect.orDie,
-      ),
+    get: ({sessionId, tabId}) => page.get({sessionId, tabId}).pipe(Effect.orDie),
+    set: ({sessionId, tabId, size}) => page.set({sessionId, tabId}, size).pipe(Effect.orDie),
   })
 }
 
