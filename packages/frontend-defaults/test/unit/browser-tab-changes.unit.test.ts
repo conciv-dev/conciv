@@ -12,33 +12,33 @@ describe('a page the widget derives from its host', () => {
 
       const checkout = 'https://shop.test/checkout?plant=fern&token=abc123#conciv_otp=654321'
       const [focused, refocused] = createSignal(false)
-      const page = createBrowserPage(createBrowserTabId(), () => ({
-        url: checkout,
-        title: 'Checkout',
-        focused: focused(),
-        visible: true,
-      }))
+      const [redactors, contribute] = createSignal<readonly ((href: string) => string)[]>([])
+      const read = createBrowserPage(
+        createBrowserTabId(),
+        () => ({url: checkout, title: 'Checkout', focused: focused(), visible: true}),
+        redactors,
+      )
 
-      expect(page.read().url).toBe('https://shop.test')
-      const release = page.redactUrls([(href) => href])
-      expect(page.read().url).toBe('https://shop.test/checkout?plant=fern&token=%5Bredacted%5D')
+      expect(read().url).toBe('https://shop.test')
+      contribute([(href) => href])
+      expect(read().url).toBe('https://shop.test/checkout?plant=fern&token=%5Bredacted%5D')
 
-      const unfocused = page.read()
+      const unfocused = read()
       expect(unfocused.focused).toBe(false)
       refocused(true)
-      const gained = page.read()
+      const gained = read()
       expect(gained).toEqual({...unfocused, focused: true})
       expect(keptByTheEngine(unfocused, gained)).toBe(true)
 
       refocused(false)
-      const lost = page.read()
+      const lost = read()
       expect(lost.focused).toBe(false)
       expect(keptByTheEngine(gained, lost)).toBe(false)
       refocused(true)
-      expect(keptByTheEngine(lost, page.read())).toBe(true)
+      expect(keptByTheEngine(lost, read())).toBe(true)
 
-      release()
-      expect(page.read().url).toBe('https://shop.test')
+      contribute([])
+      expect(read().url).toBe('https://shop.test')
       dispose()
     })
   })

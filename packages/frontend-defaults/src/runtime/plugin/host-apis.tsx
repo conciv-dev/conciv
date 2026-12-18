@@ -50,7 +50,8 @@ import {createPrefersDark} from '@solid-primitives/media'
 import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
-import {useConnected, useEngine, usePluginClient, useRpc, useWidgetPage} from '../../app/engine-provider.js'
+import {useConnected, useEngine, usePluginClient, useRpc} from '../../app/engine-provider.js'
+import {useUrlRedactors} from '../../app/url-redactors-provider.js'
 import {usePlatform} from '../../app/platform.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
 import {useNotices, useAnnounce, useAttention} from '../../shell/notice-context'
@@ -528,9 +529,9 @@ export function createPluginAttachment(apis: HostApis) {
     return key && view?.key === key ? view : undefined
   })
 
-  const page = useWidgetPage()
+  const {contribute} = useUrlRedactors()
   const browserTab = Object.freeze({id: useBrowserTab().tab})
-  createMemo(() => onCleanup(page.redactUrls(host.list(BrowserTabUrl).map((entry) => entry.redact))))
+  createMemo(() => onCleanup(contribute(host.list(BrowserTabUrl).map((entry) => entry.redact))))
 
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 

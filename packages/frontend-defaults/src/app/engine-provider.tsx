@@ -15,8 +15,9 @@ import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {causeFrom, tabErrors, widgetErrors} from '@conciv/errors'
 
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
-import {createBrowserPage, keptByTheEngine, type BrowserPage} from '../runtime/browser-tab/page.js'
+import {createBrowserPage, keptByTheEngine} from '../runtime/browser-tab/page.js'
 import {documentPage} from './document-page.js'
+import {useUrlRedactors} from './url-redactors-provider.js'
 import {createBrowserEngine} from './browser-engine.js'
 import {createConnectionStatus} from './connection-status.js'
 import {usePlatform, type ConnectedEngine, type Platform} from './platform.js'
@@ -29,7 +30,6 @@ type EngineContext = {
   readonly bind: (apiBase: string, token: string | undefined) => void
   readonly session: {read: () => string | null}
   readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils}
-  readonly page: BrowserPage
   readonly pluginClient: ConcivClient
   readonly connection: ReturnType<typeof createConnectionStatus>
 }
@@ -39,8 +39,12 @@ const engineContext = createSimpleContext({
   gate: false,
   init: (): EngineContext => {
     const platform = usePlatform()
-    const page = createBrowserPage(useBrowserTab().tab, platform.host.page ?? documentPage())
-    const opened = openEngine(platform, page.read)
+    const read = createBrowserPage(
+      useBrowserTab().tab,
+      platform.host.page ?? documentPage(),
+      useUrlRedactors().redactors,
+    )
+    const opened = openEngine(platform, read)
     const engine = opened.engine
     const firstEngine = untrack(engine)
     const servers = firstEngine === undefined
@@ -50,7 +54,7 @@ const engineContext = createSimpleContext({
       {session: () => session.read()},
     )
     const utils = makeQueryUtils(client)
-    reportPage(page, client)
+    reportPage(read, client)
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
@@ -61,7 +65,6 @@ const engineContext = createSimpleContext({
       servers,
       bind,
       session,
-      page,
       rpc: {client, utils},
       pluginClient: Conciv.make(client, {server: () => engine()?.apiBase ?? ''}),
       connection: createConnectionStatus({engine, servers, platform}),
@@ -74,9 +77,8 @@ export const useEngine = engineContext.use
 export const useEngineReachability = () => engineContext.use().connection.reachability
 export const useConnected = () => engineContext.use().connection.connected
 export const useRpc = (): EngineContext['rpc'] => engineContext.use().rpc
-export const useWidgetPage = (): BrowserPage => engineContext.use().page
 
-function reportPage(page: BrowserPage, client: EngineClient): void {
+function reportPage(read: Accessor<BrowserTab>, client: EngineClient): void {
   const {report} = useSetupErrors()
   const sending = new AbortController()
   onCleanup(() => sending.abort())
@@ -87,7 +89,7 @@ function reportPage(page: BrowserPage, client: EngineClient): void {
   }
   createEffect(
     on(
-      page.read,
+      read,
       (tab, sent) => {
         if (sent === undefined || keptByTheEngine(sent, tab)) write(tab)
       },

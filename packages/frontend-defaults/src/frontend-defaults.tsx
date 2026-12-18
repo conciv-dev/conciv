@@ -5,6 +5,7 @@ import type {Log} from 'evlog'
 import {createConcivRouter} from './router.js'
 import {PlatformProvider, type Platform} from './app/platform.js'
 import {BrowserTabProvider} from './runtime/browser-tab/browser-tab-provider.js'
+import {UrlRedactorsProvider} from './app/url-redactors-provider.js'
 import {WidgetLogProvider} from './app/widget-log-provider.js'
 import {SetupErrorsProvider} from './app/setup-errors.js'
 import {PageHostProvider} from './app/page-host-provider.js'
@@ -68,25 +69,27 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
       <QueryProvider>
         <PageHostProvider>
           <SetupErrorsProvider>
-            <BrowserTabProvider>
-              <EngineProvider>
-                <WidgetLogProvider>
-                  <LoginProvider>
-                    <NoticesProvider>
-                      <PreferencesProvider>
-                        <DraftsProvider>
-                          <SessionsProvider>
-                            <HistoryProvider>
-                              <WidgetApp />
-                            </HistoryProvider>
-                          </SessionsProvider>
-                        </DraftsProvider>
-                      </PreferencesProvider>
-                    </NoticesProvider>
-                  </LoginProvider>
-                </WidgetLogProvider>
-              </EngineProvider>
-            </BrowserTabProvider>
+            <UrlRedactorsProvider>
+              <BrowserTabProvider>
+                <EngineProvider>
+                  <WidgetLogProvider>
+                    <LoginProvider>
+                      <NoticesProvider>
+                        <PreferencesProvider>
+                          <DraftsProvider>
+                            <SessionsProvider>
+                              <HistoryProvider>
+                                <WidgetApp />
+                              </HistoryProvider>
+                            </SessionsProvider>
+                          </DraftsProvider>
+                        </PreferencesProvider>
+                      </NoticesProvider>
+                    </LoginProvider>
+                  </WidgetLogProvider>
+                </EngineProvider>
+              </BrowserTabProvider>
+            </UrlRedactorsProvider>
           </SetupErrorsProvider>
         </PageHostProvider>
       </QueryProvider>

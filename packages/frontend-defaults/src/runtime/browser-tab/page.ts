@@ -1,20 +1,14 @@
-import {createMemo, createSignal, type Accessor} from 'solid-js'
+import {createMemo, type Accessor} from 'solid-js'
 import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import {SECRET_KEY} from '@conciv/types/secret-key'
 import type {HostPage} from '../../app/platform.js'
+import type {RedactUrl} from '../../app/url-redactors-provider.js'
 
 const URL_MAX = BrowserTab.shape.url.maxLength ?? Number.POSITIVE_INFINITY
 
 const TITLE_MAX = BrowserTab.shape.title.maxLength ?? Number.POSITIVE_INFINITY
-
-type RedactUrl = (href: string) => string
-
-export type BrowserPage = {
-  readonly read: Accessor<BrowserTab>
-  readonly redactUrls: (redactors: readonly RedactUrl[]) => () => void
-}
 
 function redactedPairs(text: string): string {
   const pairs = [...new URLSearchParams(text.slice(1))]
@@ -47,14 +41,17 @@ export function keptByTheEngine(sent: BrowserTab, next: BrowserTab): boolean {
   return next.focused && !sent.focused
 }
 
-export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPage {
-  const [contributed, contribute] = createSignal<readonly (readonly RedactUrl[])[]>([])
-  const read = createMemo<BrowserTab, undefined>(
+export function createBrowserPage(
+  tab: BrowserTabId,
+  host: HostPage,
+  redactors: () => readonly RedactUrl[],
+): Accessor<BrowserTab> {
+  return createMemo<BrowserTab, undefined>(
     () => {
       const current = host()
       return {
         id: tab,
-        url: shownUrl(current.url, contributed().flat()).slice(0, URL_MAX),
+        url: shownUrl(current.url, redactors()).slice(0, URL_MAX),
         title: current.title.slice(0, TITLE_MAX),
         focused: current.focused,
         visible: current.visible,
@@ -63,11 +60,4 @@ export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPag
     undefined,
     {equals: samePage},
   )
-  return {
-    read,
-    redactUrls: (redactors) => {
-      contribute((held) => [...held, redactors])
-      return () => contribute((held) => held.filter((entries) => entries !== redactors))
-    },
-  }
 }
