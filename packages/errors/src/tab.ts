@@ -6,6 +6,11 @@ export const tabErrors = /* @__PURE__ */ defineErrorCatalog('tab', {
     why: 'The browser refused the Web Lock request.',
     fix: 'Nothing to do: the widget keeps the id without the lock.',
   },
+  NOT_REPORTED: {
+    message: 'The page change could not be reported to the engine.',
+    why: 'The engine refused or never answered the tabs.state write that carries the page.',
+    fix: 'Nothing to do: the widget reports the page again on its next change.',
+  },
   NOT_OPEN: {
     status: 503,
     message: 'The browser tab is not open on this engine.',

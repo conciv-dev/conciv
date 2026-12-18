@@ -11,9 +11,8 @@ export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcCo
   return {
     state: os.tabs.state.handler(
       handlerGen(function* ({input, context}) {
-        const shown = callerShown(context)
-        if (shown === null) return yield* Effect.fail(tabErrors.NOT_OPEN())
-        const holder = yield* Effect.tryPromise({try: () => shown.holder, catch: () => tabErrors.NOT_OPEN()})
+        const holder = callerShown(context)?.holder ?? null
+        if (holder === null) return yield* Effect.fail(tabErrors.NOT_OPEN())
         yield* Tab.Service.use((tabs) => tabs.update(input.tab, holder))
         return {ok: true as const}
       }),

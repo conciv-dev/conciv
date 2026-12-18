@@ -14,7 +14,7 @@ export type RpcContext = {
 export type RpcHeaders = Readonly<Record<string, string | string[] | undefined>>;
 export type RpcShownPage = {
   readonly page: BrowserTabId;
-  readonly holder: Promise<BrowserTabHolder>;
+  readonly holder: BrowserTabHolder | null;
 };
 export type RpcSocketTrust = {
   allows: (_: readonly string[]) => boolean;
