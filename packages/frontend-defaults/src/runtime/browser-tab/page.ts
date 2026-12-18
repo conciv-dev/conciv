@@ -15,7 +15,7 @@ type RedactUrl = (href: string) => string
 
 type RedactUrls = () => readonly RedactUrl[]
 
-export type BrowserPage = {
+type BrowserPage = {
   readonly page: () => BrowserTab
   readonly redactUrls: (source: RedactUrls) => () => void
   readonly onChange: (report: (page: BrowserTab) => void, signal: AbortSignal) => void
