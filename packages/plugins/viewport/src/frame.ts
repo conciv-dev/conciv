@@ -1,4 +1,5 @@
 import {viewportErrors} from './errors/errors.js'
+import type {Ledger} from './ledger.js'
 
 const CLASS = 'conciv-vp'
 
@@ -18,19 +19,6 @@ const TOP_LAYER = [
   ['overflow', 'visible'],
   ['position', 'fixed'],
   ['inset', '0'],
-]
-
-const PROPERTIES = [
-  '--conciv-w',
-  '--conciv-h',
-  '--conciv-vw',
-  '--conciv-vh',
-  '--conciv-vmin',
-  '--conciv-vmax',
-  '--conciv-body',
-  '--conciv-band',
-  '--conciv-top',
-  '--conciv-lift',
 ]
 
 const RULES = `html.${CLASS} {
@@ -79,64 +67,52 @@ const originals = capture()
 export type Size = {width: number; height: number}
 
 export type FrameHandle = {
-  close: () => void
   probe: (query: string) => boolean
   origin: () => {x: number; y: number}
   size: () => Size
   content: () => Size
   lock: (locked: boolean) => void
+  scroller: () => Element
 }
 
-export function openFrame(size: Size): FrameHandle {
+export function openFrame(size: Size, ledger: Ledger): FrameHandle {
   if (originals === undefined) throw viewportErrors.NO_RUNTIME()
   const root = document.documentElement
-  const hadStyle = root.hasAttribute('style')
-  const hadClass = root.hasAttribute('class')
-  const background = canvasBackground()
   const band = scrollbarBand()
   const state = {reserved: 0, locked: false}
+  const hoisted = new Set<HTMLElement>()
+  const scroller = () => (state.locked ? root : document.body)
   const style = document.createElement('style')
   style.textContent = RULES
-  document.head.append(style)
+  ledger.apply({kind: 'node', parent: document.head, node: style})
   const flow = flowOffsets()
-  setProperties(root, size, background)
-  root.style.setProperty('--conciv-top', `${flow.top}px`)
-  root.style.setProperty('--conciv-lift', `${flow.lift}px`)
-  root.style.setProperty('--conciv-band', '0px')
-  root.classList.add(CLASS)
-  const probe = openProbe(size)
-  const scroller = () => (state.locked ? root : document.body)
+  for (const [name, value] of properties(size, canvasBackground()))
+    ledger.apply({kind: 'style', target: root, name: name ?? '', next: value ?? ''})
+  ledger.apply({kind: 'style', target: root, name: '--conciv-top', next: `${flow.top}px`})
+  ledger.apply({kind: 'style', target: root, name: '--conciv-lift', next: `${flow.lift}px`})
+  ledger.apply({kind: 'style', target: root, name: '--conciv-band', next: '0px'})
+  ledger.apply({kind: 'class', target: root, name: CLASS, next: true})
+  const probe = probeFrame(size)
+  ledger.apply({kind: 'node', parent: root, node: probe})
   const reserve = () => {
     const target = scroller()
     const next = originals.readScrollHeight(target) > originals.readClientHeight(target) ? band : 0
     if (next === state.reserved) return
     state.reserved = next
-    root.style.setProperty('--conciv-band', `${next}px`)
+    ledger.apply({kind: 'style', target: root, name: '--conciv-band', next: `${next}px`})
   }
-  const widgets = hoistWidgets()
+  const hoist = () => hoistWidgets(hoisted, ledger)
   const sizes = new ResizeObserver(reserve)
-  sizes.observe(root)
-  sizes.observe(document.body)
+  ledger.apply({kind: 'measure', observer: sizes, target: root})
+  ledger.apply({kind: 'measure', observer: sizes, target: document.body})
   const content = new MutationObserver(() => {
     reserve()
-    widgets.hoist()
+    hoist()
   })
-  content.observe(root, {childList: true, subtree: true})
+  ledger.apply({kind: 'watch', observer: content, target: root, options: {childList: true, subtree: true}})
   reserve()
-  widgets.hoist()
+  hoist()
   return {
-    close: () => {
-      sizes.disconnect()
-      content.disconnect()
-      widgets.release()
-      probe.remove()
-      style.remove()
-      root.classList.remove(CLASS)
-      root.classList.remove(LOCK)
-      for (const name of PROPERTIES) root.style.removeProperty(name)
-      if (!hadStyle) root.removeAttribute('style')
-      if (!hadClass) root.removeAttribute('class')
-    },
     probe: (query) => {
       const view = probe.contentWindow
       return view === null ? originals.askReal(query).matches : view.matchMedia(query).matches
@@ -149,27 +125,22 @@ export function openFrame(size: Size): FrameHandle {
     content: () => ({width: size.width - state.reserved, height: size.height}),
     lock: (locked: boolean) => {
       state.locked = locked
-      root.classList.toggle(LOCK, locked)
+      ledger.apply({kind: 'class', target: root, name: LOCK, next: locked})
       reserve()
     },
+    scroller,
   }
 }
 
-function hoistWidgets() {
-  const held = new Map<HTMLElement, {popover: string | null; style: string | null}>()
-  return {
-    hoist: () => {
-      for (const host of held.keys()) if (!host.isConnected) held.delete(host)
-      for (const node of document.querySelectorAll(WIDGET)) {
-        if (!hoistable(node) || held.has(node)) continue
-        held.set(node, {popover: node.getAttribute('popover'), style: node.getAttribute('style')})
-        lift(node)
-      }
-    },
-    release: () => {
-      for (const [host, kept] of held) putBack(host, kept)
-      held.clear()
-    },
+function hoistWidgets(hoisted: Set<HTMLElement>, ledger: Ledger): void {
+  for (const host of hoisted) if (!host.isConnected) hoisted.delete(host)
+  for (const node of document.querySelectorAll(WIDGET)) {
+    if (!hoistable(node) || hoisted.has(node)) continue
+    hoisted.add(node)
+    ledger.apply({kind: 'attribute', target: node, name: 'popover', next: 'manual'})
+    ledger.apply({kind: 'popover', target: node})
+    for (const [name, value] of TOP_LAYER)
+      ledger.apply({kind: 'style', target: node, name: name ?? '', next: value ?? '', priority: 'important'})
   }
 }
 
@@ -177,20 +148,6 @@ function hoistable(node: Element): node is HTMLElement {
   if (!(node instanceof HTMLElement) || typeof node.showPopover !== 'function') return false
   if (node.matches(':popover-open')) return false
   return getComputedStyle(node).position === 'fixed'
-}
-
-function lift(host: HTMLElement): void {
-  host.setAttribute('popover', 'manual')
-  host.showPopover()
-  for (const [name, value] of TOP_LAYER) host.style.setProperty(name ?? '', value ?? '', 'important')
-}
-
-function putBack(host: HTMLElement, kept: {popover: string | null; style: string | null}): void {
-  if (host.isConnected && host.matches(':popover-open')) host.hidePopover()
-  if (kept.popover === null) host.removeAttribute('popover')
-  else host.setAttribute('popover', kept.popover)
-  if (kept.style === null) host.removeAttribute('style')
-  else host.setAttribute('style', kept.style)
 }
 
 function flowOffsets(): {top: number; lift: number} {
@@ -226,14 +183,16 @@ function scrollbarBand(): number {
   return band
 }
 
-function setProperties(root: HTMLElement, size: Size, background: string): void {
-  root.style.setProperty('--conciv-w', `${size.width}px`)
-  root.style.setProperty('--conciv-h', `${size.height}px`)
-  root.style.setProperty('--conciv-vw', `${size.width / 100}px`)
-  root.style.setProperty('--conciv-vh', `${size.height / 100}px`)
-  root.style.setProperty('--conciv-vmin', `${Math.min(size.width, size.height) / 100}px`)
-  root.style.setProperty('--conciv-vmax', `${Math.max(size.width, size.height) / 100}px`)
-  root.style.setProperty('--conciv-body', background)
+function properties(size: Size, background: string): string[][] {
+  return [
+    ['--conciv-w', `${size.width}px`],
+    ['--conciv-h', `${size.height}px`],
+    ['--conciv-vw', `${size.width / 100}px`],
+    ['--conciv-vh', `${size.height / 100}px`],
+    ['--conciv-vmin', `${Math.min(size.width, size.height) / 100}px`],
+    ['--conciv-vmax', `${Math.max(size.width, size.height) / 100}px`],
+    ['--conciv-body', background],
+  ]
 }
 
 function canvasBackground(): string {
@@ -249,11 +208,10 @@ function clear(color: string): boolean {
   return parts?.length === 4 && Number(parts[3]) === 0
 }
 
-function openProbe(size: Size): HTMLIFrameElement {
+function probeFrame(size: Size): HTMLIFrameElement {
   const probe = document.createElement('iframe')
   probe.setAttribute('aria-hidden', 'true')
   probe.tabIndex = -1
   probe.style.cssText = `position: fixed; left: 0; top: 0; width: ${size.width}px; height: ${size.height}px; border: 0; opacity: 0; pointer-events: none;`
-  document.documentElement.append(probe)
   return probe
 }

@@ -1,6 +1,7 @@
 /* oxlint-disable conciv/no-comments -- the one comment this package carries, on the lines it is about */
 import {asProbeQuery, sizeish} from './rewrite.js'
 import type {FrameHandle} from './frame.js'
+import type {Ledger, Mutation} from './ledger.js'
 
 type Place = {host: object; key: string}
 
@@ -10,7 +11,7 @@ type LiveObserver = {rebuild: () => void}
 
 const POINT_METHODS = ['elementFromPoint', 'elementsFromPoint', 'caretPositionFromPoint', 'caretRangeFromPoint']
 
-export function patchSurfaces(frame: FrameHandle) {
+export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
   const root = document.documentElement
   const live = {on: true, locked: bodyLocked()}
   const scroller = () => document.body
@@ -30,8 +31,6 @@ export function patchSurfaces(frame: FrameHandle) {
   const scrollWidth = accessor(Element.prototype, 'scrollWidth')
   const mouseX = accessor(MouseEvent.prototype, 'clientX')
   const mouseY = accessor(MouseEvent.prototype, 'clientY')
-  const askReal = window.matchMedia.bind(window)
-  const lists = new Set<LiveList>()
   const scrollPage = (options: ScrollToOptions) => scroller().scrollTo(options)
   const shiftRect = (rect: DOMRect) => {
     const origin = frame.origin()
@@ -128,7 +127,7 @@ export function patchSurfaces(frame: FrameHandle) {
       },
     })
   }
-  const undoes = [
+  const mutations: Mutation[] = [
     patch(place(window, 'innerWidth'), {get: () => frame.size().width}),
     patch(place(window, 'innerHeight'), {get: () => frame.size().height}),
     patch(place(window, 'outerWidth'), {get: () => frame.size().width}),
@@ -147,15 +146,6 @@ export function patchSurfaces(frame: FrameHandle) {
     patch(place(window, 'scroll'), {value: (x?: number | ScrollToOptions, y?: number) => scrollPage(asOptions(x, y))}),
     patch(place(window, 'scrollBy'), {
       value: (x?: number | ScrollToOptions, y?: number) => scroller().scrollBy(asOptions(x, y)),
-    }),
-    patch(place(window, 'matchMedia'), {
-      value: (query: string) => {
-        const asked = asProbeQuery(query)
-        if (!sizeish(asked)) return askReal(query)
-        const list = liveList({media: query, matches: () => frame.probe(asked)})
-        lists.add(list)
-        return list.target
-      },
     }),
     patch(place(root, 'clientWidth'), {
       get(this: Element) {
@@ -264,6 +254,7 @@ export function patchSurfaces(frame: FrameHandle) {
   const rebuild = () => {
     for (const observer of observers) observer.rebuild()
   }
+  for (const mutation of mutations) ledger.apply(mutation)
   const watcher = new MutationObserver(() => {
     const locked = bodyLocked()
     if (locked === live.locked) return
@@ -272,21 +263,34 @@ export function patchSurfaces(frame: FrameHandle) {
     rebuild()
   })
   frame.lock(live.locked)
-  watcher.observe(document.body, {attributeFilter: ['class', 'style'], attributes: true})
-  const undo = () => {
-    watcher.disconnect()
-    for (const step of undoes.toReversed()) step()
-    live.on = false
-    rebuild()
-    observers.clear()
-    lists.clear()
-  }
-  return Object.assign(undo, {
-    rebuild,
+  ledger.apply({
+    kind: 'watch',
+    observer: watcher,
+    target: document.body,
+    options: {attributeFilter: ['class', 'style'], attributes: true},
+  })
+  return {rebuild}
+}
+
+export function patchMedia(frame: FrameHandle, ledger: Ledger) {
+  const askReal = window.matchMedia.bind(window)
+  const lists = new Set<LiveList>()
+  ledger.apply(
+    patch(place(window, 'matchMedia'), {
+      value: (query: string) => {
+        const asked = asProbeQuery(query)
+        if (!sizeish(asked)) return askReal(query)
+        const list = liveList({media: query, matches: () => frame.probe(asked)})
+        lists.add(list)
+        return list.target
+      },
+    }),
+  )
+  return {
     recheck: () => {
       for (const list of lists) list.recheck()
     },
-  })
+  }
 }
 
 function bodyLocked(): boolean {
@@ -362,14 +366,6 @@ function place(host: object, key: string): Place {
   return {host, key}
 }
 
-function patch(target: Place, descriptor: PropertyDescriptor) {
-  const original = Object.getOwnPropertyDescriptor(target.host, target.key)
-  Object.defineProperty(target.host, target.key, {
-    configurable: true,
-    enumerable: original?.enumerable ?? true,
-    ...descriptor,
-  })
-  return () => {
-    if (original !== undefined) Object.defineProperty(target.host, target.key, original)
-  }
+function patch(spot: Place, next: PropertyDescriptor): Mutation {
+  return {kind: 'descriptor', target: spot.host, key: spot.key, next}
 }

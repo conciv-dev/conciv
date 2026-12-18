@@ -1,11 +1,8 @@
 import {viewportErrors} from './errors/errors.js'
 import {openFrame, type FrameHandle, type Size} from './frame.js'
+import {openLedger} from './ledger.js'
 import {applySheets} from './sheets.js'
-import {patchSurfaces} from './surfaces.js'
-
-type Sheets = ReturnType<typeof applySheets>
-
-type Surfaces = ReturnType<typeof patchSurfaces>
+import {patchMedia, patchSurfaces} from './surfaces.js'
 
 type Real = {innerWidth: () => number; innerHeight: () => number; matchMedia: (query: string) => MediaQueryList}
 
@@ -29,14 +26,10 @@ export function install(): ViewportRuntime {
     innerHeight: nativeSize('innerHeight'),
     matchMedia: askReal,
   }
-  const open: {frame: FrameHandle | null; sheets: Sheets | null; surfaces: Surfaces | null} = {
-    frame: null,
-    sheets: null,
-    surfaces: null,
-  }
+  const ledger = openLedger()
+  const open: {frame: FrameHandle | null; surfaces: {rebuild: () => void} | null} = {frame: null, surfaces: null}
   const realSize = () => ({width: real.innerWidth(), height: real.innerHeight()})
   const handle: FrameHandle = {
-    close: () => open.frame?.close(),
     probe: (query) => (open.frame === null ? askReal(query).matches : open.frame.probe(query)),
     origin: () => open.frame?.origin() ?? {x: 0, y: 0},
     size: () => open.frame?.size() ?? realSize(),
@@ -44,23 +37,22 @@ export function install(): ViewportRuntime {
     lock: (locked) => {
       open.frame?.lock(locked)
     },
+    scroller: () => open.frame?.scroller() ?? document.documentElement,
   }
+  const media = patchMedia(handle, ledger)
+  const emulation = ledger.mark()
   const set = (size: Size | null) => {
-    open.sheets?.()
-    open.sheets = null
-    open.frame?.close()
+    const offset = {left: window.scrollX, top: window.scrollY}
+    ledger.undo(emulation)
     open.frame = null
+    open.surfaces = null
     if (size !== null) {
-      open.frame = openFrame(size)
-      open.sheets = applySheets(handle)
-      if (open.surfaces === null) open.surfaces = patchSurfaces(handle)
-      else handle.lock(bodyLocked())
+      open.frame = openFrame(size, ledger)
+      applySheets(handle, ledger)
+      open.surfaces = patchSurfaces(handle, ledger)
     }
-    open.surfaces?.recheck()
-    if (size === null) {
-      open.surfaces?.()
-      open.surfaces = null
-    }
+    media.recheck()
+    window.scrollTo(offset.left, offset.top)
     window.dispatchEvent(new Event('resize'))
     window.visualViewport?.dispatchEvent(new Event('resize'))
   }
@@ -87,8 +79,4 @@ function nativeSize(key: 'innerWidth' | 'innerHeight') {
     if (read !== undefined) return () => Number(read.call(window))
   }
   return () => window[key]
-}
-
-function bodyLocked(): boolean {
-  return getComputedStyle(document.body).position === 'fixed'
 }

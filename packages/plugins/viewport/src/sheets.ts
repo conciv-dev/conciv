@@ -1,4 +1,5 @@
 import type {FrameHandle} from './frame.js'
+import type {Ledger} from './ledger.js'
 import {asProbeQuery, rewriteQuery, rewriteSizes, rewriteUnits, sizeish} from './rewrite.js'
 
 const WIDGET = '[data-conciv-root]'
@@ -11,19 +12,15 @@ const WATCHING = {
   attributeFilter: ['media', 'sizes', 'style'],
 }
 
-type Written = {original: string; written: string}
-
 type Pass = {
   frame: FrameHandle
+  ledger: Ledger
   observer: MutationObserver
   roots: Set<Document | ShadowRoot>
   excluded: WeakSet<CSSStyleSheet>
-  media: WeakMap<object, Written>
-  declarations: WeakMap<CSSStyleDeclaration, Written>
-  attributes: WeakMap<Element, Map<string, Written>>
-  mediaOrder: {owner: object; list: MediaList}[]
-  declarationOrder: CSSStyleDeclaration[]
-  attributeOrder: {element: Element; name: string}[]
+  media: WeakMap<object, string>
+  declarations: WeakMap<CSSStyleDeclaration, string>
+  attributes: WeakMap<Element, Map<string, string>>
   unreadable: number
 }
 
@@ -35,28 +32,32 @@ type Found = {
   attributes: {element: Element; name: string}[]
 }
 
-export function applySheets(frame: FrameHandle) {
+export function applySheets(frame: FrameHandle, ledger: Ledger) {
   const observer = new MutationObserver(() => sweep(pass))
   const pass: Pass = {
     frame,
+    ledger,
     observer,
     roots: new Set([document]),
     excluded: new WeakSet(),
     media: new WeakMap(),
     declarations: new WeakMap(),
     attributes: new WeakMap(),
-    mediaOrder: [],
-    declarationOrder: [],
-    attributeOrder: [],
     unreadable: 0,
   }
+  addOpenRoots(pass, document)
   sweep(pass)
-  const stop = watch(pass)
-  const restore = () => {
-    stop()
-    putBack(pass)
+  watch(pass)
+  return {unreadable: () => pass.unreadable}
+}
+
+function addOpenRoots(pass: Pass, from: Document | ShadowRoot): void {
+  for (const element of Array.from(from.querySelectorAll('*'))) {
+    const root = element.shadowRoot
+    if (root === null || element.closest(WIDGET) !== null || pass.roots.has(root)) continue
+    pass.roots.add(root)
+    addOpenRoots(pass, root)
   }
-  return Object.assign(restore, {unreadable: () => pass.unreadable})
 }
 
 function sweep(pass: Pass) {
@@ -88,56 +89,73 @@ function startFound(pass: Pass): Found {
   return {pass, seen: new Set(), media: [], declarations: [], attributes: []}
 }
 
-function watch(pass: Pass) {
-  for (const root of pass.roots) pass.observer.observe(root, WATCHING)
+function watch(pass: Pass): void {
+  for (const root of pass.roots)
+    pass.ledger.apply({kind: 'watch', observer: pass.observer, target: root, options: WATCHING})
   const onLoad = (event: Event) => {
     const target = event.target
     if (target instanceof HTMLLinkElement && target.sheet !== null) sweepSheet(pass, target.sheet)
   }
-  document.addEventListener('load', onLoad, true)
-  const undoRules = patchRules(pass)
-  const undoAdopted = [wrapAdopted(pass, Document.prototype), wrapAdopted(pass, ShadowRoot.prototype)]
-  const undoShadow = patchShadowHosts(pass)
-  return () => {
-    pass.observer.disconnect()
-    document.removeEventListener('load', onLoad, true)
-    undoRules()
-    for (const undo of undoAdopted) undo()
-    undoShadow()
-  }
+  pass.ledger.apply({kind: 'listener', target: document, type: 'load', listener: onLoad, capture: true})
+  patchRules(pass)
+  wrapAdopted(pass, Document.prototype)
+  wrapAdopted(pass, ShadowRoot.prototype)
+  patchShadowHosts(pass)
 }
 
-function patchRules(pass: Pass) {
+function patchRules(pass: Pass): void {
   const onSheet = CSSStyleSheet.prototype.insertRule
   const onGroup = CSSGroupingRule.prototype.insertRule
   const replace = CSSStyleSheet.prototype.replace
   const replaceSync = CSSStyleSheet.prototype.replaceSync
-  CSSStyleSheet.prototype.insertRule = function (this: CSSStyleSheet, text: string, index?: number) {
-    const at = onSheet.call(this, text, index)
-    sweepRule(pass, readRule(this, at))
-    return at
-  }
-  CSSGroupingRule.prototype.insertRule = function (this: CSSGroupingRule, text: string, index?: number) {
-    const at = onGroup.call(this, text, index)
-    sweepRule(pass, readRule(this, at))
-    return at
-  }
-  CSSStyleSheet.prototype.replaceSync = function (this: CSSStyleSheet, text: string) {
-    replaceSync.call(this, text)
-    sweepSheet(pass, this)
-  }
-  CSSStyleSheet.prototype.replace = function (this: CSSStyleSheet, text: string) {
-    return replace.call(this, text).then((sheet) => {
-      sweepSheet(pass, this)
-      return sheet
-    })
-  }
-  return () => {
-    CSSStyleSheet.prototype.insertRule = onSheet
-    CSSGroupingRule.prototype.insertRule = onGroup
-    CSSStyleSheet.prototype.replace = replace
-    CSSStyleSheet.prototype.replaceSync = replaceSync
-  }
+  pass.ledger.apply({
+    kind: 'descriptor',
+    target: CSSStyleSheet.prototype,
+    key: 'insertRule',
+    next: {
+      value: function (this: CSSStyleSheet, text: string, index?: number) {
+        const at = onSheet.call(this, text, index)
+        sweepRule(pass, readRule(this, at))
+        return at
+      },
+    },
+  })
+  pass.ledger.apply({
+    kind: 'descriptor',
+    target: CSSGroupingRule.prototype,
+    key: 'insertRule',
+    next: {
+      value: function (this: CSSGroupingRule, text: string, index?: number) {
+        const at = onGroup.call(this, text, index)
+        sweepRule(pass, readRule(this, at))
+        return at
+      },
+    },
+  })
+  pass.ledger.apply({
+    kind: 'descriptor',
+    target: CSSStyleSheet.prototype,
+    key: 'replaceSync',
+    next: {
+      value: function (this: CSSStyleSheet, text: string) {
+        replaceSync.call(this, text)
+        sweepSheet(pass, this)
+      },
+    },
+  })
+  pass.ledger.apply({
+    kind: 'descriptor',
+    target: CSSStyleSheet.prototype,
+    key: 'replace',
+    next: {
+      value: function (this: CSSStyleSheet, text: string) {
+        return replace.call(this, text).then((sheet) => {
+          sweepSheet(pass, this)
+          return sheet
+        })
+      },
+    },
+  })
 }
 
 function readRule(owner: CSSGroupingRule | CSSStyleSheet, at: number) {
@@ -148,18 +166,22 @@ function readRule(owner: CSSGroupingRule | CSSStyleSheet, at: number) {
   }
 }
 
-function wrapAdopted(pass: Pass, prototype: Document | ShadowRoot) {
+function wrapAdopted(pass: Pass, prototype: Document | ShadowRoot): void {
   const descriptor = Object.getOwnPropertyDescriptor(prototype, 'adoptedStyleSheets')
   const assign = descriptor?.set
-  if (descriptor === undefined || assign === undefined) return () => undefined
-  Object.defineProperty(prototype, 'adoptedStyleSheets', {
-    ...descriptor,
-    set(this: Document | ShadowRoot, sheets: CSSStyleSheet[]) {
-      assign.call(this, sheets)
-      adopted(pass, this)
+  if (descriptor === undefined || assign === undefined) return
+  pass.ledger.apply({
+    kind: 'descriptor',
+    target: prototype,
+    key: 'adoptedStyleSheets',
+    next: {
+      ...descriptor,
+      set(this: Document | ShadowRoot, sheets: CSSStyleSheet[]) {
+        assign.call(this, sheets)
+        adopted(pass, this)
+      },
     },
   })
-  return () => Object.defineProperty(prototype, 'adoptedStyleSheets', descriptor)
 }
 
 function adopted(pass: Pass, root: Document | ShadowRoot) {
@@ -170,32 +192,32 @@ function adopted(pass: Pass, root: Document | ShadowRoot) {
   for (const sheet of root.adoptedStyleSheets) sweepSheet(pass, sheet)
 }
 
-function patchShadowHosts(pass: Pass) {
+function patchShadowHosts(pass: Pass): void {
   const original = Element.prototype.attachShadow
-  Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) {
-    const root = original.call(this, init)
-    if (this.closest(WIDGET) === null) {
-      pass.roots.add(root)
-      pass.observer.observe(root, WATCHING)
-      sweepRoot(pass, root)
-    }
-    return root
-  }
-  return () => {
-    Element.prototype.attachShadow = original
-  }
+  pass.ledger.apply({
+    kind: 'descriptor',
+    target: Element.prototype,
+    key: 'attachShadow',
+    next: {
+      value: function (this: Element, init: ShadowRootInit) {
+        const root = original.call(this, init)
+        if (this.closest(WIDGET) === null) {
+          pass.roots.add(root)
+          pass.ledger.apply({kind: 'watch', observer: pass.observer, target: root, options: WATCHING})
+          sweepRoot(pass, root)
+        }
+        return root
+      },
+    },
+  })
 }
 
 function isWidget(root: Document | ShadowRoot) {
   return root instanceof ShadowRoot && root.host.closest(WIDGET) !== null
 }
 
-function exclude(pass: Pass, sheet: CSSStyleSheet) {
-  const found = startFound(pass)
-  collectSheet(found, sheet)
+function exclude(pass: Pass, sheet: CSSStyleSheet): void {
   pass.excluded.add(sheet)
-  for (const target of found.media) restoreMedia(pass, target)
-  for (const declaration of found.declarations) restoreDeclaration(pass, declaration)
 }
 
 function collectRoot(found: Found, root: Document | ShadowRoot) {
@@ -278,24 +300,22 @@ function write(found: Found, answers: Map<string, boolean>) {
 function writeMedia(found: Found, matches: (leaf: string) => boolean) {
   for (const target of found.media) {
     const text = target.list.mediaText
-    if (found.pass.media.get(target.owner)?.written === text) continue
+    if (found.pass.media.get(target.owner) === text) continue
     const next = rewriteQuery(text, matches)
     if (next === text) continue
-    target.list.mediaText = next
-    found.pass.media.set(target.owner, {original: text, written: target.list.mediaText})
-    found.pass.mediaOrder.push(target)
+    found.pass.ledger.apply({kind: 'media', list: target.list, next})
+    found.pass.media.set(target.owner, target.list.mediaText)
   }
 }
 
 function writeDeclarations(found: Found) {
   for (const declaration of found.declarations) {
     const text = declaration.cssText
-    if (found.pass.declarations.get(declaration)?.written === text) continue
+    if (found.pass.declarations.get(declaration) === text) continue
     const next = rewriteUnits(text)
     if (next === text) continue
-    declaration.cssText = next
-    found.pass.declarations.set(declaration, {original: text, written: declaration.cssText})
-    found.pass.declarationOrder.push(declaration)
+    found.pass.ledger.apply({kind: 'declaration', target: declaration, next})
+    found.pass.declarations.set(declaration, declaration.cssText)
   }
 }
 
@@ -303,48 +323,12 @@ function writeAttributes(found: Found, matches: (leaf: string) => boolean) {
   const size = found.pass.frame.size()
   for (const target of found.attributes) {
     const value = target.element.getAttribute(target.name) ?? ''
-    if (found.pass.attributes.get(target.element)?.get(target.name)?.written === value) continue
+    if (found.pass.attributes.get(target.element)?.get(target.name) === value) continue
     const next = target.name === 'media' ? rewriteQuery(value, matches) : rewriteSizes(value, matches, size)
     if (next === value) continue
-    target.element.setAttribute(target.name, next)
-    const held = found.pass.attributes.get(target.element) ?? new Map<string, Written>()
-    held.set(target.name, {original: value, written: target.element.getAttribute(target.name) ?? next})
+    found.pass.ledger.apply({kind: 'attribute', target: target.element, name: target.name, next})
+    const held = found.pass.attributes.get(target.element) ?? new Map<string, string>()
+    held.set(target.name, target.element.getAttribute(target.name) ?? next)
     found.pass.attributes.set(target.element, held)
-    found.pass.attributeOrder.push(target)
-  }
-}
-
-function putBack(pass: Pass) {
-  putBackMedia(pass)
-  putBackDeclarations(pass)
-  putBackAttributes(pass)
-  pass.mediaOrder.length = 0
-  pass.declarationOrder.length = 0
-  pass.attributeOrder.length = 0
-}
-
-function putBackMedia(pass: Pass) {
-  for (const target of pass.mediaOrder) restoreMedia(pass, target)
-}
-
-function restoreMedia(pass: Pass, target: {owner: object; list: MediaList}) {
-  const kept = pass.media.get(target.owner)
-  if (kept !== undefined && target.list.mediaText === kept.written) target.list.mediaText = kept.original
-}
-
-function putBackDeclarations(pass: Pass) {
-  for (const declaration of pass.declarationOrder) restoreDeclaration(pass, declaration)
-}
-
-function restoreDeclaration(pass: Pass, declaration: CSSStyleDeclaration) {
-  const kept = pass.declarations.get(declaration)
-  if (kept !== undefined && declaration.cssText === kept.written) declaration.cssText = kept.original
-}
-
-function putBackAttributes(pass: Pass) {
-  for (const target of pass.attributeOrder) {
-    const kept = pass.attributes.get(target.element)?.get(target.name)
-    if (kept !== undefined && target.element.getAttribute(target.name) === kept.written)
-      target.element.setAttribute(target.name, kept.original)
   }
 }
