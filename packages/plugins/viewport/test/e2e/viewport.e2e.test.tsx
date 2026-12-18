@@ -444,6 +444,11 @@ describe('a drag inside the widget while the page is a phone', () => {
       seen.page = {x: event.clientX, y: event.clientY}
     })
 
+    const dragged: number[] = []
+    const whileDragging = (event: PointerEvent) => dragged.push(event.clientX)
+    window.addEventListener('pointermove', whileDragging)
+    onTestFinished(() => window.removeEventListener('pointermove', whileDragging))
+
     runtime.set(PHONE)
     await settled()
     const box = runtime.box()
@@ -454,5 +459,15 @@ describe('a drag inside the widget while the page is a phone', () => {
     expect(box?.x).toBeGreaterThan(0)
     expect(seen.widget).toEqual({x: 300, y: 40})
     expect(seen.page).toEqual({x: 300 - (box?.x ?? 0), y: 40})
+
+    const held = {...press, pointerId: 7}
+    handle.dispatchEvent(new PointerEvent('pointerdown', held))
+    fixture.card.dispatchEvent(new PointerEvent('pointermove', held))
+    handle.dispatchEvent(new PointerEvent('pointerup', held))
+    await settled()
+    fixture.card.dispatchEvent(new PointerEvent('pointerdown', held))
+    fixture.card.dispatchEvent(new PointerEvent('pointermove', held))
+
+    expect(dragged).toEqual([300, 300 - (box?.x ?? 0)])
   })
 })
