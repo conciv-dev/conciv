@@ -132,6 +132,11 @@ describe('a person puts the page back to the real window', () => {
 
     expect(mark).toHaveStyle({transitionProperty: 'left, top, width, height'})
     expect(within(panel).getByRole('textbox', {name: /^Height/})).toHaveValue('844')
+    await user.type(within(panel).getByRole('textbox', {name: /^Width/}), 'aaadas')
+
+    expect(within(panel).getByRole('textbox', {name: /^Width/})).toHaveValue('390')
+    expect(within(panel).getByRole('radio', {name: 'Phone'})).toBeChecked()
+
     await user.type(within(panel).getByRole('textbox', {name: /^Width/}), '5')
 
     expect(within(panel).getByRole('radio', {name: 'Custom'})).toBeChecked()

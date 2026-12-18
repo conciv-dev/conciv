@@ -17,11 +17,23 @@ const CUSTOM = 'custom'
 
 const OFF = 'off'
 
-const RANGE = `${SMALLEST} to ${LARGEST}`
+const RANGE = `${Side.minValue} to ${Side.maxValue}`
+
+const WHOLE = !Side.safeParse(1.5).success
+
+const SIGNED = Side.safeParse(-(Side.maxValue ?? 0)).success
+
+const LONGEST = String(Side.maxValue ?? '').length
 
 const REFUSED = `A width and a height are whole numbers of pixels, ${RANGE}.`
 
 const FIELD = 'w-16 font-mono tabular-nums'
+
+const SIZE_GROUP = 'inline-flex items-center gap-0.5 p-0.5 rounded-md bg-hover border border-control'
+
+const ROW = 'flex flex-wrap gap-2 items-start'
+
+const SPOKEN = 'sr-only'
 
 const SWAP = 'Swap width and height'
 
@@ -57,7 +69,22 @@ function sizeSentence(size: Size | null): string {
 }
 
 function outOfRange(value: string): boolean {
-  return !Side.safeParse(Number(value)).success
+  return value !== '' && !Side.safeParse(Number(value)).success
+}
+
+function keepTypeable(value: string): string {
+  let kept = ''
+  for (const character of value) if (typeable(kept + character)) kept += character
+  return kept
+}
+
+function typeable(value: string): boolean {
+  if (value === '') return true
+  if (value.length > LONGEST) return false
+  const asked = Number(value)
+  if (!Number.isFinite(asked) || String(asked) !== value) return false
+  if (WHOLE && !Number.isInteger(asked)) return false
+  return SIGNED || asked >= 0
 }
 
 type SizeFieldsProps = {
@@ -72,12 +99,12 @@ type SizeFieldsProps = {
 
 function SizeFields(props: SizeFieldsProps): JSX.Element {
   return (
-    <div class="flex gap-1.5 items-center">
+    <div class={SIZE_GROUP}>
       <props.ui.TextInput
         class={FIELD}
         label={`Width in pixels, ${RANGE}`}
         value={props.fields.width}
-        invalid={props.showRefusal && outOfRange(props.fields.width)}
+        invalid={outOfRange(props.fields.width)}
         onInput={(value) => props.onWrite('width', value)}
         onSubmit={props.onSubmit}
       />
@@ -88,7 +115,7 @@ function SizeFields(props: SizeFieldsProps): JSX.Element {
         class={FIELD}
         label={`Height in pixels, ${RANGE}`}
         value={props.fields.height}
-        invalid={props.showRefusal && outOfRange(props.fields.height)}
+        invalid={outOfRange(props.fields.height)}
         onInput={(value) => props.onWrite('height', value)}
         onSubmit={props.onSubmit}
       />
@@ -108,12 +135,22 @@ type ViewportControlsProps = {
 
 export function ViewportControls(props: ViewportControlsProps): JSX.Element {
   const resized = createEventSignal<{resize: Event}>(window, 'resize')
-  const [draft, setDraft] = createStore({open: false, width: '', height: '', showRefusal: false})
+  const [draft, setDraft] = createStore<{
+    open: boolean
+    width: string
+    height: string
+    showRefusal: boolean
+    echo: {axis: Axis; text: string} | null
+  }>({open: false, width: '', height: '', showRefusal: false, echo: null})
   const atPage = createMemo<Size>(() => {
     resized()
     return props.size ?? props.real()
   })
-  const fields = (): Fields => (draft.open ? {width: draft.width, height: draft.height} : readFields(atPage()))
+  const held = (): Fields => (draft.open ? {width: draft.width, height: draft.height} : readFields(atPage()))
+  const fields = (): Fields => {
+    const echo = draft.echo
+    return echo === null ? held() : {...held(), [echo.axis]: echo.text}
+  }
   const picked = () => {
     if (draft.open) return CUSTOM
     if (props.size === null) return OFF
@@ -121,7 +158,7 @@ export function ViewportControls(props: ViewportControlsProps): JSX.Element {
   }
   const asked = () => SizeInput.safeParse({width: Number(fields().width), height: Number(fields().height)})
   const apply = (size: Size) => {
-    setDraft({open: presetId(size) === null, showRefusal: false, ...readFields(size)})
+    setDraft({open: presetId(size) === null, showRefusal: false, echo: null, ...readFields(size)})
     props.onPick(size)
   }
   const submit = () => {
@@ -134,32 +171,47 @@ export function ViewportControls(props: ViewportControlsProps): JSX.Element {
     if (wanted.success) apply({width: wanted.data.height, height: wanted.data.width})
     else setDraft('showRefusal', true)
   }
-  const write = (axis: Axis, value: string) => setDraft({open: true, showRefusal: false, ...fields(), [axis]: value})
+  const write = (axis: Axis, value: string) => {
+    const kept = keepTypeable(value)
+    const now = held()
+    if (kept === now[axis]) {
+      setDraft('echo', {axis, text: value})
+      setDraft('echo', null)
+      return
+    }
+    const next = {...now, [axis]: kept}
+    setDraft({open: true, ...next, echo: null, showRefusal: outOfRange(next.width) || outOfRange(next.height)})
+  }
   const choose = (value: string) => {
     if (value === OFF) {
-      setDraft({open: false, showRefusal: false})
+      setDraft({open: false, showRefusal: false, echo: null})
       props.onPick(null)
       return
     }
     if (value === CUSTOM) {
-      setDraft({open: true, showRefusal: false, ...fields()})
+      setDraft({open: true, showRefusal: false, echo: null, ...held()})
       return
     }
     const preset = PRESETS.find((candidate) => candidate.id === value)
     if (preset) apply(preset.size)
   }
   return (
-    <div class="flex flex-wrap gap-2 items-center">
-      <props.ui.SegmentGroup label="Device" items={SEGMENTS} value={picked()} onChange={choose} />
-      <SizeFields
-        ui={props.ui}
-        fields={fields()}
-        swappable={asked().success}
-        showRefusal={draft.showRefusal}
-        onWrite={write}
-        onSubmit={submit}
-        onSwap={swap}
-      />
+    <div class="flex flex-col gap-2 items-start">
+      <p class={SPOKEN} role="status" aria-live="polite">
+        {sizeSentence(props.size)}
+      </p>
+      <div class={ROW}>
+        <props.ui.SegmentGroup label="Device" items={SEGMENTS} value={picked()} onChange={choose} />
+        <SizeFields
+          ui={props.ui}
+          fields={fields()}
+          swappable={asked().success}
+          showRefusal={draft.showRefusal}
+          onWrite={write}
+          onSubmit={submit}
+          onSwap={swap}
+        />
+      </div>
       <Show when={draft.showRefusal}>
         <p role="status" aria-live="polite" class="text-xs color-error">
           {REFUSED}
@@ -171,10 +223,7 @@ export function ViewportControls(props: ViewportControlsProps): JSX.Element {
 
 export function ViewportPanel(props: ViewportControlsProps): JSX.Element {
   return (
-    <div class="p-3 flex flex-col gap-3 items-start">
-      <p role="status" aria-live="polite" class="text-sm color-muted">
-        {sizeSentence(props.size)}
-      </p>
+    <div class="p-3">
       <ViewportControls ui={props.ui} size={props.size} real={props.real} onPick={props.onPick} />
     </div>
   )
