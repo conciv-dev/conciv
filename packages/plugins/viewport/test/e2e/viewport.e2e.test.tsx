@@ -35,7 +35,7 @@ describe('a person looks at their page as a phone', () => {
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
     expect(onTheCanvas()[0] ?? null).not.toBeInTheDocument()
 
-    await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Phone'}))
     await expect.poll(() => window.innerWidth).toBe(390)
 
     expect(getComputedStyle(fixture.card).marginLeft).toBe('7px')
@@ -51,13 +51,41 @@ describe('a person looks at their page as a phone', () => {
     expect(written.getBoundingClientRect().bottom).toBeLessThanOrEqual(framed.y + framed.height)
     expect(document.elementFromPoint(2, 2)?.closest('[data-conciv-root]') ?? null).not.toBeInTheDocument()
 
-    await user.click(within(panel).getByRole('button', {name: 'Off'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).toBe(fixture.width)
 
     expect(getComputedStyle(fixture.card).marginLeft).toBe('0px')
     expect(getComputedStyle(fixture.wide).width).toBe(`${fixture.width}px`)
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
     expect(onTheCanvas()[0] ?? null).not.toBeInTheDocument()
+  })
+})
+
+describe('a person types a size no preset has', () => {
+  test('the page takes the size they typed with no device chosen, and the swap button turns it on its side', async ({
+    createEngine,
+  }) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
+    buildPage()
+    await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
+    const panel = await openViewportTab(user)
+    onTestFinished(() => install().set(null))
+
+    await user.type(within(panel).getByRole('textbox', {name: 'Width'}), '500')
+    await user.type(within(panel).getByRole('textbox', {name: 'Height'}), '320{Enter}')
+    await expect.poll(() => window.innerWidth).toBe(500)
+
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 500 × 320')
+    for (const device of ['Phone', 'Tablet', 'Laptop', 'Off'])
+      expect(within(panel).getByRole('radio', {name: device})).not.toBeChecked()
+
+    await user.click(within(panel).getByRole('button', {name: 'Swap width and height'}))
+    await expect.poll(() => window.innerWidth).toBe(320)
+
+    expect(within(panel).getByRole('textbox', {name: 'Width'})).toHaveValue('320')
+    expect(within(panel).getByRole('textbox', {name: 'Height'})).toHaveValue('500')
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 320 × 500')
   })
 })
 
@@ -75,17 +103,17 @@ describe('the page the person was reading stays where they were', () => {
 
     expect(window.scrollY).toBe(400)
 
-    await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Phone'}))
     await expect.poll(() => window.innerWidth).toBe(390)
 
     expect(window.scrollY).toBe(400)
 
-    await user.click(within(panel).getByRole('button', {name: '768 × 1024'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Tablet'}))
     await expect.poll(() => window.innerWidth).toBe(768)
 
     expect(window.scrollY).toBe(400)
 
-    await user.click(within(panel).getByRole('button', {name: 'Off'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).not.toBe(768)
 
     expect(window.scrollY).toBe(400)
@@ -107,12 +135,12 @@ describe('an app that asks about its own size in javascript', () => {
 
     expect(asked.matches).toBe(false)
 
-    await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Phone'}))
     await expect.poll(() => asked.matches).toBe(true)
 
     expect(answers).toEqual([true])
 
-    await user.click(within(panel).getByRole('button', {name: '768 × 1024'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Tablet'}))
     await expect.poll(() => asked.matches).toBe(false)
 
     expect(answers).toEqual([true, false])
@@ -130,7 +158,7 @@ describe('a page built from web components', () => {
 
     expect(getComputedStyle(early).marginLeft).toBe('0px')
 
-    await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Phone'}))
     await expect.poll(() => window.innerWidth).toBe(390)
 
     expect(getComputedStyle(early).marginLeft).toBe('5px')
@@ -140,13 +168,13 @@ describe('a page built from web components', () => {
 
     expect(getComputedStyle(late).marginLeft).toBe('5px')
 
-    await user.click(within(panel).getByRole('button', {name: '768 × 1024'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Tablet'}))
     await expect.poll(() => window.innerWidth).toBe(768)
 
     expect(getComputedStyle(early).marginLeft).toBe('0px')
     expect(getComputedStyle(late).marginLeft).toBe('0px')
 
-    await user.click(within(panel).getByRole('button', {name: 'Off'}))
+    await user.click(within(panel).getByRole('radio', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).not.toBe(768)
 
     expect(getComputedStyle(early).marginLeft).toBe('0px')
