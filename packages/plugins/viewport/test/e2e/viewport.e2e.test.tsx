@@ -16,6 +16,7 @@ import {
   PHONE,
   settled,
   TABLET,
+  withoutGlobal,
 } from '../utils/emulated-page.js'
 
 describe('a person looks at their page as a phone', () => {
@@ -206,9 +207,10 @@ describe('the widget stays usable while the page is a phone', () => {
 })
 
 describe('nothing of ours is left behind', () => {
-  test('ten rounds of sizes leave the document exactly as it was found', async () => {
+  test('ten rounds of sizes leave the document exactly as it was found, down to a key this browser never defined', async () => {
     const fixture = buildPage()
     mountComponent()
+    withoutGlobal('pageYOffset')
     const runtime = install()
     onTestFinished(() => runtime.set(null))
     const before = documentState()
@@ -231,6 +233,7 @@ describe('nothing of ours is left behind', () => {
     }
 
     expect(documentState()).toEqual(before)
+    expect(Object.hasOwn(window, 'pageYOffset')).toBe(false)
     expect(window.innerWidth).toBe(fixture.width)
     expect(runtime.size()).toBeNull()
   })

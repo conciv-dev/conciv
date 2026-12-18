@@ -188,7 +188,8 @@ function reverseStyle(entry: Extract<Entry, {kind: 'style'}>): void {
 }
 
 function reverseDescriptor(entry: Extract<Entry, {kind: 'descriptor'}>): void {
-  if (entry.previous !== undefined) Object.defineProperty(entry.target, entry.key, entry.previous)
+  if (entry.previous === undefined) Reflect.deleteProperty(entry.target, entry.key)
+  else Object.defineProperty(entry.target, entry.key, entry.previous)
 }
 
 function reverseClass(entry: Extract<Entry, {kind: 'class'}>): void {

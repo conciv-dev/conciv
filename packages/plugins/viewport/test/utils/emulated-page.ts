@@ -64,6 +64,19 @@ export async function openViewportTab(user: ReturnType<typeof userEvent.setup>) 
   return screen.findByRole('tabpanel', {name: 'Viewport'})
 }
 
+export function withoutGlobal(key: string) {
+  for (let node: object | null = window; node !== null; node = Object.getPrototypeOf(node)) {
+    const descriptor = Object.getOwnPropertyDescriptor(node, key)
+    if (descriptor === undefined) continue
+    const host = node
+    Reflect.deleteProperty(host, key)
+    onTestFinished(() => {
+      Object.defineProperty(host, key, descriptor)
+    })
+    return
+  }
+}
+
 export function documentState() {
   return {
     html: Array.from(document.documentElement.attributes, (attribute) => `${attribute.name}=${attribute.value}`)
