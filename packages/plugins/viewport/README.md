@@ -22,7 +22,7 @@ plugins: ['@conciv/plugin-viewport']
 - **A popover near the frame's edge is bounded by the real window, not by the device.** An app's menu that would
   flip inside a real phone runs into the surround instead. The widget's own menus land correctly, which is the
   trade that buys it.
-- **A reload ends emulation.** The page comes back at its real size, and the panel offers the last size again.
+- **A reload keeps the size.** The page comes back at the size it was showing, as a device stays picked in a browser's own device toolbar, and the panel shows it as chosen. Only Off, or `viewport_set({size: null})`, ends it. The size is remembered per page, so another tab on the same project is unaffected.
 - **A child iframe is its own window.** It keeps the real viewport; only the page the widget runs in is emulated.
 - **With classic scrollbars the reserved strip is not painted.** Geometry matches a real narrow window exactly,
   but the band where the scrollbar would sit stays blank.

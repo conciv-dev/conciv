@@ -53,7 +53,7 @@ export const register = Effect.fn('ViewportTools.register')(function* (
     editor.add({
       name: 'set',
       description:
-        'Show the page at a viewport size, such as {width: 390, height: 844} for a phone, so it reflows as it would in a window that size. Pass size: null to put the page back at the real window size. The page keeps its state and its scroll position, and a reload ends emulation.',
+        'Show the page at a viewport size, such as {width: 390, height: 844} for a phone, so it reflows as it would in a window that size. Pass size: null to put the page back at the real window size. The page keeps its state and its scroll position, and comes back at that size after a reload, until you or the user turn it off.',
       input: SetInput,
       output: ViewportStateSchema,
       options: {namespace: PERMISSION, permission: PERMISSION, codemode: false, inTab: true},

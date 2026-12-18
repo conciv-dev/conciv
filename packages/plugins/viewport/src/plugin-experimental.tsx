@@ -42,7 +42,9 @@ const SetInput = z.object({size: SizeInput.nullable()})
 
 const AnswerSchema = z.object({size: SizeInput.nullable(), presetId: z.string().nullable()})
 
-const SavedViewport = z.object({presetId: z.string().nullable()})
+const SavedPage = z.object({presetId: z.string().nullable(), size: SizeInput.nullable()})
+
+const SavedViewport = z.object({pages: z.record(z.string(), SavedPage)})
 
 type MachineEffect = ReturnType<typeof ViewportMachine.transition>['effects'][number]
 
@@ -167,7 +169,7 @@ function viewportCard(ui: InternalUi): ToolComponent {
 }
 
 const viewport: Plugin.Definition = Plugin.define({
-  stores: {view: Store.project(SavedViewport, {presetId: null})},
+  stores: {view: Store.project(SavedViewport, {pages: {}})},
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const runtime = ManagedRuntime.make(Layer.empty)
@@ -176,10 +178,14 @@ const viewport: Plugin.Definition = Plugin.define({
       ctx.toast.show({title: viewportErrors[error].message, variant: 'error'})
     const driver = runtime.runSync(Effect.provideService(drive(report), Scope.Scope, scope))
 
+    const savedPage = () => ctx.stores.view.value.pages[ctx.browserTab.id]
+
     const remember = (state: ViewportMachine.State) =>
       Effect.sync(() => {
-        const id = presetId(liveSize(state))
-        if (id !== null) ctx.stores.view.update((draft) => void (draft.presetId = id))
+        const size = liveSize(state)
+        ctx.stores.view.update((draft) => {
+          draft.pages[ctx.browserTab.id] = {presetId: presetId(size), size}
+        })
       })
 
     const request = (size: Size | null) =>
@@ -192,6 +198,9 @@ const viewport: Plugin.Definition = Plugin.define({
     const read = () => SubscriptionRef.get(driver.state).pipe(Effect.map((state) => answer(ctx.browserTab.id, state)))
 
     const current = () => liveSize(runtime.runSync(SubscriptionRef.get(driver.state)))
+
+    const kept = savedPage()?.size ?? null
+    if (kept !== null) void runtime.runPromise(request(kept))
 
     onCleanup(() => {
       if (current() !== null) install().set(null)
@@ -234,7 +243,7 @@ const viewport: Plugin.Definition = Plugin.define({
           <ViewportPanel
             ui={ctx.ui}
             size={liveSize(state())}
-            savedId={ctx.stores.view.value.presetId}
+            savedId={savedPage()?.presetId ?? null}
             busy={busy()}
             onPick={(size) => void runtime.runPromise(request(size))}
           />
