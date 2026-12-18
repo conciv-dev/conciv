@@ -1,6 +1,7 @@
 import {Predicate} from 'effect'
 import {z} from 'zod'
 import {isEqual} from 'es-toolkit'
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
 import {dehydrate} from './dehydrate.js'
 import {rootFibers} from './react.js'
@@ -60,9 +61,10 @@ function redactedValue(key: string, value: string): string {
 
 function redactedPairs(text: string): string {
   const pairs = [...new URLSearchParams(text.slice(1))]
-  const redacted = pairs.map(([key, value]) => [key, redactedValue(key, value)])
+  const kept = pairs.filter(([key]) => key !== MAGIC_LINK_PARAM)
+  const redacted = kept.map(([key, value]) => [key, redactedValue(key, value)])
 
-  if (redacted.every(([, value], index) => value === pairs[index]?.[1])) return text
+  if (kept.length === pairs.length && redacted.every(([, value], index) => value === pairs[index]?.[1])) return text
   return new URLSearchParams(redacted).toString()
 }
 

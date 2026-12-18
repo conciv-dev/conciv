@@ -1,4 +1,4 @@
-import {describe, expect} from 'vitest'
+import {describe, expect, onTestFinished} from 'vitest'
 import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
@@ -679,27 +679,39 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads the address of a tab with secrets in it', () => {
-    test('with the panel never opened, the tab the page reports names its address with the token in the query and in the hash hidden and the login code a magic link carries gone, while the route the page plugin reports still carries that code', async ({
+    test('with the panel never opened, the tab the page reports and the route the page plugin answers both hide the token in the query and in the hash, and the login code a magic link carries reaches neither', async ({
       createEngine,
     }) => {
       const address = new URL(location.href)
-      const carried = `${address.pathname}?plant=fern&token=abc123#jwt=xyz789&${MAGIC_LINK_PARAM}=654321`
-      history.replaceState(null, '', carried)
+      onTestFinished(() => history.replaceState(null, '', address.href))
       const engine = await openPage(createEngine, {panelClosed: true})
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
-      const shown = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 
+      const reported = await engine.event('tab.updated')
+      history.replaceState(
+        null,
+        '',
+        `${address.pathname}?plant=fern&token=abc123#jwt=xyz789&${MAGIC_LINK_PARAM}=654321`,
+      )
+      expect(new URL(location.href).hash).toContain(`${MAGIC_LINK_PARAM}=654321`)
+      await reported.arrived
+
+      const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
       const listed = await engine.session.tool('browser_tabs_list').call({})
-      expect(listed).toMatchObject({tabs: [{url: shown, focused: true, visible: true}]})
-      expect(JSON.stringify(listed)).not.toContain(MAGIC_LINK_PARAM)
-      expect(JSON.stringify(listed)).not.toContain('654321')
-      expect(await engine.session.tool('page_route').call({})).toEqual({
+      expect(listed).toMatchObject({tabs: [{url: redacted, focused: true, visible: true}]})
+      const route = await engine.session.tool('page_route').call({})
+      expect(route).toEqual({
         pathname: address.pathname,
         search: '?plant=fern&token=%5Bredacted%5D',
-        href: `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D&${MAGIC_LINK_PARAM}=654321`,
+        href: redacted,
         title: document.title,
         state: 'visible',
       })
+      const answers = JSON.stringify({listed, route})
+      expect(answers).not.toContain(MAGIC_LINK_PARAM)
+      expect(answers).not.toContain('654321')
+      expect(answers).not.toContain('abc123')
+      expect(answers).not.toContain('xyz789')
     })
   })
 

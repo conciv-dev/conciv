@@ -59,8 +59,9 @@ sessions acting on one page never interleave; the lane goes away once its tab ha
 `ctx.browserTab.id` (`answerCommands` in `attachment.ts`) on the shell's own engine (the builtin server, where the tab
 is registered) while it is compatible and connected, whether or not a chat is attached.
 
-The `route` operation's `pathname`, `search` and `href` go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It drops user info, and puts `[redacted]` in place of secret
-query and hash values and secret route params. The same answer reaches the model, outside agents through the hub,
+The `route` operation's `pathname`, `search` and `href` go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It drops user info, strips the magic-link parameter
+(`MAGIC_LINK_PARAM`) from the query and the hash so a login code a user pasted into the page reaches no agent-readable
+answer, and puts `[redacted]` in place of secret query and hash values and secret route params. The same answer reaches the model, outside agents through the hub,
 the terminal and the thread's tool card.
 
 The terminal runs the page tools as `conciv tools page <verb>`: the engine's `registry.invoke` runs the plugin's
