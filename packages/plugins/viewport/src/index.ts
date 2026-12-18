@@ -1,5 +1,6 @@
 import {readFile} from 'node:fs/promises'
 import {Effect} from 'effect'
+import type {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
@@ -26,12 +27,23 @@ type PageError = Effect.Error<ReturnType<RpcClient<typeof PageDefinition, System
 
 type Operation = {readonly name: string; readonly input: {readonly size?: Size | null}; readonly reading: boolean}
 
+const FAILURE_NAMES: Readonly<Record<string, 'NO_RUNTIME' | 'PAGE_CLOSED' | 'PAGE'>> = {
+  [viewportErrors.NO_RUNTIME.code]: 'NO_RUNTIME',
+  [viewportErrors.PAGE_CLOSED.code]: 'PAGE_CLOSED',
+  [viewportErrors.PAGE.code]: 'PAGE',
+}
+
 function pageFailure(error: PageError) {
   const detail = error.message
-  if (error.type === 'tab_gone') return viewportErrors.NO_RUNTIME({data: {detail}})
+  if (error.type === 'tab_gone') return viewportErrors.PAGE_CLOSED({data: {detail}})
   if (error.type === 'failed' && NO_RUNTIME_CODES.includes(error.data.code))
     return viewportErrors.NO_RUNTIME({data: {detail}})
   return viewportErrors.PAGE({data: {detail}})
+}
+
+function failureDetail(error: EvlogError): {readonly detail: string} {
+  const detail = error.data?.detail
+  return {detail: typeof detail === 'string' ? detail : error.message}
 }
 
 function dispatch(ctx: Pick<Context, 'rpc'>): Dispatch {
@@ -53,8 +65,22 @@ function dispatch(ctx: Pick<Context, 'rpc'>): Dispatch {
 
 function registerRpc(ctx: Pick<Context, 'rpc'>, page: Dispatch) {
   return ctx.rpc.register(Viewport, {
-    get: ({sessionId, tabId}) => page.get({sessionId, tabId}).pipe(Effect.orDie),
-    set: ({sessionId, tabId, size}) => page.set({sessionId, tabId}, size).pipe(Effect.orDie),
+    get: ({sessionId, tabId}, call) =>
+      page
+        .get({sessionId, tabId})
+        .pipe(
+          Effect.mapError((error) =>
+            call.error(FAILURE_NAMES[error.code ?? ''] ?? 'PAGE', error.message, failureDetail(error)),
+          ),
+        ),
+    set: ({sessionId, tabId, size}, call) =>
+      page
+        .set({sessionId, tabId}, size)
+        .pipe(
+          Effect.mapError((error) =>
+            call.error(FAILURE_NAMES[error.code ?? ''] ?? 'PAGE', error.message, failureDetail(error)),
+          ),
+        ),
   })
 }
 

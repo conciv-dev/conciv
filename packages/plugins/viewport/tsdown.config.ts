@@ -3,7 +3,7 @@ import solid from 'unplugin-solid/rolldown'
 
 export default defineConfig([
   {
-    entry: ['src/index.ts', 'src/rpc.ts', 'src/runtime.ts'],
+    entry: ['src/index.ts', 'src/rpc.ts'],
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: true,

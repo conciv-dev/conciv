@@ -16,13 +16,22 @@ export type Size = z.infer<typeof SizeSchema>
 
 export type ViewportState = z.infer<typeof ViewportStateSchema>
 
+const PageFailure = z.object({detail: z.string()})
+
+const failures = {NO_RUNTIME: PageFailure, PAGE_CLOSED: PageFailure, PAGE: PageFailure}
+
 export const Viewport = Rpc.define({
   id: 'viewport',
   methods: {
-    get: {input: z.object({sessionId: SessionId, tabId: BrowserTabId}), output: ViewportStateSchema},
+    get: {
+      input: z.object({sessionId: SessionId, tabId: BrowserTabId}),
+      output: ViewportStateSchema,
+      errors: failures,
+    },
     set: {
       input: z.object({sessionId: SessionId, tabId: BrowserTabId, size: SizeSchema.nullable()}),
       output: ViewportStateSchema,
+      errors: failures,
     },
   },
   events: {changed: {schema: ViewportStateSchema}},

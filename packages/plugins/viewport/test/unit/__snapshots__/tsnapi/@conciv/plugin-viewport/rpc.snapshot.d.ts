@@ -27,6 +27,17 @@ export declare const Viewport: {
         }, z.core.$strip>>;
         presetId: z.ZodNullable<z.ZodString>;
       }, z.core.$strip>;
+      errors: {
+        NO_RUNTIME: z.ZodObject<{
+          detail: z.ZodString;
+        }, z.core.$strip>;
+        PAGE_CLOSED: z.ZodObject<{
+          detail: z.ZodString;
+        }, z.core.$strip>;
+        PAGE: z.ZodObject<{
+          detail: z.ZodString;
+        }, z.core.$strip>;
+      };
     };
     set: {
       input: z.ZodObject<{
@@ -45,6 +56,17 @@ export declare const Viewport: {
         }, z.core.$strip>>;
         presetId: z.ZodNullable<z.ZodString>;
       }, z.core.$strip>;
+      errors: {
+        NO_RUNTIME: z.ZodObject<{
+          detail: z.ZodString;
+        }, z.core.$strip>;
+        PAGE_CLOSED: z.ZodObject<{
+          detail: z.ZodString;
+        }, z.core.$strip>;
+        PAGE: z.ZodObject<{
+          detail: z.ZodString;
+        }, z.core.$strip>;
+      };
     };
   };
   readonly events: {
