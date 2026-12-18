@@ -782,6 +782,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     Stream.runForEach((focused) => dispatch(pageFocus(focused))),
     Effect.forkIn(lifetime),
   )
+  if (setup.page !== undefined) yield* dispatch({type: 'socket-needed'})
 
   yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
 
