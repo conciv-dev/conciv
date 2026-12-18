@@ -150,6 +150,8 @@ export { UiMenuSeparator }
 export { UiMenuSubProps }
 export { UiPopoverProps }
 export { UiRelativeTimeProps }
+export { UiSegmentGroupItem }
+export { UiSegmentGroupProps }
 export { UiSelectOption }
 export { UiSelectProps }
 export { UiSettingsLayoutProps }

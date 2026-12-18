@@ -40,6 +40,7 @@ import {
   Popover,
   RelativeTime,
   FormatNumber,
+  SegmentGroup,
   Select,
   StatusDot,
   Switch,
@@ -328,6 +329,29 @@ const publicUi: Ui = {
       </Switch.Control>
       <Switch.HiddenInput />
     </Switch.Root>
+  ),
+  SegmentGroup: (props) => (
+    <SegmentGroup.Root
+      value={props.value}
+      onValueChange={(details) => {
+        if (details.value !== null) props.onChange(details.value)
+      }}
+      disabled={props.disabled}
+      aria-label={props.label}
+    >
+      <SegmentGroup.Indicator />
+      <For each={props.items}>
+        {(item) => (
+          <SegmentGroup.Item value={item.value}>
+            <SegmentGroup.ItemText>
+              <Show when={item.icon}>{(icon) => <Icon name={icon()} />}</Show>
+              {item.label}
+            </SegmentGroup.ItemText>
+            <SegmentGroup.ItemHiddenInput />
+          </SegmentGroup.Item>
+        )}
+      </For>
+    </SegmentGroup.Root>
   ),
   TextInput: (props) => (
     <TextField
