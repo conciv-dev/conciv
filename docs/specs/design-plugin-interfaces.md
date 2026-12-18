@@ -668,45 +668,30 @@ column that has no frame of its own, and layers (`l:`) where children overlap ra
 implied nodes carry the same ids downstream as real ones, which is what lets a hint name a row the
 designer never drew.
 
-## Rules are a skill, hints are data
+## What the old rules become as data
 
-`design_get` returns rows. It does not return prose. But an agent still needs the standing knowledge
-that turns a Figma node into correct CSS, and `origin/design-catalog` had fourteen such rules in
-`document.ts`, handed over with every design. They are kept — as the **skill the plugin contributes**
-(`ctx.skill`), not as hint rows. The vocabulary stays data; the rules are the prompt.
+`origin/design-catalog` handed the agent fourteen prose rules with every design. That is the old shape:
+prose cannot be queried, cannot be checked, and cannot be refused. The knowledge in them is real, so it
+is kept — as hint kinds and fields, where a delta can verify it and the schema can refuse its violation.
 
-The ones that cost the most to learn, and must survive verbatim in substance:
+| the old rule said                                                                                   | the vocabulary says                                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| no `position: absolute`, no px on containers or text                                                | nothing in the schema can express either; `flow`, `fill` and `place` are the only placements                                                                                                                                       |
+| a Figma stroke takes no space, so draw it as an `outline` with a negative offset, never a border    | `stroke` hint: `align: inside \| center \| outside`, `weight` as a token, `sides` for individual weights. The agent derives the CSS; the delta reads a border, an outline or a blur-less shadow as the stroke and compares the box |
+| effects map one to one (inner, drop, layer-blur, background-blur)                                   | `effect` hint: a `layer` per effect with `kind`, offsets, blur, spread and a colour token, ordered                                                                                                                                 |
+| an asset with no children is an `<img>` sized by ratio and a percentage, never px, never a data url | `media` hint, which already carries `as`, `ratio`, `size` and `fit`, and whose `size` union has no px member                                                                                                                       |
+| an asset with children is a `background-image` at cover, with no tint of your own                   | `media` with `as: 'background'`, plus a `paint` stack that is empty of the agent's own layers                                                                                                                                      |
+| a drawn control must work as that control                                                           | `control` hint: `role` and the `behaviours` the design implies, so the delta can check the element's role and keyboard surface instead of the prose being ignored                                                                  |
+| `wrap: WRAP` keeps one line at the design width                                                     | `reflow` with `wrap` and `at`, already asserted in both directions                                                                                                                                                                 |
+| a token-drift row is a flag, not work                                                               | a delta whose `honoured` is neither true nor false but `advisory`, so it reports and never blocks a verdict                                                                                                                        |
+| a component row is cleared by rendering the component it names                                      | an `fom-src` edge: the node pairs with a call site, and the delta is unpaired-or-wrong-component, not a sentence                                                                                                                   |
 
-- **Layout.** Build with normal flow, flex and grid. No `position: absolute`, no px width or height on
-  containers or text. Sizes come from content, gaps, flex and grid rules, percentages and ratios, so the
-  page stays a page and reflows at widths the design never drew.
-- **A Figma stroke takes no space.** `strokeAlign: INSIDE` draws it over the edge of the box, `CENTER`
-  half over it, `OUTSIDE` just outside — and the box, its padding and its gaps never count it. So it is
-  an `outline` of `strokeWeight`, with `outline-offset` of minus the weight for INSIDE, minus half for
-  CENTER and `0` for OUTSIDE — **never a border**, which would change the box and make every padding and
-  gap row lie. `individualStrokeWeights` strokes only the sides above zero, one `box-shadow` per side,
-  inset for INSIDE and outset for OUTSIDE. The check reads a border, an outline or a blur-less
-  box-shadow as the stroke.
-- **Effects map one to one**: inner-shadow to an inset `box-shadow`, drop-shadow to a `box-shadow` (a
-  `text-shadow` on text), layer-blur to `filter: blur()`, background-blur to `backdrop-filter: blur()`,
-  each with the design's x, y, blur, spread, colour and opacity.
-- **Assets.** A node with an asset and no children renders that file, sized by its ratio, and draws
-  nothing else: never a data url, an emoji or a CSS shape. With children it is a box whose
-  `background-image` is that file at `cover`, and the file is the complete look — no filter, blend mode,
-  overlay or tint of the agent's own. Every asset element is sized by `aspect-ratio` plus a percentage
-  width or flex-basis, never px.
-- **A control the design draws must work as that control**: a slider drags and takes arrow keys, a menu
-  button opens a menu, a field takes typing. Built from its nodes as elements, never as one picture, and
-  the behaviour is added even though the design shows one state.
-- **`wrap: WRAP` keeps every child on one line at the design width**, exactly as the frame shows it, and
-  may wrap only when the viewport is narrower than the row is in the design.
-- **Some rows are flags, not work.** A token-drift row means a kit token and a design variable disagree:
-  the fix is the token or the variable, never the element. A component row is cleared by rendering the
-  node with the component it names — never by dropping, renaming or redrawing that component.
+Three hint kinds are therefore missing from the fourteen the package has: `stroke`, `effect` and
+`control`. They are additions to the union, not prose, and each needs its delta to be checkable.
 
-Two notes travel with the design rather than standing forever: that implied nodes (`w:`, `l:`) are
-groups the file does not have but its layout implies, and what a `reflow` tag means — `stack`, `wrap` or
-`scroll`, with the `minChildWidth` under which it must happen.
+The two things that genuinely are per-design facts rather than standing knowledge — that implied nodes
+(`w:`, `l:`) are groups the file does not have, and what a `reflow` tag's `minChildWidth` means — are
+already fields on the nodes and hints that carry them, so they need no telling either.
 
 ## Between two checks
 
