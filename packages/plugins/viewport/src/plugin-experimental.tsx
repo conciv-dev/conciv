@@ -48,7 +48,7 @@ const viewport: Plugin.Definition = Plugin.define({
     const key = `page.${ctx.browserTab.id}`
     const kept = ctx.storage.store(key, {schema: KeptSize, initial: {size: null}, scope: 'project'})
     const machine = {state: ViewportMachine.initial}
-    const [view, setView] = createStore<{size: Size | null; busy: boolean}>({size: null, busy: false})
+    const [view, setView] = createStore<{size: Size | null}>({size: null})
 
     const run = (effect: MachineEffect): void => {
       if (effect.type === 'report-failed') {
@@ -70,10 +70,7 @@ const viewport: Plugin.Definition = Plugin.define({
       const next = ViewportMachine.transition(machine.state, event)
       machine.state = next.state
       const size = liveSize(next.state)
-      setView({
-        size: size === null ? null : {width: size.width, height: size.height},
-        busy: next.state.status === 'applying' || next.state.status === 'clearing',
-      })
+      setView({size: size === null ? null : {width: size.width, height: size.height}})
       for (const effect of next.effects) run(effect)
     }
 
@@ -133,7 +130,6 @@ const viewport: Plugin.Definition = Plugin.define({
           ui={ctx.ui}
           size={shown()}
           real={() => ({width: install().real.innerWidth(), height: install().real.innerHeight()})}
-          busy={view.busy}
           onPick={(size) => void choose(size)}
         />
       ),
@@ -148,7 +144,6 @@ const viewport: Plugin.Definition = Plugin.define({
             ui={ctx.ui}
             size={shown()}
             real={() => ({width: install().real.innerWidth(), height: install().real.innerHeight()})}
-            busy={view.busy}
             onPick={(size) => void choose(size)}
           />
         </ViewportCanvas>

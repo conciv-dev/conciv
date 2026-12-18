@@ -128,6 +128,11 @@ describe('a person puts the page back to the real window', () => {
 
     expect(within(panel).getByRole('radio', {name: 'Phone'})).toBeChecked()
     expect(within(panel).getByRole('textbox', {name: /^Width/})).toHaveValue('390')
+    const mark = [...document.querySelectorAll('[data-scope="segment-group"][data-part="indicator"]')].find((node) =>
+      panel.contains(node),
+    )
+
+    expect(mark).toHaveStyle({transitionProperty: 'left, top, width, height'})
     expect(within(panel).getByRole('textbox', {name: /^Height/})).toHaveValue('844')
     expect(within(panel).getByRole('textbox', {name: /^Width/})).toBeDisabled()
 

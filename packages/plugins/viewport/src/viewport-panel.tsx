@@ -105,7 +105,6 @@ type ViewportControlsProps = {
   readonly ui: Ui
   readonly size: Size | null
   readonly real: () => Size
-  readonly busy: boolean
   readonly onPick: (size: Size | null) => void
 }
 
@@ -122,7 +121,7 @@ export function ViewportControls(props: ViewportControlsProps): JSX.Element {
     if (props.size === null) return OFF
     return presetId(props.size) ?? CUSTOM
   }
-  const editable = () => picked() === CUSTOM && !props.busy
+  const editable = () => picked() === CUSTOM
   const asked = () => SizeInput.safeParse({width: Number(fields().width), height: Number(fields().height)})
   const apply = (size: Size) => {
     setDraft({open: presetId(size) === null, showRefusal: false, ...readFields(size)})
@@ -154,7 +153,7 @@ export function ViewportControls(props: ViewportControlsProps): JSX.Element {
   }
   return (
     <div class="flex flex-wrap gap-2 items-center">
-      <props.ui.SegmentGroup label="Device" items={SEGMENTS} value={picked()} onChange={choose} disabled={props.busy} />
+      <props.ui.SegmentGroup label="Device" items={SEGMENTS} value={picked()} onChange={choose} />
       <SizeFields
         ui={props.ui}
         fields={fields()}
@@ -179,7 +178,7 @@ export function ViewportPanel(props: ViewportControlsProps): JSX.Element {
       <p role="status" aria-live="polite" class="text-sm color-muted">
         {sizeSentence(props.size)}
       </p>
-      <ViewportControls ui={props.ui} size={props.size} real={props.real} busy={props.busy} onPick={props.onPick} />
+      <ViewportControls ui={props.ui} size={props.size} real={props.real} onPick={props.onPick} />
     </div>
   )
 }
