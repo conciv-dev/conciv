@@ -1,0 +1,287 @@
+import {describe, expect, onTestFinished} from 'vitest'
+import {page} from 'vitest/browser'
+import {screen, within} from '@solidjs/testing-library'
+import userEvent from '@testing-library/user-event'
+import {test} from '@conciv/backend-test-utils'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
+import {renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
+import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
+import viewport from '../../src/plugin-experimental.js'
+import {install} from '../../src/runtime.js'
+import {
+  buildPage,
+  documentState,
+  mountComponent,
+  openViewportTab,
+  PHONE,
+  settled,
+  TABLET,
+} from '../utils/emulated-page.js'
+
+describe('a person looks at their page as a phone', () => {
+  test('the page reflows to the phone, and Off puts it back', async ({createEngine}) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
+    const fixture = buildPage()
+    await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
+
+    const panel = await openViewportTab(user)
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
+
+    await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
+    await expect.poll(() => window.innerWidth).toBe(390)
+
+    expect(getComputedStyle(fixture.card).marginLeft).toBe('7px')
+    expect(getComputedStyle(fixture.wide).width).toBe('390px')
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 390 × 844')
+
+    await user.click(within(panel).getByRole('button', {name: 'Off'}))
+    await expect.poll(() => window.innerWidth).toBe(fixture.width)
+
+    expect(getComputedStyle(fixture.card).marginLeft).toBe('0px')
+    expect(getComputedStyle(fixture.wide).width).toBe(`${fixture.width}px`)
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
+  })
+})
+
+describe('the page the person was reading stays where they were', () => {
+  test('the place they had scrolled to survives the phone, the tablet and Off', async ({createEngine}) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
+    buildPage()
+    await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
+    const panel = await openViewportTab(user)
+    onTestFinished(() => window.scrollTo(0, 0))
+
+    window.scrollTo(0, 400)
+
+    expect(window.scrollY).toBe(400)
+
+    await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
+    await expect.poll(() => window.innerWidth).toBe(390)
+
+    expect(window.scrollY).toBe(400)
+
+    await user.click(within(panel).getByRole('button', {name: '768 × 1024'}))
+    await expect.poll(() => window.innerWidth).toBe(768)
+
+    expect(window.scrollY).toBe(400)
+
+    await user.click(within(panel).getByRole('button', {name: 'Off'}))
+    await expect.poll(() => window.innerWidth).not.toBe(768)
+
+    expect(window.scrollY).toBe(400)
+  })
+})
+
+describe('an app that asks about its own size in javascript', () => {
+  test('a question asked at startup follows the device and tells the app when it changes', async ({createEngine}) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
+    buildPage()
+    const runtime = install()
+    onTestFinished(() => runtime.set(null))
+    const asked = window.matchMedia('(max-width: 600px)')
+    const answers: boolean[] = []
+    asked.addEventListener('change', () => answers.push(asked.matches))
+    await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
+    const panel = await openViewportTab(user)
+
+    expect(asked.matches).toBe(false)
+
+    await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
+    await expect.poll(() => asked.matches).toBe(true)
+
+    expect(answers).toEqual([true])
+
+    await user.click(within(panel).getByRole('button', {name: '768 × 1024'}))
+    await expect.poll(() => asked.matches).toBe(false)
+
+    expect(answers).toEqual([true, false])
+  })
+})
+
+describe('a page built from web components', () => {
+  test('a component mounted before the phone and one mounted after both follow the device', async ({createEngine}) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
+    buildPage()
+    const early = mountComponent()
+    await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
+    const panel = await openViewportTab(user)
+
+    expect(getComputedStyle(early).marginLeft).toBe('0px')
+
+    await user.click(within(panel).getByRole('button', {name: '390 × 844'}))
+    await expect.poll(() => window.innerWidth).toBe(390)
+
+    expect(getComputedStyle(early).marginLeft).toBe('5px')
+
+    const late = mountComponent()
+    await settled()
+
+    expect(getComputedStyle(late).marginLeft).toBe('5px')
+
+    await user.click(within(panel).getByRole('button', {name: '768 × 1024'}))
+    await expect.poll(() => window.innerWidth).toBe(768)
+
+    expect(getComputedStyle(early).marginLeft).toBe('0px')
+    expect(getComputedStyle(late).marginLeft).toBe('0px')
+
+    await user.click(within(panel).getByRole('button', {name: 'Off'}))
+    await expect.poll(() => window.innerWidth).not.toBe(768)
+
+    expect(getComputedStyle(early).marginLeft).toBe('0px')
+    expect(getComputedStyle(late).marginLeft).toBe('0px')
+  })
+})
+
+describe('the agent shows the user a phone layout', () => {
+  test('the tool call reflows the page and reads back in its card', async () => {
+    const user = userEvent.setup()
+    const bundle = {
+      id: 'viewport',
+      dist: import.meta.glob<string>(['../../dist/*.cjs', '../../dist/*.cjs.manifest.json'], {
+        query: '?raw',
+        import: 'default',
+      }),
+    }
+    const engine = useFakeEngine(createFakeEngine(servePluginBundle(bundle, {directory: '/workspace/storefront'})))
+    engine.reply(
+      FakeLLM.toolCall('c1', 'viewport_set', {size: PHONE}, {size: PHONE, presetId: 'phone'}),
+      FakeLLM.text('Here is the storefront at phone width'),
+    )
+    await renderTestApp({engine})
+
+    await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Show me this on a phone')
+    await user.click(screen.getByRole('button', {name: 'Send message'}))
+
+    const reply = await screen.findByRole('article', {name: 'Reply to: Show me this on a phone'})
+    expect(await within(reply).findByText('Here is the storefront at phone width')).toBeVisible()
+    const card = within(within(reply).getByRole('list', {name: 'Execution trace'})).getByRole('listitem')
+    expect(within(card).getByRole('button', {name: /Showed the page at 390 × 844/})).toBeVisible()
+    expect(within(card).getByRole('status')).toHaveTextContent('The page is at 390 × 844')
+  })
+})
+
+describe('the widget stays usable while the page is a phone', () => {
+  test('its own panel keeps the real window width and its stylesheets are left alone', async () => {
+    const element = document.createElement('div')
+    element.setAttribute('data-conciv-root', '')
+    element.style.pointerEvents = 'none'
+    element.style.position = 'fixed'
+    element.style.inset = '0'
+    document.body.append(element)
+    const root = element.attachShadow({mode: 'open'})
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(
+      '.vp-panel {width: 100%; outline: 7px solid GrayText} @media (max-width: 600px) {.vp-panel {outline-width: 3px}}',
+    )
+    root.adoptedStyleSheets = [sheet]
+    const panel = document.createElement('div')
+    panel.className = 'vp-panel'
+    panel.textContent = 'the panel'
+    root.append(panel)
+    const runtime = install()
+    const real = runtime.real.innerWidth()
+    onTestFinished(() => {
+      runtime.set(null)
+      element.remove()
+    })
+
+    runtime.set(PHONE)
+    await settled()
+
+    expect(window.innerWidth).toBe(390)
+    expect(element.getBoundingClientRect().width).toBe(real)
+    expect(panel.getBoundingClientRect().width).toBe(real)
+    expect(getComputedStyle(panel).outlineWidth).toBe('7px')
+
+    runtime.set(null)
+    await settled()
+
+    expect(element.getBoundingClientRect().width).toBe(real)
+    expect(getComputedStyle(panel).outlineWidth).toBe('7px')
+  })
+})
+
+describe('nothing of ours is left behind', () => {
+  test('ten rounds of sizes leave the document exactly as it was found', async () => {
+    const fixture = buildPage()
+    mountComponent()
+    const runtime = install()
+    onTestFinished(() => runtime.set(null))
+    const before = documentState()
+
+    for (const size of [
+      PHONE,
+      TABLET,
+      {width: 1024, height: 768},
+      {width: 320, height: 568},
+      {width: 412, height: 915},
+    ]) {
+      runtime.set(size)
+      await settled()
+      runtime.set(null)
+      await settled()
+      runtime.set({width: size.height, height: size.width})
+      await settled()
+      runtime.set(null)
+      await settled()
+    }
+
+    expect(documentState()).toEqual(before)
+    expect(window.innerWidth).toBe(fixture.width)
+    expect(runtime.size()).toBeNull()
+  })
+})
+
+describe('an emulated page is the same as a really-resized one', () => {
+  test('every box and every answer matches a window really resized to the device, at the top and scrolled', async () => {
+    const host = {width: window.innerWidth, height: window.innerHeight}
+    const fixture = buildPage()
+    const lead = document.createElement('div')
+    lead.style.marginTop = '24px'
+    lead.textContent = 'lead'
+    document.body.prepend(lead)
+    const runtime = install()
+    onTestFinished(async () => {
+      runtime.set(null)
+      lead.remove()
+      window.scrollTo(0, 0)
+      await page.viewport(host.width, host.height)
+    })
+    const boxes = () => ({
+      lead: lead.getBoundingClientRect().toJSON(),
+      card: fixture.card.getBoundingClientRect().toJSON(),
+      wide: fixture.wide.getBoundingClientRect().toJSON(),
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      clientWidth: document.documentElement.clientWidth,
+      clientHeight: document.documentElement.clientHeight,
+      narrow: window.matchMedia('(max-width: 600px)').matches,
+      scrollY: window.scrollY,
+    })
+
+    await page.viewport(PHONE.width, PHONE.height)
+    await settled()
+    const realTop = boxes()
+    window.scrollTo(0, 300)
+    await settled()
+    const realScrolled = boxes()
+    window.scrollTo(0, 0)
+    await page.viewport(host.width, host.height)
+    await settled()
+
+    runtime.set(PHONE)
+    await settled()
+    const emulatedTop = boxes()
+    window.scrollTo(0, 300)
+    await settled()
+    const emulatedScrolled = boxes()
+    window.scrollTo(0, 0)
+
+    expect(emulatedTop).toEqual(realTop)
+    expect(emulatedScrolled).toEqual(realScrolled)
+  })
+})
