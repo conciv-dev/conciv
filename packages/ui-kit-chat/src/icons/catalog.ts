@@ -3,6 +3,7 @@ import type {LucideProps} from 'lucide-solid'
 import type {AppIconName} from '@conciv/frontend-plugin-api'
 import AppWindowIcon from 'lucide-solid/icons/app-window'
 import ArrowDownIcon from 'lucide-solid/icons/arrow-down'
+import ArrowLeftRightIcon from 'lucide-solid/icons/arrow-left-right'
 import ArrowUpIcon from 'lucide-solid/icons/arrow-up'
 import BanIcon from 'lucide-solid/icons/ban'
 import BlocksIcon from 'lucide-solid/icons/blocks'
@@ -43,6 +44,7 @@ import GripVerticalIcon from 'lucide-solid/icons/grip-vertical'
 import InboxIcon from 'lucide-solid/icons/inbox'
 import ItalicIcon from 'lucide-solid/icons/italic'
 import KeyboardIcon from 'lucide-solid/icons/keyboard'
+import LaptopIcon from 'lucide-solid/icons/laptop'
 import LayoutPanelTopIcon from 'lucide-solid/icons/layout-panel-top'
 import LayoutTemplateIcon from 'lucide-solid/icons/layout-template'
 import LinkIcon from 'lucide-solid/icons/link'
@@ -80,6 +82,7 @@ import ShieldAlertIcon from 'lucide-solid/icons/shield-alert'
 import ShieldCheckIcon from 'lucide-solid/icons/shield-check'
 import ShieldQuestionMarkIcon from 'lucide-solid/icons/shield-question-mark'
 import SlidersHorizontalIcon from 'lucide-solid/icons/sliders-horizontal'
+import SmartphoneIcon from 'lucide-solid/icons/smartphone'
 import SparklesIcon from 'lucide-solid/icons/sparkles'
 import SquareIcon from 'lucide-solid/icons/square'
 import SquareCheckIcon from 'lucide-solid/icons/square-check'
@@ -87,6 +90,7 @@ import SquarePenIcon from 'lucide-solid/icons/square-pen'
 import SquareTerminalIcon from 'lucide-solid/icons/square-terminal'
 import StrikethroughIcon from 'lucide-solid/icons/strikethrough'
 import SunIcon from 'lucide-solid/icons/sun'
+import TabletIcon from 'lucide-solid/icons/tablet'
 import TerminalIcon from 'lucide-solid/icons/terminal'
 import TextCursorInputIcon from 'lucide-solid/icons/text-cursor-input'
 import TrashIcon from 'lucide-solid/icons/trash'
@@ -100,6 +104,7 @@ import XIcon from 'lucide-solid/icons/x'
 const icons: Record<AppIconName, Component<LucideProps>> = {
   'app-window': AppWindowIcon,
   'arrow-down': ArrowDownIcon,
+  'arrow-left-right': ArrowLeftRightIcon,
   'arrow-up': ArrowUpIcon,
   ban: BanIcon,
   blocks: BlocksIcon,
@@ -140,6 +145,7 @@ const icons: Record<AppIconName, Component<LucideProps>> = {
   inbox: InboxIcon,
   italic: ItalicIcon,
   keyboard: KeyboardIcon,
+  laptop: LaptopIcon,
   'layout-panel-top': LayoutPanelTopIcon,
   'layout-template': LayoutTemplateIcon,
   link: LinkIcon,
@@ -177,6 +183,7 @@ const icons: Record<AppIconName, Component<LucideProps>> = {
   'shield-check': ShieldCheckIcon,
   'shield-question-mark': ShieldQuestionMarkIcon,
   'sliders-horizontal': SlidersHorizontalIcon,
+  smartphone: SmartphoneIcon,
   sparkles: SparklesIcon,
   square: SquareIcon,
   'square-check': SquareCheckIcon,
@@ -184,6 +191,7 @@ const icons: Record<AppIconName, Component<LucideProps>> = {
   'square-terminal': SquareTerminalIcon,
   strikethrough: StrikethroughIcon,
   sun: SunIcon,
+  tablet: TabletIcon,
   terminal: TerminalIcon,
   'text-cursor-input': TextCursorInputIcon,
   trash: TrashIcon,
