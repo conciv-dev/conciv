@@ -1,22 +1,20 @@
-import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
+import {onCleanup, untrack, type Accessor} from 'solid-js'
 
 import {
   Conciv,
   makeEngineRpcClient,
   makeQueryUtils,
-  mutationOptions,
-  QueryMutationObserver,
   trustedAgain,
-  useQueryClient,
+  useMutation,
   type ConcivClient,
   type EngineClient,
   type EngineConnection,
   type QueryUtils,
 } from '@conciv/client'
-import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {widgetErrors} from '@conciv/errors'
 
-import {reportBrowserTabChanges, useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
+import type {BrowserPage} from '../runtime/browser-tab/page.js'
+import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
 import {createBrowserEngine} from './browser-engine.js'
 import {createConnectionStatus} from './connection-status.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
@@ -37,9 +35,9 @@ const engineContext = createSimpleContext({
   gate: false,
   init: (): EngineContext => {
     const platform = usePlatform()
-    const {page} = useBrowserTab()
+    const browserPage = useBrowserTab()
     const opened = openEngine(platform.engine, platform.timings?.engine)
-    const engine = showingPage(opened.engine, page)
+    const engine = opened.engine
     const firstEngine = untrack(engine)
     const servers = firstEngine === undefined
     const session = {read: (): string | null => null}
@@ -48,11 +46,14 @@ const engineContext = createSimpleContext({
       {session: () => session.read()},
     )
     const utils = makeQueryUtils(client)
-    reportPage(client, utils, page)
+    const present = presentPageOn(browserPage.page)
+    present(firstEngine)
+    reportPage(utils, browserPage)
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
       opened.connect(apiBase, token)
+      present(untrack(engine))
     }
     return {
       engine,
@@ -73,44 +74,20 @@ export const useConnected = () => engineContext.use().connection.connected
 export const useRpc = (): EngineContext['rpc'] => engineContext.use().rpc
 export const usePluginClient = (): ConcivClient => engineContext.use().pluginClient
 
-function showingPage(
-  engine: Accessor<ConnectedEngine | undefined>,
-  page: () => BrowserTab,
-): Accessor<ConnectedEngine | undefined> {
-  return createMemo(() => {
-    const connected = engine()
-    if (connected !== undefined) onCleanup(connected.connection.present(page))
-    return connected
-  })
+function presentPageOn(page: BrowserPage['page']): (engine: ConnectedEngine | undefined) => void {
+  const shown: {release: (() => void) | undefined} = {release: undefined}
+  onCleanup(() => shown.release?.())
+  return (engine) => {
+    shown.release?.()
+    shown.release = engine?.connection.present(page)
+  }
 }
 
-function pageChanged(sent: BrowserTab, next: BrowserTab): boolean {
-  if (sent.id !== next.id || sent.url !== next.url || sent.title !== next.title || sent.visible !== next.visible)
-    return true
-  return next.focused && !sent.focused
-}
-
-function reportPage(client: EngineClient, utils: QueryUtils, page: () => BrowserTab): void {
-  const reporting = new QueryMutationObserver(
-    useQueryClient(),
-    mutationOptions({
-      mutationKey: utils.tabs.state.mutationKey(),
-      mutationFn: (tab: BrowserTab) => client.tabs.state({tab}),
-      networkMode: 'always',
-    }),
-  )
+function reportPage(utils: QueryUtils, page: BrowserPage): void {
+  const report = useMutation(() => utils.tabs.state.mutationOptions({networkMode: 'always'}))
   const changes = new AbortController()
-  onCleanup(() => {
-    changes.abort()
-    reporting.reset()
-  })
-  const sent = {page: page()}
-  reportBrowserTabChanges(() => {
-    const next = page()
-    if (!pageChanged(sent.page, next)) return
-    sent.page = next
-    void reporting.mutate(next).catch(() => undefined)
-  }, changes.signal)
+  onCleanup(() => changes.abort())
+  page.onChange((tab) => report.mutate({tab}), changes.signal)
 }
 
 function openEngine(

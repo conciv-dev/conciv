@@ -364,17 +364,16 @@ export type CoreVars = CorsVars & McpVars
 
 function showPageOn(runtime: PluginHost): ShowPage {
   return (page) => {
-    const scope = Scope.makeUnsafe()
-    const failed = (cause: Cause.Cause<never>) => Log.error('[core] a page the engine shows failed', {cause})
-    const shown = runtime.runUnit(
+    const released = Promise.withResolvers<void>()
+    runtime.forkUnit(
       'tabs.show',
-      Tab.Service.use((tabs) => tabs.show(page)).pipe(Scope.provide(scope), Effect.catchCause(failed)),
+      Tab.Service.use((tabs) => tabs.show(page)).pipe(
+        Effect.andThen(Effect.promise(() => released.promise)),
+        Effect.scoped,
+        Effect.catchCause((cause: Cause.Cause<never>) => Log.error('[core] a page the engine shows failed', {cause})),
+      ),
     )
-    return () => {
-      void shown.then(() =>
-        runtime.runUnit('tabs.close', Scope.close(scope, Exit.void).pipe(Effect.catchCause(failed))),
-      )
-    }
+    return released.resolve
   }
 }
 
