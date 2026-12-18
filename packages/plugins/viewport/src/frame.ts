@@ -5,7 +5,7 @@ const CLASS = 'conciv-vp'
 
 const LOCK = 'conciv-vp-lock'
 
-const WIDGET = '[data-conciv-root]'
+export const WIDGET = '[data-conciv-root]'
 
 const TOP_LAYER = [
   ['margin', '0'],
@@ -23,6 +23,9 @@ const TOP_LAYER = [
 
 const RULES = `html.${CLASS} {
   box-sizing: border-box !important;
+  position: relative !important;
+  left: max(0px, calc((100% - var(--conciv-w)) / 2)) !important;
+  top: max(0px, calc((100% - var(--conciv-h)) / 2)) !important;
   width: var(--conciv-w) !important;
   height: var(--conciv-h) !important;
   min-width: 0 !important;

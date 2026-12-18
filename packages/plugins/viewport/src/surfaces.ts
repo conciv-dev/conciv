@@ -1,6 +1,6 @@
 /* oxlint-disable conciv/no-comments -- the one comment this package carries, on the lines it is about */
 import {asProbeQuery, sizeish} from './rewrite.js'
-import type {FrameHandle} from './frame.js'
+import {WIDGET, type FrameHandle} from './frame.js'
 import type {Ledger, Mutation} from './ledger.js'
 
 type Place = {host: object; key: string}
@@ -8,6 +8,8 @@ type Place = {host: object; key: string}
 type LiveList = {recheck: () => void}
 
 type LiveObserver = {rebuild: () => void}
+
+const NO_SHIFT = {x: 0, y: 0}
 
 const POINT_METHODS = ['elementFromPoint', 'elementsFromPoint', 'caretPositionFromPoint', 'caretRangeFromPoint']
 
@@ -31,6 +33,9 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
   const scrollWidth = accessor(Element.prototype, 'scrollWidth')
   const mouseX = accessor(MouseEvent.prototype, 'clientX')
   const mouseY = accessor(MouseEvent.prototype, 'clientY')
+  const mousePageX = accessor(MouseEvent.prototype, 'pageX')
+  const mousePageY = accessor(MouseEvent.prototype, 'pageY')
+  const pointerOrigin = (event: MouseEvent) => (insideWidget(event.target) ? NO_SHIFT : frame.origin())
   const scrollPage = (options: ScrollToOptions) => scroller().scrollTo(options)
   const shiftRect = (rect: DOMRect) => {
     const origin = frame.origin()
@@ -93,25 +98,26 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
     const prototype = Touched.prototype
     const readX = accessor(prototype, 'clientX')
     const readY = accessor(prototype, 'clientY')
+    const touchOrigin = (touch: Touch) => (insideWidget(touch.target) ? NO_SHIFT : frame.origin())
     return [
       patch(place(prototype, 'clientX'), {
-        get(this: object) {
-          return readX.read(this) - frame.origin().x
+        get(this: Touch) {
+          return readX.read(this) - touchOrigin(this).x
         },
       }),
       patch(place(prototype, 'clientY'), {
-        get(this: object) {
-          return readY.read(this) - frame.origin().y
+        get(this: Touch) {
+          return readY.read(this) - touchOrigin(this).y
         },
       }),
       patch(place(prototype, 'pageX'), {
-        get(this: object) {
-          return readX.read(this) - frame.origin().x + scrollLeft.read(scroller())
+        get(this: Touch) {
+          return readX.read(this) - touchOrigin(this).x + scrollLeft.read(scroller())
         },
       }),
       patch(place(prototype, 'pageY'), {
-        get(this: object) {
-          return readY.read(this) - frame.origin().y + scrollTop.read(scroller())
+        get(this: Touch) {
+          return readY.read(this) - touchOrigin(this).y + scrollTop.read(scroller())
         },
       }),
     ]
@@ -209,31 +215,33 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
     }),
     patch(place(MouseEvent.prototype, 'clientX'), {
       get(this: MouseEvent) {
-        return mouseX.read(this) - frame.origin().x
+        return mouseX.read(this) - pointerOrigin(this).x
       },
     }),
     patch(place(MouseEvent.prototype, 'clientY'), {
       get(this: MouseEvent) {
-        return mouseY.read(this) - frame.origin().y
+        return mouseY.read(this) - pointerOrigin(this).y
       },
     }),
     patch(place(MouseEvent.prototype, 'x'), {
       get(this: MouseEvent) {
-        return mouseX.read(this) - frame.origin().x
+        return mouseX.read(this) - pointerOrigin(this).x
       },
     }),
     patch(place(MouseEvent.prototype, 'y'), {
       get(this: MouseEvent) {
-        return mouseY.read(this) - frame.origin().y
+        return mouseY.read(this) - pointerOrigin(this).y
       },
     }),
     patch(place(MouseEvent.prototype, 'pageX'), {
       get(this: MouseEvent) {
+        if (insideWidget(this.target)) return mousePageX.read(this)
         return mouseX.read(this) - frame.origin().x + scrollLeft.read(scroller())
       },
     }),
     patch(place(MouseEvent.prototype, 'pageY'), {
       get(this: MouseEvent) {
+        if (insideWidget(this.target)) return mousePageY.read(this)
         return mouseY.read(this) - frame.origin().y + scrollTop.read(scroller())
       },
     }),
@@ -291,6 +299,16 @@ export function patchMedia(frame: FrameHandle, ledger: Ledger) {
       for (const list of lists) list.recheck()
     },
   }
+}
+
+function insideWidget(target: EventTarget | null): boolean {
+  let node: Node | null = target instanceof Node ? target : null
+  while (node !== null) {
+    if (node instanceof Element && node.closest(WIDGET) !== null) return true
+    const root = node.getRootNode()
+    node = root instanceof ShadowRoot ? root.host : null
+  }
+  return false
 }
 
 function bodyLocked(): boolean {

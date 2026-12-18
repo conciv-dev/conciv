@@ -46,6 +46,7 @@
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
     "@csstools/media-query-list-parser": "catalog:",
+    "@solid-primitives/event-listener": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
     "postcss-value-parser": "catalog:",
@@ -83,6 +84,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 15
+    "testBudget": 17
   }
 }

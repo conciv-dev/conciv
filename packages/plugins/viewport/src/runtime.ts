@@ -6,9 +6,12 @@ import {patchMedia, patchSurfaces} from './surfaces.js'
 
 type Real = {innerWidth: () => number; innerHeight: () => number; matchMedia: (query: string) => MediaQueryList}
 
+export type Box = {x: number; y: number; width: number; height: number}
+
 export type ViewportRuntime = {
   set: (size: Size | null) => void
   size: () => Size | null
+  box: () => Box | null
   real: Real
 }
 
@@ -56,7 +59,13 @@ export function install(): ViewportRuntime {
     window.dispatchEvent(new Event('resize'))
     window.visualViewport?.dispatchEvent(new Event('resize'))
   }
-  const runtime: ViewportRuntime = {set, size: () => open.frame?.size() ?? null, real}
+  const box = (): Box | null => {
+    if (open.frame === null) return null
+    const origin = open.frame.origin()
+    const content = open.frame.content()
+    return {x: origin.x, y: origin.y, width: content.width, height: content.height}
+  }
+  const runtime: ViewportRuntime = {set, size: () => open.frame?.size() ?? null, box, real}
   Object.defineProperty(window, HANDLE, {configurable: true, value: runtime})
   Object.defineProperty(window, REAL_HANDLE, {configurable: true, value: real})
   return runtime

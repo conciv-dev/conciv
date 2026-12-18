@@ -292,3 +292,68 @@ describe('an emulated page is the same as a really-resized one', () => {
     expect(emulatedScrolled).toEqual(realScrolled)
   })
 })
+
+describe('the page sits in the middle of the window', () => {
+  test('the frame is centred, and the page it holds still measures itself from its own corner', async () => {
+    const fixture = buildPage()
+    const runtime = install()
+    const real = runtime.real.innerWidth()
+    onTestFinished(() => runtime.set(null))
+
+    expect(runtime.box()).toBeNull()
+
+    runtime.set(PHONE)
+    await settled()
+
+    expect(runtime.box()).toEqual({
+      x: Math.max(0, (real - PHONE.width) / 2),
+      y: 0,
+      width: document.documentElement.clientWidth,
+      height: PHONE.height,
+    })
+    expect(document.documentElement.getBoundingClientRect().x).toBe(0)
+    expect(fixture.card.getBoundingClientRect().x).toBe(Number.parseFloat(getComputedStyle(fixture.card).marginLeft))
+
+    runtime.set(null)
+    await settled()
+
+    expect(runtime.box()).toBeNull()
+  })
+})
+
+describe('a drag inside the widget while the page is a phone', () => {
+  test('a pointer event in the widget reports the real window, and one in the page the page', async () => {
+    const fixture = buildPage()
+    const host = document.createElement('div')
+    host.setAttribute('data-conciv-root', '')
+    host.style.cssText = 'position: fixed; inset: 0; pointer-events: none'
+    document.body.append(host)
+    const root = host.attachShadow({mode: 'open'})
+    const handle = document.createElement('div')
+    handle.textContent = 'the launcher'
+    root.append(handle)
+    const runtime = install()
+    onTestFinished(() => {
+      runtime.set(null)
+      host.remove()
+    })
+    const seen = {widget: {x: 0, y: 0}, page: {x: 0, y: 0}}
+    handle.addEventListener('pointerdown', (event) => {
+      seen.widget = {x: event.clientX, y: event.clientY}
+    })
+    fixture.card.addEventListener('pointerdown', (event) => {
+      seen.page = {x: event.clientX, y: event.clientY}
+    })
+
+    runtime.set(PHONE)
+    await settled()
+    const box = runtime.box()
+    const press = {clientX: 300, clientY: 40, bubbles: true, composed: true}
+    handle.dispatchEvent(new MouseEvent('pointerdown', press))
+    fixture.card.dispatchEvent(new MouseEvent('pointerdown', press))
+
+    expect(box?.x).toBeGreaterThan(0)
+    expect(seen.widget).toEqual({x: 300, y: 40})
+    expect(seen.page).toEqual({x: 300 - (box?.x ?? 0), y: 40})
+  })
+})
