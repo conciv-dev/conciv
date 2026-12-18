@@ -316,6 +316,7 @@ export declare function useChatSession(_: UseChatSessionOptions): ChatSession;
 export declare const defaultEngineConnectionTimings: EngineConnectionTimings;
 export declare const REVOKED_SOCKET_CLOSE_CODE: number;
 export declare const RPC_UNBOUND_MESSAGE: string;
+export declare const TAKEN_OVER_SOCKET_CLOSE_CODE: number;
 // #endregion
 
 // #region Referenced (internal)

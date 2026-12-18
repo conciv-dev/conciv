@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {Effect} from 'effect'
 import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
-import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
+import {REVOKED_SOCKET_CLOSE_CODE, TAKEN_OVER_SOCKET_CLOSE_CODE} from '@conciv/client'
 import {type ExchangeRefusal, type SocketTrustFrame} from '@conciv/protocol'
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
@@ -322,7 +322,7 @@ export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: strin
         ? null
         : {
             id: wanted.id,
-            release: socket.show(wanted, () => live.close(REVOKED_SOCKET_CLOSE_CODE, TAKEN_OVER_MESSAGE)),
+            release: socket.show(wanted, () => live.close(TAKEN_OVER_SOCKET_CLOSE_CODE, TAKEN_OVER_MESSAGE)),
           }
     replaced?.release()
   }

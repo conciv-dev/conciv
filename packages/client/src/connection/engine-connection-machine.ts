@@ -79,6 +79,7 @@ export type ConnectionEffect =
 export type ConnectionTransition = {readonly state: ConnectionState; readonly effects: readonly ConnectionEffect[]}
 
 export const REVOKED_SOCKET_CLOSE_CODE = 1008
+export const TAKEN_OVER_SOCKET_CLOSE_CODE = 4001
 const GOING_AWAY_SOCKET_CLOSE_CODE = 1001
 
 export function reconnectDelay(retries: number, timings: EngineConnectionTimings): number {
