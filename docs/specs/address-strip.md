@@ -1,4 +1,4 @@
-# A one-row Safari header that folds to the page name while you read (FIR-128)
+# A one-row Safari header that folds to the page name while you read (CONCIV-128)
 
 Status: decided by Omri, 2026-12-09 and 2026-12-10, by trying a prototype in the real widget (uncommitted, on
 `feat/address-strip`, served on :3461). The prototype's code is thrown away: none of it is kept or copied; the build
@@ -117,7 +117,7 @@ Layout (Omri, 2026-12-10, replaces old decisions 1, 6 and 19)
    field), the status items as rows (icon, label, tone; activating one runs it) only while the bar has no room for
    the full status group (header narrower than 440px; Omri, 2026-12-10), Settings, Panel position (when the panel
    can move), then the engine information it shows today.
-4. **The status group stays exactly as FIR-129 built it** (stacked icons, spreading on hover, its cards, the glide);
+4. **The status group stays exactly as CONCIV-129 built it** (stacked icons, spreading on hover, its cards, the glide);
    nothing replaces it. **It shows in the bar only when the header is wide enough,** and appears continuously: its width
    ramps from nothing to full over header widths 400px to 440px, clipped and faded, never a display toggle.
 5. **The bar stops growing at 680px wide and stays centred.**
@@ -204,7 +204,7 @@ Structure
 32. **The header stays in frontend-defaults** and is a compound component like the rest of the widget's parts,
     with a Storybook story per state. No kit gains a part for it; ui-kit-chat changes only to expose the
     reader's scroll; ui-kit-system does not change.
-33. **Every colour, size, radius, motion and spacing value uses the design tokens now on main** (FIR-122, merged in
+33. **Every colour, size, radius, motion and spacing value uses the design tokens now on main** (CONCIV-122, merged in
     #1503: the closed colour set with antfu's class names), through UnoCSS classes. The prototype predates that
     merge and used the old `--chat-*` names; none of its values carry over. Where the preset cannot express a fluid
     value, the plan proposes how before any code.
@@ -229,7 +229,7 @@ Structure
 ## Out of Scope
 
 - **One tooltip for the whole widget** (today three: each button's own tooltip, the composer's gliding group label,
-  and the truncated-text shared label). Its own spec under FIR-130, after this header lands; the header uses
+  and the truncated-text shared label). Its own spec under CONCIV-130, after this header lands; the header uses
   whichever tooltip exists until then.
 - Plugin views and Settings driving the fold.
 - Folding on a phone-style bottom bar.
