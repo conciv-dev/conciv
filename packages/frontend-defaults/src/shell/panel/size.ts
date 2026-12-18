@@ -206,7 +206,7 @@ export function createPanelSize(options: {
         return
       }
       if (!save) gesture.mode ??= look
-      if (!save && (gesture.mode !== look || !layout.knowsBox())) return
+      if (!save && gesture.mode !== look) return
       setSize(look, details.size)
       if (save) currentStore(look).save()
       else showWhen(!collapses(look, details.size))

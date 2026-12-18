@@ -86,7 +86,7 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
-import {useWidgetBox} from '../../app/page-host-provider.js'
+import {usePageHost} from '../../app/page-host-provider.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -576,7 +576,7 @@ export function createPluginAttachment(apis: HostApis) {
     }),
   )
 
-  const phone = useWidgetBox().phone
+  const phone = usePageHost().phone
   const mobileViews = createMobileViews()
 
   const mobileView = createMemo(() => {

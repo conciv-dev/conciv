@@ -4,7 +4,7 @@ import type {SessionMeta} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {For, Show, Suspense, createUniqueId, onCleanup, onMount, type JSX} from 'solid-js'
+import {For, Show, Suspense, createUniqueId, onCleanup, onMount, untrack, type JSX} from 'solid-js'
 import {Button, buttonClass, createResizable, Kbd, Tooltip} from '@conciv/ui-kit-system'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
@@ -27,7 +27,7 @@ import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useSessions} from '../app/sessions-provider.js'
-import {useWidgetBox} from '../app/page-host-provider.js'
+import {usePageHost} from '../app/page-host-provider.js'
 
 const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon'})
 
@@ -198,7 +198,7 @@ function QuickLayer(): JSX.Element {
   }
 
   const resize = createResizable({
-    initial: Math.round(useWidgetBox().read().height * 0.52),
+    initial: Math.round(untrack(() => usePageHost().size.height) * 0.52),
     min: 200,
     collapseAt: 120,
     storageKey: 'conciv-qt-height',

@@ -100,6 +100,7 @@ export { createToaster }
 export { FocusTrap }
 export { Highlight }
 export { Progress }
+export { useEnvironmentContext }
 export { useFormatHotkey }
 export { useHotkeys }
 // #endregion

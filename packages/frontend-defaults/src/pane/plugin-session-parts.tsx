@@ -6,7 +6,7 @@ import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {PluginLinks, PluginSlot} from '@internal/frontend-app-api/plugin/render'
 import type {ComposerInputHandle} from './composer-input-adapter'
 import {PluginComposerPills} from './plugin-composer-pills'
-import {useWidgetBox} from '../app/page-host-provider.js'
+import {usePageHost} from '../app/page-host-provider.js'
 
 type PaneSession = ReturnType<typeof createPaneSession>
 
@@ -44,7 +44,7 @@ function SessionParts(props: {
 }
 
 export function SessionHeaderSlot(props: {pane: PaneSession}) {
-  const phone = useWidgetBox().phone
+  const phone = usePageHost().phone
 
   return (
     <SessionParts pane={props.pane}>

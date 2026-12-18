@@ -15,7 +15,7 @@ import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {ConcivClient} from '@conciv/client'
-import {usePageHost} from '../../app/page-host-provider.js'
+import {isShadowRoot, useEnvironmentContext} from '@conciv/ui-kit-system'
 import type {BuiltinPlugins} from './builtins'
 import {
   createBundleSource,
@@ -119,7 +119,7 @@ export function PluginRoot(
   const apis = createHostApis()
   const {engine} = useEngine()
   const apiBase = (): string => engine()?.apiBase ?? ''
-  const rootNode = usePageHost().root
+  const rootNode = useEnvironmentContext()().getRootNode()
   const bound = createMemo(() => !props.servers || apiBase() !== '')
   const sessions = useSessions()
   const login = useLogin()
@@ -255,7 +255,7 @@ export function PluginRoot(
               unavailableClient={apis.unavailableClient}
               queryClient={apis.queryClient}
             >
-              <PluginStyles root={rootNode} />
+              <PluginStyles root={isShadowRoot(rootNode) ? rootNode : document} />
               {PluginHotReload && (
                 <Suspense>
                   <PluginHotReload />

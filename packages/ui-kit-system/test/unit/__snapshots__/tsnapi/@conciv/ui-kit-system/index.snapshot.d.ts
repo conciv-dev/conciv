@@ -43,6 +43,7 @@ export { Dialog }
 export { Drawer }
 export { Editable }
 export { Empty }
+export { EnvironmentContext }
 export { EnvironmentProvider }
 export { FieldPrimitive }
 export { FieldShell }
@@ -115,6 +116,7 @@ export { Tooltip }
 export { TruncatedText }
 export { TruncatedTextProps }
 export { useDrawer }
+export { useEnvironmentContext }
 export { useFloatingPanel }
 export { useFormatHotkey }
 export { useHotkeys }

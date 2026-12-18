@@ -21,7 +21,7 @@ DOM and browser helpers, and the small `Badge` label: shadow root styling with f
 - `quick-search.ts`: the search for a pane layout, and `quickExitOptions(from)`, the link out of the quick terminal (`{href: from}`, or `/` with the panel closed), and `latestQuickExitOptions(router)`, the same link with the `from` of the `/quick` match of the router's latest location, so closing a quick terminal that is still opening returns to where it was opened.
 - Media queries use `createMediaQuery` and `createPrefersDark` from `@solid-primitives/media`, for what the
   browser answers about itself (pointer, prefers-dark, print). A question about how big the widget is goes to
-  `useWidgetBox()` (`app/page-host-provider.tsx`), which measures the widget's own host element, not the window;
+  `usePageHost()` (`app/page-host-provider.tsx`), which measures the widget's own host element, not the window;
   its thresholds are `isPhoneBox` and `isSheetBox` in `@internal/frontend-app-api/lib/media-query`, the same
   numbers `PHONE_MEDIA_QUERY` and `SHEET_MEDIA_QUERY` are built from.
 

@@ -2,8 +2,7 @@ import {createMemo, createSignal, onCleanup, untrack} from 'solid-js'
 import {createTimer} from '@solid-primitives/timer'
 import {Debouncer} from '@tanstack/pacer'
 import {isSheetBox} from '@internal/frontend-app-api/lib/media-query'
-import {useWidgetBox} from '../../app/page-host-provider.js'
-import {sameSize} from '../../app/widget-box.js'
+import {usePageHost} from '../../app/page-host-provider.js'
 
 export type Size = {width: number; height: number}
 export type Box = {left: number; top: number; width: number; height: number}
@@ -29,10 +28,9 @@ function focusHolds(at: HoldAt): boolean {
 }
 
 export function createLauncherLayout() {
-  const box = useWidgetBox()
-  const viewport = box.size
-  const knowsBox = (): boolean => untrack(() => sameSize(box.size(), box.read()))
-  const narrow = createMemo(() => isSheetBox(box.size(), remToPx(1)))
+  const box = usePageHost().size
+  const viewport = createMemo((): Size => ({width: box.width, height: box.height}))
+  const narrow = createMemo(() => isSheetBox(box, remToPx(1)))
   const [held, setHeld] = createSignal(false)
   const [focusCheck, setFocusCheck] = createSignal<HoldAt | null>(null)
 
@@ -65,7 +63,6 @@ export function createLauncherLayout() {
 
   return {
     viewport,
-    knowsBox,
     narrow,
     held,
     hold,
