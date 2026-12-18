@@ -154,7 +154,7 @@ type Edge = {
   readonly moved: Moved | null
 }
 
-type Ballot = {readonly candidate: Ref; readonly score: number; readonly won: boolean}
+type Ballot = {readonly candidate: Ref; readonly score: Score; readonly won: boolean}
 ```
 
 The set of kinds is closed. A new strategy that needs a new pair of models adds a kind here first.
@@ -268,7 +268,9 @@ type Pairer = (input: {
   readonly deadline: Deadline
 }) => Effect.Effect<Partial<readonly Edge[]>, DesignError>
 
-type Scorer = (input: {readonly left: Node; readonly right: Node; readonly context: ScoreContext}) => number
+type Scorer = (input: {readonly left: Node; readonly right: Node; readonly context: ScoreContext}) => Score
+
+type Score = {readonly total: number; readonly terms: Readonly<Record<string, number>>}
 
 type ScoreContext = {
   readonly parent: Edge | null
@@ -294,11 +296,21 @@ type PinStore = {
     readonly route: string
     readonly design: DesignRef
   }) => Effect.Effect<readonly Edge[], DesignError>
-  readonly write: (input: {
+  readonly replace: (input: {
     readonly route: string
     readonly design: DesignRef
+    readonly under: Ref | null
     readonly edges: readonly Edge[]
   }) => Effect.Effect<void, DesignError>
+  readonly decide: (input: {
+    readonly route: string
+    readonly design: DesignRef
+    readonly decision: Decision
+  }) => Effect.Effect<void, DesignError>
+  readonly decisions: (input: {
+    readonly route: string
+    readonly design: DesignRef
+  }) => Effect.Effect<readonly Decision[], DesignError>
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
 }
@@ -307,12 +319,40 @@ type Judge = {
   readonly verdict: (input: {readonly deltas: readonly Delta[]; readonly coverage: Coverage}) => Verdict
 }
 
-type Verdict = 'unbuilt' | 'partial' | 'done'
+type Verdict = 'broken' | 'unsettled' | 'not-yet' | 'stalled' | 'done'
 ```
 
 The pairer receives pins as input rather than looking them up, so on every call after the first its
 search space is the unpinned remainder. The scorer is shared: the terms are not an algorithm's
-private property, and a new `Pairer` Layer reuses them.
+private property, and a new `Pairer` Layer reuses them. A `Score` keeps its terms, not just a total: a
+wrong pair has to be explainable by which term carried it, and `ballots` stores those terms per
+candidate.
+
+**A strategy composes out of strategies.** `origin/design-catalog` settled this and it is kept: a pairer
+that dispatches is itself a pairer, picked by what the thing _is_ rather than by a config string in a
+registry table.
+
+```ts
+const byKind =
+  (pairers: Readonly<Record<EdgeKind, Pairer>>): Pairer =>
+  (input) =>
+    pairers[input.kind](input)
+```
+
+The `Record` being exhaustive is the point: a new edge kind does not compile until someone says which
+strategy handles it. No registry module, no string lookup, and a composed pairer is one more `Pairer`
+Layer.
+
+**`Vocabulary` reads several token sources, not one.** Also from `design-catalog`, where
+`tokens: config.catalog.tokens.map((source) => tokenSources[source])` fed a `TokenSource` of
+`{name, read({cwd}) => Token[]}`, and a token is `{name, value, scheme, source}`: the custom property,
+its value for that colour scheme, and the stylesheet that declares it. Its one implementation parsed
+`:root` and `:host` custom properties out of the kit's stylesheets with postcss, found the kit packages
+through the catalog, and understood `light-dark()`.
+
+That static read is the half this design was missing. The live CSSOM gives the winning declaration and
+the authored form; the static parse gives the token's name, its per-scheme value and the file that
+declares it. `Vocabulary` takes both as sources and merges them, because neither alone is the dialect.
 
 `DesignError` is one tagged union per failure the agent can act on (unreachable source, refused key,
 unparsed file, page gone, deadline passed), following the existing `designErrors` style.
@@ -570,6 +610,99 @@ a local re-pair rather than patching the output.
 
 The unit that re-pairs is the subtree under an anchor, so a region that is `done` can be frozen and
 left alone, which is what lets the agent work region by region and receive the same hints.
+
+## What the agent is told, and when a region is done
+
+Taken from `origin/design-catalog`, where both already worked.
+
+**A difference is a word, not a number.** `gate.ts` buckets every measured difference with
+`magnitudeOf({a, b, position})` into `much`, `noticeably` or `slightly` — positions by absolute pixels
+(`slightShiftPx`, `nearPx`), sizes by absolute pixels _and_ ratio together, so a 4 px gap on a 20 px box
+is not called the same thing as a 4 px gap on a 400 px box. The agent never reads "off by 7.3px". The
+same rule that keeps pixels out of hints keeps them out of deltas.
+
+**The escape budget already has a name: `pins`.** A row whose fix would hard-code a pixel size counts as
+the `pins` magnitude, and the verdict's own sentence is: _"`much` rows differ much, `noticeably`
+noticeably, `pins` pin a px size and `other` differ otherwise; all four must be 0."_ So the escape count
+is not a new gate to invent — it is a magnitude, counted per region, and `done` requires it to be zero.
+
+**Five verdicts, because "not done" has distinct causes an agent acts on differently:**
+
+| verdict     | means                                                | what the agent does                                     |
+| ----------- | ---------------------------------------------------- | ------------------------------------------------------- |
+| `broken`    | a compile or runtime error: **nothing was measured** | fix the error; ignore every other row                   |
+| `unsettled` | the page never settled, or nodes are missing from it | wait or render the missing nodes, then check again      |
+| `not-yet`   | measured, and rows are left                          | fix the rows                                            |
+| `stalled`   | no progress across the last two checks               | stop repeating; the rows left need a different approach |
+| `done`      | every count is zero                                  | nothing                                                 |
+
+`broken` and `unsettled` are the two this design was missing: `unbuilt | partial | done` cannot tell an
+agent "your code does not compile, the rest of this report is meaningless".
+
+**Not every node must be built.** `requiredOf` excludes nodes whose gate kind is `decoration`, so
+decorative art never blocks `done`. Some rows only report and never block: a font-family row tells the
+agent the family differs without failing the region, because the fix may not be in its hands.
+
+## How a hint is verified
+
+A delta must prove the page _behaves_ as the design asks, not merely that its boxes landed in the right
+place. `origin/design-catalog` settled this in `reflow.ts` and it is kept whole.
+
+**A reflow hint is asserted in both directions, at two widths.**
+
+- at or above the breakpoint, the children must stay on one line; if they stacked, the row reads
+  "stacked too early"
+- below it, the children must have flowed — `stack` means one under another, `wrap` means more than one
+  line; if they stay on one line, the row reads "did not stack" or "did not wrap"
+
+This is why the check cannot be satisfied by absolute positioning or by hard-coded sizes: whatever CSS
+the agent wrote, the page has to reflow when it narrows. Reading the CSSOM for `display: flex` would be
+weaker — it would accept a flex container that never wraps, and reject a grid that behaves correctly.
+
+The CSSOM is still read, for the part behaviour cannot show: which declaration won, and whether the
+value came from a token or a literal. Behaviour proves the mechanism; the CSSOM proves the vocabulary.
+
+**Three page-level rules run at every width**, and each is a row of its own:
+
+| rule                                           | the row                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| an element runs past the page                  | sticks out of the page; keep it inside the page width         |
+| the page scrolls sideways                      | the page scrolls sideways; nothing may be wider than the page |
+| two elements overlap whose design boxes do not | the pair, named, with what each one is                        |
+
+## Spans and the query surface
+
+Every engine-side step is an `Effect.fn('Design.<step>')`, named the way the rest of the engine names
+them (`CodeModeJob.waitJob`, `ConfigSkillPlugin.load`): one span per service call and per machine run,
+so a slow or failing stage is found by reading the trace rather than by guessing. A stage that fans out
+annotates the span with what it fanned over (the region, the width, the edge kind, the node count). The
+current plugin has two spans in the whole package; this one has a span per step.
+
+Everything a stage decides is also **a row, queryable with CEL**, exactly as the current plugin's
+`design_query` tool already works (`packages/plugins/design/src/tools/design-query.ts`,
+`store/cel.ts`, `store/log-machine.ts`): a `from` source, a `where` predicate, a `select` expression,
+`order`, `limit` and a `cursor`. The agent asks the store; it does not re-derive.
+
+The sources this package writes, one per decision a stage makes:
+
+| source        | one row per                         | carries                                                              |
+| ------------- | ----------------------------------- | -------------------------------------------------------------------- |
+| `targets`     | design on a route                   | project, route, design ref, tree                                     |
+| `edges`       | relation                            | kind, both keys, cardinality, reason tag, confidence, margin, pinned |
+| `ballots`     | candidate a vote considered         | candidate key, every scoring term, the total, won                    |
+| `collapses`   | node folded into its parent's paint | node, parent, layer, the collapse score                              |
+| `layouts`     | container the layout pass read      | axis, wrap, align, the layout score                                  |
+| `widths`      | width the run decided to measure    | the width and what asked for it                                      |
+| `resolutions` | value the resolver answered         | property, tier (token, intrinsic, escape), the name or the reason    |
+| `deltas`      | hint checked against the page       | hint kind, target, honoured, what was observed                       |
+| `verdicts`    | region judged                       | verdict, escapes, coverage, why                                      |
+| `decisions`   | person or agent overriding a pair   | node, element, kind, who                                             |
+
+So "which pairs sit between margin 0.05 and 0.1, and what share of them a decision later overruled" is
+one query, not a scan — and that is the same question the calibration tables in the journal answer.
+
+A row is written once, when the stage decides. Rows are current state, keyed by target: a later pass
+replaces the rows under the anchor it re-paired. Nothing accumulates per run, because there are no runs.
 
 ## Storage
 
