@@ -68,6 +68,5 @@ export var defaultEngineConnectionTimings /* const */
 export var QueryClientProvider /* const */
 export var REVOKED_SOCKET_CLOSE_CODE /* const */
 export var RPC_UNBOUND_MESSAGE /* const */
-export var TAKEN_OVER_SOCKET_CLOSE_CODE /* const */
 export var useQueryClient /* const */
 // #endregion

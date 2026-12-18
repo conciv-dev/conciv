@@ -195,6 +195,10 @@ export function callerPage(context: RpcContext): BrowserTabId | null {
   return context.socket?.page() ?? null
 }
 
+export function callerHolder(context: RpcContext): object | null {
+  return context.socket?.holder() ?? null
+}
+
 export function headerNativeId(context: RpcContext): HarnessSessionId | null {
   const raw = rpcHeader(context, CONCIV_HARNESS_SESSION_HEADER)?.trim()
   return isHarnessSessionId(raw) ? raw : null

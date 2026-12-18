@@ -16,6 +16,7 @@ export type RpcSocketTrust = {
   allows: (path: readonly string[]) => boolean
   admit: (token: string) => boolean
   page: () => BrowserTabId | null
+  holder: () => object | null
 }
 
 export type RpcContext = {

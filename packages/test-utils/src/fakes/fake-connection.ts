@@ -98,7 +98,7 @@ export function fakeConnection(
     const tab = page.source?.()
     if (tab === undefined || access.up !== undefined) return
     const stop = page.hide
-    page.hide = access.pages.show(tab)
+    page.hide = access.pages.show(tab).release
     stop?.()
   }
   const trustListeners = new Set<TrustListener>()

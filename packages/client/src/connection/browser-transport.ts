@@ -7,7 +7,6 @@ export {
   createConnectionState,
   defaultEngineConnectionTimings,
   REVOKED_SOCKET_CLOSE_CODE,
-  TAKEN_OVER_SOCKET_CLOSE_CODE,
   transitionConnection,
   type ConnectionEvent,
   type ConnectionState,

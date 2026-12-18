@@ -9,9 +9,11 @@ export const TAB_ID_DESCRIPTION = `A tab id from browser_tabs.list. Leave it out
 
 export const TABS_LIST_DESCRIPTION = `List the open browser pages, each with id, url, title, visible and focused. A tool that runs in a tab takes an optional tabId; without one it runs in ${SERVING}.`
 
+export type Holder = object
+
 export interface Interface {
-  readonly show: (tab: BrowserTab, end: () => void) => Effect.Effect<void, never, Scope.Scope>
-  readonly update: (tab: BrowserTab) => Effect.Effect<void>
+  readonly show: (tab: BrowserTab) => Effect.Effect<Holder, never, Scope.Scope>
+  readonly update: (tab: BrowserTab, holder: Holder) => Effect.Effect<void, EvlogError>
   readonly list: () => Effect.Effect<BrowserTabList>
   readonly byId: (tabId: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>
   readonly latest: () => Effect.Effect<BrowserTab, EvlogError>

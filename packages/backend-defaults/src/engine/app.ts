@@ -82,6 +82,7 @@ import * as Tab from '@conciv/backend-app-api/core/tab'
 import {SessionInbox} from '../index.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
+import {showPageOn} from './tab-presence.js'
 import {readModel} from '../db/read-model.js'
 import {openDb} from '../db/connection.js'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
@@ -361,21 +362,6 @@ const HealthSchema = z.object({
 })
 
 export type CoreVars = CorsVars & McpVars
-
-function showPageOn(runtime: PluginHost): ShowPage {
-  return (page, end) => {
-    const released = Promise.withResolvers<void>()
-    runtime.forkUnit(
-      'tabs.show',
-      Tab.Service.use((tabs) => tabs.show(page, end)).pipe(
-        Effect.andThen(Effect.promise(() => released.promise)),
-        Effect.scoped,
-        Effect.catchCause((cause: Cause.Cause<never>) => Log.error('[core] a page the engine shows failed', {cause})),
-      ),
-    )
-    return released.resolve
-  }
-}
 
 function composeRoutes(
   vars: CoreVars & {harnessId: string},

@@ -5,14 +5,12 @@ import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
 import * as Bus from '@conciv/backend-app-api/core/bus'
 import * as Database from '@conciv/backend-app-api/core/database/database'
-import {Service} from '@conciv/backend-app-api/core/tab'
+import {Service, type Holder} from '@conciv/backend-app-api/core/tab'
 import {tabErrors} from '@conciv/errors'
 import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
 import {Log} from '@internal/log'
 
 type Row = typeof TabTable.$inferSelect
-
-type Holder = {readonly end: () => void}
 
 function readTab(row: Row, focusedTabId: BrowserTabId | null): BrowserTab {
   return {id: row.id, url: row.url, title: row.title, focused: row.id === focusedTabId, visible: row.visible}
@@ -87,20 +85,13 @@ export const layer = Layer.effect(
     })
 
     return Service.of({
-      show: Effect.fn('Tab.show')(function* (tab, end) {
-        const holder: Holder = {end}
+      show: Effect.fn('Tab.show')(function* (tab) {
+        const holder: Holder = {tab: tab.id}
         yield* Effect.acquireRelease(
           lock.withPermit(
-            Effect.gen(function* () {
-              const replaced = HashMap.get(yield* Ref.get(live), tab.id)
-              if (Option.isSome(replaced)) {
-                yield* Ref.update(live, HashMap.remove(tab.id))
-                yield* Effect.sync(replaced.value.end)
-                yield* close(tab.id)
-              }
-              yield* bus.publish(BrowserTabEvent.Opened, {tabId: tab.id, tab})
-              yield* Ref.update(live, HashMap.set(tab.id, holder))
-            }),
+            bus
+              .publish(BrowserTabEvent.Opened, {tabId: tab.id, tab})
+              .pipe(Effect.andThen(Ref.update(live, HashMap.set(tab.id, holder)))),
           ),
           () =>
             lock.withPermit(
@@ -112,9 +103,16 @@ export const layer = Layer.effect(
               }),
             ),
         )
+        return holder
       }),
-      update: Effect.fn('Tab.update')(function* (tab) {
-        yield* lock.withPermit(bus.publish(BrowserTabEvent.Updated, {tabId: tab.id, tab}))
+      update: Effect.fn('Tab.update')(function* (tab, holder) {
+        yield* lock.withPermit(
+          Effect.gen(function* () {
+            const current = HashMap.get(yield* Ref.get(live), tab.id)
+            if (Option.isNone(current) || current.value !== holder) return yield* Effect.fail(tabErrors.NOT_OPEN())
+            yield* bus.publish(BrowserTabEvent.Updated, {tabId: tab.id, tab})
+          }),
+        )
       }),
       list,
       byId: Effect.fn('Tab.byId')(function* (tabId) {

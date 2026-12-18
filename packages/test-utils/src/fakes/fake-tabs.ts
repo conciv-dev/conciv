@@ -36,15 +36,18 @@ export function createTabs(input: TabsInput) {
     return {tabs: serving.map((entry) => ({...entry.tab, focused: entry.tab.id === focusedTabId})), focusedTabId}
   }
   const show: FakePages['show'] = (tab) => {
-    const owner = {}
+    const holder = {}
     const previous = open.get(tab.id)
     open.delete(tab.id)
-    open.set(tab.id, {owner, tab, focusedAt: focusedAt(tab, previous)})
+    open.set(tab.id, {owner: holder, tab, focusedAt: focusedAt(tab, previous)})
     changed('tab.opened', {tabId: tab.id, tab})
-    return () => {
-      if (open.get(tab.id)?.owner !== owner) return
-      open.delete(tab.id)
-      changed('tab.closed', {tabId: tab.id})
+    return {
+      holder,
+      release: () => {
+        if (open.get(tab.id)?.owner !== holder) return
+        open.delete(tab.id)
+        changed('tab.closed', {tabId: tab.id})
+      },
     }
   }
   const handlers: FakeEngineHandlers['tabs'] = {

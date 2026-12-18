@@ -339,8 +339,13 @@ describe.concurrent('session.synthetic', () => {
 
     reconnected.present(() => openTab(FIRST_TAB, true))
     await changes.next()
-    await changes.next()
-    expect((await closings.next()).value).toMatchObject({type: 'tab.closed', data: {tabId: FIRST_TAB}})
+    await expect(first.rpc.tabs.state({tab: openTab(FIRST_TAB, false)})).rejects.toThrow(
+      expect.objectContaining({code: 'UNAVAILABLE'}),
+    )
+    await expect(widget.tabs.list({})).resolves.toEqual({
+      tabs: [openTab(FIRST_TAB, true), openTab(SECOND_TAB, false)],
+      focusedTabId: FIRST_TAB,
+    })
     first.close()
     second.close()
     await changes.next()

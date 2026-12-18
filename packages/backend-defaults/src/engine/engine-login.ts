@@ -5,9 +5,10 @@ import {join} from 'node:path'
 import {Effect} from 'effect'
 import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
-import {REVOKED_SOCKET_CLOSE_CODE, TAKEN_OVER_SOCKET_CLOSE_CODE} from '@conciv/client'
+import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
 import {type ExchangeRefusal, type SocketTrustFrame} from '@conciv/protocol'
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
+import type {Holder} from '@conciv/backend-app-api/core/tab'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
@@ -299,11 +300,13 @@ type GatedConnection =
   | {phase: 'open'; socket: EngineSocket; release: (() => void) | null}
   | {phase: 'closed'}
 
-export type ShowPage = (page: BrowserTab, end: () => void) => () => void
+export type ShowPage = (page: BrowserTab) => {readonly holder: () => Holder | null; readonly release: () => void}
 
-const TAKEN_OVER_MESSAGE = 'another socket now shows this page'
-
-type ShownPage = {readonly id: BrowserTab['id']; readonly release: () => void}
+type ShownPage = {
+  readonly id: BrowserTab['id']
+  readonly holder: () => Holder | null
+  readonly release: () => void
+}
 
 export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: string; show: ShowPage}): RpcSocketGate {
   const presented = connectToken(socket.connectUrl)
@@ -312,19 +315,15 @@ export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: strin
   const shown: {current: ShownPage | null} = {current: null}
   const trusted = (): boolean => connection.current.phase === 'open' && connection.current.release !== null
   const reconcile = (): void => {
-    const current = connection.current
-    const live = current.phase === 'open' && trusted() ? current.socket : undefined
-    const wanted = live === undefined ? undefined : presenting.page
+    const page = connection.current.phase === 'closed' ? undefined : presenting.page
+    const wanted = trusted() ? page : undefined
     const replaced = shown.current
-    if (wanted?.id === replaced?.id) return
-    shown.current =
-      wanted === undefined || live === undefined
-        ? null
-        : {
-            id: wanted.id,
-            release: socket.show(wanted, () => live.close(TAKEN_OVER_SOCKET_CLOSE_CODE, TAKEN_OVER_MESSAGE)),
-          }
-    replaced?.release()
+    if (wanted?.id !== replaced?.id) {
+      shown.current = wanted === undefined ? null : {id: wanted.id, ...socket.show(wanted)}
+      replaced?.release()
+    }
+    if (page === undefined || trusted()) return trust.unauthorized.forget(connection)
+    trust.unauthorized.seen(connection, page)
   }
   const admit = (token: string): boolean => {
     const current = connection.current
@@ -333,14 +332,13 @@ export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: strin
     if (release === null) return false
     current.release?.()
     connection.current = {...current, release}
-    trust.unauthorized.forget(connection)
     reconcile()
     return true
   }
   const allows = (path: readonly string[]): boolean =>
     connection.current.phase !== 'closed' && (trusted() || isAuthProcedure(path))
   return {
-    trust: {allows, admit, page: () => shown.current?.id ?? null},
+    trust: {allows, admit, page: () => shown.current?.id ?? null, holder: () => shown.current?.holder() ?? null},
     engineCaller: trust.isEngine(presented),
     open: (opened) => {
       if (connection.current.phase !== 'connecting') return
@@ -351,14 +349,10 @@ export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: strin
       presenting.page = frame.page
       admit(frame.token)
       reconcile()
-      if (frame.page === undefined) return trust.unauthorized.forget(connection)
-      if (trusted()) return
-      trust.unauthorized.seen(connection, frame.page)
     },
     close: () => {
       const current = connection.current
       connection.current = {phase: 'closed'}
-      trust.unauthorized.forget(connection)
       reconcile()
       if (current.phase === 'open') current.release?.()
     },

@@ -116,7 +116,9 @@ export type FakeSynthetic = {
 
 export type FakeSend = {readonly sessionId: string; readonly messages: readonly ChatMessage[]}
 
-export type FakePages = {readonly show: (tab: BrowserTab) => () => void}
+export type FakePages = {
+  readonly show: (tab: BrowserTab) => {readonly holder: object; readonly release: () => void}
+}
 
 export type FakeConnectOptions = {readonly token?: string; readonly tokenSource?: EngineTokenSource}
 
