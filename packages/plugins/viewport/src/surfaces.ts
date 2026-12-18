@@ -37,14 +37,13 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
   const mousePageY = accessor(MouseEvent.prototype, 'pageY')
   const pointerOrigin = (event: MouseEvent) => (insideWidget(event.target) ? NO_SHIFT : frame.origin())
   const scrollPage = (options: ScrollToOptions) => scroller().scrollTo(options)
-  const shiftRect = (rect: DOMRect) => {
-    const origin = frame.origin()
-    return new DOMRect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height)
-  }
-  const shiftRects = (rects: DOMRectList) => {
-    const shifted = Array.from(rects, shiftRect)
+  const shiftRect = (rect: DOMRect, origin: {x: number; y: number}) =>
+    new DOMRect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height)
+  const shiftRects = (rects: DOMRectList, origin: {x: number; y: number}) => {
+    const shifted = Array.from(rects, (rect) => shiftRect(rect, origin))
     return Object.assign(shifted, {item: (index: number) => shifted[index] ?? null})
   }
+  const measuredOrigin = (node: Node) => (insideWidget(node) ? NO_SHIFT : frame.origin())
   const rootFor = (options?: IntersectionObserverInit) => {
     if (!live.on) return options?.root ?? null
     return options?.root === undefined || options.root === null || options.root === document ? root : options.root
@@ -195,22 +194,22 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
     }),
     patch(place(Element.prototype, 'getBoundingClientRect'), {
       value: function (this: Element) {
-        return shiftRect(elementRect.call(this))
+        return shiftRect(elementRect.call(this), measuredOrigin(this))
       },
     }),
     patch(place(Element.prototype, 'getClientRects'), {
       value: function (this: Element) {
-        return shiftRects(elementRects.call(this))
+        return shiftRects(elementRects.call(this), measuredOrigin(this))
       },
     }),
     patch(place(Range.prototype, 'getBoundingClientRect'), {
       value: function (this: Range) {
-        return shiftRect(rangeRect.call(this))
+        return shiftRect(rangeRect.call(this), measuredOrigin(this.commonAncestorContainer))
       },
     }),
     patch(place(Range.prototype, 'getClientRects'), {
       value: function (this: Range) {
-        return shiftRects(rangeRects.call(this))
+        return shiftRects(rangeRects.call(this), measuredOrigin(this.commonAncestorContainer))
       },
     }),
     patch(place(MouseEvent.prototype, 'clientX'), {
@@ -301,7 +300,7 @@ export function patchMedia(frame: FrameHandle, ledger: Ledger) {
   }
 }
 
-function insideWidget(target: EventTarget | null): boolean {
+function insideWidget(target: EventTarget | Node | null): boolean {
   let node: Node | null = target instanceof Node ? target : null
   while (node !== null) {
     if (node instanceof Element && node.closest(WIDGET) !== null) return true

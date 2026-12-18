@@ -185,7 +185,7 @@ describe('the agent shows the user a phone layout', () => {
 })
 
 describe('the widget stays usable while the page is a phone', () => {
-  test('its own panel keeps the real window width and its stylesheets are left alone', async () => {
+  test('it measures itself where it really is, keeps the real window width and its stylesheets are left alone', async () => {
     const element = document.createElement('div')
     element.setAttribute('data-conciv-root', '')
     element.style.pointerEvents = 'none'
@@ -209,13 +209,20 @@ describe('the widget stays usable while the page is a phone', () => {
       element.remove()
     })
 
+    const fixture = buildPage()
+
     runtime.set(PHONE)
     await settled()
+    const centred = runtime.box() ?? {x: 0, y: 0, width: 0, height: 0}
 
     expect(window.innerWidth).toBe(390)
+    expect(centred.x).toBeGreaterThan(0)
+    expect(element.getBoundingClientRect().x).toBe(0)
+    expect(panel.getBoundingClientRect().x).toBe(0)
     expect(element.getBoundingClientRect().width).toBe(real)
     expect(panel.getBoundingClientRect().width).toBe(real)
     expect(getComputedStyle(panel).outlineWidth).toBe('7px')
+    expect(fixture.card.getBoundingClientRect().x).toBe(Number.parseFloat(getComputedStyle(fixture.card).marginLeft))
 
     runtime.set(null)
     await settled()
