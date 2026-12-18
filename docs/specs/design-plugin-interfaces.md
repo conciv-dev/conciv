@@ -202,6 +202,15 @@ is built, so flow A can name regions on an empty page, and a region keeps its na
 because Figma node ids are stable. `design_check` takes exactly one region; no interface accepts a
 page.
 
+## Where parsing lives
+
+`DesignSource.read` returns a `Tree<FomNode>`. It is the boundary: it fetches from Figma, or takes the
+pasted document, and answers with the tree.
+
+`tree-machine` is the pure Figma-document-to-tree function the Figma Layer calls inside itself. It is a
+machine so the parse is testable from a JSON fixture with no network and no key, not because it is a
+stage in the tool's pipeline — nothing downstream ever sees a Figma document.
+
 ## Services
 
 Effect services, each replaceable by Layer. Signatures are the contract; implementations are not part
@@ -368,21 +377,21 @@ Pure functions, one folder each, no IO, no service access.
 type Machine<In extends Hashed, Out extends Hashed> = (input: In, previous: Out | null) => Out
 ```
 
-| folder      | machine            | in to out                                             |
-| ----------- | ------------------ | ----------------------------------------------------- |
-| `design/`   | `tree-machine`     | source document to FOM tree                           |
-| `collapse/` | `collapse-machine` | FOM tree to tree plus `painted-by` edges              |
-| `layout/`   | `layout-machine`   | FOM tree to axis, wrap and align per container        |
-| `widths/`   | `widths-machine`   | FOM tree plus page queries to the widths that matter  |
-| `identity/` | `key-machine`      | openings before and after to carried keys             |
-| `identity/` | `site-machine`     | JSX to call sites and instances                       |
-| `page/`     | `elements-machine` | measured DOM and CSSOM to elements per width          |
-| `pair/`     | `anchor-machine`   | edges to anchors and the subtree each owns            |
-| `pin/`      | `pin-machine`      | edges plus margins to pins, demotions and reasons     |
-| `resolve/`  | `token-machine`    | design value plus dialect to a `Resolved`             |
-| `hint/`     | `hint-machine`     | projection to the hint set for a region               |
-| `check/`    | `delta-machine`    | hints plus observed to honoured or violated, per hint |
-| `check/`    | `verdict-machine`  | deltas plus coverage to a verdict                     |
+| folder      | machine            | in to out                                                                            |
+| ----------- | ------------------ | ------------------------------------------------------------------------------------ |
+| `design/`   | `tree-machine`     | Figma document to FOM tree, run inside the `DesignSource` Layer rather than after it |
+| `collapse/` | `collapse-machine` | FOM tree to tree plus `painted-by` edges                                             |
+| `layout/`   | `layout-machine`   | FOM tree to axis, wrap and align per container                                       |
+| `widths/`   | `widths-machine`   | FOM tree plus page queries to the widths that matter                                 |
+| `identity/` | `key-machine`      | openings before and after to carried keys                                            |
+| `identity/` | `site-machine`     | JSX to call sites and instances                                                      |
+| `page/`     | `elements-machine` | measured DOM and CSSOM to elements per width                                         |
+| `pair/`     | `anchor-machine`   | edges to anchors and the subtree each owns                                           |
+| `pin/`      | `pin-machine`      | edges plus margins to pins, demotions and reasons                                    |
+| `resolve/`  | `token-machine`    | design value plus dialect to a `Resolved`                                            |
+| `hint/`     | `hint-machine`     | projection to the hint set for a region                                              |
+| `check/`    | `delta-machine`    | hints plus observed to honoured or violated, per hint                                |
+| `check/`    | `verdict-machine`  | deltas plus coverage to a verdict                                                    |
 
 ## The hint vocabulary
 
@@ -519,7 +528,7 @@ No rounds, no iteration counters, no per-call history. Each tool is one Effect t
 the outside world and hands pure data through machines in order.
 
 ```
-design_get:   DesignSource -> tree -> collapse -> layout -> widths
+design_get:   DesignSource -> collapse -> layout -> widths
               -> elements (Measurer, Catalog, Vocabulary)
               -> pair -> anchor -> pin -> resolve -> hint
 
