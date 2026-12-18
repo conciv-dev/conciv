@@ -6,18 +6,9 @@ import {Effect} from 'effect'
 import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
 import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
-import {type ExchangeRefusal, type SocketTrustFrame} from '@conciv/protocol'
+import type {ExchangeRefusal} from '@conciv/protocol'
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
-import type {Holder} from '@conciv/backend-app-api/core/tab'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
-import {
-  socketGateExposure,
-  socketGateStart,
-  transitionSocketGate,
-  type SocketGateEvent,
-  type SocketGateState,
-} from './socket-gate-machine.js'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {createConcivStateDir} from '@conciv/home/state-dir'
 import {
@@ -261,22 +252,26 @@ const MAX_UNAUTHORIZED_PAGES = 32
 export type UnauthorizedPage = BrowserTab
 
 export type UnauthorizedPages = {
-  seen: (connection: object, page: BrowserTab) => void
-  forget: (connection: object) => void
+  watch: (read: () => UnauthorizedPage | null) => () => void
   list: () => UnauthorizedPage[]
 }
 
 function makeUnauthorizedPages(): UnauthorizedPages {
-  const pages = new Map<object, UnauthorizedPage>()
+  const sockets = new Set<() => UnauthorizedPage | null>()
   return {
-    seen: (connection, page) => {
-      if (!pages.has(connection) && pages.size >= MAX_UNAUTHORIZED_PAGES) return
-      pages.set(connection, page)
+    watch: (read) => {
+      sockets.add(read)
+      return () => {
+        sockets.delete(read)
+      }
     },
-    forget: (connection) => {
-      pages.delete(connection)
-    },
-    list: () => [...pages.values()],
+    list: () =>
+      [...sockets]
+        .flatMap((read) => {
+          const page = read()
+          return page === null ? [] : [page]
+        })
+        .slice(0, MAX_UNAUTHORIZED_PAGES),
   }
 }
 
@@ -295,77 +290,6 @@ export function makeConnectionTrust(agentToken: string, browsers: TrustedBrowser
     isEngine,
     trustConnection: (socket, token) => (trusts(token) ? browsers.hold(socket, token) : null),
     unauthorized: makeUnauthorizedPages(),
-  }
-}
-
-function isAuthProcedure(path: readonly string[]): boolean {
-  return AUTH_PROCEDURE_PATHS.includes(`${RPC_PREFIX}/${path.join('/')}`)
-}
-
-export type ShowPage = (page: BrowserTab) => {readonly holder: () => Holder | null; readonly release: () => void}
-
-type ShownPage = {
-  readonly id: BrowserTab['id']
-  readonly holder: () => Holder | null
-  readonly release: () => void
-}
-
-export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: string; show: ShowPage}): RpcSocketGate {
-  const presented = connectToken(socket.connectUrl)
-  const held: {
-    state: SocketGateState
-    socket: EngineSocket | null
-    hold: (() => void) | null
-    shown: ShownPage | null
-  } = {state: socketGateStart, socket: null, hold: null, shown: null}
-  const reconcile = (): void => {
-    const exposed = socketGateExposure(held.state)
-    if (exposed.shows?.id !== held.shown?.id) {
-      const replaced = held.shown
-      held.shown = exposed.shows === undefined ? null : {id: exposed.shows.id, ...socket.show(exposed.shows)}
-      replaced?.release()
-    }
-    if (exposed.unauthorized === undefined) trust.unauthorized.forget(held)
-    else trust.unauthorized.seen(held, exposed.unauthorized)
-    if (exposed.holds) return
-    const released = held.hold
-    held.hold = null
-    released?.()
-  }
-  const apply = (event: SocketGateEvent): void => {
-    const next = transitionSocketGate(held.state, event)
-    if (next === held.state) return
-    held.state = next
-    reconcile()
-  }
-  const admit = (token: string): boolean => {
-    if (held.state.phase !== 'open' || held.socket === null) return false
-    const hold = trust.trustConnection(held.socket, token)
-    if (hold === null) return false
-    const replaced = held.hold
-    held.hold = hold
-    replaced?.()
-    apply({type: 'admitted'})
-    return true
-  }
-  return {
-    trust: {
-      allows: (path) => held.state.phase !== 'closed' && (held.state.trusted || isAuthProcedure(path)),
-      admit,
-      page: () => held.shown?.id ?? null,
-      holder: () => held.shown?.holder() ?? null,
-    },
-    engineCaller: trust.isEngine(presented),
-    open: (opened) => {
-      held.socket = opened
-      apply({type: 'opened'})
-      if (presented !== '') admit(presented)
-    },
-    present: (frame: SocketTrustFrame) => {
-      apply({type: 'presented', page: frame.page})
-      admit(frame.token)
-    },
-    close: () => apply({type: 'closed'}),
   }
 }
 

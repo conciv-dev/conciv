@@ -82,7 +82,8 @@ import * as Tab from '@conciv/backend-app-api/core/tab'
 import {SessionInbox} from '../index.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
-import {showPageOn} from './tab-presence.js'
+import {showPageOn, type ShowPage} from '../core/tab/show-page.js'
+import {rpcSocketGate} from './socket-gate.js'
 import {readModel} from '../db/read-model.js'
 import {openDb} from '../db/connection.js'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
@@ -122,12 +123,10 @@ import {
   makeCodeStore,
   makeConnectionTrust,
   makeEngineGate,
-  rpcSocketGate,
   watchTrustedBrowsers,
   type ConnectionTrust,
   type GatedFetch,
   type LoginAnnouncement,
-  type ShowPage,
   type TrustedBrowsers,
 } from './engine-login.js'
 import type {OpenInEditor} from './editor/open.js'

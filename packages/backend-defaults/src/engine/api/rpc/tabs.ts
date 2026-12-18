@@ -4,15 +4,16 @@ import {Effect, Stream} from 'effect'
 import type {contract} from '@conciv/protocol'
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import {tabErrors} from '@conciv/errors'
-import {callerHolder, os, type EngineRpcContext} from './mount.js'
+import {callerShown, os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
 export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcContext> {
   return {
     state: os.tabs.state.handler(
       handlerGen(function* ({input, context}) {
-        const holder = callerHolder(context)
-        if (holder === null) return yield* Effect.fail(tabErrors.NOT_OPEN())
+        const shown = callerShown(context)
+        if (shown === null) return yield* Effect.fail(tabErrors.NOT_OPEN())
+        const holder = yield* Effect.tryPromise({try: () => shown.holder, catch: () => tabErrors.NOT_OPEN()})
         yield* Tab.Service.use((tabs) => tabs.update(input.tab, holder))
         return {ok: true as const}
       }),

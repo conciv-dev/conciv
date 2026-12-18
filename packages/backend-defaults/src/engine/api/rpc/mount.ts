@@ -13,7 +13,7 @@ import {
   SessionId,
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
-import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
+import {rpcHeader, type RpcContext, type RpcShownPage} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../../index.js'
 import type {ConcivDb} from '../../../db/connection.js'
@@ -191,12 +191,12 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
-export function callerPage(context: RpcContext): BrowserTabId | null {
-  return context.socket?.page() ?? null
+export function callerShown(context: RpcContext): RpcShownPage | null {
+  return context.socket?.shown() ?? null
 }
 
-export function callerHolder(context: RpcContext): Tab.Holder | null {
-  return context.socket?.holder() ?? null
+export function callerPage(context: RpcContext): BrowserTabId | null {
+  return callerShown(context)?.page ?? null
 }
 
 export function headerNativeId(context: RpcContext): HarnessSessionId | null {

@@ -12,11 +12,14 @@ export type RpcContext = {
   replied?: Promise<boolean>;
 };
 export type RpcHeaders = Readonly<Record<string, string | string[] | undefined>>;
+export type RpcShownPage = {
+  readonly page: BrowserTabId;
+  readonly holder: Promise<BrowserTabHolder>;
+};
 export type RpcSocketTrust = {
   allows: (_: readonly string[]) => boolean;
   admit: (_: string) => boolean;
-  page: () => BrowserTabId | null;
-  holder: () => BrowserTabHolder | null;
+  shown: () => RpcShownPage | null;
 };
 // #endregion
 

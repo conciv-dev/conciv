@@ -12,11 +12,15 @@ export const CONCIV_AUTH_TOKEN_QUERY_PARAM = 'conciv_auth_token'
 
 export type RpcHeaders = Readonly<Record<string, string | string[] | undefined>>
 
+export type RpcShownPage = {
+  readonly page: BrowserTabId
+  readonly holder: Promise<BrowserTabHolder>
+}
+
 export type RpcSocketTrust = {
   allows: (path: readonly string[]) => boolean
   admit: (token: string) => boolean
-  page: () => BrowserTabId | null
-  holder: () => BrowserTabHolder | null
+  shown: () => RpcShownPage | null
 }
 
 export type RpcContext = {
