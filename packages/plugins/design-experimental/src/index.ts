@@ -1,5 +1,7 @@
 export * from './hints/amount.js'
+export * from './hints/escape.js'
 export * from './hints/flow.js'
+export * from './hints/hint.js'
 export * from './hints/media.js'
 export * from './hints/reflow.js'
 export * from './hints/type.js'
