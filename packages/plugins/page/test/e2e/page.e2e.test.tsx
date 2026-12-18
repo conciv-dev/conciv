@@ -687,7 +687,8 @@ describe('the page plugin in the widget', () => {
       const engine = await openPage(createEngine, {panelClosed: true})
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
 
-      const reported = await engine.event('tab.updated')
+      const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
+      const reported = await engine.event('tab.updated', {data: {tab: {url: redacted}}})
       history.replaceState(
         null,
         '',
@@ -695,8 +696,6 @@ describe('the page plugin in the widget', () => {
       )
       expect(new URL(location.href).hash).toContain(`${MAGIC_LINK_PARAM}=654321`)
       await reported.arrived
-
-      const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
       const listed = await engine.session.tool('browser_tabs_list').call({})
       expect(listed).toMatchObject({tabs: [{url: redacted, focused: true, visible: true}]})
       const route = await engine.session.tool('page_route').call({})
