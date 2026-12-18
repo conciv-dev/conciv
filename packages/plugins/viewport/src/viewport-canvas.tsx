@@ -3,7 +3,7 @@ import {createEventSignal} from '@solid-primitives/event-listener'
 import type {Box} from './runtime.js'
 import type {Size} from './rpc.js'
 
-const SURROUND = 'fixed inset-0 pointer-events-none'
+const SURROUND = 'fixed inset-0 pointer-events-none z-under'
 
 const EDGE = '[box-shadow:0_0_0_1px_var(--chat-border-strong),0_0_0_100vmax_var(--chat-canvas)]'
 
