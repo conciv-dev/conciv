@@ -132,7 +132,7 @@ const viewport: Plugin.Definition = Plugin.define({
         <ViewportPanel
           ui={ctx.ui}
           size={shown()}
-          savedId={presetId(kept.value?.size ?? null)}
+          real={() => ({width: install().real.innerWidth(), height: install().real.innerHeight()})}
           busy={view.busy}
           onPick={(size) => void choose(size)}
         />

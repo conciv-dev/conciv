@@ -51,6 +51,8 @@ describe('a person looks at their page as a phone', () => {
     expect(written.getBoundingClientRect().bottom).toBeLessThanOrEqual(framed.y + framed.height)
     expect(document.elementFromPoint(2, 2)?.closest('[data-conciv-root]') ?? null).not.toBeInTheDocument()
 
+    expect(within(panel).getByRole('radio', {name: 'Off'})).toBeVisible()
+
     await user.click(within(panel).getByRole('radio', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).toBe(fixture.width)
 
@@ -61,31 +63,78 @@ describe('a person looks at their page as a phone', () => {
   })
 })
 
-describe('a person types a size no preset has', () => {
-  test('the page takes the size they typed with no device chosen, and the swap button turns it on its side', async ({
+describe('a person types a size of their own', () => {
+  test('the fields follow the page until Custom unlocks them, a refused size is explained, and the swap turns the applied one on its side', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
     const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
-    buildPage()
+    const fixture = buildPage()
     await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
     const panel = await openViewportTab(user)
+    const width = () => within(panel).getByRole('textbox', {name: /^Width/})
+    const height = () => within(panel).getByRole('textbox', {name: /^Height/})
     onTestFinished(() => install().set(null))
 
-    await user.type(within(panel).getByRole('textbox', {name: 'Width'}), '500')
-    await user.type(within(panel).getByRole('textbox', {name: 'Height'}), '320{Enter}')
+    expect(within(panel).getByRole('radio', {name: 'Off'})).toBeChecked()
+    expect(width()).toHaveValue(String(fixture.width))
+    expect(width()).toBeDisabled()
+
+    await user.click(within(panel).getByRole('radio', {name: 'Custom'}))
+
+    expect(width()).toBeEnabled()
+
+    await user.clear(width())
+    await user.type(width(), '123{Enter}')
+
+    expect(within(panel).getByText(/whole numbers of pixels, 200 to 4000/)).toBeVisible()
+    expect(width()).toBeInvalid()
+    expect(window.innerWidth).toBe(fixture.width)
+
+    await user.clear(width())
+    await user.type(width(), '500')
+    await user.clear(height())
+    await user.type(height(), '320{Enter}')
     await expect.poll(() => window.innerWidth).toBe(500)
 
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 500 × 320')
-    for (const device of ['Phone', 'Tablet', 'Laptop', 'Off'])
-      expect(within(panel).getByRole('radio', {name: device})).not.toBeChecked()
+    expect(within(panel).getByRole('radio', {name: 'Custom'})).toBeChecked()
+    expect(within(panel).queryByText(/whole numbers of pixels/)).not.toBeInTheDocument()
 
     await user.click(within(panel).getByRole('button', {name: 'Swap width and height'}))
     await expect.poll(() => window.innerWidth).toBe(320)
 
-    expect(within(panel).getByRole('textbox', {name: 'Width'})).toHaveValue('320')
-    expect(within(panel).getByRole('textbox', {name: 'Height'})).toHaveValue('500')
+    expect(width()).toHaveValue('320')
+    expect(height()).toHaveValue('500')
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 320 × 500')
+  })
+})
+
+describe('a person puts the page back to the real window', () => {
+  test('a preset fills the fields it locks, and Off chooses Off instead of the preset it kept', async ({
+    createEngine,
+  }) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
+    const fixture = buildPage()
+    await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
+    const panel = await openViewportTab(user)
+    onTestFinished(() => install().set(null))
+
+    await user.click(within(panel).getByRole('radio', {name: 'Phone'}))
+    await expect.poll(() => window.innerWidth).toBe(390)
+
+    expect(within(panel).getByRole('radio', {name: 'Phone'})).toBeChecked()
+    expect(within(panel).getByRole('textbox', {name: /^Width/})).toHaveValue('390')
+    expect(within(panel).getByRole('textbox', {name: /^Height/})).toHaveValue('844')
+    expect(within(panel).getByRole('textbox', {name: /^Width/})).toBeDisabled()
+
+    await user.click(within(panel).getByRole('radio', {name: 'Off'}))
+    await expect.poll(() => window.innerWidth).toBe(fixture.width)
+
+    expect(within(panel).getByRole('radio', {name: 'Off'})).toBeChecked()
+    expect(within(panel).getByRole('radio', {name: 'Phone'})).not.toBeChecked()
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
   })
 })
 
