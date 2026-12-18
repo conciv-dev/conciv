@@ -643,6 +643,22 @@ agent "your code does not compile, the rest of this report is meaningless".
 decorative art never blocks `done`. Some rows only report and never block: a font-family row tells the
 agent the family differs without failing the region, because the fix may not be in its hands.
 
+## Measuring
+
+Three operational rules from `origin/design-catalog`, each of which was learned the hard way:
+
+- **An edit that lands while the page is being measured voids the measurement.** The runner tracks an
+  edit clock (`call.edits.updated()`) and re-measures when it moved, through `AsyncRetryer` from
+  `@tanstack/pacer` rather than a hand-rolled loop, with the attempt budget raised only for that one
+  cause. Without it a check reports the page as it was half an edit ago.
+- **The plugin's own UI is hidden before a capture**, or it measures itself: the widget root, the
+  effects layer, the overlay attribute and the conciv UI selector are all hidden for the shot.
+- **A visible widget means one width only.** The widget covers part of the page, so a run with the
+  widget shown measures the design width alone and the reflow assertions are skipped rather than failed.
+
+`Measurer.read(widths)` stays batched, and the deadline stays on the call; these three rules are what
+its implementation has to honour.
+
 ## How a hint is verified
 
 A delta must prove the page _behaves_ as the design asks, not merely that its boxes landed in the right
