@@ -195,7 +195,7 @@ export function callerPage(context: RpcContext): BrowserTabId | null {
   return context.socket?.page() ?? null
 }
 
-export function callerHolder(context: RpcContext): object | null {
+export function callerHolder(context: RpcContext): Tab.Holder | null {
   return context.socket?.holder() ?? null
 }
 

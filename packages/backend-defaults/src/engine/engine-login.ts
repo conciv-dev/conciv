@@ -11,6 +11,13 @@ import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import type {Holder} from '@conciv/backend-app-api/core/tab'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
+import {
+  socketGateExposure,
+  socketGateStart,
+  transitionSocketGate,
+  type SocketGateEvent,
+  type SocketGateState,
+} from './socket-gate-machine.js'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {createConcivStateDir} from '@conciv/home/state-dir'
 import {
@@ -295,11 +302,6 @@ function isAuthProcedure(path: readonly string[]): boolean {
   return AUTH_PROCEDURE_PATHS.includes(`${RPC_PREFIX}/${path.join('/')}`)
 }
 
-type GatedConnection =
-  | {phase: 'connecting'}
-  | {phase: 'open'; socket: EngineSocket; release: (() => void) | null}
-  | {phase: 'closed'}
-
 export type ShowPage = (page: BrowserTab) => {readonly holder: () => Holder | null; readonly release: () => void}
 
 type ShownPage = {
@@ -310,52 +312,60 @@ type ShownPage = {
 
 export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: string; show: ShowPage}): RpcSocketGate {
   const presented = connectToken(socket.connectUrl)
-  const connection: {current: GatedConnection} = {current: {phase: 'connecting'}}
-  const presenting: {page: BrowserTab | undefined} = {page: undefined}
-  const shown: {current: ShownPage | null} = {current: null}
-  const trusted = (): boolean => connection.current.phase === 'open' && connection.current.release !== null
+  const held: {
+    state: SocketGateState
+    socket: EngineSocket | null
+    hold: (() => void) | null
+    shown: ShownPage | null
+  } = {state: socketGateStart, socket: null, hold: null, shown: null}
   const reconcile = (): void => {
-    const page = connection.current.phase === 'closed' ? undefined : presenting.page
-    const wanted = trusted() ? page : undefined
-    const replaced = shown.current
-    if (wanted?.id !== replaced?.id) {
-      shown.current = wanted === undefined ? null : {id: wanted.id, ...socket.show(wanted)}
+    const exposed = socketGateExposure(held.state)
+    if (exposed.shows?.id !== held.shown?.id) {
+      const replaced = held.shown
+      held.shown = exposed.shows === undefined ? null : {id: exposed.shows.id, ...socket.show(exposed.shows)}
       replaced?.release()
     }
-    if (page === undefined || trusted()) return trust.unauthorized.forget(connection)
-    trust.unauthorized.seen(connection, page)
+    if (exposed.unauthorized === undefined) trust.unauthorized.forget(held)
+    else trust.unauthorized.seen(held, exposed.unauthorized)
+    if (exposed.holds) return
+    const released = held.hold
+    held.hold = null
+    released?.()
+  }
+  const apply = (event: SocketGateEvent): void => {
+    const next = transitionSocketGate(held.state, event)
+    if (next === held.state) return
+    held.state = next
+    reconcile()
   }
   const admit = (token: string): boolean => {
-    const current = connection.current
-    if (current.phase !== 'open') return false
-    const release = trust.trustConnection(current.socket, token)
-    if (release === null) return false
-    current.release?.()
-    connection.current = {...current, release}
-    reconcile()
+    if (held.state.phase !== 'open' || held.socket === null) return false
+    const hold = trust.trustConnection(held.socket, token)
+    if (hold === null) return false
+    const replaced = held.hold
+    held.hold = hold
+    replaced?.()
+    apply({type: 'admitted'})
     return true
   }
-  const allows = (path: readonly string[]): boolean =>
-    connection.current.phase !== 'closed' && (trusted() || isAuthProcedure(path))
   return {
-    trust: {allows, admit, page: () => shown.current?.id ?? null, holder: () => shown.current?.holder() ?? null},
+    trust: {
+      allows: (path) => held.state.phase !== 'closed' && (held.state.trusted || isAuthProcedure(path)),
+      admit,
+      page: () => held.shown?.id ?? null,
+      holder: () => held.shown?.holder() ?? null,
+    },
     engineCaller: trust.isEngine(presented),
     open: (opened) => {
-      if (connection.current.phase !== 'connecting') return
-      connection.current = {phase: 'open', socket: opened, release: null}
+      held.socket = opened
+      apply({type: 'opened'})
       if (presented !== '') admit(presented)
     },
     present: (frame: SocketTrustFrame) => {
-      presenting.page = frame.page
+      apply({type: 'presented', page: frame.page})
       admit(frame.token)
-      reconcile()
     },
-    close: () => {
-      const current = connection.current
-      connection.current = {phase: 'closed'}
-      reconcile()
-      if (current.phase === 'open') current.release?.()
-    },
+    close: () => apply({type: 'closed'}),
   }
 }
 

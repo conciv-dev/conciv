@@ -4,7 +4,7 @@ import {Effect, Stream} from 'effect'
 import type {contract} from '@conciv/protocol'
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import {tabErrors} from '@conciv/errors'
-import {callerHolder, callerPage, os, type EngineRpcContext} from './mount.js'
+import {callerHolder, os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
 export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcContext> {
@@ -12,7 +12,7 @@ export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcCo
     state: os.tabs.state.handler(
       handlerGen(function* ({input, context}) {
         const holder = callerHolder(context)
-        if (holder === null || callerPage(context) !== input.tab.id) return yield* Effect.fail(tabErrors.NOT_OPEN())
+        if (holder === null) return yield* Effect.fail(tabErrors.NOT_OPEN())
         yield* Tab.Service.use((tabs) => tabs.update(input.tab, holder))
         return {ok: true as const}
       }),

@@ -1,6 +1,6 @@
 import {Context, type Effect, type Scope, type Stream} from 'effect'
 import type {EvlogError} from 'evlog'
-import type {BrowserTabId} from '@conciv/types/chat-types'
+import type {BrowserTabHolder, BrowserTabId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabList, BrowserTabsChange} from '@conciv/protocol/schema/browser-tab'
 
 const SERVING = 'the tab the call came from, else the visible tab the user focused last'
@@ -9,7 +9,7 @@ export const TAB_ID_DESCRIPTION = `A tab id from browser_tabs.list. Leave it out
 
 export const TABS_LIST_DESCRIPTION = `List the open browser pages, each with id, url, title, visible and focused. A tool that runs in a tab takes an optional tabId; without one it runs in ${SERVING}.`
 
-export type Holder = object
+export type Holder = BrowserTabHolder
 
 export interface Interface {
   readonly show: (tab: BrowserTab) => Effect.Effect<Holder, never, Scope.Scope>

@@ -16,6 +16,7 @@ export type RpcSocketTrust = {
   allows: (_: readonly string[]) => boolean;
   admit: (_: string) => boolean;
   page: () => BrowserTabId | null;
+  holder: () => BrowserTabHolder | null;
 };
 // #endregion
 
