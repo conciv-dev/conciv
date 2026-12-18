@@ -21,6 +21,8 @@ type Pass = {
   media: WeakMap<object, string>
   declarations: WeakMap<CSSStyleDeclaration, string>
   attributes: WeakMap<Element, Map<string, string>>
+  frozen: Frozen[]
+  framed: Framed[]
   unreadable: number
 }
 
@@ -43,13 +45,15 @@ export function applySheets(frame: FrameHandle, ledger: Ledger) {
     media: new WeakMap(),
     declarations: new WeakMap(),
     attributes: new WeakMap(),
+    frozen: [],
+    framed: [],
     unreadable: 0,
   }
   excludeWidgets(pass)
   addOpenRoots(pass, document)
   sweep(pass)
   watch(pass)
-  return {unreadable: () => pass.unreadable}
+  return {unreadable: () => pass.unreadable, recheck: () => recheck(pass)}
 }
 
 function excludeWidgets(pass: Pass): void {
@@ -313,6 +317,56 @@ function write(found: Found, answers: Map<string, boolean>) {
   writeAttributes(found, matches)
 }
 
+type Frozen = {owner: object; list: MediaList; source: string}
+
+type Framed = {element: Element; name: string; source: string}
+
+type Matches = (leaf: string) => boolean
+
+function recheck(pass: Pass): void {
+  const answers = probeLeaves(pass)
+  const matches: Matches = (leaf) => answers.get(leaf) ?? false
+  for (const target of pass.frozen) refreeze({pass, target, matches})
+  for (const target of pass.framed) reframe({pass, target, matches})
+}
+
+function probeLeaves(pass: Pass): Map<string, boolean> {
+  const leaves = new Set<string>()
+  const harvest: Matches = (leaf) => {
+    leaves.add(leaf)
+    return false
+  }
+  for (const target of pass.frozen) rewriteQuery(target.source, harvest)
+  for (const target of pass.framed) askFramed({pass, target, matches: harvest})
+  const answers = new Map<string, boolean>()
+  for (const leaf of leaves) answers.set(leaf, pass.frame.probe(asProbeQuery(leaf)))
+  return answers
+}
+
+function askFramed(input: {pass: Pass; target: Framed; matches: Matches}): string {
+  const {pass, target, matches} = input
+  if (target.name === 'media') return rewriteQuery(target.source, matches)
+  return rewriteSizes(target.source, matches, pass.frame.size())
+}
+
+function refreeze(input: {pass: Pass; target: Frozen; matches: Matches}): void {
+  const {pass, target, matches} = input
+  const next = rewriteQuery(target.source, matches)
+  if (next === target.list.mediaText) return
+  pass.ledger.apply({kind: 'media', list: target.list, next})
+  pass.media.set(target.owner, next)
+}
+
+function reframe(input: {pass: Pass; target: Framed; matches: Matches}): void {
+  const {pass, target} = input
+  const next = askFramed(input)
+  if (next === (target.element.getAttribute(target.name) ?? '')) return
+  pass.ledger.apply({kind: 'attribute', target: target.element, name: target.name, next})
+  const held = pass.attributes.get(target.element) ?? new Map<string, string>()
+  held.set(target.name, next)
+  pass.attributes.set(target.element, held)
+}
+
 function writeMedia(found: Found, matches: (leaf: string) => boolean) {
   for (const target of found.media) {
     const text = target.list.mediaText
@@ -320,6 +374,7 @@ function writeMedia(found: Found, matches: (leaf: string) => boolean) {
     const next = rewriteQuery(text, matches)
     if (next === text) continue
     found.pass.ledger.apply({kind: 'media', list: target.list, next})
+    found.pass.frozen.push({owner: target.owner, list: target.list, source: text})
     found.pass.media.set(target.owner, target.list.mediaText)
   }
 }
@@ -343,6 +398,7 @@ function writeAttributes(found: Found, matches: (leaf: string) => boolean) {
     const next = target.name === 'media' ? rewriteQuery(value, matches) : rewriteSizes(value, matches, size)
     if (next === value) continue
     found.pass.ledger.apply({kind: 'attribute', target: target.element, name: target.name, next})
+    found.pass.framed.push({element: target.element, name: target.name, source: value})
     const held = found.pass.attributes.get(target.element) ?? new Map<string, string>()
     held.set(target.name, target.element.getAttribute(target.name) ?? next)
     found.pass.attributes.set(target.element, held)

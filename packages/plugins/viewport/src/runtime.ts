@@ -27,7 +27,7 @@ export function install(): ViewportRuntime {
     matchMedia: askReal,
   }
   const ledger = openLedger()
-  const open: {frame: FrameHandle | null} = {frame: null}
+  const open: {frame: FrameHandle | null; sheets: {recheck: () => void} | null} = {frame: null, sheets: null}
   const realSize = () => ({width: real.innerWidth(), height: real.innerHeight()})
   const handle: FrameHandle = {
     probe: (query) => (open.frame === null ? askReal(query).matches : open.frame.probe(query)),
@@ -37,18 +37,29 @@ export function install(): ViewportRuntime {
     lock: (locked) => {
       open.frame?.lock(locked)
     },
+    resize: (size) => {
+      open.frame?.resize(size)
+    },
     scroller: () => open.frame?.scroller() ?? document.documentElement,
   }
   const media = patchMedia(handle, ledger)
   const emulation = ledger.mark()
   const set = (size: Size | null) => {
     const offset = {left: window.scrollX, top: window.scrollY}
-    ledger.undo(emulation)
-    open.frame = null
-    if (size !== null) {
-      open.frame = openFrame(size, ledger)
-      applySheets(handle, ledger)
-      patchSurfaces(handle, ledger)
+    const frame = open.frame
+    const sheets = open.sheets
+    if (size !== null && frame !== null && sheets !== null) {
+      frame.resize(size)
+      sheets.recheck()
+    } else {
+      ledger.undo(emulation)
+      open.frame = null
+      open.sheets = null
+      if (size !== null) {
+        open.frame = openFrame(size, ledger)
+        open.sheets = applySheets(handle, ledger)
+        patchSurfaces(handle, ledger)
+      }
     }
     media.recheck()
     window.scrollTo(offset.left, offset.top)
