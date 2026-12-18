@@ -171,11 +171,11 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   const skills = yield* (yield* SkillInstructions.Service).load(Permission.merge(ruleset.agentRules, ruleset.ownRules))
   const entries = yield* loadInstructionEntries(yield* KV.Service, id)
   const instructions = Instructions.combine([CodeModeInstructions.make(inventory), skills, entries])
-  const values = yield* Instructions.read(instructions)
+  const read = yield* Instructions.read(instructions)
   const {previewed, observation} = yield* db
     .transaction(() =>
       Effect.gen(function* () {
-        const previewed = yield* InstructionState.preview(db, id, instructions, values)
+        const previewed = yield* InstructionState.preview(db, id, instructions, read)
         const observation = yield* InstructionState.observe(db, instructions, id)
         return {previewed, observation}
       }),
@@ -196,7 +196,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   return {
     initial:
       reset === 'reset'
-        ? Instructions.join(Instructions.renderInitial(instructions, observedValues(values)))
+        ? Instructions.join(Instructions.renderInitial(instructions, observedValues(read)))
         : Instructions.join(previewed.initial),
     update: reset === 'reset' ? '' : previewed.update,
     told: once(() => units.runInCurrentUnit(commit.pipe(Effect.orDie))),

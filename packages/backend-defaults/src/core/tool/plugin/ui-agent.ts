@@ -452,7 +452,12 @@ export const Plugin = {
         Ref.update(
           actors,
           (all) =>
-            new Map([...all].map(([tabId, heard]) => [tabId, new Set([...heard].filter((id) => id !== sessionId))])),
+            new Map(
+              [...all].flatMap(([tabId, heard]): [string, ReadonlySet<SessionId>][] => {
+                const kept = new Set([...heard].filter((id) => id !== sessionId))
+                return kept.size === 0 ? [] : [[tabId, kept]]
+              }),
+            ),
         ),
       ])
 
