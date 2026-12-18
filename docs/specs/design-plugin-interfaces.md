@@ -585,14 +585,35 @@ new machinery:
 - the file lives at `join(ctx.storage.directory, 'store')`, per project, local to the machine
 - dependencies `drizzle-orm` and `@effect/sql-sqlite-node`, both already in the catalog
 
-Two tables, no more. The design keeps current state, not history, so there is no runs, rounds, votes or
-artifacts table; the old plugin had seventeen and most of them recorded history this design does not
-keep.
+The design keeps current state, not history, so there is no runs, rounds or artifacts table; the old
+plugin had seventeen and most of them recorded history this design does not keep.
 
-| table      | key                                                 | holds                                                                 |
-| ---------- | --------------------------------------------------- | --------------------------------------------------------------------- |
-| `edges`    | `project, route, design, kind, left_key, right_key` | cardinality, reason (json), confidence, margin, pinned, moved (json)  |
-| `openings` | `project, file`                                     | the keyed JSX openings (json) and the git tree hash they were read at |
+### The tables
+
+A design on a route is a target, and edges hang off it. The target carries the text once; everything
+below it keys on an integer.
+
+| table      | key                                                                         | holds                                                                       |
+| ---------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `targets`  | `target_id` integer, unique on `(project, route, design_file, design_node)` | the one place `project`, `route` and the design ref are stored              |
+| `edges`    | `(target_id, kind, left_key, right_key)`                                    | cardinality, confidence, margin, pinned, the reason's tag, and `moved_from` |
+| `ballots`  | `(target_id, kind, left_key, candidate_key)`                                | score and won, one row per candidate the vote considered                    |
+| `openings` | `(project, file)`                                                           | the keyed JSX openings as json, and the git tree hash they were read at     |
+
+Why it is shaped this way:
+
+- **`targets` exists so the text is written once.** A page of 500 nodes would otherwise repeat
+  `project`, `route` and the design ref 500 times, in the row and again in the primary-key index.
+- **Ballots are rows, not a blob inside `reason`.** The calibration this design depends on asks "at
+  margin 0.05 to 0.1, what share of pairs matched truth" — a query over scores. Inside a json column
+  that cannot be asked without scanning every row, and calibration is the reason the benchmark exists.
+  `reason` keeps its tag (`stamp`, `cascade`, `vote`, `name`, `carried`, `declared`) as a column; the
+  vote's evidence lives in `ballots`.
+- **`openings.keys` stays json.** It is read and written whole per file and never queried into, so a
+  column per opening would buy nothing.
+- **`left_key` and `right_key` need no model columns.** `kind` names both models in order, and
+  `EdgeSchema` already refuses an edge whose sides contradict it.
+- **A pin is `pinned = true` on an edge**, not a second table: the same row, the same key, one flag.
 
 `project` and `tree` follow the convention the current plugin's tables already use
 (`components(project, tree, id)`, `component_sites(project, tree, component_id)`): `tree` is the git
@@ -604,6 +625,11 @@ Anything a person chooses, rather than the engine derives, does not belong here:
 
 The `Catalog` and `Vocabulary` caches are derived data keyed by fingerprint and are not tables; they are
 rebuilt when the fingerprint moves.
+
+The queries this shape is cut for, and the only ones known today: every edge for a target (the read at
+the start of `design_get` and `design_check`), the openings for one file (the identity carry), replacing
+the edges under one anchor (the write after a pair), and the calibration query over `ballots`. A reader
+that needs a fifth query may move this; nothing above is load-bearing beyond `PinStore`'s four methods.
 
 ## What is left to the builder
 
