@@ -4,6 +4,7 @@ import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
 import {z} from 'zod'
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
@@ -678,22 +679,24 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads the address of a tab with secrets in it', () => {
-    test('with the panel never opened, the tab the page reports and the route both name its address, hiding the token in the query and in the hash', async ({
+    test('with the panel never opened, the tab the page reports names its address with the token in the query and in the hash hidden and the login code a magic link carries gone, while the route the page plugin reports still carries that code', async ({
       createEngine,
     }) => {
       const address = new URL(location.href)
-      history.replaceState(null, '', `${address.pathname}?plant=fern&token=abc123#jwt=xyz789`)
+      const carried = `${address.pathname}?plant=fern&token=abc123#jwt=xyz789&${MAGIC_LINK_PARAM}=654321`
+      history.replaceState(null, '', carried)
       const engine = await openPage(createEngine, {panelClosed: true})
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
-      const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
+      const shown = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 
-      expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({
-        tabs: [{url: redacted, focused: true, visible: true}],
-      })
+      const listed = await engine.session.tool('browser_tabs_list').call({})
+      expect(listed).toMatchObject({tabs: [{url: shown, focused: true, visible: true}]})
+      expect(JSON.stringify(listed)).not.toContain(MAGIC_LINK_PARAM)
+      expect(JSON.stringify(listed)).not.toContain('654321')
       expect(await engine.session.tool('page_route').call({})).toEqual({
         pathname: address.pathname,
         search: '?plant=fern&token=%5Bredacted%5D',
-        href: redacted,
+        href: `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D&${MAGIC_LINK_PARAM}=654321`,
         title: document.title,
         state: 'visible',
       })

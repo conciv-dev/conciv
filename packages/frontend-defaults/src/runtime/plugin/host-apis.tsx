@@ -531,9 +531,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const page = useBrowserTab()
   const browserTab = Object.freeze({id: page.tab})
-  onMount(() =>
-    onCleanup(page.redactUrls((href) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href))),
-  )
+  onMount(() => onCleanup(page.redactUrls(() => host.list(BrowserTabUrl).map((entry) => entry.redact))))
 
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 
