@@ -1,3 +1,4 @@
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import {SECRET_KEY} from '@conciv/types/secret-key'
@@ -18,10 +19,14 @@ export type BrowserPage = {
   readonly onChange: (report: (page: BrowserTab) => void, signal: AbortSignal) => void
 }
 
+function secretKey(key: string): boolean {
+  return key === MAGIC_LINK_PARAM || SECRET_KEY.test(key)
+}
+
 function redactedPairs(text: string): string {
   const pairs = [...new URLSearchParams(text.slice(1))]
-  if (!pairs.some(([key]) => SECRET_KEY.test(key))) return text
-  return new URLSearchParams(pairs.map(([key, value]) => [key, SECRET_KEY.test(key) ? '[redacted]' : value])).toString()
+  if (!pairs.some(([key]) => secretKey(key))) return text
+  return new URLSearchParams(pairs.map(([key, value]) => [key, secretKey(key) ? '[redacted]' : value])).toString()
 }
 
 function redactedUrl(href: string): string {
@@ -69,28 +74,35 @@ export function createBrowserPage(tab: BrowserTabId): BrowserPage {
   const redactors: RedactUrl[] = []
   const page = (): BrowserTab => ({
     id: tab,
-    url: redactors.reduce((url, entry) => entry(url), redactedUrl(location.href)).slice(0, URL_MAX),
+    url: (redactors.length === 0
+      ? new URL(location.href).origin
+      : redactors.reduce((url, entry) => entry(url), redactedUrl(location.href))
+    ).slice(0, URL_MAX),
     title: document.title.slice(0, TITLE_MAX),
     focused: document.hasFocus(),
     visible: document.visibilityState === 'visible',
   })
+  const watch = {sent: page(), report: (_next: BrowserTab): void => undefined}
+  const reportChange = (): void => {
+    const next = page()
+    if (!pageChanged(watch.sent, next)) return
+    watch.sent = next
+    watch.report(next)
+  }
   return {
     page,
     redactUrls: (entry) => {
       redactors.push(entry)
+      reportChange()
       return () => {
         const at = redactors.indexOf(entry)
         if (at >= 0) redactors.splice(at, 1)
+        reportChange()
       }
     },
     onChange: (report, signal) => {
-      const sent = {page: page()}
-      reportBrowserTabChanges(() => {
-        const next = page()
-        if (!pageChanged(sent.page, next)) return
-        sent.page = next
-        report(next)
-      }, signal)
+      watch.report = report
+      reportBrowserTabChanges(reportChange, signal)
     },
   }
 }

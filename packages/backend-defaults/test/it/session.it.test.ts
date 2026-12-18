@@ -339,6 +339,8 @@ describe.concurrent('session.synthetic', () => {
 
     reconnected.present(() => openTab(FIRST_TAB, true))
     await changes.next()
+    await changes.next()
+    expect((await closings.next()).value).toMatchObject({type: 'tab.closed', data: {tabId: FIRST_TAB}})
     first.close()
     second.close()
     await changes.next()

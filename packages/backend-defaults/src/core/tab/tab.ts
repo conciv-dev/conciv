@@ -12,6 +12,8 @@ import {Log} from '@internal/log'
 
 type Row = typeof TabTable.$inferSelect
 
+type Holder = {readonly end: () => void}
+
 function readTab(row: Row, focusedTabId: BrowserTabId | null): BrowserTab {
   return {id: row.id, url: row.url, title: row.title, focused: row.id === focusedTabId, visible: row.visible}
 }
@@ -35,12 +37,12 @@ export const layer = Layer.effect(
     const bus = yield* Bus.Service
     const db = (yield* Database.Service).db
     const lock = yield* Semaphore.make(1)
-    const live = yield* Ref.make(HashMap.empty<BrowserTabId, object>())
+    const live = yield* Ref.make(HashMap.empty<BrowserTabId, Holder>())
     const version = yield* SubscriptionRef.make(0)
 
     const close = (tabId: BrowserTabId) => bus.publish(BrowserTabEvent.Closed, {tabId})
 
-    const closeAll = (entries: HashMap.HashMap<BrowserTabId, object>) =>
+    const closeAll = (entries: HashMap.HashMap<BrowserTabId, Holder>) =>
       Effect.forEach(
         entries,
         ([tabId]) =>
@@ -85,19 +87,26 @@ export const layer = Layer.effect(
     })
 
     return Service.of({
-      show: Effect.fn('Tab.show')(function* (tab) {
-        const owner = {}
+      show: Effect.fn('Tab.show')(function* (tab, end) {
+        const holder: Holder = {end}
         yield* Effect.acquireRelease(
           lock.withPermit(
-            Ref.update(live, HashMap.set(tab.id, owner)).pipe(
-              Effect.andThen(bus.publish(BrowserTabEvent.Opened, {tabId: tab.id, tab})),
-            ),
+            Effect.gen(function* () {
+              const replaced = HashMap.get(yield* Ref.get(live), tab.id)
+              if (Option.isSome(replaced)) {
+                yield* Ref.update(live, HashMap.remove(tab.id))
+                yield* Effect.sync(replaced.value.end)
+                yield* close(tab.id)
+              }
+              yield* bus.publish(BrowserTabEvent.Opened, {tabId: tab.id, tab})
+              yield* Ref.update(live, HashMap.set(tab.id, holder))
+            }),
           ),
           () =>
             lock.withPermit(
               Effect.gen(function* () {
                 const current = HashMap.get(yield* Ref.get(live), tab.id)
-                if (Option.isNone(current) || current.value !== owner) return
+                if (Option.isNone(current) || current.value !== holder) return
                 yield* Ref.update(live, HashMap.remove(tab.id))
                 yield* close(tab.id)
               }),
@@ -105,7 +114,7 @@ export const layer = Layer.effect(
         )
       }),
       update: Effect.fn('Tab.update')(function* (tab) {
-        yield* bus.publish(BrowserTabEvent.Updated, {tabId: tab.id, tab})
+        yield* lock.withPermit(bus.publish(BrowserTabEvent.Updated, {tabId: tab.id, tab}))
       }),
       list,
       byId: Effect.fn('Tab.byId')(function* (tabId) {

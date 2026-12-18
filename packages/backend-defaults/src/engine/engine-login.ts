@@ -200,7 +200,7 @@ async function trustedHashes(stateDir: string, runtime: EngineRuntime): Promise<
 
 export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRuntime): Promise<TrustedBrowsers> {
   await createConcivStateDir(stateDir)
-  const sockets = new Map<EngineSocket, string>()
+  const sockets = new Map<EngineSocket, {hash: string}>()
   const trusted = {hashes: await trustedHashes(stateDir, runtime), turns: Promise.resolve()}
   const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
     const turn = trusted.turns.then(run)
@@ -218,8 +218,9 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
       'login.trust-changed',
       promiseInUnit(() =>
         inTurn(reread).then(() => {
-          for (const [socket, hash] of sockets) {
-            if (!trusted.hashes.has(hash)) socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
+          for (const [socket, held] of sockets) {
+            if (!trusted.hashes.has(held.hash))
+              socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
           }
         }),
       ),
@@ -236,11 +237,11 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
         return token
       }),
     hold: (socket, token) => {
-      const hash = tokenHash(token)
-      if (!trusted.hashes.has(hash)) return () => {}
-      sockets.set(socket, hash)
+      const held = {hash: tokenHash(token)}
+      if (!trusted.hashes.has(held.hash)) return () => {}
+      sockets.set(socket, held)
       return () => {
-        sockets.delete(socket)
+        if (sockets.get(socket) === held) sockets.delete(socket)
       }
     },
     close: () => unwatchFile(file, closeRevoked),
@@ -298,9 +299,11 @@ type GatedConnection =
   | {phase: 'open'; socket: EngineSocket; release: (() => void) | null}
   | {phase: 'closed'}
 
-export type ShowPage = (page: BrowserTab) => () => void
+export type ShowPage = (page: BrowserTab, end: () => void) => () => void
 
-type ShownPage = {readonly page: BrowserTab; readonly release: () => void}
+const TAKEN_OVER_MESSAGE = 'another socket now shows this page'
+
+type ShownPage = {readonly id: BrowserTab['id']; readonly release: () => void}
 
 export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: string; show: ShowPage}): RpcSocketGate {
   const presented = connectToken(socket.connectUrl)
@@ -309,10 +312,18 @@ export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: strin
   const shown: {current: ShownPage | null} = {current: null}
   const trusted = (): boolean => connection.current.phase === 'open' && connection.current.release !== null
   const reconcile = (): void => {
-    const wanted = trusted() ? presenting.page : undefined
+    const current = connection.current
+    const live = current.phase === 'open' && trusted() ? current.socket : undefined
+    const wanted = live === undefined ? undefined : presenting.page
     const replaced = shown.current
-    if (wanted === replaced?.page) return
-    shown.current = wanted === undefined ? null : {page: wanted, release: socket.show(wanted)}
+    if (wanted?.id === replaced?.id) return
+    shown.current =
+      wanted === undefined || live === undefined
+        ? null
+        : {
+            id: wanted.id,
+            release: socket.show(wanted, () => live.close(REVOKED_SOCKET_CLOSE_CODE, TAKEN_OVER_MESSAGE)),
+          }
     replaced?.release()
   }
   const admit = (token: string): boolean => {
@@ -329,7 +340,7 @@ export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: strin
   const allows = (path: readonly string[]): boolean =>
     connection.current.phase !== 'closed' && (trusted() || isAuthProcedure(path))
   return {
-    trust: {allows, admit, page: () => shown.current?.page.id ?? null},
+    trust: {allows, admit, page: () => shown.current?.id ?? null},
     engineCaller: trust.isEngine(presented),
     open: (opened) => {
       if (connection.current.phase !== 'connecting') return
@@ -340,7 +351,8 @@ export function rpcSocketGate(trust: ConnectionTrust, socket: {connectUrl: strin
       presenting.page = frame.page
       admit(frame.token)
       reconcile()
-      if (trusted() || frame.page === undefined) return
+      if (frame.page === undefined) return trust.unauthorized.forget(connection)
+      if (trusted()) return
       trust.unauthorized.seen(connection, frame.page)
     },
     close: () => {

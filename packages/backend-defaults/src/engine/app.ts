@@ -363,11 +363,11 @@ const HealthSchema = z.object({
 export type CoreVars = CorsVars & McpVars
 
 function showPageOn(runtime: PluginHost): ShowPage {
-  return (page) => {
+  return (page, end) => {
     const released = Promise.withResolvers<void>()
     runtime.forkUnit(
       'tabs.show',
-      Tab.Service.use((tabs) => tabs.show(page)).pipe(
+      Tab.Service.use((tabs) => tabs.show(page, end)).pipe(
         Effect.andThen(Effect.promise(() => released.promise)),
         Effect.scoped,
         Effect.catchCause((cause: Cause.Cause<never>) => Log.error('[core] a page the engine shows failed', {cause})),

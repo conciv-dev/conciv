@@ -465,27 +465,27 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const sendTrustFrame = (token: string | undefined) =>
     Ref.get(shown).pipe(
-      Effect.flatMap((page) =>
-        writer.write(
-          JSON.stringify({
-            type: SOCKET_TRUST_FRAME,
-            token: token ?? NO_ENGINE_TOKEN,
-            page: Option.getOrUndefined(page)?.(),
-          }),
+      Effect.flatMap((page) => Effect.try(() => Option.getOrUndefined(page)?.())),
+      Effect.catch((error) =>
+        Log.error('[conciv] the page could not be read for the trust frame', {cause: error}).pipe(
+          Effect.as<BrowserTab | undefined>(undefined),
         ),
+      ),
+      Effect.flatMap((page) =>
+        writer.write(JSON.stringify({type: SOCKET_TRUST_FRAME, token: token ?? NO_ENGINE_TOKEN, page})),
       ),
       Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})),
     )
 
+  const sendWhenOpen = Effect.suspend(() => {
+    const held = current()
+    return held.socket === 'open' ? sendTrustFrame(held.token) : Effect.void
+  })
+
   const presentPage = (page: PageSource): Effect.Effect<void> =>
     Ref.set(shown, Option.some(page)).pipe(
       Effect.andThen(dispatch({type: 'socket-needed'})),
-      Effect.andThen(
-        Effect.suspend(() => {
-          const held = current()
-          return held.socket === 'open' ? sendTrustFrame(held.token) : Effect.void
-        }),
-      ),
+      Effect.andThen(sendWhenOpen),
     )
 
   const after = (delay: Duration.Duration, event: ConnectionEvent) =>
@@ -800,7 +800,9 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       runDetached(presentPage(page))
       return () => {
         runDetached(
-          Ref.update(shown, (held) => (Option.exists(held, (source) => source === page) ? Option.none() : held)),
+          Ref.update(shown, (held) => (Option.exists(held, (source) => source === page) ? Option.none() : held)).pipe(
+            Effect.andThen(sendWhenOpen),
+          ),
         )
       }
     },
