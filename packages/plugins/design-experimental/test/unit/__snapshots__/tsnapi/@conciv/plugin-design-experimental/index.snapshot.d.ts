@@ -32,8 +32,22 @@ export type Attached = Hashed & {
   readonly children: readonly Attached[];
 };
 export type AuthoredForm = string;
+export type AutoLayout = {
+  readonly axis: Axis;
+  readonly gap: number;
+  readonly padding: Insets;
+  readonly align: Flow['align'];
+  readonly justify: Flow['justify'];
+  readonly wrap: boolean;
+  readonly grow: boolean;
+};
+export type Axis = 'row' | 'column';
 export type Ballot = z.infer<typeof BallotSchema>;
 export type Bleed = z.infer<typeof BleedSchema>;
+export type Box = Size & {
+  readonly x: number;
+  readonly y: number;
+};
 export type Cardinality = z.infer<typeof CardinalitySchema>;
 export type Carrier = {
   readonly carry: (_: {
@@ -64,6 +78,13 @@ export type Collapser = {
     readonly painted: readonly Edge[];
   };
 };
+export type Color = {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly a: number;
+  readonly token: string | null;
+};
 export type ComNode = Hashed & {
   readonly project: string;
   readonly session: string;
@@ -73,22 +94,31 @@ export type ComNode = Hashed & {
   readonly instance: string;
   readonly fingerprint: Fingerprint;
 };
+export type ContainerContext = {
+  readonly name: string | null;
+  readonly type: 'normal' | 'inline-size' | 'size';
+};
 export type Coverage = {
   readonly paired: readonly Ref[];
   readonly unpaired: readonly Ref[];
 };
 export type CssomNode = Hashed & {
-  readonly declarations: unknown;
-  readonly authored: unknown;
-  readonly properties: unknown;
-  readonly order: unknown;
-  readonly container: unknown;
+  readonly declarations: readonly Declaration[];
+  readonly properties: Readonly<Record<string, string>>;
+  readonly container: ContainerContext | null;
 };
 export type CssomReader = (_: {
   readonly element: HTMLElement;
 }) => Tree<CssomNode>;
 export type Deadline = {
   readonly ms: number;
+};
+export type Declaration = {
+  readonly property: string;
+  readonly value: string;
+  readonly authored: AuthoredForm;
+  readonly specificity: Specificity;
+  readonly order: number;
 };
 export type Delta = {
   readonly hint: Hint;
@@ -121,9 +151,9 @@ export type Dialect = {
 };
 export type DomNode = Hashed & {
   readonly tag: string;
-  readonly box: unknown;
+  readonly box: Box;
   readonly text: string | null;
-  readonly marks: readonly unknown[];
+  readonly marks: readonly Mark[];
   readonly role: string | null;
   readonly label: string | null;
   readonly children: readonly DomNode[];
@@ -148,14 +178,34 @@ export type Fingerprint = string & {
   readonly [fingerprint]: true;
 };
 export type Flow = z.infer<typeof FlowSchema>;
+export type FomKind = 'frame' | 'group' | 'text' | 'vector' | 'image' | 'instance' | 'component';
 export type FomNode = Hashed & {
-  readonly box: unknown;
-  readonly text: unknown;
-  readonly fills: unknown;
-  readonly autoLayout: unknown;
-  readonly variables: unknown;
-  readonly variants: unknown;
+  readonly name: string;
+  readonly kind: FomKind;
+  readonly box: Box;
+  readonly text: TextRun | null;
+  readonly fills: readonly FomPaint[];
+  readonly autoLayout: AutoLayout | null;
+  readonly variables: Readonly<Record<string, string>>;
+  readonly variants: Readonly<Record<string, string>>;
   readonly children: readonly FomNode[];
+};
+export type FomPaint = {
+  readonly layer: 'solid';
+  readonly color: Color;
+} | {
+  readonly layer: 'gradient';
+  readonly angle: number;
+  readonly stops: readonly FomPaintStop[];
+} | {
+  readonly layer: 'image';
+  readonly source: string;
+  readonly fit: 'cover' | 'contain' | 'none';
+  readonly repeat: boolean;
+};
+export type FomPaintStop = {
+  readonly color: Color;
+  readonly at: number;
 };
 export type Gap = z.infer<typeof GapSchema>;
 export type GetInput = z.infer<typeof GetInputSchema>;
@@ -174,6 +224,12 @@ export type HintOutput = Hashed & {
   readonly hints: readonly Hint[];
 };
 export type IconStep = z.infer<typeof IconStepSchema>;
+export type Insets = {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+};
 export type IntrinsicValue = Relation | Ratio | Percent | Ch;
 export type Judge = {
   readonly verdict: (_: {
@@ -202,6 +258,12 @@ export type LayoutOutput = Hashed & {
 };
 export type LinesAtWidth = z.infer<typeof LinesAtWidthSchema>;
 export type Machine<In extends Hashed, Out extends Hashed> = (_: In, _: Out | null) => Out;
+export type Mark = {
+  readonly kind: 'image' | 'svg' | 'video';
+  readonly source: string;
+  readonly natural: Size;
+  readonly decorative: boolean;
+};
 export type Measured = {
   readonly width: number;
   readonly dom: Tree<DomNode>;
@@ -265,6 +327,12 @@ export type PinStore = {
   }) => Effect.Effect<void, DesignError>;
 };
 export type Place = z.infer<typeof PlaceSchema>;
+export type Props = readonly PropShape[];
+export type PropShape = {
+  readonly name: string;
+  readonly kind: 'token' | 'text' | 'enum' | 'boolean' | 'node';
+  readonly values: readonly string[];
+};
 export type Ratio = z.infer<typeof RatioSchema>;
 export type Ref = z.infer<typeof RefSchema>;
 export type Reflow = z.infer<typeof ReflowSchema>;
@@ -308,14 +376,19 @@ export type SiteOutput = Hashed & {
   readonly sites: readonly SrcNode[];
   readonly instances: readonly ComNode[];
 };
+export type Size = {
+  readonly w: number;
+  readonly h: number;
+};
 export type SourceMap = {
   readonly version: number;
   readonly mappings: string;
 };
+export type Specificity = readonly [number, number, number];
 export type SrcNode = Hashed & {
   readonly site: string;
   readonly component: string;
-  readonly props: unknown;
+  readonly props: Props;
   readonly children: readonly SrcNode[];
 };
 export type Stamper = {
@@ -328,6 +401,10 @@ export type Stamper = {
     readonly map: SourceMap;
   } | null, DesignError>;
 };
+export type TextRun = {
+  readonly content: string;
+  readonly typography: Typography;
+};
 export type Token = z.infer<typeof TokenSchema>;
 export type TokenEntry = Token;
 export type TokenInput = Hashed & {
@@ -338,19 +415,36 @@ export type TokenMachine = Machine<TokenInput, TokenOutput>;
 export type TokenOutput = Hashed & {
   readonly resolved: Resolved;
 };
-export type Tolerances = Readonly<Record<string, number>>;
+export type Tolerances = {
+  readonly pairMargin: number;
+  readonly demotionMargin: number;
+  readonly geometryPx: number;
+  readonly colorDeltaE: number;
+  readonly overlapFloor: number;
+  readonly nearCenterPx: number;
+  readonly threshold: number;
+};
 export type Tree<N> = {
   readonly root: N;
   readonly byKey: Readonly<Record<string, N>>;
 };
 export type TreeInput = Hashed & {
-  readonly source: unknown;
+  readonly source: Tree<FomNode>;
 };
 export type TreeMachine = Machine<TreeInput, TreeOutput>;
 export type TreeOutput = Hashed & {
   readonly tree: Tree<FomNode>;
 };
 export type Type = z.infer<typeof TypeSchema>;
+export type Typography = {
+  readonly family: string;
+  readonly weight: number;
+  readonly size: number;
+  readonly lineHeight: number;
+  readonly letterSpacing: number;
+  readonly capHeight: number;
+  readonly baseline: number;
+};
 export type Verdict = z.infer<typeof VerdictSchema>;
 export type VerdictInput = Hashed & {
   readonly deltas: readonly Delta[];
