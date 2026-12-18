@@ -344,6 +344,13 @@ describe('the widget stays usable while the page is a phone', () => {
     expect(getComputedStyle(panel).outlineWidth).toBe('7px')
     expect(fixture.card.getBoundingClientRect().x).toBe(Number.parseFloat(getComputedStyle(fixture.card).marginLeft))
 
+    sheet.replaceSync(
+      '.vp-panel {width: 100%; outline: 7px solid GrayText} @media (max-width: 600px) {.vp-panel {outline-width: 2px}}',
+    )
+    await settled()
+
+    expect(getComputedStyle(panel).outlineWidth).toBe('7px')
+
     runtime.set(null)
     await settled()
 
