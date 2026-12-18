@@ -120,7 +120,6 @@ const MIN_UPTIME = Duration.seconds(1)
 const NORMAL_CLOSE_CODE = 1000
 const ABNORMAL_CLOSE_CODE = 1006
 const WEBSOCKET_OPEN = 1
-const NO_ENGINE_TOKEN = ''
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
 const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
 const EVENT_STREAM_ENDED_MESSAGE = 'The engine ended the event stream.'
@@ -474,9 +473,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
           Effect.as<BrowserTab | undefined>(undefined),
         ),
       ),
-      Effect.flatMap((page) =>
-        writer.write(JSON.stringify({type: SOCKET_TRUST_FRAME, token: token ?? NO_ENGINE_TOKEN, page})),
-      ),
+      Effect.flatMap((page) => writer.write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page}))),
       Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})),
     )
 

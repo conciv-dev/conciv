@@ -206,7 +206,7 @@ describe('the connection machine', () => {
     )
     const reopened = transitionConnection(reconnecting, {type: 'socket-opened', attempt: 7})
     expect(reopened.effects).toEqual([
-      {type: 'send-trust-frame', token: ''},
+      {type: 'send-trust-frame', token: undefined},
       {type: 'schedule-uptime', attempt: 7},
       {type: 'publish', signal: {type: 'reachable', reachable: true}},
       {type: 'ask-trust'},

@@ -10,7 +10,8 @@
 
 A page registers itself with the engine when its socket connects. A connection is made with its page and keeps it for
 its whole life: `EngineConnection.present` is gone, and `makeBrowserEngineConnection` / `browserClient` take a `page`
-source instead. The socket's trust frame carries the whole page (`id, url, title, focused, visible`), the engine shows
+source instead. The socket's trust frame carries the whole page (`id, url, title, focused, visible`) and its `token` is optional, so a
+connection that holds none sends no `token` key instead of an empty string, the engine shows
 it while that socket is trusted and closes it when the socket goes, and a reconnect's new socket rebinds the page to
 itself, closing no socket and ending no page. `tabs.open`, the request the engine never
 answered, and the widget's reopen loop for it are gone, so a reload no longer logs a failed request. A call's page is

@@ -234,7 +234,7 @@ export const SOCKET_TRUST_FRAME = 'conciv:trust'
 
 export const SocketTrustFrameSchema = z.object({
   type: z.literal(SOCKET_TRUST_FRAME),
-  token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
+  token: z.string().max(ENGINE_TOKEN_MAX_LENGTH).optional(),
   page: BrowserTab.optional().catch(undefined),
 })
 

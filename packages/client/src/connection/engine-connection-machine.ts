@@ -68,7 +68,7 @@ export type ConnectionEffect =
   | {readonly type: 'open-socket'; readonly attempt: number}
   | {readonly type: 'close-socket'}
   | {readonly type: 'close-peer'}
-  | {readonly type: 'send-trust-frame'; readonly token: string}
+  | {readonly type: 'send-trust-frame'; readonly token: string | undefined}
   | {readonly type: 'schedule-uptime'; readonly attempt: number}
   | {readonly type: 'publish'; readonly signal: ConnectionSignal}
   | {readonly type: 'ask-trust'}
@@ -175,7 +175,7 @@ function open(state: ConnectionState): ConnectionTransition {
   return {
     state: {...state, socket: 'open', healthFirst: false},
     effects: [
-      {type: 'send-trust-frame', token: state.token ?? ''},
+      {type: 'send-trust-frame', token: state.token},
       {type: 'schedule-uptime', attempt: state.attempt},
       {type: 'publish', signal: {type: 'reachable', reachable: true}},
       ...ask,
