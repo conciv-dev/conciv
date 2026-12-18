@@ -14,8 +14,13 @@ describe('an amount', () => {
     expect(AmountSchema.safeParse(16).success).toBe(false)
   })
 
-  it('refuses a pixel string', () => {
+  it('refuses a raw length, bare or inside an authored bracket', () => {
     expect(AmountSchema.safeParse('16px').success).toBe(false)
+    expect(AmountSchema.safeParse({token: 'space.4', as: '16px'}).success).toBe(false)
+    expect(AmountSchema.safeParse({token: 'text.body', as: 'leading-[18px]'}).success).toBe(false)
+    expect(AmountSchema.safeParse({token: 'space.4', as: 'gap-[1.5rem]'}).success).toBe(false)
+    expect(AmountSchema.safeParse({token: 'text.body', as: 'leading-[1.4]'}).success).toBe(true)
+    expect(AmountSchema.safeParse({token: 'measure.prose', as: 'max-w-[60ch]'}).success).toBe(true)
   })
 
   it('refuses a token with no authored form', () => {

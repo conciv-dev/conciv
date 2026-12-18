@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 import {AmountSchema, RelationSchema} from './amount.js'
 
-export const FlowSchema = z.object({
+export const FlowSchema = z.strictObject({
   kind: z.literal('flow'),
   target: RefSchema,
   axis: z.enum(['row', 'column', 'layered']),
@@ -13,7 +13,7 @@ export const FlowSchema = z.object({
 
 export type Flow = z.infer<typeof FlowSchema>
 
-export const GapSchema = z.object({
+export const GapSchema = z.strictObject({
   kind: z.literal('gap'),
   target: RefSchema,
   amount: AmountSchema,
@@ -22,7 +22,7 @@ export const GapSchema = z.object({
 
 export type Gap = z.infer<typeof GapSchema>
 
-export const PadSchema = z.object({
+export const PadSchema = z.strictObject({
   kind: z.literal('pad'),
   target: RefSchema,
   block: AmountSchema,
@@ -31,7 +31,7 @@ export const PadSchema = z.object({
 
 export type Pad = z.infer<typeof PadSchema>
 
-export const FillSchema = z.object({
+export const FillSchema = z.strictObject({
   kind: z.literal('fill'),
   target: RefSchema,
   share: RelationSchema,
@@ -40,7 +40,7 @@ export const FillSchema = z.object({
 
 export type Fill = z.infer<typeof FillSchema>
 
-export const AlignSchema = z.object({
+export const AlignSchema = z.strictObject({
   kind: z.literal('align'),
   target: RefSchema,
   push: z.enum(['auto', 'start', 'end']),
@@ -48,7 +48,7 @@ export const AlignSchema = z.object({
 
 export type Align = z.infer<typeof AlignSchema>
 
-export const BleedSchema = z.object({
+export const BleedSchema = z.strictObject({
   kind: z.literal('bleed'),
   target: RefSchema,
   edge: z.enum(['inline', 'block', 'both']),

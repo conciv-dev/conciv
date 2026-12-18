@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 
-export const EscapeSchema = z.object({
+export const EscapeSchema = z.strictObject({
   kind: z.literal('escape'),
   target: RefSchema,
   property: z.string().trim().min(1),
@@ -11,7 +11,7 @@ export const EscapeSchema = z.object({
 
 export type Escape = z.infer<typeof EscapeSchema>
 
-export const PaintedBySchema = z.object({
+export const PaintedBySchema = z.strictObject({
   kind: z.literal('painted-by'),
   node: RefSchema,
   parent: RefSchema,
@@ -20,7 +20,7 @@ export const PaintedBySchema = z.object({
 
 export type PaintedBy = z.infer<typeof PaintedBySchema>
 
-export const SetupSchema = z.object({
+export const SetupSchema = z.strictObject({
   kind: z.literal('setup'),
   need: z.enum(['vocabulary', 'page', 'key']),
   run: z.string().trim().min(1),

@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 
-export const ReflowSchema = z.object({
+export const ReflowSchema = z.strictObject({
   kind: z.literal('reflow'),
   target: RefSchema,
   on: z.enum(['container', 'viewport']),

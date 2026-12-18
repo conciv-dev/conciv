@@ -6,14 +6,14 @@ export const AngleSchema = z.string().regex(/^-?\d+(\.\d+)?deg$/, 'an angle in d
 
 export type Angle = z.infer<typeof AngleSchema>
 
-export const LinesAtWidthSchema = z.object({
+export const LinesAtWidthSchema = z.strictObject({
   lines: z.string().regex(/^[1-9]\d*$/, 'a line count, such as 2'),
   at: ChSchema,
 })
 
 export type LinesAtWidth = z.infer<typeof LinesAtWidthSchema>
 
-export const TypeSchema = z.object({
+export const TypeSchema = z.strictObject({
   kind: z.literal('type'),
   target: RefSchema,
   token: TokenSchema,
@@ -24,25 +24,25 @@ export const TypeSchema = z.object({
 
 export type Type = z.infer<typeof TypeSchema>
 
-export const GradientStopSchema = z.object({color: TokenSchema, at: PercentSchema})
+export const GradientStopSchema = z.strictObject({color: TokenSchema, at: PercentSchema})
 
 export type GradientStop = z.infer<typeof GradientStopSchema>
 
 export const PaintLayerSchema = z.discriminatedUnion('layer', [
-  z.object({layer: z.literal('solid'), color: TokenSchema}),
-  z.object({layer: z.literal('gradient'), angle: AngleSchema, stops: z.array(GradientStopSchema)}),
-  z.object({
+  z.strictObject({layer: z.literal('solid'), color: TokenSchema}),
+  z.strictObject({layer: z.literal('gradient'), angle: AngleSchema, stops: z.array(GradientStopSchema)}),
+  z.strictObject({
     layer: z.literal('image'),
     source: RefSchema,
     fit: z.enum(['cover', 'contain', 'none']),
     repeat: z.boolean(),
   }),
-  z.object({layer: z.literal('shadow'), token: TokenSchema, color: TokenSchema, inset: z.boolean()}),
+  z.strictObject({layer: z.literal('shadow'), token: TokenSchema, color: TokenSchema, inset: z.boolean()}),
 ])
 
 export type PaintLayer = z.infer<typeof PaintLayerSchema>
 
-export const PaintSchema = z.object({
+export const PaintSchema = z.strictObject({
   kind: z.literal('paint'),
   target: RefSchema,
   stack: z.array(PaintLayerSchema),

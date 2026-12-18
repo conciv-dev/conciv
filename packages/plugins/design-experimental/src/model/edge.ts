@@ -49,6 +49,21 @@ const sidesFitKind = (edge: {kind: EdgeKind; left: {model: Model}; right: {model
   return edge.left.model === left && edge.right.model === right
 }
 
+const EXACT_KINDS: readonly EdgeKind[] = ['com-dom', 'com-src', 'dom-cssom']
+
+const EXACT_REASONS: readonly EdgeReason['by'][] = ['stamp', 'cascade']
+
+const exactKindIsCertain = (edge: {
+  kind: EdgeKind
+  reason: {by: EdgeReason['by']}
+  confidence: number
+  margin: number
+}) =>
+  !EXACT_KINDS.includes(edge.kind) ||
+  (edge.confidence === 1 && edge.margin === 1 && EXACT_REASONS.includes(edge.reason.by))
+
+const pinnedEdgeHasNotMoved = (edge: {pinned: boolean; moved: Moved | null}) => !edge.pinned || edge.moved === null
+
 export const EdgeSchema = z
   .object({
     kind: EdgeKindSchema,
@@ -62,5 +77,7 @@ export const EdgeSchema = z
     moved: MovedSchema.nullable(),
   })
   .refine(sidesFitKind, 'an edge joins the two models its kind names, in order')
+  .refine(exactKindIsCertain, 'an exact kind is certain, by a stamp or by the cascade')
+  .refine(pinnedEdgeHasNotMoved, 'a pinned edge carries no move')
 
 export type Edge = z.infer<typeof EdgeSchema>
