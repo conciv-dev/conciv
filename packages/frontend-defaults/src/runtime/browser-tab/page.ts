@@ -13,11 +13,9 @@ const DOCUMENT_FOCUS_EVENTS = ['focusin', 'focusout']
 
 type RedactUrl = (href: string) => string
 
-type RedactUrls = () => readonly RedactUrl[]
-
 type BrowserPage = {
   readonly page: () => BrowserTab
-  readonly redactUrls: (source: RedactUrls) => () => void
+  readonly redactUrls: (redactors: readonly RedactUrl[]) => () => void
   readonly onChange: (report: (page: BrowserTab) => void, signal: AbortSignal) => void
 }
 
@@ -68,9 +66,9 @@ function pageChanged(sent: BrowserTab, next: BrowserTab): boolean {
 }
 
 export function createBrowserPage(tab: BrowserTabId): BrowserPage {
-  const sources: RedactUrls[] = []
+  const contributed: (readonly RedactUrl[])[] = []
   const page = (): BrowserTab => {
-    const redactors = sources.flatMap((source) => source())
+    const redactors = contributed.flatMap((entries) => entries)
     return {
       id: tab,
       url: (redactors.length === 0
@@ -93,13 +91,12 @@ export function createBrowserPage(tab: BrowserTabId): BrowserPage {
   }
   return {
     page,
-    redactUrls: (source) => {
-      sources.push(source)
+    redactUrls: (redactors) => {
+      contributed.push(redactors)
       reportChange()
       return () => {
-        const at = sources.indexOf(source)
-        if (at >= 0) sources.splice(at, 1)
-        reportChange()
+        const at = contributed.indexOf(redactors)
+        if (at >= 0) contributed.splice(at, 1)
       }
     },
     onChange: (report, signal) => {
