@@ -1,16 +1,10 @@
 import {
   isGeneralEnclosed,
-  isMediaAnd,
-  isMediaCondition,
-  isMediaConditionList,
   isMediaFeature,
   isMediaInParens,
-  isMediaNot,
-  isMediaOr,
-  isMediaQueryInvalid,
-  isMediaQueryWithoutType,
   parse,
-  type MediaInParens,
+  type MediaInParensWalkerEntry,
+  type MediaQuery,
 } from '@csstools/media-query-list-parser'
 import valueParser, {type Node as ValueNode} from 'postcss-value-parser'
 
@@ -26,23 +20,30 @@ const NEVER = '(width < 0px)'
 
 type Box = {width: number; height: number}
 
-type Visit = (entry: {readonly node: unknown; readonly parent: unknown}) => void
+type Span = {readonly start: number; readonly end: number}
+
+type Edit = Span & {readonly text: string}
 
 export function sizeish(text: string): boolean {
   return SIZE_FEATURE.test(text)
 }
 
 export function asProbeQuery(query: string): string {
-  return rewriteList(query, (entry) => askTheNonDeviceTwin(entry.node))
+  return rewritten(query, (node) => {
+    if (!isMediaInParens(node) || !isMediaFeature(node.media)) return null
+    const twin = nonDeviceName(node.media.getName())
+    const name = node.media.getNameToken()
+    const at = between(name[2], name[3] + 1)
+    return twin === null || at === null ? null : {...at, text: twin}
+  })
 }
 
 export function rewriteQuery(text: string, matches: (leaf: string) => boolean): string {
-  return rewriteList(text, (entry) => {
-    const leaf = sizeLeaf(entry.node)
-    if (leaf === null) return
-    const shown = leaf.toString()
-    const constant = matches(shown.trim()) ? ALWAYS : NEVER
-    replaceLeaf(entry.parent, leaf, parsedLeaf(`${leadingSpace(shown)}${constant}`))
+  return rewritten(text, (node) => {
+    const at = leafSpan(node)
+    if (at === null) return null
+    const leaf = text.slice(at.start, at.end)
+    return sizeish(leaf) ? {...at, text: matches(leaf) ? ALWAYS : NEVER} : null
   })
 }
 
@@ -60,56 +61,43 @@ export function rewriteSizes(text: string, matches: (leaf: string) => boolean, s
     .join(', ')
 }
 
-function rewriteList(text: string, visit: Visit): string {
+function rewritten(text: string, edit: (node: MediaInParensWalkerEntry) => Edit | null): string {
+  const edits: Edit[] = []
+  for (const query of readableQueries(text))
+    query.walk((entry) => {
+      const found = edit(entry.node)
+      if (found !== null) edits.push(found)
+    })
+  return edits
+    .toSorted((one, other) => other.start - one.start)
+    .reduce((out, found) => `${out.slice(0, found.start)}${found.text}${out.slice(found.end)}`, text)
+}
+
+function readableQueries(text: string): readonly MediaQuery[] {
   try {
-    const list = parse(text, {preserveInvalidMediaQueries: true})
-    if (list.some(isMediaQueryInvalid)) return text
-    for (const query of list) query.walk((entry) => void visit(entry))
-    return list.map((query) => query.toString()).join(',')
+    return parse(text)
   } catch {
-    return text
+    return []
   }
 }
 
-function sizeLeaf(node: unknown): MediaInParens | null {
+function leafSpan(node: MediaInParensWalkerEntry): Span | null {
   if (!isMediaInParens(node)) return null
   if (!isMediaFeature(node.media) && !isGeneralEnclosed(node.media)) return null
-  return sizeish(node.toString()) ? node : null
+  const tokens = node.tokens()
+  const open = tokens.find((token) => token[1] === '(')
+  const close = tokens.findLast((token) => token[1] === ')')
+  return open === undefined || close === undefined ? null : between(open[2], close[3] + 1)
 }
 
-function replaceLeaf(parent: unknown, leaf: MediaInParens, next: MediaInParens | null): void {
-  if (next === null) return
-  if (isMediaCondition(parent) || isMediaAnd(parent) || isMediaOr(parent) || isMediaNot(parent)) {
-    if (parent.media === leaf) parent.media = next
-    return
-  }
-  if (isMediaConditionList(parent) && parent.leading === leaf) parent.leading = next
-}
-
-function askTheNonDeviceTwin(node: unknown): void {
-  if (!isMediaInParens(node) || !isMediaFeature(node.media)) return
-  const name = node.media.feature.name
-  const twin = nonDeviceName(name.getName())
-  if (twin === null) return
-  const named = parsedLeaf(`(${twin}: 0px)`)
-  if (named !== null && isMediaFeature(named.media)) name.name = named.media.feature.name.name
+function between(start: number, end: number): Span | null {
+  return start < 0 || end <= start ? null : {start, end}
 }
 
 function nonDeviceName(name: string): string | null {
   const feature = DEVICE_FEATURES.find((candidate) => name.endsWith(candidate))
   if (feature === undefined) return null
   return `${name.slice(0, -feature.length)}${feature.slice('device-'.length)}`
-}
-
-function parsedLeaf(query: string): MediaInParens | null {
-  const [parsed] = parse(query)
-  if (parsed === undefined || !isMediaQueryWithoutType(parsed)) return null
-  const leaf = parsed.media.media
-  return isMediaInParens(leaf) ? leaf : null
-}
-
-function leadingSpace(text: string): string {
-  return text.slice(0, text.length - text.trimStart().length)
 }
 
 function splitEntries(nodes: readonly ValueNode[]): ValueNode[][] {
