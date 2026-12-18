@@ -64,9 +64,7 @@ export function reportBrowserTabChanges(report: () => void, signal: AbortSignal)
 }
 
 function pageChanged(sent: BrowserTab, next: BrowserTab): boolean {
-  if (sent.id !== next.id || sent.url !== next.url || sent.title !== next.title || sent.visible !== next.visible)
-    return true
-  return next.focused && !sent.focused
+  return sent.url !== next.url || sent.title !== next.title || sent.visible !== next.visible
 }
 
 export function createBrowserPage(tab: BrowserTabId): BrowserPage {
@@ -84,10 +82,12 @@ export function createBrowserPage(tab: BrowserTabId): BrowserPage {
       visible: document.visibilityState === 'visible',
     }
   }
-  const watch = {sent: page(), report: (_next: BrowserTab): void => undefined}
+  const watch = {sent: page(), focused: document.hasFocus(), report: (_next: BrowserTab): void => undefined}
   const reportChange = (): void => {
     const next = page()
-    if (!pageChanged(watch.sent, next)) return
+    const gained = next.focused && !watch.focused
+    watch.focused = next.focused
+    if (!gained && !pageChanged(watch.sent, next)) return
     watch.sent = next
     watch.report(next)
   }
