@@ -1,8 +1,18 @@
-import type {Ch, Percent, Ratio, Relation, Token} from '../hints/amount.js'
+import type {Ch, Percent, Ratio, Relation} from '../hints/amount.js'
 
 export type AuthoredForm = string
 
-export type TokenEntry = Token
+export type TokenScheme = 'light' | 'dark' | 'any'
+
+export type TokenSource = 'parsed' | 'cssom'
+
+export type TokenEntry = {
+  readonly name: string
+  readonly value: string
+  readonly scheme: TokenScheme
+  readonly source: string
+  readonly from: TokenSource
+}
 
 export type Dialect = {
   readonly tokens: readonly TokenEntry[]
@@ -10,7 +20,9 @@ export type Dialect = {
   readonly containerQueries: boolean
 }
 
-export type DesignValue = {readonly property: string; readonly px: number}
+export type DesignValue =
+  | {readonly property: string; readonly px: number}
+  | {readonly property: string; readonly text: string}
 
 export type IntrinsicValue = Relation | Ratio | Percent | Ch
 

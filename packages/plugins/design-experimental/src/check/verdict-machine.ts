@@ -1,9 +1,9 @@
-import type {Coverage, Delta} from '../model/check.js'
+import type {Judged} from '../model/check.js'
 import type {Machine} from '../model/machine.js'
 import type {Hashed} from '../model/tree.js'
 import type {Verdict} from '../tools/schemas.js'
 
-export type VerdictInput = Hashed & {readonly deltas: readonly Delta[]; readonly coverage: Coverage}
+export type VerdictInput = Hashed & Judged
 
 export type VerdictOutput = Hashed & {readonly verdict: Verdict}
 

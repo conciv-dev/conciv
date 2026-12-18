@@ -17,7 +17,7 @@ describe('the tool schemas', () => {
   it('answers partially with what is pending', () => {
     const output = {
       region: {model: 'fom', key: '100-1110'},
-      verdict: 'partial',
+      verdict: 'not-yet',
       hints: [],
       honoured: [],
       unpaired: [],

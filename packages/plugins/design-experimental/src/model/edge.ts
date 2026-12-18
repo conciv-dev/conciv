@@ -21,7 +21,11 @@ export const CardinalitySchema = z.enum(['one', 'many-to-one', 'one-to-many', 'p
 
 export type Cardinality = z.infer<typeof CardinalitySchema>
 
-export const BallotSchema = z.object({candidate: RefSchema, score: z.number(), won: z.boolean()})
+export const ScoreSchema = z.object({total: z.number(), terms: z.record(z.string(), z.number())})
+
+export type Score = z.infer<typeof ScoreSchema>
+
+export const BallotSchema = z.object({candidate: RefSchema, score: ScoreSchema, won: z.boolean()})
 
 export type Ballot = z.infer<typeof BallotSchema>
 

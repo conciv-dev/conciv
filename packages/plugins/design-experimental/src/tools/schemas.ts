@@ -6,7 +6,7 @@ export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
 export type Region = z.infer<typeof RegionSchema>
 
-export const VerdictSchema = z.enum(['unbuilt', 'partial', 'done'])
+export const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'stalled', 'done'])
 
 export type Verdict = z.infer<typeof VerdictSchema>
 
@@ -18,6 +18,10 @@ export const PageRefSchema = z.object({tab: z.string().trim().min(1), route: z.s
 
 export type PageRef = z.infer<typeof PageRefSchema>
 
+export const PastedSchema = z.unknown()
+
+export type Pasted = z.infer<typeof PastedSchema>
+
 const nothingPendingWhenComplete = (answer: {complete: boolean; pending: readonly unknown[]}) =>
   !answer.complete || answer.pending.length === 0
 
@@ -27,7 +31,7 @@ export const GetInputSchema = z.object({
   design: z.string().trim().min(1),
   page: PageRefSchema.nullable(),
   region: RegionSchema.nullable(),
-  document: z.unknown().nullable(),
+  document: PastedSchema.nullable(),
 })
 
 export type GetInput = z.infer<typeof GetInputSchema>
