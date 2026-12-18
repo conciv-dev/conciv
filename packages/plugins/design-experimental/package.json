@@ -23,6 +23,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "effect": "catalog:",
+    "evlog": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
