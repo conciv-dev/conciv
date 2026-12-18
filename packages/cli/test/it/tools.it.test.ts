@@ -64,14 +64,10 @@ describe('tools', () => {
     const page = createBrowserTabId()
     const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await changes.next()
-    const socket = browserClient(engine.address.apiBase, {token: engine.address.token})
-    socket.present(() => ({
-      id: page,
-      url: 'http://localhost:5173/shelf',
-      title: 'Plant shelf',
-      focused: true,
-      visible: true,
-    }))
+    const socket = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true}),
+    })
     await changes.next()
     await changes.return?.()
 

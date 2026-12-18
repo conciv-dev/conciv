@@ -1,6 +1,6 @@
 import {untrack} from 'solid-js'
 import type {RouterHistory} from '@tanstack/solid-router'
-import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
+import type {BrowserEngineConnection, EngineConnectionTimings, PageSource} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PanelProxy} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
@@ -21,11 +21,11 @@ export type ConcivTimings = {
   logBatchMs?: number
 }
 
-export type ConnectedEngine = {readonly apiBase: string; readonly connection: EngineConnection}
+export type ConnectedEngine = {readonly apiBase: string; readonly connection: BrowserEngineConnection}
 
 export type EngineSource =
   | {readonly kind: 'address'; readonly apiBase: string | undefined; readonly tokenSource?: () => Promise<string>}
-  | {readonly kind: 'given'; readonly engine: ConnectedEngine}
+  | {readonly kind: 'given'; readonly connect: (page: PageSource) => ConnectedEngine}
 
 export type Platform = {
   engine: EngineSource

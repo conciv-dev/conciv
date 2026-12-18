@@ -558,8 +558,10 @@ describe('the agent moves to another session on the same widget', () => {
   })
 })
 
-describe('a page that connects again', () => {
-  test('the same page presented again by another socket ends the call that waited on it', async ({createEngine}) => {
+describe('a second page that connects', () => {
+  test('it is listed beside the page a call waits on and ends no call; that page closing ends it', async ({
+    createEngine,
+  }) => {
     const engine = await startEngine(createEngine)
     await showWidget(engine)
     const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
@@ -567,17 +569,29 @@ describe('a page that connects again', () => {
     await screen.findByRole('group', {name: 'Permission request'})
     const [shownTab] = (await host.tabs.list({})).tabs
     expect(shownTab).toEqual(expect.objectContaining({id: expect.any(String)}))
-    const reopened = await engine.event('tab.opened', {data: {tabId: shownTab?.id}})
-    const reconnected = makeBrowserEngineConnection(engine.address.apiBase, {token: engine.address.token})
-    if (shownTab !== undefined) reconnected.present(() => shownTab)
-    await reopened.arrived
+    const otherTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-0000000000b1')
+    const otherOpened = await engine.event('tab.opened', {data: {tabId: otherTab}})
+    const other = makeBrowserEngineConnection(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({
+        id: otherTab,
+        url: 'http://localhost:5173/other',
+        title: 'Another page',
+        focused: false,
+        visible: true,
+      }),
+    })
+    await otherOpened.arrived
+    expect((await host.tabs.list({})).tabs.map((tab) => tab.id).toSorted()).toEqual([shownTab?.id, otherTab].toSorted())
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).toBeInTheDocument()
+
+    cleanup()
     expect(JSON.parse((await lateShip).message)).toEqual(
       expect.objectContaining({
         error: expect.objectContaining({message: 'The conciv widget on that page closed before it answered.'}),
       }),
     )
-    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    reconnected.dispose()
+    other.dispose()
   })
 })
 

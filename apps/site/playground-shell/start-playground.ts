@@ -119,7 +119,7 @@ export const startPlayground: StartPlayground = (options) => {
   })
   const container = document.createElement('div')
   const platform: Platform = {
-    engine: {kind: 'given', engine: {apiBase: engine.apiBase, connection: engine.connection}},
+    engine: {kind: 'given', connect: (page) => ({apiBase: engine.apiBase, connection: engine.connect(page)})},
     id: 'conciv',
     tab: 'fresh',
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},

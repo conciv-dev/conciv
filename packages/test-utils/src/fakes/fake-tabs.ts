@@ -1,10 +1,11 @@
 import {ORPCError} from '@orpc/server'
+import type {BrowserTabHolder} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {channel} from './fake-channel.js'
 import type {FakeEngineHandlers, FakePages} from './fake-types.js'
 
 type OpenTab = {
-  readonly owner: object
+  readonly owner: BrowserTabHolder
   readonly tab: BrowserTab
   readonly focusedAt: number | null
 }
@@ -36,7 +37,7 @@ export function createTabs(input: TabsInput) {
     return {tabs: serving.map((entry) => ({...entry.tab, focused: entry.tab.id === focusedTabId})), focusedTabId}
   }
   const show: FakePages['show'] = (tab) => {
-    const holder = {}
+    const holder = {tab: tab.id}
     const previous = open.get(tab.id)
     open.delete(tab.id)
     open.set(tab.id, {owner: holder, tab, focusedAt: focusedAt(tab, previous)})
@@ -51,9 +52,9 @@ export function createTabs(input: TabsInput) {
     }
   }
   const handlers: FakeEngineHandlers['tabs'] = {
-    state: (request) => {
+    state: (request, call) => {
       const entry = open.get(request.tab.id)
-      if (entry === undefined)
+      if (entry === undefined || entry.owner !== call.holder)
         throw new ORPCError('UNAVAILABLE', {message: 'The browser tab is not open on this engine.'})
       open.set(request.tab.id, {...entry, tab: request.tab, focusedAt: focusedAt(request.tab, entry)})
       changed('tab.updated', {tabId: request.tab.id, tab: request.tab})

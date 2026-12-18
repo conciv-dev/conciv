@@ -10,15 +10,15 @@ import {
   type ConnectionState,
 } from '@conciv/client'
 import type {
-  EngineConnection,
+  BrowserEngineConnection,
   EngineTrust,
-  PageSource,
   ReachabilityListener,
   RpcClientContext,
   TrustListener,
 } from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import type {ExchangeResult} from '@conciv/protocol'
+import type {BrowserTabHolder} from '@conciv/types/chat-types'
 import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
@@ -62,10 +62,9 @@ export type Access = {
 }
 
 type FakeConnection = {
-  readonly connection: EngineConnection
+  readonly connection: BrowserEngineConnection
   readonly revoke: () => void
   readonly reachable: (reachable: boolean) => void
-  readonly hide: () => void
 }
 
 function accepts(access: Access, token: string | undefined): boolean {
@@ -88,17 +87,20 @@ export function fakeConnection(
   options: FakeConnectOptions,
 ): FakeConnection {
   const state: {current: ConnectionState} = {current: {...createConnectionState(options.token), socket: 'open'}}
-  const page: {source: PageSource | undefined; hide: (() => void) | null} = {source: undefined, hide: null}
+  const shown: {holder: BrowserTabHolder | null; hide: (() => void) | null} = {holder: null, hide: null}
   const hidePage = (): void => {
-    const stop = page.hide
-    page.hide = null
+    const stop = shown.hide
+    shown.holder = null
+    shown.hide = null
     stop?.()
   }
   const showPage = (): void => {
-    const tab = page.source?.()
+    const tab = options.page?.()
     if (tab === undefined || access.up !== undefined) return
-    const stop = page.hide
-    page.hide = access.pages.show(tab).release
+    const stop = shown.hide
+    const opened = access.pages.show(tab)
+    shown.holder = opened.holder
+    shown.hide = opened.release
     stop?.()
   }
   const trustListeners = new Set<TrustListener>()
@@ -129,7 +131,10 @@ export function fakeConnection(
     const ended = signal === undefined ? lifetime.signal : AbortSignal.any([signal, lifetime.signal])
     ended.addEventListener('abort', () => access.links.delete(lifetime), {once: true})
     try {
-      const result: unknown = await callProcedure(procedure, input, {signal: ended})
+      const result: unknown = await callProcedure(procedure, input, {
+        signal: ended,
+        context: {holder: shown.holder},
+      })
       if (!isAsyncIterable(result)) access.links.delete(lifetime)
       return heldOpen(result, path, {
         link: lifetime.signal,
@@ -224,20 +229,13 @@ export function fakeConnection(
       await auth.requestCode({reissue: requested.reissue ?? false})
     },
   }
+  showPage()
   return {
     connection: {
       link,
       trust,
-      present: (source) => {
-        page.source = source
-        showPage()
-        return () => {
-          if (page.source !== source) return
-          page.source = undefined
-          hidePage()
-        }
-      },
       reset: () => undefined,
+      dispose: hidePage,
       subscribeReachability: (listener) => {
         reachabilityListeners.add(listener)
         listener(access.up === undefined)
@@ -254,7 +252,6 @@ export function fakeConnection(
       else hidePage()
       reachabilityListeners.forEach((listener) => listener(reachable))
     },
-    hide: hidePage,
   }
 }
 

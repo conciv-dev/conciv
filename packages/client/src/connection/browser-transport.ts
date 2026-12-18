@@ -1,6 +1,6 @@
 import {Effect, Exit, Scope} from 'effect'
 import {Socket} from 'effect/socket'
-import {makeEngineConnection, type EngineConnection, type EngineTokenSource} from './engine-connection.js'
+import {makeEngineConnection, type EngineConnection, type EngineConnectionSetup} from './engine-connection.js'
 import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 
 export {
@@ -18,6 +18,7 @@ export {
   isEngineUnreachable,
   trustedAgain,
   type EngineConnection,
+  type EngineConnectionSetup,
   type EngineTokenSource,
   type EngineTrust,
   type EngineUnreachable,
@@ -30,9 +31,7 @@ export {
 
 export type BrowserEngineConnection = EngineConnection & {readonly dispose: () => void}
 
-export type BrowserEngineConnectionOptions = {
-  readonly token?: string
-  readonly tokenSource?: EngineTokenSource
+export type BrowserEngineConnectionOptions = Omit<EngineConnectionSetup, 'timings'> & {
   readonly timings?: Partial<EngineConnectionTimings>
 }
 
@@ -48,12 +47,10 @@ export function makeBrowserEngineConnection(
 ): BrowserEngineConnection {
   const scope = Scope.makeUnsafe()
   const connection = Effect.runSync(
-    makeEngineConnection(
-      normalizeApiBase(apiBase),
-      {...defaultEngineConnectionTimings, ...options.timings},
-      options.token,
-      options.tokenSource,
-    ).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
+    makeEngineConnection(normalizeApiBase(apiBase), {
+      ...options,
+      timings: {...defaultEngineConnectionTimings, ...options.timings},
+    }).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
   )
   return {
     ...connection,

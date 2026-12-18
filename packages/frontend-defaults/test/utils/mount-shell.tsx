@@ -67,7 +67,7 @@ type RealShellEngine = {
 }
 
 type MountShellOptions = {
-  readonly engine: Pick<FakeEngine, 'apiBase' | 'connection'> | RealShellEngine
+  readonly engine: Pick<FakeEngine, 'apiBase' | 'connect'> | RealShellEngine
   readonly plugins?: readonly ShellPlugin[]
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
@@ -86,8 +86,9 @@ function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' 
       timings: {...TIMINGS, engine: {...TIMINGS.engine, ...timings}},
     }
   }
+  const given = options.engine
   return {
-    engine: {kind: 'given', engine: {apiBase: options.engine.apiBase, connection: options.engine.connection}},
+    engine: {kind: 'given', connect: (page) => ({apiBase: given.apiBase, connection: given.connect({page})})},
     timings: TIMINGS,
   }
 }

@@ -62,8 +62,10 @@ describe('the hub', () => {
     const openWidget = async () => {
       const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
-      const socket = browserClient(engine.address.apiBase, {token: engine.address.token})
-      socket.present(() => ({id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true}))
+      const socket = browserClient(engine.address.apiBase, {
+        token: engine.address.token,
+        page: () => ({id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true}),
+      })
       await changes.next()
       await changes.return?.()
       return async () => {
@@ -130,14 +132,15 @@ describe('the hub', () => {
       unreachable: [],
     })
     expect(realpathSync(listed.tabs[0].root)).toBe(engine.root)
-    const unpaired = browserClient(new URL(engine.address.apiBase).origin)
-    unpaired.present(() => ({
-      id: PRICING_TAB,
-      url: 'http://localhost:5173/pricing',
-      title: 'Pricing',
-      focused: false,
-      visible: true,
-    }))
+    const unpaired = browserClient(new URL(engine.address.apiBase).origin, {
+      page: () => ({
+        id: PRICING_TAB,
+        url: 'http://localhost:5173/pricing',
+        title: 'Pricing',
+        focused: false,
+        visible: true,
+      }),
+    })
     await expect(unpaired.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
     const unauthorized = expect.objectContaining({
       href: 'http://localhost:5173/pricing',

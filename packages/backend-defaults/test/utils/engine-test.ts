@@ -93,12 +93,12 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
   openTab: async ({task: _task}, use) => {
     const opened: BrowserClient[] = []
     await use(async (engine) => {
-      const client = browserClient(engine.address.apiBase, {token: engine.address.token})
-      opened.push(client)
-      const changes = (await client.rpc.tabs.changes())[Symbol.asyncIterator]()
+      const watching = browserClient(engine.address.apiBase, {token: engine.address.token})
+      opened.push(watching)
+      const changes = (await watching.rpc.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
       const tab = {id: BROWSER_TAB, url: 'http://localhost:5173/', title: 'Home', focused: true, visible: true}
-      client.present(() => tab)
+      opened.push(browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab}))
       await changes.next()
       await changes.return?.()
     })
@@ -126,8 +126,9 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
   untrusted: async ({task: _task}, use) => {
     const clients: BrowserClient[] = []
     await use((engine, page) => {
-      const client = browserClient(new URL(engine.address.apiBase).origin)
-      if (page !== undefined) client.present(() => page)
+      const client = browserClient(new URL(engine.address.apiBase).origin, {
+        page: page === undefined ? undefined : () => page,
+      })
       clients.push(client)
       return client
     })

@@ -29,9 +29,7 @@ export interface Servers {
 export type BrowserEngineConnection = EngineConnection & {
   readonly dispose: () => void;
 };
-export type BrowserEngineConnectionOptions = {
-  readonly token?: string;
-  readonly tokenSource?: EngineTokenSource;
+export type BrowserEngineConnectionOptions = Omit<EngineConnectionSetup, 'timings'> & {
   readonly timings?: Partial<EngineConnectionTimings>;
 };
 export type ChatConnection = SubscribeConnectionAdapter & {
@@ -134,10 +132,15 @@ export type EngineClient = RouterContractClient<typeof contract, RpcClientContex
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>;
   readonly trust: EngineTrust;
-  readonly present: (_: PageSource) => () => void;
   readonly reset: () => void;
   readonly subscribeReachability: (_: ReachabilityListener) => () => void;
   readonly version: () => Promise<string | null>;
+};
+export type EngineConnectionSetup = {
+  readonly timings?: EngineConnectionTimings;
+  readonly token?: string;
+  readonly tokenSource?: EngineTokenSource;
+  readonly page?: PageSource;
 };
 export type EngineConnectionTimings = {
   readonly reconnectMinDelayMs: number;

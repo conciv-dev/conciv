@@ -33,8 +33,7 @@ export async function openPage(engine: Engine, opened?: OpenedTab): Promise<Brow
   const tab = opened ?? {session: engine.session, id: TAB, url: REDACTED_URL, title: 'Checkout'}
   const page = {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: tab.visible ?? true}
   const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
-  const socket = browserClient(engine.address.apiBase, {token: engine.address.token})
-  socket.present(() => page)
+  const socket = browserClient(engine.address.apiBase, {token: engine.address.token, page: () => page})
   await shown.arrived
   return socket
 }

@@ -401,14 +401,10 @@ describe.concurrent('outside agents', () => {
     const [pageA] = (await connect(engine).tabs.list({})).tabs
     const pageB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
     const pageBShown = await engine.event('tab.opened', {data: {tabId: pageB}})
-    const pageBSocket = browserClient(engine.address.apiBase, {token: engine.address.token})
-    pageBSocket.present(() => ({
-      id: pageB,
-      url: 'http://localhost:5173/b',
-      title: 'Page B',
-      focused: false,
-      visible: true,
-    }))
+    const pageBSocket = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({id: pageB, url: 'http://localhost:5173/b', title: 'Page B', focused: false, visible: true}),
+    })
     await pageBShown.arrived
     expect(await connect(engine).tabs.list({tabId: pageB})).toMatchObject({tabs: [{id: pageB}]})
     const discoverOn = (tab: BrowserTabId) =>

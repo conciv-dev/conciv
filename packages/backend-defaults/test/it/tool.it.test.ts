@@ -62,9 +62,8 @@ describe.concurrent('plugin tools', () => {
     const sockets: BrowserClient[] = []
     const open = async (id: BrowserTabId, visible: boolean) => {
       const opened = await engine.event('tab.opened', {data: {tabId: id}})
-      const socket = browserClient(engine.address.apiBase, {token: engine.address.token})
-      sockets.push(socket)
-      socket.present(() => ({id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible}))
+      const page = {id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible}
+      sockets.push(browserClient(engine.address.apiBase, {token: engine.address.token, page: () => page}))
       await opened.arrived
     }
     await open(VISIBLE, true)
@@ -124,14 +123,10 @@ describe.concurrent('plugin tools', () => {
     const page = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000004')
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const neverOpenedShown = await engine.event('tab.opened', {data: {tabId: page}})
-    const neverOpened = browserClient(engine.address.apiBase, {token: engine.address.token})
-    neverOpened.present(() => ({
-      id: page,
-      url: 'http://localhost:5173/shelf',
-      title: 'Plant shelf',
-      focused: true,
-      visible: true,
-    }))
+    const neverOpened = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true}),
+    })
     await neverOpenedShown.arrived
 
     expect(await engine.outside().tabs()).toContainEqual(
@@ -187,8 +182,8 @@ describe.concurrent('plugin tools', () => {
     const fromPage = browserClient(engine.address.apiBase, {
       token: engine.address.token,
       session: () => engine.session.id,
+      page: () => shelf,
     })
-    fromPage.present(() => shelf)
     await shelfShown.arrived
     expect(await widget.tabs.list({tabId: shelfPage})).toMatchObject({tabs: [{id: shelfPage}]})
 

@@ -317,13 +317,15 @@ describe.concurrent('session.synthetic', () => {
     expect((await closings.next()).value).toMatchObject({type: 'server.connected'})
     const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await changes.next()
-    const first = browserClient(engine.address.apiBase, {token: engine.address.token})
-    const second = browserClient(engine.address.apiBase, {token: engine.address.token})
-    const reconnected = browserClient(engine.address.apiBase, {token: engine.address.token})
-
-    first.present(() => openTab(FIRST_TAB, false))
+    const first = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => openTab(FIRST_TAB, false),
+    })
     await changes.next()
-    second.present(() => openTab(SECOND_TAB, true))
+    const second = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => openTab(SECOND_TAB, true),
+    })
     await changes.next()
     await expect(widget.tabs.list({})).resolves.toEqual({
       tabs: [openTab(SECOND_TAB, true), openTab(FIRST_TAB, false)],
@@ -337,7 +339,10 @@ describe.concurrent('session.synthetic', () => {
       focusedTabId: FIRST_TAB,
     })
 
-    reconnected.present(() => openTab(FIRST_TAB, true))
+    const reconnected = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => openTab(FIRST_TAB, true),
+    })
     await changes.next()
     await expect(first.rpc.tabs.state({tab: openTab(FIRST_TAB, false)})).rejects.toThrow(
       expect.objectContaining({code: 'UNAVAILABLE'}),
@@ -370,8 +375,10 @@ describe.concurrent('session.synthetic', () => {
 
     const restarted = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await restarted.next()
-    const afterRestart = browserClient(engine.address.apiBase, {token: engine.address.token})
-    afterRestart.present(() => openTab(FIRST_TAB, false))
+    const afterRestart = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => openTab(FIRST_TAB, false),
+    })
     await restarted.next()
     await expect(widget.tabs.list({})).resolves.toEqual({tabs: [openTab(FIRST_TAB, true)], focusedTabId: FIRST_TAB})
 

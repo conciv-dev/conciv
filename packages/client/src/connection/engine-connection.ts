@@ -91,6 +91,13 @@ export type EngineTokenSource = () => Promise<string>
 
 export type PageSource = () => BrowserTab | undefined
 
+export type EngineConnectionSetup = {
+  readonly timings?: EngineConnectionTimings
+  readonly token?: string
+  readonly tokenSource?: EngineTokenSource
+  readonly page?: PageSource
+}
+
 export type EngineTrust = {
   isTrusted: () => boolean
   status: () => TrustStatus
@@ -104,7 +111,6 @@ export type EngineTrust = {
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>
   readonly trust: EngineTrust
-  readonly present: (page: PageSource) => () => void
   readonly reset: () => void
   readonly subscribeReachability: (listener: ReachabilityListener) => () => void
   readonly version: () => Promise<string | null>
@@ -285,10 +291,9 @@ function sourcedToken(source: EngineTokenSource): Effect.Effect<string | undefin
 
 export const makeEngineConnection = Effect.fn('EngineConnection.make')(function* (
   key: string,
-  timings: EngineConnectionTimings = defaultEngineConnectionTimings,
-  engineToken?: string,
-  engineTokenSource?: EngineTokenSource,
+  setup: EngineConnectionSetup = {},
 ) {
+  const timings = setup.timings ?? defaultEngineConnectionTimings
   const services = yield* Effect.context<never>()
   const run = Effect.runPromiseWith(services)
   const runNow = Effect.runSyncWith(services)
@@ -297,8 +302,8 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const makeWebSocket = yield* Socket.WebSocketConstructor
   const live = yield* Ref.make(Option.none<Socket.WebSocketLike>())
   const connectToken = Effect.gen(function* () {
-    if (engineToken !== undefined) return engineToken
-    return engineTokenSource === undefined ? undefined : yield* sourcedToken(engineTokenSource)
+    if (setup.token !== undefined) return setup.token
+    return setup.tokenSource === undefined ? undefined : yield* sourcedToken(setup.tokenSource)
   })
   const socket = yield* Socket.fromWebSocket(
     Effect.acquireRelease(
@@ -321,7 +326,6 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const transitions = yield* Semaphore.make(1)
   const frames = yield* PubSub.sliding<void>(1)
   const visible = yield* Ref.make(true)
-  const shown = yield* Ref.make(Option.none<PageSource>())
 
   const current = (): ConnectionState => SubscriptionRef.getUnsafe(state)
   const disposed = (): boolean => current().socket === 'disposed'
@@ -464,8 +468,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     )
 
   const sendTrustFrame = (token: string | undefined) =>
-    Ref.get(shown).pipe(
-      Effect.flatMap((page) => Effect.try(() => Option.getOrUndefined(page)?.())),
+    Effect.try(() => setup.page?.()).pipe(
       Effect.catch((error) =>
         Log.error('[conciv] the page could not be read for the trust frame', {cause: error}).pipe(
           Effect.as<BrowserTab | undefined>(undefined),
@@ -475,17 +478,6 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
         writer.write(JSON.stringify({type: SOCKET_TRUST_FRAME, token: token ?? NO_ENGINE_TOKEN, page})),
       ),
       Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})),
-    )
-
-  const sendWhenOpen = Effect.suspend(() => {
-    const held = current()
-    return held.socket === 'open' ? sendTrustFrame(held.token) : Effect.void
-  })
-
-  const presentPage = (page: PageSource): Effect.Effect<void> =>
-    Ref.set(shown, Option.some(page)).pipe(
-      Effect.andThen(dispatch({type: 'socket-needed'})),
-      Effect.andThen(sendWhenOpen),
     )
 
   const after = (delay: Duration.Duration, event: ConnectionEvent) =>
@@ -727,7 +719,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const ask = (storedOnly: boolean): Effect.Effect<boolean> =>
     Effect.gen(function* () {
       const held = current().token ?? (yield* readStoredToken(key)) ?? ''
-      const source = engineTokenSource
+      const source = setup.tokenSource
       if (source === undefined) return yield* askWithToken(held)
       return yield* askHeldThenSource(held, source, storedOnly)
     }).pipe(
@@ -796,16 +788,6 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const connection: EngineConnection = {
     link,
     trust,
-    present: (page) => {
-      runDetached(presentPage(page))
-      return () => {
-        runDetached(
-          Ref.update(shown, (held) => (Option.exists(held, (source) => source === page) ? Option.none() : held)).pipe(
-            Effect.andThen(sendWhenOpen),
-          ),
-        )
-      }
-    },
     reset: () => {
       runDetached(dispatch({type: 'reset-requested'}))
     },

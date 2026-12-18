@@ -4,7 +4,6 @@
 // #region Types
 export type BrowserClient = {
   rpc: EngineClient;
-  present: (_: PageSource) => () => void;
   close: () => void;
 };
 export type Engine = Omit<HarnessEngine, "stop" | "clock"> & {
@@ -45,6 +44,7 @@ export type ToolFailure = HarnessEngineToolFailure;
 export declare function browserClient(_: string, _?: {
   token?: string;
   session?: () => string;
+  page?: PageSource;
 }): BrowserClient;
 export declare function pluginDirectory(_: string): string;
 // #endregion

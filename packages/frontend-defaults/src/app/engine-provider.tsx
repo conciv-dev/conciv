@@ -9,6 +9,7 @@ import {
   type ConcivClient,
   type EngineClient,
   type EngineConnection,
+  type PageSource,
   type QueryUtils,
 } from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
@@ -17,7 +18,7 @@ import type {BrowserPage} from '../runtime/browser-tab/page.js'
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
 import {createBrowserEngine} from './browser-engine.js'
 import {createConnectionStatus} from './connection-status.js'
-import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
+import {usePlatform, type ConnectedEngine, type Platform} from './platform.js'
 import {createSimpleContext} from './simple-context.js'
 
 type EngineContext = {
@@ -36,7 +37,7 @@ const engineContext = createSimpleContext({
   init: (): EngineContext => {
     const platform = usePlatform()
     const browserPage = useBrowserTab()
-    const opened = openEngine(platform.engine, platform.timings?.engine)
+    const opened = openEngine(platform, browserPage.page)
     const engine = opened.engine
     const firstEngine = untrack(engine)
     const servers = firstEngine === undefined
@@ -46,14 +47,11 @@ const engineContext = createSimpleContext({
       {session: () => session.read()},
     )
     const utils = makeQueryUtils(client)
-    const present = presentPageOn(browserPage.page)
-    present(firstEngine)
     reportPage(utils, browserPage)
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
       opened.connect(apiBase, token)
-      present(untrack(engine))
     }
     return {
       engine,
@@ -74,15 +72,6 @@ export const useConnected = () => engineContext.use().connection.connected
 export const useRpc = (): EngineContext['rpc'] => engineContext.use().rpc
 export const usePluginClient = (): ConcivClient => engineContext.use().pluginClient
 
-function presentPageOn(page: BrowserPage['page']): (engine: ConnectedEngine | undefined) => void {
-  const shown: {release: (() => void) | undefined} = {release: undefined}
-  onCleanup(() => shown.release?.())
-  return (engine) => {
-    shown.release?.()
-    shown.release = engine?.connection.present(page)
-  }
-}
-
 function reportPage(utils: QueryUtils, page: BrowserPage): void {
   const report = useMutation(() => utils.tabs.state.mutationOptions({networkMode: 'always'}))
   const changes = new AbortController()
@@ -91,11 +80,21 @@ function reportPage(utils: QueryUtils, page: BrowserPage): void {
 }
 
 function openEngine(
-  source: EngineSource,
-  timings: ConcivTimings['engine'],
+  platform: Platform,
+  page: PageSource,
 ): {readonly engine: Accessor<ConnectedEngine | undefined>; readonly connect: EngineContext['bind'] | undefined} {
-  if (source.kind === 'given') return {engine: () => source.engine, connect: undefined}
-  const browser = createBrowserEngine({apiBase: source.apiBase, tokenSource: source.tokenSource, timings})
+  const source = platform.engine
+  if (source.kind === 'given') {
+    const given = source.connect(page)
+    onCleanup(given.connection.dispose)
+    return {engine: () => given, connect: undefined}
+  }
+  const browser = createBrowserEngine({
+    apiBase: source.apiBase,
+    tokenSource: source.tokenSource,
+    timings: platform.timings?.engine,
+    page,
+  })
   onCleanup(browser.dispose)
   return {engine: browser.engine, connect: browser.connect}
 }
