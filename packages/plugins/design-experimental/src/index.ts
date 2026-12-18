@@ -1,4 +1,6 @@
 export * from './hints/amount.js'
+export * from './hints/flow.js'
+export * from './hints/reflow.js'
 export * from './model/edge.js'
 export * from './model/ref.js'
 export * from './model/tree.js'
