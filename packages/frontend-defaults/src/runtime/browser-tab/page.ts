@@ -1,5 +1,4 @@
-import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
-import {createWritableMemo} from '@solid-primitives/memo'
+import {createMemo, createSignal, untrack, type Accessor} from 'solid-js'
 import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId} from '@conciv/types/chat-types'
@@ -11,10 +10,6 @@ const URL_MAX = BrowserTab.shape.url.maxLength ?? Number.POSITIVE_INFINITY
 const TITLE_MAX = BrowserTab.shape.title.maxLength ?? Number.POSITIVE_INFINITY
 
 type RedactUrl = (href: string) => string
-
-type Gained = {readonly gains: number; readonly focused: boolean}
-
-type Shown = {readonly gains: number; readonly tab: BrowserTab}
 
 type BrowserPage = {
   readonly page: () => BrowserTab
@@ -43,44 +38,30 @@ function shownUrl(href: string, redactors: readonly RedactUrl[]): string {
   return redactors.reduce((url, redact) => redact(url), redactedUrl(href))
 }
 
-function keptByTheEngine(sent: Shown, next: Shown): boolean {
-  if (sent.gains !== next.gains) return false
-  return sent.tab.url === next.tab.url && sent.tab.title === next.tab.title && sent.tab.visible === next.tab.visible
+function keptByTheEngine(sent: BrowserTab, next: BrowserTab): boolean {
+  if (sent.url !== next.url || sent.title !== next.title || sent.visible !== next.visible) return false
+  return !(next.focused && !sent.focused)
 }
 
 export function createBrowserPage(tab: BrowserTabId, host: HostPage): BrowserPage {
-  const watching = new AbortController()
-  onCleanup(() => watching.abort())
-  const [sensed, sense] = createWritableMemo(host.read)
-  host.watch(() => void sense(host.read()), watching.signal)
-  const [contributed, contribute] = createWritableMemo<readonly (readonly RedactUrl[])[]>(() => [])
-  const gained = createMemo<Gained>(
-    (previous) => {
-      const focused = sensed().focused
-      return {gains: previous.gains + (focused && !previous.focused ? 1 : 0), focused}
-    },
-    {gains: 0, focused: false},
-  )
-  const shown = createMemo<Shown, undefined>(
+  const [contributed, contribute] = createSignal<readonly (readonly RedactUrl[])[]>([])
+  const shown = createMemo<BrowserTab, undefined>(
     () => {
-      const current = sensed()
+      const current = host()
       return {
-        gains: gained().gains,
-        tab: {
-          id: tab,
-          url: shownUrl(current.url, contributed().flat()).slice(0, URL_MAX),
-          title: current.title.slice(0, TITLE_MAX),
-          focused: current.focused,
-          visible: current.visible,
-        },
+        id: tab,
+        url: shownUrl(current.url, contributed().flat()).slice(0, URL_MAX),
+        title: current.title.slice(0, TITLE_MAX),
+        focused: current.focused,
+        visible: current.visible,
       }
     },
     undefined,
     {equals: keptByTheEngine},
   )
   return {
-    page: () => untrack(shown).tab,
-    reported: () => shown().tab,
+    page: () => untrack(shown),
+    reported: shown,
     redactUrls: (redactors) => {
       contribute((held) => [...held, redactors])
       return () => contribute((held) => held.filter((entries) => entries !== redactors))

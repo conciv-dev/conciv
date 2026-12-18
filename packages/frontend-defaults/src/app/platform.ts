@@ -1,4 +1,4 @@
-import {untrack} from 'solid-js'
+import {untrack, type Accessor} from 'solid-js'
 import type {RouterHistory} from '@tanstack/solid-router'
 import type {BrowserEngineConnection, EngineConnectionTimings, PageSource} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -21,15 +21,12 @@ export type ConcivTimings = {
   logBatchMs?: number
 }
 
-export type HostPage = {
-  readonly read: () => {
-    readonly url: string
-    readonly title: string
-    readonly focused: boolean
-    readonly visible: boolean
-  }
-  readonly watch: (notice: () => void, signal: AbortSignal) => void
-}
+export type HostPage = Accessor<{
+  readonly url: string
+  readonly title: string
+  readonly focused: boolean
+  readonly visible: boolean
+}>
 
 export type ConnectedEngine = {readonly apiBase: string; readonly connection: BrowserEngineConnection}
 
