@@ -406,17 +406,16 @@ function RootChrome(props: {session: () => string | null}) {
     onCleanup(platform.panel.setTarget(panel))
   })
 
-  let layerTookEscape = false
   createEventListener(
     () => rootEl,
     'keydown',
-    (event) => (layerTookEscape = event.defaultPrevented),
+    (event) => {
+      if (event.key !== 'Escape' || !panelSize.resizing()) return
+      event.stopPropagation()
+      panelSize.cancelResize(event)
+    },
     {capture: true},
   )
-  const onKeyDown = (event: KeyboardEvent & {currentTarget: HTMLDivElement; target: Element}) => {
-    if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
-    if (panelSize.resizing()) panelSize.cancelResize(event)
-  }
 
   const switchQuick = () => {
     const revealed = revealDock()
@@ -452,7 +451,6 @@ function RootChrome(props: {session: () => string | null}) {
       data-theme={theme().skin}
       data-chat-width={preferences.stored().chatWidth}
       ref={(el) => (rootEl = el)}
-      onKeyDown={onKeyDown}
     >
       <PanelChromeContext.Provider
         value={{
