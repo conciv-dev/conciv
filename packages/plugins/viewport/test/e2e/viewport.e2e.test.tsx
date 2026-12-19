@@ -30,7 +30,8 @@ describe('a person looks at their page as a phone', () => {
     await renderTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
 
     const panel = await openViewportTab(user)
-    const onTheCanvas = () => screen.queryAllByRole('textbox', {name: /^Width/}).filter((node) => !panel.contains(node))
+    const onTheCanvas = () =>
+      screen.queryAllByRole('spinbutton', {name: /^Width/}).filter((node) => !panel.contains(node))
 
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
     expect(onTheCanvas()[0] ?? null).not.toBeInTheDocument()
@@ -66,7 +67,7 @@ describe('a person looks at their page as a phone', () => {
 })
 
 describe('a person types a size of their own', () => {
-  test('the fields follow the page until Custom unlocks them, a refused size is explained, and the swap turns the applied one on its side', async ({
+  test('the fields follow the page until Custom unlocks them, the page follows the size they pause on, and the swap turns it on its side', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
@@ -74,9 +75,16 @@ describe('a person types a size of their own', () => {
     const fixture = buildPage()
     await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
     const panel = await openViewportTab(user)
-    const width = () => within(panel).getByRole('textbox', {name: /^Width/})
-    const height = () => within(panel).getByRole('textbox', {name: /^Height/})
-    onTestFinished(() => install().set(null))
+    const width = () => within(panel).getByRole('spinbutton', {name: /^Width/})
+    const height = () => within(panel).getByRole('spinbutton', {name: /^Height/})
+    const taller = () => within(panel).getAllByRole('button', {name: 'increment value'})[1] ?? height()
+    const shown: number[] = []
+    const watch = () => shown.push(window.innerWidth)
+    window.addEventListener('resize', watch)
+    onTestFinished(() => {
+      window.removeEventListener('resize', watch)
+      install().set(null)
+    })
 
     expect(within(panel).getByRole('radio', {name: 'Off'})).toBeChecked()
     expect(width()).toHaveValue(String(fixture.width))
@@ -85,28 +93,29 @@ describe('a person types a size of their own', () => {
     await user.click(within(panel).getByRole('radio', {name: 'Custom'}))
 
     await user.clear(width())
-    await user.type(width(), '123{Enter}')
+    await user.type(width(), '1390')
+    await expect.poll(() => window.innerWidth).toBe(1390)
 
-    expect(within(panel).getByText(/whole numbers of pixels, 200 to 4000/)).toBeVisible()
-    expect(width()).toBeInvalid()
-    expect(window.innerWidth).toBe(fixture.width)
+    expect(shown.filter((seen) => seen < 200)).toEqual([])
+    expect(within(panel).getByRole('radio', {name: 'Custom'})).toBeChecked()
 
-    await user.clear(width())
-    await user.type(width(), '500')
     await user.clear(height())
     await user.type(height(), '320{Enter}')
-    await expect.poll(() => window.innerWidth).toBe(500)
+    await expect.poll(() => window.innerHeight).toBe(320)
 
-    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 500 × 320')
-    expect(within(panel).getByRole('radio', {name: 'Custom'})).toBeChecked()
-    expect(within(panel).queryByText(/whole numbers of pixels/)).not.toBeInTheDocument()
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 1390 × 320')
+
+    await user.click(taller())
+    await expect.poll(() => window.innerHeight).toBe(321)
+
+    expect(height()).toHaveValue('321')
 
     await user.click(within(panel).getByRole('button', {name: 'Swap width and height'}))
-    await expect.poll(() => window.innerWidth).toBe(320)
+    await expect.poll(() => window.innerWidth).toBe(321)
 
-    expect(width()).toHaveValue('320')
-    expect(height()).toHaveValue('500')
-    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 320 × 500')
+    expect(width()).toHaveValue('321')
+    expect(height()).toHaveValue('1390')
+    expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 321 × 1390')
   })
 })
 
@@ -125,23 +134,23 @@ describe('a person puts the page back to the real window', () => {
     await expect.poll(() => window.innerWidth).toBe(390)
 
     expect(within(panel).getByRole('radio', {name: 'Phone'})).toBeChecked()
-    expect(within(panel).getByRole('textbox', {name: /^Width/})).toHaveValue('390')
+    expect(within(panel).getByRole('spinbutton', {name: /^Width/})).toHaveValue('390')
     const mark = [...document.querySelectorAll('[data-scope="segment-group"][data-part="indicator"]')].find((node) =>
       panel.contains(node),
     )
 
     expect(mark).toHaveStyle({transitionProperty: 'left, top, width, height'})
-    expect(within(panel).getByRole('textbox', {name: /^Height/})).toHaveValue('844')
-    await user.type(within(panel).getByRole('textbox', {name: /^Width/}), 'aaadas')
+    expect(within(panel).getByRole('spinbutton', {name: /^Height/})).toHaveValue('844')
+    await user.type(within(panel).getByRole('spinbutton', {name: /^Width/}), 'aaadas')
 
-    expect(within(panel).getByRole('textbox', {name: /^Width/})).toHaveValue('390')
+    expect(within(panel).getByRole('spinbutton', {name: /^Width/})).toHaveValue('390')
     expect(within(panel).getByRole('radio', {name: 'Phone'})).toBeChecked()
 
-    await user.type(within(panel).getByRole('textbox', {name: /^Width/}), '5')
+    await user.type(within(panel).getByRole('spinbutton', {name: /^Width/}), '5')
 
     expect(within(panel).getByRole('radio', {name: 'Custom'})).toBeChecked()
     expect(within(panel).getByRole('radio', {name: 'Phone'})).not.toBeChecked()
-    expect(within(panel).getByRole('textbox', {name: /^Width/})).toHaveValue('3905')
+    expect(within(panel).getByRole('spinbutton', {name: /^Width/})).toHaveValue('3905')
 
     await user.click(within(panel).getByRole('radio', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).toBe(fixture.width)
@@ -177,7 +186,7 @@ describe('a person reaches for the controls beside the page itself', () => {
 
     expect(within(panel).getByRole('radio', {name: 'Tablet'})).toBeChecked()
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 768 × 1024')
-    expect(screen.getAllByRole('textbox', {name: /^Width/}).filter((node) => !panel.contains(node))[0]).toHaveValue(
+    expect(screen.getAllByRole('spinbutton', {name: /^Width/}).filter((node) => !panel.contains(node))[0]).toHaveValue(
       '768',
     )
 
