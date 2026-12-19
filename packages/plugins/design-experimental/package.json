@@ -1,0 +1,56 @@
+{
+  "name": "@conciv/plugin-design-experimental",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The interface surface of the conciv design plugin: the types, schemas and service shapes its parts agree on, private and unpublished.",
+  "homepage": "https://conciv.dev",
+  "bugs": "https://github.com/conciv-dev/conciv/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/plugins/design-experimental"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "gen-migrations": "node scripts/gen-migrations.ts"
+  },
+  "dependencies": {
+    "@conciv/protocol": "workspace:^",
+    "@effect/sql-sqlite-node": "catalog:",
+    "@marcbachmann/cel-js": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "evlog": "catalog:",
+    "linear-sum-assignment": "1.0.9",
+    "postcss": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@conciv/backend-plugin-api": "workspace:^",
+    "@conciv/backend-test-utils": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "drizzle-kit": "catalog:",
+    "tsdown": "catalog:",
+    "tsnapi": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@conciv/backend-plugin-api": "workspace:^"
+  },
+  "conciv": {
+    "testBudget": 64
+  }
+}

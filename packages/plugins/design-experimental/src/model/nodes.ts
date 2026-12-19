@@ -1,0 +1,149 @@
+import {z} from 'zod'
+import {PercentSchema, RatioSchema} from '../hints/amount.js'
+import type {Flow} from '../hints/flow.js'
+import type {ContainerContext, Declaration} from './declaration.js'
+import type {Axis, Box, Insets, Size} from './geometry.js'
+import type {FomPaint} from './paint.js'
+import type {Fingerprint, Hashed, Tree} from './tree.js'
+import type {TextRun} from './typography.js'
+
+export type ComNode = Hashed & {
+  readonly project: string
+  readonly session: string
+  readonly page: string
+  readonly route: string
+  readonly site: string
+  readonly instance: string
+  readonly fingerprint: Fingerprint
+}
+
+export type FomKind = 'frame' | 'group' | 'text' | 'vector' | 'image' | 'instance' | 'component'
+
+export type AutoLayout = {
+  readonly axis: Axis
+  readonly gap: number | null
+  readonly padding: Insets | null
+  readonly align: Flow['align']
+  readonly justify: Flow['justify']
+  readonly wrap: boolean
+  readonly grow: boolean
+}
+
+export type FomGrowth = 'fixed' | 'hug' | 'fill'
+
+export type FomSizing = {readonly h: FomGrowth; readonly v: FomGrowth}
+
+export type FomAnchor = 'min' | 'max' | 'center' | 'scale' | 'stretch'
+
+export type FomConstraints = {readonly horizontal: FomAnchor; readonly vertical: FomAnchor}
+
+export type FomNode = Hashed & {
+  readonly name: string
+  readonly kind: FomKind
+  readonly box: Box
+  readonly text: TextRun | null
+  readonly fills: readonly FomPaint[]
+  readonly autoLayout: AutoLayout | null
+  readonly sizing: FomSizing | null
+  readonly constraints: FomConstraints | null
+  readonly variables: Readonly<Record<string, string>>
+  readonly variants: Readonly<Record<string, string>>
+  readonly children: readonly FomNode[]
+}
+
+export type Mark = {
+  readonly kind: 'image' | 'svg' | 'video'
+  readonly source: string
+  readonly natural: Size
+  readonly decorative: boolean
+}
+
+export type DomNode = Hashed & {
+  readonly tag: string
+  readonly box: Box
+  readonly text: string | null
+  readonly marks: readonly Mark[]
+  readonly role: string | null
+  readonly label: string | null
+  readonly children: readonly DomNode[]
+}
+
+export type CssomNode = Hashed & {
+  readonly declarations: readonly Declaration[]
+  readonly properties: Readonly<Record<string, string>>
+  readonly container: ContainerContext | null
+}
+
+export type PropShape = {
+  readonly name: string
+  readonly kind: 'token' | 'text' | 'enum' | 'boolean' | 'node'
+  readonly values: readonly string[]
+}
+
+export type Props = readonly PropShape[]
+
+export type SrcNode = Hashed & {
+  readonly site: string
+  readonly component: string
+  readonly props: Props
+  readonly children: readonly SrcNode[]
+}
+
+export type AnyNode = ComNode | FomNode | DomNode | CssomNode | SrcNode
+
+const faultsCostDifferently = (asymmetry: {missingCost: number; extraCost: number}) =>
+  asymmetry.missingCost !== asymmetry.extraCost
+
+export const AsymmetrySchema = z
+  .strictObject({missingCost: z.number().positive(), extraCost: z.number().positive()})
+  .refine(faultsCostDifferently, 'missing from the build and extra in the build are different faults')
+
+export type Asymmetry = z.infer<typeof AsymmetrySchema>
+
+const positionIsTighterThanLength = (tolerances: {alignmentPx: number; lengthPx: number}) =>
+  tolerances.alignmentPx <= tolerances.lengthPx
+
+export const ChannelOrderSchema = z.tuple([
+  z.literal('position'),
+  z.literal('length'),
+  z.literal('angle'),
+  z.literal('area'),
+  z.literal('color'),
+])
+
+export type ChannelOrder = z.infer<typeof ChannelOrderSchema>
+
+export const ColorToleranceSchema = z.strictObject({
+  flatAreaDeltaE2000: z.number().positive(),
+  textAndEdgeDeltaE2000: z.number().positive(),
+  spatialFilter: z.literal('s-cielab'),
+})
+
+export type ColorTolerance = z.infer<typeof ColorToleranceSchema>
+
+export const SpacingToleranceSchema = z.strictObject({
+  groupingWinsByRatio: RatioSchema,
+  outrankedBy: z.literal('containment'),
+})
+
+export type SpacingTolerance = z.infer<typeof SpacingToleranceSchema>
+
+export const TolerancesSchema = z
+  .strictObject({
+    channelOrder: ChannelOrderSchema,
+    alignmentPx: z.number().positive(),
+    placementPercentOfSeparation: PercentSchema,
+    lengthPx: z.number().positive(),
+    angleDegrees: z.number().positive(),
+    areaOverlapPercent: PercentSchema,
+    color: ColorToleranceSchema,
+    spacing: SpacingToleranceSchema,
+    pairingNearestRatio: z.number().positive().lt(1),
+    asymmetry: AsymmetrySchema,
+    reportWhenExpectedByChanceBelow: z.number().positive().lte(1),
+  })
+  .refine(positionIsTighterThanLength, 'position is measured more precisely than length')
+
+export type Tolerances = z.infer<typeof TolerancesSchema>
+
+export type Measured = {readonly width: number; readonly dom: Tree<DomNode>; readonly cssom: Tree<CssomNode>}

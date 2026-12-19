@@ -1,0 +1,145 @@
+import {z} from 'zod'
+import {CardinalitySchema, EdgeKindSchema, EdgeReasonSchema} from './edge.js'
+import {RefSchema} from './ref.js'
+
+export const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
+
+export type ReasonTag = z.infer<typeof ReasonTagSchema>
+
+export const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
+
+export type StandingState = z.infer<typeof StandingStateSchema>
+
+const EDGE_COLUMNS = ['rightKey', 'cardinality', 'confidence', 'margin', 'pinned', 'reason'] as const
+
+type EdgeColumns = Readonly<Record<(typeof EDGE_COLUMNS)[number], unknown>>
+
+const holdsWholeEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] !== null)
+
+const holdsNoEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] === null)
+
+export const EdgeRowSchema = z
+  .object({
+    kind: EdgeKindSchema,
+    leftKey: z.string().min(1),
+    rightKey: z.string().min(1).nullable(),
+    state: StandingStateSchema,
+    runs: z.number().int().nonnegative(),
+    missing: z.number().int().nonnegative(),
+    cardinality: CardinalitySchema.nullable(),
+    confidence: z.number().nullable(),
+    margin: z.number().nullable(),
+    pinned: z.boolean().nullable(),
+    reason: ReasonTagSchema.nullable(),
+    reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
+    movedFrom: RefSchema.nullable(),
+    movedWhy: EdgeReasonSchema.nullable(),
+  })
+  .refine(
+    (row) => (row.state === 'orphan' ? holdsNoEdge(row) : holdsWholeEdge(row)),
+    'an orphan row holds no edge, and every other row holds a whole one',
+  )
+
+export type EdgeRow = z.infer<typeof EdgeRowSchema>
+
+export const BallotRowSchema = z.object({
+  kind: EdgeKindSchema,
+  leftKey: z.string().min(1),
+  candidateKey: z.string().min(1),
+  score: z.number(),
+  terms: z.record(z.string().min(1), z.number()),
+  won: z.boolean(),
+})
+
+export type BallotRow = z.infer<typeof BallotRowSchema>
+
+const StampedSchema = z.object({
+  seq: z.number().int(),
+  revision: z.number().int().nonnegative(),
+  at: z.number().int(),
+})
+
+export const EdgeFactsSchema = z.intersection(EdgeRowSchema, StampedSchema)
+
+export type EdgeFacts = z.infer<typeof EdgeFactsSchema>
+
+export const BallotFactsSchema = BallotRowSchema.extend(StampedSchema.shape)
+
+export type BallotFacts = z.infer<typeof BallotFactsSchema>
+
+export const OrderSchema = z.object({field: z.string().min(1), dir: z.enum(['asc', 'desc'])})
+
+export type Order = z.infer<typeof OrderSchema>
+
+export const QuerySchema = z.object({
+  where: z.string().optional(),
+  grep: z.string().optional(),
+  since: z.number().int().optional(),
+  until: z.number().int().optional(),
+  sort: z.array(OrderSchema).optional(),
+  limit: z.number().int().positive().optional(),
+  cursor: z.string().optional(),
+  revision: z.number().int().nonnegative().optional(),
+})
+
+export type Query = z.infer<typeof QuerySchema>
+
+export type Page<Row> = {readonly results: readonly Row[]; readonly total: number; readonly next: string | null}
+
+export const BandedSchema = z.object({
+  from: z.number().nullable(),
+  to: z.number().nullable(),
+  pairs: z.number().int().nonnegative(),
+  matched: z.number().int().nonnegative(),
+  ballots: z.number().int().nonnegative(),
+  share: z.number(),
+})
+
+export type Banded = z.infer<typeof BandedSchema>
+
+export const ChangeSchema = z.object({
+  node: RefSchema,
+  was: EdgeFactsSchema.nullable(),
+  now: EdgeFactsSchema.nullable(),
+})
+
+export type Change = z.infer<typeof ChangeSchema>
+
+export const DEFAULT_LIMIT = 100
+
+const sortable = (value: unknown): string | number => {
+  if (typeof value === 'number') return value
+  if (value === null || value === undefined) return ''
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+const compare = (one: unknown, other: unknown): number => {
+  const first = sortable(one)
+  const second = sortable(other)
+  if (first === second) return 0
+  return first < second ? -1 : 1
+}
+
+export const ordered = <Row extends Readonly<Record<string, unknown>>>(
+  rows: readonly Row[],
+  order: readonly Order[] | undefined,
+): readonly Row[] => {
+  const fields = order === undefined || order.length === 0 ? [{field: 'seq', dir: 'asc' as const}] : order
+  return rows.toSorted((one, other) => {
+    for (const each of fields) {
+      const side = compare(one[each.field], other[each.field])
+      if (side !== 0) return each.dir === 'asc' ? side : -side
+    }
+    return 0
+  })
+}
+
+export const paged = <Row>(
+  results: readonly Row[],
+  limit: number | undefined,
+  cursor: string | undefined,
+): Page<Row> => {
+  const start = cursor === undefined ? 0 : Math.max(0, Number.parseInt(cursor, 10) || 0)
+  const end = start + (limit ?? DEFAULT_LIMIT)
+  return {results: results.slice(start, end), total: results.length, next: end < results.length ? String(end) : null}
+}

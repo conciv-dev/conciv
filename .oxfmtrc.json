@@ -12,6 +12,7 @@
     "**/*.gen.ts",
     "**/test-results",
     "**/__snapshots__",
+    "packages/plugins/design-experimental/test/fixtures/corpus/RESULT.md",
     "e2e/nextjs/packed/fixture-lock.yaml",
     "e2e/vite-react-packed/fixture-lock.yaml",
     "packages/publish/turbo/generators/templates/**"

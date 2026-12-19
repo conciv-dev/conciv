@@ -1,0 +1,63 @@
+import {Plugin} from '@conciv/backend-plugin-api/effect'
+import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
+import {Context, Effect, FileSystem, Layer, Path} from 'effect'
+import {checkScorerLayer} from './check/check-scorer.js'
+import {corpusDesignSourceLayer} from './corpus/design-source.js'
+import {corpusMeasurerLayer} from './corpus/measurer.js'
+import {nearestCandidates} from './pairing/candidates.js'
+import {measuredScorer} from './pairing/scorer.js'
+import {assignmentSolver} from './pairing/solver.js'
+import {bandStabiliser} from './pairing/stabiliser.js'
+import {ladderResolverLayer} from './resolve/ladder-resolver.js'
+import {Candidates} from './services/candidates.js'
+import {CheckScorer} from './services/check-scorer.js'
+import {ScorerFactory} from './services/scorer.js'
+import {Resolver} from './services/resolver.js'
+import {Solver} from './services/solver.js'
+import {Stabiliser} from './services/stabiliser.js'
+import {Vocabulary} from './services/vocabulary.js'
+import {celLayer} from './store/cel.js'
+import {mappingStoreLayer, storeDbLayer} from './store/mapping-store.js'
+import type {SettleServices} from './settle/settle.js'
+import {projectVocabularyLayer} from './vocabulary/project-vocabulary.js'
+import {designCheckTool} from './tools/design-check.js'
+import {designGetTool} from './tools/design-get.js'
+import {designQueryTool} from './tools/design-query.js'
+import {makeTargets} from './tools/targets.js'
+import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
+
+const pairingLayer = Layer.mergeAll(
+  Layer.succeed(Candidates)(nearestCandidates),
+  Layer.succeed(ScorerFactory)(measuredScorer),
+  Layer.succeed(Solver)(assignmentSolver),
+  Layer.succeed(Stabiliser)(bandStabiliser),
+)
+
+const start = Effect.fn('design-experimental.start')(function* (ctx: PluginContext) {
+  const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
+  const path = yield* Path.Path
+  const store = mappingStoreLayer(ctx.location.directory).pipe(
+    Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
+  )
+  const services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary> = yield* Layer.build(
+    Layer.mergeAll(
+      store,
+      pairingLayer,
+      corpusDesignSourceLayer,
+      corpusMeasurerLayer,
+      checkScorerLayer,
+      ladderResolverLayer,
+      projectVocabularyLayer(ctx.location.project.directory),
+    ),
+  ).pipe(Effect.provideContext(platform), Effect.orDie)
+  const targets = yield* makeTargets
+  const tabs = {byId: ctx.browserTabs.byId}
+  yield* ctx.tool.transform((editor) => {
+    editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
+    editor.add(designGetTool({services, tabs, targets, project: ctx.location.project.directory}))
+    editor.add(designCheckTool({services, tabs, targets}))
+    editor.add(designQueryTool({services, targets}))
+  })
+})
+
+export default Plugin.define({id: 'design-experimental', effect: start})

@@ -1,0 +1,61 @@
+import {defineErrorCatalog} from 'evlog'
+
+export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimental', {
+  SOURCE_UNREACHABLE: {
+    status: 502,
+    message: ({ref}: {ref: string}) => `the design at ${ref} could not be reached`,
+    why: 'The Figma REST call failed, or the attached design was not readable.',
+    fix: 'Check the Figma link, then call design_get again, or pass the design as a parsed value.',
+  },
+  KEY_REFUSED: {
+    status: 401,
+    message: 'the saved Figma key was refused',
+    why: 'The personal access token is missing, expired or scoped away from this file.',
+    fix: 'Ask the user to save a fresh Figma personal access token in the design settings, then call design_get again.',
+  },
+  UNPARSED: {
+    message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,
+    why: 'The file is not valid JSX, or it uses syntax the stamper does not read.',
+    fix: 'Fix the syntax error in the file, then call the tool again.',
+  },
+  PAGE_GONE: {
+    status: 409,
+    message: ({page}: {page: string}) => `the page ${page} is no longer open`,
+    why: 'The tab closed, reloaded or navigated away while it was being measured.',
+    fix: 'Ask the user to open the page again and wait for it to connect, then call design_check again.',
+  },
+  CEL_PARSE: {
+    status: 400,
+    message: ({part, detail}: {part: string; detail: string}) =>
+      `the ${part} expression could not be parsed: ${detail}`,
+    why: 'The CEL expression is not valid, or it reaches past the limits the store sets on an expression.',
+    fix: 'Fix the expression where the detail points, then call the tool again.',
+  },
+  CEL_EVAL: {
+    status: 400,
+    message: ({part, detail}: {part: string; detail: string}) => `the ${part} expression could not be run: ${detail}`,
+    why: 'The expression ran against a row it cannot read, or it asked for more than the limits allow.',
+    fix: 'Guard the field the expression reads, then call the tool again.',
+  },
+  STORE: {
+    message: ({detail}: {detail: string}) => `the design store could not be read or written: ${detail}`,
+    why: 'The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.',
+    fix: 'Check the plugin storage directory is writable, then call the tool again.',
+  },
+  DEADLINE_PASSED: {
+    status: 504,
+    message: ({ms}: {ms: number}) => `the stage ran past its deadline of ${ms}ms`,
+    why: 'The page or the pairing search did not finish inside the deadline the call carried.',
+    fix: 'Read the partial answer, then call again for what it lists as pending.',
+  },
+})
+
+export type DesignError = (typeof designErrors)['is'] extends ((error: unknown) => error is infer Failure)
+  ? Failure
+  : never
+
+declare module 'evlog' {
+  interface RegisteredErrorCatalogs {
+    'design-experimental': typeof designErrors
+  }
+}
