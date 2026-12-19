@@ -679,7 +679,7 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads the address of a tab with secrets in it', () => {
-    test('with the panel never opened, the tab the page reports and the route the page plugin answers both hide the token in the query and in the hash, and the login code a magic link carries reaches neither', async ({
+    test('with the panel never opened and no router to vouch for the path, the tab the page reports and the route the page plugin answers are the origin alone, so the token in the query, the token in the hash and the login code a magic link carries reach neither', async ({
       createEngine,
     }) => {
       const address = new URL(location.href)
@@ -687,8 +687,8 @@ describe('the page plugin in the widget', () => {
       const engine = await openPage(createEngine, {panelClosed: true})
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
 
-      const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
-      const reported = await engine.event('tab.updated', {data: {tab: {url: redacted}}})
+      const vouched = `${address.origin}/`
+      const reported = await engine.event('tab.updated', {data: {tab: {url: address.origin}}})
       history.replaceState(
         null,
         '',
@@ -697,12 +697,12 @@ describe('the page plugin in the widget', () => {
       expect(new URL(location.href).hash).toContain(`${MAGIC_LINK_PARAM}=654321`)
       await reported.arrived
       const listed = await engine.session.tool('browser_tabs_list').call({})
-      expect(listed).toMatchObject({tabs: [{url: redacted, focused: true, visible: true}]})
+      expect(listed).toMatchObject({tabs: [{url: address.origin, focused: true, visible: true}]})
       const route = await engine.session.tool('page_route').call({})
       expect(route).toEqual({
-        pathname: address.pathname,
-        search: '?plant=fern&token=%5Bredacted%5D',
-        href: redacted,
+        pathname: '/',
+        search: '',
+        href: vouched,
         title: document.title,
         state: 'visible',
       })
@@ -711,6 +711,7 @@ describe('the page plugin in the widget', () => {
       expect(answers).not.toContain('654321')
       expect(answers).not.toContain('abc123')
       expect(answers).not.toContain('xyz789')
+      expect(answers).not.toContain('plant=fern')
     })
   })
 

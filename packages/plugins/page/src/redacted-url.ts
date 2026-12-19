@@ -44,12 +44,13 @@ function findRouter(): Router | undefined {
   return undefined
 }
 
-function redactedPathname(pathname: string): string {
+function vouchedPathname(pathname: string): string | null {
   const router = findRouter()
   const match = RouteMatch.safeParse(router?.state.matches.at(-1))
-  if (!router || !match.success) return pathname
+  if (!router || !match.success) return null
   const redacted = Params.safeParse(dehydrate(match.data.params))
-  if (!redacted.success || isEqual(redacted.data, match.data.params)) return pathname
+  if (!redacted.success) return null
+  if (isEqual(redacted.data, match.data.params)) return pathname
   return router.buildLocation({to: match.data.fullPath, params: redacted.data}).pathname
 }
 
@@ -82,7 +83,9 @@ export function redactedResourceUrl(url: URL): string {
 
 export function redactedUrl(href: string): string {
   const url = redactedQuery(new URL(href))
+  const pathname = vouchedPathname(url.pathname)
 
-  url.pathname = redactedPathname(url.pathname)
+  if (pathname === null) return url.origin
+  url.pathname = pathname
   return url.href
 }
