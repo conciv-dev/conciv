@@ -1,4 +1,4 @@
-import type {Judged} from '../model/check.js'
+import type {Scored} from '../model/check.js'
 import type {Mapping} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
 
@@ -11,7 +11,7 @@ export const readUnpaired = (mapping: Mapping): readonly Ref[] =>
 
 export const readPins = (mapping: Mapping): number => mapping.edges.filter((edge) => edge.pinned).length
 
-export const readJudged = (input: {readonly mapping: Mapping; readonly complete: boolean}): Judged => {
+export const readScored = (input: {readonly mapping: Mapping; readonly complete: boolean}): Scored => {
   const unpaired = readUnpaired(input.mapping)
   return {
     deltas: [],

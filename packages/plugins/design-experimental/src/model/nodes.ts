@@ -132,7 +132,7 @@ export const TolerancesSchema = z
     asymmetry: AsymmetrySchema,
     reportWhenExpectedByChanceBelow: z.number().positive().lte(1),
   })
-  .refine(positionIsTighterThanLength, 'position is judged more precisely than length')
+  .refine(positionIsTighterThanLength, 'position is measured more precisely than length')
 
 export type Tolerances = z.infer<typeof TolerancesSchema>
 

@@ -3,7 +3,7 @@ import {Context, Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors} from '../errors/errors.js'
 import {BallotFactsSchema, EdgeFactsSchema, OrderSchema} from '../model/row.js'
-import {Judge} from '../services/judge.js'
+import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
 import type {SettleServices} from '../settle/settle.js'
 import {toolFailure} from './tool-error.js'
@@ -50,7 +50,7 @@ const asQuery = (args: QueryInput) => ({
 })
 
 export const designQueryTool = (input: {
-  readonly services: Context.Context<SettleServices | Judge>
+  readonly services: Context.Context<SettleServices | CheckScorer>
   readonly targets: Targets
 }): Tool.Info<typeof QueryInputSchema, typeof QueryOutputSchema> => ({
   name: 'query',

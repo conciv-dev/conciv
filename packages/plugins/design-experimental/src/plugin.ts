@@ -1,7 +1,7 @@
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {Context, Effect, FileSystem, Layer, Path} from 'effect'
-import {judgeLayer} from './check/judge.js'
+import {checkScorerLayer} from './check/check-scorer.js'
 import {corpusDesignSourceLayer} from './corpus/design-source.js'
 import {corpusMeasurerLayer} from './corpus/measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
@@ -9,7 +9,7 @@ import {measuredScorer} from './pairing/scorer.js'
 import {assignmentSolver} from './pairing/solver.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
 import {Candidates} from './services/candidates.js'
-import {Judge} from './services/judge.js'
+import {CheckScorer} from './services/check-scorer.js'
 import {ScorerFactory} from './services/scorer.js'
 import {Solver} from './services/solver.js'
 import {Stabiliser} from './services/stabiliser.js'
@@ -35,8 +35,8 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
-  const services: Context.Context<SettleServices | Judge> = yield* Layer.build(
-    Layer.mergeAll(store, pairingLayer, corpusDesignSourceLayer, corpusMeasurerLayer, judgeLayer),
+  const services: Context.Context<SettleServices | CheckScorer> = yield* Layer.build(
+    Layer.mergeAll(store, pairingLayer, corpusDesignSourceLayer, corpusMeasurerLayer, checkScorerLayer),
   ).pipe(Effect.provideContext(platform), Effect.orDie)
   const targets = yield* makeTargets
   const tabs = {byId: ctx.browserTabs.byId}

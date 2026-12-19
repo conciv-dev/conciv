@@ -106,7 +106,7 @@ export const measureCorpus = async (strategy: TextStrategy): Promise<readonly Me
       const held = page.gold.filter((link) => reachable.has(`${link.left.key}|${link.right.key}`)).length
       const report = await Effect.runPromise(
         corpusBench.run({
-          corpus: {fit: [], judge: [page]},
+          corpus: {fit: [], held: [page]},
           pairing: pairingWith(strategy),
           edits: readEdits(page),
         }),

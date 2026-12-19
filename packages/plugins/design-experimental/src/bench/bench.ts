@@ -90,7 +90,7 @@ const NO_PLACEMENTS: Placed = {matched: 0, missed: 0, spurious: 0, error: 0}
 export const corpusBench: Bench = {
   run: (input) =>
     Effect.gen(function* run() {
-      const pages = [...input.corpus.fit, ...input.corpus.judge]
+      const pages = [...input.corpus.fit, ...input.corpus.held]
       const scores: PageScore[] = []
       for (const page of pages) scores.push(yield* measurePage({page, pairing: input.pairing, edits: input.edits}))
       const report: Report = {

@@ -24,7 +24,7 @@ describe('the agent reads a design region and the pairing stays put', () => {
     revision: null,
   }
 
-  test('design_get pairs a corpus page and the store holds its edges, a second call reads those rows back instead of pairing again, design_check judges the region from them, and design_query selects by predicate', async ({
+  test('design_get pairs a corpus page and the store holds its edges, a second call reads those rows back instead of pairing again, design_check scores the region from them, and design_query selects by predicate', async ({
     createEngine,
     expect,
   }) => {

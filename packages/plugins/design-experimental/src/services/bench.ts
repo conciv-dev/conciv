@@ -42,7 +42,7 @@ export type LabelledPage = {
 
 export type Corpus = {
   readonly fit: readonly LabelledPage[]
-  readonly judge: readonly LabelledPage[]
+  readonly held: readonly LabelledPage[]
 }
 
 export const PlacedSchema = z.strictObject({

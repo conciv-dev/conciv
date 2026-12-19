@@ -39,7 +39,7 @@ describe('the bench', () => {
     }
     const wrap: Edit = {does: 'wrap', side: 'left', target: deepest?.ref ?? {model: 'fom', key: 'none'}}
     const edits: readonly Edit[] = [rename, wrap]
-    const corpus = {fit: [], judge: [page]}
+    const corpus = {fit: [], held: [page]}
 
     const report = await Effect.runPromise(corpusBench.run({corpus, pairing, edits}))
     const again = await Effect.runPromise(corpusBench.run({corpus, pairing, edits}))

@@ -24,7 +24,7 @@ export type Counts = {
   readonly other: number
 }
 
-export type Judged = {
+export type Scored = {
   readonly deltas: readonly Delta[]
   readonly coverage: Coverage
   readonly compiled: boolean

@@ -6,13 +6,13 @@ import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {DesignSource} from '../services/design-source.js'
-import {Judge} from '../services/judge.js'
+import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
 import type {SettleServices} from '../settle/settle.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type Region} from './schemas.js'
-import {readJudged, readUnpaired} from './standings.js'
+import {readScored, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
@@ -44,7 +44,7 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
 })
 
 export const designCheckTool = (input: {
-  readonly services: Context.Context<SettleServices | Judge>
+  readonly services: Context.Context<SettleServices | CheckScorer>
   readonly tabs: OpenTabs
   readonly targets: Targets
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
@@ -71,10 +71,10 @@ export const designCheckTool = (input: {
       const stored = yield* store.read({route: page.route, design})
       const complete = measured.complete && measured.value.length > 0
       const mapping = stored === null ? null : narrow(stored, readRegionKeys(tree, args.region))
-      const judge = yield* Judge
+      const scorer = yield* CheckScorer
       const output: CheckOutput = {
         region: args.region,
-        verdict: mapping === null ? 'not-yet' : judge.verdict(readJudged({mapping, complete})),
+        verdict: mapping === null ? 'not-yet' : scorer.verdict(readScored({mapping, complete})),
         hints: [],
         honoured: [],
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
