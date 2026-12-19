@@ -1,3 +1,4 @@
+export * from './bench/index.js'
 export * from './check/delta-machine.js'
 export * from './check/verdict-machine.js'
 export * from './collapse/collapse-machine.js'

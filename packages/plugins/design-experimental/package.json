@@ -38,6 +38,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 55
+    "testBudget": 56
   }
 }
