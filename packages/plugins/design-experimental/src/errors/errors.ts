@@ -24,6 +24,11 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The tab closed, reloaded or navigated away while it was being measured.',
     fix: 'Ask the user to open the page again and wait for it to connect, then call design_check again.',
   },
+  STORE: {
+    message: ({detail}: {detail: string}) => `the design store could not be read or written: ${detail}`,
+    why: 'The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.',
+    fix: 'Check the plugin storage directory is writable, then call the tool again.',
+  },
   DEADLINE_PASSED: {
     status: 504,
     message: ({ms}: {ms: number}) => `the stage ran past its deadline of ${ms}ms`,

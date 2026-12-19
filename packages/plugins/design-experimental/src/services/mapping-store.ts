@@ -4,16 +4,11 @@ import type {Mapping} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {DesignRef} from '../tools/schemas.js'
 
+export type MappingTarget = {readonly route: string; readonly design: DesignRef}
+
 export type MappingStore = {
-  readonly read: (input: {
-    readonly route: string
-    readonly design: DesignRef
-  }) => Effect.Effect<Mapping | null, DesignError>
-  readonly write: (input: {
-    readonly route: string
-    readonly design: DesignRef
-    readonly mapping: Mapping
-  }) => Effect.Effect<void, DesignError>
+  readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>
+  readonly write: (input: MappingTarget & {readonly mapping: Mapping}) => Effect.Effect<void, DesignError>
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
 }

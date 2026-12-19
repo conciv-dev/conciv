@@ -20,22 +20,31 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen-migrations": "node scripts/gen-migrations.ts"
   },
   "dependencies": {
+    "@effect/sql-sqlite-node": "catalog:",
+    "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
     "linear-sum-assignment": "1.0.9",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@conciv/backend-plugin-api": "workspace:^",
+    "@effect/platform-node": "catalog:",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "drizzle-kit": "catalog:",
     "tsdown": "catalog:",
     "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@conciv/backend-plugin-api": "workspace:^"
   },
   "conciv": {
     "testBudget": 56

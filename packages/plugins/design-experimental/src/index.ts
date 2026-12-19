@@ -41,6 +41,17 @@ export * from './pair/anchor-machine.js'
 export * from './pin/pin-machine.js'
 export * from './resolve/token-machine.js'
 export * from './services/index.js'
+export {
+  mappingStoreLayer,
+  newestRevision,
+  readRevision,
+  storeDbLayer,
+  StoreDb,
+  storeFailed,
+  type StoreDatabase,
+} from './store/mapping-store.js'
+export * from './model/row.js'
+export {ballots, edges, openings, targets} from './store/store-schema.js'
 export type {
   Contest,
   Corpus,
