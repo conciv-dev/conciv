@@ -1,9 +1,52 @@
 import {describe, expect, it} from 'vitest'
 import {AmountSchema, PercentSchema} from '../../src/hints/amount.js'
+import {NO_DIALECT} from '../../src/pairing/tolerances.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {makeDialect, readTokens} from '../../src/vocabulary/project-vocabulary.js'
 
 describe('an amount', () => {
-  it('takes a token with its authored form', () => {
+  it('takes a token with its authored form, and the resolver names one only where the project it reads has it', () => {
     expect(AmountSchema.safeParse({token: 'space.4', as: 'gap-4'}).success).toBe(true)
+
+    const css = `
+      :root {
+        --space-2: 8px;
+        --space-3: 0.75rem;
+        --radius-sm: 4px;
+        --brand: #ff0000;
+        --space-brand: var(--brand);
+      }
+      .card { --space-9: 36px; }
+    `
+    const tokens = readTokens({source: 'app/tokens.css', css})
+    expect(tokens.map((token) => token.name)).toEqual(['--space-2', '--space-3'])
+    expect(tokens.every((token) => token.from === 'parsed' && token.source === 'app/tokens.css')).toBe(true)
+
+    const dialect = makeDialect({tokens, containerQueries: false})
+    expect(dialect.authored('--space-2')).toBe('var(--space-2)')
+    expect(dialect.authored('--radius-sm')).toBe(null)
+
+    const gap = ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect})
+    expect(gap).toEqual({tier: 'token', token: '--space-2', authored: 'var(--space-2)'})
+    expect(gap.tier === 'token' && AmountSchema.safeParse({token: gap.token, as: gap.authored}).success).toBe(true)
+    expect(ladderResolver.resolve({value: {property: 'padding-block', px: 12}, dialect})).toMatchObject({
+      tier: 'token',
+      token: '--space-3',
+    })
+
+    const offScale = ladderResolver.resolve({value: {property: 'gap', px: 30}, dialect})
+    expect(offScale).toMatchObject({tier: 'escape', px: 30})
+    expect(offScale.tier === 'escape' && offScale.why).toContain('--space-3')
+
+    expect(ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT})).toEqual({
+      tier: 'intrinsic',
+      value: 'remaining',
+    })
+    expect(ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect: NO_DIALECT})).toEqual({
+      tier: 'escape',
+      px: 8,
+      why: 'the project names no spacing token, so gap has none to use',
+    })
   })
 
   it('takes a named relation', () => {

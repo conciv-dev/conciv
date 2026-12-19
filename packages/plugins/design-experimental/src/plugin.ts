@@ -8,14 +8,18 @@ import {nearestCandidates} from './pairing/candidates.js'
 import {measuredScorer} from './pairing/scorer.js'
 import {assignmentSolver} from './pairing/solver.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
+import {ladderResolverLayer} from './resolve/ladder-resolver.js'
 import {Candidates} from './services/candidates.js'
 import {CheckScorer} from './services/check-scorer.js'
 import {ScorerFactory} from './services/scorer.js'
+import {Resolver} from './services/resolver.js'
 import {Solver} from './services/solver.js'
 import {Stabiliser} from './services/stabiliser.js'
+import {Vocabulary} from './services/vocabulary.js'
 import {celLayer} from './store/cel.js'
 import {mappingStoreLayer, storeDbLayer} from './store/mapping-store.js'
 import type {SettleServices} from './settle/settle.js'
+import {projectVocabularyLayer} from './vocabulary/project-vocabulary.js'
 import {designCheckTool} from './tools/design-check.js'
 import {designGetTool} from './tools/design-get.js'
 import {designQueryTool} from './tools/design-query.js'
@@ -35,8 +39,16 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
-  const services: Context.Context<SettleServices | CheckScorer> = yield* Layer.build(
-    Layer.mergeAll(store, pairingLayer, corpusDesignSourceLayer, corpusMeasurerLayer, checkScorerLayer),
+  const services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary> = yield* Layer.build(
+    Layer.mergeAll(
+      store,
+      pairingLayer,
+      corpusDesignSourceLayer,
+      corpusMeasurerLayer,
+      checkScorerLayer,
+      ladderResolverLayer,
+      projectVocabularyLayer(ctx.location.project.directory),
+    ),
   ).pipe(Effect.provideContext(platform), Effect.orDie)
   const targets = yield* makeTargets
   const tabs = {byId: ctx.browserTabs.byId}
