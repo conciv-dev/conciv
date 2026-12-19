@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "catalog:",
+    "@marcbachmann/cel-js": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",

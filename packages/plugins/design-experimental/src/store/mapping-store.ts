@@ -1,13 +1,15 @@
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
-import {and, desc, eq} from 'drizzle-orm'
+import {and, count, desc, eq, gte, isNotNull, lte, sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {reviveMapping, type Mapping} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
+import {ordered, paged, type BallotFacts, type Banded, type Change, type EdgeFacts, type Query} from '../model/row.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
+import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
 import {mappingOfRows, rowsOfMapping} from './rows.js'
 import {ballots, edges, openings, targets} from './store-schema.js'
@@ -114,10 +116,120 @@ export const readRevision = (
     return reviveMapping(stored)
   })
 
+const window = (
+  input: Query,
+  at: typeof edges.at | typeof ballots.at,
+  revision: typeof edges.revision | typeof ballots.revision,
+) => [
+  input.since === undefined ? undefined : gte(at, input.since),
+  input.until === undefined ? undefined : lte(at, input.until),
+  input.revision === undefined ? undefined : eq(revision, input.revision),
+]
+
+type StoredEdge = typeof edges.$inferSelect
+
+type StoredBallot = typeof ballots.$inferSelect
+
+const edgeFacts = (row: StoredEdge): EdgeFacts => ({
+  seq: row.seq,
+  revision: row.revision,
+  at: row.at,
+  nodeModel: row.nodeModel,
+  nodeKey: row.nodeKey,
+  state: row.state,
+  runs: row.runs,
+  missing: row.missing,
+  listed: row.listed,
+  kind: row.kind,
+  rightModel: row.rightModel,
+  rightKey: row.rightKey,
+  cardinality: row.cardinality,
+  confidence: row.confidence,
+  margin: row.margin,
+  pinned: row.pinned,
+  reason: row.reason,
+  moved: row.moved,
+})
+
+const ballotFacts = (row: StoredBallot): BallotFacts => ({
+  seq: row.seq,
+  revision: row.revision,
+  at: row.at,
+  nodeModel: row.nodeModel,
+  nodeKey: row.nodeKey,
+  candidateModel: row.candidateModel,
+  candidateKey: row.candidateKey,
+  total: row.total,
+  terms: row.terms,
+  won: row.won,
+})
+
+const bandExpression = (bounds: readonly number[]) =>
+  sql.join(
+    [
+      sql`case`,
+      ...bounds.map((bound, at) => sql`when ${edges.margin} < ${bound} then ${at}`),
+      sql`else ${bounds.length} end`,
+    ],
+    sql` `,
+  )
+
+const foldBands = (
+  bounds: readonly number[],
+  tallies: readonly {readonly band: number; readonly won: boolean; readonly tally: number}[],
+): readonly Banded[] =>
+  bounds.concat([Number.NaN]).map((_bound, at): Banded => {
+    const mine = tallies.filter((tally) => tally.band === at)
+    const cast = mine.reduce((total, tally) => total + tally.tally, 0)
+    const won = mine.filter((tally) => tally.won).reduce((total, tally) => total + tally.tally, 0)
+    return {
+      from: at === 0 ? null : (bounds[at - 1] ?? null),
+      to: bounds[at] ?? null,
+      ballots: cast,
+      won,
+      share: cast === 0 ? 0 : won / cast,
+    }
+  })
+
+const factsAt = (
+  db: StoreDatabase,
+  target: number,
+  revision: number,
+): Effect.Effect<readonly EdgeFacts[], DesignError> =>
+  db
+    .select()
+    .from(edges)
+    .where(and(eq(edges.target, target), eq(edges.revision, revision)))
+    .orderBy(edges.seq)
+    .pipe(
+      Effect.map((rows) => rows.map(edgeFacts)),
+      Effect.mapError(storeFailed),
+    )
+
+const readNode = (facts: EdgeFacts) => `${facts.nodeModel}:${facts.nodeKey}`
+
+const edgeMark = (facts: EdgeFacts) =>
+  [facts.state, facts.rightModel, facts.rightKey, facts.confidence, facts.margin, facts.pinned].join('|')
+
+const changesBetween = (before: readonly EdgeFacts[], after: readonly EdgeFacts[]): readonly Change[] => {
+  const was = new Map(before.map((facts) => [readNode(facts), facts]))
+  const now = new Map(after.map((facts) => [readNode(facts), facts]))
+  const nodes = [...new Set([...was.keys(), ...now.keys()])].toSorted()
+  return nodes.flatMap((node): readonly Change[] => {
+    const one = was.get(node) ?? null
+    const other = now.get(node) ?? null
+    if (one !== null && other !== null && edgeMark(one) === edgeMark(other)) return []
+    const facts = one ?? other
+    if (facts === null) return []
+    return [{node: {model: facts.nodeModel, key: facts.nodeKey}, was: one, now: other}]
+  })
+}
+
 export const mappingStoreLayer = (project: string) =>
   Layer.effect(MappingStore)(
     Effect.gen(function* () {
       const db = yield* StoreDb
+      const cel = yield* Cel
 
       const read: MappingStore['read'] = (input) =>
         Effect.gen(function* () {
@@ -189,6 +301,96 @@ export const mappingStoreLayer = (project: string) =>
             .pipe(Effect.asVoid, Effect.mapError(storeFailed)),
         )
 
-      return {read, write, openings: readOpenings, keep} satisfies MappingStore
+      const compiled = (where: string | undefined) =>
+        where === undefined || where.trim() === ''
+          ? Effect.succeed<CelProgram | null>(null)
+          : cel.compile('where', where)
+
+      const scope = (input: MappingTarget & Query) =>
+        Effect.gen(function* () {
+          const target = yield* findTarget(db, project, input)
+          if (target === null) return null
+          const program = yield* compiled(input.where)
+          return {target, program}
+        })
+
+      const selected = <Row extends Readonly<Record<string, unknown>>>(
+        rows: readonly Row[],
+        program: CelProgram | null,
+        input: Query,
+      ) =>
+        Effect.map(
+          Effect.filter(rows, (row) => matchesRow(cel, program, row)),
+          (kept) => paged(ordered(kept, input.sort), input.limit, input.cursor),
+        )
+
+      const edgesWhere: MappingStore['edgesWhere'] = (input) =>
+        Effect.gen(function* () {
+          const found = yield* scope(input)
+          if (found === null) return {results: [], total: 0, next: null}
+          const rows = yield* db
+            .select()
+            .from(edges)
+            .where(and(eq(edges.target, found.target), ...window(input, edges.at, edges.revision)))
+            .pipe(Effect.mapError(storeFailed))
+          return yield* selected(rows.map(edgeFacts), found.program, input)
+        })
+
+      const ballotsWhere: MappingStore['ballotsWhere'] = (input) =>
+        Effect.gen(function* () {
+          const found = yield* scope(input)
+          if (found === null) return {results: [], total: 0, next: null}
+          const rows = yield* db
+            .select()
+            .from(ballots)
+            .where(and(eq(ballots.target, found.target), ...window(input, ballots.at, ballots.revision)))
+            .pipe(Effect.mapError(storeFailed))
+          return yield* selected(rows.map(ballotFacts), found.program, input)
+        })
+
+      const calibration: MappingStore['calibration'] = (input) =>
+        Effect.gen(function* () {
+          const target = yield* findTarget(db, project, input)
+          if (target === null) return []
+          const revision = input.revision ?? (yield* newestRevision(db, target))
+          if (revision === null) return []
+          const band = bandExpression(input.bands)
+          const tallies = yield* db
+            .select({band: band.mapWith(Number), won: ballots.won, tally: count()})
+            .from(ballots)
+            .innerJoin(
+              edges,
+              and(
+                eq(edges.target, ballots.target),
+                eq(edges.revision, ballots.revision),
+                eq(edges.nodeModel, ballots.nodeModel),
+                eq(edges.nodeKey, ballots.nodeKey),
+              ),
+            )
+            .where(and(eq(ballots.target, target), eq(ballots.revision, revision), isNotNull(edges.margin)))
+            .groupBy(band, ballots.won)
+            .pipe(Effect.mapError(storeFailed))
+          return foldBands(input.bands, tallies)
+        })
+
+      const moved: MappingStore['moved'] = (input) =>
+        Effect.gen(function* () {
+          const target = yield* findTarget(db, project, input)
+          if (target === null) return []
+          const before = yield* factsAt(db, target, input.from)
+          const after = yield* factsAt(db, target, input.to)
+          return changesBetween(before, after)
+        })
+
+      return {
+        read,
+        write,
+        openings: readOpenings,
+        keep,
+        edgesWhere,
+        ballotsWhere,
+        calibration,
+        moved,
+      } satisfies MappingStore
     }),
   )

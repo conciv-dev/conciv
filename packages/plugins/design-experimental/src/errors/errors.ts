@@ -24,6 +24,19 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The tab closed, reloaded or navigated away while it was being measured.',
     fix: 'Ask the user to open the page again and wait for it to connect, then call design_check again.',
   },
+  CEL_PARSE: {
+    status: 400,
+    message: ({part, detail}: {part: string; detail: string}) =>
+      `the ${part} expression could not be parsed: ${detail}`,
+    why: 'The CEL expression is not valid, or it reaches past the limits the store sets on an expression.',
+    fix: 'Fix the expression where the detail points, then call the tool again.',
+  },
+  CEL_EVAL: {
+    status: 400,
+    message: ({part, detail}: {part: string; detail: string}) => `the ${part} expression could not be run: ${detail}`,
+    why: 'The expression ran against a row it cannot read, or it asked for more than the limits allow.',
+    fix: 'Guard the field the expression reads, then call the tool again.',
+  },
   STORE: {
     message: ({detail}: {detail: string}) => `the design store could not be read or written: ${detail}`,
     why: 'The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.',

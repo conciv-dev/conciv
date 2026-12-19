@@ -41,6 +41,7 @@ export * from './pair/anchor-machine.js'
 export * from './pin/pin-machine.js'
 export * from './resolve/token-machine.js'
 export * from './services/index.js'
+export {celLayer, Cel, matchesRow, type CelPart, type CelProgram} from './store/cel.js'
 export {
   mappingStoreLayer,
   newestRevision,
