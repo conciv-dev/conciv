@@ -84,6 +84,15 @@ export function withoutGlobal(key: string) {
   }
 }
 
+export function shimmedGlobal(key: string, value: number) {
+  const native = Object.getOwnPropertyDescriptor(window, key)
+  Object.defineProperty(window, key, {configurable: true, get: () => value})
+  return () => {
+    if (native === undefined) Reflect.deleteProperty(window, key)
+    else Object.defineProperty(window, key, native)
+  }
+}
+
 export function documentState() {
   return {
     html: Array.from(document.documentElement.attributes, (attribute) => `${attribute.name}=${attribute.value}`)

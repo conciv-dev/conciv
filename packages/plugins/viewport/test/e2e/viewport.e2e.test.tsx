@@ -16,17 +16,24 @@ import {
   PHONE,
   placeWidgetOverThePage,
   settled,
+  shimmedGlobal,
   TABLET,
   withoutGlobal,
 } from '../utils/emulated-page.js'
 
 describe('a person looks at their page as a phone', () => {
-  test('the page reflows to the phone on a canvas with its size above it, and Off puts it back', async ({
+  test('the page reflows to the phone on a canvas with its size above it, the real size it reads is the window and not a size the page declared, and Off puts it back', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
     const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
+    const restore = shimmedGlobal('innerWidth', 1234)
+    const runtime = install()
+    restore()
     const fixture = buildPage()
+
+    expect(runtime.real.innerWidth()).toBe(fixture.width)
+
     await renderTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
 
     const panel = await openViewportTab(user)
@@ -380,6 +387,8 @@ describe('nothing of ours is left behind', () => {
     const fixture = buildPage()
     mountComponent()
     withoutGlobal('pageYOffset')
+    install().dispose()
+    const untouched = window.matchMedia
     const runtime = install()
     onTestFinished(() => runtime.set(null))
     const before = documentState()
@@ -405,6 +414,11 @@ describe('nothing of ours is left behind', () => {
     expect(Object.hasOwn(window, 'pageYOffset')).toBe(false)
     expect(window.innerWidth).toBe(fixture.width)
     expect(runtime.box()).toBeNull()
+
+    runtime.dispose()
+
+    expect(window.matchMedia).toBe(untouched)
+    expect(Object.hasOwn(window, '__concivViewport')).toBe(false)
   })
 })
 

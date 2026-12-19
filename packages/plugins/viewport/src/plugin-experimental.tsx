@@ -40,6 +40,7 @@ const viewport: Plugin.Definition = Plugin.define({
     ctx.add(Style, pluginCss)
     const key = `page.${ctx.browserTab.id}`
     const kept = ctx.storage.store(key, {schema: KeptSize, initial: {size: null}, scope: 'project'})
+    const page = install()
     const machine = {state: ViewportMachine.initial}
     const [view, setView] = createStore<{size: Size | null}>({size: null})
 
@@ -49,7 +50,7 @@ const viewport: Plugin.Definition = Plugin.define({
         return
       }
       try {
-        install().set(effect.type === 'apply' ? effect.size : null)
+        page.set(effect.type === 'apply' ? effect.size : null)
       } catch (error) {
         ctx.log.error({message: 'the page could not be shown at that viewport size', action: 'viewport', error})
         dispatch({type: 'failed', error: reasonFor(error)})
@@ -85,7 +86,7 @@ const viewport: Plugin.Definition = Plugin.define({
     )
 
     onCleanup(() => {
-      if (shown() !== null) install().set(null)
+      page.release()
       dispatch({type: 'disposed'})
     })
 
@@ -119,7 +120,7 @@ const viewport: Plugin.Definition = Plugin.define({
         <ViewportPanel
           ui={ctx.ui}
           size={shown()}
-          real={() => ({width: install().real.innerWidth(), height: install().real.innerHeight()})}
+          real={() => ({width: page.real.innerWidth(), height: page.real.innerHeight()})}
           onPick={(size) => void choose(size)}
         />
       ),
@@ -129,11 +130,11 @@ const viewport: Plugin.Definition = Plugin.define({
       at: 'page.overlay',
       hides: false,
       render: () => (
-        <ViewportCanvas box={() => install().box()}>
+        <ViewportCanvas box={() => page.box()}>
           <ViewportControls
             ui={ctx.ui}
             size={shown()}
-            real={() => ({width: install().real.innerWidth(), height: install().real.innerHeight()})}
+            real={() => ({width: page.real.innerWidth(), height: page.real.innerHeight()})}
             onPick={(size) => void choose(size)}
           />
         </ViewportCanvas>
