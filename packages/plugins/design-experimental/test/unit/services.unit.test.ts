@@ -6,6 +6,7 @@ describe('the services', () => {
     const module = await import('../../src/services/index.js')
     expect(Object.keys(module).toSorted()).toEqual([
       'Anchor',
+      'Bench',
       'Candidates',
       'Carrier',
       'Catalog',

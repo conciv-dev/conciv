@@ -39,6 +39,28 @@ export * from './pair/anchor-machine.js'
 export * from './pin/pin-machine.js'
 export * from './resolve/token-machine.js'
 export * from './services/index.js'
+export type {
+  Contest,
+  Corpus,
+  Edit,
+  GoldLink,
+  LabelledPage,
+  PageScore,
+  PairedPage,
+  Placed,
+  Report,
+  Side,
+} from './services/bench.js'
+export {
+  ContestSchema,
+  EditSchema,
+  GoldLinkSchema,
+  PageScoreSchema,
+  PairedPageSchema,
+  PlacedSchema,
+  ReportSchema,
+  SideSchema,
+} from './services/bench.js'
 export type {Candidacy} from './services/candidates.js'
 export type {CssomReader, DomReader} from './services/measurer.js'
 export type {Drifted, Propped} from './services/drift.js'
