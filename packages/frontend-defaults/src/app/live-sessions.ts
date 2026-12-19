@@ -199,7 +199,10 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const chats = createMemo<LiveChat[]>((previous) => {
     const ids = wanted()
     const [kept, dropped] = partition(previous, (entry) => ids.includes(entry.sessionId) || clientWorking(entry.chat()))
-    for (const entry of dropped) entry.dispose()
+    if (dropped.length > 0)
+      queueMicrotask(() => {
+        for (const entry of dropped) entry.dispose()
+      })
     const added = difference(
       ids,
       kept.map((entry) => entry.sessionId),
