@@ -968,7 +968,7 @@ export declare const cliErrors: import("evlog").ErrorCatalog<"cli", {
       tab: string;
       open: string;
     }) => string;
-    readonly fix: "Call list_tabs and pass one of the ids it prints.";
+    readonly fix: "Call list_tabs and pass one of the tab ids it prints.";
   };
   readonly NO_HANDLER: {
     readonly status: 500;

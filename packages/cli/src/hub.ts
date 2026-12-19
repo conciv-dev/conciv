@@ -24,6 +24,7 @@ import {
   loopbackMcpUrl,
   readTabsAnswer,
   withEngineMcp,
+  type TabRow,
   type TabsListing,
 } from './engine-read.js'
 import {cliErrors} from '@conciv/errors'
@@ -94,8 +95,6 @@ const HUB_INSTRUCTIONS =
   "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the page; it also returns each project's instructions. Then call discover_tools with that page's tab id for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them; you run in your own session unless you pass session. A script that is still running comes back as a job; read it with wait_jobs and the session its reply names. Pass tab or session on every call when more than one conciv dev server runs."
 
 const ArgumentsSchema = z.object({tab: BrowserTabId.optional(), session: SessionId.optional()}).loose()
-
-const IdRowSchema = z.object({tab: z.string().optional(), session: z.string().optional()}).loose()
 
 const CauseSchema = z.object({cause: z.unknown()})
 
@@ -185,11 +184,23 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
+  function engineTabs(engine: Usable, context: ServerContext): Promise<TabsListing> {
+    const root = engine.row.root
+    return readTabs(engine, {}, context).then(
+      (answer) => {
+        const read = readTabsAnswer(answer)
+        if (read.tabs === null) return {tabs: [], unreachable: [{root, error: read.failure}]}
+        return {tabs: read.tabs, unreachable: []}
+      },
+      (error: unknown) => ({tabs: [], unreachable: [{root, error: errorText(error)}]}),
+    )
+  }
+
   async function readAllTabs(engines: Engines, context: ServerContext): Promise<TabsListing> {
-    const reads = await Promise.all(engines.usable.map((engine) => engineTabs(engine, readTabs(engine, {}, context))))
+    const reads = await Promise.all(engines.usable.map((engine) => engineTabs(engine, context)))
     return {
       tabs: reads.flatMap((read) => read.tabs),
-      unreachable: [...engines.unreachable, ...reads.flatMap((read) => read.failure ?? [])],
+      unreachable: [...engines.unreachable, ...reads.flatMap((read) => read.unreachable)],
     }
   }
 
@@ -225,7 +236,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       const listing = await readAllTabs(engines, context)
       if (listing.unreachable.length > 0)
         return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silently(listing.unreachable)}).message}
-      return {engine: null, failure: cliErrors.HUB_TAB_NOT_OPEN({tab, open: openIds(listing.tabs)}).message}
+      return {engine: null, failure: cliErrors.HUB_TAB_NOT_OPEN({tab, open: openTabIds(listing.tabs)}).message}
     }
     if (other !== undefined)
       return {
@@ -296,25 +307,8 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   return {report: 'none', code: 0}
 }
 
-async function engineTabs(
-  engine: Usable,
-  reading: Promise<CallAnswer>,
-): Promise<{tabs: unknown[]; failure: Unreachable | null}> {
-  const root = engine.row.root
-  const [settled] = await Promise.allSettled([reading])
-  if (settled.status === 'rejected') return {tabs: [], failure: {root, error: errorText(settled.reason)}}
-  const read = readTabsAnswer(settled.value)
-  if (read.tabs === null) return {tabs: [], failure: {root, error: read.failure}}
-  return {tabs: read.tabs, failure: null}
-}
-
-function openIds(tabs: readonly unknown[]): string {
-  return tabs
-    .flatMap((row) => {
-      const ids = IdRowSchema.safeParse(row).data
-      return [ids?.tab, ids?.session].flatMap((id) => id ?? [])
-    })
-    .join(', ')
+function openTabIds(tabs: readonly TabRow[]): string {
+  return tabs.flatMap((row) => row.tab ?? []).join(', ')
 }
 
 function silently(entries: readonly Unreachable[]): string {
