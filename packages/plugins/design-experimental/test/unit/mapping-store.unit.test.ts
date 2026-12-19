@@ -17,17 +17,11 @@ describe('a persisted mapping', () => {
     moved: null,
   }
 
-  it('refuses a standing whose state is a tag it does not know', () => {
+  it('takes only a standing whose state it knows, counted in whole runs, carrying the edge that state implies', () => {
     expect(StandingSchema.safeParse({state: 'matched', edge, runs: 3}).success).toBe(true)
     expect(StandingSchema.safeParse({state: 'pinned', edge, runs: 3}).success).toBe(false)
-  })
-
-  it('refuses a matched standing that does not count the runs it has held in whole runs', () => {
     expect(StandingSchema.safeParse({state: 'matched', edge}).success).toBe(false)
     expect(StandingSchema.safeParse({state: 'matched', edge, runs: 1.5}).success).toBe(false)
-  })
-
-  it('refuses a lost standing carrying a live edge rather than the edge it was', () => {
     expect(StandingSchema.safeParse({state: 'lost', was: edge, missing: 2}).success).toBe(true)
     expect(StandingSchema.safeParse({state: 'lost', edge, missing: 2}).success).toBe(false)
   })

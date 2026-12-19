@@ -16,33 +16,19 @@ describe('the tolerance set', () => {
     reportWhenExpectedByChanceBelow: 1,
   }
 
-  it('takes a measured set, tightest on position', () => {
+  it('takes a measured set tightest on position, and refuses a field in the wrong unit or too loose to judge by', () => {
     expect(TolerancesSchema.safeParse(measured).success).toBe(true)
-  })
-
-  it('refuses an alignment length in the placement field, because placement scales with separation', () => {
-    expect(TolerancesSchema.safeParse({...measured, placementPercentOfSeparation: 4}).success).toBe(false)
-  })
-
-  it('refuses a colour tolerance given as a channel distance', () => {
-    expect(TolerancesSchema.safeParse({...measured, color: {r: 4, g: 4, b: 4}}).success).toBe(false)
-  })
-
-  it('refuses a spacing tolerance in pixels, because spacing is compared as a ratio', () => {
-    const pixels = {...measured, spacing: {groupingWinsByRatio: '8px', outrankedBy: 'containment'}}
-    expect(TolerancesSchema.safeParse(pixels).success).toBe(false)
-  })
-
-  it('refuses a set that judges position less precisely than length', () => {
-    expect(TolerancesSchema.safeParse({...measured, alignmentPx: 6}).success).toBe(false)
-  })
-
-  it('refuses one cost for missing and extra, because they are different faults', () => {
-    const symmetric = {...measured, asymmetry: {missingCost: 2, extraCost: 2}}
-    expect(TolerancesSchema.safeParse(symmetric).success).toBe(false)
-  })
-
-  it('refuses a chance ceiling a random layout clears more than once', () => {
-    expect(TolerancesSchema.safeParse({...measured, reportWhenExpectedByChanceBelow: 4}).success).toBe(false)
+    const placementAsLength = {...measured, placementPercentOfSeparation: 4}
+    expect(TolerancesSchema.safeParse(placementAsLength).success).toBe(false)
+    const colourAsChannels = {...measured, color: {r: 4, g: 4, b: 4}}
+    expect(TolerancesSchema.safeParse(colourAsChannels).success).toBe(false)
+    const spacingInPixels = {...measured, spacing: {groupingWinsByRatio: '8px', outrankedBy: 'containment'}}
+    expect(TolerancesSchema.safeParse(spacingInPixels).success).toBe(false)
+    const positionLooserThanLength = {...measured, alignmentPx: 6}
+    expect(TolerancesSchema.safeParse(positionLooserThanLength).success).toBe(false)
+    const oneCostForBothFaults = {...measured, asymmetry: {missingCost: 2, extraCost: 2}}
+    expect(TolerancesSchema.safeParse(oneCostForBothFaults).success).toBe(false)
+    const chanceClearedOftenByRandomLayouts = {...measured, reportWhenExpectedByChanceBelow: 4}
+    expect(TolerancesSchema.safeParse(chanceClearedOftenByRandomLayouts).success).toBe(false)
   })
 })

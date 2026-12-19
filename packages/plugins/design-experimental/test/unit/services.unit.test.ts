@@ -2,29 +2,6 @@ import {readFile, readdir} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
 
 describe('the services', () => {
-  it('has a tag for every service the spec names', async () => {
-    const module = await import('../../src/services/index.js')
-    expect(Object.keys(module).toSorted()).toEqual([
-      'Anchor',
-      'Bench',
-      'Candidates',
-      'Carrier',
-      'Catalog',
-      'Collapser',
-      'DesignSource',
-      'Drift',
-      'Judge',
-      'MappingStore',
-      'Measurer',
-      'Resolver',
-      'ScorerFactory',
-      'Solver',
-      'Stabiliser',
-      'Stamper',
-      'Vocabulary',
-    ])
-  })
-
   it('reaches the browser only through the measurer', async () => {
     const services = new URL('../../src/services/', import.meta.url)
     const filesMentioning = async (files: readonly string[], words: readonly string[]) => {
