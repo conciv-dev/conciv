@@ -1,6 +1,6 @@
 /* oxlint-disable conciv/no-comments -- the one comment this package carries, on the lines it is about */
 import {asProbeQuery, sizeish} from './rewrite.js'
-import type {FrameHandle} from './frame.js'
+import {WIDGET, type FrameHandle} from './frame.js'
 import type {Ledger, Mutation} from './ledger.js'
 
 type Place = {host: object; key: string}
@@ -8,6 +8,8 @@ type Place = {host: object; key: string}
 type LiveList = {recheck: () => void}
 
 type LiveObserver = {rebuild: () => void}
+
+const NO_SHIFT = {x: 0, y: 0}
 
 const POINT_METHODS = ['elementFromPoint', 'elementsFromPoint', 'caretPositionFromPoint', 'caretRangeFromPoint']
 
@@ -31,15 +33,31 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
   const scrollWidth = accessor(Element.prototype, 'scrollWidth')
   const mouseX = accessor(MouseEvent.prototype, 'clientX')
   const mouseY = accessor(MouseEvent.prototype, 'clientY')
-  const scrollPage = (options: ScrollToOptions) => scroller().scrollTo(options)
-  const shiftRect = (rect: DOMRect) => {
-    const origin = frame.origin()
-    return new DOMRect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height)
+  const mousePageX = accessor(MouseEvent.prototype, 'pageX')
+  const mousePageY = accessor(MouseEvent.prototype, 'pageY')
+  const gesture = {held: new Set<number>()}
+  const widgetGesture = (event: MouseEvent) =>
+    event instanceof PointerEvent ? gesture.held.has(event.pointerId) : gesture.held.size > 0
+  const ofTheWidget = (event: MouseEvent) => insideWidget(event.target) || widgetGesture(event)
+  const pointerOrigin = (event: MouseEvent) => (ofTheWidget(event) ? NO_SHIFT : frame.origin())
+  const claim = (event: Event) => {
+    if (!(event instanceof PointerEvent)) return
+    if (insideWidget(event.target)) gesture.held.add(event.pointerId)
+    else gesture.held.delete(event.pointerId)
   }
-  const shiftRects = (rects: DOMRectList) => {
-    const shifted = Array.from(rects, shiftRect)
+  const release = (event: Event) => {
+    if (!(event instanceof PointerEvent)) return
+    const released = event.pointerId
+    queueMicrotask(() => gesture.held.delete(released))
+  }
+  const scrollPage = (options: ScrollToOptions) => scroller().scrollTo(options)
+  const shiftRect = (rect: DOMRect, origin: {x: number; y: number}) =>
+    new DOMRect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height)
+  const shiftRects = (rects: DOMRectList, origin: {x: number; y: number}) => {
+    const shifted = Array.from(rects, (rect) => shiftRect(rect, origin))
     return Object.assign(shifted, {item: (index: number) => shifted[index] ?? null})
   }
+  const measuredOrigin = (node: Node) => (insideWidget(node) ? NO_SHIFT : frame.origin())
   const rootFor = (options?: IntersectionObserverInit) => {
     if (!live.on) return options?.root ?? null
     return options?.root === undefined || options.root === null || options.root === document ? root : options.root
@@ -93,25 +111,27 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
     const prototype = Touched.prototype
     const readX = accessor(prototype, 'clientX')
     const readY = accessor(prototype, 'clientY')
+    const touchOrigin = (touch: Touch) =>
+      insideWidget(touch.target) || gesture.held.size > 0 ? NO_SHIFT : frame.origin()
     return [
       patch(place(prototype, 'clientX'), {
-        get(this: object) {
-          return readX.read(this) - frame.origin().x
+        get(this: Touch) {
+          return readX.read(this) - touchOrigin(this).x
         },
       }),
       patch(place(prototype, 'clientY'), {
-        get(this: object) {
-          return readY.read(this) - frame.origin().y
+        get(this: Touch) {
+          return readY.read(this) - touchOrigin(this).y
         },
       }),
       patch(place(prototype, 'pageX'), {
-        get(this: object) {
-          return readX.read(this) - frame.origin().x + scrollLeft.read(scroller())
+        get(this: Touch) {
+          return readX.read(this) - touchOrigin(this).x + scrollLeft.read(scroller())
         },
       }),
       patch(place(prototype, 'pageY'), {
-        get(this: object) {
-          return readY.read(this) - frame.origin().y + scrollTop.read(scroller())
+        get(this: Touch) {
+          return readY.read(this) - touchOrigin(this).y + scrollTop.read(scroller())
         },
       }),
     ]
@@ -189,51 +209,53 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
     }),
     patch(place(Element.prototype, 'getBoundingClientRect'), {
       value: function (this: Element) {
-        return shiftRect(elementRect.call(this))
+        return shiftRect(elementRect.call(this), measuredOrigin(this))
       },
     }),
     patch(place(Element.prototype, 'getClientRects'), {
       value: function (this: Element) {
-        return shiftRects(elementRects.call(this))
+        return shiftRects(elementRects.call(this), measuredOrigin(this))
       },
     }),
     patch(place(Range.prototype, 'getBoundingClientRect'), {
       value: function (this: Range) {
-        return shiftRect(rangeRect.call(this))
+        return shiftRect(rangeRect.call(this), measuredOrigin(this.commonAncestorContainer))
       },
     }),
     patch(place(Range.prototype, 'getClientRects'), {
       value: function (this: Range) {
-        return shiftRects(rangeRects.call(this))
+        return shiftRects(rangeRects.call(this), measuredOrigin(this.commonAncestorContainer))
       },
     }),
     patch(place(MouseEvent.prototype, 'clientX'), {
       get(this: MouseEvent) {
-        return mouseX.read(this) - frame.origin().x
+        return mouseX.read(this) - pointerOrigin(this).x
       },
     }),
     patch(place(MouseEvent.prototype, 'clientY'), {
       get(this: MouseEvent) {
-        return mouseY.read(this) - frame.origin().y
+        return mouseY.read(this) - pointerOrigin(this).y
       },
     }),
     patch(place(MouseEvent.prototype, 'x'), {
       get(this: MouseEvent) {
-        return mouseX.read(this) - frame.origin().x
+        return mouseX.read(this) - pointerOrigin(this).x
       },
     }),
     patch(place(MouseEvent.prototype, 'y'), {
       get(this: MouseEvent) {
-        return mouseY.read(this) - frame.origin().y
+        return mouseY.read(this) - pointerOrigin(this).y
       },
     }),
     patch(place(MouseEvent.prototype, 'pageX'), {
       get(this: MouseEvent) {
+        if (ofTheWidget(this)) return mousePageX.read(this)
         return mouseX.read(this) - frame.origin().x + scrollLeft.read(scroller())
       },
     }),
     patch(place(MouseEvent.prototype, 'pageY'), {
       get(this: MouseEvent) {
+        if (ofTheWidget(this)) return mousePageY.read(this)
         return mouseY.read(this) - frame.origin().y + scrollTop.read(scroller())
       },
     }),
@@ -263,6 +285,12 @@ export function patchSurfaces(frame: FrameHandle, ledger: Ledger) {
     rebuild()
   })
   frame.lock(live.locked)
+  for (const [type, listener] of [
+    ['pointerdown', claim],
+    ['pointerup', release],
+    ['pointercancel', release],
+  ] as const)
+    ledger.apply({kind: 'listener', target: window, type, listener, capture: true})
   ledger.apply({
     kind: 'watch',
     observer: watcher,
@@ -291,6 +319,16 @@ export function patchMedia(frame: FrameHandle, ledger: Ledger) {
       for (const list of lists) list.recheck()
     },
   }
+}
+
+function insideWidget(target: EventTarget | Node | null): boolean {
+  let node: Node | null = target instanceof Node ? target : null
+  while (node !== null) {
+    if (node instanceof Element && node.closest(WIDGET) !== null) return true
+    const root = node.getRootNode()
+    node = root instanceof ShadowRoot ? root.host : null
+  }
+  return false
 }
 
 function bodyLocked(): boolean {

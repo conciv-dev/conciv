@@ -1,14 +1,15 @@
 import {onCleanup} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {z} from 'zod'
-import {Contract, createKeyed, Panel, Plugin, Style, type PanelTab} from '@conciv/frontend-plugin-api'
+import {createKeyed, Panel, Plugin, Slot, Style, type PanelTab} from '@conciv/frontend-plugin-api'
 import {PageOperation} from '@conciv/frontend-plugin-api/page'
 import pluginCss from './.generated/css.js'
 import {viewportErrors} from './errors/errors.js'
 import type {Size, ViewportState} from './rpc.js'
 import {install} from './runtime.js'
+import {ViewportCanvas} from './viewport-canvas.js'
 import {ViewportMachine} from './viewport-machine.js'
-import {presetId, SizeInput, ViewportPanel} from './viewport-panel.js'
+import {presetId, SizeInput, ViewportControls, ViewportPanel} from './viewport-panel.js'
 
 const GET_OPERATION = 'viewport.get'
 
@@ -19,13 +20,6 @@ const SetInput = z.object({size: SizeInput.nullable()})
 const KeptSize = z.object({size: SizeInput.nullable()})
 
 type MachineEffect = ReturnType<typeof ViewportMachine.transition>['effects'][number]
-
-type ViewportApi = {
-  readonly size: () => Size | null
-  readonly set: (size: Size | null) => void
-}
-
-export const ViewportContract = Contract.define<ViewportApi, 'viewport'>('viewport')
 
 function reasonFor(cause: unknown): ViewportMachine.ErrorCode {
   const code = typeof cause === 'object' && cause !== null ? Object.getOwnPropertyDescriptor(cause, 'code') : undefined
@@ -47,32 +41,26 @@ const viewport: Plugin.Definition = Plugin.define({
     const key = `page.${ctx.browserTab.id}`
     const kept = ctx.storage.store(key, {schema: KeptSize, initial: {size: null}, scope: 'project'})
     const machine = {state: ViewportMachine.initial}
-    const [view, setView] = createStore<{size: Size | null; busy: boolean}>({size: null, busy: false})
+    const [view, setView] = createStore<{size: Size | null}>({size: null})
 
     const run = (effect: MachineEffect): void => {
       if (effect.type === 'report-failed') {
         ctx.toast.show({title: viewportErrors[effect.error].message, variant: 'error'})
         return
       }
-      const size = effect.type === 'apply' ? effect.size : null
       try {
-        install().set(size)
+        install().set(effect.type === 'apply' ? effect.size : null)
       } catch (error) {
         ctx.log.error({message: 'the page could not be shown at that viewport size', action: 'viewport', error})
-        dispatch({type: 'failed', attempt: effect.attempt, error: reasonFor(error)})
-        return
+        dispatch({type: 'failed', error: reasonFor(error)})
       }
-      dispatch({type: 'applied', attempt: effect.attempt, size})
     }
 
     const dispatch = (event: ViewportMachine.Event): void => {
       const next = ViewportMachine.transition(machine.state, event)
       machine.state = next.state
       const size = liveSize(next.state)
-      setView({
-        size: size === null ? null : {width: size.width, height: size.height},
-        busy: next.state.status === 'applying' || next.state.status === 'clearing',
-      })
+      setView({size: size === null ? null : {width: size.width, height: size.height}})
       for (const effect of next.effects) run(effect)
     }
 
@@ -131,14 +119,26 @@ const viewport: Plugin.Definition = Plugin.define({
         <ViewportPanel
           ui={ctx.ui}
           size={shown()}
-          savedId={presetId(kept.value?.size ?? null)}
-          busy={view.busy}
+          real={() => ({width: install().real.innerWidth(), height: install().real.innerHeight()})}
           onPick={(size) => void choose(size)}
         />
       ),
     })
 
-    ctx.provide(ViewportContract, {size: shown, set: (size) => void choose(size)})
+    ctx.add(Slot, {
+      at: 'page.overlay',
+      hides: false,
+      render: () => (
+        <ViewportCanvas box={() => install().box()}>
+          <ViewportControls
+            ui={ctx.ui}
+            size={shown()}
+            real={() => ({width: install().real.innerWidth(), height: install().real.innerHeight()})}
+            onPick={(size) => void choose(size)}
+          />
+        </ViewportCanvas>
+      ),
+    })
   },
 })
 

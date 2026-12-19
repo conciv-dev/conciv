@@ -46,6 +46,7 @@
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
     "@csstools/media-query-list-parser": "catalog:",
+    "@solid-primitives/event-listener": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
     "postcss-value-parser": "catalog:",
@@ -56,7 +57,6 @@
     "@conciv/backend-test-utils": "workspace:*",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@conciv/unplugin": "workspace:*",
-    "@floating-ui/dom": "catalog:",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/test-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",
@@ -83,6 +83,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 15
+    "testBudget": 19
   }
 }

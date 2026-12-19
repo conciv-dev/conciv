@@ -5,7 +5,7 @@ const CLASS = 'conciv-vp'
 
 const LOCK = 'conciv-vp-lock'
 
-const WIDGET = '[data-conciv-root]'
+export const WIDGET = '[data-conciv-root]'
 
 const TOP_LAYER = [
   ['margin', '0'],
@@ -23,6 +23,9 @@ const TOP_LAYER = [
 
 const RULES = `html.${CLASS} {
   box-sizing: border-box !important;
+  position: relative !important;
+  left: max(0px, calc((100% - var(--conciv-w)) / 2)) !important;
+  top: max(0px, calc((100% - var(--conciv-h)) / 2)) !important;
   width: var(--conciv-w) !important;
   height: var(--conciv-h) !important;
   min-width: 0 !important;
@@ -72,6 +75,7 @@ export type FrameHandle = {
   size: () => Size
   content: () => Size
   lock: (locked: boolean) => void
+  resize: (size: Size) => void
   scroller: () => Element
 }
 
@@ -79,7 +83,7 @@ export function openFrame(size: Size, ledger: Ledger): FrameHandle {
   if (originals === undefined) throw viewportErrors.NO_RUNTIME()
   const root = document.documentElement
   const band = scrollbarBand()
-  const state = {reserved: 0, locked: false}
+  const state = {reserved: 0, locked: false, size}
   const hoisted = new Set<HTMLElement>()
   const scroller = () => (state.locked ? root : document.body)
   const style = document.createElement('style')
@@ -121,11 +125,20 @@ export function openFrame(size: Size, ledger: Ledger): FrameHandle {
       const rect = originals.measure.call(root)
       return {x: rect.x, y: rect.y}
     },
-    size: () => size,
-    content: () => ({width: size.width - state.reserved, height: size.height}),
+    size: () => state.size,
+    content: () => ({width: state.size.width - state.reserved, height: state.size.height}),
     lock: (locked: boolean) => {
       state.locked = locked
       ledger.apply({kind: 'class', target: root, name: LOCK, next: locked})
+      reserve()
+    },
+    resize: (next: Size) => {
+      state.size = next
+      for (const [name, value] of properties(next, canvasBackground()))
+        ledger.apply({kind: 'style', target: root, name: name ?? '', next: value ?? ''})
+      probe.style.width = `${next.width}px`
+      probe.style.height = `${next.height}px`
+      void probe.offsetWidth
       reserve()
     },
     scroller,
