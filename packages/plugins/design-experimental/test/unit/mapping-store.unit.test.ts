@@ -32,7 +32,7 @@ describe('a persisted mapping', () => {
     expect(StandingSchema.safeParse({state: 'lost', edge, missing: 2}).success).toBe(false)
   })
 
-  it('reads back the standing of every node it was written with, and nothing else', () => {
+  it('writes back every standing it holds, without being told which nodes to look for', () => {
     const stored = StoredMappingSchema.parse({
       edges: [edge],
       standings: [{node, standing: {state: 'matched', edge, runs: 3}}],
@@ -41,6 +41,6 @@ describe('a persisted mapping', () => {
     const mapping = reviveMapping(stored)
     expect(mapping.at(node)).toEqual({state: 'matched', edge, runs: 3})
     expect(mapping.at(absent)).toBeNull()
-    expect(persistMapping({mapping, nodes: [node, absent]})).toEqual(stored)
+    expect(persistMapping(mapping)).toEqual(stored)
   })
 })
