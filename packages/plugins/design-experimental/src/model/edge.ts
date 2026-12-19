@@ -21,7 +21,7 @@ export const CardinalitySchema = z.enum(['one', 'many-to-one', 'one-to-many', 'p
 
 export type Cardinality = z.infer<typeof CardinalitySchema>
 
-export const ScoreSchema = z.object({total: z.number(), terms: z.record(z.string(), z.number())})
+export const ScoreSchema = z.object({total: z.number(), terms: z.record(z.string().min(1), z.number())})
 
 export type Score = z.infer<typeof ScoreSchema>
 
