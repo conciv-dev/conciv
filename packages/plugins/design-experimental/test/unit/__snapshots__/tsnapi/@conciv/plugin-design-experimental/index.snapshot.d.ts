@@ -43,12 +43,22 @@ export type AutoLayout = {
 };
 export type Axis = 'row' | 'column';
 export type Ballot = z.infer<typeof BallotSchema>;
+export type Band = z.infer<typeof BandSchema>;
 export type Behaviour = z.infer<typeof BehaviourSchema>;
 export type Bleed = z.infer<typeof BleedSchema>;
 export type Box = Size & {
   readonly x: number;
   readonly y: number;
 };
+export type Candidacy = {
+  readonly of: (_: Ref) => readonly Ref[];
+  readonly dropped: number;
+};
+export type Candidates = (_: {
+  readonly left: Tree<AnyNode>;
+  readonly right: Tree<AnyNode>;
+  readonly keep: number;
+}) => Effect$1.Effect<Candidacy, DesignError>;
 export type Cardinality = z.infer<typeof CardinalitySchema>;
 export type Carrier = {
   readonly carry: (_: {
@@ -100,6 +110,11 @@ export type ContainerContext = {
   readonly type: 'normal' | 'inline-size' | 'size';
 };
 export type Control = z.infer<typeof ControlSchema>;
+export type CostMatrix = {
+  readonly left: readonly Ref[];
+  readonly right: readonly Ref[];
+  readonly at: (_: Ref, _: Ref) => Score | null;
+};
 export type Counts = {
   readonly much: number;
   readonly noticeably: number;
@@ -288,6 +303,11 @@ export type LayoutOutput = Hashed & {
 };
 export type LinesAtWidth = z.infer<typeof LinesAtWidthSchema>;
 export type Machine<In extends Hashed, Out extends Hashed> = (_: In, _: Out | null) => Out;
+export type Mapping = {
+  readonly edges: readonly Edge[];
+  readonly at: (_: Ref) => Standing | null;
+  readonly revision: number;
+};
 export type Mark = {
   readonly kind: 'image' | 'svg' | 'video';
   readonly source: string;
@@ -321,14 +341,21 @@ export type PageRef = z.infer<typeof PageRefSchema>;
 export type Paint = z.infer<typeof PaintSchema>;
 export type PaintedBy = z.infer<typeof PaintedBySchema>;
 export type PaintLayer = z.infer<typeof PaintLayerSchema>;
-export type Pairer = (_: {
+export type Pair = (_: {
   readonly kind: EdgeKind;
   readonly left: Tree<AnyNode>;
   readonly right: Tree<AnyNode>;
-  readonly pins: readonly Edge[];
-  readonly scorer: Scorer;
+  readonly seeds: readonly Seed[];
+  readonly previous: Mapping | null;
+  readonly pairing: Pairing;
   readonly deadline: Deadline;
-}) => Effect$1.Effect<Answer<readonly Edge[]>, DesignError>;
+}) => Effect$1.Effect<Answer<Mapping>, DesignError>;
+export type Pairing = {
+  readonly candidates: Candidates;
+  readonly scorer: ScorerFactory;
+  readonly solver: Solver;
+  readonly stabiliser: Stabiliser;
+};
 export type Pasted = z.infer<typeof PastedSchema>;
 export type Percent = z.infer<typeof PercentSchema>;
 export type PinInput = Hashed & {
@@ -341,32 +368,6 @@ export type PinOutput = Hashed & {
   readonly demoted: readonly Edge[];
   readonly moved: readonly Moved[];
 };
-export type PinStore = {
-  readonly edges: (_: {
-    readonly route: string;
-    readonly design: DesignRef;
-  }) => Effect$1.Effect<readonly Edge[], DesignError>;
-  readonly replace: (_: {
-    readonly route: string;
-    readonly design: DesignRef;
-    readonly under: Ref | null;
-    readonly edges: readonly Edge[];
-  }) => Effect$1.Effect<void, DesignError>;
-  readonly decide: (_: {
-    readonly route: string;
-    readonly design: DesignRef;
-    readonly decision: Decision;
-  }) => Effect$1.Effect<void, DesignError>;
-  readonly decisions: (_: {
-    readonly route: string;
-    readonly design: DesignRef;
-  }) => Effect$1.Effect<readonly Decision[], DesignError>;
-  readonly openings: (_: string) => Effect$1.Effect<KeyedFile | null, DesignError>;
-  readonly keep: (_: {
-    readonly file: string;
-    readonly keyed: KeyedFile;
-  }) => Effect$1.Effect<void, DesignError>;
-};
 export type Place = z.infer<typeof PlaceSchema>;
 export type Props = readonly PropShape[];
 export type PropShape = {
@@ -377,6 +378,7 @@ export type PropShape = {
 export type Ratio = z.infer<typeof RatioSchema>;
 export type Ref = z.infer<typeof RefSchema>;
 export type Reflow = z.infer<typeof ReflowSchema>;
+export type RefusalPrice = (_: Ref) => number;
 export type Region = z.infer<typeof RegionSchema>;
 export type Relation = z.infer<typeof RelationSchema>;
 export type Resolved = {
@@ -400,14 +402,29 @@ export type Resolver = {
 export type Score = z.infer<typeof ScoreSchema>;
 export type ScoreContext = {
   readonly parent: Edge | null;
-  readonly rules: Tolerances;
-  readonly dialect: Dialect;
+  readonly settled: Settled;
+  readonly seeds: readonly Seed[];
 };
 export type Scorer = (_: {
   readonly left: AnyNode;
   readonly right: AnyNode;
   readonly context: ScoreContext;
 }) => Score;
+export type ScorerFactory = (_: {
+  readonly left: Tree<AnyNode>;
+  readonly right: Tree<AnyNode>;
+  readonly candidacy: Candidacy;
+  readonly rules: Tolerances;
+  readonly dialect: Dialect;
+}) => Effect$1.Effect<Scorer, DesignError>;
+export type Seed = z.infer<typeof SeedSchema>;
+export type Settled = {
+  readonly below: (_: Ref, _: Ref) => {
+    readonly shared: number;
+    readonly left: number;
+    readonly right: number;
+  };
+};
 export type Setup = z.infer<typeof SetupSchema>;
 export type SiteInput = Hashed & {
   readonly jsx: string;
@@ -422,6 +439,12 @@ export type Size = {
   readonly w: number;
   readonly h: number;
 };
+export type Solver = (_: {
+  readonly costs: CostMatrix;
+  readonly cardinality: Cardinality;
+  readonly refuse: RefusalPrice;
+  readonly deadline: Deadline;
+}) => Effect$1.Effect<Answer<readonly Edge[]>, DesignError>;
 export type SourceMap = {
   readonly version: number;
   readonly mappings: string;
@@ -433,6 +456,11 @@ export type SrcNode = Hashed & {
   readonly props: Props;
   readonly children: readonly SrcNode[];
 };
+export type Stabiliser = (_: {
+  readonly fresh: readonly Edge[];
+  readonly previous: Mapping | null;
+  readonly band: Band;
+}) => Effect$1.Effect<Mapping, DesignError>;
 export type Stamper = {
   readonly transform: (_: {
     readonly code: string;
@@ -442,6 +470,22 @@ export type Stamper = {
     readonly code: string;
     readonly map: SourceMap;
   } | null, DesignError>;
+};
+export type Standing = {
+  readonly state: 'matched';
+  readonly edge: Edge;
+  readonly runs: number;
+} | {
+  readonly state: 'tentative';
+  readonly edge: Edge;
+  readonly runs: number;
+} | {
+  readonly state: 'lost';
+  readonly was: Edge;
+  readonly missing: number;
+} | {
+  readonly state: 'orphan';
+  readonly tried: readonly Ballot[];
 };
 export type Stroke = z.infer<typeof StrokeSchema>;
 export type StrokeSide = z.infer<typeof StrokeSideSchema>;
@@ -568,6 +612,12 @@ export declare const BallotSchema: z.ZodObject<{
   }, z.core.$strip>;
   won: z.ZodBoolean;
 }, z.core.$strip>;
+export declare const BandSchema: z.ZodObject<{
+  incumbent: z.ZodNumber;
+  margin: z.ZodNumber;
+  mint: z.ZodNumber;
+  retire: z.ZodNumber;
+}, z.core.$strict>;
 export declare const BehaviourSchema: z.ZodEnum<{
   "arrow-keys": "arrow-keys";
   drag: "drag";
@@ -599,6 +649,7 @@ export declare const BleedSchema: z.ZodObject<{
   }>;
   why: z.ZodString;
 }, z.core.$strict>;
+export declare const Candidates: Context.Service<Candidates, Candidates>;
 export declare const CardinalitySchema: z.ZodEnum<{
   "many-to-one": "many-to-one";
   one: "one";
@@ -3497,10 +3548,8 @@ export declare const PaintSchema: z.ZodObject<{
     inset: z.ZodBoolean;
   }, z.core.$strict>], "layer">>;
 }, z.core.$strict>;
-export declare const Pairer: Context.Service<Pairer, Pairer>;
 export declare const PastedSchema: z.ZodUnknown;
 export declare const PercentSchema: z.ZodString;
-export declare const PinStore: Context.Service<PinStore, PinStore>;
 export declare const PlaceSchema: z.ZodObject<{
   kind: z.ZodLiteral<"place">;
   target: z.ZodObject<{
@@ -3599,11 +3648,75 @@ export declare const RelationSchema: z.ZodEnum<{
   remaining: "remaining";
 }>;
 export declare const Resolver: Context.Service<Resolver, Resolver>;
-export declare const Scorer: Context.Service<Scorer, Scorer>;
+export declare const ScorerFactory: Context.Service<ScorerFactory, ScorerFactory>;
 export declare const ScoreSchema: z.ZodObject<{
   total: z.ZodNumber;
   terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
 }, z.core.$strip>;
+export declare const SeedSchema: z.ZodObject<{
+  left: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  right: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  weight: z.ZodNumber;
+  why: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    by: z.ZodLiteral<"stamp">;
+  }, z.core.$strip>, z.ZodObject<{
+    by: z.ZodLiteral<"cascade">;
+  }, z.core.$strip>, z.ZodObject<{
+    by: z.ZodLiteral<"vote">;
+    ballots: z.ZodArray<z.ZodObject<{
+      candidate: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+      score: z.ZodObject<{
+        total: z.ZodNumber;
+        terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+      }, z.core.$strip>;
+      won: z.ZodBoolean;
+    }, z.core.$strip>>;
+  }, z.core.$strip>, z.ZodObject<{
+    by: z.ZodLiteral<"name">;
+    term: z.ZodString;
+  }, z.core.$strip>, z.ZodObject<{
+    by: z.ZodLiteral<"carried">;
+    from: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+  }, z.core.$strip>, z.ZodObject<{
+    by: z.ZodLiteral<"declared">;
+  }, z.core.$strip>], "by">;
+}, z.core.$strict>;
 export declare const SetupSchema: z.ZodObject<{
   kind: z.ZodLiteral<"setup">;
   need: z.ZodEnum<{
@@ -3614,6 +3727,8 @@ export declare const SetupSchema: z.ZodObject<{
   run: z.ZodString;
   why: z.ZodString;
 }, z.core.$strict>;
+export declare const Solver: Context.Service<Solver, Solver>;
+export declare const Stabiliser: Context.Service<Stabiliser, Stabiliser>;
 export declare const Stamper: Context.Service<Stamper, Stamper>;
 export declare const StrokeSchema: z.ZodObject<{
   kind: z.ZodLiteral<"stroke">;

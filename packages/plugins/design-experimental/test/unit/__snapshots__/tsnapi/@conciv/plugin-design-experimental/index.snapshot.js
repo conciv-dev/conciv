@@ -6,8 +6,10 @@ export var AlignSchema /* const */
 export var AmountSchema /* const */
 export var AngleSchema /* const */
 export var BallotSchema /* const */
+export var BandSchema /* const */
 export var BehaviourSchema /* const */
 export var BleedSchema /* const */
+export var Candidates /* const */
 export var CardinalitySchema /* const */
 export var Carrier /* const */
 export var Catalog /* const */
@@ -48,10 +50,8 @@ export var PageRefSchema /* const */
 export var PaintedBySchema /* const */
 export var PaintLayerSchema /* const */
 export var PaintSchema /* const */
-export var Pairer /* const */
 export var PastedSchema /* const */
 export var PercentSchema /* const */
-export var PinStore /* const */
 export var PlaceSchema /* const */
 export var RatioSchema /* const */
 export var ReflowSchema /* const */
@@ -59,9 +59,12 @@ export var RefSchema /* const */
 export var RegionSchema /* const */
 export var RelationSchema /* const */
 export var Resolver /* const */
-export var Scorer /* const */
+export var ScorerFactory /* const */
 export var ScoreSchema /* const */
+export var SeedSchema /* const */
 export var SetupSchema /* const */
+export var Solver /* const */
+export var Stabiliser /* const */
 export var Stamper /* const */
 export var StrokeSchema /* const */
 export var StrokeSideSchema /* const */
