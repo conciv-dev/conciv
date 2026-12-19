@@ -1,4 +1,4 @@
-import {createMemo, For, Match, Show, Switch, type Accessor, type JSX} from 'solid-js'
+import {createMemo, Match, Show, Switch, type Accessor, type JSX} from 'solid-js'
 import {z} from 'zod'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {
@@ -58,14 +58,31 @@ export interface BasicToolProps {
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-sm leading-none font-mono'
 const TITLE_TONE = 'color-base'
-const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-mono color-muted'
-const ARG = 'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-xs leading-none font-mono color-faint'
+const SUBTITLE = 'text-cap-box flex-initial min-w-0 truncate text-sm leading-none font-mono color-muted'
+const ARG = 'text-cap-box flex-initial min-w-0 truncate text-xs leading-none font-mono color-faint'
+const ROOM_LEFT = 'flex items-center gap-2 min-w-0 basis-0 grow'
+const ARG_TRAIN = 'flex items-center gap-2 min-w-0 ms-auto'
 const DURATION = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono color-faint'
 const TAIL_TEXT = 'flex items-center gap-2 min-w-0'
 const ACTION = 'flex-none inline-flex items-center'
 
 function isTriggerTitle(value: unknown): value is TriggerTitle {
   return !(value instanceof Node) && z.object({title: z.string()}).safeParse(value).success
+}
+
+function ArgumentBoxes(props: {args: string[]; class: string}): JSX.Element {
+  return (
+    <Show when={props.args.length > 0}>
+      <span class={ROOM_LEFT}>
+        <span class={ARG_TRAIN}>
+          <span class={`${ARG}  ${props.class}`} data-agent-hidden="">
+            {props.args[0]}
+          </span>
+          <ArgumentBoxes args={props.args.slice(1)} class={props.class} />
+        </span>
+      </span>
+    </Show>
+  )
 }
 
 function statusMark(status: string | undefined): ToolRowMark {
@@ -115,18 +132,14 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
                 {title().title}
               </span>
               <Show when={!pending() || title().subtitle || title().args?.length}>
-                <Show when={title().subtitle}>
-                  {(subtitle) => (
-                    <TruncatedText class={`${SUBTITLE}  ${title().subtitleClass ?? ''}`} text={subtitle()} />
-                  )}
-                </Show>
-                <For each={title().args}>
-                  {(arg) => (
-                    <span class={`${ARG}  ${title().argsClass ?? ''}`} data-agent-hidden="">
-                      {arg}
-                    </span>
-                  )}
-                </For>
+                <span class={ROOM_LEFT}>
+                  <Show when={title().subtitle}>
+                    {(subtitle) => (
+                      <TruncatedText class={`${SUBTITLE}  ${title().subtitleClass ?? ''}`} text={subtitle()} />
+                    )}
+                  </Show>
+                  <ArgumentBoxes args={title().args ?? []} class={title().argsClass ?? ''} />
+                </span>
               </Show>
               <Show when={!pending() && title().action}>
                 <span class={ACTION}>{title().action}</span>
