@@ -48,6 +48,6 @@
     "@conciv/backend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 56
+    "testBudget": 62
   }
 }
