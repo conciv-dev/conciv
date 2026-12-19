@@ -52,6 +52,7 @@ export var corpusDesignSourceLayer /* const */
 export var corpusDirectory /* const */
 export var corpusMeasurer /* const */
 export var corpusMeasurerLayer /* const */
+export var countsWhole /* const */
 export var coverageScorer /* const */
 export var DecisionSchema /* const */
 export var DEFAULT_LIMIT /* const */
@@ -80,6 +81,7 @@ export var EmSchema /* const */
 export var EscapeSchema /* const */
 export var FillSchema /* const */
 export var fitTerms /* const */
+export var fitUnit /* const */
 export var FlowSchema /* const */
 export var GapSchema /* const */
 export var GET_DEADLINE /* const */
@@ -145,6 +147,7 @@ export var readPlacement /* const */
 export var readRevision /* const */
 export var readScored /* const */
 export var readSettled /* const */
+export var readStatedSpacings /* const */
 export var readUnpaired /* const */
 export var ReasonTagSchema /* const */
 export var ReflowSchema /* const */

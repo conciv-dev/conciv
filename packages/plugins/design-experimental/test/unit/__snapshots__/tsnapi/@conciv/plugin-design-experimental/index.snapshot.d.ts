@@ -42,7 +42,7 @@ export type AuthoredForm = string;
 export type AutoLayout = {
   readonly axis: Axis;
   readonly gap: number | null;
-  readonly padding: Insets;
+  readonly padding: Insets | null;
   readonly align: Flow['align'];
   readonly justify: Flow['justify'];
   readonly wrap: boolean;
@@ -352,6 +352,7 @@ export type HintReading = {
   readonly mapping: Mapping;
   readonly dialect: Dialect;
   readonly resolver: Resolver;
+  readonly unit: Unit | null;
   readonly region: Region;
 };
 export type IconStep = z.infer<typeof IconStepSchema>;
@@ -563,6 +564,10 @@ export type Resolved = {
   readonly tier: 'intrinsic';
   readonly value: IntrinsicValue;
 } | {
+  readonly tier: 'unit';
+  readonly multiple: number;
+  readonly declaration: UnitDeclaration;
+} | {
   readonly tier: 'escape';
   readonly px: number;
   readonly why: string;
@@ -571,6 +576,7 @@ export type Resolver = {
   readonly resolve: (_: {
     readonly value: DesignValue;
     readonly dialect: Dialect;
+    readonly unit: Unit | null;
   }) => Resolved;
 };
 export type Score = z.infer<typeof ScoreSchema>;
@@ -697,6 +703,7 @@ export type TokenEntry = {
 export type TokenInput = Hashed & {
   readonly value: DesignValue;
   readonly dialect: Dialect;
+  readonly unit: Unit | null;
 };
 export type TokenMachine = Machine<TokenInput, TokenOutput>;
 export type TokenOutput = Hashed & {
@@ -725,6 +732,16 @@ export type Typography = {
   readonly letterSpacing: number;
   readonly capHeight: number;
   readonly baseline: number;
+};
+export type Unit = {
+  readonly base: number;
+  readonly explained: number;
+  readonly stated: number;
+  readonly residuals: readonly number[];
+};
+export type UnitDeclaration = {
+  readonly name: string;
+  readonly value: string;
 };
 export type Verdict = z.infer<typeof VerdictSchema>;
 export type VerdictInput = Hashed & Scored;
@@ -1932,6 +1949,10 @@ export declare const corpusDesignSourceLayer: Layer.Layer<DesignSource, never, n
 export declare const corpusDirectory: string;
 export declare const corpusMeasurer: Measurer;
 export declare const corpusMeasurerLayer: Layer.Layer<Measurer, never, never>;
+export declare const countsWhole: (input: {
+  readonly spacing: number;
+  readonly base: number;
+}) => number | null;
 export declare const coverageScorer: CheckScorer;
 export declare const DecisionSchema: z.ZodObject<{
   node: z.ZodObject<{
@@ -3035,6 +3056,7 @@ export declare const fitTerms: (input: {
   readonly candidacy: Candidacy;
   readonly rules: Tolerances;
 }) => Fitted;
+export declare const fitUnit: (spacings: readonly number[]) => Unit | null;
 export declare const FlowSchema: z.ZodObject<{
   kind: z.ZodLiteral<"flow">;
   target: z.ZodObject<{
@@ -5026,6 +5048,7 @@ export declare const readSettled: (input: {
   readonly right: Lineage;
   readonly edges: readonly Edge[];
 }) => Settled;
+export declare const readStatedSpacings: (tree: Tree<FomNode>) => readonly number[];
 export declare const readUnpaired: (mapping: Mapping) => readonly Ref[];
 export declare const ReasonTagSchema: z.ZodEnum<{
   carried: "carried";
