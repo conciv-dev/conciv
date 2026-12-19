@@ -5,5 +5,12 @@ export {measuredScorer, STRUCTURE_WEIGHT} from './scorer.js'
 export {readLineage, readSettled, type Lineage} from './settled.js'
 export {assignmentSolver, readConfidence, readEdgeKind, readMargin} from './solver.js'
 export {bandStabiliser} from './stabiliser.js'
-export {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from './tolerances.js'
+export {
+  CHECK_DEADLINE,
+  GET_DEADLINE,
+  MEASURED_BAND,
+  MEASURED_TOLERANCES,
+  NO_DIALECT,
+  PAGE_WIDTHS,
+} from './tolerances.js'
 export {fitTerms, TERM_NAMES, type Fitted, type Raw} from './weights.js'

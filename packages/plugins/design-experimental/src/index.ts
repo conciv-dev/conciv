@@ -1,5 +1,6 @@
 export * from './bench/index.js'
 export * from './check/delta-machine.js'
+export {coverageJudge, judgeLayer} from './check/judge.js'
 export * from './check/verdict-machine.js'
 export * from './collapse/collapse-machine.js'
 export * from './corpus/corpus.js'
@@ -86,5 +87,21 @@ export type {Pair, Pairing} from './services/pair.js'
 export type {ScoreContext, Scorer, Settled} from './services/scorer.js'
 export type {CostMatrix, RefusalPrice} from './services/solver.js'
 export type {SourceMap} from './services/stamper.js'
+export {designCheckTool} from './tools/design-check.js'
+export {designGetTool} from './tools/design-get.js'
+export {DOCUMENT_NODE, readDesignRef} from './tools/design-link.js'
+export {
+  designQueryTool,
+  QueryInputSchema,
+  QueryOutputSchema,
+  type QueryInput,
+  type QueryOutput,
+} from './tools/design-query.js'
+export {readPageRef, type OpenTabId, type OpenTabs} from './tools/page.js'
 export * from './tools/schemas.js'
+export {readJudged, readPins, readUnpaired} from './tools/standings.js'
+export {makeTargets, type Targets} from './tools/targets.js'
+export {toolFailure} from './tools/tool-error.js'
+export {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION, DESIGN_TOOL_OPTIONS} from './tools/tool-options.js'
 export * from './widths/widths-machine.js'
+export {default} from './plugin.js'

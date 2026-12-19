@@ -16,6 +16,7 @@ import type {DesignRef, PageRef, Region} from '../tools/schemas.js'
 
 export type SettleInput = {
   readonly design: DesignRef
+  readonly document: unknown
   readonly page: PageRef
   readonly region: Region | null
   readonly widths: readonly number[]
@@ -23,6 +24,8 @@ export type SettleInput = {
 }
 
 export type SettleAnswer = Answer<Mapping> & {readonly paired: boolean}
+
+export type SettleServices = Candidates | DesignSource | MappingStore | Measurer | ScorerFactory | Solver | Stabiliser
 
 const NO_REVISION = 0
 
@@ -64,7 +67,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     stabiliser: yield* Stabiliser,
   }
   const target = {route: input.page.route, design: input.design}
-  const left = yield* source.read({ref: input.design})
+  const left = yield* source.read(input.document === null ? {ref: input.design} : {pasted: input.document})
   const measured = yield* measurer.read({
     page: input.page,
     widths: input.widths,

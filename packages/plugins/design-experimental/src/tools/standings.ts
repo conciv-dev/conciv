@@ -1,0 +1,27 @@
+import type {Judged} from '../model/check.js'
+import type {Mapping} from '../model/mapping.js'
+import type {Ref} from '../model/ref.js'
+
+const NONE = 0
+
+const UNPAIRED: readonly string[] = ['orphan', 'lost']
+
+export const readUnpaired = (mapping: Mapping): readonly Ref[] =>
+  mapping.standings.flatMap((entry) => (UNPAIRED.includes(entry.standing.state) ? [entry.node] : []))
+
+export const readPins = (mapping: Mapping): number => mapping.edges.filter((edge) => edge.pinned).length
+
+export const readJudged = (input: {readonly mapping: Mapping; readonly complete: boolean}): Judged => {
+  const unpaired = readUnpaired(input.mapping)
+  return {
+    deltas: [],
+    coverage: {paired: input.mapping.edges, missing: unpaired, extra: []},
+    compiled: true,
+    settled: input.mapping.standings.every((entry) => entry.standing.state === 'matched'),
+    unrendered: input.complete ? [] : unpaired,
+    counts: {
+      current: {much: NONE, noticeably: NONE, pins: readPins(input.mapping), other: unpaired.length},
+      previous: null,
+    },
+  }
+}

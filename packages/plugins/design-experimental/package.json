@@ -24,6 +24,7 @@
     "gen-migrations": "node scripts/gen-migrations.ts"
   },
   "dependencies": {
+    "@conciv/protocol": "workspace:^",
     "@effect/sql-sqlite-node": "catalog:",
     "@marcbachmann/cel-js": "catalog:",
     "drizzle-orm": "catalog:",

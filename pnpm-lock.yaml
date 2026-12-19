@@ -4236,6 +4236,9 @@ importers:
 
   packages/plugins/design-experimental:
     dependencies:
+      '@conciv/protocol':
+        specifier: workspace:^
+        version: link:../../protocol
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
         version: 4.1.5(effect@4.1.5)
