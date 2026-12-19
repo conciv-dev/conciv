@@ -74,7 +74,7 @@ function PanelLayout(): JSX.Element {
   usePanelMotion({open, panel: panelChrome.panel, morphing: place.morphing})
   const router = useRouter()
   const exitSettings = useSettingsExitLink()
-  const escape = onEscape(() => {
+  const escape = onEscape(panelChrome.panel, () => {
     const settings = exitSettings()
     if (settings) return void router.navigate(settings)
     panelChrome.close()

@@ -218,7 +218,8 @@ function QuickLayer(): JSX.Element {
     return binding ? formatForDisplay(binding) : undefined
   }
 
-  const escape = onEscape(leave)
+  let shell: HTMLElement | undefined
+  const escape = onEscape(() => shell, leave)
 
   let restoreFocus: HTMLElement | null = null
   onMount(() => {
@@ -230,6 +231,7 @@ function QuickLayer(): JSX.Element {
     <section
       class={qtShellClass()}
       data-conciv-qt
+      ref={(element) => (shell = element)}
       onKeyDown={escape}
       data-conciv-suppressed={layers.anyHiding() ? '' : undefined}
       inert={layers.anyHiding()}

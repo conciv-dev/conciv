@@ -38,7 +38,11 @@ function PipSession(): JSX.Element {
       search: {...search, open: true, new: row() === undefined ? params().sessionId : undefined},
     })
   const returnInline = (search: {popOut?: 'lost'}) => void navigate({...inline(search), replace: true})
-  const escape = onEscape(() => void navigate(inline({})))
+  let popped: HTMLElement | undefined
+  const escape = onEscape(
+    () => popped,
+    () => void navigate(inline({})),
+  )
 
   onMount(() => {
     const opened = openPipWindow({title: 'conciv', theme})
@@ -59,7 +63,12 @@ function PipSession(): JSX.Element {
       <Show when={settings.surface === 'dock' && pip()}>
         <Empty.Root
           class={POPPED_OUT}
-          asChild={(rootProps) => <section {...rootProps({'aria-label': 'conciv chat agent', onKeyDown: escape})} />}
+          asChild={(rootProps) => (
+            <section
+              {...rootProps({'aria-label': 'conciv chat agent', onKeyDown: escape})}
+              ref={(element) => (popped = element)}
+            />
+          )}
         >
           <Empty.Header>
             <Empty.Media variant="icon">
