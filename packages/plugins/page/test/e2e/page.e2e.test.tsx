@@ -27,14 +27,13 @@ describe('the page plugin in the widget', () => {
     type: z.literal('image'),
     source: z.object({type: z.literal('data'), mimeType: z.literal('image/webp'), value: z.string()}),
   })
-  const Screenshot = z.object({
-    result: z.object({
-      width: z.number(),
-      height: z.number(),
-      files: z.tuple([z.object({mime: z.literal('image/webp'), bytes: z.number()})]),
-    }),
-    files: z.array(z.unknown()),
+  const Shot = z.object({
+    width: z.number(),
+    height: z.number(),
+    warnings: z.array(z.string()).optional(),
+    files: z.tuple([z.object({mime: z.literal('image/webp'), bytes: z.number()})]),
   })
+  const Screenshot = z.object({result: Shot, files: z.array(z.unknown())})
 
   async function toolAnswer(engine: Awaited<ReturnType<typeof openPage>>, toolCallId: string) {
     const requests = await engine.requests()
@@ -58,6 +57,7 @@ describe('the page plugin in the widget', () => {
         pageCall('c8', 'settext', {selector: '#title', text: 'Fern shop'}),
         pageCall('c9', 'css', {text: '#promo { display: none }'}),
         pageCall('c10', 'screenshot', {}),
+        pageCall('c11', 'screenshot', {dpr: 2}),
         TestLLM.text('The shop is updated'),
       )
       const host = render(() => (
@@ -117,19 +117,15 @@ describe('the page plugin in the widget', () => {
       expect(within(reply).getByText('Added a class to')).toBeVisible()
       expect(within(reply).getByText('Set the text of')).toBeVisible()
       expect(within(reply).getByText('Injected CSS')).toBeVisible()
-      expect(within(reply).getByRole('img', {name: 'Took a screenshot'})).toBeVisible()
+      expect(within(reply).getAllByRole('img', {name: 'Took a screenshot'})).toHaveLength(2)
       const shot = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c10'))?.content)))
-      const [picture] = shot.files.flatMap((part) => {
-        const image = Picture.safeParse(part)
-        return image.success ? [image.data] : []
-      })
-      const sent = await (await fetch(`data:image/webp;base64,${picture?.source.value}`)).blob()
+      const plain = shot.result
+      const picture = Picture.parse(shot.files.find((part) => Picture.safeParse(part).success))
+      const sent = await (await fetch(`data:image/webp;base64,${picture.source.value}`)).blob()
       const seen = await createImageBitmap(sent)
-      expect({width: seen.width, height: seen.height, bytes: sent.size}).toEqual({
-        width: shot.result.width,
-        height: shot.result.height,
-        bytes: shot.result.files[0].bytes,
-      })
+      expect([seen.width, seen.height, sent.size]).toEqual([plain.width, plain.height, plain.files[0].bytes])
+      const sharp = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c11'))?.content))).result
+      expect([sharp.width, sharp.height, sharp.warnings]).toEqual([plain.width * 2, plain.height * 2, undefined])
       await page.viewport(375, 800)
       expect([window.innerWidth, window.innerHeight]).toEqual([375, 800])
     })

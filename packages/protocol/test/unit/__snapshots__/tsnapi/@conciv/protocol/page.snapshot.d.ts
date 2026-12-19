@@ -73,6 +73,7 @@ export declare const Command: z.ZodObject<{
   }, z.core.$strip> | z.ZodObject<{
     type: z.ZodLiteral<"screenshot">;
     exclude: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    dpr: z.ZodOptional<z.ZodNumber>;
   }, z.core.$strip> | z.ZodObject<{
     timeout: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
     type: z.ZodLiteral<"hmr">;
@@ -451,6 +452,7 @@ export declare const Definition: {
         }, z.core.$strip> | z.ZodObject<{
           type: z.ZodLiteral<"screenshot">;
           exclude: z.ZodOptional<z.ZodArray<z.ZodString>>;
+          dpr: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip> | z.ZodObject<{
           timeout: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
           type: z.ZodLiteral<"hmr">;
@@ -1348,6 +1350,7 @@ export declare const Operations: readonly [{
   description: string;
   input: z.ZodObject<{
     exclude: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    dpr: z.ZodOptional<z.ZodNumber>;
   }, z.core.$strip>;
   output: z.ZodObject<{
     width: z.ZodNumber;
@@ -1364,6 +1367,7 @@ export declare const Operations: readonly [{
   action: z.ZodObject<{
     type: z.ZodLiteral<"screenshot">;
     exclude: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    dpr: z.ZodOptional<z.ZodNumber>;
   }, z.core.$strip>;
   mutating: boolean;
   capture: "after" | "before-after" | "none";
