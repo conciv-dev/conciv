@@ -184,9 +184,9 @@ describe.concurrent('outside agents', () => {
       content: [{type: 'text', text: expect.stringContaining('Codex is disconnected from conciv')}],
     })
     expect(await widget.sessions.list({includeHidden: true})).toEqual(before)
-    await expect(outside.chat.permissionDecision({approvalId: 'approval-1', reply: 'once'})).rejects.toMatchObject(
-      refused("outside agents can't answer permission requests; decide it in the tab"),
-    )
+    await expect(
+      outside.chat.permissionDecision({sessionId: engine.session.id, approvalId: 'approval-1', reply: 'once'}),
+    ).rejects.toMatchObject(refused("outside agents can't answer permission requests; decide it in the tab"))
     await expect(outside.meta.connectHub({harness: 'claude'})).rejects.toMatchObject(
       refused("outside agents can't connect or disconnect agents; do it in the tab"),
     )
@@ -417,6 +417,7 @@ describe.concurrent('outside agents', () => {
     await askOnA.arrived
     const [pendingOnA] = pendingAsks((await connect(engine).chat.hydrate({sessionId: session})).messages)
     await connect(engine).chat.permissionDecision({
+      sessionId: session,
       approvalId: z.string().parse(pendingOnA?.approvalId),
       reply: 'always',
     })

@@ -233,17 +233,6 @@ function namedPage(input: unknown): BrowserTabId | null {
   return NamedPageSchema.safeParse(input).data?.tabId ?? null
 }
 
-export function makeSessionOs(deps: RpcDeps): SessionOs {
-  return os.use(
-    middlewareGen(function* ({context, next}) {
-      const scope = yield* callerScope(deps, context)
-      const browserTabId = yield* Effect.promise(() => callerPage(context))
-      yield* admitHubCaller(deps, {context, session: scope, browserTabId})
-      return yield* next({context: {session: scope, browserTabId}})
-    }),
-  )
-}
-
 export function makeToolCallOs(deps: RpcDeps): SessionOs {
   return os.use(
     middlewareGen(function* ({context, next}, input) {

@@ -1,8 +1,10 @@
-import {Outlet, createFileRoute} from '@tanstack/solid-router'
+import {Outlet, createFileRoute, useRouter} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
 import {useSettings} from '../app/preferences-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePanelChrome} from '../app/panel-chrome.js'
+import {leaveOnEscape} from '../lib/escape.js'
+import {useSettingsExitLink} from '../lib/view-link.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
 import {PanelFocusTrap} from '../shell/panel-focus-trap.js'
@@ -70,6 +72,14 @@ function PanelLayout(): JSX.Element {
     return place.sheet() ? 'sheet' : 'float'
   }
   usePanelMotion({open, panel: panelChrome.panel, morphing: place.morphing})
+  const router = useRouter()
+  const exitSettings = useSettingsExitLink()
+  const escape = leaveOnEscape(() => {
+    if (!open()) return
+    const settings = exitSettings()
+    if (settings) return void router.navigate(settings)
+    panelChrome.close()
+  })
 
   const mounted = createMemo((was: boolean) => was || open(), false)
 
@@ -79,6 +89,7 @@ function PanelLayout(): JSX.Element {
         <section
           class={panelClass({look: look(), open: open(), docked: place.dock.drawer()})}
           data-conciv-panel
+          onKeyDown={escape}
           data-conciv-suppressed={layers.anyHiding() ? '' : undefined}
           inert={layers.anyHiding()}
           aria-hidden={layers.anyHiding() || undefined}
