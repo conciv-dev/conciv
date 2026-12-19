@@ -50,7 +50,10 @@ export type AutoLayout = {
 };
 export type Axis = 'row' | 'column';
 export type Ballot = z.infer<typeof BallotSchema>;
+export type BallotFacts = z.infer<typeof BallotFactsSchema>;
+export type BallotRow = z.infer<typeof BallotRowSchema>;
 export type Band = z.infer<typeof BandSchema>;
+export type Banded = z.infer<typeof BandedSchema>;
 export type Behaviour = z.infer<typeof BehaviourSchema>;
 export type Bench = {
   readonly run: (_: {
@@ -91,10 +94,23 @@ export type Carrier = {
 export type Catalog = {
   readonly at: (_: Fingerprint) => Effect$1.Effect<Tree<SrcNode>, DesignError>;
 };
+export type Cel = {
+  readonly compile: (_: CelPart, _: string) => Effect$1.Effect<CelProgram, DesignError>;
+  readonly evaluate: (_: CelProgram, _: Readonly<Record<string, unknown>>) => Effect$1.Effect<unknown, DesignError>;
+};
+export type CelPart = 'where' | 'select';
+export type CelProgram = {
+  readonly part: CelPart;
+  readonly run: ParseResult;
+};
 export type Ch = z.infer<typeof ChSchema>;
+export type Change = z.infer<typeof ChangeSchema>;
 export type ChannelOrder = z.infer<typeof ChannelOrderSchema>;
 export type CheckInput = z.infer<typeof CheckInputSchema>;
 export type CheckOutput = z.infer<typeof CheckOutputSchema>;
+export type CheckScorer = {
+  readonly verdict: (_: Scored) => Verdict;
+};
 export type CollapseInput = Hashed & {
   readonly tree: Tree<FomNode>;
 };
@@ -134,7 +150,7 @@ export type Contest = z.infer<typeof ContestSchema>;
 export type Control = z.infer<typeof ControlSchema>;
 export type Corpus = {
   readonly fit: readonly LabelledPage[];
-  readonly judge: readonly LabelledPage[];
+  readonly held: readonly LabelledPage[];
 };
 export type CostMatrix = {
   readonly left: readonly Ref[];
@@ -232,8 +248,10 @@ export type Drifted = {
   readonly propped: readonly Propped[];
 };
 export type Edge = z.infer<typeof EdgeSchema>;
+export type EdgeFacts = z.infer<typeof EdgeFactsSchema>;
 export type EdgeKind = z.infer<typeof EdgeKindSchema>;
 export type EdgeReason = z.infer<typeof EdgeReasonSchema>;
+export type EdgeRow = z.infer<typeof EdgeRowSchema>;
 export type Edit = z.infer<typeof EditSchema>;
 export type Effect = z.infer<typeof EffectSchema>;
 export type EffectLayer = z.infer<typeof EffectLayerSchema>;
@@ -247,9 +265,17 @@ export type ElementsOutput = Hashed & {
 };
 export type Em = z.infer<typeof EmSchema>;
 export type Escape = z.infer<typeof EscapeSchema>;
+export type Family = 'container' | 'text' | 'graphic';
 export type Fill = z.infer<typeof FillSchema>;
 export type Fingerprint = string & {
   readonly [fingerprint]: true;
+};
+export type Fitted = {
+  readonly shift: Shift;
+  readonly scale: number;
+  readonly chance: Raw;
+  readonly agreement: Raw;
+  readonly weights: Raw;
 };
 export type Flow = z.infer<typeof FlowSchema>;
 export type FomKind = 'frame' | 'group' | 'text' | 'vector' | 'image' | 'instance' | 'component';
@@ -316,20 +342,6 @@ export type Insets = {
   readonly left: number;
 };
 export type IntrinsicValue = Relation | Ratio | Percent | Ch;
-export type Judge = {
-  readonly verdict: (_: Judged) => Verdict;
-};
-export type Judged = {
-  readonly deltas: readonly Delta[];
-  readonly coverage: Coverage;
-  readonly compiled: boolean;
-  readonly settled: boolean;
-  readonly unrendered: readonly Ref[];
-  readonly counts: {
-    readonly current: Counts;
-    readonly previous: Counts | null;
-  };
-};
 export type KeyedFile = {
   readonly file: string;
   readonly openings: Readonly<Record<number, KeyedOpening>>;
@@ -362,6 +374,10 @@ export type LayoutMachine = Machine<LayoutInput, LayoutOutput>;
 export type LayoutOutput = Hashed & {
   readonly flows: readonly Flow[];
 };
+export type Lineage = {
+  readonly parents: ReadonlyMap<string, string>;
+  readonly descendants: ReadonlyMap<string, number>;
+};
 export type LinesAtWidth = z.infer<typeof LinesAtWidthSchema>;
 export type Machine<In extends Hashed, Out extends Hashed> = (_: In, _: Out | null) => Out;
 export type Mapping = {
@@ -371,13 +387,8 @@ export type Mapping = {
   readonly revision: number;
 };
 export type MappingStore = {
-  readonly read: (_: {
-    readonly route: string;
-    readonly design: DesignRef;
-  }) => Effect$1.Effect<Mapping | null, DesignError>;
-  readonly write: (_: {
-    readonly route: string;
-    readonly design: DesignRef;
+  readonly read: (_: MappingTarget) => Effect$1.Effect<Mapping | null, DesignError>;
+  readonly write: (_: MappingTarget & {
     readonly mapping: Mapping;
   }) => Effect$1.Effect<void, DesignError>;
   readonly openings: (_: string) => Effect$1.Effect<KeyedFile | null, DesignError>;
@@ -385,6 +396,16 @@ export type MappingStore = {
     readonly file: string;
     readonly keyed: KeyedFile;
   }) => Effect$1.Effect<void, DesignError>;
+  readonly edgesWhere: (_: MappingTarget & Query) => Effect$1.Effect<Page<EdgeFacts>, DesignError>;
+  readonly ballotsWhere: (_: MappingTarget & Query) => Effect$1.Effect<Page<BallotFacts>, DesignError>;
+  readonly calibration: (_: MappingTarget & {
+    readonly bands: readonly number[];
+    readonly revision?: number;
+  }) => Effect$1.Effect<readonly Banded[], DesignError>;
+  readonly moved: (_: MappingTarget & {
+    readonly from: number;
+    readonly to: number;
+  }) => Effect$1.Effect<readonly Change[], DesignError>;
 };
 export type Mark = {
   readonly kind: 'image' | 'svg' | 'video';
@@ -414,7 +435,15 @@ export type Opening = {
   readonly line: number;
   readonly column: number;
 };
+export type OpenTabId = Parameters<OpenTabs['byId']>[0];
+export type OpenTabs = Pick<BrowserTabDomain, 'byId'>;
+export type Order = z.infer<typeof OrderSchema>;
 export type Pad = z.infer<typeof PadSchema>;
+export type Page<Row> = {
+  readonly results: readonly Row[];
+  readonly total: number;
+  readonly next: string | null;
+};
 export type PageRef = z.infer<typeof PageRefSchema>;
 export type PageScore = z.infer<typeof PageScoreSchema>;
 export type Paint = z.infer<typeof PaintSchema>;
@@ -436,6 +465,19 @@ export type Pairing = {
   readonly solver: Solver;
   readonly stabiliser: Stabiliser;
 };
+export type PairInput = {
+  readonly kind: EdgeKind;
+  readonly left: Tree<AnyNode>;
+  readonly right: Tree<AnyNode>;
+  readonly seeds: readonly Seed[];
+  readonly previous: Mapping | null;
+  readonly pairing: Pairing;
+  readonly deadline: Deadline;
+  readonly rules: Tolerances;
+  readonly dialect: Dialect;
+  readonly band: Band;
+  readonly keep: number;
+};
 export type Pasted = z.infer<typeof PastedSchema>;
 export type Percent = z.infer<typeof PercentSchema>;
 export type PinInput = Hashed & {
@@ -450,6 +492,14 @@ export type PinOutput = Hashed & {
 };
 export type Place = z.infer<typeof PlaceSchema>;
 export type Placed = z.infer<typeof PlacedSchema>;
+export type Placement = {
+  readonly box: Box;
+  readonly text: string;
+  readonly name: string;
+  readonly family: Family;
+  readonly marked: boolean;
+  readonly leaf: boolean;
+};
 export type Propped = {
   readonly edge: Edge;
   readonly cold: Score;
@@ -461,7 +511,19 @@ export type PropShape = {
   readonly kind: 'token' | 'text' | 'enum' | 'boolean' | 'node';
   readonly values: readonly string[];
 };
+export type Query = z.infer<typeof QuerySchema>;
+export type QueryInput = z.infer<typeof QueryInputSchema>;
+export type QueryOutput = z.infer<typeof QueryOutputSchema>;
 export type Ratio = z.infer<typeof RatioSchema>;
+export type Raw = {
+  readonly geometry: number;
+  readonly text: number;
+  readonly label: number;
+  readonly family: number;
+  readonly mark: number;
+  readonly extent: number;
+};
+export type ReasonTag = z.infer<typeof ReasonTagSchema>;
 export type Ref = z.infer<typeof RefSchema>;
 export type Reflow = z.infer<typeof ReflowSchema>;
 export type RefusalPrice = (_: Ref) => number;
@@ -497,6 +559,17 @@ export type ScoreContext = {
   readonly settled: Settled;
   readonly seeds: readonly Seed[];
 };
+export type Scored = {
+  readonly deltas: readonly Delta[];
+  readonly coverage: Coverage;
+  readonly compiled: boolean;
+  readonly settled: boolean;
+  readonly unrendered: readonly Ref[];
+  readonly counts: {
+    readonly current: Counts;
+    readonly previous: Counts | null;
+  };
+};
 export type Scorer = (_: {
   readonly left: AnyNode;
   readonly right: AnyNode;
@@ -510,12 +583,23 @@ export type ScorerFactory = (_: {
   readonly dialect: Dialect;
 }) => Effect$1.Effect<Scorer, DesignError>;
 export type Seed = z.infer<typeof SeedSchema>;
+export type SettleAnswer = Answer<Mapping> & {
+  readonly paired: boolean;
+};
 export type Settled = {
   readonly below: (_: Ref, _: Ref) => {
     readonly shared: number;
     readonly left: number;
     readonly right: number;
   };
+};
+export type SettleInput = {
+  readonly design: DesignRef;
+  readonly document: Pasted | null;
+  readonly page: PageRef;
+  readonly region: Region | null;
+  readonly widths: readonly number[];
+  readonly deadline: Deadline;
 };
 export type Setup = z.infer<typeof SetupSchema>;
 export type Side = z.infer<typeof SideSchema>;
@@ -567,9 +651,15 @@ export type Stamper = {
 };
 export type Standing = z.infer<typeof StandingSchema>;
 export type StandingEntry = z.infer<typeof StandingEntrySchema>;
+export type StandingState = z.infer<typeof StandingStateSchema>;
+export type StoreDatabase = Effect$1.Success<typeof makeStoreDb>;
 export type StoredMapping = z.infer<typeof StoredMappingSchema>;
 export type Stroke = z.infer<typeof StrokeSchema>;
 export type StrokeSide = z.infer<typeof StrokeSideSchema>;
+export type Targets = {
+  readonly remember: (_: MappingTarget) => Effect$1.Effect<void>;
+  readonly recall: (_: string) => Effect$1.Effect<DesignRef | null>;
+};
 export type TextRun = {
   readonly content: string;
   readonly typography: Typography;
@@ -615,7 +705,7 @@ export type Typography = {
   readonly baseline: number;
 };
 export type Verdict = z.infer<typeof VerdictSchema>;
-export type VerdictInput = Hashed & Judged;
+export type VerdictInput = Hashed & Scored;
 export type VerdictMachine = Machine<VerdictInput, VerdictOutput>;
 export type VerdictOutput = Hashed & {
   readonly verdict: Verdict;
@@ -638,6 +728,10 @@ export type WidthsOutput = Hashed & {
 // #endregion
 
 // #region Variables
+export declare const accountFor: (input: {
+  readonly gold: LabelledPage['gold'];
+  readonly chosen: ReadonlyMap<string, string>;
+}) => Placed;
 export declare const AlignSchema: z.ZodObject<{
   kind: z.ZodLiteral<"align">;
   target: z.ZodObject<{
@@ -669,10 +763,215 @@ export declare const AmountSchema: z.ZodUnion<readonly [z.ZodObject<{
 }>]>;
 export declare const Anchor: Context.Service<Anchor, Anchor>;
 export declare const AngleSchema: z.ZodString;
+export declare const applyEdit: (page: LabelledPage, edit: Edit) => LabelledPage | null;
+export declare const assignmentSolver: Solver;
 export declare const AsymmetrySchema: z.ZodObject<{
   missingCost: z.ZodNumber;
   extraCost: z.ZodNumber;
 }, z.core.$strict>;
+export declare const BallotFactsSchema: z.ZodObject<{
+  kind: z.ZodEnum<{
+    "com-dom": "com-dom";
+    "com-src": "com-src";
+    "dom-cssom": "dom-cssom";
+    "fom-com": "fom-com";
+    "fom-dom": "fom-dom";
+    "fom-fom": "fom-fom";
+    "fom-src": "fom-src";
+  }>;
+  leftKey: z.ZodString;
+  candidateKey: z.ZodString;
+  score: z.ZodNumber;
+  terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+  won: z.ZodBoolean;
+  seq: z.ZodNumber;
+  revision: z.ZodNumber;
+  at: z.ZodNumber;
+}, z.core.$strip>;
+export declare const BallotRowSchema: z.ZodObject<{
+  kind: z.ZodEnum<{
+    "com-dom": "com-dom";
+    "com-src": "com-src";
+    "dom-cssom": "dom-cssom";
+    "fom-com": "fom-com";
+    "fom-dom": "fom-dom";
+    "fom-fom": "fom-fom";
+    "fom-src": "fom-src";
+  }>;
+  leftKey: z.ZodString;
+  candidateKey: z.ZodString;
+  score: z.ZodNumber;
+  terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+  won: z.ZodBoolean;
+}, z.core.$strip>;
+export declare const ballots: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+  name: "ballots";
+  schema: undefined;
+  columns: {
+    seq: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: true;
+      isPrimaryKey: true;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    target: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    revision: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    at: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    kind: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "string";
+      data: "com-dom" | "com-src" | "dom-cssom" | "fom-com" | "fom-dom" | "fom-fom" | "fom-src";
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    leftKey: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    candidateKey: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    score: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "number double";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    terms: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "object json";
+      data: Record<string, number>;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    won: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "ballots";
+      dataType: "boolean";
+      data: boolean;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+  };
+  dialect: 'sqlite';
+  isAlias: false;
+}>;
 export declare const BallotSchema: z.ZodObject<{
   candidate: z.ZodObject<{
     model: z.ZodEnum<{
@@ -690,12 +989,21 @@ export declare const BallotSchema: z.ZodObject<{
   }, z.core.$strip>;
   won: z.ZodBoolean;
 }, z.core.$strip>;
+export declare const BandedSchema: z.ZodObject<{
+  from: z.ZodNullable<z.ZodNumber>;
+  to: z.ZodNullable<z.ZodNumber>;
+  pairs: z.ZodNumber;
+  matched: z.ZodNumber;
+  ballots: z.ZodNumber;
+  share: z.ZodNumber;
+}, z.core.$strip>;
 export declare const BandSchema: z.ZodObject<{
   incumbent: z.ZodNumber;
   margin: z.ZodNumber;
   mint: z.ZodNumber;
   retire: z.ZodNumber;
 }, z.core.$strict>;
+export declare const bandStabiliser: Stabiliser;
 export declare const BehaviourSchema: z.ZodEnum<{
   "arrow-keys": "arrow-keys";
   drag: "drag";
@@ -740,6 +1048,7 @@ export declare const BundleSchema: z.ZodObject<{
   ancestor: z.ZodNullable<z.ZodString>;
 }, z.core.$strict>;
 export declare const Candidates: Context.Service<Candidates, Candidates>;
+export declare const CANDIDATES_KEPT: number;
 export declare const CardinalitySchema: z.ZodEnum<{
   "many-to-one": "many-to-one";
   one: "one";
@@ -748,7 +1057,128 @@ export declare const CardinalitySchema: z.ZodEnum<{
 }>;
 export declare const Carrier: Context.Service<Carrier, Carrier>;
 export declare const Catalog: Context.Service<Catalog, Catalog>;
+export declare const Cel: Context.Service<Cel, Cel>;
+export declare const celLayer: Layer.Layer<Cel, never, never>;
+export declare const ChangeSchema: z.ZodObject<{
+  node: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  was: z.ZodNullable<z.ZodIntersection<z.ZodObject<{
+    kind: z.ZodEnum<{
+      "com-dom": "com-dom";
+      "com-src": "com-src";
+      "dom-cssom": "dom-cssom";
+      "fom-com": "fom-com";
+      "fom-dom": "fom-dom";
+      "fom-fom": "fom-fom";
+      "fom-src": "fom-src";
+    }>;
+    leftKey: z.ZodString;
+    rightKey: z.ZodNullable<z.ZodString>;
+    state: z.ZodEnum<{
+      lost: "lost";
+      matched: "matched";
+      orphan: "orphan";
+      tentative: "tentative";
+    }>;
+    runs: z.ZodNumber;
+    missing: z.ZodNumber;
+    cardinality: z.ZodNullable<z.ZodEnum<{
+      "many-to-one": "many-to-one";
+      one: "one";
+      "one-to-many": "one-to-many";
+      "painted-by": "painted-by";
+    }>>;
+    confidence: z.ZodNullable<z.ZodNumber>;
+    margin: z.ZodNullable<z.ZodNumber>;
+    pinned: z.ZodNullable<z.ZodBoolean>;
+    reason: z.ZodNullable<z.ZodEnum<{
+      carried: "carried";
+      cascade: "cascade";
+      declared: "declared";
+      name: "name";
+      stamp: "stamp";
+      vote: "vote";
+    }>>;
+    reasonDetail: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    movedFrom: z.ZodNullable<z.ZodString>;
+    movedWhy: z.ZodNullable<z.ZodEnum<{
+      carried: "carried";
+      cascade: "cascade";
+      declared: "declared";
+      name: "name";
+      stamp: "stamp";
+      vote: "vote";
+    }>>;
+  }, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    revision: z.ZodNumber;
+    at: z.ZodNumber;
+  }, z.core.$strip>>>;
+  now: z.ZodNullable<z.ZodIntersection<z.ZodObject<{
+    kind: z.ZodEnum<{
+      "com-dom": "com-dom";
+      "com-src": "com-src";
+      "dom-cssom": "dom-cssom";
+      "fom-com": "fom-com";
+      "fom-dom": "fom-dom";
+      "fom-fom": "fom-fom";
+      "fom-src": "fom-src";
+    }>;
+    leftKey: z.ZodString;
+    rightKey: z.ZodNullable<z.ZodString>;
+    state: z.ZodEnum<{
+      lost: "lost";
+      matched: "matched";
+      orphan: "orphan";
+      tentative: "tentative";
+    }>;
+    runs: z.ZodNumber;
+    missing: z.ZodNumber;
+    cardinality: z.ZodNullable<z.ZodEnum<{
+      "many-to-one": "many-to-one";
+      one: "one";
+      "one-to-many": "one-to-many";
+      "painted-by": "painted-by";
+    }>>;
+    confidence: z.ZodNullable<z.ZodNumber>;
+    margin: z.ZodNullable<z.ZodNumber>;
+    pinned: z.ZodNullable<z.ZodBoolean>;
+    reason: z.ZodNullable<z.ZodEnum<{
+      carried: "carried";
+      cascade: "cascade";
+      declared: "declared";
+      name: "name";
+      stamp: "stamp";
+      vote: "vote";
+    }>>;
+    reasonDetail: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    movedFrom: z.ZodNullable<z.ZodString>;
+    movedWhy: z.ZodNullable<z.ZodEnum<{
+      carried: "carried";
+      cascade: "cascade";
+      declared: "declared";
+      name: "name";
+      stamp: "stamp";
+      vote: "vote";
+    }>>;
+  }, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    revision: z.ZodNumber;
+    at: z.ZodNumber;
+  }, z.core.$strip>>>;
+}, z.core.$strip>;
 export declare const ChannelOrderSchema: z.ZodTuple<[z.ZodLiteral<"position">, z.ZodLiteral<"length">, z.ZodLiteral<"angle">, z.ZodLiteral<"area">, z.ZodLiteral<"color">], null>;
+export declare const CHECK_DEADLINE: {
+  ms: number;
+};
 export declare const CheckInputSchema: z.ZodObject<{
   region: z.ZodObject<{
     key: z.ZodString;
@@ -1414,6 +1844,8 @@ export declare const CheckOutputSchema: z.ZodObject<{
     key: z.ZodString;
   }, z.core.$strip>>;
 }, z.core.$strip>;
+export declare const CheckScorer: Context.Service<CheckScorer, CheckScorer>;
+export declare const checkScorerLayer: Layer.Layer<CheckScorer, never, never>;
 export declare const ChSchema: z.ZodString;
 export declare const Collapser: Context.Service<Collapser, Collapser>;
 export declare const ColorToleranceSchema: z.ZodObject<{
@@ -1463,6 +1895,18 @@ export declare const ControlSchema: z.ZodObject<{
     type: "type";
   }>>;
 }, z.core.$strict>;
+export declare const CORPUS_PAGES: readonly {
+  readonly page: string;
+  readonly design: string;
+}[];
+export declare const corpusBench: Bench;
+export declare const corpusDesigns: () => readonly string[];
+export declare const corpusDesignSource: DesignSource;
+export declare const corpusDesignSourceLayer: Layer.Layer<DesignSource, never, never>;
+export declare const corpusDirectory: string;
+export declare const corpusMeasurer: Measurer;
+export declare const corpusMeasurerLayer: Layer.Layer<Measurer, never, never>;
+export declare const coverageScorer: CheckScorer;
 export declare const DecisionSchema: z.ZodObject<{
   node: z.ZodObject<{
     model: z.ZodEnum<{
@@ -1498,6 +1942,18 @@ export declare const DecisionSchema: z.ZodObject<{
     person: "person";
   }>;
 }, z.core.$strip>;
+export declare const DEFAULT_LIMIT: number;
+export declare const DESIGN_NAMESPACE: string;
+export declare const DESIGN_NAMESPACE_DESCRIPTION: string;
+export declare const DESIGN_TOOL_OPTIONS: {
+  namespace: string;
+  codemode: false;
+};
+export declare const designCheckTool: (input: {
+  readonly services: Context.Context<SettleServices | CheckScorer>;
+  readonly tabs: OpenTabs;
+  readonly targets: Targets;
+}) => Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema>;
 export declare const designErrors: import("evlog").ErrorCatalog<"design-experimental", {
   readonly SOURCE_UNREACHABLE: {
     readonly status: 502;
@@ -1529,6 +1985,31 @@ export declare const designErrors: import("evlog").ErrorCatalog<"design-experime
     readonly why: "The tab closed, reloaded or navigated away while it was being measured.";
     readonly fix: "Ask the user to open the page again and wait for it to connect, then call design_check again.";
   };
+  readonly CEL_PARSE: {
+    readonly status: 400;
+    readonly message: ({ part, detail }: {
+      part: string;
+      detail: string;
+    }) => string;
+    readonly why: "The CEL expression is not valid, or it reaches past the limits the store sets on an expression.";
+    readonly fix: "Fix the expression where the detail points, then call the tool again.";
+  };
+  readonly CEL_EVAL: {
+    readonly status: 400;
+    readonly message: ({ part, detail }: {
+      part: string;
+      detail: string;
+    }) => string;
+    readonly why: "The expression ran against a row it cannot read, or it asked for more than the limits allow.";
+    readonly fix: "Guard the field the expression reads, then call the tool again.";
+  };
+  readonly STORE: {
+    readonly message: ({ detail }: {
+      detail: string;
+    }) => string;
+    readonly why: "The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.";
+    readonly fix: "Check the plugin storage directory is writable, then call the tool again.";
+  };
   readonly DEADLINE_PASSED: {
     readonly status: 504;
     readonly message: ({ ms }: {
@@ -1538,12 +2019,74 @@ export declare const designErrors: import("evlog").ErrorCatalog<"design-experime
     readonly fix: "Read the partial answer, then call again for what it lists as pending.";
   };
 }>;
+export declare const designGetTool: (input: {
+  readonly services: Context.Context<SettleServices | CheckScorer>;
+  readonly tabs: OpenTabs;
+  readonly targets: Targets;
+}) => Tool.Info<typeof GetInputSchema, typeof GetOutputSchema>;
+export declare const designQueryTool: (input: {
+  readonly services: Context.Context<SettleServices | CheckScorer>;
+  readonly targets: Targets;
+}) => Tool.Info<typeof QueryInputSchema, typeof QueryOutputSchema>;
 export declare const DesignRefSchema: z.ZodObject<{
   file: z.ZodString;
   node: z.ZodString;
 }, z.core.$strip>;
 export declare const DesignSource: Context.Service<DesignSource, DesignSource>;
+export declare const DOCUMENT_NODE: string;
 export declare const Drift: Context.Service<Drift, Drift>;
+export declare const EdgeFactsSchema: z.ZodIntersection<z.ZodObject<{
+  kind: z.ZodEnum<{
+    "com-dom": "com-dom";
+    "com-src": "com-src";
+    "dom-cssom": "dom-cssom";
+    "fom-com": "fom-com";
+    "fom-dom": "fom-dom";
+    "fom-fom": "fom-fom";
+    "fom-src": "fom-src";
+  }>;
+  leftKey: z.ZodString;
+  rightKey: z.ZodNullable<z.ZodString>;
+  state: z.ZodEnum<{
+    lost: "lost";
+    matched: "matched";
+    orphan: "orphan";
+    tentative: "tentative";
+  }>;
+  runs: z.ZodNumber;
+  missing: z.ZodNumber;
+  cardinality: z.ZodNullable<z.ZodEnum<{
+    "many-to-one": "many-to-one";
+    one: "one";
+    "one-to-many": "one-to-many";
+    "painted-by": "painted-by";
+  }>>;
+  confidence: z.ZodNullable<z.ZodNumber>;
+  margin: z.ZodNullable<z.ZodNumber>;
+  pinned: z.ZodNullable<z.ZodBoolean>;
+  reason: z.ZodNullable<z.ZodEnum<{
+    carried: "carried";
+    cascade: "cascade";
+    declared: "declared";
+    name: "name";
+    stamp: "stamp";
+    vote: "vote";
+  }>>;
+  reasonDetail: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+  movedFrom: z.ZodNullable<z.ZodString>;
+  movedWhy: z.ZodNullable<z.ZodEnum<{
+    carried: "carried";
+    cascade: "cascade";
+    declared: "declared";
+    name: "name";
+    stamp: "stamp";
+    vote: "vote";
+  }>>;
+}, z.core.$strip>, z.ZodObject<{
+  seq: z.ZodNumber;
+  revision: z.ZodNumber;
+  at: z.ZodNumber;
+}, z.core.$strip>>;
 export declare const EdgeKindSchema: z.ZodEnum<{
   "com-dom": "com-dom";
   "com-src": "com-src";
@@ -1595,6 +2138,350 @@ export declare const EdgeReasonSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>, z.ZodObject<{
   by: z.ZodLiteral<"declared">;
 }, z.core.$strip>], "by">;
+export declare const EdgeRowSchema: z.ZodObject<{
+  kind: z.ZodEnum<{
+    "com-dom": "com-dom";
+    "com-src": "com-src";
+    "dom-cssom": "dom-cssom";
+    "fom-com": "fom-com";
+    "fom-dom": "fom-dom";
+    "fom-fom": "fom-fom";
+    "fom-src": "fom-src";
+  }>;
+  leftKey: z.ZodString;
+  rightKey: z.ZodNullable<z.ZodString>;
+  state: z.ZodEnum<{
+    lost: "lost";
+    matched: "matched";
+    orphan: "orphan";
+    tentative: "tentative";
+  }>;
+  runs: z.ZodNumber;
+  missing: z.ZodNumber;
+  cardinality: z.ZodNullable<z.ZodEnum<{
+    "many-to-one": "many-to-one";
+    one: "one";
+    "one-to-many": "one-to-many";
+    "painted-by": "painted-by";
+  }>>;
+  confidence: z.ZodNullable<z.ZodNumber>;
+  margin: z.ZodNullable<z.ZodNumber>;
+  pinned: z.ZodNullable<z.ZodBoolean>;
+  reason: z.ZodNullable<z.ZodEnum<{
+    carried: "carried";
+    cascade: "cascade";
+    declared: "declared";
+    name: "name";
+    stamp: "stamp";
+    vote: "vote";
+  }>>;
+  reasonDetail: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+  movedFrom: z.ZodNullable<z.ZodString>;
+  movedWhy: z.ZodNullable<z.ZodEnum<{
+    carried: "carried";
+    cascade: "cascade";
+    declared: "declared";
+    name: "name";
+    stamp: "stamp";
+    vote: "vote";
+  }>>;
+}, z.core.$strip>;
+export declare const edges: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+  name: "edges";
+  schema: undefined;
+  columns: {
+    seq: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: true;
+      isPrimaryKey: true;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    target: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    revision: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    at: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    kind: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "string";
+      data: "com-dom" | "com-src" | "dom-cssom" | "fom-com" | "fom-dom" | "fom-fom" | "fom-src";
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    leftKey: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    rightKey: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    state: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "string";
+      data: "lost" | "matched" | "orphan" | "tentative";
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    runs: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    missing: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    cardinality: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "string";
+      data: "many-to-one" | "one" | "one-to-many" | "painted-by";
+      driverParam: string;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    confidence: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "number double";
+      data: number;
+      driverParam: number;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    margin: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "number double";
+      data: number;
+      driverParam: number;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    pinned: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "boolean";
+      data: boolean;
+      driverParam: number;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    reason: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "string";
+      data: "carried" | "cascade" | "declared" | "name" | "stamp" | "vote";
+      driverParam: string;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    reasonDetail: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "object json";
+      data: Readonly<Record<string, unknown>>;
+      driverParam: string;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    movedFrom: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    movedWhy: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "edges";
+      dataType: "string";
+      data: "carried" | "cascade" | "declared" | "name" | "stamp" | "vote";
+      driverParam: string;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+  };
+  dialect: 'sqlite';
+  isAlias: false;
+}>;
 export declare const EdgeSchema: z.ZodObject<{
   kind: z.ZodEnum<{
     "com-dom": "com-dom";
@@ -2115,6 +3002,12 @@ export declare const FillSchema: z.ZodObject<{
     zero: "zero";
   }>;
 }, z.core.$strict>;
+export declare const fitTerms: (input: {
+  readonly left: readonly Sided[];
+  readonly right: readonly Sided[];
+  readonly candidacy: Candidacy;
+  readonly rules: Tolerances;
+}) => Fitted;
 export declare const FlowSchema: z.ZodObject<{
   kind: z.ZodLiteral<"flow">;
   target: z.ZodObject<{
@@ -2181,6 +3074,9 @@ export declare const GapSchema: z.ZodObject<{
     row: "row";
   }>;
 }, z.core.$strict>;
+export declare const GET_DEADLINE: {
+  ms: number;
+};
 export declare const GetInputSchema: z.ZodObject<{
   design: z.ZodString;
   page: z.ZodNullable<z.ZodObject<{
@@ -3497,12 +4393,31 @@ export declare const IconStepSchema: z.ZodEnum<{
   "icon-xl": "icon-xl";
   "icon-xs": "icon-xs";
 }>;
-export declare const Judge: Context.Service<Judge, Judge>;
 export declare const LinesAtWidthSchema: z.ZodObject<{
   lines: z.ZodString;
   at: z.ZodString;
 }, z.core.$strict>;
+export declare const loadCorpus: () => Promise<readonly LabelledPage[]>;
+export declare const loadCorpusPage: (entry: {
+  readonly page: string;
+  readonly design: string;
+}) => Promise<LabelledPage>;
+export declare const loadDesignTree: (design: string) => Promise<Tree<FomNode>>;
+export declare const loadPageTree: (page: string) => Promise<Tree<DomNode>>;
+export declare const makeTargets: Effect$1.Effect<Targets>;
 export declare const MappingStore: Context.Service<MappingStore, MappingStore>;
+export declare const mappingStoreLayer: (project: string) => Layer.Layer<MappingStore, never, Cel | (import("drizzle-orm/effect-sqlite-node").EffectSQLiteNodeDatabase<import("drizzle-orm").EmptyRelations> & {
+  $client: SqliteClient.SqliteClient;
+})>;
+export declare const matchesRow: (cel: Cel, program: CelProgram | null, row: Readonly<Record<string, unknown>>) => Effect$1.Effect<boolean, DesignError>;
+export declare const MEASURED_BAND: {
+  incumbent: number;
+  margin: number;
+  mint: number;
+  retire: number;
+};
+export declare const MEASURED_TOLERANCES: Tolerances;
+export declare const measuredScorer: ScorerFactory;
 export declare const Measurer: Context.Service<Measurer, Measurer>;
 export declare const MediaSchema: z.ZodObject<{
   kind: z.ZodLiteral<"media">;
@@ -3601,6 +4516,105 @@ export declare const MovedSchema: z.ZodObject<{
     by: z.ZodLiteral<"declared">;
   }, z.core.$strip>], "by">;
 }, z.core.$strip>;
+export declare const nearestCandidates: Candidates;
+export declare const newestRevision: (db: StoreDatabase, target: number) => Effect$1.Effect<number | null, DesignError>;
+export declare const NO_DIALECT: Dialect;
+export declare const openings: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+  name: "openings";
+  schema: undefined;
+  columns: {
+    project: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "openings";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    file: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "openings";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    keys: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "openings";
+      dataType: "object json";
+      data: Readonly<Record<number, KeyedOpening>>;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    tree: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "openings";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    at: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "openings";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+  };
+  dialect: 'sqlite';
+  isAlias: false;
+}>;
+export declare const ordered: <Row extends Readonly<Record<string, unknown>>>(rows: readonly Row[], order: readonly Order[] | undefined) => readonly Row[];
+export declare const OrderSchema: z.ZodObject<{
+  field: z.ZodString;
+  dir: z.ZodEnum<{
+    asc: "asc";
+    desc: "desc";
+  }>;
+}, z.core.$strip>;
 export declare const PadSchema: z.ZodObject<{
   kind: z.ZodLiteral<"pad">;
   target: z.ZodObject<{
@@ -3636,6 +4650,8 @@ export declare const PadSchema: z.ZodObject<{
     remaining: "remaining";
   }>]>;
 }, z.core.$strict>;
+export declare const PAGE_WIDTHS: readonly number[];
+export declare const paged: <Row>(results: readonly Row[], limit: number | undefined, cursor: string | undefined) => Page<Row>;
 export declare const PageRefSchema: z.ZodObject<{
   tab: z.ZodString;
   route: z.ZodString;
@@ -3844,7 +4860,153 @@ export declare const PlaceSchema: z.ZodObject<{
     key: z.ZodString;
   }, z.core.$strip>>;
 }, z.core.$strict>;
+export declare const QueryInputSchema: z.ZodObject<{
+  from: z.ZodEnum<{
+    ballots: "ballots";
+    edges: "edges";
+  }>;
+  route: z.ZodString;
+  where: z.ZodNullable<z.ZodString>;
+  grep: z.ZodNullable<z.ZodString>;
+  sort: z.ZodNullable<z.ZodArray<z.ZodObject<{
+    field: z.ZodString;
+    dir: z.ZodEnum<{
+      asc: "asc";
+      desc: "desc";
+    }>;
+  }, z.core.$strip>>>;
+  limit: z.ZodNullable<z.ZodNumber>;
+  cursor: z.ZodNullable<z.ZodString>;
+  revision: z.ZodNullable<z.ZodNumber>;
+}, z.core.$strip>;
+export declare const QueryOutputSchema: z.ZodObject<{
+  results: z.ZodArray<z.ZodUnion<readonly [z.ZodIntersection<z.ZodObject<{
+    kind: z.ZodEnum<{
+      "com-dom": "com-dom";
+      "com-src": "com-src";
+      "dom-cssom": "dom-cssom";
+      "fom-com": "fom-com";
+      "fom-dom": "fom-dom";
+      "fom-fom": "fom-fom";
+      "fom-src": "fom-src";
+    }>;
+    leftKey: z.ZodString;
+    rightKey: z.ZodNullable<z.ZodString>;
+    state: z.ZodEnum<{
+      lost: "lost";
+      matched: "matched";
+      orphan: "orphan";
+      tentative: "tentative";
+    }>;
+    runs: z.ZodNumber;
+    missing: z.ZodNumber;
+    cardinality: z.ZodNullable<z.ZodEnum<{
+      "many-to-one": "many-to-one";
+      one: "one";
+      "one-to-many": "one-to-many";
+      "painted-by": "painted-by";
+    }>>;
+    confidence: z.ZodNullable<z.ZodNumber>;
+    margin: z.ZodNullable<z.ZodNumber>;
+    pinned: z.ZodNullable<z.ZodBoolean>;
+    reason: z.ZodNullable<z.ZodEnum<{
+      carried: "carried";
+      cascade: "cascade";
+      declared: "declared";
+      name: "name";
+      stamp: "stamp";
+      vote: "vote";
+    }>>;
+    reasonDetail: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    movedFrom: z.ZodNullable<z.ZodString>;
+    movedWhy: z.ZodNullable<z.ZodEnum<{
+      carried: "carried";
+      cascade: "cascade";
+      declared: "declared";
+      name: "name";
+      stamp: "stamp";
+      vote: "vote";
+    }>>;
+  }, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    revision: z.ZodNumber;
+    at: z.ZodNumber;
+  }, z.core.$strip>>, z.ZodObject<{
+    kind: z.ZodEnum<{
+      "com-dom": "com-dom";
+      "com-src": "com-src";
+      "dom-cssom": "dom-cssom";
+      "fom-com": "fom-com";
+      "fom-dom": "fom-dom";
+      "fom-fom": "fom-fom";
+      "fom-src": "fom-src";
+    }>;
+    leftKey: z.ZodString;
+    candidateKey: z.ZodString;
+    score: z.ZodNumber;
+    terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+    won: z.ZodBoolean;
+    seq: z.ZodNumber;
+    revision: z.ZodNumber;
+    at: z.ZodNumber;
+  }, z.core.$strip>]>>;
+  total: z.ZodNumber;
+  next: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export declare const QuerySchema: z.ZodObject<{
+  where: z.ZodOptional<z.ZodString>;
+  grep: z.ZodOptional<z.ZodString>;
+  since: z.ZodOptional<z.ZodNumber>;
+  until: z.ZodOptional<z.ZodNumber>;
+  sort: z.ZodOptional<z.ZodArray<z.ZodObject<{
+    field: z.ZodString;
+    dir: z.ZodEnum<{
+      asc: "asc";
+      desc: "desc";
+    }>;
+  }, z.core.$strip>>>;
+  limit: z.ZodOptional<z.ZodNumber>;
+  cursor: z.ZodOptional<z.ZodString>;
+  revision: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strip>;
 export declare const RatioSchema: z.ZodString;
+export declare const readChosen: (mapping: Mapping) => ReadonlyMap<string, string>;
+export declare const readConfidence: (total: number) => number;
+export declare const readCorpusPage: (page: PageRef) => string | null;
+export declare const readDesignRef: (design: string) => DesignRef;
+export declare const readEdgeKind: (left: Model, right: Model) => EdgeKind | null;
+export declare const readFomDocument: (document: unknown) => Tree<FomNode>;
+export declare const readLineage: (tree: Tree<AnyNode>) => Lineage;
+export declare const readMargin: (input: {
+  readonly best: number;
+  readonly second: number;
+}) => number;
+export declare const readPageRef: (input: {
+  readonly page: PageRef | null;
+  readonly tabId: OpenTabId | null;
+  readonly tabs: OpenTabs;
+}) => Effect$1.Effect<PageRef, DesignError>;
+export declare const readPins: (mapping: Mapping) => number;
+export declare const readPlacement: (node: AnyNode) => Placement | null;
+export declare const readRevision: (db: StoreDatabase, target: number, revision: number) => Effect$1.Effect<Mapping, DesignError>;
+export declare const readScored: (input: {
+  readonly mapping: Mapping;
+  readonly complete: boolean;
+}) => Scored;
+export declare const readSettled: (input: {
+  readonly left: Lineage;
+  readonly right: Lineage;
+  readonly edges: readonly Edge[];
+}) => Settled;
+export declare const readUnpaired: (mapping: Mapping) => readonly Ref[];
+export declare const ReasonTagSchema: z.ZodEnum<{
+  carried: "carried";
+  cascade: "cascade";
+  declared: "declared";
+  name: "name";
+  stamp: "stamp";
+  vote: "vote";
+}>;
 export declare const ReflowSchema: z.ZodObject<{
   kind: z.ZodLiteral<"reflow">;
   target: z.ZodObject<{
@@ -3922,6 +5084,7 @@ export declare const ReportSchema: z.ZodObject<{
 }, z.core.$strict>;
 export declare const Resolver: Context.Service<Resolver, Resolver>;
 export declare const reviveMapping: (stored: StoredMapping) => Mapping;
+export declare const runPairing: (input: PairInput) => Effect$1.Effect<Answer<Mapping>, DesignError>;
 export declare const ScorerFactory: Context.Service<ScorerFactory, ScorerFactory>;
 export declare const ScoreSchema: z.ZodObject<{
   total: z.ZodNumber;
@@ -3991,6 +5154,78 @@ export declare const SeedSchema: z.ZodObject<{
     by: z.ZodLiteral<"declared">;
   }, z.core.$strip>], "by">;
 }, z.core.$strict>;
+export declare const settleTarget: (input: SettleInput) => Effect$1.Effect<{
+  value: Mapping;
+  complete: boolean;
+  pending: readonly {
+    model: "com" | "cssom" | "dom" | "fom" | "src";
+    key: string;
+  }[];
+  paired: false;
+} | {
+  value: Mapping;
+  complete: boolean;
+  pending: {
+    model: "com" | "cssom" | "dom" | "fom" | "src";
+    key: string;
+  }[];
+  paired: true;
+}, import("evlog").CatalogError<"design-experimental.CEL_EVAL", {
+  readonly status: 400;
+  readonly message: ({ part, detail }: {
+    part: string;
+    detail: string;
+  }) => string;
+  readonly why: "The expression ran against a row it cannot read, or it asked for more than the limits allow.";
+  readonly fix: "Guard the field the expression reads, then call the tool again.";
+}> | import("evlog").CatalogError<"design-experimental.CEL_PARSE", {
+  readonly status: 400;
+  readonly message: ({ part, detail }: {
+    part: string;
+    detail: string;
+  }) => string;
+  readonly why: "The CEL expression is not valid, or it reaches past the limits the store sets on an expression.";
+  readonly fix: "Fix the expression where the detail points, then call the tool again.";
+}> | import("evlog").CatalogError<"design-experimental.DEADLINE_PASSED", {
+  readonly status: 504;
+  readonly message: ({ ms }: {
+    ms: number;
+  }) => string;
+  readonly why: "The page or the pairing search did not finish inside the deadline the call carried.";
+  readonly fix: "Read the partial answer, then call again for what it lists as pending.";
+}> | import("evlog").CatalogError<"design-experimental.KEY_REFUSED", {
+  readonly status: 401;
+  readonly message: "the saved Figma key was refused";
+  readonly why: "The personal access token is missing, expired or scoped away from this file.";
+  readonly fix: "Ask the user to save a fresh Figma personal access token in the design settings, then call design_get again.";
+}> | import("evlog").CatalogError<"design-experimental.PAGE_GONE", {
+  readonly status: 409;
+  readonly message: ({ page }: {
+    page: string;
+  }) => string;
+  readonly why: "The tab closed, reloaded or navigated away while it was being measured.";
+  readonly fix: "Ask the user to open the page again and wait for it to connect, then call design_check again.";
+}> | import("evlog").CatalogError<"design-experimental.SOURCE_UNREACHABLE", {
+  readonly status: 502;
+  readonly message: ({ ref }: {
+    ref: string;
+  }) => string;
+  readonly why: "The Figma REST call failed, or the attached design was not readable.";
+  readonly fix: "Check the Figma link, then call design_get again, or pass the design as a parsed value.";
+}> | import("evlog").CatalogError<"design-experimental.STORE", {
+  readonly message: ({ detail }: {
+    detail: string;
+  }) => string;
+  readonly why: "The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.";
+  readonly fix: "Check the plugin storage directory is writable, then call the tool again.";
+}> | import("evlog").CatalogError<"design-experimental.UNPARSED", {
+  readonly message: ({ file, detail }: {
+    file: string;
+    detail: string;
+  }) => string;
+  readonly why: "The file is not valid JSX, or it uses syntax the stamper does not read.";
+  readonly fix: "Fix the syntax error in the file, then call the tool again.";
+}>, Candidates | DesignSource | MappingStore | Measurer | ScorerFactory | Solver | Stabiliser>;
 export declare const SetupSchema: z.ZodObject<{
   kind: z.ZodLiteral<"setup">;
   need: z.ZodEnum<{
@@ -4886,6 +6121,26 @@ export declare const StandingSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     won: z.ZodBoolean;
   }, z.core.$strip>>;
 }, z.core.$strict>], "state">;
+export declare const StandingStateSchema: z.ZodEnum<{
+  lost: "lost";
+  matched: "matched";
+  orphan: "orphan";
+  tentative: "tentative";
+}>;
+export declare const StoreDb: Context.Service<import("drizzle-orm/effect-sqlite-node").EffectSQLiteNodeDatabase<import("drizzle-orm").EmptyRelations> & {
+  $client: SqliteClient.SqliteClient;
+}, import("drizzle-orm/effect-sqlite-node").EffectSQLiteNodeDatabase<import("drizzle-orm").EmptyRelations> & {
+  $client: SqliteClient.SqliteClient;
+}>;
+export declare const storeDbLayer: (directory: string) => Layer.Layer<import("drizzle-orm/effect-sqlite-node").EffectSQLiteNodeDatabase<import("drizzle-orm").EmptyRelations> & {
+  $client: SqliteClient.SqliteClient;
+}, import("evlog").CatalogError<"design-experimental.STORE", {
+  readonly message: ({ detail }: {
+    detail: string;
+  }) => string;
+  readonly why: "The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.";
+  readonly fix: "Check the plugin storage directory is writable, then call the tool again.";
+}>, FileSystem.FileSystem>;
 export declare const StoredMappingSchema: z.ZodObject<{
   edges: z.ZodReadonly<z.ZodArray<z.ZodObject<{
     kind: z.ZodEnum<{
@@ -5466,6 +6721,15 @@ export declare const StoredMappingSchema: z.ZodObject<{
   }, z.core.$strict>>>;
   revision: z.ZodNumber;
 }, z.core.$strict>;
+export declare const storeFailed: (cause: {
+  readonly message: string;
+}) => import("evlog").CatalogError<"design-experimental.STORE", {
+  readonly message: ({ detail }: {
+    detail: string;
+  }) => string;
+  readonly why: "The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.";
+  readonly fix: "Check the plugin storage directory is writable, then call the tool again.";
+}>;
 export declare const StrokeSchema: z.ZodObject<{
   kind: z.ZodLiteral<"stroke">;
   target: z.ZodObject<{
@@ -5537,6 +6801,96 @@ export declare const StrokeSideSchema: z.ZodObject<{
     remaining: "remaining";
   }>]>;
 }, z.core.$strict>;
+export declare const STRUCTURE_WEIGHT: number;
+export declare const targets: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+  name: "targets";
+  schema: undefined;
+  columns: {
+    id: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "targets";
+      dataType: "number int53";
+      data: number;
+      driverParam: number;
+      notNull: true;
+      hasDefault: true;
+      isPrimaryKey: true;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    project: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "targets";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    route: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "targets";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    designFile: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "targets";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    designNode: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "targets";
+      dataType: "string";
+      data: string;
+      driverParam: string;
+      notNull: true;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+  };
+  dialect: 'sqlite';
+  isAlias: false;
+}>;
+export declare const TERM_NAMES: readonly (keyof Raw)[];
 export declare const TokenSchema: z.ZodObject<{
   token: z.ZodString;
   as: z.ZodString;
@@ -5564,6 +6918,7 @@ export declare const TolerancesSchema: z.ZodObject<{
   }, z.core.$strict>;
   reportWhenExpectedByChanceBelow: z.ZodNumber;
 }, z.core.$strict>;
+export declare const toolFailure: (error: DesignError) => Effect$1.Effect<never, Tool.Error, never>;
 export declare const TypeSchema: z.ZodObject<{
   kind: z.ZodLiteral<"type">;
   target: z.ZodObject<{
@@ -5598,4 +6953,31 @@ export declare const VerdictSchema: z.ZodEnum<{
   unsettled: "unsettled";
 }>;
 export declare const Vocabulary: Context.Service<Vocabulary, Vocabulary>;
+export declare const WRAPPED: string;
+// #endregion
+
+// #region Default Export
+declare const _default: Plugin.Plugin<FileSystem.FileSystem | Path.Path | import("effect/Scope").Scope, never>;
+export default _default
+// #endregion
+
+// #region Referenced (internal)
+type MappingTarget = {
+  readonly route: string;
+  readonly design: DesignRef;
+};
+type SettleServices = Candidates | DesignSource | MappingStore | Measurer | ScorerFactory | Solver | Stabiliser;
+type Shift = {
+  readonly x: number;
+  readonly y: number;
+};
+type Sided = {
+  readonly ref: Ref;
+  readonly node: AnyNode;
+  readonly placement: Placement;
+  readonly text: string;
+  readonly words: ReadonlySet<string>;
+  readonly named: ReadonlySet<string>;
+  readonly extent: number;
+};
 // #endregion
