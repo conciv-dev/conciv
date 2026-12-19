@@ -1,7 +1,17 @@
 import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
-import type {AutoLayout, DomNode, FomKind, FomNode, Mark} from '../model/nodes.js'
+import type {
+  AutoLayout,
+  DomNode,
+  FomAnchor,
+  FomConstraints,
+  FomGrowth,
+  FomKind,
+  FomNode,
+  FomSizing,
+  Mark,
+} from '../model/nodes.js'
 import type {Insets} from '../model/geometry.js'
 import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
 import type {Tree} from '../model/tree.js'
@@ -54,6 +64,10 @@ const LayoutSchema = z.object({
   counterAlign: z.string().optional(),
 })
 
+const SizingSchema = z.object({h: z.string(), v: z.string()})
+
+const ConstraintsSchema = z.object({horizontal: z.string(), vertical: z.string()})
+
 const FomRowSchema = z.object({
   id: z.string().min(1),
   type: z.string(),
@@ -65,6 +79,8 @@ const FomRowSchema = z.object({
   text: z.string().optional(),
   font: FontSchema.optional(),
   layout: LayoutSchema.optional(),
+  sizing: SizingSchema.optional(),
+  constraints: ConstraintsSchema.optional(),
   grow: z.number().optional(),
 })
 
@@ -190,28 +206,66 @@ const JUSTIFIES: Readonly<Record<string, AutoLayout['justify']>> = {
 
 const EDGES = 4
 
-const readPadding = (pad: readonly number[] | undefined): Insets | null => {
+const UNPADDED: Insets = {top: 0, right: 0, bottom: 0, left: 0}
+
+const readPadding = (pad: readonly number[] | undefined): Insets => {
   const [top, right, bottom, left] = pad ?? []
-  if (pad?.length !== EDGES || top === undefined || right === undefined) return null
-  if (bottom === undefined || left === undefined) return null
+  if (pad?.length !== EDGES || top === undefined || right === undefined) return UNPADDED
+  if (bottom === undefined || left === undefined) return UNPADDED
   return {top, right, bottom, left}
 }
 
+const SPREAD = 'space-between'
+
+const readGap = (gap: number | string): number | null => {
+  if (typeof gap === 'number') return gap
+  const read = Number(gap.trim())
+  return Number.isFinite(read) ? read : null
+}
+
+const spreads = (gap: number | string) => typeof gap === 'string' && gap.replace(/[\s-]+/g, '-') === SPREAD
+
 const readAutoLayout = (row: FomRow): AutoLayout | null => {
   const {layout} = row
-  if (layout === undefined || typeof layout.gap !== 'number') return null
+  if (layout === undefined) return null
   const axis = AXES[layout.mode]
-  const padding = readPadding(layout.pad)
-  if (axis === undefined || padding === null) return null
+  if (axis === undefined) return null
+  const stated = JUSTIFIES[layout.primaryAlign ?? '']
   return {
     axis,
-    gap: layout.gap,
-    padding,
+    gap: readGap(layout.gap),
+    padding: readPadding(layout.pad),
     align: ALIGNS[layout.counterAlign ?? ''] ?? 'start',
-    justify: JUSTIFIES[layout.primaryAlign ?? ''] ?? 'start',
+    justify: stated ?? (spreads(layout.gap) ? 'between' : 'start'),
     wrap: layout.wrap === 'WRAP',
     grow: (row.grow ?? 0) > 0,
   }
+}
+
+const GROWTHS: Readonly<Record<string, FomGrowth>> = {FIXED: 'fixed', HUG: 'hug', FILL: 'fill'}
+
+const readSizing = (row: FomRow): FomSizing | null => {
+  const h = GROWTHS[row.sizing?.h ?? '']
+  const v = GROWTHS[row.sizing?.v ?? '']
+  return h === undefined || v === undefined ? null : {h, v}
+}
+
+const ANCHORS: Readonly<Record<string, FomAnchor>> = {
+  MIN: 'min',
+  LEFT: 'min',
+  TOP: 'min',
+  MAX: 'max',
+  RIGHT: 'max',
+  BOTTOM: 'max',
+  CENTER: 'center',
+  SCALE: 'scale',
+  STRETCH: 'stretch',
+}
+
+const readConstraints = (row: FomRow): FomConstraints | null => {
+  const horizontal = ANCHORS[row.constraints?.horizontal ?? '']
+  const vertical = ANCHORS[row.constraints?.vertical ?? '']
+  return horizontal === undefined || vertical === undefined ? null : {horizontal, vertical}
 }
 
 const readMarks = (row: DomRow): readonly Mark[] =>
@@ -270,6 +324,8 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
       text: readTextRun(row),
       fills: (row.fills ?? []).flatMap(readPaint),
       autoLayout: readAutoLayout(row),
+      sizing: readSizing(row),
+      constraints: readConstraints(row),
       variables: {},
       variants: {},
       children,

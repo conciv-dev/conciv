@@ -9,6 +9,7 @@ export {corpusMeasurer, corpusMeasurerLayer, readCorpusPage} from './corpus/meas
 export * from './design/tree-machine.js'
 export * from './errors/errors.js'
 export * from './hint/hint-machine.js'
+export {readHints, type HintReading} from './hint/hints.js'
 export * from './hints/amount.js'
 export * from './hints/control.js'
 export * from './hints/effect.js'

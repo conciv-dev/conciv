@@ -24,6 +24,8 @@ const FOM_SURGERY: Surgery<FomNode> = {
     text: null,
     fills: [],
     autoLayout: null,
+    sizing: null,
+    constraints: null,
     variables: {},
     variants: {},
     children: [node],

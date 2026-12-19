@@ -21,13 +21,21 @@ export type FomKind = 'frame' | 'group' | 'text' | 'vector' | 'image' | 'instanc
 
 export type AutoLayout = {
   readonly axis: Axis
-  readonly gap: number
+  readonly gap: number | null
   readonly padding: Insets
   readonly align: Flow['align']
   readonly justify: Flow['justify']
   readonly wrap: boolean
   readonly grow: boolean
 }
+
+export type FomGrowth = 'fixed' | 'hug' | 'fill'
+
+export type FomSizing = {readonly h: FomGrowth; readonly v: FomGrowth}
+
+export type FomAnchor = 'min' | 'max' | 'center' | 'scale' | 'stretch'
+
+export type FomConstraints = {readonly horizontal: FomAnchor; readonly vertical: FomAnchor}
 
 export type FomNode = Hashed & {
   readonly name: string
@@ -36,6 +44,8 @@ export type FomNode = Hashed & {
   readonly text: TextRun | null
   readonly fills: readonly FomPaint[]
   readonly autoLayout: AutoLayout | null
+  readonly sizing: FomSizing | null
+  readonly constraints: FomConstraints | null
   readonly variables: Readonly<Record<string, string>>
   readonly variants: Readonly<Record<string, string>>
   readonly children: readonly FomNode[]

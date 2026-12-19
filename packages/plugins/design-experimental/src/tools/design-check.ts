@@ -20,10 +20,10 @@ import type {Targets} from './targets.js'
 const DESCRIPTION =
   'Check one region of the page against the design it was built from: the stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done. Call design_get first; a region outside a pairing it made comes back unpaired.'
 
-const keysOfTree = (tree: Tree<FomNode>): ReadonlyMap<FomNode, string> =>
+export const keysOfTree = (tree: Tree<FomNode>): ReadonlyMap<FomNode, string> =>
   new Map(Object.entries(tree.byKey).map(([key, node]): [FomNode, string] => [node, key]))
 
-const readRegionKeys = (tree: Tree<FomNode>, region: Region): ReadonlySet<string> => {
+export const readRegionKeys = (tree: Tree<FomNode>, region: Region): ReadonlySet<string> => {
   const keys = keysOfTree(tree)
   const under = tree.byKey[region.key] ?? tree.root
   const held = new Set<string>()
