@@ -32,8 +32,8 @@ export const EdgeRowSchema = z
     pinned: z.boolean().nullable(),
     reason: ReasonTagSchema.nullable(),
     reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
-    movedFrom: z.string().min(1).nullable(),
-    movedWhy: ReasonTagSchema.nullable(),
+    movedFrom: RefSchema.nullable(),
+    movedWhy: EdgeReasonSchema.nullable(),
   })
   .refine(
     (row) => (row.state === 'orphan' ? holdsNoEdge(row) : holdsWholeEdge(row)),

@@ -15,5 +15,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797700958000,
     "hash": "d8674683e827d7e2821eb84a8f01896bee67ac7d662243e4231b0409453479cf",
     "name": "20261219172238_init"
+  },
+  {
+    "sql": [
+      "UPDATE `edges` SET `moved_from` = NULL, `moved_why` = NULL WHERE `moved_from` IS NOT NULL OR `moved_why` IS NOT NULL;\n"
+    ],
+    "bps": true,
+    "folderMillis": 1797715401000,
+    "hash": "8df88508534153541fcd22617ffef469ed759b24ca4ca257ae0cdaf48badfdd8",
+    "name": "20261219212321_moved_json"
   }
 ]

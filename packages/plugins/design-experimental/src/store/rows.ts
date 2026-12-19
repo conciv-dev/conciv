@@ -63,8 +63,8 @@ const edgeColumns = (edge: Edge | null) =>
         pinned: edge.pinned,
         reason: edge.reason.by,
         reasonDetail: readDetail(edge.reason),
-        movedFrom: edge.moved === null ? null : edge.moved.from.key,
-        movedWhy: edge.moved === null ? null : edge.moved.why.by,
+        movedFrom: edge.moved === null ? null : edge.moved.from,
+        movedWhy: edge.moved === null ? null : edge.moved.why,
       }
 
 const MISPLACED_STANDING = 'a standing is held at the node its edge leaves, and this one is not'
@@ -72,6 +72,8 @@ const MISPLACED_STANDING = 'a standing is held at the node its edge leaves, and 
 const UNSTANDING = 'an edge in a mapping carries no standing, and the table keeps one row per standing'
 
 const UNNAMED_KIND = 'a mapping whose only standing is an orphan does not say which kinds it paired'
+
+const UNREADABLE_EDGE = 'a stored row holds a right side, and the edge it holds does not fit the edge contract'
 
 const readOnlyKind = (mapping: Mapping): EdgeKind => {
   const kinds = new Set(mapping.edges.map((edge) => edge.kind))
@@ -107,11 +109,11 @@ export const rowsOfMapping = (mapping: Mapping): readonly EdgeWrite[] => {
 const readReason = (row: EdgeRow, ballots: readonly Ballot[]) => {
   if (row.reason === null) return null
   if (row.reason === 'vote') return {by: 'vote', ballots: [...ballots]}
-  if (row.reason === 'carried') return {by: 'carried', from: {model: edgeModels(row.kind)[0], ...row.reasonDetail}}
   return {by: row.reason, ...row.reasonDetail}
 }
 
 const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
+  if (row.rightKey === null) return null
   const [left, right] = edgeModels(row.kind)
   const found = EdgeSchema.safeParse({
     kind: row.kind,
@@ -122,12 +124,11 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
     confidence: row.confidence,
     margin: row.margin,
     pinned: row.pinned,
-    moved:
-      row.movedFrom === null || row.movedWhy === null
-        ? null
-        : {from: {model: left, key: row.movedFrom}, why: {by: row.movedWhy}},
+    moved: row.movedFrom === null || row.movedWhy === null ? null : {from: row.movedFrom, why: row.movedWhy},
   })
-  return found.success ? found.data : null
+  if (!found.success)
+    throw new Error(`${UNREADABLE_EDGE}: ${row.kind}|${row.leftKey}|${row.rightKey}: ${found.error.message}`)
+  return found.data
 }
 
 const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot[]): Standing | null => {

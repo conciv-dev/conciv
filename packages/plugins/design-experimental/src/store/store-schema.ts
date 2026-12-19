@@ -3,6 +3,7 @@ import {check, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from '
 import type {Cardinality, EdgeKind, EdgeReason, Score} from '../model/edge.js'
 import type {Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
+import type {Ref} from '../model/ref.js'
 
 export const targets = sqliteTable(
   'targets',
@@ -37,8 +38,8 @@ export const edges = sqliteTable(
     pinned: integer('pinned', {mode: 'boolean'}),
     reason: text('reason').$type<EdgeReason['by']>(),
     reasonDetail: text('reason_detail', {mode: 'json'}).$type<Readonly<Record<string, unknown>>>(),
-    movedFrom: text('moved_from'),
-    movedWhy: text('moved_why').$type<EdgeReason['by']>(),
+    movedFrom: text('moved_from', {mode: 'json'}).$type<Ref>(),
+    movedWhy: text('moved_why', {mode: 'json'}).$type<EdgeReason>(),
   },
   (table) => [
     uniqueIndex('edges_pair').on(
