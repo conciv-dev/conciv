@@ -46,7 +46,7 @@ describe('an amount', () => {
     expect(ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect: NO_DIALECT, unit: null})).toEqual({
       tier: 'escape',
       px: 8,
-      why: 'the project names no spacing token, so gap has none to use',
+      why: 'the project names no spacing token and the design has no unit worth proposing, so gap has none to use',
     })
 
     expect(fitUnit([4, 8, 8, 12, 16, 24])).toEqual({base: 4, explained: 6, stated: 6, residuals: []})

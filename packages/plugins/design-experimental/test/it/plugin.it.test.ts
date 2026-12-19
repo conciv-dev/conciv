@@ -39,8 +39,8 @@ describe('the agent reads a design region and the pairing stays put', () => {
     })
     expect(first.hints.filter((hint) => hint.kind === 'flow').length).toBeGreaterThan(0)
     expect(first.hints.every((hint) => 'target' in hint && hint.target.model === 'dom')).toBe(true)
-    expect(first.hints.some((hint) => hint.kind === 'gap' || hint.kind === 'pad')).toBe(false)
-    expect(first.hints.some((hint) => hint.kind === 'escape')).toBe(false)
+    expect(first.hints.some((hint) => hint.kind === 'escape' && hint.property === '--space')).toBe(false)
+    expect(first.hints.filter((hint) => hint.kind === 'escape').every((hint) => hint.why !== '')).toBe(true)
 
     const stored = QueryOutputSchema.parse(await engine.session.tool('design_query').call(QUERY))
     expect(stored.total).toBeGreaterThan(0)
@@ -76,6 +76,8 @@ describe('the agent reads a design region and the pairing stays put', () => {
     const counted = spaced.hints.flatMap((hint) =>
       hint.kind === 'gap' ? [hint.amount] : hint.kind === 'pad' ? [hint.block, hint.inline] : [],
     )
+    expect(spaced.hints.some((hint) => hint.kind === 'gap')).toBe(true)
+    expect(spaced.hints.some((hint) => hint.kind === 'pad')).toBe(true)
     expect(counted.length).toBeGreaterThan(0)
     expect(counted.some((amount) => typeof amount !== 'string' && amount.as.startsWith('calc(var(--space)'))).toBe(true)
     const rawLength = /\d\s*(px|rem|pt|em)\b/
