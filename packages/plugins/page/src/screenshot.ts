@@ -25,7 +25,7 @@ function readable(page: Page, selector: string): boolean {
 }
 
 export async function screenshot(
-  input: {exclude?: string[]},
+  input: {exclude?: string[]; dpr?: number},
   {snapdom}: typeof import('@zumer/snapdom'),
   page: Page,
   inspectable: boolean,
@@ -37,7 +37,7 @@ export async function screenshot(
   const shown = page.scope === page.document ? page.document.documentElement : page.body
   const capture = await snapdom(shown, {
     clip: 'viewport',
-    dpr: 1,
+    dpr: input.dpr ?? 1,
     exclude: [
       ...(inspectable ? [] : [CONCIV_UI_SELECTOR]),
       ...requested.filter((selector) => readable(page, selector)),
