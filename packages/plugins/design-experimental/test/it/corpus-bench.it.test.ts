@@ -1,7 +1,7 @@
 import {appendFile, writeFile} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
 import {KEPT_TEXT, TEXT_STRATEGIES} from '../../src/pairing/text.js'
-import {corpusDirectory, loadCorpus} from '../utils/corpus.js'
+import {corpusDirectory, loadCorpus} from '../../src/corpus/corpus.js'
 import {formatAblated, formatCorpusResult, measureCorpus, readOldRate, REFERENCE_RATE} from '../utils/corpus-bench.js'
 
 describe('the corpus bench', () => {

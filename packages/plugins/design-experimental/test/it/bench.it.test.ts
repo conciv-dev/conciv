@@ -8,7 +8,7 @@ import {readSide} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import type {Edit} from '../../src/services/bench.js'
-import {loadCorpusPage} from '../utils/corpus.js'
+import {loadCorpusPage} from '../../src/corpus/corpus.js'
 
 describe('the bench', () => {
   it('counts every outcome apart, repeats itself, and flips only where a rename or a wrap moved a pair', async () => {

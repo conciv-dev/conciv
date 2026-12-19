@@ -1,12 +1,12 @@
 import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
-import type {AutoLayout, DomNode, FomKind, FomNode, Mark} from '../../src/model/nodes.js'
-import type {Insets} from '../../src/model/geometry.js'
-import type {Color, FomPaint, FomPaintStop} from '../../src/model/paint.js'
-import type {Tree} from '../../src/model/tree.js'
-import type {TextRun} from '../../src/model/typography.js'
-import type {GoldLink, LabelledPage} from '../../src/services/bench.js'
+import type {AutoLayout, DomNode, FomKind, FomNode, Mark} from '../model/nodes.js'
+import type {Insets} from '../model/geometry.js'
+import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
+import type {Tree} from '../model/tree.js'
+import type {TextRun} from '../model/typography.js'
+import type {GoldLink, LabelledPage} from '../services/bench.js'
 
 const BoxSchema = z.object({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
 
@@ -308,7 +308,7 @@ const readGold = (input: {readonly rows: readonly DomRow[]; readonly fom: readon
   return links
 }
 
-const CORPUS_PAGES: readonly {readonly page: string; readonly design: string}[] = [
+export const CORPUS_PAGES: readonly {readonly page: string; readonly design: string}[] = [
   {page: 'chal1-figma', design: 'figma-tagged-nodes'},
   {page: 'chal1-figma-div', design: 'figma-tagged-nodes'},
   {page: 'chal1-figma2', design: 'figma2-nodes'},
@@ -320,17 +320,30 @@ const CORPUS_PAGES: readonly {readonly page: string; readonly design: string}[] 
   {page: 'tag2-figma5-2-div', design: 'figma5-tagged-nodes'},
 ]
 
-export const corpusDirectory = fileURLToPath(new URL('../fixtures/corpus/', import.meta.url))
+export const corpusDirectory = fileURLToPath(new URL('../../test/fixtures/corpus/', import.meta.url))
 
 const readJson = async (file: string): Promise<unknown> => JSON.parse(await readFile(corpusDirectory + file, 'utf8'))
+
+const readDomRows = async (page: string): Promise<readonly DomRow[]> => {
+  const parsed = DomFileSchema.parse(await readJson(`${page}-dom.json`))
+  return Array.isArray(parsed) ? parsed : parsed.dom
+}
+
+const readFomRows = async (design: string): Promise<readonly FomRow[]> =>
+  FomFileSchema.parse(await readJson(`${design}.json`)).nodes
+
+export const readFomDocument = (document: unknown): Tree<FomNode> => fomTree(FomFileSchema.parse(document).nodes)
+
+export const loadDesignTree = async (design: string): Promise<Tree<FomNode>> => fomTree(await readFomRows(design))
+
+export const loadPageTree = async (page: string): Promise<Tree<DomNode>> => domTree(await readDomRows(page))
 
 export const loadCorpusPage = async (entry: {
   readonly page: string
   readonly design: string
 }): Promise<LabelledPage> => {
-  const parsedDom = DomFileSchema.parse(await readJson(`${entry.page}-dom.json`))
-  const rows = Array.isArray(parsedDom) ? parsedDom : parsedDom.dom
-  const fom = FomFileSchema.parse(await readJson(`${entry.design}.json`)).nodes
+  const rows = await readDomRows(entry.page)
+  const fom = await readFomRows(entry.design)
   return {
     page: entry.page,
     kind: 'fom-dom',

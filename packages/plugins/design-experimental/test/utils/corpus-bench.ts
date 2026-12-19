@@ -12,7 +12,7 @@ import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {fitTermsWith, TERM_NAMES, type FittedText} from '../../src/pairing/weights.js'
 import type {Edit, LabelledPage, PageScore} from '../../src/services/bench.js'
 import type {Candidacy} from '../../src/services/candidates.js'
-import {loadCorpus} from './corpus.js'
+import {loadCorpus} from '../../src/corpus/corpus.js'
 import {measureDependence, type Dependence, type Sample} from './dependence.js'
 
 export const REFERENCE_RATE: Readonly<Record<string, number>> = {
