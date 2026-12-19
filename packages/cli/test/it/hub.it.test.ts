@@ -220,7 +220,10 @@ describe('the hub', () => {
     const closed = createBrowserTabId()
     expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab: closed})).toMatchObject({
       content: [
-        {type: 'text', text: cliErrors.HUB_TAB_NOT_OPEN({tab: closed, open: `${BROWSER_TAB}, ${PRICING_TAB}`}).message},
+        {
+          type: 'text',
+          text: `${cliErrors.HUB_TAB_NOT_OPEN({tab: closed, open: `${BROWSER_TAB}, ${PRICING_TAB}`}).message}\nfix: ${cliErrors.HUB_TAB_NOT_OPEN.fix}`,
+        },
       ],
       isError: true,
     })
@@ -333,7 +336,15 @@ describe('the hub', () => {
     const instructions = expect.stringMatching(
       /^Use these conciv tools to see and drive the running app: [^.]*conciv browser tabs[\s\S]*list_tabs first[\s\S]*discover_tools[\s\S]*execute_typescript[\s\S]*wait_jobs/,
     )
-    const noSuchTool = {content: [{type: 'text', text: 'conciv has no tool no_such_tool'}], isError: true}
+    const noSuchTool = {
+      content: [
+        {
+          type: 'text',
+          text: `${cliErrors.HUB_TOOL_UNKNOWN({name: 'no_such_tool'}).message}\nfix: ${cliErrors.HUB_TOOL_UNKNOWN.fix}`,
+        },
+      ],
+      isError: true,
+    }
     const ToolAnswerSchema = z.object({content: z.unknown(), isError: z.unknown()})
     const v2025 = rawHub(engine.home, 'codex')
     const opened = await v2025.request('initialize', {
@@ -454,7 +465,10 @@ describe('the hub', () => {
     })
     expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], session})).toMatchObject({
       content: [
-        {type: 'text', text: cliErrors.TAB_LOOKUP_FAILED({tab: session, named: `${row.root} (${newer})`}).message},
+        {
+          type: 'text',
+          text: `${cliErrors.TAB_LOOKUP_FAILED({tab: session, named: `${row.root} (${newer})`}).message}\nfix: ${cliErrors.TAB_LOOKUP_FAILED.fix}`,
+        },
       ],
       isError: true,
     })

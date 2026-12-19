@@ -1,6 +1,6 @@
 import {once} from 'node:events'
 import {z} from 'zod'
-import {log} from 'evlog'
+import {log, type EvlogError} from 'evlog'
 import type {MCPClient} from '@tanstack/ai-mcp'
 import {McpServer, type ServerContext, type Tool} from '@modelcontextprotocol/server'
 import {serveStdio} from '@modelcontextprotocol/server/stdio'
@@ -112,7 +112,7 @@ type Unreachable = {root: string; error: string}
 
 type Engines = {usable: Usable[]; unreachable: Unreachable[]}
 
-type Target = {engine: Usable; failure: null} | {engine: null; failure: string}
+type Target = {engine: Usable; failure: null} | {engine: null; failure: EvlogError}
 
 type Lookup = {owner: Usable | null; failure: Unreachable | null}
 
@@ -169,7 +169,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       unreachable: [
         ...checked.unreachable,
         ...verdicts.flatMap(({row, verdict}) =>
-          verdict.engine === null ? [{root: row.root, error: verdict.failure}] : [],
+          verdict.engine === null ? [{root: row.root, error: verdict.failure.message}] : [],
         ),
       ],
     }
@@ -207,7 +207,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   async function listAllTabs(context: ServerContext) {
     const engines = await readEngines()
     if (engines.usable.length === 0 && engines.unreachable.length === 0)
-      return failed(cliErrors.NO_ENGINE_RUNNING({home}).message)
+      return failed(cliErrors.NO_ENGINE_RUNNING({home}))
     const listing = await readAllTabs(engines, context)
     return {content: [{type: 'text' as const, text: JSON.stringify(listing)}], structuredContent: listing}
   }
@@ -229,19 +229,19 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
     const missed = [...engines.unreachable, ...lookups.flatMap((lookup) => lookup.failure ?? [])]
     if (owner === undefined && missed.length > 0)
-      return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silently(missed)}).message}
+      return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silently(missed)})}
     if (owner === undefined && engines.usable.length === 0)
-      return {engine: null, failure: cliErrors.NO_ENGINE_RUNNING({home}).message}
+      return {engine: null, failure: cliErrors.NO_ENGINE_RUNNING({home})}
     if (owner === undefined) {
       const listing = await readAllTabs(engines, context)
       if (listing.unreachable.length > 0)
-        return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silently(listing.unreachable)}).message}
-      return {engine: null, failure: cliErrors.HUB_TAB_NOT_OPEN({tab, open: openTabIds(listing.tabs)}).message}
+        return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silently(listing.unreachable)})}
+      return {engine: null, failure: cliErrors.HUB_TAB_NOT_OPEN({tab, open: openTabIds(listing.tabs)})}
     }
     if (other !== undefined)
       return {
         engine: null,
-        failure: cliErrors.TAB_ON_TWO_ENGINES({tab, first: owner.row.root, second: other.row.root}).message,
+        failure: cliErrors.TAB_ON_TWO_ENGINES({tab, first: owner.row.root, second: other.row.root}),
       }
     return {engine: owner, failure: null}
   }
@@ -255,11 +255,11 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     if (only !== undefined)
       return {
         engine: null,
-        failure: cliErrors.TAB_NEEDED({roots: engines.usable.map((engine) => engine.row.root).join(', ')}).message,
+        failure: cliErrors.TAB_NEEDED({roots: engines.usable.map((engine) => engine.row.root).join(', ')}),
       }
-    if (engines.unreachable.length === 0) return {engine: null, failure: cliErrors.NO_ENGINE_RUNNING({home}).message}
+    if (engines.unreachable.length === 0) return {engine: null, failure: cliErrors.NO_ENGINE_RUNNING({home})}
     const silent = engines.unreachable.map((entry) => `${entry.root} (${entry.error})`).join('; ')
-    return {engine: null, failure: cliErrors.NO_USABLE_RUNNER({named: silent}).message}
+    return {engine: null, failure: cliErrors.NO_USABLE_RUNNER({named: silent})}
   }
 
   async function forward(
@@ -274,15 +274,15 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return callEngine(engine, params, context).catch((error: unknown): Promise<CallAnswer> | CallAnswer => {
       if (!resent && unrun(error)) return forward(params, named, context, true)
       const reason = {root: engine.row.root, reason: errorText(error)}
-      return failed((resent ? cliErrors.CALL_RESENT_FAILED(reason) : cliErrors.CALL_FAILED(reason)).message)
+      return failed(resent ? cliErrors.CALL_RESENT_FAILED(reason) : cliErrors.CALL_FAILED(reason))
     })
   }
 
   async function callTool(params: CallParams, context: ServerContext) {
     if (!HUB_TOOLS.some((tool) => tool.name === params.name))
-      return failed(cliErrors.HUB_TOOL_UNKNOWN({name: params.name}).message)
+      return failed(cliErrors.HUB_TOOL_UNKNOWN({name: params.name}))
     const args = ArgumentsSchema.safeParse(params.arguments ?? {})
-    if (!args.success) return failed(cliErrors.HUB_TAB_INVALID().message)
+    if (!args.success) return failed(cliErrors.HUB_TAB_INVALID())
     const {tab, session} = args.data
     if (params.name === 'list_tabs' && tab === undefined && session === undefined) return listAllTabs(context)
     return forward(params, {tab, session}, context)
@@ -324,10 +324,7 @@ function engineVerdict(row: EngineRow, agent: InitHarnessId): Target {
   if (mcp.url === null) return {engine: null, failure: mcp.failure}
   const engineProtocol = row.hubProtocol ?? HUB_PROTOCOL
   if (engineProtocol > HUB_PROTOCOL)
-    return {
-      engine: null,
-      failure: cliErrors.HUB_PROTOCOL_NEWER({engine: engineProtocol, hub: HUB_PROTOCOL, agent}).message,
-    }
+    return {engine: null, failure: cliErrors.HUB_PROTOCOL_NEWER({engine: engineProtocol, hub: HUB_PROTOCOL, agent})}
   return {engine: {row, mcpUrl: mcp.url}, failure: null}
 }
 
@@ -341,6 +338,7 @@ function unrun(error: unknown): boolean {
   return causeChain(error).some((link) => UnrunSchema.safeParse(link).success)
 }
 
-function failed(text: string) {
+function failed(error: EvlogError) {
+  const text = error.fix === undefined ? error.message : `${error.message}\nfix: ${error.fix}`
   return {content: [{type: 'text' as const, text}], isError: true}
 }

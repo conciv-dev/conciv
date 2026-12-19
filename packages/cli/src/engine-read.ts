@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log, type EvlogError} from 'evlog'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
@@ -99,7 +99,7 @@ export async function listTabs(home: string): Promise<TabsListing> {
 
 async function engineTabs(row: EngineRow): Promise<TabsListing> {
   const mcp = loopbackMcpUrl(row)
-  if (mcp.url === null) return {tabs: [], unreachable: [{root: row.root, error: mcp.failure}]}
+  if (mcp.url === null) return {tabs: [], unreachable: [{root: row.root, error: mcp.failure.message}]}
   const signal = AbortSignal.timeout(ENGINE_READ_MS)
   try {
     const answer = await withEngineMcp(mcp.url, {}, signal, (client) =>
@@ -114,11 +114,11 @@ async function engineTabs(row: EngineRow): Promise<TabsListing> {
   }
 }
 
-export function loopbackMcpUrl(row: EngineRow): {url: string; failure: null} | {url: null; failure: string} {
+export function loopbackMcpUrl(row: EngineRow): {url: string; failure: null} | {url: null; failure: EvlogError} {
   const url = row.mcpUrl
-  if (url === null) return {url: null, failure: cliErrors.NO_MCP_URL({root: row.root}).message}
+  if (url === null) return {url: null, failure: cliErrors.NO_MCP_URL({root: row.root})}
   if (!URL.canParse(url) || !LOOPBACK_HOSTS.includes(new URL(url).hostname))
-    return {url: null, failure: cliErrors.MCP_NOT_LOOPBACK({root: row.root}).message}
+    return {url: null, failure: cliErrors.MCP_NOT_LOOPBACK({root: row.root})}
   return {url, failure: null}
 }
 
