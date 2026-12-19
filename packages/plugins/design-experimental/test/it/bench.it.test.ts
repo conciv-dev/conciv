@@ -1,6 +1,7 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {corpusBench} from '../../src/bench/bench.js'
+import {applyEdit} from '../../src/bench/edits.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
 import {readSide} from '../../src/pairing/sides.js'
@@ -11,6 +12,8 @@ import {loadCorpusPage} from '../utils/corpus.js'
 
 describe('the bench', () => {
   it('counts every outcome apart, repeats itself, and flips only where a rename or a wrap moved a pair', async () => {
+    const oneWrapper = 1
+    const nothingMoved = 0
     const page = await loadCorpusPage({page: 'chal1-figma', design: 'figma-tagged-nodes'})
     const pairing = {
       candidates: nearestCandidates,
@@ -28,10 +31,14 @@ describe('the bench', () => {
       .filter((one) => one.ref.key !== page.left.root.hash)
       .toSorted((one, other) => other.extent - one.extent)
       .at(0)
-    const edits: readonly Edit[] = [
-      {does: 'rename', side: 'left', target: named?.ref ?? {model: 'fom', key: 'none'}, to: 'Renamed Node'},
-      {does: 'wrap', side: 'left', target: deepest?.ref ?? {model: 'fom', key: 'none'}},
-    ]
+    const rename: Edit = {
+      does: 'rename',
+      side: 'left',
+      target: named?.ref ?? {model: 'fom', key: 'none'},
+      to: 'Renamed Node',
+    }
+    const wrap: Edit = {does: 'wrap', side: 'left', target: deepest?.ref ?? {model: 'fom', key: 'none'}}
+    const edits: readonly Edit[] = [rename, wrap]
     const corpus = {fit: [], judge: [page]}
 
     const report = await Effect.runPromise(corpusBench.run({corpus, pairing, edits}))
@@ -47,7 +54,9 @@ describe('the bench', () => {
     expect((scored?.placed.matched ?? 0) + (scored?.placed.missed ?? 0) + (scored?.placed.error ?? 0)).toBe(
       page.gold.length,
     )
-    expect(report.flips).toBeGreaterThan(0)
+    const wrapped = applyEdit(page, wrap)
+    expect(Object.keys(wrapped?.left.byKey ?? {}).length).toBe(Object.keys(page.left.byKey).length + oneWrapper)
+    expect(report.flips).toBe(nothingMoved)
 
     const contest = await Effect.runPromise(corpusBench.compare({base: report, challenger: again}))
     expect(contest).toEqual({

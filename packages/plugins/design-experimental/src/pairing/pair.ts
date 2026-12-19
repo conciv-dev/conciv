@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
-import {edgeModels, type EdgeKind} from '../model/edge.js'
+import type {EdgeKind} from '../model/edge.js'
 import type {Dialect} from '../model/dialect.js'
 import type {Band, Mapping} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
@@ -12,9 +12,11 @@ import type {Scorer, Settled} from '../services/scorer.js'
 import type {CostMatrix, RefusalPrice} from '../services/solver.js'
 import type {Pairing} from '../services/pair.js'
 import {NOTHING_SETTLED, readLineage, readSettled} from './settled.js'
-import {address, readSide} from './sides.js'
+import {address, readSide, type Sided} from './sides.js'
 
 export const CANDIDATES_KEPT = 8
+
+const NO_EVIDENCE = 0
 
 export type PairInput = {
   readonly kind: EdgeKind
@@ -54,9 +56,59 @@ const scoreCandidates = (input: {
   return (left, right) => scored.get(`${address(left)}|${address(right)}`) ?? null
 }
 
+const NULL_PARTNERS = 64
+
+const everyStride = (against: readonly Sided[]): readonly Sided[] => {
+  const ordered = against.toSorted((one, other) => (address(one.ref) < address(other.ref) ? -1 : 1))
+  const stride = Math.max(1, Math.ceil(ordered.length / NULL_PARTNERS))
+  return ordered.filter((_, at) => at % stride === 0)
+}
+
+const meanAgainstAnyone = (input: {
+  readonly side: readonly Sided[]
+  readonly against: readonly Sided[]
+  readonly lenience: number
+  readonly score: (one: Sided, other: Sided) => number
+}): ReadonlyMap<string, number> => {
+  const partners = everyStride(input.against)
+  return new Map(
+    input.side.map((one): [string, number] => {
+      if (partners.length === 0) return [address(one.ref), NO_EVIDENCE]
+      let total = NO_EVIDENCE
+      for (const other of partners) total += input.score(one, other)
+      return [address(one.ref), total / partners.length / input.lenience]
+    }),
+  )
+}
+
+const measuredRefusal = (input: {
+  readonly left: readonly Sided[]
+  readonly right: readonly Sided[]
+  readonly scorer: Scorer
+  readonly rules: Tolerances
+}): RefusalPrice => {
+  const total = (one: Sided, other: Sided) =>
+    input.scorer({left: one.node, right: other.node, context: {parent: null, settled: NOTHING_SETTLED, seeds: []}})
+      .total
+  const prices = new Map([
+    ...meanAgainstAnyone({
+      side: input.left,
+      against: input.right,
+      lenience: input.rules.asymmetry.missingCost,
+      score: (one, other) => total(one, other),
+    }),
+    ...meanAgainstAnyone({
+      side: input.right,
+      against: input.left,
+      lenience: input.rules.asymmetry.extraCost,
+      score: (one, other) => total(other, one),
+    }),
+  ])
+  return (node) => prices.get(address(node)) ?? NO_EVIDENCE
+}
+
 export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, DesignError> =>
   Effect.gen(function* run() {
-    const [leftModel] = edgeModels(input.kind)
     const left = readSide(input.left)
     const right = readSide(input.right)
     const nodes = new Map<string, AnyNode>([...left, ...right].map((sided) => [address(sided.ref), sided.node]))
@@ -70,8 +122,7 @@ export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, Des
       rules: input.rules,
       dialect: input.dialect,
     })
-    const refuse: RefusalPrice = (node) =>
-      node.model === leftModel ? input.rules.asymmetry.missingCost : input.rules.asymmetry.extraCost
+    const refuse = measuredRefusal({left, right, scorer, rules: input.rules})
     const solve = (settled: Settled) =>
       input.pairing.solver({
         costs: {

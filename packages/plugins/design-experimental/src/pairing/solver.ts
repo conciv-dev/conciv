@@ -42,12 +42,12 @@ const buildMatrix = (input: {
       const score = costs.at(left, right)
       if (score !== null) cells[column] = -score.total
     }
-    cells[columns + row] = refuse(left)
+    cells[columns + row] = -refuse(left)
   }
   for (const [column, right] of costs.right.entries()) {
     const cells = matrix[rows + column]
     if (cells === undefined) continue
-    cells[column] = refuse(right)
+    cells[column] = -refuse(right)
     for (let row = 0; row < rows; row += 1) cells[columns + row] = 0
   }
   return matrix
