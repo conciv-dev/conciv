@@ -81,6 +81,15 @@ export type SrcNode = Hashed & {
 
 export type AnyNode = ComNode | FomNode | DomNode | CssomNode | SrcNode
 
+const faultsCostDifferently = (asymmetry: {missingCost: number; extraCost: number}) =>
+  asymmetry.missingCost !== asymmetry.extraCost
+
+export const AsymmetrySchema = z
+  .strictObject({missingCost: z.number().positive(), extraCost: z.number().positive()})
+  .refine(faultsCostDifferently, 'missing from the build and extra in the build are different faults')
+
+export type Asymmetry = z.infer<typeof AsymmetrySchema>
+
 const positionIsTighterThanLength = (tolerances: {alignmentPx: number; lengthPx: number}) =>
   tolerances.alignmentPx <= tolerances.lengthPx
 
@@ -120,6 +129,8 @@ export const TolerancesSchema = z
     color: ColorToleranceSchema,
     spacing: SpacingToleranceSchema,
     pairingNearestRatio: z.number().positive().lt(1),
+    asymmetry: AsymmetrySchema,
+    reportWhenExpectedByChanceBelow: z.number().positive().lte(1),
   })
   .refine(positionIsTighterThanLength, 'position is judged more precisely than length')
 

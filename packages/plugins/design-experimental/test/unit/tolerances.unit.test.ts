@@ -12,6 +12,8 @@ describe('the tolerance set', () => {
     color: {flatAreaDeltaE2000: 1, textAndEdgeDeltaE2000: 2.3, spatialFilter: 's-cielab'},
     spacing: {groupingWinsByRatio: '3 / 2', outrankedBy: 'containment'},
     pairingNearestRatio: 0.8,
+    asymmetry: {missingCost: 3, extraCost: 1},
+    reportWhenExpectedByChanceBelow: 1,
   }
 
   it('takes a measured set, tightest on position', () => {
@@ -33,5 +35,14 @@ describe('the tolerance set', () => {
 
   it('refuses a set that judges position less precisely than length', () => {
     expect(TolerancesSchema.safeParse({...measured, alignmentPx: 6}).success).toBe(false)
+  })
+
+  it('refuses one cost for missing and extra, because they are different faults', () => {
+    const symmetric = {...measured, asymmetry: {missingCost: 2, extraCost: 2}}
+    expect(TolerancesSchema.safeParse(symmetric).success).toBe(false)
+  })
+
+  it('refuses a chance ceiling a random layout clears more than once', () => {
+    expect(TolerancesSchema.safeParse({...measured, reportWhenExpectedByChanceBelow: 4}).success).toBe(false)
   })
 })
