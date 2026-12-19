@@ -22,7 +22,7 @@ export type FomKind = 'frame' | 'group' | 'text' | 'vector' | 'image' | 'instanc
 export type AutoLayout = {
   readonly axis: Axis
   readonly gap: number | null
-  readonly padding: Insets
+  readonly padding: Insets | null
   readonly align: Flow['align']
   readonly justify: Flow['justify']
   readonly wrap: boolean

@@ -185,7 +185,7 @@ const readPad = (input: {
   readonly children: readonly Placed[]
 }): readonly Hint[] => {
   const wanted = input.layout.padding
-  if (!symmetric(wanted)) return []
+  if (wanted === null || !symmetric(wanted)) return []
   if (readBlock(wanted) <= NOTHING && readInline(wanted) <= NOTHING) return []
   const inner = hugs(input.children.map((child) => child.dom.box))
   const observed = inner === null ? null : readInsets(input.dom.box, inner)

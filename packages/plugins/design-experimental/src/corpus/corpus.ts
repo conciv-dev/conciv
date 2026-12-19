@@ -58,7 +58,7 @@ const FontSchema = z.object({
 const LayoutSchema = z.object({
   mode: z.string(),
   gap: z.union([z.number(), z.string()]),
-  pad: z.array(z.number()).optional(),
+  pad: z.array(z.union([z.number(), z.string()])).optional(),
   wrap: z.string().optional(),
   primaryAlign: z.string().optional(),
   counterAlign: z.string().optional(),
@@ -206,37 +206,47 @@ const JUSTIFIES: Readonly<Record<string, AutoLayout['justify']>> = {
 
 const EDGES = 4
 
-const UNPADDED: Insets = {top: 0, right: 0, bottom: 0, left: 0}
-
-const readPadding = (pad: readonly number[] | undefined): Insets => {
-  const [top, right, bottom, left] = pad ?? []
-  if (pad?.length !== EDGES || top === undefined || right === undefined) return UNPADDED
-  if (bottom === undefined || left === undefined) return UNPADDED
-  return {top, right, bottom, left}
-}
-
 const SPREAD = 'space-between'
 
-const readGap = (gap: number | string): number | null => {
-  if (typeof gap === 'number') return gap
-  const read = Number(gap.trim())
-  return Number.isFinite(read) ? read : null
+const NUMERIC = /^-?\d+(?:\.\d+)?$/
+
+type Stated =
+  | {readonly reads: 'length'; readonly px: number}
+  | {readonly reads: 'spread'}
+  | {readonly reads: 'unreadable'}
+
+const readStated = (value: number | string): Stated => {
+  if (typeof value === 'number') return Number.isFinite(value) ? {reads: 'length', px: value} : {reads: 'unreadable'}
+  const spoken = value.trim()
+  if (spoken.replace(/[\s_-]+/g, '-').toLowerCase() === SPREAD) return {reads: 'spread'}
+  return NUMERIC.test(spoken) ? {reads: 'length', px: Number(spoken)} : {reads: 'unreadable'}
 }
 
-const spreads = (gap: number | string) => typeof gap === 'string' && gap.replace(/[\s-]+/g, '-') === SPREAD
+const readLength = (value: number | string): number | null => {
+  const stated = readStated(value)
+  return stated.reads === 'length' ? stated.px : null
+}
+
+const readPadding = (pad: readonly (number | string)[] | undefined): Insets | null => {
+  if (pad?.length !== EDGES) return null
+  const [top, right, bottom, left] = pad.map(readLength)
+  if (top === undefined || right === undefined || bottom === undefined || left === undefined) return null
+  if (top === null || right === null || bottom === null || left === null) return null
+  return {top, right, bottom, left}
+}
 
 const readAutoLayout = (row: FomRow): AutoLayout | null => {
   const {layout} = row
   if (layout === undefined) return null
   const axis = AXES[layout.mode]
   if (axis === undefined) return null
-  const stated = JUSTIFIES[layout.primaryAlign ?? '']
+  const stated = readStated(layout.gap)
   return {
     axis,
-    gap: readGap(layout.gap),
+    gap: stated.reads === 'length' ? stated.px : null,
     padding: readPadding(layout.pad),
     align: ALIGNS[layout.counterAlign ?? ''] ?? 'start',
-    justify: stated ?? (spreads(layout.gap) ? 'between' : 'start'),
+    justify: stated.reads === 'spread' ? 'between' : (JUSTIFIES[layout.primaryAlign ?? ''] ?? 'start'),
     wrap: layout.wrap === 'WRAP',
     grow: (row.grow ?? 0) > 0,
   }

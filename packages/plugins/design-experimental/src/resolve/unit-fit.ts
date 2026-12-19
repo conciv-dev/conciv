@@ -26,8 +26,9 @@ export const readStatedSpacings = (tree: Tree<FomNode>): readonly number[] =>
   Object.values(tree.byKey).flatMap((node) => {
     const layout = node.autoLayout
     if (layout === null) return []
-    const {padding} = layout
-    return [layout.gap ?? NOTHING, padding.top, padding.right, padding.bottom, padding.left].filter(
+    const padding = layout.padding
+    const edges = padding === null ? [] : [padding.top, padding.right, padding.bottom, padding.left]
+    return [...(layout.gap === null ? [] : [layout.gap]), ...edges].filter(
       (spacing) => Number.isFinite(spacing) && spacing > NOTHING,
     )
   })
