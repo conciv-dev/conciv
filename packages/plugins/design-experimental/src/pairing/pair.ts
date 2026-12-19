@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
-import type {EdgeKind} from '../model/edge.js'
+import type {Edge, EdgeKind} from '../model/edge.js'
 import type {Dialect} from '../model/dialect.js'
 import type {Band, Mapping} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
@@ -39,21 +39,36 @@ const scoreCandidates = (input: {
   readonly nodes: ReadonlyMap<string, AnyNode>
   readonly settled: Settled
   readonly seeds: readonly Seed[]
+  readonly above: ReadonlyMap<string, Edge>
 }): CostMatrix['at'] => {
   const scored = new Map<string, ReturnType<Scorer>>()
   for (const left of input.leftRefs) {
     const one = input.nodes.get(address(left))
     if (one === undefined) continue
+    const parent = input.above.get(left.key) ?? null
     for (const right of input.candidacy.of(left)) {
       const other = input.nodes.get(address(right))
       if (other === undefined) continue
       scored.set(
         `${address(left)}|${address(right)}`,
-        input.scorer({left: one, right: other, context: {parent: null, settled: input.settled, seeds: input.seeds}}),
+        input.scorer({left: one, right: other, context: {parent, settled: input.settled, seeds: input.seeds}}),
       )
     }
   }
   return (left, right) => scored.get(`${address(left)}|${address(right)}`) ?? null
+}
+
+const readAbove = (input: {
+  readonly parents: ReadonlyMap<string, string>
+  readonly edges: readonly Edge[]
+}): ReadonlyMap<string, Edge> => {
+  const byLeft = new Map(input.edges.map((edge) => [edge.left.key, edge]))
+  const above = new Map<string, Edge>()
+  for (const [key, parent] of input.parents) {
+    const edge = byLeft.get(parent)
+    if (edge !== undefined) above.set(key, edge)
+  }
+  return above
 }
 
 const NULL_PARTNERS = 64
@@ -123,21 +138,21 @@ export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, Des
       dialect: input.dialect,
     })
     const refuse = measuredRefusal({left, right, scorer, rules: input.rules})
-    const solve = (settled: Settled) =>
+    const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
+    const solve = (settled: Settled, above: ReadonlyMap<string, Edge>) =>
       input.pairing.solver({
         costs: {
           left: leftRefs,
           right: rightRefs,
-          at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds}),
+          at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above}),
         },
         cardinality: 'one',
         refuse,
         deadline: input.deadline,
       })
-    const blind = yield* solve(NOTHING_SETTLED)
-    const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
+    const blind = yield* solve(NOTHING_SETTLED, new Map())
     const settled = readSettled({...lineage, edges: blind.value})
-    const grounded = yield* solve(settled)
+    const grounded = yield* solve(settled, readAbove({parents: lineage.left.parents, edges: blind.value}))
     const mapping = yield* input.pairing.stabiliser({
       fresh: grounded.value,
       previous: input.previous,

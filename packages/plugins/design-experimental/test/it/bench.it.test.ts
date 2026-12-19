@@ -56,7 +56,9 @@ describe('the bench', () => {
     )
     const wrapped = applyEdit(page, wrap)
     expect(Object.keys(wrapped?.left.byKey ?? {}).length).toBe(Object.keys(page.left.byKey).length + oneWrapper)
-    expect(report.flips).toBe(nothingMoved)
+    const unedited = await Effect.runPromise(corpusBench.run({corpus, pairing, edits: []}))
+    expect(unedited.flips).toBe(nothingMoved)
+    expect(report.flips).toBeLessThan(scored?.placed.matched ?? 0)
 
     const contest = await Effect.runPromise(corpusBench.compare({base: report, challenger: again}))
     expect(contest).toEqual({

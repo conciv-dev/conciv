@@ -3,12 +3,17 @@ import type {Score} from '../model/edge.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Scorer, ScorerFactory} from '../services/scorer.js'
+import {readLineage} from './settled.js'
 import {readSide, type Sided} from './sides.js'
 import {fitTerms, readRaw, TERM_NAMES} from './weights.js'
 
 export const STRUCTURE_WEIGHT = 1
 
 const ONE_DESCENDANT = 1
+
+const ONE_PARENT = 1
+
+const NOT_SETTLED = 0
 
 const sameRef = (one: Ref, other: Ref) => one.model === other.model && one.key === other.key
 
@@ -17,6 +22,7 @@ export const measuredScorer: ScorerFactory = (input) =>
     const left = readSide(input.left)
     const right = readSide(input.right)
     const fitted = fitTerms({left, right, candidacy: input.candidacy, rules: input.rules})
+    const over = readLineage(input.right).parents
     const sided = new WeakMap<AnyNode, Sided>()
     for (const one of [...left, ...right]) sided.set(one.node, one)
 
@@ -30,8 +36,11 @@ export const measuredScorer: ScorerFactory = (input) =>
       const seeded = context.seeds
         .filter((seed) => sameRef(seed.left, scoredLeft.ref) && sameRef(seed.right, scoredRight.ref))
         .reduce((sum, seed) => sum + seed.weight, 0)
+      const above = context.parent
+      const settledAbove =
+        above !== null && over.get(scoredRight.ref.key) === above.right.key ? ONE_PARENT : NOT_SETTLED
       const terms: Record<string, number> = {
-        structure: (STRUCTURE_WEIGHT * below.shared) / reachable,
+        structure: (STRUCTURE_WEIGHT * (below.shared + settledAbove)) / (reachable + ONE_PARENT),
         seed: seeded,
       }
       for (const name of TERM_NAMES) terms[name] = fitted.weights[name] * raw[name]
