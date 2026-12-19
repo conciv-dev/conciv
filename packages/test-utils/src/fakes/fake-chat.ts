@@ -745,7 +745,7 @@ export function createChat(
         await Promise.all(stopping.map(runEnded))
         return {ok: true as const}
       },
-      permissionDecision: ({approvalId, reply}: {approvalId: string; reply: PermissionReply}) => {
+      permissionDecision: ({approvalId, reply}: {sessionId: string; approvalId: string; reply: PermissionReply}) => {
         const card = pending.find((found) => found.approvalId === approvalId)
         if (card === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending approval'})
         card.settle(reply)

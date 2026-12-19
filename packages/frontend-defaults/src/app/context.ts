@@ -5,7 +5,6 @@ import {widgetErrors} from '@conciv/errors'
 
 export type AppContextValue = {
   liveSessions: LiveSessions
-  activeSession: Accessor<string | null>
 }
 
 export const AppContext = createContext<AppContextValue>()
@@ -22,8 +21,4 @@ export function useLiveSessions(): LiveSessions {
 
 export function usePaneChat(sessionId: Accessor<string>): Accessor<ChatSession> {
   return useLiveSessions().open(sessionId)
-}
-
-export function useActiveSession(): Accessor<string | null> {
-  return useAppScope('useActiveSession', (app) => app.activeSession)
 }

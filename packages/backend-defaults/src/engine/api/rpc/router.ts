@@ -47,12 +47,10 @@ import {
   callerPage,
   headerNativeId,
   makeHubAdmission,
-  makeSessionOs,
   makeToolCallOs,
   os,
   type EngineRpcContext,
   type RpcDeps,
-  type SessionOs,
 } from './mount.js'
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
@@ -66,7 +64,7 @@ import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
-function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeof contract.chat, EngineRpcContext> {
+function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
     events: os.chat.events.handler(
       handlerGen(function* ({input, signal}) {
@@ -112,15 +110,15 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
         return {ok: true}
       }),
     ),
-    permissionDecision: sessionOs.chat.permissionDecision.handler(
-      handlerGen(function* ({input, context}) {
+    permissionDecision: os.chat.permissionDecision.handler(
+      handlerGen(function* ({input}) {
         const decided = yield* Effect.promise(() =>
           decidePermissionCard(
             {
               answer: deps.answerPermission,
               cancelDead: (sessionId) => deps.chat.plane.cancelDeadAsks(sessionId),
             },
-            context.session.id,
+            input.sessionId,
             input,
           ),
         )
@@ -400,7 +398,6 @@ function missingPluginOutcome<Success>(
 export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, EngineRpcContext> {
   const chat = deps.chat
   const db = chat.db
-  const sessionOs = makeSessionOs(deps)
   const toolCallOs = makeToolCallOs(deps)
   const engineOs = os.use(makeEngineLevelGate()).use(makeHubAdmission(deps))
   return engineOs.router({
@@ -423,7 +420,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     integration: integrationRouter(),
     logs: logsRouter(),
     runs: runsRouter(db),
-    chat: chatRouter(deps, sessionOs),
+    chat: chatRouter(deps),
     settings: {
       all: os.settings.all.handler(
         handlerGen(function* ({input}) {

@@ -26,7 +26,7 @@ those procedures use.
 ## Invariants
 
 - `sessions.rename` requires `title` of 1-120 characters and declares `NOT_FOUND`; `sessions.model` declares `NOT_FOUND` and `UNKNOWN_MODEL`; `chat.send` takes an optional `model` and an optional `effort` (a `ReasoningEffortSchema` value or null) and declares `NOT_FOUND`, `UNKNOWN_MODEL` and `UNSUPPORTED_EFFORT` besides `APPROVAL_DENIED`; `sessions.switchHarness` takes a non-empty `harnessId` and an optional non-empty `model` and declares `NOT_FOUND`, `UNKNOWN_HARNESS`, `UNKNOWN_MODEL` and `SESSION_RUNNING`; `SessionMetaSchema` carries a nullable `effort` and `lastRunAt: number | null`, the start of the session's newest run (null until it has run) (`contract.ts`, `rows.ts`).
-- `chat.stop` takes optional `runIds`, each a non-empty string (none stops the session's run and cancels its code-mode jobs); `chat.permissionDecision` and `chat.uiReply` declare `UNKNOWN_REQUEST` (`contract.ts`).
+- `chat.stop` takes optional `runIds`, each a non-empty string (none stops the session's run and cancels its code-mode jobs); `chat.permissionDecision` and `chat.uiReply` name their session in the input and declare `UNKNOWN_REQUEST` (`contract.ts`).
 - `registry.invoke` requires a non-empty `name` and `input` as `record<string, unknown>`, takes an optional `agentSession` (the session of the agent whose process makes the call), and declares the `registryCallErrors` set (`contract.ts`).
 - `ToolCommandSignatureSchema.errors` defaults to `[]` (`contract.ts`).
 - `BrowserTabId` (`@conciv/types/chat-types`, with `createBrowserTabId` and `CONCIV_BROWSER_TAB_HEADER`) is `tab_` plus a 36-character UUID; a tab's `url` is at most 16 384 characters and its `title` at most 2 048 (`schema/browser-tab.ts`).

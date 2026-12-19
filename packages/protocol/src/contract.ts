@@ -477,7 +477,7 @@ export const contract = {
       .output(Ok),
     permissionDecision: oc
       .errors(engineContractErrors('APPROVAL_DENIED', 'UNKNOWN_REQUEST'))
-      .input(PermissionDecisionSchema)
+      .input(SessionIdInput.extend(PermissionDecisionSchema.shape))
       .output(Ok),
     uiReply: oc
       .errors(engineContractErrors('APPROVAL_DENIED', 'UNKNOWN_REQUEST'))

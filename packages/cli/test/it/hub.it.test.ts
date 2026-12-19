@@ -77,7 +77,11 @@ describe('the hub', () => {
       const answer = call()
       await asked.arrived
       const [ask] = pendingAsks((await widget.chat.hydrate({sessionId: session})).messages)
-      await tabWidget.chat.permissionDecision({approvalId: z.string().parse(ask?.approvalId), reply: 'always'})
+      await tabWidget.chat.permissionDecision({
+        sessionId: session,
+        approvalId: z.string().parse(ask?.approvalId),
+        reply: 'always',
+      })
       return answer
     }
     const watchCards = async () => {

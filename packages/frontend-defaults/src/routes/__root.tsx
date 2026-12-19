@@ -10,7 +10,7 @@ import {
   useRouter,
   type AnyRouter,
 } from '@tanstack/solid-router'
-import {useQuery, useQueryClient} from '@conciv/client'
+import {useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount, type Accessor} from 'solid-js'
@@ -128,10 +128,9 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const activeSession = createMemo<string | null>((previous) => sessionFromRoute() ?? previous, null)
-  session.read = activeSession
+  session.read = sessionFromRoute
   const liveSessions = makeLiveSessions({
-    active: activeSession,
+    active: sessionFromRoute,
     rpc,
     connection,
     queryClient,
@@ -140,10 +139,7 @@ function AppRoot() {
     timings,
   })
 
-  const value: AppContextValue = {
-    liveSessions,
-    activeSession,
-  }
+  const value: AppContextValue = {liveSessions}
 
   return (
     <EnvironmentProvider value={() => rootNode}>
@@ -157,7 +153,7 @@ function AppRoot() {
             >
               <PluginAttachment>
                 <PluginPanelKeys />
-                <RootChrome activeSession={activeSession} />
+                <RootChrome session={sessionFromRoute} />
                 <PluginOverlay />
               </PluginAttachment>
             </PluginRoot>
@@ -168,7 +164,7 @@ function AppRoot() {
   )
 }
 
-function RootChrome(props: {activeSession: () => string | null}) {
+function RootChrome(props: {session: () => string | null}) {
   const platform = usePlatform()
   const events = hostEvents(platform.host)
   const settings = useSettings()
@@ -279,18 +275,10 @@ function RootChrome(props: {activeSession: () => string | null}) {
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
-  const activity = () => liveSessions.activityIn(props.activeSession())
-  const activeRowRunning = createStoredRunning(
-    () => (activity() === 'unmounted' ? props.activeSession() : null),
-    connected,
-  )
-  const working = () => {
-    if (activity() === 'unmounted') return activeRowRunning()
-    return activity() === 'running'
-  }
+  const working = () => liveSessions.activityIn(props.session()) === 'running'
   const waiting = followCoreAttention({
     liveSessions,
-    active: () => props.activeSession(),
+    active: () => props.session(),
     panelOpen,
     working,
   })
@@ -330,7 +318,7 @@ function RootChrome(props: {activeSession: () => string | null}) {
     })
   }
   followActingNotice({
-    active: () => props.activeSession(),
+    active: () => props.session(),
     panelOpen,
     open: (sessionId) => showPanel(undefined, sessionId),
   })
@@ -448,7 +436,7 @@ function RootChrome(props: {activeSession: () => string | null}) {
     if (closedMatch()) return
     event.preventDefault()
     if (quickMatch()) return leaveQuick()
-    leaveScreen(router, props.activeSession())
+    leaveScreen(router, props.session())
   }
 
   const switchQuick = () => {
@@ -533,16 +521,4 @@ function createLoginLocked(): () => boolean {
 
 function createKeptPlace(seed: Place, box: Accessor<Size>) {
   return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed, box})
-}
-
-function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
-  const {utils} = useRpc()
-  const activeRow = useQuery(() => {
-    const sessionId = activeSession()
-    return {
-      ...utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
-      enabled: sessionId !== null && connected(),
-    }
-  })
-  return () => (activeRow.isSuccess ? activeRow.data.running : false)
 }

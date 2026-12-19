@@ -43,7 +43,7 @@ import type {
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {useActiveSession, useLiveSessions} from '../../app/context'
+import {useLiveSessions} from '../../app/context'
 import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {createPrefersDark} from '@solid-primitives/media'
@@ -478,7 +478,6 @@ export function createPluginAttachment(apis: HostApis) {
   const router = useRouter()
   const route = useRoutedSessions()
   const inSettings = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
-  const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
   const [routedView, setRoutedView] = createSignal<Accessor<MountedSession | undefined>>()
@@ -536,9 +535,9 @@ export function createPluginAttachment(apis: HostApis) {
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 
   const attached = createMemo((): AttachedSession | undefined => {
-    const id = active()
+    const id = route().routed
 
-    if (id === null) return undefined
+    if (id === undefined) return undefined
 
     return {
       key: sessionKey(id),
