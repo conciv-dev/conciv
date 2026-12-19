@@ -80,18 +80,22 @@ export const useRpc = (): EngineContext['rpc'] => engineContext.use().rpc
 
 function reportPage(read: Accessor<BrowserTab>, client: EngineClient): void {
   const {report} = useSetupErrors()
-  const sending = new AbortController()
-  onCleanup(() => sending.abort())
+  const framed = untrack(read)
+  const sending: {write: AbortController} = {write: new AbortController()}
+  onCleanup(() => sending.write.abort())
   const write = (tab: BrowserTab): void => {
-    client.tabs.state({tab}, {signal: sending.signal}).catch((cause: unknown) => {
-      if (!sending.signal.aborted) report(tabErrors.NOT_REPORTED(causeFrom(cause)))
+    sending.write.abort()
+    const writing = new AbortController()
+    sending.write = writing
+    client.tabs.state({tab}, {signal: writing.signal}).catch((cause: unknown) => {
+      if (!writing.signal.aborted) report(tabErrors.NOT_REPORTED(causeFrom(cause)))
     })
   }
   createEffect(
     on(
       read,
       (tab, sent) => {
-        if (sent === undefined || keptByTheEngine(sent, tab)) write(tab)
+        if (keptByTheEngine(sent ?? framed, tab)) write(tab)
       },
       {defer: true},
     ),
