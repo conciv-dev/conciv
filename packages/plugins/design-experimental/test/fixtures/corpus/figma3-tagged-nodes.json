@@ -1,0 +1,572 @@
+{
+  "count": 40,
+  "nodes": [
+    {
+      "id": "0:3",
+      "type": "FRAME",
+      "name": "bentolio",
+      "within": null,
+      "depth": 0,
+      "box": {"x": 0, "y": 0, "w": 1440, "h": 1024},
+      "fills": [{"type": "solid", "color": "#f9f1f0", "opacity": 1}],
+      "constraints": {"vertical": "CENTER", "horizontal": "CENTER"},
+      "clips": true
+    },
+    {
+      "id": "0:4",
+      "type": "FRAME",
+      "name": "SOCIALS",
+      "within": "w:0:22",
+      "depth": 1,
+      "box": {"x": 968, "y": 899, "w": 448, "h": 101},
+      "fills": [{"type": "solid", "color": "#fadcd9", "opacity": 1}],
+      "radius": 20,
+      "clips": true
+    },
+    {
+      "id": "0:6",
+      "type": "FRAME",
+      "name": "LINKS",
+      "within": "0:4",
+      "depth": 2,
+      "box": {"x": 1025, "y": 944, "w": 334, "h": 11},
+      "layout": {
+        "mode": "HORIZONTAL",
+        "gap": "space-between",
+        "pad": [0, 0, 0, 0],
+        "primaryAlign": "SPACE_BETWEEN",
+        "counterAlign": "CENTER",
+        "primarySizing": "FIXED"
+      },
+      "sizing": {"h": "FIXED", "v": "HUG"},
+      "constraints": {"vertical": "CENTER", "horizontal": "CENTER"}
+    },
+    {
+      "id": "0:7",
+      "type": "TEXT",
+      "name": "Instagram",
+      "within": "0:6",
+      "depth": 3,
+      "box": {"x": 1025, "y": 944, "w": 81, "h": 11},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Instagram",
+      "font": {
+        "size": 15,
+        "family": "Gilroy",
+        "style": "Light",
+        "align": "LEFT",
+        "autoResize": "WIDTH_AND_HEIGHT",
+        "case": "UPPER"
+      },
+      "sizing": {"h": "HUG", "v": "HUG"}
+    },
+    {
+      "id": "0:8",
+      "type": "TEXT",
+      "name": "Twitter",
+      "within": "0:6",
+      "depth": 3,
+      "box": {"x": 1171, "y": 944, "w": 60, "h": 11},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Twitter",
+      "font": {
+        "size": 15,
+        "family": "Gilroy",
+        "style": "Light",
+        "align": "LEFT",
+        "autoResize": "WIDTH_AND_HEIGHT",
+        "case": "UPPER"
+      },
+      "sizing": {"h": "HUG", "v": "HUG"}
+    },
+    {
+      "id": "0:9",
+      "type": "TEXT",
+      "name": "Linkedin",
+      "within": "0:6",
+      "depth": 3,
+      "box": {"x": 1296, "y": 944, "w": 63, "h": 11},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Linkedin",
+      "font": {
+        "size": 15,
+        "family": "Gilroy",
+        "style": "Light",
+        "align": "LEFT",
+        "autoResize": "WIDTH_AND_HEIGHT",
+        "case": "UPPER"
+      },
+      "sizing": {"h": "HUG", "v": "HUG"}
+    },
+    {
+      "id": "0:10",
+      "type": "FRAME",
+      "name": "CONTACT",
+      "within": "w:0:17",
+      "depth": 1,
+      "box": {"x": 496, "y": 649, "w": 448, "h": 351},
+      "fills": [{"type": "solid", "color": "#f8afa6", "opacity": 1}],
+      "radius": 20,
+      "clips": true
+    },
+    {
+      "id": "0:12",
+      "type": "TEXT",
+      "name": "Contact me",
+      "within": "0:10",
+      "depth": 2,
+      "box": {"x": 520, "y": 908, "w": 302, "h": 39},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Contact me",
+      "font": {"size": 55, "family": "Gilroy", "style": "Medium", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"}
+    },
+    {
+      "id": "0:13",
+      "type": "FRAME",
+      "name": "TOP BAR",
+      "within": "0:10",
+      "depth": 2,
+      "box": {"x": 520, "y": 679, "w": 400, "h": 38},
+      "layout": {
+        "mode": "HORIZONTAL",
+        "gap": "space-between",
+        "pad": [0, 0, 0, 0],
+        "primaryAlign": "SPACE_BETWEEN",
+        "counterAlign": "MAX",
+        "primarySizing": "FIXED"
+      },
+      "sizing": {"h": "FIXED", "v": "HUG"},
+      "constraints": {"vertical": "TOP", "horizontal": "CENTER"}
+    },
+    {
+      "id": "0:14",
+      "type": "TEXT",
+      "name": "Have some questions?",
+      "within": "0:13",
+      "depth": 3,
+      "box": {"x": 520, "y": 683, "w": 78, "h": 34},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Have some\nquestions?",
+      "font": {"size": 15, "family": "Gilroy", "style": "Light", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"},
+      "sizing": {"h": "HUG", "v": "HUG"}
+    },
+    {
+      "id": "0:15",
+      "type": "FRAME",
+      "name": "ARROW",
+      "within": "0:13",
+      "depth": 3,
+      "box": {"x": 882, "y": 679, "w": 38, "h": 38},
+      "clips": true,
+      "image": true
+    },
+    {
+      "id": "0:17",
+      "type": "FRAME",
+      "name": "ABOUT",
+      "within": "w:0:17",
+      "depth": 1,
+      "box": {"x": 24, "y": 649, "w": 448, "h": 351},
+      "fills": [{"type": "solid", "color": "#fadcd9", "opacity": 1}],
+      "radius": 20,
+      "clips": true
+    },
+    {
+      "id": "0:19",
+      "type": "TEXT",
+      "name": "Julia Huang is an innovative AI artist, renowned for blending cutting-edge technology with creative expression. Based in LA, she crafts unique digital art experiences accessible globally.",
+      "within": "0:17",
+      "depth": 2,
+      "box": {"x": 48, "y": 804, "w": 296, "h": 150},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Julia Huang is an innovative AI artist, renowned for blending cutting-edge technology with creative expression. Based in LA, she crafts unique digital art experiences accessible globally.",
+      "font": {
+        "size": 20,
+        "family": "Gilroy",
+        "style": "Light",
+        "lineHeight": {"unit": "PIXELS", "value": 25},
+        "align": "LEFT",
+        "autoResize": "HEIGHT"
+      },
+      "constraints": {"vertical": "CENTER", "horizontal": "LEFT"}
+    },
+    {
+      "id": "0:20",
+      "type": "FRAME",
+      "name": "CIRCLE ICON",
+      "within": "0:17",
+      "depth": 2,
+      "box": {"x": 48, "y": 681, "w": 38, "h": 38},
+      "clips": true,
+      "image": true
+    },
+    {
+      "id": "0:22",
+      "type": "FRAME",
+      "name": "WORK",
+      "within": "w:0:22",
+      "depth": 1,
+      "box": {"x": 968, "y": 149, "w": 447, "h": 726},
+      "fills": [{"type": "solid", "color": "#fadcd9", "opacity": 1}],
+      "radius": 20,
+      "clips": true
+    },
+    {
+      "id": "0:24",
+      "type": "GROUP",
+      "name": "ITEM 4",
+      "within": "0:22",
+      "depth": 2,
+      "box": {"x": 992, "y": 800, "w": 79.62, "h": 30.49},
+      "radius": [0, 0, 0, 0]
+    },
+    {
+      "id": "0:25",
+      "type": "TEXT",
+      "name": "Zephyr",
+      "within": "0:24",
+      "depth": 3,
+      "box": {"x": 992, "y": 800, "w": 79.62, "h": 30.49},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Zephyr",
+      "font": {"size": 25, "family": "Gilroy", "style": "Medium", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"}
+    },
+    {
+      "id": "0:26",
+      "type": "GROUP",
+      "name": "ITEM 3",
+      "within": "0:22",
+      "depth": 2,
+      "box": {"x": 992, "y": 687, "w": 399, "h": 71},
+      "radius": [0, 0, 0, 0]
+    },
+    {
+      "id": "0:27",
+      "type": "LINE",
+      "name": "BORDER",
+      "within": "0:26",
+      "depth": 3,
+      "box": {"x": 992, "y": 758, "w": 399, "h": 0},
+      "image": true,
+      "strokes": [{"type": "solid", "color": "#f8afa6", "opacity": 1}],
+      "strokeWeight": 2,
+      "strokeAlign": "CENTER",
+      "constraints": {"vertical": "TOP", "horizontal": "CENTER"}
+    },
+    {
+      "id": "0:28",
+      "type": "TEXT",
+      "name": "Verve",
+      "within": "0:26",
+      "depth": 3,
+      "box": {"x": 992, "y": 687, "w": 64.38, "h": 30.49},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Verve",
+      "font": {"size": 25, "family": "Gilroy", "style": "Medium", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"}
+    },
+    {
+      "id": "0:29",
+      "type": "GROUP",
+      "name": "ITEM 2",
+      "within": "0:22",
+      "depth": 2,
+      "box": {"x": 992, "y": 574, "w": 399, "h": 72},
+      "radius": [0, 0, 0, 0]
+    },
+    {
+      "id": "0:30",
+      "type": "LINE",
+      "name": "BORDER",
+      "within": "0:29",
+      "depth": 3,
+      "box": {"x": 992, "y": 646, "w": 399, "h": 0},
+      "image": true,
+      "strokes": [{"type": "solid", "color": "#f8afa6", "opacity": 1}],
+      "strokeWeight": 2,
+      "strokeAlign": "CENTER",
+      "constraints": {"vertical": "TOP", "horizontal": "CENTER"}
+    },
+    {
+      "id": "0:31",
+      "type": "TEXT",
+      "name": "Elara",
+      "within": "0:29",
+      "depth": 3,
+      "box": {"x": 992, "y": 574, "w": 59.29, "h": 30.49},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Elara",
+      "font": {"size": 25, "family": "Gilroy", "style": "Medium", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"}
+    },
+    {
+      "id": "0:32",
+      "type": "GROUP",
+      "name": "ITEM 1",
+      "within": "0:22",
+      "depth": 2,
+      "box": {"x": 992, "y": 183, "w": 399, "h": 350},
+      "radius": [0, 0, 0, 0]
+    },
+    {
+      "id": "0:33",
+      "type": "LINE",
+      "name": "BORDER",
+      "within": "0:32",
+      "depth": 3,
+      "box": {"x": 992, "y": 533, "w": 399, "h": 0},
+      "image": true,
+      "strokes": [{"type": "solid", "color": "#f8afa6", "opacity": 1}],
+      "strokeWeight": 2,
+      "strokeAlign": "CENTER",
+      "constraints": {"vertical": "TOP", "horizontal": "CENTER"}
+    },
+    {
+      "id": "0:34",
+      "type": "FRAME",
+      "name": "IMAGE",
+      "within": "0:32",
+      "depth": 3,
+      "box": {"x": 992, "y": 234, "w": 399, "h": 269},
+      "radius": 16,
+      "clips": true,
+      "image": true,
+      "crop": true
+    },
+    {
+      "id": "0:36",
+      "type": "FRAME",
+      "name": "ARROW ICON",
+      "within": "w:0:38",
+      "depth": 3,
+      "box": {"x": 1365, "y": 185, "w": 26, "h": 26},
+      "clips": true,
+      "image": true
+    },
+    {
+      "id": "0:38",
+      "type": "TEXT",
+      "name": "Musea",
+      "within": "w:0:38",
+      "depth": 3,
+      "box": {"x": 992, "y": 183, "w": 76.24, "h": 30.49},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Musea",
+      "font": {"size": 25, "family": "Gilroy", "style": "Medium", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"}
+    },
+    {
+      "id": "0:39",
+      "type": "FRAME",
+      "name": "PORTRAIT",
+      "within": "w:0:41",
+      "depth": 1,
+      "box": {"x": 614, "y": 149, "w": 330, "h": 476},
+      "radius": 20,
+      "clips": true,
+      "image": true,
+      "crop": true
+    },
+    {
+      "id": "0:41",
+      "type": "FRAME",
+      "name": "SLOGAN/INTRO",
+      "within": "w:0:41",
+      "depth": 1,
+      "box": {"x": 24, "y": 146, "w": 565, "h": 479},
+      "fills": [{"type": "solid", "color": "#fadcd9", "opacity": 1}],
+      "radius": 20,
+      "clips": true
+    },
+    {
+      "id": "0:43",
+      "type": "TEXT",
+      "name": "Artist Redefining Architecture with AI-Driven Design",
+      "within": "0:41",
+      "depth": 2,
+      "box": {"x": 48, "y": 371, "w": 475, "h": 168},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "Artist Redefining Architecture with AI-Driven Design",
+      "font": {
+        "size": 56,
+        "family": "mixed",
+        "style": "mixed",
+        "lineHeight": {"unit": "PERCENT", "value": 100},
+        "align": "LEFT",
+        "autoResize": "HEIGHT"
+      },
+      "segments": [
+        {"text": "Artist Redefining ", "family": "Gilroy", "style": "Bold", "size": 56, "color": "#000000"},
+        {"text": "Architecture", "family": "Gilroy", "style": "Light Italic", "size": 56, "color": "#000000"},
+        {"text": " with AI-Driven Design", "family": "Gilroy", "style": "Bold", "size": 56, "color": "#000000"}
+      ],
+      "constraints": {"vertical": "CENTER", "horizontal": "LEFT"}
+    },
+    {
+      "id": "0:44",
+      "type": "FRAME",
+      "name": "FLOWER ICON",
+      "within": "0:41",
+      "depth": 2,
+      "box": {"x": 440, "y": 180, "w": 119, "h": 119},
+      "clips": true,
+      "image": true
+    },
+    {
+      "id": "0:46",
+      "type": "FRAME",
+      "name": "HEADER",
+      "within": "0:3",
+      "depth": 1,
+      "box": {"x": 24, "y": 24, "w": 1392, "h": 101},
+      "fills": [{"type": "solid", "color": "#fadcd9", "opacity": 1}],
+      "radius": 20,
+      "clips": true
+    },
+    {
+      "id": "0:48",
+      "type": "FRAME",
+      "name": "NAV",
+      "within": "0:46",
+      "depth": 2,
+      "box": {"x": 48, "y": 66.03, "w": 1343, "h": 16.94},
+      "layout": {
+        "mode": "HORIZONTAL",
+        "gap": "space-between",
+        "pad": [0, 0, 0, 0],
+        "primaryAlign": "SPACE_BETWEEN",
+        "counterAlign": "CENTER",
+        "primarySizing": "FIXED"
+      },
+      "sizing": {"h": "FIXED", "v": "HUG"},
+      "constraints": {"vertical": "CENTER", "horizontal": "CENTER"}
+    },
+    {
+      "id": "0:49",
+      "type": "TEXT",
+      "name": "LOGO",
+      "within": "0:48",
+      "depth": 3,
+      "box": {"x": 48, "y": 66.03, "w": 157.55, "h": 16.94},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "JULIA HUANG",
+      "font": {
+        "size": 25,
+        "family": "mixed",
+        "style": "mixed",
+        "align": "LEFT",
+        "autoResize": "WIDTH_AND_HEIGHT",
+        "case": "UPPER"
+      },
+      "segments": [
+        {"text": "JULIA", "family": "Gilroy", "style": "Light Italic", "size": 25, "color": "#000000"},
+        {"text": " ", "family": "Gilroy", "style": "Light", "size": 25, "color": "#000000"},
+        {"text": "HUANG", "family": "Gilroy", "style": "Medium", "size": 25, "color": "#000000"}
+      ],
+      "sizing": {"h": "HUG", "v": "HUG"}
+    },
+    {
+      "id": "0:50",
+      "type": "GROUP",
+      "name": "PAGE LINKS",
+      "within": "0:48",
+      "depth": 3,
+      "box": {"x": 1088, "y": 69, "w": 303, "h": 11}
+    },
+    {
+      "id": "0:51",
+      "type": "FRAME",
+      "name": "Frame 14",
+      "within": "0:50",
+      "depth": 4,
+      "box": {"x": 1088, "y": 69, "w": 303, "h": 11},
+      "layout": {
+        "mode": "HORIZONTAL",
+        "gap": "space-between",
+        "pad": [0, 0, 0, 0],
+        "primaryAlign": "SPACE_BETWEEN",
+        "counterAlign": "CENTER",
+        "primarySizing": "FIXED"
+      },
+      "sizing": {"h": "FIXED", "v": "HUG"},
+      "constraints": {"vertical": "TOP", "horizontal": "CENTER"}
+    },
+    {
+      "id": "0:52",
+      "type": "TEXT",
+      "name": "PROJECTS",
+      "within": "0:51",
+      "depth": 5,
+      "box": {"x": 1088, "y": 69, "w": 79, "h": 11},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "PROJECTS",
+      "font": {"size": 16, "family": "Gilroy", "style": "Light", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"},
+      "sizing": {"h": "HUG", "v": "HUG"}
+    },
+    {
+      "id": "0:53",
+      "type": "TEXT",
+      "name": "ABOUT",
+      "within": "0:51",
+      "depth": 5,
+      "box": {"x": 1215, "y": 69, "w": 53, "h": 11},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "ABOUT",
+      "font": {"size": 16, "family": "Gilroy", "style": "Light", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"},
+      "sizing": {"h": "HUG", "v": "HUG"}
+    },
+    {
+      "id": "0:54",
+      "type": "TEXT",
+      "name": "CONTACT",
+      "within": "0:51",
+      "depth": 5,
+      "box": {"x": 1316, "y": 69, "w": 75, "h": 11},
+      "fills": [{"type": "solid", "color": "#000000", "opacity": 1}],
+      "text": "CONTACT",
+      "font": {"size": 16, "family": "Gilroy", "style": "Light", "align": "LEFT", "autoResize": "WIDTH_AND_HEIGHT"},
+      "sizing": {"h": "HUG", "v": "HUG"}
+    },
+    {
+      "id": "w:0:41",
+      "type": "GROUP",
+      "name": "implied group",
+      "within": "0:3",
+      "depth": 0,
+      "box": {"x": 24, "y": 146, "w": 1392, "h": 854},
+      "implied": true,
+      "layout": {"mode": "HORIZONTAL", "gap": "24"},
+      "reflow": {"kind": "stack", "minChildWidth": 231}
+    },
+    {
+      "id": "w:0:17",
+      "type": "GROUP",
+      "name": "implied group",
+      "within": "w:0:41",
+      "depth": 0,
+      "box": {"x": 24, "y": 649, "w": 920, "h": 351},
+      "implied": true,
+      "layout": {"mode": "HORIZONTAL", "gap": "24"},
+      "reflow": {"kind": "stack", "minChildWidth": 314}
+    },
+    {
+      "id": "w:0:22",
+      "type": "GROUP",
+      "name": "implied group",
+      "within": "w:0:41",
+      "depth": 0,
+      "box": {"x": 968, "y": 149, "w": 448, "h": 851},
+      "implied": true,
+      "layout": {"mode": "VERTICAL", "gap": "24"}
+    },
+    {
+      "id": "w:0:38",
+      "type": "GROUP",
+      "name": "implied group",
+      "within": "0:32",
+      "depth": 0,
+      "box": {"x": 992, "y": 183, "w": 399, "h": 30.49000000000001},
+      "implied": true,
+      "layout": {"mode": "HORIZONTAL", "gap": "space between"}
+    }
+  ],
+  "impliedFields": "nodes with implied: true are groups the design file does not have but its layout implies (a row or column of the siblings inside); build them as containers with their layout, and put their id in data-figma like any other node.",
+  "reflowFields": "reflow on a node: {kind: stack | wrap | scroll, minChildWidth}. While the viewport lets every child keep at least minChildWidth px, the node lays out as the boxes say. Once a child would have to go narrower than that: stack means its children go one under another (a column); wrap means its children wrap onto more lines; scroll means the node scrolls horizontally inside its own box instead of wrapping. Nothing may ever run outside the node."
+}

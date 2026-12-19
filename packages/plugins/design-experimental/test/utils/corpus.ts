@@ -1,0 +1,340 @@
+import {readFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+import {z} from 'zod'
+import type {AutoLayout, DomNode, FomKind, FomNode, Mark} from '../../src/model/nodes.js'
+import type {Insets} from '../../src/model/geometry.js'
+import type {Color, FomPaint, FomPaintStop} from '../../src/model/paint.js'
+import type {Tree} from '../../src/model/tree.js'
+import type {TextRun} from '../../src/model/typography.js'
+import type {GoldLink, LabelledPage} from '../../src/services/bench.js'
+
+const BoxSchema = z.object({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
+
+const DomRowSchema = z.object({
+  i: z.number().int().nonnegative(),
+  parent: z.number().int().nullable(),
+  tag: z.string(),
+  text: z.string(),
+  box: BoxSchema,
+  img: z.boolean(),
+  kids: z.number().int().nonnegative(),
+  truth: z.string().nullable(),
+  also: z.array(z.string()).optional(),
+})
+
+const DomFileSchema = z.union([
+  z.array(DomRowSchema),
+  z.object({dom: z.array(DomRowSchema), removed: z.array(z.string())}),
+])
+
+const FillSchema = z.object({
+  type: z.string(),
+  color: z.string().optional(),
+  opacity: z.number().optional(),
+  stops: z
+    .array(z.union([z.object({at: z.number(), color: z.string(), opacity: z.number().optional()}), z.string()]))
+    .optional(),
+  handles: z.array(z.array(z.number())).optional(),
+})
+
+const FontSchema = z.object({
+  size: z.number(),
+  family: z.string(),
+  style: z.string().optional(),
+  lineHeight: z.object({unit: z.string(), value: z.number().optional()}).optional(),
+  letterSpacing: z.object({unit: z.string(), value: z.number().optional()}).optional(),
+})
+
+const LayoutSchema = z.object({
+  mode: z.string(),
+  gap: z.union([z.number(), z.string()]),
+  pad: z.array(z.number()).optional(),
+  wrap: z.string().optional(),
+  primaryAlign: z.string().optional(),
+  counterAlign: z.string().optional(),
+})
+
+const FomRowSchema = z.object({
+  id: z.string().min(1),
+  type: z.string(),
+  name: z.string(),
+  within: z.string().nullable(),
+  box: BoxSchema,
+  fills: z.array(FillSchema).optional(),
+  image: z.boolean().optional(),
+  text: z.string().optional(),
+  font: FontSchema.optional(),
+  layout: LayoutSchema.optional(),
+  grow: z.number().optional(),
+})
+
+const FomFileSchema = z.object({nodes: z.array(FomRowSchema)})
+
+type DomRow = z.infer<typeof DomRowSchema>
+
+type FomRow = z.infer<typeof FomRowSchema>
+
+const UNMEASURED = 0
+
+const SHAPE_KINDS: Readonly<Record<string, FomKind>> = {
+  FRAME: 'frame',
+  COMPONENT: 'component',
+  INSTANCE: 'instance',
+  GROUP: 'group',
+  BOOLEAN_OPERATION: 'group',
+  TEXT: 'text',
+  VECTOR: 'vector',
+  LINE: 'vector',
+  RECTANGLE: 'vector',
+  ELLIPSE: 'vector',
+}
+
+const RASTERISABLE: readonly string[] = ['RECTANGLE', 'ELLIPSE', 'VECTOR']
+
+const readFomKind = (row: FomRow): FomKind =>
+  row.image === true && RASTERISABLE.includes(row.type) ? 'image' : (SHAPE_KINDS[row.type] ?? 'group')
+
+const WEIGHTS: Readonly<Record<string, number>> = {
+  thin: 100,
+  extralight: 200,
+  light: 300,
+  regular: 400,
+  book: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+  extrabold: 800,
+  black: 900,
+}
+
+const readWeight = (style: string | undefined): number => {
+  const word = (style ?? '').toLowerCase().replace(/[^a-z]+/g, '')
+  return WEIGHTS[word] ?? 400
+}
+
+const readTextRun = (row: FomRow): TextRun | null => {
+  if (row.text === undefined || row.font === undefined) return null
+  const {font} = row
+  const letterSpacing = font.letterSpacing
+  return {
+    content: row.text,
+    typography: {
+      family: font.family,
+      weight: readWeight(font.style),
+      size: font.size,
+      lineHeight: font.lineHeight?.unit === 'PIXELS' ? (font.lineHeight.value ?? font.size) : font.size,
+      letterSpacing:
+        letterSpacing?.value === undefined
+          ? 0
+          : letterSpacing.unit === 'PERCENT'
+            ? (letterSpacing.value * font.size) / 100
+            : letterSpacing.value,
+      capHeight: UNMEASURED,
+      baseline: UNMEASURED,
+    },
+  }
+}
+
+const CHANNELS = 3
+
+const readColor = (hex: string | undefined, opacity: number | undefined): Color | null => {
+  const digits = (hex ?? '').replace('#', '')
+  if (digits.length !== CHANNELS * 2) return null
+  const channel = (at: number) => Number.parseInt(digits.slice(at * 2, at * 2 + 2), 16)
+  return {r: channel(0), g: channel(1), b: channel(2), a: opacity ?? 1, token: null}
+}
+
+const DEGREES = 180
+
+const readAngle = (handles: readonly (readonly number[])[] | undefined): number => {
+  const [from, to] = handles ?? []
+  if (!from || !to) return 0
+  const [fromX = 0, fromY = 0] = from
+  const [toX = 0, toY = 0] = to
+  return (Math.atan2(toY - fromY, toX - fromX) * DEGREES) / Math.PI
+}
+
+const readStops = (stops: NonNullable<z.infer<typeof FillSchema>['stops']>): readonly FomPaintStop[] =>
+  stops.flatMap((stop) => {
+    if (typeof stop === 'string') return []
+    const color = readColor(stop.color, stop.opacity)
+    return color === null ? [] : [{color, at: stop.at}]
+  })
+
+const readPaint = (fill: z.infer<typeof FillSchema>): readonly FomPaint[] => {
+  if (fill.type === 'solid') {
+    const color = readColor(fill.color, fill.opacity)
+    return color === null ? [] : [{layer: 'solid', color}]
+  }
+  if (fill.type === 'linear-gradient' && fill.stops !== undefined)
+    return [{layer: 'gradient', angle: readAngle(fill.handles), stops: readStops(fill.stops)}]
+  return []
+}
+
+const AXES: Readonly<Record<string, AutoLayout['axis']>> = {HORIZONTAL: 'row', VERTICAL: 'column'}
+
+const ALIGNS: Readonly<Record<string, AutoLayout['align']>> = {
+  MIN: 'start',
+  CENTER: 'center',
+  MAX: 'end',
+  BASELINE: 'baseline',
+  STRETCH: 'stretch',
+}
+
+const JUSTIFIES: Readonly<Record<string, AutoLayout['justify']>> = {
+  MIN: 'start',
+  CENTER: 'center',
+  MAX: 'end',
+  SPACE_BETWEEN: 'between',
+}
+
+const EDGES = 4
+
+const readPadding = (pad: readonly number[] | undefined): Insets | null => {
+  const [top, right, bottom, left] = pad ?? []
+  if (pad?.length !== EDGES || top === undefined || right === undefined) return null
+  if (bottom === undefined || left === undefined) return null
+  return {top, right, bottom, left}
+}
+
+const readAutoLayout = (row: FomRow): AutoLayout | null => {
+  const {layout} = row
+  if (layout === undefined || typeof layout.gap !== 'number') return null
+  const axis = AXES[layout.mode]
+  const padding = readPadding(layout.pad)
+  if (axis === undefined || padding === null) return null
+  return {
+    axis,
+    gap: layout.gap,
+    padding,
+    align: ALIGNS[layout.counterAlign ?? ''] ?? 'start',
+    justify: JUSTIFIES[layout.primaryAlign ?? ''] ?? 'start',
+    wrap: layout.wrap === 'WRAP',
+    grow: (row.grow ?? 0) > 0,
+  }
+}
+
+const readMarks = (row: DomRow): readonly Mark[] =>
+  row.img ? [{kind: 'image', source: '', natural: {w: UNMEASURED, h: UNMEASURED}, decorative: false}] : []
+
+const childrenIndex = <Row>(
+  rows: readonly Row[],
+  readKey: (row: Row) => string,
+  readParent: (row: Row) => string | null,
+) => {
+  const known = new Set(rows.map(readKey))
+  const byParent = new Map<string, Row[]>()
+  const roots: Row[] = []
+  for (const row of rows) {
+    const parent = readParent(row)
+    if (parent === null || !known.has(parent) || parent === readKey(row)) {
+      roots.push(row)
+      continue
+    }
+    const siblings = byParent.get(parent)
+    if (siblings) siblings.push(row)
+    else byParent.set(parent, [row])
+  }
+  return {byParent, roots}
+}
+
+const growTree = <Row, N>(input: {
+  readonly rows: readonly Row[]
+  readonly readKey: (row: Row) => string
+  readonly readParent: (row: Row) => string | null
+  readonly build: (row: Row, children: readonly N[]) => N
+}): Tree<N> => {
+  const {byParent, roots} = childrenIndex(input.rows, input.readKey, input.readParent)
+  const byKey: Record<string, N> = {}
+  const grow = (row: Row): N => {
+    const children = (byParent.get(input.readKey(row)) ?? []).map(grow)
+    const node = input.build(row, children)
+    byKey[input.readKey(row)] = node
+    return node
+  }
+  const [only, ...rest] = roots
+  if (only === undefined || rest.length > 0) throw new Error('a corpus side needs exactly one root node')
+  return {root: grow(only), byKey}
+}
+
+const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
+  growTree<FomRow, FomNode>({
+    rows,
+    readKey: (row) => row.id,
+    readParent: (row) => row.within,
+    build: (row, children) => ({
+      hash: row.id,
+      name: row.name,
+      kind: readFomKind(row),
+      box: row.box,
+      text: readTextRun(row),
+      fills: (row.fills ?? []).flatMap(readPaint),
+      autoLayout: readAutoLayout(row),
+      variables: {},
+      variants: {},
+      children,
+    }),
+  })
+
+const domTree = (rows: readonly DomRow[]): Tree<DomNode> =>
+  growTree<DomRow, DomNode>({
+    rows,
+    readKey: (row) => String(row.i),
+    readParent: (row) => (row.parent === null ? null : String(row.parent)),
+    build: (row, children) => ({
+      hash: String(row.i),
+      tag: row.tag,
+      box: row.box,
+      text: row.text === '' ? null : row.text,
+      marks: readMarks(row),
+      role: null,
+      label: null,
+      children,
+    }),
+  })
+
+const hasArea = (row: FomRow) => row.box.w > 0 && row.box.h > 0
+
+const readGold = (input: {readonly rows: readonly DomRow[]; readonly fom: readonly FomRow[]}): readonly GoldLink[] => {
+  const placed = new Set(input.fom.filter(hasArea).map((row) => row.id))
+  const claimed = new Set<string>()
+  const links: GoldLink[] = []
+  for (const row of input.rows)
+    for (const id of [...(row.truth === null ? [] : [row.truth]), ...(row.also ?? [])]) {
+      if (claimed.has(id) || !placed.has(id)) continue
+      claimed.add(id)
+      links.push({left: {model: 'fom', key: id}, right: {model: 'dom', key: String(row.i)}, claim: 'defended'})
+    }
+  return links
+}
+
+const CORPUS_PAGES: readonly {readonly page: string; readonly design: string}[] = [
+  {page: 'chal1-figma', design: 'figma-tagged-nodes'},
+  {page: 'chal1-figma-div', design: 'figma-tagged-nodes'},
+  {page: 'chal1-figma2', design: 'figma2-nodes'},
+  {page: 'chal1-figma3', design: 'figma3-tagged-nodes'},
+  {page: 'chal1-figma4', design: 'figma4-tagged-nodes'},
+  {page: 'tag2-figma4-3', design: 'figma4-tagged-nodes'},
+  {page: 'tag2-figma4-3-div', design: 'figma4-tagged-nodes'},
+  {page: 'tag2-figma5-2', design: 'figma5-tagged-nodes'},
+  {page: 'tag2-figma5-2-div', design: 'figma5-tagged-nodes'},
+]
+
+const corpusDirectory = fileURLToPath(new URL('../fixtures/corpus/', import.meta.url))
+
+const readJson = async (file: string): Promise<unknown> => JSON.parse(await readFile(corpusDirectory + file, 'utf8'))
+
+const loadCorpusPage = async (entry: {readonly page: string; readonly design: string}): Promise<LabelledPage> => {
+  const parsedDom = DomFileSchema.parse(await readJson(`${entry.page}-dom.json`))
+  const rows = Array.isArray(parsedDom) ? parsedDom : parsedDom.dom
+  const fom = FomFileSchema.parse(await readJson(`${entry.design}.json`)).nodes
+  return {
+    page: entry.page,
+    kind: 'fom-dom',
+    left: fomTree(fom),
+    right: domTree(rows),
+    gold: readGold({rows, fom}),
+  }
+}
+
+export const loadCorpus = async (): Promise<readonly LabelledPage[]> => Promise.all(CORPUS_PAGES.map(loadCorpusPage))
