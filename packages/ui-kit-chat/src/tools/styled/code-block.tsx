@@ -231,11 +231,12 @@ export function CodeBlockCopyButton(props: {
   )
 }
 
+const READER_GESTURES = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const
+
 function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
   const {scroller, content} = view
   let pinned = true
-  let lastTop = 0
-  let lastHeight = 0
+  let readerOwned = false
   const atEnd = () =>
     scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1 ||
     scroller.scrollHeight <= scroller.clientHeight
@@ -245,14 +246,23 @@ function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; li
       if (pinned) scroller.scrollTop = scroller.scrollHeight
     },
   )
+  for (const gesture of READER_GESTURES) {
+    makeEventListener(
+      scroller,
+      gesture,
+      () => {
+        readerOwned = true
+      },
+      {passive: true},
+    )
+  }
   makeEventListener(
     scroller,
     'scroll',
     () => {
-      if (atEnd()) pinned = true
-      else if (scroller.scrollTop < lastTop && scroller.scrollHeight === lastHeight) pinned = false
-      lastTop = scroller.scrollTop
-      lastHeight = scroller.scrollHeight
+      if (readerOwned) pinned = atEnd()
+      else if (atEnd()) pinned = true
+      readerOwned = false
     },
     {passive: true},
   )
