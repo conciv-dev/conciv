@@ -17,7 +17,15 @@ import {initContributions} from '@conciv/harness/init/registry'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
 import type {CliOutcome} from './envelope.js'
-import {ENGINE_READ_MS, errorText, homeRead, loopbackMcpUrl, readTabsAnswer, withEngineMcp} from './engine-read.js'
+import {
+  ENGINE_READ_MS,
+  errorText,
+  homeRead,
+  loopbackMcpUrl,
+  readTabsAnswer,
+  withEngineMcp,
+  type TabsListing,
+} from './engine-read.js'
 import {cliErrors} from '@conciv/errors'
 
 const NO_TIMEOUT_MS = 2 ** 31 - 1
@@ -86,6 +94,8 @@ const HUB_INSTRUCTIONS =
   "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the page; it also returns each project's instructions. Then call discover_tools with that page's tab id for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them; you run in your own session unless you pass session. A script that is still running comes back as a job; read it with wait_jobs and the session its reply names. Pass tab or session on every call when more than one conciv dev server runs."
 
 const ArgumentsSchema = z.object({tab: BrowserTabId.optional(), session: SessionId.optional()}).loose()
+
+const IdRowSchema = z.object({tab: z.string().optional(), session: z.string().optional()}).loose()
 
 const CauseSchema = z.object({cause: z.unknown()})
 
@@ -175,26 +185,19 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
+  async function readAllTabs(engines: Engines, context: ServerContext): Promise<TabsListing> {
+    const reads = await Promise.all(engines.usable.map((engine) => engineTabs(engine, readTabs(engine, {}, context))))
+    return {
+      tabs: reads.flatMap((read) => read.tabs),
+      unreachable: [...engines.unreachable, ...reads.flatMap((read) => read.failure ?? [])],
+    }
+  }
+
   async function listAllTabs(context: ServerContext) {
     const engines = await readEngines()
     if (engines.usable.length === 0 && engines.unreachable.length === 0)
       return failed(cliErrors.NO_ENGINE_RUNNING({home}).message)
-    const answers = await Promise.all(
-      engines.usable.map((engine) =>
-        readTabs(engine, {}, context).then(
-          (answer) => {
-            const read = readTabsAnswer(answer)
-            if (read.tabs === null) return {tabs: [], failure: {root: engine.row.root, error: read.failure}}
-            return {tabs: read.tabs, failure: null}
-          },
-          (error: unknown) => ({tabs: [], failure: {root: engine.row.root, error: errorText(error)}}),
-        ),
-      ),
-    )
-    const listing = {
-      tabs: answers.flatMap((answer) => answer.tabs),
-      unreachable: [...engines.unreachable, ...answers.flatMap((answer) => answer.failure ?? [])],
-    }
+    const listing = await readAllTabs(engines, context)
     return {content: [{type: 'text' as const, text: JSON.stringify(listing)}], structuredContent: listing}
   }
 
@@ -214,13 +217,16 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, named, context)))
     const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
     const missed = [...engines.unreachable, ...lookups.flatMap((lookup) => lookup.failure ?? [])]
-    if (owner === undefined && missed.length > 0) {
-      const silent = missed.map((entry) => `${entry.root} (${entry.error})`).join('; ')
-      return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silent}).message}
-    }
+    if (owner === undefined && missed.length > 0)
+      return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silently(missed)}).message}
     if (owner === undefined && engines.usable.length === 0)
       return {engine: null, failure: cliErrors.NO_ENGINE_RUNNING({home}).message}
-    if (owner === undefined) return {engine: null, failure: cliErrors.HUB_TAB_NOT_OPEN({tab}).message}
+    if (owner === undefined) {
+      const listing = await readAllTabs(engines, context)
+      if (listing.unreachable.length > 0)
+        return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named: silently(listing.unreachable)}).message}
+      return {engine: null, failure: cliErrors.HUB_TAB_NOT_OPEN({tab, open: openIds(listing.tabs)}).message}
+    }
     if (other !== undefined)
       return {
         engine: null,
@@ -288,6 +294,31 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   await once(process.stdin, 'end')
   await served.close()
   return {report: 'none', code: 0}
+}
+
+async function engineTabs(
+  engine: Usable,
+  reading: Promise<CallAnswer>,
+): Promise<{tabs: unknown[]; failure: Unreachable | null}> {
+  const root = engine.row.root
+  const [settled] = await Promise.allSettled([reading])
+  if (settled.status === 'rejected') return {tabs: [], failure: {root, error: errorText(settled.reason)}}
+  const read = readTabsAnswer(settled.value)
+  if (read.tabs === null) return {tabs: [], failure: {root, error: read.failure}}
+  return {tabs: read.tabs, failure: null}
+}
+
+function openIds(tabs: readonly unknown[]): string {
+  return tabs
+    .flatMap((row) => {
+      const ids = IdRowSchema.safeParse(row).data
+      return [ids?.tab, ids?.session].flatMap((id) => id ?? [])
+    })
+    .join(', ')
+}
+
+function silently(entries: readonly Unreachable[]): string {
+  return entries.map((entry) => `${entry.root} (${entry.error})`).join('; ')
 }
 
 function reportOffWire(error: unknown): void {
