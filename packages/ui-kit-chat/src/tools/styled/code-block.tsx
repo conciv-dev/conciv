@@ -7,6 +7,7 @@ import {cn, ClipboardCopyButton, Collapsible, TruncatedText, type ClipboardCopyL
 import {chatKitErrors} from '@conciv/errors'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
+import {createReaderInput, SCROLL_END_THRESHOLD_PX} from '../../behaviors/create-reader-input.js'
 
 function loadCodeDiffView() {
   return import('./code-diff-view.js')
@@ -231,14 +232,12 @@ export function CodeBlockCopyButton(props: {
   )
 }
 
-const READER_GESTURES = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const
-
 function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
   const {scroller, content} = view
   let pinned = true
-  let readerOwned = false
+  const reader = createReaderInput(() => scroller)
   const atEnd = () =>
-    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1 ||
+    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= SCROLL_END_THRESHOLD_PX ||
     scroller.scrollHeight <= scroller.clientHeight
   createResizeObserver(
     () => (view.live() ? content : []),
@@ -246,23 +245,12 @@ function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; li
       if (pinned) scroller.scrollTop = scroller.scrollHeight
     },
   )
-  for (const gesture of READER_GESTURES) {
-    makeEventListener(
-      scroller,
-      gesture,
-      () => {
-        readerOwned = true
-      },
-      {passive: true},
-    )
-  }
   makeEventListener(
     scroller,
     'scroll',
     () => {
-      if (readerOwned) pinned = atEnd()
-      else if (atEnd()) pinned = true
-      readerOwned = false
+      if (reader.owned() || atEnd()) pinned = atEnd()
+      if (pinned) reader.settle()
     },
     {passive: true},
   )
