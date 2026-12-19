@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "86174f33-4f89-430a-8800-07dbf90c9cc4",
+  "id": "28127322-5328-4bf4-80b6-d0e66a826d64",
   "prevIds": ["00000000-0000-0000-0000-000000000000"],
   "ddl": [
     {
@@ -32,7 +32,7 @@
     },
     {
       "table": "ballots",
-      "name": "target",
+      "name": "target_id",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -62,7 +62,7 @@
     },
     {
       "table": "ballots",
-      "name": "node_model",
+      "name": "kind",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -72,17 +72,7 @@
     },
     {
       "table": "ballots",
-      "name": "node_key",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "ballots",
-      "name": "candidate_model",
+      "name": "left_key",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -102,7 +92,7 @@
     },
     {
       "table": "ballots",
-      "name": "total",
+      "name": "score",
       "type": "real",
       "notNull": true,
       "autoincrement": false,
@@ -142,7 +132,7 @@
     },
     {
       "table": "edges",
-      "name": "target",
+      "name": "target_id",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -172,7 +162,7 @@
     },
     {
       "table": "edges",
-      "name": "node_model",
+      "name": "kind",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -182,9 +172,19 @@
     },
     {
       "table": "edges",
-      "name": "node_key",
+      "name": "left_key",
       "type": "text",
       "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "edges",
+      "name": "right_key",
+      "type": "text",
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -225,36 +225,6 @@
       "name": "listed",
       "type": "integer",
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "edges",
-      "name": "kind",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "edges",
-      "name": "right_model",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "edges",
-      "name": "right_key",
-      "type": "text",
-      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -312,7 +282,27 @@
     },
     {
       "table": "edges",
-      "name": "moved",
+      "name": "reason_detail",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "edges",
+      "name": "moved_from",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "edges",
+      "name": "moved_why",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -322,9 +312,19 @@
     },
     {
       "table": "openings",
+      "name": "project",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "openings",
       "name": "file",
       "type": "text",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -342,6 +342,16 @@
     },
     {
       "table": "openings",
+      "name": "tree",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "openings",
       "name": "at",
       "type": "integer",
       "notNull": true,
@@ -352,7 +362,7 @@
     },
     {
       "table": "targets",
-      "name": "id",
+      "name": "target_id",
       "type": "integer",
       "notNull": false,
       "autoincrement": true,
@@ -402,10 +412,10 @@
     },
     {
       "table": "ballots",
-      "name": "ballots_revision",
+      "name": "ballots_pair",
       "columns": [
         {
-          "value": "target",
+          "value": "target_id",
           "isExpression": false
         },
         {
@@ -413,7 +423,15 @@
           "isExpression": false
         },
         {
-          "value": "node_key",
+          "value": "kind",
+          "isExpression": false
+        },
+        {
+          "value": "left_key",
+          "isExpression": false
+        },
+        {
+          "value": "candidate_key",
           "isExpression": false
         }
       ],
@@ -424,14 +442,26 @@
     },
     {
       "table": "edges",
-      "name": "edges_revision",
+      "name": "edges_pair",
       "columns": [
         {
-          "value": "target",
+          "value": "target_id",
           "isExpression": false
         },
         {
           "value": "revision",
+          "isExpression": false
+        },
+        {
+          "value": "kind",
+          "isExpression": false
+        },
+        {
+          "value": "left_key",
+          "isExpression": false
+        },
+        {
+          "value": "right_key",
           "isExpression": false
         }
       ],
@@ -468,10 +498,10 @@
     },
     {
       "table": "ballots",
-      "name": "fk_ballots_target_targets_id_fk",
-      "columns": ["target"],
+      "name": "fk_ballots_target_id_targets_target_id_fk",
+      "columns": ["target_id"],
       "tableTo": "targets",
-      "columnsTo": ["id"],
+      "columnsTo": ["target_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -479,14 +509,21 @@
     },
     {
       "table": "edges",
-      "name": "fk_edges_target_targets_id_fk",
-      "columns": ["target"],
+      "name": "fk_edges_target_id_targets_target_id_fk",
+      "columns": ["target_id"],
       "tableTo": "targets",
-      "columnsTo": ["id"],
+      "columnsTo": ["target_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
       "entityType": "fks"
+    },
+    {
+      "table": "openings",
+      "name": "openings_pk",
+      "columns": ["project", "file"],
+      "nameExplicit": false,
+      "entityType": "pks"
     },
     {
       "table": "ballots",
@@ -503,16 +540,9 @@
       "entityType": "pks"
     },
     {
-      "table": "openings",
-      "name": "openings_pk",
-      "columns": ["file"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "targets",
       "name": "targets_pk",
-      "columns": ["id"],
+      "columns": ["target_id"],
       "nameExplicit": false,
       "entityType": "pks"
     }

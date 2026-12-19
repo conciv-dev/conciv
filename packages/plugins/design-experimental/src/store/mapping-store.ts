@@ -1,11 +1,12 @@
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
-import {and, count, desc, eq, gte, isNotNull, lte, sql} from 'drizzle-orm'
+import {and, count, countDistinct, desc, eq, gte, isNotNull, lte, sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {edgeModels} from '../model/edge.js'
 import {reviveMapping, type Mapping} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import {ordered, paged, type BallotFacts, type Banded, type Change, type EdgeFacts, type Query} from '../model/row.js'
@@ -135,32 +136,31 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   seq: row.seq,
   revision: row.revision,
   at: row.at,
-  nodeModel: row.nodeModel,
-  nodeKey: row.nodeKey,
+  kind: row.kind,
+  leftKey: row.leftKey,
+  rightKey: row.rightKey,
   state: row.state,
   runs: row.runs,
   missing: row.missing,
   listed: row.listed,
-  kind: row.kind,
-  rightModel: row.rightModel,
-  rightKey: row.rightKey,
   cardinality: row.cardinality,
   confidence: row.confidence,
   margin: row.margin,
   pinned: row.pinned,
   reason: row.reason,
-  moved: row.moved,
+  reasonDetail: row.reasonDetail,
+  movedFrom: row.movedFrom,
+  movedWhy: row.movedWhy,
 })
 
 const ballotFacts = (row: StoredBallot): BallotFacts => ({
   seq: row.seq,
   revision: row.revision,
   at: row.at,
-  nodeModel: row.nodeModel,
-  nodeKey: row.nodeKey,
-  candidateModel: row.candidateModel,
+  kind: row.kind,
+  leftKey: row.leftKey,
   candidateKey: row.candidateKey,
-  total: row.total,
+  score: row.score,
   terms: row.terms,
   won: row.won,
 })
@@ -177,18 +177,24 @@ const bandExpression = (bounds: readonly number[]) =>
 
 const foldBands = (
   bounds: readonly number[],
-  tallies: readonly {readonly band: number; readonly won: boolean; readonly tally: number}[],
+  tallies: readonly {
+    readonly band: number
+    readonly state: string | null
+    readonly pairs: number
+    readonly ballots: number
+  }[],
 ): readonly Banded[] =>
-  bounds.concat([Number.NaN]).map((_bound, at): Banded => {
+  [...bounds, Number.NaN].map((_bound, at): Banded => {
     const mine = tallies.filter((tally) => tally.band === at)
-    const cast = mine.reduce((total, tally) => total + tally.tally, 0)
-    const won = mine.filter((tally) => tally.won).reduce((total, tally) => total + tally.tally, 0)
+    const pairs = mine.reduce((total, tally) => total + tally.pairs, 0)
+    const matched = mine.filter((tally) => tally.state === 'matched').reduce((total, tally) => total + tally.pairs, 0)
     return {
       from: at === 0 ? null : (bounds[at - 1] ?? null),
       to: bounds[at] ?? null,
-      ballots: cast,
-      won,
-      share: cast === 0 ? 0 : won / cast,
+      pairs,
+      matched,
+      ballots: mine.reduce((total, tally) => total + tally.ballots, 0),
+      share: pairs === 0 ? 0 : matched / pairs,
     }
   })
 
@@ -207,10 +213,10 @@ const factsAt = (
       Effect.mapError(storeFailed),
     )
 
-const readNode = (facts: EdgeFacts) => `${facts.nodeModel}:${facts.nodeKey}`
+const readNode = (facts: EdgeFacts) => `${facts.kind}|${facts.leftKey}`
 
 const edgeMark = (facts: EdgeFacts) =>
-  [facts.state, facts.rightModel, facts.rightKey, facts.confidence, facts.margin, facts.pinned].join('|')
+  [facts.state, facts.kind, facts.rightKey, facts.confidence, facts.margin, facts.pinned].join('|')
 
 const changesBetween = (before: readonly EdgeFacts[], after: readonly EdgeFacts[]): readonly Change[] => {
   const was = new Map(before.map((facts) => [readNode(facts), facts]))
@@ -222,7 +228,7 @@ const changesBetween = (before: readonly EdgeFacts[], after: readonly EdgeFacts[
     if (one !== null && other !== null && edgeMark(one) === edgeMark(other)) return []
     const facts = one ?? other
     if (facts === null) return []
-    return [{node: {model: facts.nodeModel, key: facts.nodeKey}, was: one, now: other}]
+    return [{node: {model: edgeModels(facts.kind)[0], key: facts.leftKey}, was: one, now: other}]
   })
 }
 
@@ -268,11 +274,10 @@ export const mappingStoreLayer = (project: string) =>
               target,
               revision,
               at,
-              nodeModel: row.nodeModel,
-              nodeKey: row.nodeKey,
-              candidateModel: ballot.candidate.model,
+              kind: row.kind,
+              leftKey: row.leftKey,
               candidateKey: ballot.candidate.key,
-              total: ballot.score.total,
+              score: ballot.score.total,
               terms: ballot.score.terms,
               won: ballot.won,
             })),
@@ -290,7 +295,7 @@ export const mappingStoreLayer = (project: string) =>
         db
           .select()
           .from(openings)
-          .where(eq(openings.file, file))
+          .where(and(eq(openings.project, project), eq(openings.file, file)))
           .limit(1)
           .pipe(
             Effect.map((found): KeyedFile | null => {
@@ -304,8 +309,11 @@ export const mappingStoreLayer = (project: string) =>
         Effect.flatMap(Clock.currentTimeMillis, (at) =>
           db
             .insert(openings)
-            .values({file: input.file, keys: input.keyed.openings, at})
-            .onConflictDoUpdate({target: openings.file, set: {keys: input.keyed.openings, at}})
+            .values({project, file: input.file, keys: input.keyed.openings, at})
+            .onConflictDoUpdate({
+              target: [openings.project, openings.file],
+              set: {keys: input.keyed.openings, at},
+            })
             .pipe(Effect.asVoid, Effect.mapError(storeFailed)),
         )
 
@@ -322,13 +330,19 @@ export const mappingStoreLayer = (project: string) =>
           return {target, program}
         })
 
+      const greps = (row: Readonly<Record<string, unknown>>, text: string | undefined) =>
+        text === undefined || text === '' ? true : JSON.stringify(row).toLowerCase().includes(text.toLowerCase())
+
       const selected = <Row extends Readonly<Record<string, unknown>>>(
         rows: readonly Row[],
         program: CelProgram | null,
         input: Query,
       ) =>
         Effect.map(
-          Effect.filter(rows, (row) => matchesRow(cel, program, row)),
+          Effect.filter(
+            rows.filter((row) => greps(row, input.grep)),
+            (row) => matchesRow(cel, program, row),
+          ),
           (kept) => paged(ordered(kept, input.sort), input.limit, input.cursor),
         )
 
@@ -364,19 +378,24 @@ export const mappingStoreLayer = (project: string) =>
           if (revision === null) return []
           const band = bandExpression(input.bands)
           const tallies = yield* db
-            .select({band: band.mapWith(Number), won: ballots.won, tally: count()})
-            .from(ballots)
-            .innerJoin(
-              edges,
+            .select({
+              band: band.mapWith(Number),
+              state: edges.state,
+              pairs: countDistinct(edges.leftKey),
+              ballots: count(ballots.seq),
+            })
+            .from(edges)
+            .leftJoin(
+              ballots,
               and(
                 eq(edges.target, ballots.target),
                 eq(edges.revision, ballots.revision),
-                eq(edges.nodeModel, ballots.nodeModel),
-                eq(edges.nodeKey, ballots.nodeKey),
+                eq(edges.kind, ballots.kind),
+                eq(edges.leftKey, ballots.leftKey),
               ),
             )
-            .where(and(eq(ballots.target, target), eq(ballots.revision, revision), isNotNull(edges.margin)))
-            .groupBy(band, ballots.won)
+            .where(and(eq(edges.target, target), eq(edges.revision, revision), isNotNull(edges.margin)))
+            .groupBy(band, edges.state)
             .pipe(Effect.mapError(storeFailed))
           return foldBands(input.bands, tallies)
         })

@@ -121,15 +121,17 @@ describe('the mapping the store keeps', () => {
         const thin = yield* store.edgesWhere({...TARGET, where: 'margin < 0.1'})
         const sorted = yield* store.edgesWhere({...TARGET, sort: [{field: 'margin', dir: 'desc'}], limit: 1})
         const all = yield* store.edgesWhere({...TARGET})
-        const tried = yield* store.ballotsWhere({...TARGET, where: 'nodeKey == "d"'})
-        return {thin, sorted, all, tried}
+        const tried = yield* store.ballotsWhere({...TARGET, where: 'leftKey == "d"'})
+        const grepped = yield* store.edgesWhere({...TARGET, grep: 'orphan'})
+        return {thin, sorted, all, tried, grepped}
       }),
     )
-    expect(found.thin.results.map((row) => row.nodeKey)).toEqual(['b'])
-    expect(found.sorted.results.map((row) => row.nodeKey)).toEqual(['a'])
+    expect(found.thin.results.map((row) => row.leftKey)).toEqual(['b'])
+    expect(found.sorted.results.map((row) => row.leftKey)).toEqual(['a'])
     expect(found.sorted.next).toBe('1')
     expect(found.all.total).toBe(4)
     expect(found.tried.results.map((row) => row.candidateKey)).toEqual(['7'])
+    expect(found.grepped.results.map((row) => row.leftKey)).toEqual(['d'])
   })
 
   it('counts the ballots of each margin band and the share that won', async () => {
@@ -140,9 +142,9 @@ describe('the mapping the store keeps', () => {
       }),
     )
     expect(bands).toEqual([
-      {from: null, to: 0.1, ballots: 2, won: 1, share: 0.5},
-      {from: 0.1, to: 0.5, ballots: 0, won: 0, share: 0},
-      {from: 0.5, to: null, ballots: 2, won: 1, share: 0.5},
+      {from: null, to: 0.1, pairs: 1, matched: 0, ballots: 2, share: 0},
+      {from: 0.1, to: 0.5, pairs: 0, matched: 0, ballots: 0, share: 0},
+      {from: 0.5, to: null, pairs: 2, matched: 1, ballots: 2, share: 0.5},
     ])
   })
 
@@ -155,7 +157,7 @@ describe('the mapping the store keeps', () => {
         const first = yield* store.edgesWhere({...TARGET, revision: 1})
         return {
           revision: newest?.revision ?? null,
-          first: first.results.map((row) => `${row.nodeKey}:${row.rightKey ?? 'none'}`),
+          first: first.results.map((row) => `${row.leftKey}:${row.rightKey ?? 'none'}`),
           moved: yield* store.moved({...TARGET, from: 1, to: 2}),
         }
       }),

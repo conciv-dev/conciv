@@ -1,37 +1,40 @@
 import {z} from 'zod'
-import {CardinalitySchema, EdgeKindSchema, EdgeReasonSchema, MovedSchema} from './edge.js'
-import {ModelSchema, RefSchema} from './ref.js'
+import {CardinalitySchema, EdgeKindSchema, EdgeReasonSchema} from './edge.js'
+import {RefSchema} from './ref.js'
+
+export const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
+
+export type ReasonTag = z.infer<typeof ReasonTagSchema>
 
 export const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 
 export type StandingState = z.infer<typeof StandingStateSchema>
 
 export const EdgeRowSchema = z.object({
-  nodeModel: ModelSchema,
-  nodeKey: z.string().min(1),
+  kind: EdgeKindSchema,
+  leftKey: z.string().min(1),
+  rightKey: z.string().min(1).nullable(),
   state: StandingStateSchema.nullable(),
   runs: z.number().int().nonnegative(),
   missing: z.number().int().nonnegative(),
   listed: z.boolean(),
-  kind: EdgeKindSchema.nullable(),
-  rightModel: ModelSchema.nullable(),
-  rightKey: z.string().min(1).nullable(),
   cardinality: CardinalitySchema.nullable(),
   confidence: z.number().nullable(),
   margin: z.number().nullable(),
   pinned: z.boolean().nullable(),
-  reason: EdgeReasonSchema.nullable(),
-  moved: MovedSchema.nullable(),
+  reason: ReasonTagSchema.nullable(),
+  reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
+  movedFrom: z.string().min(1).nullable(),
+  movedWhy: ReasonTagSchema.nullable(),
 })
 
 export type EdgeRow = z.infer<typeof EdgeRowSchema>
 
 export const BallotRowSchema = z.object({
-  nodeModel: ModelSchema,
-  nodeKey: z.string().min(1),
-  candidateModel: ModelSchema,
+  kind: EdgeKindSchema,
+  leftKey: z.string().min(1),
   candidateKey: z.string().min(1),
-  total: z.number(),
+  score: z.number(),
   terms: z.record(z.string().min(1), z.number()),
   won: z.boolean(),
 })
@@ -58,6 +61,7 @@ export type Order = z.infer<typeof OrderSchema>
 
 export const QuerySchema = z.object({
   where: z.string().optional(),
+  grep: z.string().optional(),
   since: z.number().int().optional(),
   until: z.number().int().optional(),
   sort: z.array(OrderSchema).optional(),
@@ -73,8 +77,9 @@ export type Page<Row> = {readonly results: readonly Row[]; readonly total: numbe
 export const BandedSchema = z.object({
   from: z.number().nullable(),
   to: z.number().nullable(),
+  pairs: z.number().int().nonnegative(),
+  matched: z.number().int().nonnegative(),
   ballots: z.number().int().nonnegative(),
-  won: z.number().int().nonnegative(),
   share: z.number(),
 })
 
