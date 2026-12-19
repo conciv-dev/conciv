@@ -3228,6 +3228,7 @@ export declare const EscapeSchema: z.ZodObject<{
   px: z.ZodNumber;
   why: z.ZodString;
 }, z.core.$strict>;
+export declare const figmaDesignSourceLayer: (ctx: Pick<Context$1, 'integration'>) => Layer.Layer<DesignSource>;
 export declare const FillSchema: z.ZodObject<{
   kind: z.ZodLiteral<"fill">;
   target: z.ZodObject<{

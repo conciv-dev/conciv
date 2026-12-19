@@ -80,6 +80,7 @@ export var EffectLayerSchema /* const */
 export var EffectSchema /* const */
 export var EmSchema /* const */
 export var EscapeSchema /* const */
+export var figmaDesignSourceLayer /* const */
 export var FillSchema /* const */
 export var fitTerms /* const */
 export var fitUnit /* const */

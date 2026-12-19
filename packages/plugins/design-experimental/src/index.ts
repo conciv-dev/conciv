@@ -8,6 +8,7 @@ export {corpusDesigns, corpusDesignSource, corpusDesignSourceLayer} from './corp
 export {corpusMeasurer, corpusMeasurerLayer, readCorpusPage} from './corpus/measurer.js'
 export * from './design/tree-machine.js'
 export * from './errors/errors.js'
+export {figmaDesignSourceLayer} from './figma/design-source.js'
 export * from './hint/hint-machine.js'
 export {readHints, type HintReading} from './hint/hints.js'
 export * from './hints/amount.js'

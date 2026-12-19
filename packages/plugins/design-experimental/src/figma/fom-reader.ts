@@ -1,0 +1,247 @@
+import type {Box, Insets} from '../model/geometry.js'
+import type {AutoLayout, FomAnchor, FomConstraints, FomGrowth, FomKind, FomNode, FomSizing} from '../model/nodes.js'
+import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
+import type {Tree} from '../model/tree.js'
+import type {TextRun, Typography} from '../model/typography.js'
+import type {FigmaBounds, FigmaColor, FigmaNode, FigmaNodesDocument, FigmaPaint, FigmaStyle} from './figma-schema.js'
+
+const UNMEASURED = 0
+const REGULAR_WEIGHT = 400
+const CHANNEL_MAX = 255
+const PERCENT = 100
+const DEGREES = 180
+const PIXELS = 'PIXELS'
+
+const KINDS: Readonly<Record<string, FomKind>> = {
+  FRAME: 'frame',
+  SECTION: 'frame',
+  CANVAS: 'frame',
+  DOCUMENT: 'frame',
+  COMPONENT: 'component',
+  COMPONENT_SET: 'component',
+  INSTANCE: 'instance',
+  GROUP: 'group',
+  BOOLEAN_OPERATION: 'group',
+  TEXT: 'text',
+  VECTOR: 'vector',
+  LINE: 'vector',
+  STAR: 'vector',
+  POLYGON: 'vector',
+  REGULAR_POLYGON: 'vector',
+  RECTANGLE: 'vector',
+  ELLIPSE: 'vector',
+}
+
+const RASTERISABLE: readonly string[] = ['RECTANGLE', 'ELLIPSE', 'VECTOR']
+
+const AXES: Readonly<Record<string, AutoLayout['axis']>> = {HORIZONTAL: 'row', VERTICAL: 'column'}
+
+const ALIGNS: Readonly<Record<string, AutoLayout['align']>> = {
+  MIN: 'start',
+  CENTER: 'center',
+  MAX: 'end',
+  BASELINE: 'baseline',
+  STRETCH: 'stretch',
+}
+
+const JUSTIFIES: Readonly<Record<string, AutoLayout['justify']>> = {
+  MIN: 'start',
+  CENTER: 'center',
+  MAX: 'end',
+  SPACE_BETWEEN: 'between',
+}
+
+const GROWTHS: Readonly<Record<string, FomGrowth>> = {FIXED: 'fixed', HUG: 'hug', FILL: 'fill'}
+
+const ANCHORS: Readonly<Record<string, FomAnchor>> = {
+  MIN: 'min',
+  LEFT: 'min',
+  TOP: 'min',
+  MAX: 'max',
+  RIGHT: 'max',
+  BOTTOM: 'max',
+  CENTER: 'center',
+  SCALE: 'scale',
+  STRETCH: 'stretch',
+}
+
+type FomFit = Extract<FomPaint, {readonly layer: 'image'}>['fit']
+
+const FITS: Readonly<Record<string, FomFit>> = {
+  FILL: 'cover',
+  FIT: 'contain',
+  TILE: 'none',
+  STRETCH: 'none',
+}
+
+const seen = (drawn: {readonly visible?: boolean | undefined}): boolean => drawn.visible !== false
+
+const visibleFills = (node: FigmaNode): readonly FigmaPaint[] => (node.fills ?? []).filter(seen)
+
+const imageFilled = (node: FigmaNode): boolean => {
+  const fills = visibleFills(node)
+  return fills.some((paint) => paint.type === 'IMAGE') && !fills.some((paint) => paint.type === 'SOLID')
+}
+
+const readKind = (node: FigmaNode): FomKind =>
+  imageFilled(node) && RASTERISABLE.includes(node.type) ? 'image' : (KINDS[node.type] ?? 'group')
+
+const readColor = (color: FigmaColor, opacity: number | undefined): Color => ({
+  r: Math.round(color.r * CHANNEL_MAX),
+  g: Math.round(color.g * CHANNEL_MAX),
+  b: Math.round(color.b * CHANNEL_MAX),
+  a: opacity ?? color.a ?? 1,
+  token: null,
+})
+
+const readAngle = (paint: FigmaPaint): number => {
+  const [from, to] = paint.gradientHandlePositions ?? []
+  if (from === undefined || to === undefined) return 0
+  return (Math.atan2(to.y - from.y, to.x - from.x) * DEGREES) / Math.PI
+}
+
+const readStops = (paint: FigmaPaint): readonly FomPaintStop[] =>
+  (paint.gradientStops ?? []).map((stop) => ({
+    color: readColor(stop.color, undefined),
+    at: Math.round(stop.position * PERCENT),
+  }))
+
+const readPaint = (paint: FigmaPaint): readonly FomPaint[] => {
+  if (paint.type === 'SOLID')
+    return paint.color === undefined ? [] : [{layer: 'solid', color: readColor(paint.color, paint.opacity)}]
+  if (paint.type === 'IMAGE')
+    return paint.imageRef === undefined
+      ? []
+      : [
+          {
+            layer: 'image',
+            source: paint.imageRef,
+            fit: FITS[paint.scaleMode ?? ''] ?? 'cover',
+            repeat: paint.scaleMode === 'TILE',
+          },
+        ]
+  if (paint.type.startsWith('GRADIENT_') && paint.gradientStops !== undefined)
+    return [{layer: 'gradient', angle: readAngle(paint), stops: readStops(paint)}]
+  return []
+}
+
+const readLineHeight = (style: FigmaStyle, size: number): number =>
+  style.lineHeightUnit === PIXELS ? (style.lineHeightPx ?? size) : size
+
+const readTypography = (style: FigmaStyle, size: number): Typography => ({
+  family: style.fontFamily ?? '',
+  weight: style.fontWeight ?? REGULAR_WEIGHT,
+  size,
+  lineHeight: readLineHeight(style, size),
+  letterSpacing: style.letterSpacing ?? 0,
+  capHeight: UNMEASURED,
+  baseline: UNMEASURED,
+})
+
+const readTextRun = (node: FigmaNode): TextRun | null => {
+  const style = node.style
+  if (node.type !== 'TEXT' || style?.fontSize === undefined) return null
+  return {content: node.characters ?? '', typography: readTypography(style, style.fontSize)}
+}
+
+const readPadding = (node: FigmaNode): Insets => ({
+  top: node.paddingTop ?? 0,
+  right: node.paddingRight ?? 0,
+  bottom: node.paddingBottom ?? 0,
+  left: node.paddingLeft ?? 0,
+})
+
+const readAutoLayout = (node: FigmaNode): AutoLayout | null => {
+  const axis = AXES[node.layoutMode ?? '']
+  if (axis === undefined) return null
+  return {
+    axis,
+    gap: node.itemSpacing ?? null,
+    padding: readPadding(node),
+    align: ALIGNS[node.counterAxisAlignItems ?? ''] ?? 'start',
+    justify: JUSTIFIES[node.primaryAxisAlignItems ?? ''] ?? 'start',
+    wrap: node.layoutWrap === 'WRAP',
+    grow: (node.layoutGrow ?? 0) > 0,
+  }
+}
+
+const readSizing = (node: FigmaNode): FomSizing | null => {
+  const h = GROWTHS[node.layoutSizingHorizontal ?? '']
+  const v = GROWTHS[node.layoutSizingVertical ?? '']
+  return h === undefined || v === undefined ? null : {h, v}
+}
+
+const readConstraints = (node: FigmaNode): FomConstraints | null => {
+  const horizontal = ANCHORS[node.constraints?.horizontal ?? '']
+  const vertical = ANCHORS[node.constraints?.vertical ?? '']
+  return horizontal === undefined || vertical === undefined ? null : {horizontal, vertical}
+}
+
+const readVariables = (node: FigmaNode): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(node.boundVariables ?? {}).flatMap(([field, bound]) => {
+      const alias = Array.isArray(bound) ? bound[0] : bound
+      return alias === undefined ? [] : [[field, alias.id] as const]
+    }),
+  )
+
+const readVariants = (node: FigmaNode): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(node.componentProperties ?? {}).map(([name, property]) => [name, String(property.value)]),
+  )
+
+const boxIn = (bounds: FigmaBounds, origin: FigmaBounds): Box => ({
+  x: Math.round(bounds.x - origin.x),
+  y: Math.round(bounds.y - origin.y),
+  w: Math.round(bounds.width),
+  h: Math.round(bounds.height),
+})
+
+const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, FomNode>): readonly FomNode[] => {
+  if (!seen(node)) return []
+  const bounds = node.absoluteBoundingBox
+  if (bounds === undefined || bounds === null) return fomChildren(node, origin, byKey)
+  const built: FomNode = {
+    hash: node.id,
+    name: node.name,
+    kind: readKind(node),
+    box: boxIn(bounds, origin),
+    text: readTextRun(node),
+    fills: visibleFills(node).flatMap(readPaint),
+    autoLayout: readAutoLayout(node),
+    sizing: readSizing(node),
+    constraints: readConstraints(node),
+    variables: readVariables(node),
+    variants: readVariants(node),
+    children: fomChildren(node, origin, byKey),
+  }
+  byKey[built.hash] = built
+  return [built]
+}
+
+const fomChildren = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, FomNode>): readonly FomNode[] =>
+  (node.children ?? []).flatMap((child) => fomNodes(child, origin, byKey))
+
+const bounded = (node: FigmaNode): FigmaNode | null => {
+  if (!seen(node)) return null
+  if (node.absoluteBoundingBox !== undefined && node.absoluteBoundingBox !== null) return node
+  for (const child of node.children ?? []) {
+    const found = bounded(child)
+    if (found !== null) return found
+  }
+  return null
+}
+
+export const pickFrame = (document: FigmaNodesDocument, node: string): FigmaNode | null => {
+  const entries = Object.entries(document.nodes).flatMap(([id, entry]) => (entry === null ? [] : [{id, entry}]))
+  const chosen = entries.find((entry) => entry.id === node) ?? entries[0]
+  return chosen === undefined ? null : bounded(chosen.entry.document)
+}
+
+export const readFomTree = (frame: FigmaNode): Tree<FomNode> => {
+  const origin = frame.absoluteBoundingBox ?? {x: 0, y: 0, width: 0, height: 0}
+  const byKey: Record<string, FomNode> = {}
+  const [root] = fomNodes(frame, origin, byKey)
+  if (root === undefined) throw new Error('the Figma frame has no visible root node')
+  return {root, byKey}
+}
