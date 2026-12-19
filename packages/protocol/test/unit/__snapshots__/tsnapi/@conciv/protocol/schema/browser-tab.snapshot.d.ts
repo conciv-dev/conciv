@@ -3,6 +3,7 @@
  */
 // #region Types
 export type BrowserTab = z.infer<typeof BrowserTab>;
+export type BrowserTabActing = z.infer<typeof BrowserTabActing>;
 export type BrowserTabList = z.infer<typeof BrowserTabList>;
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>;
 export type HistoryCommand = z.infer<typeof HistoryCommand>;
@@ -21,6 +22,10 @@ export declare const BrowserTab: z.ZodObject<{
   title: z.ZodString;
   focused: z.ZodBoolean;
   visible: z.ZodBoolean;
+}, z.core.$strip>;
+export declare const BrowserTabActing: z.ZodObject<{
+  sessionId: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
+  client: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 export declare const BrowserTabList: z.ZodObject<{
   tabs: z.ZodArray<z.ZodObject<{

@@ -78,7 +78,20 @@ export type FakeHarness = ChatModels & {readonly commands?: readonly ChatCommand
 
 export type FakeAsk = {readonly title?: string; readonly always?: boolean}
 
-export type FakeTool = {readonly ask?: FakeAsk; readonly run?: (input: unknown) => unknown}
+export type FakeTool = {
+  readonly ask?: FakeAsk
+  readonly run?: (input: unknown) => unknown
+  readonly inTab?: true
+}
+
+export type FakePlacedCall = {
+  readonly callId: string
+  readonly sessionId: string
+  readonly client: string | null
+  readonly tabId: string | undefined
+}
+
+export type FakePlacement = {readonly error: string} | {readonly release: () => void}
 
 export type FakeOutsideAgent = {readonly client?: string; readonly session?: string}
 

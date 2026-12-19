@@ -99,7 +99,7 @@ describe('page tools follow the open pages, not the chat', () => {
 })
 
 describe('the agent reads the page in code mode', () => {
-  it("with a page open the tools and the skill reach the agent and an outside agent, a screenshot reaches the model as an image, the changes are journaled, a queued list wakes the agent when it finishes, a queued list from an outside agent ends as a completed job that only its own agent reads with wait_jobs, never posted in the chat, once a session's own page leaves, its call falls back to the page still open, two sessions acting on the same page take turns (the second command reaches the page only after the first is answered), and with no page open the tools are gone", async ({
+  it("with a page open the tools and the skill reach the agent and an outside agent, a screenshot reaches the model as an image, the changes are journaled, a queued list wakes the agent when it finishes, a queued list from an outside agent ends as a completed job that only its own agent reads with wait_jobs, never posted in the chat, once a session's own page leaves, its call falls back to the page still open, two sessions acting on the same page are both listed by tabs.acting with one entry each and take turns (the second command reaches the page only after the first is answered), and with no page open the tools are gone", async ({
     createEngine,
   }) => {
     const engine = await createEngine({}, {plugins: [page]})
@@ -246,14 +246,22 @@ describe('the agent reads the page in code mode', () => {
     expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({tabs: [{url: REDACTED_URL}]})
 
     const order: string[] = []
+    const reading = new AbortController()
+    const acting = (await widgetClient(engine).tabs.acting({tabId: TAB}, {signal: reading.signal}))[
+      Symbol.asyncIterator
+    ]()
+    expect((await acting.next()).value).toEqual([])
     const ownAsked = await nextCommand(engine)
     const ownClicked = engine.session.tool('page_click').call({selector: '#buy'})
     await ownAsked.arrived
+    expect((await acting.next()).value).toEqual([expect.objectContaining({sessionId: engine.session.id})])
     const bravoAsked = await nextCommand(engine)
     const bravoDispatched = bravoAsked.arrived.then(() => order.push('bravo dispatched'))
-    const bravoPlaced = await engine.event('tab.acting', {data: {tabId: TAB, sessionID: bravo.id, phase: 'started'}})
     const bravoClicked = bravo.tool('page_click').call({selector: '#cart'})
-    await bravoPlaced.arrived
+    expect((await acting.next()).value).toEqual([
+      expect.objectContaining({sessionId: engine.session.id}),
+      expect.objectContaining({sessionId: bravo.id}),
+    ])
     await answerCommands(engine, ownAsked, [
       () => {
         order.push('own answered')
@@ -265,6 +273,7 @@ describe('the agent reads the page in code mode', () => {
     expect(await ownClicked).toEqual({ok: true})
     expect(await bravoClicked).toEqual({ok: true})
     expect(order).toEqual(['own answered', 'bravo dispatched'])
+    reading.abort()
 
     await engine.restart()
     expect(await engine.session.tool('page_route').failure({})).toMatchObject({

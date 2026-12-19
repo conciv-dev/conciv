@@ -4,6 +4,7 @@ import {browserClient, type BrowserClient, type Engine} from '@conciv/backend-te
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {BrowserTabId} from '@conciv/types/chat-types'
 import {Command} from '@conciv/protocol/page'
+import type {BrowserTabActing} from '@conciv/protocol/schema/browser-tab'
 
 export const TAB = BrowserTabId.parse('tab_11111111-1111-4111-8111-111111111111')
 
@@ -20,6 +21,14 @@ export const REDACTED_URL = 'http://localhost:3000/checkout?plant=fern&token=%5B
 
 export function widgetClient(engine: Pick<Engine, 'address'>): EngineClient {
   return makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+}
+
+export async function actingNow(engine: Pick<Engine, 'address'>, tab: BrowserTabId): Promise<BrowserTabActing[]> {
+  const reading = new AbortController()
+  const listed = await widgetClient(engine).tabs.acting({tabId: tab}, {signal: reading.signal})
+  const first = await listed[Symbol.asyncIterator]().next()
+  reading.abort()
+  return first.done === true ? [] : first.value
 }
 
 type OpenedTab = {

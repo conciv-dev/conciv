@@ -1,8 +1,9 @@
 import {ORPCError} from '@orpc/server'
-import type {BrowserTabHolder} from '@conciv/types/chat-types'
-import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import {declaredText, tabErrors} from '@conciv/errors'
+import type {BrowserTab, BrowserTabActing, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import {SessionId, type BrowserTabHolder} from '@conciv/types/chat-types'
 import {channel} from './fake-channel.js'
-import type {FakeEngineHandlers, FakePages} from './fake-types.js'
+import type {FakeEngineHandlers, FakePages, FakePlacedCall, FakePlacement} from './fake-types.js'
 
 type OpenTab = {
   readonly owner: BrowserTabHolder
@@ -17,6 +18,8 @@ type TabsInput = {
 
 export function createTabs(input: TabsInput) {
   const open = new Map<string, OpenTab>()
+  const running = new Map<string, BrowserTabActing & {readonly tabId: string}>()
+  const placed = channel<void>()
   const changes = channel<{version: number}>()
   const version = {current: 0}
   const changed = (type: string, data: Record<string, unknown>): void => {
@@ -51,6 +54,28 @@ export function createTabs(input: TabsInput) {
       },
     }
   }
+  const acting = (tabId: string): BrowserTabActing[] => {
+    const seen = new Set<string>()
+    return [...running.values()].flatMap(({tabId: on, sessionId, client}) => {
+      if (on !== tabId || seen.has(sessionId)) return []
+      seen.add(sessionId)
+      return [{sessionId, client}]
+    })
+  }
+  const place = (call: FakePlacedCall): FakePlacement => {
+    const [serving] = list().tabs
+    const tabId = call.tabId ?? serving?.id
+    if (tabId === undefined) return {error: declaredText(tabErrors.NONE_OPEN())}
+    if (!open.has(tabId)) return {error: declaredText(tabErrors.UNKNOWN({tabId}))}
+    running.set(call.callId, {tabId, sessionId: SessionId.parse(call.sessionId), client: call.client})
+    placed.push()
+    return {
+      release: () => {
+        running.delete(call.callId)
+        placed.push()
+      },
+    }
+  }
   const handlers: FakeEngineHandlers['tabs'] = {
     state: (request, call) => {
       const entry = open.get(request.tab.id)
@@ -72,6 +97,11 @@ export function createTabs(input: TabsInput) {
       yield {version: version.current}
       yield* later
     },
+    acting: async function* ({tabId}, call) {
+      const later = placed.read(call.signal)
+      yield acting(tabId)
+      for await (const _change of later) yield acting(tabId)
+    },
   }
-  return {handlers, show}
+  return {handlers, show, place}
 }

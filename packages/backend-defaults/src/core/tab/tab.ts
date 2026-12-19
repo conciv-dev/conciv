@@ -1,11 +1,11 @@
 import {desc, eq} from 'drizzle-orm'
 import {Deferred, Effect, HashMap, Layer, Option, Ref, Semaphore, Stream, SubscriptionRef} from 'effect'
 import type {BrowserTabId} from '@conciv/types/chat-types'
-import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTab, BrowserTabActing} from '@conciv/protocol/schema/browser-tab'
 import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
 import * as Bus from '@conciv/backend-app-api/core/bus'
 import * as Database from '@conciv/backend-app-api/core/database/database'
-import {Service, type Holder} from '@conciv/backend-app-api/core/tab'
+import {Service, type ActingCall, type Holder} from '@conciv/backend-app-api/core/tab'
 import {tabErrors} from '@conciv/errors'
 import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
 import {Log} from '@internal/log'
@@ -37,6 +37,7 @@ export const layer = Layer.effect(
     const lock = yield* Semaphore.make(1)
     const live = yield* Ref.make(HashMap.empty<BrowserTabId, Holder>())
     const version = yield* SubscriptionRef.make(0)
+    const running = yield* SubscriptionRef.make<ReadonlyArray<ActingCall>>([])
 
     const close = (tabId: BrowserTabId) => bus.publish(BrowserTabEvent.Closed, {tabId})
 
@@ -132,6 +133,23 @@ export const layer = Layer.effect(
         if (serving === undefined) return yield* Effect.fail(tabErrors.NONE_OPEN())
         return readTab(serving, readFocusedTabId(rows))
       }),
+      act: (call) =>
+        Effect.acquireRelease(
+          SubscriptionRef.update(running, (calls) => [...calls, call]),
+          () => SubscriptionRef.update(running, (calls) => calls.filter((open) => open.callId !== call.callId)),
+        ).pipe(Effect.asVoid),
+      acting: (tabId) =>
+        SubscriptionRef.changes(running).pipe(
+          Stream.map((calls) => {
+            const seen = new Set<string>()
+            return calls.flatMap((call): BrowserTabActing[] => {
+              if (call.tabId !== tabId || seen.has(call.sessionId)) return []
+              seen.add(call.sessionId)
+              return [{sessionId: call.sessionId, client: call.client}]
+            })
+          }),
+          Stream.changes,
+        ),
       changes: SubscriptionRef.changes(version).pipe(Stream.map((current) => ({version: current}))),
     })
   }),
