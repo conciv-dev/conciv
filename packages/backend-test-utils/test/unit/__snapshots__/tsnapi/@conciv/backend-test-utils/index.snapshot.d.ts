@@ -4,6 +4,7 @@
 // #region Types
 export type BrowserClient = {
   rpc: EngineClient;
+  trust: EngineTrust;
   close: () => void;
 };
 export type Engine = Omit<HarnessEngine, "stop" | "clock"> & {

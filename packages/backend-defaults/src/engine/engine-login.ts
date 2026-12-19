@@ -389,9 +389,9 @@ export function makeEngineGate<Env>(opts: {
     if (isOpenPath(new URL(request.url).pathname)) return opts.fetch(request, env)
     if (request.method === 'OPTIONS') return refuse.fetch(request)
     const presented = connectToken(request.url)
-    if (presented === undefined && isSocketUpgrade(request)) return opts.fetch(request, env)
-    if (!opts.trusts(presented)) return refuse.fetch(request)
-    opts.onTrusted?.()
+    const trusted = opts.trusts(presented)
+    if (!trusted && !isSocketUpgrade(request)) return refuse.fetch(request)
+    if (trusted) opts.onTrusted?.()
     return opts.fetch(request, env)
   }
 }
