@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {AmountSchema, PercentSchema} from '../../src/hints/amount.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {fitUnit} from '../../src/resolve/unit-fit.js'
 import {makeDialect, readTokens} from '../../src/vocabulary/project-vocabulary.js'
 
 describe('an amount', () => {
@@ -47,6 +48,12 @@ describe('an amount', () => {
       px: 8,
       why: 'the project names no spacing token, so gap has none to use',
     })
+
+    expect(fitUnit([4, 8, 8, 12, 16, 24])).toEqual({base: 4, explained: 6, stated: 6, residuals: []})
+    expect(fitUnit([5, 10, 15, 20, 25, 30])).toEqual({base: 5, explained: 6, stated: 6, residuals: []})
+    expect(fitUnit([4, 8, 8, 12, 16, 24, 6])).toEqual({base: 4, explained: 6, stated: 7, residuals: [6]})
+    expect(fitUnit([5, 13, 22])).toBe(null)
+    expect(fitUnit([24, 24, 24])).toBe(null)
   })
 
   it('takes a named relation', () => {

@@ -41,7 +41,7 @@ export type Attached = Hashed & {
 export type AuthoredForm = string;
 export type AutoLayout = {
   readonly axis: Axis;
-  readonly gap: number;
+  readonly gap: number | null;
   readonly padding: Insets;
   readonly align: Flow['align'];
   readonly justify: Flow['justify'];
@@ -278,6 +278,12 @@ export type Fitted = {
   readonly weights: Raw;
 };
 export type Flow = z.infer<typeof FlowSchema>;
+export type FomAnchor = 'min' | 'max' | 'center' | 'scale' | 'stretch';
+export type FomConstraints = {
+  readonly horizontal: FomAnchor;
+  readonly vertical: FomAnchor;
+};
+export type FomGrowth = 'fixed' | 'hug' | 'fill';
 export type FomKind = 'frame' | 'group' | 'text' | 'vector' | 'image' | 'instance' | 'component';
 export type FomNode = Hashed & {
   readonly name: string;
@@ -286,6 +292,8 @@ export type FomNode = Hashed & {
   readonly text: TextRun | null;
   readonly fills: readonly FomPaint[];
   readonly autoLayout: AutoLayout | null;
+  readonly sizing: FomSizing | null;
+  readonly constraints: FomConstraints | null;
   readonly variables: Readonly<Record<string, string>>;
   readonly variants: Readonly<Record<string, string>>;
   readonly children: readonly FomNode[];
@@ -306,6 +314,10 @@ export type FomPaint = {
 export type FomPaintStop = {
   readonly color: Color;
   readonly at: number;
+};
+export type FomSizing = {
+  readonly h: FomGrowth;
+  readonly v: FomGrowth;
 };
 export type Found = {
   readonly by: 'id';
@@ -333,6 +345,14 @@ export type HintInput = Hashed & {
 export type HintMachine = Machine<HintInput, HintOutput>;
 export type HintOutput = Hashed & {
   readonly hints: readonly Hint[];
+};
+export type HintReading = {
+  readonly design: Tree<FomNode>;
+  readonly page: Tree<DomNode>;
+  readonly mapping: Mapping;
+  readonly dialect: Dialect;
+  readonly resolver: Resolver;
+  readonly region: Region;
 };
 export type IconStep = z.infer<typeof IconStepSchema>;
 export type Insets = {
@@ -585,6 +605,8 @@ export type ScorerFactory = (_: {
 export type Seed = z.infer<typeof SeedSchema>;
 export type SettleAnswer = Answer<Mapping> & {
   readonly paired: boolean;
+  readonly design: Tree<FomNode>;
+  readonly page: Tree<DomNode> | null;
 };
 export type Settled = {
   readonly below: (_: Ref, _: Ref) => {
@@ -725,6 +747,10 @@ export type WidthsMachine = Machine<WidthsInput, WidthsOutput>;
 export type WidthsOutput = Hashed & {
   readonly widths: readonly number[];
 };
+// #endregion
+
+// #region Functions
+export declare function readFingerprint(_: string): Fingerprint;
 // #endregion
 
 // #region Variables
@@ -2020,9 +2046,10 @@ export declare const designErrors: import("evlog").ErrorCatalog<"design-experime
   };
 }>;
 export declare const designGetTool: (input: {
-  readonly services: Context.Context<SettleServices | CheckScorer>;
+  readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>;
   readonly tabs: OpenTabs;
   readonly targets: Targets;
+  readonly project: string;
 }) => Tool.Info<typeof GetInputSchema, typeof GetOutputSchema>;
 export declare const designQueryTool: (input: {
   readonly services: Context.Context<SettleServices | CheckScorer>;
@@ -4976,6 +5003,7 @@ export declare const readCorpusPage: (page: PageRef) => string | null;
 export declare const readDesignRef: (design: string) => DesignRef;
 export declare const readEdgeKind: (left: Model, right: Model) => EdgeKind | null;
 export declare const readFomDocument: (document: unknown) => Tree<FomNode>;
+export declare const readHints: (reading: HintReading) => readonly Hint[];
 export declare const readLineage: (tree: Tree<AnyNode>) => Lineage;
 export declare const readMargin: (input: {
   readonly best: number;
@@ -5156,12 +5184,24 @@ export declare const SeedSchema: z.ZodObject<{
 }, z.core.$strict>;
 export declare const settleTarget: (input: SettleInput) => Effect$1.Effect<{
   value: Mapping;
+  complete: false;
+  pending: readonly {
+    model: "com" | "cssom" | "dom" | "fom" | "src";
+    key: string;
+  }[];
+  paired: false;
+  design: Tree<FomNode>;
+  page: null;
+} | {
+  value: Mapping;
   complete: boolean;
   pending: readonly {
     model: "com" | "cssom" | "dom" | "fom" | "src";
     key: string;
   }[];
   paired: false;
+  design: Tree<FomNode>;
+  page: Tree<DomNode>;
 } | {
   value: Mapping;
   complete: boolean;
@@ -5170,6 +5210,8 @@ export declare const settleTarget: (input: SettleInput) => Effect$1.Effect<{
     key: string;
   }[];
   paired: true;
+  design: Tree<FomNode>;
+  page: Tree<DomNode>;
 }, import("evlog").CatalogError<"design-experimental.CEL_EVAL", {
   readonly status: 400;
   readonly message: ({ part, detail }: {
