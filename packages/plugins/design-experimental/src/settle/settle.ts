@@ -1,0 +1,143 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {Clock, Effect, Option} from 'effect'
+import {reviveMapping, type Mapping} from '../model/mapping.js'
+import type {AnyNode, DomNode, FomNode} from '../model/nodes.js'
+import type {Answer, Deadline, Tree} from '../model/tree.js'
+import {CANDIDATES_KEPT, runPairing} from '../pairing/pair.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../pairing/tolerances.js'
+import {Candidates} from '../services/candidates.js'
+import {DesignSource} from '../services/design-source.js'
+import {MappingStore} from '../services/mapping-store.js'
+import {Measurer} from '../services/measurer.js'
+import {ScorerFactory} from '../services/scorer.js'
+import {Solver} from '../services/solver.js'
+import {Stabiliser} from '../services/stabiliser.js'
+import type {DesignRef, PageRef, Region} from '../tools/schemas.js'
+
+export type SettleInput = {
+  readonly design: DesignRef
+  readonly page: PageRef
+  readonly region: Region | null
+  readonly widths: readonly number[]
+  readonly deadline: Deadline
+}
+
+export type SettleAnswer = Answer<Mapping> & {readonly paired: boolean}
+
+const NO_REVISION = 0
+
+const NOTHING_LEFT = 0
+
+const emptyMapping = (previous: Mapping | null): Mapping =>
+  reviveMapping({edges: [], standings: [], revision: previous?.revision ?? NO_REVISION})
+
+const inputsMoved = (input: {
+  readonly previous: Mapping
+  readonly left: Tree<FomNode>
+  readonly right: Tree<DomNode>
+}): boolean => {
+  const gone = (keys: readonly string[], tree: Tree<AnyNode>) => keys.some((key) => tree.byKey[key] === undefined)
+  return (
+    gone(
+      input.previous.standings.map((entry) => entry.node.key),
+      input.left,
+    ) ||
+    gone(
+      input.previous.edges.map((edge) => edge.right.key),
+      input.right,
+    )
+  )
+}
+
+const remainingMs = (deadline: Deadline, startedAt: number) =>
+  Effect.map(Clock.currentTimeMillis, (now) => Math.max(NOTHING_LEFT, deadline.ms - (now - startedAt)))
+
+export const settleTarget = Effect.fn('design.settle')(function* settle(input: SettleInput) {
+  const startedAt = yield* Clock.currentTimeMillis
+  const source = yield* DesignSource
+  const measurer = yield* Measurer
+  const store = yield* MappingStore
+  const pairing = {
+    candidates: yield* Candidates,
+    scorer: yield* ScorerFactory,
+    solver: yield* Solver,
+    stabiliser: yield* Stabiliser,
+  }
+  const target = {route: input.page.route, design: input.design}
+  const left = yield* source.read({ref: input.design})
+  const measured = yield* measurer.read({
+    page: input.page,
+    widths: input.widths,
+    region: input.region,
+    deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
+  })
+  const previous = yield* store.read(target)
+  const [first] = measured.value
+  if (first === undefined) {
+    yield* Log.warn('design settled nothing because the page measured empty', {
+      route: input.page.route,
+      design: input.design.file,
+      widths: input.widths.length,
+    })
+    const value = previous ?? emptyMapping(previous)
+    return {value, complete: false, pending: measured.pending, paired: false} satisfies SettleAnswer
+  }
+  if (previous !== null && !inputsMoved({previous, left, right: first.dom})) {
+    yield* Log.info('design read a settled target instead of pairing it', {
+      route: input.page.route,
+      design: input.design.file,
+      designNodes: Object.keys(left.byKey).length,
+      pageNodes: Object.keys(first.dom.byKey).length,
+      revision: previous.revision,
+      edges: previous.edges.length,
+      paired: false,
+    })
+    return {
+      value: previous,
+      complete: measured.complete,
+      pending: measured.pending,
+      paired: false,
+    } satisfies SettleAnswer
+  }
+  const paired = yield* runPairing({
+    kind: 'fom-dom',
+    left,
+    right: first.dom,
+    seeds: [],
+    previous,
+    pairing,
+    deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
+    rules: MEASURED_TOLERANCES,
+    dialect: NO_DIALECT,
+    band: MEASURED_BAND,
+    keep: CANDIDATES_KEPT,
+  }).pipe(Effect.timeoutOption(yield* remainingMs(input.deadline, startedAt)))
+  if (Option.isNone(paired)) {
+    yield* Log.warn('design ran past its deadline and kept what it had', {
+      route: input.page.route,
+      design: input.design.file,
+      deadlineMs: input.deadline.ms,
+    })
+    const value = previous ?? emptyMapping(previous)
+    return {value, complete: false, pending: measured.pending, paired: false} satisfies SettleAnswer
+  }
+  const settled = paired.value
+  yield* store.write({...target, mapping: settled.value})
+  yield* Log.info('design paired a target and wrote what it concluded', {
+    route: input.page.route,
+    design: input.design.file,
+    designNodes: Object.keys(left.byKey).length,
+    pageNodes: Object.keys(first.dom.byKey).length,
+    width: first.width,
+    revision: settled.value.revision,
+    edges: settled.value.edges.length,
+    complete: settled.complete && measured.complete,
+    paired: true,
+  })
+  return {
+    value: settled.value,
+    complete: settled.complete && measured.complete,
+    pending: [...settled.pending, ...measured.pending],
+    paired: true,
+  } satisfies SettleAnswer
+})

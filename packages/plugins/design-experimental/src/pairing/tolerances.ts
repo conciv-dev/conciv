@@ -1,3 +1,4 @@
+import type {Dialect} from '../model/dialect.js'
 import type {Tolerances} from '../model/nodes.js'
 
 export const MEASURED_TOLERANCES: Tolerances = {
@@ -15,3 +16,5 @@ export const MEASURED_TOLERANCES: Tolerances = {
 }
 
 export const MEASURED_BAND = {incumbent: 0.05, margin: 1 - MEASURED_TOLERANCES.pairingNearestRatio, mint: 1, retire: 2}
+
+export const NO_DIALECT: Dialect = {tokens: [], authored: () => null, containerQueries: false}

@@ -2,14 +2,12 @@ import {Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {Mapping} from '../model/mapping.js'
 import {CANDIDATES_KEPT, runPairing} from '../pairing/pair.js'
-import {MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../pairing/tolerances.js'
 import type {Bench, Contest, Edit, LabelledPage, PageScore, Placed, Report} from '../services/bench.js'
 import type {Pairing} from '../services/pair.js'
 import {applyEdit, WRAPPED} from './edits.js'
 
 const BENCH_DEADLINE = {ms: 120_000}
-
-const NO_DIALECT = {tokens: [], authored: () => null, containerQueries: false}
 
 const pairPage = (input: {readonly page: LabelledPage; readonly pairing: Pairing}) =>
   runPairing({
