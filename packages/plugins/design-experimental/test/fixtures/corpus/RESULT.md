@@ -12,15 +12,15 @@ the number of pairs that moved when one name was rewritten and one node was give
 | page | matched | missed | error | spurious | old | ref | delta | flips | recall |
 |---|---|---|---|---|---|---|---|---|---|
 | chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 0.962 | -0.022 | 2 | 0.955 |
-| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 0.877 | -0.015 | 3 | 0.877 |
+| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 0.877 | -0.015 | 1 | 0.877 |
 | chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0.990 | +0.010 | 0 | 1.000 |
 | chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0.946 | +0.027 | 0 | 0.973 |
-| chal1-figma4 | 375 | 12 | 9 | 31 | 0.947 | 0.970 | -0.023 | 7 | 0.997 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0.994 | -0.005 | 2 | 1.000 |
-| tag2-figma4-3-div | 416 | 24 | 31 | 29 | 0.883 | 0.900 | -0.017 | 0 | 0.981 |
+| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 0.970 | -0.046 | 4 | 0.997 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0.994 | -0.005 | 4 | 1.000 |
+| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 0.900 | -0.017 | 2 | 0.981 |
 | tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0.997 | +0.003 | 0 | 1.000 |
 | tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0.875 | +0.007 | 0 | 0.979 |
-| **all nine** | 2229 | 42 | 100 | 109 | 0.940 | | | 14 | |
+| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | | | 13 | |
 
 ## The weights the pages measured
 
@@ -29,23 +29,24 @@ pair drawn from the same page, so a zero means the term said nothing a coin coul
 centre delta subtracted before geometry, `scale` the Gaussian width geometry is read against, and `dropped`
 the candidate pairs that candidate generation discarded.
 
-| page | nearness | overlap | text | label | family | mark | extent | shift | scale | dropped |
-|---|---|---|---|---|---|---|---|---|---|---|
-| chal1-figma | 4.08 | 4.72 | 2.94 | 2.36 | 0.98 | 3.28 | 0.63 | -0.1, 0.0 | 121 | 23254 |
-| chal1-figma-div | 4.05 | 4.67 | 2.94 | 2.36 | 0.95 | 2.92 | 0.62 | -0.1, 0.0 | 121 | 22952 |
-| chal1-figma2 | 3.48 | 4.28 | 3.51 | 2.96 | 0.60 | 0.00 | 0.67 | -0.3, -0.0 | 50 | 10388 |
-| chal1-figma3 | 3.09 | 3.25 | 3.44 | 2.83 | 0.61 | 0.00 | 1.01 | 0.1, 1.5 | 110 | 1722 |
-| chal1-figma4 | 4.91 | 5.18 | 4.13 | 2.68 | 0.42 | 0.00 | 0.87 | -0.1, 0.2 | 30 | 232670 |
-| tag2-figma4-3 | 4.73 | 5.03 | 4.68 | 2.99 | 0.38 | 0.00 | 1.01 | -0.2, 0.2 | 28 | 284610 |
-| tag2-figma4-3-div | 5.08 | 5.63 | 4.28 | 2.70 | 0.39 | 0.00 | 0.99 | -0.2, 2.1 | 28 | 254930 |
-| tag2-figma5-2 | 4.88 | 5.33 | 4.24 | 3.27 | 0.53 | 0.00 | 1.06 | -0.1, 0.3 | 38 | 89984 |
-| tag2-figma5-2-div | 4.75 | 5.18 | 4.31 | 3.29 | 0.56 | 0.00 | 1.06 | -0.1, 0.3 | 39 | 86728 |
+| page | geometry | text | label | family | mark | extent | shift | scale | dropped |
+|---|---|---|---|---|---|---|---|---|---|
+| chal1-figma | 4.35 | 2.94 | 2.36 | 0.98 | 3.28 | 0.63 | -0.1, 0.0 | 121 | 23254 |
+| chal1-figma-div | 4.31 | 2.94 | 2.36 | 0.95 | 2.92 | 0.62 | -0.1, 0.0 | 121 | 22952 |
+| chal1-figma2 | 3.78 | 3.51 | 2.96 | 0.60 | 0.00 | 0.67 | -0.3, -0.0 | 50 | 10388 |
+| chal1-figma3 | 3.16 | 3.44 | 2.83 | 0.61 | 0.00 | 1.01 | 0.1, 1.5 | 110 | 1722 |
+| chal1-figma4 | 5.03 | 4.13 | 2.68 | 0.42 | 0.00 | 0.87 | -0.1, 0.2 | 30 | 232670 |
+| tag2-figma4-3 | 4.86 | 4.68 | 2.99 | 0.38 | 0.00 | 1.01 | -0.2, 0.2 | 28 | 284610 |
+| tag2-figma4-3-div | 5.29 | 4.28 | 2.70 | 0.39 | 0.00 | 0.99 | -0.2, 2.1 | 28 | 254930 |
+| tag2-figma5-2 | 5.07 | 4.24 | 3.27 | 0.53 | 0.00 | 1.06 | -0.1, 0.3 | 38 | 89984 |
+| tag2-figma5-2-div | 4.93 | 4.31 | 3.29 | 0.56 | 0.00 | 1.06 | -0.1, 0.3 | 39 | 86728 |
 
-## Are `nearness` and `overlap` one signal or two
+## Why `nearness` and `overlap` are one term
 
 Summing log-likelihood ratios assumes the terms are conditionally independent given the match, and Winkler
 2006 lists a violation of that assumption as the first practical failure of the model. These two read the same
-two boxes, so the assumption is measured rather than taken. `r` is the correlation between the two terms over
+two boxes, so the assumption was measured rather than taken, and the measurement below is why they now enter
+the sum once, as the mean of the two readings under the name `geometry`. `r` is the correlation between them over
 the candidate pairs the page generated. `shared` is the mutual information between them, and `truth` what each
 carries about the gold link, both over eight equal-frequency bins and in bits. `gain` is what each still
 carries about the gold link once the other is known, so a near-zero gain is a term the sum is counting twice.

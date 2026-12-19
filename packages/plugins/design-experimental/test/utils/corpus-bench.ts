@@ -1,13 +1,14 @@
 import {Effect} from 'effect'
 import {corpusBench} from '../../src/bench/bench.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
+import {measureNearness, measureOverlap} from '../../src/pairing/geometry.js'
 import {CANDIDATES_KEPT} from '../../src/pairing/pair.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
 import {address, readSide, type Sided} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
-import {fitTerms, readRaw, TERM_NAMES, type Fitted} from '../../src/pairing/weights.js'
+import {fitTerms, TERM_NAMES, type Fitted} from '../../src/pairing/weights.js'
 import type {Edit, LabelledPage, PageScore} from '../../src/services/bench.js'
 import type {Candidacy} from '../../src/services/candidates.js'
 import {loadCorpus} from './corpus.js'
@@ -75,8 +76,14 @@ const readSamples = (input: {
     input.candidacy.of(one.ref).flatMap((ref) => {
       const other = rightByAddress.get(address(ref))
       if (other === undefined) return []
-      const raw = readRaw({left: one, right: other, shift: input.fitted.shift, scale: input.fitted.scale})
-      return [{one: raw.nearness, other: raw.overlap, truth: gold.has(`${one.ref.key}|${other.ref.key}`)}]
+      const boxes = {left: one.placement.box, right: other.placement.box}
+      return [
+        {
+          one: measureNearness({...boxes, shift: input.fitted.shift, scale: input.fitted.scale}),
+          other: measureOverlap(boxes.left, boxes.right),
+          truth: gold.has(`${one.ref.key}|${other.ref.key}`),
+        },
+      ]
     }),
   )
 }
@@ -198,11 +205,12 @@ export const formatCorpusResult = (measured: readonly Measured[]): string => {
     `|---|${TERM_NAMES.map(() => '---|').join('')}---|---|---|`,
     ...weights,
     '',
-    '## Are `nearness` and `overlap` one signal or two',
+    '## Why `nearness` and `overlap` are one term',
     '',
     'Summing log-likelihood ratios assumes the terms are conditionally independent given the match, and Winkler',
     '2006 lists a violation of that assumption as the first practical failure of the model. These two read the same',
-    'two boxes, so the assumption is measured rather than taken. `r` is the correlation between the two terms over',
+    'two boxes, so the assumption was measured rather than taken, and the measurement below is why they now enter',
+    'the sum once, as the mean of the two readings under the name `geometry`. `r` is the correlation between them over',
     'the candidate pairs the page generated. `shared` is the mutual information between them, and `truth` what each',
     'carries about the gold link, both over eight equal-frequency bins and in bits. `gain` is what each still',
     'carries about the gold link once the other is known, so a near-zero gain is a term the sum is counting twice.',

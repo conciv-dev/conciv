@@ -24,6 +24,6 @@ describe('the corpus bench', () => {
       'tag2-figma5-2-div',
     ])
     expect(measured.every((one) => one.recall > 0.87)).toBe(true)
-    expect(measured.every((one) => one.fitted.weights.overlap > one.fitted.weights.family)).toBe(true)
+    expect(measured.every((one) => one.fitted.weights.geometry > one.fitted.weights.family)).toBe(true)
   })
 })

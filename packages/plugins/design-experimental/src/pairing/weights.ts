@@ -5,8 +5,7 @@ import {address, type Sided} from './sides.js'
 import {measureDice} from './text.js'
 
 export type Raw = {
-  readonly nearness: number
-  readonly overlap: number
+  readonly geometry: number
   readonly text: number
   readonly label: number
   readonly family: number
@@ -14,7 +13,7 @@ export type Raw = {
   readonly extent: number
 }
 
-export const TERM_NAMES: readonly (keyof Raw)[] = ['nearness', 'overlap', 'text', 'label', 'family', 'mark', 'extent']
+export const TERM_NAMES: readonly (keyof Raw)[] = ['geometry', 'text', 'label', 'family', 'mark', 'extent']
 
 const readExtentAgreement = (left: number, right: number): number => {
   const widest = Math.max(left, right)
@@ -22,6 +21,8 @@ const readExtentAgreement = (left: number, right: number): number => {
 }
 
 const AGREES = 1
+
+const READINGS = 2
 
 export const readRaw = (input: {
   readonly left: Sided
@@ -32,8 +33,10 @@ export const readRaw = (input: {
   const left = input.left.placement
   const right = input.right.placement
   return {
-    nearness: measureNearness({left: left.box, right: right.box, shift: input.shift, scale: input.scale}),
-    overlap: measureOverlap(left.box, right.box),
+    geometry:
+      (measureNearness({left: left.box, right: right.box, shift: input.shift, scale: input.scale}) +
+        measureOverlap(left.box, right.box)) /
+      READINGS,
     text: measureDice(input.left.words, input.right.words),
     label: measureDice(input.left.named, input.right.words),
     family: left.family === right.family ? AGREES : 0,
@@ -58,8 +61,7 @@ const PAIR = 2
 const meanRaw = (totals: Raw, count: number): Raw => {
   const divide = (value: number) => (count === 0 ? 0 : value / count)
   return {
-    nearness: divide(totals.nearness),
-    overlap: divide(totals.overlap),
+    geometry: divide(totals.geometry),
     text: divide(totals.text),
     label: divide(totals.label),
     family: divide(totals.family),
@@ -69,8 +71,7 @@ const meanRaw = (totals: Raw, count: number): Raw => {
 }
 
 const addRaw = (totals: Raw, next: Raw): Raw => ({
-  nearness: totals.nearness + next.nearness,
-  overlap: totals.overlap + next.overlap,
+  geometry: totals.geometry + next.geometry,
   text: totals.text + next.text,
   label: totals.label + next.label,
   family: totals.family + next.family,
@@ -78,11 +79,10 @@ const addRaw = (totals: Raw, next: Raw): Raw => ({
   extent: totals.extent + next.extent,
 })
 
-const ZERO_RAW: Raw = {nearness: 0, overlap: 0, text: 0, label: 0, family: 0, mark: 0, extent: 0}
+const ZERO_RAW: Raw = {geometry: 0, text: 0, label: 0, family: 0, mark: 0, extent: 0}
 
 const bestRaw = (totals: Raw, next: Raw): Raw => ({
-  nearness: Math.max(totals.nearness, next.nearness),
-  overlap: Math.max(totals.overlap, next.overlap),
+  geometry: Math.max(totals.geometry, next.geometry),
   text: Math.max(totals.text, next.text),
   label: Math.max(totals.label, next.label),
   family: Math.max(totals.family, next.family),
@@ -147,8 +147,7 @@ const readLogRatio = (agreement: number, chance: number): number => {
 }
 
 const readWeights = (agreement: Raw, chance: Raw): Raw => ({
-  nearness: readLogRatio(agreement.nearness, chance.nearness),
-  overlap: readLogRatio(agreement.overlap, chance.overlap),
+  geometry: readLogRatio(agreement.geometry, chance.geometry),
   text: readLogRatio(agreement.text, chance.text),
   label: readLogRatio(agreement.label, chance.label),
   family: readLogRatio(agreement.family, chance.family),
