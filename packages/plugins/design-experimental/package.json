@@ -15,10 +15,14 @@
   "sideEffects": false,
   "exports": {
     ".": "./dist/index.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./plugin-experimental": {
+      "types": "./dist/plugin-experimental.d.cts",
+      "default": "./dist/plugin-experimental.cjs"
+    }
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "gen-migrations": "node scripts/gen-migrations.ts"
@@ -37,6 +41,7 @@
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/backend-test-utils": "workspace:*",
+    "@conciv/frontend-plugin-api": "workspace:^",
     "@effect/platform-node": "catalog:",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
@@ -45,10 +50,12 @@
     "tsdown": "catalog:",
     "tsnapi": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@conciv/backend-plugin-api": "workspace:^"
+    "@conciv/backend-plugin-api": "workspace:^",
+    "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
     "testBudget": 64

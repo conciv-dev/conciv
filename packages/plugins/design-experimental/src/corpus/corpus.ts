@@ -17,6 +17,7 @@ import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
 import type {Tree} from '../model/tree.js'
 import type {TextRun} from '../model/typography.js'
 import type {GoldLink, LabelledPage} from '../services/bench.js'
+import {nodeHash} from '../page/node-hash.js'
 
 const BoxSchema = z.object({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
 
@@ -345,10 +346,10 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
 const domTree = (rows: readonly DomRow[]): Tree<DomNode> =>
   growTree<DomRow, DomNode>({
     rows,
-    readKey: (row) => String(row.i),
-    readParent: (row) => (row.parent === null ? null : String(row.parent)),
+    readKey: (row) => nodeHash(row.i),
+    readParent: (row) => (row.parent === null ? null : nodeHash(row.parent)),
     build: (row, children) => ({
-      hash: String(row.i),
+      hash: nodeHash(row.i),
       tag: row.tag,
       box: row.box,
       text: row.text === '' ? null : row.text,
@@ -369,7 +370,7 @@ const readGold = (input: {readonly rows: readonly DomRow[]; readonly fom: readon
     for (const id of [...(row.truth === null ? [] : [row.truth]), ...(row.also ?? [])]) {
       if (claimed.has(id) || !placed.has(id)) continue
       claimed.add(id)
-      links.push({left: {model: 'fom', key: id}, right: {model: 'dom', key: String(row.i)}, claim: 'defended'})
+      links.push({left: {model: 'fom', key: id}, right: {model: 'dom', key: nodeHash(row.i)}, claim: 'defended'})
     }
   return links
 }

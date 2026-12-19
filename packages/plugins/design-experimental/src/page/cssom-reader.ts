@@ -1,0 +1,301 @@
+import type {ContainerContext, Declaration, Specificity} from '../model/declaration.js'
+import type {CssomNode} from '../model/nodes.js'
+import type {CssomReader} from '../services/measurer.js'
+import {nodeHash} from './node-hash.js'
+import {readChildren} from './walk.js'
+
+type View = Window & typeof globalThis
+
+type AuthorRule = {
+  readonly selectors: readonly string[]
+  readonly style: CSSStyleDeclaration
+  readonly order: number
+}
+
+const TRACKED: readonly string[] = [
+  'display',
+  'flex-direction',
+  'flex-wrap',
+  'align-items',
+  'align-content',
+  'align-self',
+  'justify-content',
+  'justify-items',
+  'justify-self',
+  'place-items',
+  'place-content',
+  'place-self',
+  'order',
+  'grid-template-columns',
+  'grid-template-rows',
+  'grid-template-areas',
+  'grid-auto-flow',
+  'grid-auto-columns',
+  'grid-auto-rows',
+  'grid-column',
+  'grid-row',
+  'gap',
+  'row-gap',
+  'column-gap',
+  'padding',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'padding-block',
+  'padding-block-start',
+  'padding-block-end',
+  'padding-inline',
+  'padding-inline-start',
+  'padding-inline-end',
+  'margin',
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  'margin-block',
+  'margin-block-start',
+  'margin-block-end',
+  'margin-inline',
+  'margin-inline-start',
+  'margin-inline-end',
+  'width',
+  'height',
+  'min-width',
+  'min-height',
+  'max-width',
+  'max-height',
+  'inline-size',
+  'block-size',
+  'min-inline-size',
+  'min-block-size',
+  'max-inline-size',
+  'max-block-size',
+  'aspect-ratio',
+  'flex',
+  'flex-grow',
+  'flex-shrink',
+  'flex-basis',
+  'box-sizing',
+  'overflow',
+  'overflow-x',
+  'overflow-y',
+  'position',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'inset',
+  'inset-block',
+  'inset-inline',
+  'translate',
+  'transform',
+  'z-index',
+  'object-fit',
+  'object-position',
+  'color',
+  'background',
+  'background-color',
+  'background-image',
+  'background-size',
+  'background-position',
+  'background-repeat',
+  'opacity',
+  'box-shadow',
+  'filter',
+  'backdrop-filter',
+  'mix-blend-mode',
+  'border-radius',
+  'border',
+  'border-width',
+  'border-style',
+  'border-color',
+  'border-top',
+  'border-right',
+  'border-bottom',
+  'border-left',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-left-width',
+  'border-top-style',
+  'border-right-style',
+  'border-bottom-style',
+  'border-left-style',
+  'border-top-color',
+  'border-right-color',
+  'border-bottom-color',
+  'border-left-color',
+  'border-block',
+  'border-inline',
+  'outline',
+  'outline-width',
+  'outline-style',
+  'outline-color',
+  'outline-offset',
+  'font',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'font-variation-settings',
+  'line-height',
+  'letter-spacing',
+  'word-spacing',
+  'text-align',
+  'text-transform',
+  'text-decoration',
+  'text-wrap',
+  'text-overflow',
+  'white-space',
+  'container',
+  'container-type',
+  'container-name',
+]
+
+const INLINE_SPECIFICITY: Specificity = [1, 0, 0]
+
+const NO_MATCH = 0
+
+const CUSTOM = '--'
+
+const IDS = /#[\w-]+/gu
+
+const CLASSES = /\.[\w-]+/gu
+
+const ATTRIBUTES = /\[[^\]]*\]/gu
+
+const PSEUDO_CLASSES = /:(?!:)[\w-]+/gu
+
+const PSEUDO_ELEMENTS = /::[\w-]+/gu
+
+const TYPES = /(?:^|[\s>+~])[a-zA-Z][\w-]*/gu
+
+const counted = (selector: string, pattern: RegExp): number => selector.match(pattern)?.length ?? NO_MATCH
+
+const readSpecificity = (selector: string): Specificity => [
+  counted(selector, IDS),
+  counted(selector, CLASSES) + counted(selector, ATTRIBUTES) + counted(selector, PSEUDO_CLASSES),
+  counted(selector, TYPES) + counted(selector, PSEUDO_ELEMENTS),
+]
+
+const stronger = (one: Specificity, other: Specificity): Specificity => {
+  const [oneIds, oneClasses, oneTypes] = one
+  const [otherIds, otherClasses, otherTypes] = other
+  if (oneIds !== otherIds) return oneIds > otherIds ? one : other
+  if (oneClasses !== otherClasses) return oneClasses > otherClasses ? one : other
+  return oneTypes >= otherTypes ? one : other
+}
+
+const matches = (element: HTMLElement, selector: string): boolean => {
+  try {
+    return element.matches(selector)
+  } catch {
+    return false
+  }
+}
+
+const readableRules = (sheet: CSSStyleSheet): readonly CSSRule[] => {
+  try {
+    return Array.from(sheet.cssRules)
+  } catch {
+    return []
+  }
+}
+
+const declaresAnything = (style: CSSStyleDeclaration): boolean => {
+  for (const property of TRACKED) if (style.getPropertyValue(property) !== '') return true
+  for (let index = 0; index < style.length; index += 1) if (style.item(index).startsWith(CUSTOM)) return true
+  return false
+}
+
+const collectRules = (rules: readonly CSSRule[], view: View, into: AuthorRule[]): void => {
+  for (const rule of rules) {
+    if (rule instanceof view.CSSMediaRule && !view.matchMedia(rule.conditionText).matches) continue
+    if (rule instanceof view.CSSStyleRule && declaresAnything(rule.style))
+      into.push({selectors: rule.selectorText.split(','), style: rule.style, order: into.length})
+    if (rule instanceof view.CSSGroupingRule) collectRules(Array.from(rule.cssRules), view, into)
+  }
+}
+
+const authorRules = (doc: Document, view: View): readonly AuthorRule[] => {
+  const collected: AuthorRule[] = []
+  const sheets = [...Array.from(doc.styleSheets), ...doc.adoptedStyleSheets]
+  for (const sheet of sheets) collectRules(readableRules(sheet), view, collected)
+  return collected
+}
+
+const declaredIn = (style: CSSStyleDeclaration, specificity: Specificity, order: number): readonly Declaration[] => {
+  const found: Declaration[] = []
+  for (const property of TRACKED) {
+    const value = style.getPropertyValue(property)
+    if (value !== '') found.push({property, value, authored: value, specificity, order})
+  }
+  for (let index = 0; index < style.length; index += 1) {
+    const property = style.item(index)
+    if (!property.startsWith(CUSTOM)) continue
+    const value = style.getPropertyValue(property)
+    found.push({property, value, authored: value, specificity, order})
+  }
+  return found
+}
+
+const matchedSpecificity = (element: HTMLElement, rule: AuthorRule): Specificity | null => {
+  const hit = rule.selectors.map((selector) => selector.trim()).filter((selector) => matches(element, selector))
+  const [first, ...rest] = hit.map(readSpecificity)
+  return first === undefined ? null : rest.reduce(stronger, first)
+}
+
+const readDeclarations = (
+  element: HTMLElement,
+  rules: readonly AuthorRule[],
+  inlineOrder: number,
+): readonly Declaration[] => {
+  const cascaded = rules.flatMap((rule) => {
+    const specificity = matchedSpecificity(element, rule)
+    return specificity === null ? [] : declaredIn(rule.style, specificity, rule.order)
+  })
+  return [...cascaded, ...declaredIn(element.style, INLINE_SPECIFICITY, inlineOrder)]
+}
+
+const readProperties = (computed: CSSStyleDeclaration): Readonly<Record<string, string>> => {
+  const read: Record<string, string> = {}
+  for (const property of TRACKED) {
+    const value = computed.getPropertyValue(property)
+    if (value !== '') read[property] = value
+  }
+  return read
+}
+
+const readContainer = (element: HTMLElement, view: View): ContainerContext | null => {
+  for (let node: HTMLElement | null = element; node !== null; node = node.parentElement) {
+    const style = view.getComputedStyle(node)
+    const type = style.getPropertyValue('container-type')
+    if (type !== 'inline-size' && type !== 'size') continue
+    const name = style.getPropertyValue('container-name')
+    return {name: name === '' || name === 'none' ? null : name, type}
+  }
+  return null
+}
+
+export const readCssom: CssomReader = (input) => {
+  const view = input.element.ownerDocument.defaultView
+  const byKey: Record<string, CssomNode> = {}
+  if (view === null) return {root: {hash: nodeHash(0), declarations: [], properties: {}, container: null}, byKey}
+  const rules = authorRules(input.element.ownerDocument, view)
+  const counter = {next: 0}
+  const grow = (element: HTMLElement): CssomNode => {
+    const hash = nodeHash(counter.next)
+    counter.next += 1
+    const node: CssomNode = {
+      hash,
+      declarations: readDeclarations(element, rules, rules.length),
+      properties: readProperties(view.getComputedStyle(element)),
+      container: readContainer(element, view),
+    }
+    byKey[hash] = node
+    for (const child of readChildren(element)) grow(child)
+    return node
+  }
+  return {root: grow(input.element), byKey}
+}
