@@ -37,10 +37,7 @@ Two flows, one machinery:
 ## Non-goals
 
 - The x-ray overlay. Not in this package, not in this document.
-- Image-as-design (OCR, segmentation). **Figma is the only source.** `DesignSource` has exactly one
-  implementation and no second one is planned; the interface is a seam because every source yields the
-  same FOM tree, not because another source is coming. Nothing in this package may branch on which
-  source a design came from, and no OCR, segmentation or ONNX dependency enters it.
+- Image-as-design (OCR, segmentation). The source interface admits it later; no implementation now.
 - A run history, a rounds table, or any per-iteration record. State is current state.
 - Judging aesthetics. The plugin reports what the design asks and what the page does.
 
@@ -157,14 +154,14 @@ type Edge = {
   readonly moved: Moved | null
 }
 
-type Ballot = {readonly candidate: Ref; readonly score: Score; readonly won: boolean}
+type Ballot = {readonly candidate: Ref; readonly score: number; readonly won: boolean}
 ```
 
 The set of kinds is closed. A new strategy that needs a new pair of models adds a kind here first.
 
 Exact kinds carry `confidence: 1`, `margin: 1` and a `reason.by` of `stamp` or `cascade`:
 `com-dom` (the stamp is on the element), `com-src` (the stamp carries the location), `dom-cssom`
-(the cascade names the winner). Computed kinds are produced by a `Pairer`: `fom-com`, `fom-dom`,
+(the cascade names the winner). Computed kinds are produced by `Pair`: `fom-com`, `fom-dom`,
 `fom-src`, `fom-fom`.
 
 A pin is an edge with `pinned: true`, whatever it joins. The pin store keeps edges.
@@ -202,43 +199,29 @@ is built, so flow A can name regions on an empty page, and a region keeps its na
 because Figma node ids are stable. `design_check` takes exactly one region; no interface accepts a
 page.
 
-## Where parsing lives
-
-`DesignSource.read` returns a `Tree<FomNode>`. It is the boundary: it fetches from Figma, or takes the
-pasted document, and answers with the tree.
-
-`tree-machine` is the pure Figma-document-to-tree function the Figma Layer calls inside itself. It is a
-machine so the parse is testable from a JSON fixture with no network and no key, not because it is a
-stage in the tool's pipeline — nothing downstream ever sees a Figma document.
-
 ## Services
 
 Effect services, each replaceable by Layer. Signatures are the contract; implementations are not part
 of this document.
 
-**Where each one runs.** Engine: `DesignSource`, `Catalog`, `Vocabulary`, `Pairer`, `Scorer`,
-`Collapser`, `Resolver`, `PinStore`, `Judge`. Browser (reached over the plugin rpc): `Measurer`,
+**Where each one runs.** Engine: `DesignSource`, `Catalog`, `Vocabulary`, `Candidates`, `Scorer`,
+`Solver`, `Stabiliser`, `Collapser`, `Resolver`, `MappingStore`, `Anchor`, `Judge`, `Bench`. Browser (reached over the plugin rpc): `Measurer`,
 and the `DomReader`/`CssomReader` it drives. Bundler hooks: `Stamper`, `Carrier`. Every machine runs
 in the engine.
 
-```ts
+````ts
 type DesignSource = {
   readonly read: (input: {readonly ref: DesignRef}) => Effect.Effect<Tree<FomNode>, DesignError>
 }
 
 type Stamper = {
-  readonly transform: (input: {
-    readonly code: string
-    readonly file: string
-    readonly root: string
-  }) => Effect.Effect<{readonly code: string; readonly map: SourceMap} | null, DesignError>
+  readonly transform: (input: {readonly code: string; readonly file: string; readonly root: string})
+    => Effect.Effect<{readonly code: string; readonly map: SourceMap} | null, DesignError>
 }
 
 type Carrier = {
-  readonly carry: (input: {
-    readonly before: KeyedFile | null
-    readonly after: readonly Opening[]
-  }) => Readonly<Record<number, string>>
+  readonly carry: (input: {readonly before: KeyedFile | null; readonly after: readonly Opening[]})
+    => Readonly<Record<number, string>>
   readonly changed: (input: {readonly root: string}) => Effect.Effect<readonly string[], DesignError>
 }
 
@@ -271,14 +254,58 @@ type Measured = {
   readonly cssom: Tree<CssomNode>
 }
 
-type Pairer = (input: {
+Pairing is four services, not one. Each stage is replaceable on its own, and a bench run is any
+combination of the four. A single `Pairer` would weld candidate generation, scoring, assignment and
+stabilisation together, and a thesis could then only be tested by rewriting the whole thing.
+
+```ts
+type Pairing = {
+  readonly candidates: Candidates
+  readonly scorer: ScorerFactory
+  readonly solver: Solver
+  readonly stabiliser: Stabiliser
+}
+
+type Pair = (input: {
   readonly kind: EdgeKind
   readonly left: Tree<Node>
   readonly right: Tree<Node>
-  readonly pins: readonly Edge[]
-  readonly scorer: Scorer
+  readonly seeds: readonly Seed[]
+  readonly previous: Mapping | null
+  readonly pairing: Pairing
   readonly deadline: Deadline
-}) => Effect.Effect<Partial<readonly Edge[]>, DesignError>
+}) => Effect.Effect<Partial<Mapping>, DesignError>
+````
+
+**Candidates.** Narrows the search before anything expensive runs. A dense matrix at two thousand
+nodes a side is four million cells; eight candidates a node is sixteen thousand.
+
+```ts
+type Candidates = (input: {
+  readonly left: Tree<Node>
+  readonly right: Tree<Node>
+  readonly keep: number
+}) => Effect.Effect<Candidacy, DesignError>
+
+type Candidacy = {
+  readonly of: (node: Ref) => readonly Ref[]
+  readonly dropped: number
+}
+```
+
+**Scorer.** Produced by a factory that sees both whole trees first. This is the change that matters:
+a per-pair function alone cannot express a weight measured against a null, a global offset fitted
+across all candidates, or a term that reads already-matched descendants. The factory computes those
+once; the returned function stays pure and per-pair.
+
+```ts
+type ScorerFactory = (input: {
+  readonly left: Tree<Node>
+  readonly right: Tree<Node>
+  readonly candidacy: Candidacy
+  readonly rules: Tolerances
+  readonly dialect: Dialect
+}) => Effect.Effect<Scorer, DesignError>
 
 type Scorer = (input: {readonly left: Node; readonly right: Node; readonly context: ScoreContext}) => Score
 
@@ -286,85 +313,163 @@ type Score = {readonly total: number; readonly terms: Readonly<Record<string, nu
 
 type ScoreContext = {
   readonly parent: Edge | null
-  readonly rules: Tolerances
-  readonly dialect: Dialect
+  readonly settled: Settled
+  readonly seeds: readonly Seed[]
 }
 
+type Settled = {
+  readonly below: (left: Ref, right: Ref) => {readonly shared: number; readonly left: number; readonly right: number}
+}
+```
+
+`terms` is named per contribution, never one opaque number: the agent is told why a pair was made,
+and a term can be audited, reweighted or removed without touching the rest. `settled` reports how
+many descendants of two nodes are already paired, which is what a container term needs and what a
+single `parent` edge cannot carry.
+
+**Solver.** Turns scored candidates into a set of edges. The one place the matching strategy lives,
+and the only service that has to change to go from greedy to optimal assignment to edge cover.
+
+```ts
+type Solver = (input: {
+  readonly costs: CostMatrix
+  readonly cardinality: Cardinality
+  readonly refuse: RefusalPrice
+  readonly deadline: Deadline
+}) => Effect.Effect<Partial<readonly Edge[]>, DesignError>
+
+type RefusalPrice = (node: Ref) => number
+```
+
+Leaving a node unpaired is priced, not thresholded: a wrapper costs little to leave alone, a text
+node costs a lot. A refusal that beats every candidate is an honest `orphan`, not a forced bad pair.
+
+**Stabiliser.** Decides what the mapping becomes given what it was. Nothing else may read
+`previous`, so every path from last run's answer to this one passes through one service.
+
+```ts
+type Stabiliser = (input: {
+  readonly fresh: readonly Edge[]
+  readonly previous: Mapping | null
+  readonly band: Band
+}) => Effect.Effect<Mapping, DesignError>
+
+type Band = {
+  readonly incumbent: number
+  readonly margin: number
+  readonly mint: number
+  readonly retire: number
+}
+
+type Mapping = {
+  readonly edges: readonly Edge[]
+  readonly at: (node: Ref) => Standing | null
+  readonly revision: number
+}
+
+type Standing =
+  | {readonly state: 'matched'; readonly edge: Edge; readonly runs: number}
+  | {readonly state: 'tentative'; readonly edge: Edge; readonly runs: number}
+  | {readonly state: 'lost'; readonly was: Edge; readonly missing: number}
+  | {readonly state: 'orphan'; readonly tried: readonly Ballot[]}
+```
+
+`incumbent` is the bonus last run's pair carries, so a challenger must win by a margin rather than
+by a hair. `margin` is the floor below which a pair is reported `tentative` instead of committed.
+`mint` and `retire` are deliberately different numbers: a new identity costs a visible change
+downstream, a destroyed one costs a re-anchor from nothing, so the optimal policy is a band rather
+than a point.
+
+The incumbent bonus is capped, and never beats real evidence. Left uncapped it decays into
+accretion: a pair that survives only on its own history, outliving the evidence that justified it.
+A drift pass re-scores persisted edges cold, with the bonus set to zero, and reports every edge that
+only the bonus was holding up.
+
 type Collapser = {
-  readonly fold: (tree: Tree<FomNode>) => {readonly tree: Tree<FomNode>; readonly painted: readonly Edge[]}
+readonly fold: (tree: Tree<FomNode>) => {readonly tree: Tree<FomNode>; readonly painted: readonly Edge[]}
 }
 
 type Resolver = {
-  readonly resolve: (input: {readonly value: DesignValue; readonly dialect: Dialect}) => Resolved
+readonly resolve: (input: {readonly value: DesignValue; readonly dialect: Dialect}) => Resolved
 }
 
 type Resolved =
-  | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm}
-  | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
-  | {readonly tier: 'escape'; readonly px: number; readonly why: string}
+| {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm}
+| {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
+| {readonly tier: 'escape'; readonly px: number; readonly why: string}
 
-type PinStore = {
-  readonly edges: (input: {
-    readonly route: string
-    readonly design: DesignRef
-  }) => Effect.Effect<readonly Edge[], DesignError>
-  readonly replace: (input: {
-    readonly route: string
-    readonly design: DesignRef
-    readonly under: Ref | null
-    readonly edges: readonly Edge[]
-  }) => Effect.Effect<void, DesignError>
-  readonly decide: (input: {
-    readonly route: string
-    readonly design: DesignRef
-    readonly decision: Decision
-  }) => Effect.Effect<void, DesignError>
-  readonly decisions: (input: {
-    readonly route: string
-    readonly design: DesignRef
-  }) => Effect.Effect<readonly Decision[], DesignError>
-  readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
-  readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
+type MappingStore = {
+readonly read: (input: {readonly route: string; readonly design: DesignRef})
+=> Effect.Effect<Mapping | null, DesignError>
+readonly write: (input: {readonly route: string; readonly design: DesignRef; readonly mapping: Mapping})
+=> Effect.Effect<void, DesignError>
+readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
+readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
+}
+
+type Anchor = {
+readonly find: (input: {readonly bundle: Bundle; readonly tree: Tree<Node>}) => Found
+}
+
+type Bundle = {
+readonly id: string | null
+readonly path: readonly number[]
+readonly digest: string
+readonly quote: {readonly text: string; readonly before: string; readonly after: string} | null
+readonly ancestor: string | null
+}
+
+type Found =
+| {readonly by: 'id' | 'path' | 'digest' | 'quote' | 'ancestor'; readonly node: Ref}
+| {readonly by: 'orphan'}
+
+type Bench = {
+readonly run: (input: {
+readonly pages: readonly LabelledPage[]
+readonly pairing: Pairing
+readonly edits: readonly Edit[]
+}) => Effect.Effect<Report, DesignError>
+}
+
+type Report = {
+readonly placed: {readonly matched: number; readonly missed: number; readonly spurious: number; readonly error: number}
+readonly flips: number
+readonly perPage: readonly {readonly page: string; readonly placed: number}[]
 }
 
 type Judge = {
-  readonly verdict: (input: {readonly deltas: readonly Delta[]; readonly coverage: Coverage}) => Verdict
+readonly verdict: (input: {readonly deltas: readonly Delta[]; readonly coverage: Coverage}) => Verdict
 }
 
-type Verdict = 'broken' | 'unsettled' | 'not-yet' | 'stalled' | 'done'
-```
+type Verdict = 'unbuilt' | 'partial' | 'done'
 
-The pairer receives pins as input rather than looking them up, so on every call after the first its
-search space is the unpinned remainder. The scorer is shared: the terms are not an algorithm's
-private property, and a new `Pairer` Layer reuses them. A `Score` keeps its terms, not just a total: a
-wrong pair has to be explainable by which term carried it, and `ballots` stores those terms per
-candidate.
+````
 
-**A strategy composes out of strategies.** `origin/design-catalog` settled this and it is kept: a pairer
-that dispatches is itself a pairer, picked by what the thing _is_ rather than by a config string in a
-registry table.
+**Seeds are evidence, not law.** A stamped key, a unique string, an image digest: each enters the
+score as a large term, and never as a constraint on what the solver may consider.
 
 ```ts
-const byKind =
-  (pairers: Readonly<Record<EdgeKind, Pairer>>): Pairer =>
-  (input) =>
-    pairers[input.kind](input)
-```
+type Seed = {readonly left: Ref; readonly right: Ref; readonly weight: number; readonly why: EdgeReason}
+````
 
-The `Record` being exhaustive is the point: a new edge kind does not compile until someone says which
-strategy handles it. No registry module, no string lookup, and a composed pairer is one more `Pairer`
-Layer.
+A seed that is merely strong loses to overwhelming contrary evidence and is reported as a conflict.
+A seed that is law cannot lose, so one stale key silently corrupts every decision beneath it, and the
+error is unrecoverable by anything short of deleting the mapping. The price of softness is that a
+correct seed can be overruled by a bad scorer; the bench measures how often that happens, and the
+weight answers to that number.
 
-**`Vocabulary` reads several token sources, not one.** Also from `design-catalog`, where
-`tokens: config.catalog.tokens.map((source) => tokenSources[source])` fed a `TokenSource` of
-`{name, read({cwd}) => Token[]}`, and a token is `{name, value, scheme, source}`: the custom property,
-its value for that colour scheme, and the stylesheet that declares it. Its one implementation parsed
-`:root` and `:host` custom properties out of the kit's stylesheets with postcss, found the kit packages
-through the catalog, and understood `light-dark()`.
+The same rule governs a key that cannot be found. An id is the primary anchor and the only one with
+a guarantee — it survives any edit that does not delete the thing it is written on — but it does not
+survive a branch checkout, a wholesale file rewrite, or a copy that duplicates it. So every anchored
+node carries a `Bundle` of redundant descriptors, tried in order, with `orphan` as a real outcome
+rather than a wrong match. The measured recovery rate for this pattern is high and never one; a
+design that assumes it is one mis-anchors silently. On the Figma side the same applies: node ids
+survive edits but not a component detach, a copy, or a re-created frame.
 
-That static read is the half this design was missing. The live CSSOM gives the winning declaration and
-the authored form; the static parse gives the token's name, its per-scheme value and the file that
-declares it. `Vocabulary` takes both as sources and merges them, because neither alone is the dialect.
+`Bench` is a service like any other, present from the first commit. Every claim about one strategy
+beating another resolves to a `Report`, and nothing in this document is believed until it does. Its
+`flips` count is the number of pairs that changed under a small synthetic edit — the direct measure
+of the failure this design exists to prevent.
 
 `DesignError` is one tagged union per failure the agent can act on (unreachable source, refused key,
 unparsed file, page gone, deadline passed), following the existing `designErrors` style.
@@ -377,21 +482,21 @@ Pure functions, one folder each, no IO, no service access.
 type Machine<In extends Hashed, Out extends Hashed> = (input: In, previous: Out | null) => Out
 ```
 
-| folder      | machine            | in to out                                                                            |
-| ----------- | ------------------ | ------------------------------------------------------------------------------------ |
-| `design/`   | `tree-machine`     | Figma document to FOM tree, run inside the `DesignSource` Layer rather than after it |
-| `collapse/` | `collapse-machine` | FOM tree to tree plus `painted-by` edges                                             |
-| `layout/`   | `layout-machine`   | FOM tree to axis, wrap and align per container                                       |
-| `widths/`   | `widths-machine`   | FOM tree plus page queries to the widths that matter                                 |
-| `identity/` | `key-machine`      | openings before and after to carried keys                                            |
-| `identity/` | `site-machine`     | JSX to call sites and instances                                                      |
-| `page/`     | `elements-machine` | measured DOM and CSSOM to elements per width                                         |
-| `pair/`     | `anchor-machine`   | edges to anchors and the subtree each owns                                           |
-| `pin/`      | `pin-machine`      | edges plus margins to pins, demotions and reasons                                    |
-| `resolve/`  | `token-machine`    | design value plus dialect to a `Resolved`                                            |
-| `hint/`     | `hint-machine`     | projection to the hint set for a region                                              |
-| `check/`    | `delta-machine`    | hints plus observed to honoured or violated, per hint                                |
-| `check/`    | `verdict-machine`  | deltas plus coverage to a verdict                                                    |
+| folder      | machine            | in to out                                             |
+| ----------- | ------------------ | ----------------------------------------------------- |
+| `design/`   | `tree-machine`     | source document to FOM tree                           |
+| `collapse/` | `collapse-machine` | FOM tree to tree plus `painted-by` edges              |
+| `layout/`   | `layout-machine`   | FOM tree to axis, wrap and align per container        |
+| `widths/`   | `widths-machine`   | FOM tree plus page queries to the widths that matter  |
+| `identity/` | `key-machine`      | openings before and after to carried keys             |
+| `identity/` | `site-machine`     | JSX to call sites and instances                       |
+| `page/`     | `elements-machine` | measured DOM and CSSOM to elements per width          |
+| `pair/`     | `anchor-machine`   | edges to anchors and the subtree each owns            |
+| `pin/`      | `pin-machine`      | edges plus margins to pins, demotions and reasons     |
+| `resolve/`  | `token-machine`    | design value plus dialect to a `Resolved`             |
+| `hint/`     | `hint-machine`     | projection to the hint set for a region               |
+| `check/`    | `delta-machine`    | hints plus observed to honoured or violated, per hint |
+| `check/`    | `verdict-machine`  | deltas plus coverage to a verdict                     |
 
 ## The hint vocabulary
 
@@ -528,11 +633,11 @@ No rounds, no iteration counters, no per-call history. Each tool is one Effect t
 the outside world and hands pure data through machines in order.
 
 ```
-design_get:   DesignSource -> collapse -> layout -> widths
+design_get:   DesignSource -> tree -> collapse -> layout -> widths
               -> elements (Measurer, Catalog, Vocabulary)
               -> pair -> anchor -> pin -> resolve -> hint
 
-design_check: PinStore -> elements at each width
+design_check: MappingStore -> elements at each width
               -> pair, inside anchors only -> delta -> verdict -> hint
 ```
 
@@ -592,7 +697,11 @@ route, project root, git fingerprint, design ref, and the widths the page can re
 
 ## Identity
 
-Identity is mechanical; pairing is computed once and then frozen.
+Identity is a claim about an event, not a measure of likeness. Two nodes correspond because one was
+built from the other; similarity is the evidence for that claim, never its definition. So every edge
+records why it exists, and a pair whose evidence has decayed is reported rather than quietly kept.
+
+Pairing is computed once and then repaired.
 
 - The bundler transform stamps every JSX opening with `data-conciv-key`, `data-conciv-source`
   (`relative/path.tsx:line:column`, read from the file on disk) and `data-conciv-site` (the call site,
@@ -605,10 +714,10 @@ Identity is mechanical; pairing is computed once and then frozen.
 - The keyed openings persist per project, so a dev-server restart, a branch switch or a pull diffs the
   persisted version against disk rather than re-minting. Git is the change oracle: the tree hash plus
   the dirty list bounds which files are diffed at all. Renames are handled by git rather than ignored.
-- Pins are per project, keyed by route and design ref, so a new chat does not re-pair a matched page.
-- A pin is reopened only by a changed Figma node hash or by an element that no longer exists. A
-  challenger must beat a pin by a margin, not by a point, and a pair that moves records `moved`, so a
-  flapping pair is a visible defect.
+- The mapping is per project, keyed by route and design ref, so a new chat does not re-pair a matched
+  page.
+- A key that is copied is duplicated, not shared. First occurrence keeps it, every later one is
+  re-minted, and the duplication is recorded.
 
 ## Scoring and stability
 
@@ -623,258 +732,118 @@ a local re-pair rather than patching the output.
 The unit that re-pairs is the subtree under an anchor, so a region that is `done` can be frozen and
 left alone, which is what lets the agent work region by region and receive the same hints.
 
-## What the agent is told, and when a region is done
+**A term is a measured ratio, not a chosen weight.** Each contribution to `total` is the log of two
+probabilities: that the feature agrees when the pair is real, over that it agrees when the pair is
+random. The second is free — shuffle one side against the other on the same page and measure what
+chance scores. The first is estimable from the unpaired candidate pile without labels. Weights
+picked by hand are a guess about exactly these two numbers, and both can be read off the page
+instead.
 
-Taken from `origin/design-catalog`, where both already worked.
+That keeps the labelled corpus for judging rather than fitting. It is small enough that a number
+tuned against it and then reported from it means nothing, so a strategy is accepted on pages it was
+never fitted on, and a claim that one beats another survives a paired test over the per-page scores
+or is not made.
 
-**A difference is a word, not a number.** `gate.ts` buckets every measured difference with
-`magnitudeOf({a, b, position})` into `much`, `noticeably` or `slightly` — positions by absolute pixels
-(`slightShiftPx`, `nearPx`), sizes by absolute pixels _and_ ratio together, so a 4 px gap on a 20 px box
-is not called the same thing as a 4 px gap on a 400 px box. The agent never reads "off by 7.3px". The
-same rule that keeps pixels out of hints keeps them out of deltas.
+**Three outcomes, not two.** Between committing and refusing there is a band where the evidence does
+not separate the best candidate from the next, and a pair there is reported `tentative`. The agent
+is told to verify rather than to trust, which is a cheaper failure than a confident wrong pair and
+an honest one. The width of the band is set from a target error rate, not from taste.
 
-**The escape budget already has a name: `pins`.** A row whose fix would hard-code a pixel size counts as
-the `pins` magnitude, and the verdict's own sentence is: _"`much` rows differ much, `noticeably`
-noticeably, `pins` pin a px size and `other` differ otherwise; all four must be 0."_ So the escape count
-is not a new gate to invent — it is a magnitude, counted per region, and `done` requires it to be zero.
+**Stability is a property of the band, not of the matcher.** A deterministic matcher gives the same
+answer on the same input, which is necessary and not sufficient: the failure is a near-tie whose two
+scores drift past each other on an unrelated edit, and no amount of care inside a single run can see
+that. The only cure is to remember the previous answer and require a challenger to win by a margin,
+which is why `previous` is an input to pairing and why `Stabiliser` exists as its own service.
 
-**Five verdicts, because "not done" has distinct causes an agent acts on differently:**
+Near-degeneracy and instability are the same phenomenon measured twice: wherever two assignments are
+nearly equal, a small perturbation reorders them. So the margin is also the diagnostic. A page whose
+margins are thin is a page whose pairing will flap, and that is reportable before any user sees it.
 
-| verdict     | means                                                | what the agent does                                     |
-| ----------- | ---------------------------------------------------- | ------------------------------------------------------- |
-| `broken`    | a compile or runtime error: **nothing was measured** | fix the error; ignore every other row                   |
-| `unsettled` | the page never settled, or nodes are missing from it | wait or render the missing nodes, then check again      |
-| `not-yet`   | measured, and rows are left                          | fix the rows                                            |
-| `stalled`   | no progress across the last two checks               | stop repeating; the rows left need a different approach |
-| `done`      | every count is zero                                  | nothing                                                 |
+## Tolerances
 
-`broken` and `unsettled` are the two this design was missing: `unbuilt | partial | done` cannot tell an
-agent "your code does not compile, the rest of this report is meaningless".
+A tolerance is a number about human perception, so it is measured, cited, and carries its unit. None
+of the following is ours to choose.
 
-**Not every node must be built.** `requiredOf` excludes nodes whose gate kind is `decoration`, so
-decorative art never blocks `done`. Some rows only report and never block: a font-family row tells the
-agent the family differs without failing the region, because the fix may not be in its hands.
+- **Alignment is near-exact.** Two edges that are meant to line up are judged at roughly a pixel: a
+  shared row, column or baseline is the most precise comparison the eye makes.
+- **Placement scales with separation.** An element judged against a reference some distance away
+  tolerates a few percent of that distance. One constant cannot serve both this and the line above,
+  which is why a single pixel budget has never matched a designer's judgement.
+- **Spacing is compared as a ratio.** Grouping strength falls off with relative distance, so a
+  spacing change matters when it changes which grouping wins, and not otherwise. A container edge
+  outranks any spacing change inside it.
+- **Colour is a perceptual difference.** Not a channel distance; the threshold is where a difference
+  becomes noticeable, and it needs a spatial correction before it is applied to text and edges rather
+  than to flat areas.
+- **The channels are ordered.** Position is judged more precisely than length, length than angle,
+  angle than area, area than colour. The tolerances are ordered to match, tightest on position.
+- **A reported difference must beat chance.** A structure is worth reporting when the number of times
+  it would arise in a random layout of the same size is below one. That is a test against a null, and
+  it replaces a threshold chosen by eye.
+- **The comparison is asymmetric.** Missing from the build and extra in the build are different
+  faults with different costs; a symmetric distance states otherwise and is the wrong shape.
+- **Differences are reported on paired elements.** An unpaired extra is reported as unpaired. A
+  difference between two things that were never the same thing is noise.
 
-## Decoration, and what must be built
+## What one frame can and cannot say
 
-Figma gives no mark for "this is decoration", so the reader derives it. From
-`origin/design-catalog`'s `sources/structure.ts`, which is kept:
+A single Figma frame determines flow, gaps, padding and alignment: those are over-determined by the
+geometry within one rendering. It does not determine how anything responds to width. Fixed, filled,
+proportional and clamped all reproduce the same frame exactly and disagree everywhere else, so a
+sizing hint from one frame is a guess from a stated prior and is labelled as one.
 
-A node is decoration when it has no children, is not `TEXT`, is not the root, and any of:
+Two frames at different widths make sizing an inference. Three separate proportional growth from a
+clamp. Structural changes — a direction swap, a wrap, something hidden — never become inferences at
+all: each one is observed in a supplied frame or asked for, because no number of frames on one side
+of a breakpoint reveals it.
 
-- it is art (`ELLIPSE`, `BOOLEAN_OPERATION`, `VECTOR`) or a `GROUP`, and it leaves its parent's box
-- it is art and it touches a `TEXT` sibling, or a sibling that has children — a blob behind a heading
-- it is absolutely positioned, touches a sibling, and does not cover its parent (under 90% either way)
+The prior that fills the gap is named, not hidden: flow over absolute placement, one gap over many
+margins, padding on the container over margins on the children, and the project's own spacing scale
+over an arbitrary number.
 
-The mark then spreads through the subtree, so the children of a decoration are decoration.
-
-This matters twice over: a decorative node never blocks `done`, and the collapse pass folds it into its
-parent's paint stack instead of demanding an element for it. Get this wrong in either direction and the
-plugin either nags about a blob forever, or silently ignores a real part of the design.
-
-The same reader invents the structure Figma withholds: wrappers (`w:`) where children share a row or a
-column that has no frame of its own, and layers (`l:`) where children overlap rather than flow. Those
-implied nodes carry the same ids downstream as real ones, which is what lets a hint name a row the
-designer never drew.
-
-## What the old rules become as data
-
-`origin/design-catalog` handed the agent fourteen prose rules with every design. That is the old shape:
-prose cannot be queried, cannot be checked, and cannot be refused. The knowledge in them is real, so it
-is kept — as hint kinds and fields, where a delta can verify it and the schema can refuse its violation.
-
-| the old rule said                                                                                   | the vocabulary says                                                                                                                                                                                                                |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| no `position: absolute`, no px on containers or text                                                | nothing in the schema can express either; `flow`, `fill` and `place` are the only placements                                                                                                                                       |
-| a Figma stroke takes no space, so draw it as an `outline` with a negative offset, never a border    | `stroke` hint: `align: inside \| center \| outside`, `weight` as a token, `sides` for individual weights. The agent derives the CSS; the delta reads a border, an outline or a blur-less shadow as the stroke and compares the box |
-| effects map one to one (inner, drop, layer-blur, background-blur)                                   | `effect` hint: a `layer` per effect with `kind`, offsets, blur, spread and a colour token, ordered                                                                                                                                 |
-| an asset with no children is an `<img>` sized by ratio and a percentage, never px, never a data url | `media` hint, which already carries `as`, `ratio`, `size` and `fit`, and whose `size` union has no px member                                                                                                                       |
-| an asset with children is a `background-image` at cover, with no tint of your own                   | `media` with `as: 'background'`, plus a `paint` stack that is empty of the agent's own layers                                                                                                                                      |
-| a drawn control must work as that control                                                           | `control` hint: `role` and the `behaviours` the design implies, so the delta can check the element's role and keyboard surface instead of the prose being ignored                                                                  |
-| `wrap: WRAP` keeps one line at the design width                                                     | `reflow` with `wrap` and `at`, already asserted in both directions                                                                                                                                                                 |
-| a token-drift row is a flag, not work                                                               | a delta whose `honoured` is neither true nor false but `advisory`, so it reports and never blocks a verdict                                                                                                                        |
-| a component row is cleared by rendering the component it names                                      | an `fom-src` edge: the node pairs with a call site, and the delta is unpaired-or-wrong-component, not a sentence                                                                                                                   |
-
-Three hint kinds are therefore missing from the fourteen the package has: `stroke`, `effect` and
-`control`. They are additions to the union, not prose, and each needs its delta to be checkable.
-
-The two things that genuinely are per-design facts rather than standing knowledge — that implied nodes
-(`w:`, `l:`) are groups the file does not have, and what a `reflow` tag's `minChildWidth` means — are
-already fields on the nodes and hints that carry them, so they need no telling either.
-
-## Between two checks
-
-`design_check` answers for one region, but an agent that fixes nothing needs to be told so. From
-`origin/design-catalog`'s `progress.ts` and `drift.ts`, both kept:
-
-**A row has an identity across checks**: `[node, magnitude, text, width]`. With that, each check knows
-which rows it `closed`, which it `opened`, and which it `kept` — and for a kept row, how many
-consecutive checks it has survived. A row surviving three checks is the signal that the agent is
-repeating itself.
-
-**Which nodes started and stopped rendering** is carried too (`gained`, `lost`), because a fix that
-renders one node by unrendering another looks like progress in the row count alone.
-
-**The page is compared with itself, not only with the design.** The previous check's raster against this
-one gives a changed ratio, clustered into regions, each region labelled with the design ids inside it
-and capped with a `truncated` flag. From it comes the one sentence that makes `stalled` worth saying:
-_"your edits since the last check changed no pixels."_ An agent told that stops guessing at the same
-row and goes looking for why its edit had no effect.
-
-This is what `Judge` needs to reach `stalled` at all, and it is why the verdict's inputs carry the last
-two checks rather than only the current one.
-
-**Drift is reported once, at its cause.** When many nodes are shifted the same way, naming each one is
-noise: one wrong height at the top moves everything under it. `drift.ts` finds where the drift _grows_ —
-the step between siblings — and names the node that introduced it, reporting a handful of causes instead
-of a page of symptoms. The same instinct belongs in every delta: report the cause, not every node the
-cause moved.
-
-## Measuring
-
-Three operational rules from `origin/design-catalog`, each of which was learned the hard way:
-
-- **An edit that lands while the page is being measured voids the measurement.** The runner tracks an
-  edit clock (`call.edits.updated()`) and re-measures when it moved, through `AsyncRetryer` from
-  `@tanstack/pacer` rather than a hand-rolled loop, with the attempt budget raised only for that one
-  cause. Without it a check reports the page as it was half an edit ago.
-- **The plugin's own UI is hidden before a capture**, or it measures itself: the widget root, the
-  effects layer, the overlay attribute and the conciv UI selector are all hidden for the shot.
-- **A visible widget means one width only.** The widget covers part of the page, so a run with the
-  widget shown measures the design width alone and the reflow assertions are skipped rather than failed.
-
-`Measurer.read(widths)` stays batched, and the deadline stays on the call; these three rules are what
-its implementation has to honour.
-
-## How a hint is verified
-
-A delta must prove the page _behaves_ as the design asks, not merely that its boxes landed in the right
-place. `origin/design-catalog` settled this in `reflow.ts` and it is kept whole.
-
-**A reflow hint is asserted in both directions, at two widths.**
-
-- at or above the breakpoint, the children must stay on one line; if they stacked, the row reads
-  "stacked too early"
-- below it, the children must have flowed — `stack` means one under another, `wrap` means more than one
-  line; if they stay on one line, the row reads "did not stack" or "did not wrap"
-
-This is why the check cannot be satisfied by absolute positioning or by hard-coded sizes: whatever CSS
-the agent wrote, the page has to reflow when it narrows. Reading the CSSOM for `display: flex` would be
-weaker — it would accept a flex container that never wraps, and reject a grid that behaves correctly.
-
-The CSSOM is still read, for the part behaviour cannot show: which declaration won, and whether the
-value came from a token or a literal. Behaviour proves the mechanism; the CSSOM proves the vocabulary.
-
-**Three page-level rules run at every width**, and each is a row of its own:
-
-| rule                                           | the row                                                       |
-| ---------------------------------------------- | ------------------------------------------------------------- |
-| an element runs past the page                  | sticks out of the page; keep it inside the page width         |
-| the page scrolls sideways                      | the page scrolls sideways; nothing may be wider than the page |
-| two elements overlap whose design boxes do not | the pair, named, with what each one is                        |
-
-## Spans and the query surface
-
-Every engine-side step is an `Effect.fn('Design.<step>')`, named the way the rest of the engine names
-them (`CodeModeJob.waitJob`, `ConfigSkillPlugin.load`): one span per service call and per machine run,
-so a slow or failing stage is found by reading the trace rather than by guessing. A stage that fans out
-annotates the span with what it fanned over (the region, the width, the edge kind, the node count). The
-current plugin has two spans in the whole package; this one has a span per step.
-
-Everything a stage decides is also **a row, queryable with CEL**, exactly as the current plugin's
-`design_query` tool already works (`packages/plugins/design/src/tools/design-query.ts`,
-`store/cel.ts`, `store/log-machine.ts`): a `from` source, a `where` predicate, a `select` expression,
-`order`, `limit` and a `cursor`. The agent asks the store; it does not re-derive.
-
-The sources this package writes, one per decision a stage makes:
-
-| source        | one row per                         | carries                                                              |
-| ------------- | ----------------------------------- | -------------------------------------------------------------------- |
-| `targets`     | design on a route                   | project, route, design ref, tree                                     |
-| `edges`       | relation                            | kind, both keys, cardinality, reason tag, confidence, margin, pinned |
-| `ballots`     | candidate a vote considered         | candidate key, every scoring term, the total, won                    |
-| `collapses`   | node folded into its parent's paint | node, parent, layer, the collapse score                              |
-| `layouts`     | container the layout pass read      | axis, wrap, align, the layout score                                  |
-| `widths`      | width the run decided to measure    | the width and what asked for it                                      |
-| `resolutions` | value the resolver answered         | property, tier (token, intrinsic, escape), the name or the reason    |
-| `deltas`      | hint checked against the page       | hint kind, target, honoured, what was observed                       |
-| `verdicts`    | region judged                       | verdict, escapes, coverage, why                                      |
-| `decisions`   | person or agent overriding a pair   | node, element, kind, who                                             |
-
-So "which pairs sit between margin 0.05 and 0.1, and what share of them a decision later overruled" is
-one query, not a scan — and that is the same question the calibration tables in the journal answer.
-
-A row is written once, when the stage decides. Rows are current state, keyed by target: a later pass
-replaces the rows under the anchor it re-paired. Nothing accumulates per run, because there are no runs.
-
-## Storage
-
-`PinStore` is the only service that persists anything. It follows the pattern the current design plugin
-already uses (`packages/plugins/design/src/store/check-store.ts` on `origin/main`), so nothing here is
-new machinery:
-
-- drizzle `sqliteTable` schemas in `src/store/store-schema.ts`
-- generated migrations in `src/store/migrations.gen.ts`, applied with `migrate` from
-  `drizzle-orm/sqlite-core/effect/session` when the layer is built
-- `SqliteClient` from `@effect/sql-sqlite-node`, `makeWithDefaults()` from
-  `drizzle-orm/effect-sqlite-node`, exposed as a `Layer` over the `PinStore` tag
-- the file lives at `join(ctx.storage.directory, 'store')`, per project, local to the machine
-- dependencies `drizzle-orm` and `@effect/sql-sqlite-node`, both already in the catalog
-
-The design keeps current state, not history, so there is no runs, rounds or artifacts table; the old
-plugin had seventeen and most of them recorded history this design does not keep.
-
-### The tables
-
-A design on a route is a target, and edges hang off it. The target carries the text once; everything
-below it keys on an integer.
-
-| table      | key                                                                         | holds                                                                       |
-| ---------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `targets`  | `target_id` integer, unique on `(project, route, design_file, design_node)` | the one place `project`, `route` and the design ref are stored              |
-| `edges`    | `(target_id, kind, left_key, right_key)`                                    | cardinality, confidence, margin, pinned, the reason's tag, and `moved_from` |
-| `ballots`  | `(target_id, kind, left_key, candidate_key)`                                | score and won, one row per candidate the vote considered                    |
-| `openings` | `(project, file)`                                                           | the keyed JSX openings as json, and the git tree hash they were read at     |
-
-Why it is shaped this way:
-
-- **`targets` exists so the text is written once.** A page of 500 nodes would otherwise repeat
-  `project`, `route` and the design ref 500 times, in the row and again in the primary-key index.
-- **Ballots are rows, not a blob inside `reason`.** The calibration this design depends on asks "at
-  margin 0.05 to 0.1, what share of pairs matched truth" — a query over scores. Inside a json column
-  that cannot be asked without scanning every row, and calibration is the reason the benchmark exists.
-  `reason` keeps its tag (`stamp`, `cascade`, `vote`, `name`, `carried`, `declared`) as a column; the
-  vote's evidence lives in `ballots`.
-- **`openings.keys` stays json.** It is read and written whole per file and never queried into, so a
-  column per opening would buy nothing.
-- **`left_key` and `right_key` need no model columns.** `kind` names both models in order, and
-  `EdgeSchema` already refuses an edge whose sides contradict it.
-- **A pin is `pinned = true` on an edge**, not a second table: the same row, the same key, one flag.
-
-`project` and `tree` follow the convention the current plugin's tables already use
-(`components(project, tree, id)`, `component_sites(project, tree, component_id)`): `tree` is the git
-tree hash, so a working tree identifies itself.
-
-Anything a person chooses, rather than the engine derives, does not belong here: per
-`packages/plugins/AGENTS.md`, a plugin's saved state goes through the browser part's
-`ctx.storage.store(key, {schema, initial, scope})`.
-
-The `Catalog` and `Vocabulary` caches are derived data keyed by fingerprint and are not tables; they are
-rebuilt when the fingerprint moves.
-
-The queries this shape is cut for, and the only ones known today: every edge for a target (the read at
-the start of `design_get` and `design_check`), the openings for one file (the identity carry), replacing
-the edges under one anchor (the write after a pair), and the calibration query over `ballots`. A reader
-that needs a fifth query may move this; nothing above is load-bearing beyond `PinStore`'s four methods.
+An inferred rule is checked by rendering it. A hint is emitted after its constraint has been laid out
+in a real engine and the result compared against the frame it came from; a hint that was never
+re-rendered is a guess wearing the costume of a measurement.
 
 ## What is left to the builder
 
 - The fields of `FomNode`, `DomNode`, `CssomNode`, `SrcNode`, `ComNode` and `Tolerances`.
 - Which terms `Scorer` exposes beyond overlap, text, parent containment, kind and name.
+- The storage format behind `MappingStore`.
 - The recoverability of each `DesignError` case.
-- Provisional thresholds (pin margin, demotion margin, deadline defaults) ship as named constants in
-  one file. They are calibrated later against the labelled corpus in the `design-driver-journal`
-  repository, which is not in this workspace and has to be fetched for that step.
+- Which `Solver` ships first. The interface admits greedy, optimal assignment and edge cover without
+  change; the bench decides, and the decision is reversible by a Layer.
+- Provisional constants (`Band`, `RefusalPrice`, deadline defaults) ship named in one file. They are
+  calibrated against the labelled corpus in the `design-driver-journal` repository, which is not in
+  this workspace and has to be fetched for that step.
+
+## Decisions taken against the research
+
+Three architectural choices were contested by the literature and are settled here, with the argument
+recorded so that a later reader can reopen them on evidence rather than taste.
+
+**The mapping is stored and repaired, not derived.** The alternative — hash both trees and re-match
+only what changed — is attractive because a cache cannot drift, while a store can. It fails on
+soundness: assignment is globally coupled, so a node appearing inside a changed subtree can be the
+rightful partner of a node matched inside an unchanged one, and a local re-match never looks there.
+Widening the re-match until it is sound turns it back into a full solve. Reuse keyed on a subtree
+digest also makes two identical subtrees interchangeable, which is the collision this design spends
+effort avoiding everywhere else. The store's own failure — a pair outliving its evidence — is
+bounded and detectable by the cold re-score above. The flapping it prevents is neither.
+
+**A single objective stating feature cost plus structural distortion is the correct reading of the
+problem, and is not adopted as the solver.** It is non-convex: the answer depends on where the search
+started, which is the requirement inverted. Its structural term is also dense and all-pairs, and a
+dense coupling is the regime where small perturbations reorder near-equal solutions; local terms over
+the tree are not. The decomposition survives as the shape of our scoring — attribute terms plus local
+structural terms — without the optimiser. It is reopened if a linear scorer plateaus on pages whose
+signal is structural, and then only if it closes the gap without worsening the flip count.
+
+**Confidence is a margin, not a message-passing marginal.** Treating the match as inference over a
+factor graph yields per-pair confidence and an instability alarm for free, and is the named upgrade
+path. It is not adopted now because an exact solver plus the margin test detects the same
+degeneracy with less code and a library we already have. The trigger to revisit is a term that a
+linear cost cannot express.
 
 ## Open questions
 
