@@ -980,3 +980,63 @@ None blocking. Decided during design: zod is the law; the old plugin stays until
 interfaces change is done when the schema's refusals are tested; container queries are the default
 stance with a viewport fallback; the catalog stays inside SRC; decorative placement uses percentages
 before `escape`.
+
+## Reading the real page, and the real design
+
+The two readers the plugin ships today are the benchmark's. `corpusDesignSourceLayer` and
+`corpusMeasurerLayer` read nine labelled pages from a directory on disk, and the CSSOM they return is
+fabricated empty. That is why `design_check` returns no hints: there are no declarations in its input
+for a delta to be computed from. The corpus stays, as the pairing answer key and nothing else; it is
+never the product's reader.
+
+### The corpus is the instrument, not the source
+
+The corpus holds 2371 hand-labelled gold links. It is the only thing that can say whether the pairer
+is right, and it keeps that job: the bench scores against it, and a regression in the pairing rate is
+a failing gate. It cannot score the check — its labels are pairs, not deltas; nothing in it says a gap
+is wrong by four pixels. So the check is answered against a real page from the start, and the corpus
+never answers for it.
+
+### A measurer has two backends behind one tag
+
+`Measurer` stays one tag with one `read`. Two Layers satisfy it, and which one is built is a property
+of where the page is, never of the caller:
+
+- **In the user's own browser**, with no CDP. The reader runs inside the page. `DomReader` and
+  `CssomReader` are already function types over an `HTMLElement`; they gain implementations that walk
+  the live document, read `getComputedStyle` for the declared properties the hint kinds name, and hash
+  each node. The engine reaches them the way the viewport plugin reaches its runtime: a runtime module
+  injected through `ctx.bundler` as a virtual module, registering a page operation, called from the
+  engine with `ctx.rpc(PageDefinition).operate({sessionId, tabId, name, input, reading: true})`.
+- **In a headless browser an agent drives**, where CDP is available: real device metrics, device pixel
+  ratio, user agent and touch. It answers the same `read` with the same `Measured[]`.
+
+A width the page cannot be shown at is not measured and not guessed: it comes back in `pending`, and
+`complete` is false. Asking for several widths is several measurements, and the answer says which ones
+it got.
+
+### What the measurer must return for the check to work
+
+`Measured` already carries `{width, dom, cssom}`. The CSSOM is the part that is missing today, and it
+is the part the check runs on. Each `CssomNode` carries the declarations behind the hint kinds the
+design names — the box properties (`gap`, `padding`, `margin`), the flow properties, size and
+constraint properties, and the paint and typography properties the delta model compares — plus the
+container context, so a container query is read as one. A property the page does not declare is absent,
+never zero: the difference between "declared 0" and "not declared" is what tells an escape from a
+default.
+
+### The design source reads Figma, and it is a port
+
+`DesignSource` returns `Tree<FomNode>` for a design ref. The old plugin already solved this in
+`packages/plugins/design/src/figma/`: the REST client and key handling (`figma-api.ts`, `figma-key.ts`),
+and the extraction of geometry, paint, flow and marks (`facts-machine.ts`, `tree-machine.ts`,
+`structure-machine.ts`). Those are ported, not rebuilt. The schemas are rewritten from Effect `Schema`
+to zod, because in this package zod is the law and it validates at the boundary where the API answer
+enters, once. `FomNode` already states `sizing` and `constraints`, which Figma declares, so a fill hint
+rests on a declaration rather than a guess.
+
+### What this makes true
+
+With both readers real, `design_check` compares a measured region against the design it was built from
+and returns deltas and hints, and a region reports `done` because its layout agrees, not because its
+input was empty.
