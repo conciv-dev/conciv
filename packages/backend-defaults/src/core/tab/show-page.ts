@@ -1,4 +1,4 @@
-import {Deferred, Effect, type Cause} from 'effect'
+import {Deferred, Effect, type Cause, type Fiber} from 'effect'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import {Log} from '@internal/log'
@@ -11,14 +11,14 @@ export type Showing = {
 export type ShowPage = (tab: BrowserTab) => Showing
 
 type PageRuntime = {
-  readonly forkUnit: (action: string, effect: Effect.Effect<void, never, Tab.Interface>) => unknown
+  readonly forkUnit: (action: string, effect: Effect.Effect<void, never, Tab.Interface>) => Fiber.Fiber<void, never>
 }
 
 export function showPageOn(runtime: PageRuntime): ShowPage {
   return (tab) => {
     const settled = Promise.withResolvers<Tab.Holder | null>()
     const released = Deferred.makeUnsafe<void>()
-    runtime.forkUnit(
+    void runtime.forkUnit(
       'tabs.show',
       Tab.Service.use((tabs) => tabs.show(tab, released)).pipe(
         Effect.tap((holder) => Effect.sync(() => settled.resolve(holder))),
