@@ -1,5 +1,5 @@
 import {it} from '@effect/vitest'
-import {Effect, Result} from 'effect'
+import {Effect} from 'effect'
 import {TestClock} from 'effect/testing'
 import type {WideEvent} from 'evlog'
 import {describe, expect} from 'vitest'
@@ -18,7 +18,9 @@ describe('the retention cleanup', () => {
       store: Effect.succeed(() => undefined),
       logDrain: (context) => events.push(context.event),
     })
-    const retention = Result.getOrThrow(parseRetention('2m'))
+    const parsed = parseRetention('2m')
+    if (!parsed.ok) throw new Error(parsed.error)
+    const retention = parsed.value
     const runs: number[] = []
     const cleanup = Effect.suspend(() => {
       runs.push(runs.length + 1)
