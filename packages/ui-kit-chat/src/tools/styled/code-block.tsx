@@ -7,6 +7,7 @@ import {cn, ClipboardCopyButton, Collapsible, TruncatedText, type ClipboardCopyL
 import {chatKitErrors} from '@conciv/errors'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
+import {createReaderInput, SCROLL_END_THRESHOLD_PX} from '../../behaviors/create-reader-input.js'
 
 function loadCodeDiffView() {
   return import('./code-diff-view.js')
@@ -234,10 +235,9 @@ export function CodeBlockCopyButton(props: {
 function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
   const {scroller, content} = view
   let pinned = true
-  let lastTop = 0
-  let lastHeight = 0
+  const reader = createReaderInput(() => scroller)
   const atEnd = () =>
-    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1 ||
+    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= SCROLL_END_THRESHOLD_PX ||
     scroller.scrollHeight <= scroller.clientHeight
   createResizeObserver(
     () => (view.live() ? content : []),
@@ -249,10 +249,8 @@ function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; li
     scroller,
     'scroll',
     () => {
-      if (atEnd()) pinned = true
-      else if (scroller.scrollTop < lastTop && scroller.scrollHeight === lastHeight) pinned = false
-      lastTop = scroller.scrollTop
-      lastHeight = scroller.scrollHeight
+      if (reader.owned() || atEnd()) pinned = atEnd()
+      if (pinned) reader.settle()
     },
     {passive: true},
   )
