@@ -1,5 +1,5 @@
 import type {Escape} from '../hints/escape.js'
-import type {Fill, Flow} from '../hints/flow.js'
+import type {Flow, Gap} from '../hints/flow.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
@@ -26,13 +26,9 @@ const ONE = 1
 
 const NO_DELTAS: readonly Delta[] = []
 
-const NOTHING = 0
-
 const BOTH_EDGES = 2
 
 const AXES = 3
-
-const SHARES = 6
 
 type Outcome = {readonly verdict: Delta['honoured']; readonly observed: string | null; readonly alternatives: number}
 
@@ -51,7 +47,7 @@ const FAMILY: Readonly<Record<string, readonly string[]>> = {
 
 const FLOWS: readonly string[] = ['display', 'flex-direction', 'grid-auto-flow']
 
-const SIZES: readonly string[] = ['flex', 'flex-grow', 'flex-basis', 'width', 'inline-size']
+const NO_PROPERTIES: readonly string[] = []
 
 const COLUMNS: readonly string[] = ['block', 'flow-root', 'list-item']
 
@@ -79,33 +75,49 @@ const judgeFlow = (hint: Flow, style: CssomNode): Outcome => {
   return {verdict: axis === hint.axis ? 'honoured' : 'violated', observed: axis, alternatives: AXES}
 }
 
-const judgeFill = (hint: Fill, style: CssomNode): Outcome => {
-  if (!declares(style, SIZES)) return ABSENT
-  const grows = Number.parseFloat(style.properties['flex-grow'] ?? '') > NOTHING
-  const observed = grows ? 'remaining' : 'content'
-  return {verdict: observed === hint.share ? 'honoured' : 'violated', observed, alternatives: SHARES}
-}
+const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
 
 const judgeEscape = (hint: Escape, style: CssomNode, extent: number): Outcome => {
   if (!declares(style, FAMILY[hint.property] ?? [hint.property])) return ABSENT
   const px = readPixels(style.properties[hint.property])
   if (px === null) return ABSENT
-  const bands = Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
   return {
     verdict: Math.abs(px - hint.px) <= lengthPx ? 'honoured' : 'violated',
     observed: `${px}px`,
-    alternatives: bands,
+    alternatives: bandsAcross(extent),
   }
 }
+
+const GAP_PROPERTIES: Readonly<Record<Gap['axis'], readonly string[]>> = {
+  row: ['column-gap', 'gap'],
+  column: ['row-gap', 'gap'],
+  both: ['gap', 'row-gap', 'column-gap'],
+}
+
+const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-left']
+
+const judgeAsked = (input: {
+  readonly style: CssomNode
+  readonly properties: readonly string[]
+  readonly extent: number
+}): Outcome => ({
+  verdict: 'violated',
+  observed:
+    input.properties.map((property) => input.style.properties[property]).find((value) => value !== undefined) ?? null,
+  alternatives: bandsAcross(input.extent),
+})
 
 const judge = (input: {readonly hint: Hint; readonly target: string; readonly measured: Measured}): Outcome | null => {
   const style = input.measured.cssom.byKey[input.target]
   const box = input.measured.dom.byKey[input.target]?.box
   if (style === undefined || box === undefined) return null
   const {hint} = input
+  const extent = Math.max(box.w, box.h)
   if (hint.kind === 'flow') return judgeFlow(hint, style)
-  if (hint.kind === 'fill') return judgeFill(hint, style)
-  if (hint.kind === 'escape') return judgeEscape(hint, style, Math.max(box.w, box.h))
+  if (hint.kind === 'escape') return judgeEscape(hint, style, extent)
+  if (hint.kind === 'gap') return judgeAsked({style, properties: GAP_PROPERTIES[hint.axis], extent})
+  if (hint.kind === 'pad') return judgeAsked({style, properties: PAD_PROPERTIES, extent})
+  if (hint.kind === 'fill' || hint.kind === 'align') return judgeAsked({style, properties: NO_PROPERTIES, extent})
   return ABSENT
 }
 

@@ -27,12 +27,9 @@ describe('the escape valve', () => {
 })
 
 describe('the hint union', () => {
-  it('holds every kind exactly once', () => {
+  it('holds every kind exactly once and refuses a kind it does not know', () => {
     expect(new Set(HINT_KINDS).size).toBe(HINT_KINDS.length)
     expect(HINT_KINDS).toHaveLength(17)
-  })
-
-  it('refuses a kind it does not know', () => {
     expect(HintSchema.safeParse({kind: 'margin', target: {model: 'fom', key: 'n1'}}).success).toBe(false)
   })
 })

@@ -31,7 +31,6 @@ export type AnyNode = ComNode | FomNode | DomNode | CssomNode | SrcNode;
 export type Asymmetry = z.infer<typeof AsymmetrySchema>;
 export type Attached = Hashed & {
   readonly ref: Ref;
-  readonly parent: Ref | null;
   readonly fom: readonly Ref[];
   readonly com: readonly Ref[];
   readonly dom: readonly Ref[];
@@ -344,8 +343,6 @@ export type Hint = z.infer<typeof HintSchema>;
 export type HintInput = Hashed & {
   readonly projection: Tree<Attached>;
   readonly region: Region;
-  readonly design: Tree<FomNode>;
-  readonly observed: readonly Measured[];
 };
 export type HintMachine = Machine<HintInput, HintOutput>;
 export type HintOutput = Hashed & {
@@ -661,15 +658,6 @@ export type SourceMap = {
 };
 export type SpacingTolerance = z.infer<typeof SpacingToleranceSchema>;
 export type Specificity = readonly [number, number, number];
-export type Spine = {
-  readonly model: Model;
-  readonly root: string;
-  readonly nodes: Readonly<Record<string, SpineNode>>;
-};
-export type SpineNode = {
-  readonly hash: string;
-  readonly children: readonly string[];
-};
 export type SrcNode = Hashed & {
   readonly site: string;
   readonly component: string;
@@ -764,7 +752,7 @@ export type VerdictOutput = Hashed & {
   readonly verdict: Verdict;
 };
 export type View = (_: {
-  readonly spine: Spine;
+  readonly spine: Model;
   readonly edges: readonly Edge[];
 }) => Tree<Attached>;
 export type Vocabulary = {
@@ -2096,9 +2084,10 @@ export declare const DESIGN_TOOL_OPTIONS: {
   codemode: false;
 };
 export declare const designCheckTool: (input: {
-  readonly services: Context.Context<SettleServices | CheckScorer>;
+  readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>;
   readonly tabs: OpenTabs;
   readonly targets: Targets;
+  readonly project: string;
 }) => Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema>;
 export declare const designErrors: import("evlog").ErrorCatalog<"design-experimental", {
   readonly SOURCE_UNREACHABLE: {
@@ -4038,7 +4027,6 @@ export declare const GradientStopSchema: z.ZodObject<{
   at: z.ZodString;
 }, z.core.$strict>;
 export declare const HINT_KINDS: readonly Hint['kind'][];
-export declare const hintMachine: HintMachine;
 export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   kind: z.ZodLiteral<"flow">;
   target: z.ZodObject<{
@@ -5282,7 +5270,6 @@ export declare const readCorpusPage: (page: PageRef) => string | null;
 export declare const readDesignRef: (design: string) => DesignRef;
 export declare const readEdgeKind: (left: Model, right: Model) => EdgeKind | null;
 export declare const readFomDocument: (document: unknown) => Tree<FomNode>;
-export declare const readFomSpine: (tree: Tree<FomNode>) => Spine;
 export declare const readHints: (reading: HintReading) => readonly Hint[];
 export declare const readLineage: (tree: Tree<AnyNode>) => Lineage;
 export declare const readMargin: (input: {
@@ -5309,7 +5296,6 @@ export declare const readSettled: (input: {
 }) => Settled;
 export declare const readStatedSpacings: (tree: Tree<FomNode>) => readonly number[];
 export declare const readUnpaired: (mapping: Mapping) => readonly Ref[];
-export declare const readView: View;
 export declare const ReasonTagSchema: z.ZodEnum<{
   carried: "carried";
   cascade: "cascade";

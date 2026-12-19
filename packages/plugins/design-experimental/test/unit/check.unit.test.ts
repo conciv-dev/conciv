@@ -1,15 +1,22 @@
 import {describe, expect, it} from 'vitest'
 import {deltaMachine} from '../../src/check/delta-machine.js'
-import {hintMachine} from '../../src/hint/hint-machine.js'
+import {readHints} from '../../src/hint/hints.js'
 import type {Declaration} from '../../src/model/declaration.js'
+import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
+import {reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
-import type {Tree} from '../../src/model/tree.js'
-import {readFomSpine, readView} from '../../src/model/view.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
 
 describe('the check reads a built region against the design it came from', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
+
+  const DIALECT: Dialect = {
+    tokens: [{name: '--space-4', value: '16px', scheme: 'any', source: 'tokens.css', from: 'parsed'}],
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
 
   const declared = (property: string, value: string): Declaration => ({
     property,
@@ -19,17 +26,35 @@ describe('the check reads a built region against the design it came from', () =>
     order: 0,
   })
 
+  const slot = (hash: string, x: number, w: number): FomNode => ({
+    hash,
+    name: hash,
+    kind: 'text',
+    box: {x, y: 16, w, h: 40},
+    text: null,
+    fills: [],
+    autoLayout: null,
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    children: [],
+  })
+
+  const first = slot('one', 16, 284)
+  const second = slot('two', 316, 284)
+
   const card: FomNode = {
     hash: 'card',
     name: 'Card',
     kind: 'frame',
-    box: {x: 0, y: 0, w: 600, h: 200},
+    box: {x: 0, y: 0, w: 600, h: 72},
     text: null,
     fills: [],
     autoLayout: {
       axis: 'row',
       gap: 16,
-      padding: {top: 24, right: 24, bottom: 24, left: 24},
+      padding: {top: 16, right: 16, bottom: 16, left: 16},
       align: 'center',
       justify: 'start',
       wrap: false,
@@ -39,79 +64,91 @@ describe('the check reads a built region against the design it came from', () =>
     constraints: null,
     variables: {},
     variants: {},
-    children: [],
+    children: [first, second],
   }
 
-  const design: Tree<FomNode> = {root: card, byKey: {'0:1': card}}
+  const design = {root: card, byKey: {'0:1': card, '0:2': first, '0:3': second}}
 
-  const element: DomNode = {
-    hash: '0',
+  const element = (hash: string, x: number, w: number): DomNode => ({
+    hash,
     tag: 'div',
-    box: {x: 0, y: 0, w: 600, h: 200},
+    box: {x, y: 16, w, h: 40},
     text: null,
     marks: [],
     role: null,
     label: null,
     children: [],
+  })
+
+  const left = element('1', 16, 224)
+  const right = element('2', 380, 204)
+
+  const root: DomNode = {
+    hash: '0',
+    tag: 'div',
+    box: {x: 0, y: 0, w: 600, h: 72},
+    text: null,
+    marks: [],
+    role: null,
+    label: null,
+    children: [left, right],
   }
 
-  const styled = (declarations: readonly Declaration[], properties: Readonly<Record<string, string>>): CssomNode => ({
-    hash: '0',
-    declarations,
-    properties,
-    container: null,
-  })
+  const bare = (hash: string): CssomNode => ({hash, declarations: [], properties: {}, container: null})
 
   const measure = (style: CssomNode): Measured => ({
     width: 1280,
-    dom: {root: element, byKey: {'0': element}},
-    cssom: {root: style, byKey: {'0': style}},
+    dom: {root, byKey: {'0': root, '1': left, '2': right}},
+    cssom: {root: style, byKey: {'0': style, '1': bare('1'), '2': bare('2')}},
   })
 
-  const pair: Edge = {
+  const pairedTo = (fom: string, dom: string): Edge => ({
     kind: 'fom-dom',
-    left: {model: 'fom', key: '0:1'},
-    right: {model: 'dom', key: '0'},
+    left: {model: 'fom', key: fom},
+    right: {model: 'dom', key: dom},
     cardinality: 'one',
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
     pinned: false,
     moved: null,
-  }
+  })
+
+  const standing = (edge: Edge): StandingEntry => ({node: edge.left, standing: {state: 'matched', edge, runs: 2}})
 
   const check = (style: CssomNode) => {
+    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 1})
     const observed = [measure(style)]
-    const projection = readView({spine: readFomSpine(design), edges: [pair]})
-    const read = hintMachine({hash: 'one', projection, region: REGION, design, observed}, null)
-    return deltaMachine({hash: 'one', hints: read.hints, observed, pairs: [pair], region: REGION}, null).deltas
+    const hints = readHints({
+      design,
+      page: {root, byKey: {'0': root, '1': left, '2': right}},
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+    return {hints, deltas: deltaMachine({hash: 'one', hints, observed, pairs: edges, region: REGION}, null).deltas}
   }
 
-  it('calls a column that the design states as a row violated, with the wider gap it measured, and calls the agreeing layout honoured', () => {
-    const broken = check(
-      styled([declared('display', 'flex'), declared('flex-direction', 'column'), declared('column-gap', '40px')], {
-        display: 'flex',
-        'flex-direction': 'column',
-        'column-gap': '40px',
-        'padding-top': '24px',
-      }),
-    )
-    expect(broken.filter((delta) => delta.honoured === 'violated')).toMatchObject([
-      {hint: {kind: 'flow', axis: 'row'}, observed: 'column'},
-      {hint: {kind: 'escape', property: 'column-gap', px: 16}, observed: '40px'},
-    ])
+  it('asks for the gap as the token the project names rather than a pixel, reports the wider gap the page was built with as violated, and holds the agreeing flow honoured', () => {
+    const built = check({
+      hash: '0',
+      declarations: [declared('display', 'flex'), declared('flex-direction', 'row'), declared('column-gap', '140px')],
+      properties: {display: 'flex', 'flex-direction': 'row', 'column-gap': '140px'},
+      container: null,
+    })
 
-    const kept = check(
-      styled([declared('display', 'flex'), declared('flex-direction', 'row'), declared('gap', 'var(--space-4)')], {
-        display: 'flex',
-        'flex-direction': 'row',
-        'column-gap': '16px',
-      }),
-    )
-    expect(kept.filter((delta) => delta.honoured === 'violated')).toEqual([])
-    expect(kept.filter((delta) => delta.honoured === 'honoured')).toMatchObject([
+    expect(built.hints.filter((hint) => hint.kind === 'escape')).toEqual([])
+    expect(built.hints.filter((hint) => hint.kind === 'gap')).toMatchObject([
+      {amount: {token: '--space-4', as: 'var(--space-4)'}, axis: 'row'},
+    ])
+    expect(built.deltas.filter((delta) => delta.honoured === 'violated')).toMatchObject([
+      {hint: {kind: 'gap'}, observed: '140px', pair: {left: {key: '0:1'}}},
+    ])
+    expect(built.deltas.filter((delta) => delta.honoured === 'honoured')).toMatchObject([
       {hint: {kind: 'flow', axis: 'row'}, observed: 'row'},
-      {hint: {kind: 'escape', property: 'column-gap'}, observed: '16px'},
     ])
   })
 })

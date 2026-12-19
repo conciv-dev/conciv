@@ -55,7 +55,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
     editor.add(designGetTool({services, tabs, targets, project: ctx.location.project.directory}))
-    editor.add(designCheckTool({services, tabs, targets}))
+    editor.add(designCheckTool({services, tabs, targets, project: ctx.location.project.directory}))
     editor.add(designQueryTool({services, targets}))
   })
 })

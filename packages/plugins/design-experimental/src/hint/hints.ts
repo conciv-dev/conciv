@@ -12,7 +12,6 @@ import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import type {Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
-import {keysOfTree, readRegionKeys} from '../tools/design-check.js'
 import type {Region} from '../tools/schemas.js'
 
 const NO_LENGTH = 0
@@ -30,6 +29,22 @@ const PAIRED: readonly string[] = ['matched', 'tentative']
 const SHARE_BAND = Number.parseFloat(MEASURED_TOLERANCES.areaOverlapPercent) / PERCENT
 
 const {alignmentPx, lengthPx} = MEASURED_TOLERANCES
+
+const keysOfTree = (tree: Tree<FomNode>): ReadonlyMap<FomNode, string> =>
+  new Map(Object.entries(tree.byKey).map(([key, node]): [FomNode, string] => [node, key]))
+
+export const readRegionKeys = (tree: Tree<FomNode>, region: Region): ReadonlySet<string> => {
+  const keys = keysOfTree(tree)
+  const under = tree.byKey[region.key] ?? tree.root
+  const held = new Set<string>()
+  const walk = (node: FomNode) => {
+    const key = keys.get(node)
+    if (key !== undefined) held.add(key)
+    for (const child of node.children) walk(child)
+  }
+  walk(under)
+  return held
+}
 
 export type HintReading = {
   readonly design: Tree<FomNode>
@@ -186,7 +201,6 @@ const readPad = (input: {
 }): readonly Hint[] => {
   const wanted = input.layout.padding
   if (wanted === null || !symmetric(wanted)) return []
-  if (readBlock(wanted) <= NOTHING && readInline(wanted) <= NOTHING) return []
   const inner = hugs(input.children.map((child) => child.dom.box))
   const observed = inner === null ? null : readInsets(input.dom.box, inner)
   const agrees =

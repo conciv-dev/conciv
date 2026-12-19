@@ -15,15 +15,12 @@ describe('the layout hints', () => {
     expect(FlowSchema.safeParse(hint).success).toBe(true)
   })
 
-  it('refuses a gap in pixels, and a gap that smuggles a margin past the vocabulary', () => {
+  it('refuses a gap in pixels, refuses a gap that smuggles a margin past the vocabulary, and names no margin hint at all', async () => {
     const target = {model: 'fom', key: 'n1'}
     expect(GapSchema.safeParse({kind: 'gap', target, amount: 16, axis: 'both'}).success).toBe(false)
     const amount = {token: 'space.4', as: 'gap-4'}
     expect(GapSchema.safeParse({kind: 'gap', target, amount, axis: 'both'}).success).toBe(true)
     expect(GapSchema.safeParse({kind: 'gap', target, amount, axis: 'both', margin: 8}).success).toBe(false)
-  })
-
-  it('has no margin hint at all', async () => {
     const module = await import('../../src/hints/flow.js')
     expect(Object.keys(module).some((name) => name.toLowerCase().includes('margin'))).toBe(false)
   })

@@ -2,19 +2,21 @@ import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {deltaMachine} from '../check/delta-machine.js'
 import {designErrors} from '../errors/errors.js'
-import {hintMachine} from '../hint/hint-machine.js'
+import {readHints, readRegionKeys} from '../hint/hints.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Mapping} from '../model/mapping.js'
-import type {FomNode, Measured} from '../model/nodes.js'
+import type {DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Tree} from '../model/tree.js'
-import {readFomSpine, readView} from '../model/view.js'
+import {readFingerprint, type Tree} from '../model/tree.js'
 import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
+import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {DesignSource} from '../services/design-source.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
+import {Resolver} from '../services/resolver.js'
+import {Vocabulary} from '../services/vocabulary.js'
 import type {SettleServices} from '../settle/settle.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type Region} from './schemas.js'
@@ -26,22 +28,6 @@ import type {Targets} from './targets.js'
 const DESCRIPTION =
   'Check one region of the page against the design it was built from: the stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done. Call design_get first; a region outside a pairing it made comes back unpaired.'
 
-export const keysOfTree = (tree: Tree<FomNode>): ReadonlyMap<FomNode, string> =>
-  new Map(Object.entries(tree.byKey).map(([key, node]): [FomNode, string] => [node, key]))
-
-export const readRegionKeys = (tree: Tree<FomNode>, region: Region): ReadonlySet<string> => {
-  const keys = keysOfTree(tree)
-  const under = tree.byKey[region.key] ?? tree.root
-  const held = new Set<string>()
-  const walk = (node: FomNode) => {
-    const key = keys.get(node)
-    if (key !== undefined) held.add(key)
-    for (const child of node.children) walk(child)
-  }
-  walk(under)
-  return held
-}
-
 const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   edges: mapping.edges.filter((edge) => held.has(edge.left.key)),
   standings: mapping.standings.filter((entry) => held.has(entry.node.key)),
@@ -51,19 +37,19 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
 
 const NO_DELTAS: readonly Delta[] = []
 
+const NO_HINTS: readonly Hint[] = []
+
 const readDeltas = (input: {
   readonly mapping: Mapping
-  readonly tree: Tree<FomNode>
+  readonly hints: readonly Hint[]
+  readonly page: Tree<DomNode> | null
   readonly observed: readonly Measured[]
   readonly region: Region
 }): readonly Delta[] => {
-  const [first] = input.observed
-  if (first === undefined) return NO_DELTAS
-  const hash = `${input.tree.root.hash}:${first.dom.root.hash}:${input.region.key}:${input.mapping.revision}`
-  const projection = readView({spine: readFomSpine(input.tree), edges: input.mapping.edges})
-  const read = hintMachine({hash, projection, region: input.region, design: input.tree, observed: input.observed}, null)
+  if (input.page === null) return NO_DELTAS
+  const hash = `${input.page.root.hash}:${input.region.key}:${input.mapping.revision}`
   return deltaMachine(
-    {hash, hints: read.hints, observed: input.observed, pairs: input.mapping.edges, region: input.region},
+    {hash, hints: input.hints, observed: input.observed, pairs: input.mapping.edges, region: input.region},
     null,
   ).deltas
 }
@@ -78,9 +64,10 @@ const honouredRefs = (deltas: readonly Delta[]): readonly Ref[] => {
 }
 
 export const designCheckTool = (input: {
-  readonly services: Context.Context<SettleServices | CheckScorer>
+  readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
   readonly tabs: OpenTabs
   readonly targets: Targets
+  readonly project: string
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
   name: 'check',
   description: DESCRIPTION,
@@ -106,8 +93,26 @@ export const designCheckTool = (input: {
       const complete = measured.complete && measured.value.length > 0
       const mapping = stored === null ? null : narrow(stored, readRegionKeys(tree, args.region))
       const scorer = yield* CheckScorer
+      const resolver = yield* Resolver
+      const dialect = yield* (yield* Vocabulary).at(readFingerprint(input.project))
+      const [first] = measured.value
+      const built = first?.dom ?? null
+      const hints =
+        mapping === null || built === null
+          ? NO_HINTS
+          : readHints({
+              design: tree,
+              page: built,
+              mapping,
+              dialect,
+              resolver,
+              unit: fitUnit(readStatedSpacings(tree)),
+              region: args.region,
+            })
       const deltas =
-        mapping === null ? NO_DELTAS : readDeltas({mapping, tree, observed: measured.value, region: args.region})
+        mapping === null
+          ? NO_DELTAS
+          : readDeltas({mapping, hints, page: built, observed: measured.value, region: args.region})
       const output: CheckOutput = {
         region: args.region,
         verdict: mapping === null ? 'not-yet' : scorer.verdict(readScored({mapping, complete, deltas})),

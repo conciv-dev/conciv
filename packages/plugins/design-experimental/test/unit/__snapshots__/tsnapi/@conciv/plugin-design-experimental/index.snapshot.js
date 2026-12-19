@@ -91,7 +91,6 @@ export var GetOutputSchema /* const */
 export var GoldLinkSchema /* const */
 export var GradientStopSchema /* const */
 export var HINT_KINDS /* const */
-export var hintMachine /* const */
 export var HintSchema /* const */
 export var IconStepSchema /* const */
 export var LinesAtWidthSchema /* const */
@@ -140,7 +139,6 @@ export var readCorpusPage /* const */
 export var readDesignRef /* const */
 export var readEdgeKind /* const */
 export var readFomDocument /* const */
-export var readFomSpine /* const */
 export var readHints /* const */
 export var readLineage /* const */
 export var readMargin /* const */
@@ -152,7 +150,6 @@ export var readScored /* const */
 export var readSettled /* const */
 export var readStatedSpacings /* const */
 export var readUnpaired /* const */
-export var readView /* const */
 export var ReasonTagSchema /* const */
 export var ReflowSchema /* const */
 export var RefSchema /* const */
