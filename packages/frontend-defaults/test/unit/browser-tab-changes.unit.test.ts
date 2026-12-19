@@ -6,7 +6,7 @@ import {documentPage} from '../../src/app/document-page.js'
 import {createBrowserPage, keptByTheEngine} from '../../src/runtime/browser-tab/page.js'
 
 describe('a page the widget derives from its host', () => {
-  it('derives from a host with no Navigation API, is the origin until a redactor is contributed, hides a secret query value and the login code a magic link carries, reads the live focus on every change, and tells the engine about a gain even when it follows a loss', () => {
+  it('derives from a host with no Navigation API, is the origin until a redactor is contributed, hides a secret query value and the login code a magic link carries while a hash route reaches the engine as the page wrote it, reads the live focus on every change, and tells the engine about a gain even when it follows a loss', () => {
     createRoot((dispose) => {
       expect(() => documentPage()()).not.toThrow()
 
@@ -22,6 +22,18 @@ describe('a page the widget derives from its host', () => {
       expect(read().url).toBe('https://shop.test')
       contribute([(href) => href])
       expect(read().url).toBe('https://shop.test/checkout?plant=fern&token=%5Bredacted%5D')
+
+      const dashboard = createBrowserPage(
+        createBrowserTabId(),
+        () => ({
+          url: 'https://shop.test/app?token=abc123#/dashboard?tab=2&jwt=xyz789&conciv_otp=654321',
+          title: 'Dashboard',
+          focused: true,
+          visible: true,
+        }),
+        () => [(href: string) => href],
+      )
+      expect(dashboard().url).toBe('https://shop.test/app?token=%5Bredacted%5D#/dashboard?tab=2&jwt=%5Bredacted%5D')
 
       const unfocused = read()
       expect(unfocused.focused).toBe(false)

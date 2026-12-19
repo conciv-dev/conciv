@@ -60,8 +60,30 @@ function redactedValue(key: string, value: string): string {
   return pair.success ? (pair.data[key] ?? value) : value
 }
 
+function partKey(part: string): string {
+  return part.split('=')[0] ?? ''
+}
+
+function redactedPart(part: string): string {
+  const key = partKey(part)
+  const value = part.slice(key.length + 1)
+  const redacted = redactedValue(key, value)
+  return redacted === value ? part : `${key}=${encodeURIComponent(redacted)}`
+}
+
+function redactedFragment(hash: string): string {
+  const fragment = hash.replace(/^#/, '')
+  const queryAt = fragment.indexOf('?')
+  const route = queryAt === -1 ? '' : fragment.slice(0, queryAt + 1)
+  const parts = fragment.slice(route.length).split('&')
+  const redacted = parts.filter((part) => partKey(part) !== MAGIC_LINK_PARAM).map(redactedPart)
+  if (redacted.length === parts.length && redacted.every((part, index) => part === parts[index])) return fragment
+  const query = redacted.join('&')
+  return query === '' ? route.slice(0, -1) : `${route}${query}`
+}
+
 function redactedPairs(text: string): string {
-  const pairs = [...new URLSearchParams(text.slice(1))]
+  const pairs = [...new URLSearchParams(text)]
   const kept = pairs.filter(([key]) => key !== MAGIC_LINK_PARAM)
   const redacted = kept.map(([key, value]) => [key, redactedValue(key, value)])
 
@@ -72,8 +94,8 @@ function redactedPairs(text: string): string {
 function redactedQuery(url: URL): URL {
   url.username = ''
   url.password = ''
-  url.search = redactedPairs(url.search)
-  url.hash = redactedPairs(url.hash)
+  url.search = redactedPairs(url.search.slice(1))
+  url.hash = redactedFragment(url.hash)
   return url
 }
 
