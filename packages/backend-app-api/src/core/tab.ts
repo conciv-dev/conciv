@@ -1,4 +1,4 @@
-import {Context, type Effect, type Scope, type Stream} from 'effect'
+import {Context, type Deferred, type Effect, type Scope, type Stream} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {BrowserTabHolder, BrowserTabId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabList, BrowserTabsChange} from '@conciv/protocol/schema/browser-tab'
@@ -12,7 +12,10 @@ export const TABS_LIST_DESCRIPTION = `List the open browser pages, each with id,
 export type Holder = BrowserTabHolder
 
 export interface Interface {
-  readonly show: (tab: BrowserTab) => Effect.Effect<Holder, never, Scope.Scope>
+  readonly show: (
+    tab: BrowserTab,
+    released: Deferred.Deferred<void>,
+  ) => Effect.Effect<Holder | null, never, Scope.Scope>
   readonly update: (tab: BrowserTab, holder: Holder) => Effect.Effect<void, EvlogError>
   readonly list: () => Effect.Effect<BrowserTabList>
   readonly byId: (tabId: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>

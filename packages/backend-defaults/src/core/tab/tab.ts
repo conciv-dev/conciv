@@ -1,5 +1,5 @@
 import {desc, eq} from 'drizzle-orm'
-import {Effect, HashMap, Layer, Option, Ref, Semaphore, Stream, SubscriptionRef} from 'effect'
+import {Deferred, Effect, HashMap, Layer, Option, Ref, Semaphore, Stream, SubscriptionRef} from 'effect'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
@@ -85,25 +85,30 @@ export const layer = Layer.effect(
     })
 
     return Service.of({
-      show: Effect.fn('Tab.show')(function* (tab) {
+      show: Effect.fn('Tab.show')(function* (tab, released) {
         const holder: Holder = {tab: tab.id}
-        yield* Effect.acquireRelease(
+        const taken = yield* Effect.acquireRelease(
           lock.withPermit(
-            bus
-              .publish(BrowserTabEvent.Opened, {tabId: tab.id, tab})
-              .pipe(Effect.andThen(Ref.update(live, HashMap.set(tab.id, holder)))),
+            Effect.gen(function* () {
+              if (yield* Deferred.isDone(released)) return false
+              yield* bus.publish(BrowserTabEvent.Opened, {tabId: tab.id, tab})
+              yield* Ref.update(live, HashMap.set(tab.id, holder))
+              return true
+            }),
           ),
-          () =>
-            lock.withPermit(
-              Effect.gen(function* () {
-                const current = HashMap.get(yield* Ref.get(live), tab.id)
-                if (Option.isNone(current) || current.value !== holder) return
-                yield* close(tab.id)
-                yield* Ref.update(live, HashMap.remove(tab.id))
-              }),
-            ),
+          (held) =>
+            held
+              ? lock.withPermit(
+                  Effect.gen(function* () {
+                    const current = HashMap.get(yield* Ref.get(live), tab.id)
+                    if (Option.isNone(current) || current.value !== holder) return
+                    yield* close(tab.id)
+                    yield* Ref.update(live, HashMap.remove(tab.id))
+                  }),
+                )
+              : Effect.void,
         )
-        return holder
+        return taken ? holder : null
       }),
       update: Effect.fn('Tab.update')(function* (tab, holder) {
         yield* lock.withPermit(
