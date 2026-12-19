@@ -1,0 +1,28 @@
+import type {Effect} from 'effect'
+import type {DesignError} from '../errors/errors.js'
+import type {EdgeKind} from '../model/edge.js'
+import type {Mapping} from '../model/mapping.js'
+import type {AnyNode} from '../model/nodes.js'
+import type {Seed} from '../model/seed.js'
+import type {Answer, Deadline, Tree} from '../model/tree.js'
+import type {Candidates} from './candidates.js'
+import type {ScorerFactory} from './scorer.js'
+import type {Solver} from './solver.js'
+import type {Stabiliser} from './stabiliser.js'
+
+export type Pairing = {
+  readonly candidates: Candidates
+  readonly scorer: ScorerFactory
+  readonly solver: Solver
+  readonly stabiliser: Stabiliser
+}
+
+export type Pair = (input: {
+  readonly kind: EdgeKind
+  readonly left: Tree<AnyNode>
+  readonly right: Tree<AnyNode>
+  readonly seeds: readonly Seed[]
+  readonly previous: Mapping | null
+  readonly pairing: Pairing
+  readonly deadline: Deadline
+}) => Effect.Effect<Answer<Mapping>, DesignError>

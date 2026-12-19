@@ -12,9 +12,10 @@ describe('the services', () => {
       'DesignSource',
       'Judge',
       'Measurer',
-      'PinStore',
       'Resolver',
       'ScorerFactory',
+      'Solver',
+      'Stabiliser',
       'Stamper',
       'Vocabulary',
     ])

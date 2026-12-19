@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {ScoreSchema} from '../../src/model/edge.js'
+import {BandSchema} from '../../src/model/mapping.js'
 import {SeedSchema} from '../../src/model/seed.js'
 
 describe('the pairing inputs', () => {
@@ -9,6 +10,12 @@ describe('the pairing inputs', () => {
     expect(SeedSchema.safeParse({...seed, weight: 0}).success).toBe(false)
     expect(SeedSchema.safeParse({...seed, weight: -4}).success).toBe(false)
     expect(SeedSchema.safeParse({...seed, weight: Number.POSITIVE_INFINITY}).success).toBe(false)
+  })
+
+  it('refuses a band that costs less to mint an identity than to retire one', () => {
+    const band = {incumbent: 0.05, margin: 0.1, retire: 0.3}
+    expect(BandSchema.safeParse({...band, mint: 0.5}).success).toBe(true)
+    expect(BandSchema.safeParse({...band, mint: 0.2}).success).toBe(false)
   })
 
   it('refuses a score with an unnamed term', () => {
