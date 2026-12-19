@@ -1,0 +1,65 @@
+import {describe} from 'vitest'
+import {test} from '@conciv/backend-test-utils'
+import designExperimental from '../../src/plugin.js'
+import {QueryOutputSchema} from '../../src/tools/design-query.js'
+import {CheckOutputSchema, GetOutputSchema} from '../../src/tools/schemas.js'
+
+describe('the agent reads a design region and the pairing stays put', () => {
+  const PAGE = {tab: 'corpus', route: '/chal1-figma3'}
+
+  const DESIGN = 'figma3-tagged-nodes'
+
+  const WHOLE = {model: 'fom', key: '0:0'}
+
+  const GET = {design: DESIGN, page: PAGE, region: null, document: null}
+
+  const QUERY = {
+    from: 'edges' as const,
+    route: PAGE.route,
+    where: null,
+    grep: null,
+    sort: null,
+    limit: null,
+    cursor: null,
+    revision: null,
+  }
+
+  test('design_get pairs a corpus page and the store holds its edges, a second call reads those rows back instead of pairing again, design_check judges the region from them, and design_query selects by predicate', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({}, {plugins: [designExperimental]})
+
+    const first = GetOutputSchema.parse(await engine.session.tool('design_get').call(GET))
+    expect(first).toMatchObject({
+      design: {file: DESIGN, node: '0:0'},
+      regions: [{region: WHOLE}],
+      hints: [],
+      complete: true,
+      pending: [],
+    })
+
+    const stored = QueryOutputSchema.parse(await engine.session.tool('design_query').call(QUERY))
+    expect(stored.total).toBeGreaterThan(0)
+    expect(stored.results.map((row) => row.revision)).toEqual(stored.results.map(() => 1))
+
+    const again = GetOutputSchema.parse(await engine.session.tool('design_get').call(GET))
+    expect(again).toEqual(first)
+
+    const repaired = QueryOutputSchema.parse(
+      await engine.session.tool('design_query').call({...QUERY, where: 'revision > 1'}),
+    )
+    expect(repaired).toEqual({results: [], total: 0, next: null})
+
+    const checked = CheckOutputSchema.parse(await engine.session.tool('design_check').call({region: WHOLE, page: PAGE}))
+    expect(checked).toMatchObject({region: WHOLE, hints: [], honoured: [], complete: true})
+
+    const matched = QueryOutputSchema.parse(
+      await engine.session.tool('design_query').call({...QUERY, where: 'state == "matched"', limit: 5}),
+    )
+    expect(matched.total).toBeGreaterThan(0)
+    expect(matched.results.map((row) => ('state' in row ? row.state : 'none'))).toEqual(
+      matched.results.map(() => 'matched'),
+    )
+  })
+})

@@ -37,7 +37,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   )
   const services: Context.Context<SettleServices | Judge> = yield* Layer.build(
     Layer.mergeAll(store, pairingLayer, corpusDesignSourceLayer, corpusMeasurerLayer, judgeLayer),
-  ).pipe(Effect.provideContext(platform))
+  ).pipe(Effect.provideContext(platform), Effect.orDie)
   const targets = yield* makeTargets
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {

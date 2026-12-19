@@ -4264,6 +4264,9 @@ importers:
       '@conciv/backend-plugin-api':
         specifier: workspace:^
         version: link:../../backend-plugin-api
+      '@conciv/backend-test-utils':
+        specifier: workspace:*
+        version: link:../../backend-test-utils
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.1.5(effect@4.1.5)(redis@6.3.1(@opentelemetry/api@1.9.1))

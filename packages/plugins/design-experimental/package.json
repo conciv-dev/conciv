@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
+    "@conciv/backend-test-utils": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
