@@ -3,12 +3,13 @@ import {corpusBench} from '../../src/bench/bench.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {measureNearness, measureOverlap} from '../../src/pairing/geometry.js'
 import {CANDIDATES_KEPT} from '../../src/pairing/pair.js'
-import {measuredScorer} from '../../src/pairing/scorer.js'
+import {textScorer} from '../../src/pairing/scorer.js'
 import {address, readSide, type Sided} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
+import type {TextStrategy} from '../../src/pairing/text.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
-import {fitTerms, TERM_NAMES, type Fitted} from '../../src/pairing/weights.js'
+import {fitTermsWith, TERM_NAMES, type FittedText} from '../../src/pairing/weights.js'
 import type {Edit, LabelledPage, PageScore} from '../../src/services/bench.js'
 import type {Candidacy} from '../../src/services/candidates.js'
 import {loadCorpus} from './corpus.js'
@@ -26,12 +27,12 @@ export const REFERENCE_RATE: Readonly<Record<string, number>> = {
   'tag2-figma5-2-div': 0.875,
 }
 
-const PAIRING = {
+const pairingWith = (strategy: TextStrategy) => ({
   candidates: nearestCandidates,
-  scorer: measuredScorer,
+  scorer: textScorer(strategy),
   solver: assignmentSolver,
   stabiliser: bandStabiliser,
-}
+})
 
 export const readOldRate = (placed: PageScore['placed']): number => {
   const labelled = placed.matched + placed.missed + placed.error
@@ -59,8 +60,13 @@ export type Measured = {
   readonly score: PageScore
   readonly recall: number
   readonly dropped: number
-  readonly fitted: Fitted
+  readonly fitted: FittedText
   readonly dependence: Dependence
+}
+
+export type Ablated = {
+  readonly strategy: TextStrategy
+  readonly measured: readonly Measured[]
 }
 
 const readSamples = (input: {
@@ -68,7 +74,7 @@ const readSamples = (input: {
   readonly left: readonly Sided[]
   readonly right: readonly Sided[]
   readonly candidacy: Candidacy
-  readonly fitted: Fitted
+  readonly fitted: FittedText
 }): readonly Sample[] => {
   const rightByAddress = new Map(input.right.map((sided) => [address(sided.ref), sided]))
   const gold = new Set(input.page.gold.map((link) => `${link.left.key}|${link.right.key}`))
@@ -88,7 +94,7 @@ const readSamples = (input: {
   )
 }
 
-export const measureCorpus = async (): Promise<readonly Measured[]> => {
+export const measureCorpus = async (strategy: TextStrategy): Promise<readonly Measured[]> => {
   const pages = await loadCorpus()
   return Promise.all(
     pages.map(async (page): Promise<Measured> => {
@@ -99,12 +105,16 @@ export const measureCorpus = async (): Promise<readonly Measured[]> => {
       const reachable = new Set(left.flatMap((one) => candidacy.of(one.ref).map((ref) => `${one.ref.key}|${ref.key}`)))
       const held = page.gold.filter((link) => reachable.has(`${link.left.key}|${link.right.key}`)).length
       const report = await Effect.runPromise(
-        corpusBench.run({corpus: {fit: [], judge: [page]}, pairing: PAIRING, edits: readEdits(page)}),
+        corpusBench.run({
+          corpus: {fit: [], judge: [page]},
+          pairing: pairingWith(strategy),
+          edits: readEdits(page),
+        }),
       )
       const [score] = report.perPage
       if (score === undefined) throw new Error(`the bench scored no page for ${page.page}`)
       const right = readSide(page.right)
-      const fitted = fitTerms({left, right, candidacy, rules: MEASURED_TOLERANCES})
+      const fitted = fitTermsWith({left, right, candidacy, rules: MEASURED_TOLERANCES, strategy})
       return {
         score,
         recall: held / page.gold.length,
@@ -124,8 +134,8 @@ const BIT_PLACES = 3
 
 const signed = (value: number) => (value >= 0 ? `+${value.toFixed(PLACES)}` : value.toFixed(PLACES))
 
-export const formatCorpusResult = (measured: readonly Measured[]): string => {
-  const totals = measured.reduce(
+const readTotals = (measured: readonly Measured[]) =>
+  measured.reduce(
     (sum, one) => ({
       matched: sum.matched + one.score.placed.matched,
       missed: sum.missed + one.score.placed.missed,
@@ -135,6 +145,102 @@ export const formatCorpusResult = (measured: readonly Measured[]): string => {
     }),
     {matched: 0, missed: 0, error: 0, spurious: 0, flips: 0},
   )
+
+const ABLATION_HEADING = '## Does text help or hurt: five configurations of the text term'
+
+const ablationPreface = (): readonly string[] => [
+  ABLATION_HEADING,
+  '',
+  'Written by the same test, one configuration per case, each appending its own block. `dice` is the bigram dice',
+  'the matcher shipped with, fed straight into the assignment cost. `none` takes the text term out of the cost and',
+  "leaves `label`, which reads the design layer name against the DOM node's text, so content still reaches the",
+  "cost through that channel. `levels` is Winkler 1989's three levels, agree / disagree / missing: agreement is",
+  'exact equality of the normalised strings, both weights are measured the way every other weight here is, and the',
+  'missing level sits where those two weights put zero, so a pair with text on one side only is evidence about',
+  'nothing. `frequency` weights an agreement by how rare the agreeing string is in this design file and this page',
+  "(Winkler 1989 eqs 3.1a/3.1b), divided by the page's typical weight so no single rare string can carry a pair.",
+  '`blind` drops text and label both, which is the GVT and GUIPilot design: no content in the assignment cost at',
+  'all.',
+  '',
+  '`agreeGivenMatch` is the share of text-bearing design nodes that have an exactly agreeing candidate,',
+  '`agreeByChance` the same share over random text-bearing pairs from the page, and `onAgreement` /',
+  '`onDisagreement` are their log ratios, the weight the model gives each level. `missingLevel` is where a pair',
+  'with text on one side only sits between those two weights. `typicalWeight` is the mean log frequency weight',
+  'over random text-bearing pairs, the divisor that keeps a rare string in scale.',
+  '',
+]
+
+const CONSTANT_NAMES = [
+  'agreeGivenMatch',
+  'agreeByChance',
+  'onAgreement',
+  'onDisagreement',
+  'missingLevel',
+  'typicalWeight',
+] as const
+
+const readConstants = (measured: readonly Measured[]): readonly string[] =>
+  measured.flatMap((one) => {
+    const constants = one.fitted.reading.measured
+    if (constants.size === 0) return []
+    const cells = [
+      one.score.page,
+      ...CONSTANT_NAMES.map((name) => {
+        const value = constants.get(name)
+        return value === undefined ? '' : value.toFixed(PLACES)
+      }),
+    ]
+    return [`| ${cells.join(' | ')} |`]
+  })
+
+export const formatAblated = (run: Ablated): string => {
+  const rows = run.measured.map((one) => {
+    const {placed} = one.score
+    const cells = [
+      one.score.page,
+      placed.matched,
+      placed.missed,
+      placed.error,
+      placed.spurious,
+      readOldRate(placed).toFixed(PLACES),
+      one.score.flips,
+    ]
+    return `| ${cells.join(' | ')} |`
+  })
+  const sum = readTotals(run.measured)
+  const totals = [
+    '**all nine**',
+    sum.matched,
+    sum.missed,
+    sum.error,
+    sum.spurious,
+    readOldRate(sum).toFixed(PLACES),
+    sum.flips,
+  ]
+  const constants = readConstants(run.measured)
+  const measured =
+    constants.length === 0
+      ? []
+      : [
+          `| page | ${CONSTANT_NAMES.join(' | ')} |`,
+          `|---|${CONSTANT_NAMES.map(() => '---|').join('')}`,
+          ...constants,
+          '',
+        ]
+  return [
+    `### text: \`${run.strategy}\``,
+    '',
+    '| page | matched | missed | error | spurious | old | flips |',
+    '|---|---|---|---|---|---|---|',
+    ...rows,
+    `| ${totals.join(' | ')} |`,
+    '',
+    ...measured,
+  ].join('\n')
+}
+
+export const formatCorpusResult = (measured: readonly Measured[]): string => {
+  const totals = readTotals(measured)
   const rows = measured.map((one) => {
     const {placed} = one.score
     const old = readOldRate(placed)
@@ -224,5 +330,6 @@ export const formatCorpusResult = (measured: readonly Measured[]): string => {
     '|---|---|---|---|---|---|---|---|---|---|---|',
     ...dependence,
     '',
+    ...ablationPreface(),
   ].join('\n')
 }

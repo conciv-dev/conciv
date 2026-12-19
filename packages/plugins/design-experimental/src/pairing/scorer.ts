@@ -5,7 +5,8 @@ import type {Ref} from '../model/ref.js'
 import type {Scorer, ScorerFactory} from '../services/scorer.js'
 import {readLineage} from './settled.js'
 import {readSide, type Sided} from './sides.js'
-import {fitTerms, readRaw, TERM_NAMES} from './weights.js'
+import {KEPT_TEXT, type TextStrategy} from './text.js'
+import {fitTermsWith, readRaw, TERM_NAMES} from './weights.js'
 
 export const STRUCTURE_WEIGHT = 1
 
@@ -17,34 +18,44 @@ const NOT_SETTLED = 0
 
 const sameRef = (one: Ref, other: Ref) => one.model === other.model && one.key === other.key
 
-export const measuredScorer: ScorerFactory = (input) =>
-  Effect.sync((): Scorer => {
-    const left = readSide(input.left)
-    const right = readSide(input.right)
-    const fitted = fitTerms({left, right, candidacy: input.candidacy, rules: input.rules})
-    const over = readLineage(input.right).parents
-    const sided = new WeakMap<AnyNode, Sided>()
-    for (const one of [...left, ...right]) sided.set(one.node, one)
+export const textScorer =
+  (strategy: TextStrategy): ScorerFactory =>
+  (input) =>
+    Effect.sync((): Scorer => {
+      const left = readSide(input.left)
+      const right = readSide(input.right)
+      const fitted = fitTermsWith({left, right, candidacy: input.candidacy, rules: input.rules, strategy})
+      const over = readLineage(input.right).parents
+      const sided = new WeakMap<AnyNode, Sided>()
+      for (const one of [...left, ...right]) sided.set(one.node, one)
 
-    return ({left: one, right: other, context}): Score => {
-      const scoredLeft = sided.get(one)
-      const scoredRight = sided.get(other)
-      if (scoredLeft === undefined || scoredRight === undefined) return {total: 0, terms: {}}
-      const raw = readRaw({left: scoredLeft, right: scoredRight, shift: fitted.shift, scale: fitted.scale})
-      const below = context.settled.below(scoredLeft.ref, scoredRight.ref)
-      const reachable = Math.max(ONE_DESCENDANT, Math.min(below.left, below.right))
-      const seeded = context.seeds
-        .filter((seed) => sameRef(seed.left, scoredLeft.ref) && sameRef(seed.right, scoredRight.ref))
-        .reduce((sum, seed) => sum + seed.weight, 0)
-      const above = context.parent
-      const settledAbove =
-        above !== null && over.get(scoredRight.ref.key) === above.right.key ? ONE_PARENT : NOT_SETTLED
-      const terms: Record<string, number> = {
-        structure: (STRUCTURE_WEIGHT * (below.shared + settledAbove)) / (reachable + ONE_PARENT),
-        seed: seeded,
+      return ({left: one, right: other, context}): Score => {
+        const scoredLeft = sided.get(one)
+        const scoredRight = sided.get(other)
+        if (scoredLeft === undefined || scoredRight === undefined) return {total: 0, terms: {}}
+        const raw = readRaw({
+          left: scoredLeft,
+          right: scoredRight,
+          shift: fitted.shift,
+          scale: fitted.scale,
+          reading: fitted.reading,
+        })
+        const below = context.settled.below(scoredLeft.ref, scoredRight.ref)
+        const reachable = Math.max(ONE_DESCENDANT, Math.min(below.left, below.right))
+        const seeded = context.seeds
+          .filter((seed) => sameRef(seed.left, scoredLeft.ref) && sameRef(seed.right, scoredRight.ref))
+          .reduce((sum, seed) => sum + seed.weight, 0)
+        const above = context.parent
+        const settledAbove =
+          above !== null && over.get(scoredRight.ref.key) === above.right.key ? ONE_PARENT : NOT_SETTLED
+        const terms: Record<string, number> = {
+          structure: (STRUCTURE_WEIGHT * (below.shared + settledAbove)) / (reachable + ONE_PARENT),
+          seed: seeded,
+        }
+        for (const name of TERM_NAMES) terms[name] = fitted.weights[name] * raw[name]
+        const total = Object.values(terms).reduce((sum, value) => sum + value, 0)
+        return {total, terms}
       }
-      for (const name of TERM_NAMES) terms[name] = fitted.weights[name] * raw[name]
-      const total = Object.values(terms).reduce((sum, value) => sum + value, 0)
-      return {total, terms}
-    }
-  })
+    })
+
+export const measuredScorer: ScorerFactory = textScorer(KEPT_TEXT)

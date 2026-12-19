@@ -1,8 +1,9 @@
 import type {Tolerances} from '../model/nodes.js'
 import type {Candidacy} from '../services/candidates.js'
 import {fitShift, measureNearness, measureOverlap, measureSpread, readDelta, type Shift} from './geometry.js'
+import {drawPairs, SAMPLES} from './noise.js'
 import {address, type Sided} from './sides.js'
-import {measureDice} from './text.js'
+import {KEPT_TEXT, readsText, type TextReading, type TextStrategy} from './text.js'
 
 export type Raw = {
   readonly geometry: number
@@ -29,6 +30,7 @@ export const readRaw = (input: {
   readonly right: Sided
   readonly shift: Shift
   readonly scale: number
+  readonly reading: TextReading
 }): Raw => {
   const left = input.left.placement
   const right = input.right.placement
@@ -37,26 +39,13 @@ export const readRaw = (input: {
       (measureNearness({left: left.box, right: right.box, shift: input.shift, scale: input.scale}) +
         measureOverlap(left.box, right.box)) /
       READINGS,
-    text: measureDice(input.left.words, input.right.words),
-    label: measureDice(input.left.named, input.right.words),
+    text: input.reading.text(input.left, input.right),
+    label: input.reading.label(input.left, input.right),
     family: left.family === right.family ? AGREES : 0,
     mark: left.marked && right.marked ? AGREES : 0,
     extent: readExtentAgreement(input.left.extent, input.right.extent),
   }
 }
-
-const SPIN = 127.1
-
-const SKEW = 43_758.5453
-
-const readNoise = (index: number): number => {
-  const mixed = Math.sin((index + 1) * SPIN) * SKEW
-  return mixed - Math.floor(mixed)
-}
-
-const SAMPLES = 4000
-
-const PAIR = 2
 
 const meanRaw = (totals: Raw, count: number): Raw => {
   const divide = (value: number) => (count === 0 ? 0 : value / count)
@@ -103,15 +92,14 @@ const readChance = (input: {
   readonly right: readonly Sided[]
   readonly shift: Shift
   readonly scale: number
+  readonly reading: TextReading
 }): Raw => {
-  const {left, right} = input
-  if (left.length === 0 || right.length === 0) return ZERO_RAW
   let totals = ZERO_RAW
-  for (let draw = 0; draw < SAMPLES; draw += 1) {
-    const one = left[Math.floor(readNoise(draw * PAIR) * left.length)]
-    const other = right[Math.floor(readNoise(draw * PAIR + 1) * right.length)]
-    if (one === undefined || other === undefined) continue
-    totals = addRaw(totals, readRaw({left: one, right: other, shift: input.shift, scale: input.scale}))
+  for (const [one, other] of drawPairs(input.left, input.right)) {
+    totals = addRaw(
+      totals,
+      readRaw({left: one, right: other, shift: input.shift, scale: input.scale, reading: input.reading}),
+    )
   }
   return meanRaw(totals, SAMPLES)
 }
@@ -122,6 +110,7 @@ const readAgreement = (input: {
   readonly candidacy: Candidacy
   readonly shift: Shift
   readonly scale: number
+  readonly reading: TextReading
 }): Raw => {
   let totals = ZERO_RAW
   let counted = 0
@@ -131,7 +120,10 @@ const readAgreement = (input: {
     for (const ref of input.candidacy.of(one.ref)) {
       const other = input.rightByAddress.get(address(ref))
       if (other === undefined) continue
-      best = bestRaw(best, readRaw({left: one, right: other, shift: input.shift, scale: input.scale}))
+      best = bestRaw(
+        best,
+        readRaw({left: one, right: other, shift: input.shift, scale: input.scale, reading: input.reading}),
+      )
       seen = true
     }
     if (!seen) continue
@@ -155,12 +147,28 @@ const readWeights = (agreement: Raw, chance: Raw): Raw => ({
   extent: readLogRatio(agreement.extent, chance.extent),
 })
 
-export const fitTerms = (input: {
+export type FittedText = Fitted & {readonly reading: TextReading}
+
+const readCandidates = (input: {
+  readonly left: readonly Sided[]
+  readonly rightByAddress: ReadonlyMap<string, Sided>
+  readonly candidacy: Candidacy
+}) =>
+  input.left.map((one) => ({
+    one,
+    others: input.candidacy.of(one.ref).flatMap((ref) => {
+      const other = input.rightByAddress.get(address(ref))
+      return other === undefined ? [] : [other]
+    }),
+  }))
+
+export const fitTermsWith = (input: {
   readonly left: readonly Sided[]
   readonly right: readonly Sided[]
   readonly candidacy: Candidacy
   readonly rules: Tolerances
-}): Fitted => {
+  readonly strategy: TextStrategy
+}): FittedText => {
   const {left, right, candidacy} = input
   const rightByAddress = new Map(right.map((sided) => [address(sided.ref), sided]))
   const scale = measureSpread([...left, ...right].map((sided) => sided.placement.box))
@@ -171,7 +179,20 @@ export const fitTerms = (input: {
     }),
   )
   const shift = fitShift(deltas, input.rules.lengthPx)
-  const chance = readChance({left, right, shift, scale})
-  const agreement = readAgreement({left, rightByAddress, candidacy, shift, scale})
-  return {shift, scale, chance, agreement, weights: readWeights(agreement, chance)}
+  const reading = readsText({
+    strategy: input.strategy,
+    left,
+    right,
+    candidates: readCandidates({left, rightByAddress, candidacy}),
+  })
+  const chance = readChance({left, right, shift, scale, reading})
+  const agreement = readAgreement({left, rightByAddress, candidacy, shift, scale, reading})
+  return {shift, scale, chance, agreement, weights: readWeights(agreement, chance), reading}
 }
+
+export const fitTerms = (input: {
+  readonly left: readonly Sided[]
+  readonly right: readonly Sided[]
+  readonly candidacy: Candidacy
+  readonly rules: Tolerances
+}): Fitted => fitTermsWith({...input, strategy: KEPT_TEXT})

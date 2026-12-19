@@ -9,6 +9,7 @@ export type Sided = {
   readonly ref: Ref
   readonly node: AnyNode
   readonly placement: Placement
+  readonly text: string
   readonly words: ReadonlySet<string>
   readonly named: ReadonlySet<string>
   readonly extent: number
@@ -20,12 +21,14 @@ export const readSide = (tree: Tree<AnyNode>): readonly Sided[] => {
     const placement = readPlacement(node)
     const model = readModel(node)
     if (placement === null || model === null || !hasArea(placement)) return []
+    const text = normaliseText(placement.text)
     return [
       {
         ref: {model, key},
         node,
         placement,
-        words: readBigrams(normaliseText(placement.text)),
+        text,
+        words: readBigrams(text),
         named: readBigrams(normaliseText(placement.name)),
         extent: descendants.get(key) ?? 0,
       },
