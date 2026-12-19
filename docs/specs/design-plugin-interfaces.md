@@ -805,11 +805,140 @@ An inferred rule is checked by rendering it. A hint is emitted after its constra
 in a real engine and the result compared against the frame it came from; a hint that was never
 re-rendered is a guess wearing the costume of a measurement.
 
+## Storage
+
+`MappingStore` is the only service that persists anything, and it persists to SQLite through the same
+machinery the current design plugin already uses (`packages/plugins/design/src/store/check-store.ts` on
+`origin/main`), so none of this is new:
+
+- drizzle `sqliteTable` schemas in `src/store/store-schema.ts`
+- generated migrations in `src/store/migrations.gen.ts`, applied with `migrate` from
+  `drizzle-orm/sqlite-core/effect/session` when the layer is built
+- `SqliteClient` from `@effect/sql-sqlite-node`, `makeWithDefaults()` from
+  `drizzle-orm/effect-sqlite-node`, exposed as a `Layer` over the `MappingStore` tag
+- the file lives at `join(ctx.storage.directory, 'store')`, per project, local to the machine
+- `drizzle-orm` and `@effect/sql-sqlite-node`, both already in the catalog
+
+Current state, not history: no runs, rounds or artifacts table. The old plugin had seventeen tables and
+most of them recorded history this design does not keep.
+
+### The tables
+
+A design on a route is a target, and edges hang off it. The target carries the text once; everything
+below it keys on an integer.
+
+| table      | key                                                                         | holds                                                                                                 |
+| ---------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `targets`  | `target_id` integer, unique on `(project, route, design_file, design_node)` | the one place `project`, `route` and the design ref are stored                                        |
+| `edges`    | `(target_id, kind, left_key, right_key)`                                    | cardinality, confidence, margin, the reason's tag, `moved_from`, and the standing with its run counts |
+| `ballots`  | `(target_id, kind, left_key, candidate_key)`                                | score and won, one row per candidate the solve considered                                             |
+| `openings` | `(project, file)`                                                           | the keyed JSX openings as json, and the git tree hash they were read at                               |
+
+Why it is shaped this way:
+
+- **`targets` exists so the text is written once.** A page of 500 nodes would otherwise repeat
+  `project`, `route` and the design ref 500 times, in the row and again in the primary-key index.
+- **Ballots are rows, not a blob inside `reason`.** The calibration this design depends on asks "at
+  margin 0.05 to 0.1, what share of pairs matched truth" — a query over scores. Inside a json column
+  that cannot be asked without scanning every row, and calibration is the reason the bench exists.
+  `reason` keeps its tag as a column; the vote's evidence lives in `ballots`.
+- **The standing lives on the edge**, not in a second table: `matched`, `tentative` and `lost` are the
+  same pair in different conditions, and splitting them costs a join on the hottest read.
+- **`openings.keys` stays json.** It is read and written whole per file and never queried into.
+- **`left_key` and `right_key` need no model columns.** `kind` names both models in order, and
+  `EdgeSchema` already refuses an edge whose sides contradict it.
+
+`project` and `tree` follow the convention the current plugin's tables already use, where `tree` is the
+git tree hash, so a working tree identifies itself.
+
+### The answer is a query, not an object
+
+This is the architecture, not a storage detail. **Pairing writes to the database; every tool response is
+computed by querying it.** `design_get` and `design_check` do not hold a mapping in memory and serialize
+it — they run queries and shape the rows into hints. A `Mapping` is what one solve produced and handed
+to the store, not the thing the product reads from.
+
+That inverts where the work happens, and it is the point:
+
+- **A tool call that pairs nothing is a query.** The second call on an unchanged page does no matching
+  at all; it reads rows. Matching runs when the inputs moved, and the rest of the time the answer is a
+  `SELECT`.
+- **A region is a `WHERE`.** `design_check` on the header reads the edges under one anchor instead of
+  recomputing a page and filtering in memory.
+- **Comparing two runs is a query**, because a write records the revision it belongs to. The flips this
+  design exists to prevent become a count over two revisions. The bench measures them today by diffing
+  two in-memory mappings only because nothing is stored yet.
+- **Calibration is a query.** "At margin 0.05 to 0.1, what share of pairs matched truth" is a `GROUP BY`
+  over `ballots`, which is why ballots are rows.
+
+**The predicate language is CEL, the one `conciv logs` already takes.** Not a new surface: the same
+`@marcbachmann/cel-js` evaluator, the same convention that a row missing a field the predicate reads does
+not match, and the same companions beside it — `--since`, `--until`, `--grep`, `--sort`, `--limit`. A
+predicate reads the columns named above:
+
+```
+kind == "fom-dom" && margin < 0.2
+reason == "vote" && confidence > 0.9 && has(moved_from)
+won == false && score > 0.8
+```
+
+Two things follow for the tables. A row carries the columns a predicate would name instead of burying
+them in json, and nothing the product needs to ask requires parsing a blob first.
+
+**The CLI reads the same database with the same predicates.** Every question the agent's response is
+computed from is one a person can ask at a terminal, with no plugin running: why these two paired, what
+the losing candidates scored, which pairs are thin on this page, what moved since the last revision. A
+matcher whose decisions can only be inspected by re-running it is one nobody can debug, and that is the
+state the previous attempt was in — today's diagnosis of one bad page needed throwaway scripts, which is
+the symptom.
+
+The queries this shape is cut for: every edge for a target (the read that opens `design_get` and
+`design_check`), the edges under one anchor (a region check, and the write after a re-pair), the openings
+for one file (the identity carry), the calibration query over `ballots`, the drift pass re-scoring
+persisted edges cold, and the revision comparison behind the flip count. A reader needing a seventh may
+move this; nothing above is load-bearing beyond `MappingStore`'s four methods.
+
+Anything a person chooses rather than the engine derives does not belong here: per
+`packages/plugins/AGENTS.md`, a plugin's saved state goes through the browser part's
+`ctx.storage.store(key, {schema, initial, scope})`.
+
+The `Catalog` and `Vocabulary` caches are derived data keyed by fingerprint and are not tables; they are
+rebuilt when the fingerprint moves.
+
+## Spans and lines, so a run is queryable before it is stored
+
+The store answers what the pairing _concluded_. The log answers what it _did_, and the two are asked
+together: a page scored badly is a row in the store and a unit in evlog, and the question "why did this
+page take four seconds and pair nothing" belongs to the second.
+
+So every service in this document runs inside a span, and the spans nest the way the work does. A pair
+is one unit with `candidates`, `score`, `solve` and `stabilise` beneath it, and a reader can see where a
+page's time went without instrumenting anything a second time.
+
+A span carries the numbers a predicate would filter on: the node counts of both sides, the candidates
+kept and dropped, the shift and scale geometry was read against, the edges produced, and how many of
+them came back `tentative` or `orphan`. These are the same quantities the bench reports, so a run that
+was never benched can still be read.
+
+Logging follows `docs/agents/logging.md` exactly, with no exception for this package: a plugin uses `Log`
+from its plugin API, never `@internal/log` directly, and never `Effect.log*`, `Effect.annotateLogs`,
+`Effect.withLogSpan` or `console.*`. The browser part of this plugin uses `ctx.log`; the engine part
+takes the logger the engine hands it.
+
+What is worth a line, and what is not: a line per page, not per node — a 500-node page that logs each
+pair is noise that hides the one line that mattered. A pair that abstains is a field on the page's line,
+not a line of its own. A log line is for a thing a person would want to see without asking; everything a
+person would only want _after_ asking is a row in the store, reachable by predicate.
+
+The two surfaces take the same predicate language, so the same CEL expression shape reads both, and a
+question that starts in the logs ("which page was slow") continues in the store ("and what did it pair")
+without changing tools.
+
 ## What is left to the builder
 
 - The fields of `FomNode`, `DomNode`, `CssomNode`, `SrcNode`, `ComNode` and `Tolerances`.
 - Which terms `Scorer` exposes beyond overlap, text, parent containment, kind and name.
-- The storage format behind `MappingStore`.
+- The column types behind the tables named in "Storage".
 - The recoverability of each `DesignError` case.
 - Which `Solver` ships first. The interface admits greedy, optimal assignment and edge cover without
   change; the bench decides, and the decision is reversible by a Layer.
