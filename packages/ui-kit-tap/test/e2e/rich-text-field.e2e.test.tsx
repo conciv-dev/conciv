@@ -52,15 +52,18 @@ describe('a rich text field placed in the page after it mounts', () => {
     }
     const holder = document.createElement('template')
     const stage = holder.content.appendChild(holder.content.ownerDocument.createElement('div'))
-    const {unmount} = render(() => <RichTextField label="Late note" value="" onValueChange={() => undefined} />, {
-      container: stage,
-    })
-    document.body.appendChild(stage)
-    await expect.element(page.getByRole('textbox', {name: 'Late note'})).toBeVisible()
-    unmount()
-    stage.remove()
-    Document.prototype.addEventListener = addEventListener
-    Document.prototype.removeEventListener = removeEventListener
+    try {
+      const {unmount} = render(() => <RichTextField label="Late note" value="" onValueChange={() => undefined} />, {
+        container: stage,
+      })
+      document.body.appendChild(stage)
+      await expect.element(page.getByRole('textbox', {name: 'Late note'})).toBeVisible()
+      unmount()
+      stage.remove()
+    } finally {
+      Document.prototype.addEventListener = addEventListener
+      Document.prototype.removeEventListener = removeEventListener
+    }
     expect(calls.filter((call) => call === 'add').length).toBe(calls.filter((call) => call === 'remove').length)
   })
 })
