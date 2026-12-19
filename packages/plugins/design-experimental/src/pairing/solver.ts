@@ -84,7 +84,8 @@ export const assignmentSolver: Solver = (input) =>
       const score = right === undefined ? null : costs.at(left, right)
       if (right === undefined || score === null) return []
       const ballots = readBallots({costs, left, chosen: right})
-      const [best = score.total, second = 0] = ballots
+      const [second = 0] = ballots
+        .filter((ballot) => !ballot.won)
         .map((ballot) => ballot.score.total)
         .toSorted((first, next) => next - first)
       return [
@@ -95,7 +96,7 @@ export const assignmentSolver: Solver = (input) =>
           cardinality: 'one',
           reason: {by: 'vote', ballots},
           confidence: readConfidence(score.total),
-          margin: readMargin({best, second}),
+          margin: readMargin({best: score.total, second}),
           pinned: false,
           moved: null,
         },
