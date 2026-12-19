@@ -10,3 +10,5 @@ export function EnvironmentProvider(props: EnvironmentProviderProps): JSX.Elemen
     </ArkEnvironmentProvider>
   )
 }
+
+export {useEnvironmentContext, type EnvironmentContext} from '@ark-ui/solid/environment'

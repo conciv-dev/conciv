@@ -50,8 +50,7 @@ import {version as appVersion} from '../../../package.json' with {type: 'json'}
 import {useActiveSession, useLiveSessions} from '../../app/context'
 import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
 import {createSessionRun} from '../../app/live-sessions.js'
-import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {createPrefersDark} from '@solid-primitives/media'
 import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
@@ -87,6 +86,7 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
+import {usePageHost} from '../../app/page-host-provider.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -576,7 +576,7 @@ export function createPluginAttachment(apis: HostApis) {
     }),
   )
 
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const phone = usePageHost().phone
   const mobileViews = createMobileViews()
 
   const mobileView = createMemo(() => {

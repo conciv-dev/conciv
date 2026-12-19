@@ -13,7 +13,7 @@ import {
 import {useQuery, useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
+import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount, type Accessor} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
@@ -38,7 +38,7 @@ import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
 import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
-import {createLauncherLayout} from '../shell/launcher/layout.js'
+import {createLauncherLayout, type Size} from '../shell/launcher/layout.js'
 import {seedPlace, type Place} from '../shell/launcher/place.js'
 import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
@@ -205,7 +205,7 @@ function RootChrome(props: {activeSession: () => string | null}) {
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
-  const kept = createKeptPlace(seed)
+  const kept = createKeptPlace(seed, layout.viewport)
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
   const drawer = (): TriggerEdge | null => {
     const {drag, value} = launcherPlace.api()
@@ -531,8 +531,8 @@ function createLoginLocked(): () => boolean {
   return () => login !== undefined && engineLock(login.status()) !== null
 }
 
-function createKeptPlace(seed: Place) {
-  return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed})
+function createKeptPlace(seed: Place, box: Accessor<Size>) {
+  return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed, box})
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
