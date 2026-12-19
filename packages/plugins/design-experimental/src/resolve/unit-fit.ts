@@ -34,7 +34,12 @@ export const readStatedSpacings = (tree: Tree<FomNode>): readonly number[] =>
 
 export const countsWhole = (input: {readonly spacing: number; readonly base: number}): number | null => {
   const multiple = Math.round(input.spacing / input.base)
-  return multiple >= ONCE && Math.abs(input.spacing - multiple * input.base) <= NEAR_ENOUGH_PX ? multiple : null
+  return multiple >= NOTHING && Math.abs(input.spacing - multiple * input.base) <= NEAR_ENOUGH_PX ? multiple : null
+}
+
+const counts = (input: {readonly spacing: number; readonly base: number}): boolean => {
+  const multiple = countsWhole(input)
+  return multiple !== null && multiple >= ONCE
 }
 
 const descendingBases = (largest: number): readonly number[] =>
@@ -45,10 +50,10 @@ export const fitUnit = (spacings: readonly number[]): Unit | null => {
   if (distinct.size < ENOUGH_DISTINCT) return null
   const largest = Math.min(LARGEST_BASE_PX, Math.floor(Math.max(...spacings)))
   for (const base of descendingBases(largest)) {
-    const explained = spacings.filter((spacing) => countsWhole({spacing, base}) !== null).length
+    const explained = spacings.filter((spacing) => counts({spacing, base})).length
     if (explained / spacings.length < EXPLAINS_ENOUGH) continue
     const residuals = [...distinct]
-      .filter((spacing) => countsWhole({spacing, base}) === null)
+      .filter((spacing) => !counts({spacing, base}))
       .toSorted((left, right) => left - right)
     return {base, explained, stated: spacings.length, residuals}
   }

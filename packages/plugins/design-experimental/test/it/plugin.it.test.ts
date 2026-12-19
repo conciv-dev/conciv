@@ -40,6 +40,7 @@ describe('the agent reads a design region and the pairing stays put', () => {
     expect(first.hints.filter((hint) => hint.kind === 'flow').length).toBeGreaterThan(0)
     expect(first.hints.every((hint) => 'target' in hint && hint.target.model === 'dom')).toBe(true)
     expect(first.hints.some((hint) => hint.kind === 'gap' || hint.kind === 'pad')).toBe(false)
+    expect(first.hints.some((hint) => hint.kind === 'escape')).toBe(false)
 
     const stored = QueryOutputSchema.parse(await engine.session.tool('design_query').call(QUERY))
     expect(stored.total).toBeGreaterThan(0)
@@ -63,5 +64,24 @@ describe('the agent reads a design region and the pairing stays put', () => {
     expect(matched.results.map((row) => ('state' in row ? row.state : 'none'))).toEqual(
       matched.results.map(() => 'matched'),
     )
+
+    const spaced = GetOutputSchema.parse(
+      await engine.session.tool('design_get').call({
+        design: 'figma5-tagged-nodes',
+        page: {tab: 'corpus', route: '/tag2-figma5-2'},
+        region: null,
+        document: null,
+      }),
+    )
+    const counted = spaced.hints.flatMap((hint) =>
+      hint.kind === 'gap' ? [hint.amount] : hint.kind === 'pad' ? [hint.block, hint.inline] : [],
+    )
+    expect(counted.length).toBeGreaterThan(0)
+    expect(counted.some((amount) => typeof amount !== 'string' && amount.as.startsWith('calc(var(--space)'))).toBe(true)
+    const rawLength = /\d\s*(px|rem|pt|em)\b/
+    expect(counted.every((amount) => typeof amount === 'string' || !rawLength.test(amount.as))).toBe(true)
+    expect(spaced.hints.filter((hint) => hint.kind === 'escape' && hint.property === '--space')).toMatchObject([
+      {px: 4, target: {model: 'dom'}},
+    ])
   })
 })

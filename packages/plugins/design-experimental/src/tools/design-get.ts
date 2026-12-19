@@ -3,6 +3,7 @@ import {Context, Effect} from 'effect'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {readHints} from '../hint/hints.js'
 import {readFingerprint} from '../model/tree.js'
+import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
@@ -46,6 +47,7 @@ export const designGetTool = (input: {
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).at(readFingerprint(input.project))
       const region = args.region ?? RegionSchema.parse({model: 'fom', key: design.node})
+      const unit = fitUnit(readStatedSpacings(settled.design))
       const hints =
         settled.page === null
           ? []
@@ -55,6 +57,7 @@ export const designGetTool = (input: {
               mapping: settled.value,
               dialect,
               resolver,
+              unit,
               region,
             })
       const output: GetOutput = {

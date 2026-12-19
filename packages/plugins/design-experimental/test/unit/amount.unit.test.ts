@@ -27,23 +27,23 @@ describe('an amount', () => {
     expect(dialect.authored('--space-2')).toBe('var(--space-2)')
     expect(dialect.authored('--radius-sm')).toBe(null)
 
-    const gap = ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect})
+    const gap = ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect, unit: null})
     expect(gap).toEqual({tier: 'token', token: '--space-2', authored: 'var(--space-2)'})
     expect(gap.tier === 'token' && AmountSchema.safeParse({token: gap.token, as: gap.authored}).success).toBe(true)
-    expect(ladderResolver.resolve({value: {property: 'padding-block', px: 12}, dialect})).toMatchObject({
+    expect(ladderResolver.resolve({value: {property: 'padding-block', px: 12}, dialect, unit: null})).toMatchObject({
       tier: 'token',
       token: '--space-3',
     })
 
-    const offScale = ladderResolver.resolve({value: {property: 'gap', px: 30}, dialect})
+    const offScale = ladderResolver.resolve({value: {property: 'gap', px: 30}, dialect, unit: null})
     expect(offScale).toMatchObject({tier: 'escape', px: 30})
     expect(offScale.tier === 'escape' && offScale.why).toContain('--space-3')
 
-    expect(ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT})).toEqual({
+    expect(ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT, unit: null})).toEqual({
       tier: 'intrinsic',
       value: 'remaining',
     })
-    expect(ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect: NO_DIALECT})).toEqual({
+    expect(ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect: NO_DIALECT, unit: null})).toEqual({
       tier: 'escape',
       px: 8,
       why: 'the project names no spacing token, so gap has none to use',
@@ -54,6 +54,18 @@ describe('an amount', () => {
     expect(fitUnit([4, 8, 8, 12, 16, 24, 6])).toEqual({base: 4, explained: 6, stated: 7, residuals: [6]})
     expect(fitUnit([5, 13, 22])).toBe(null)
     expect(fitUnit([24, 24, 24])).toBe(null)
+
+    const unit = fitUnit([4, 8, 8, 12, 16, 24, 6])
+    const counted = ladderResolver.resolve({value: {property: 'gap', px: 12}, dialect: NO_DIALECT, unit})
+    expect(counted).toEqual({tier: 'unit', multiple: 3, declaration: {name: '--space', value: '4px'}})
+    expect(AmountSchema.safeParse({token: '--space', as: 'calc(var(--space) * 3)'}).success).toBe(true)
+    expect(ladderResolver.resolve({value: {property: 'gap', px: 4}, dialect: NO_DIALECT, unit})).toMatchObject({
+      tier: 'unit',
+      multiple: 1,
+    })
+    const residual = ladderResolver.resolve({value: {property: 'gap', px: 6}, dialect: NO_DIALECT, unit})
+    expect(residual).toMatchObject({tier: 'escape', px: 6})
+    expect(residual.tier === 'escape' && residual.why).toContain('no whole multiple of the 4px unit')
   })
 
   it('takes a named relation', () => {

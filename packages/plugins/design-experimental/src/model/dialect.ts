@@ -26,7 +26,10 @@ export type DesignValue =
 
 export type IntrinsicValue = Relation | Ratio | Percent | Ch
 
+export type UnitDeclaration = {readonly name: string; readonly value: string}
+
 export type Resolved =
   | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
+  | {readonly tier: 'unit'; readonly multiple: number; readonly declaration: UnitDeclaration}
   | {readonly tier: 'escape'; readonly px: number; readonly why: string}

@@ -9,11 +9,17 @@ import type {AutoLayout, DomNode, FomNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
+import type {Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
 import {keysOfTree, readRegionKeys} from '../tools/design-check.js'
 import type {Region} from '../tools/schemas.js'
 
 const NO_LENGTH = 0
+
+const NOTHING = 0
+
+const ONCE = 1
 
 const EDGES = 2
 
@@ -31,6 +37,7 @@ export type HintReading = {
   readonly mapping: Mapping
   readonly dialect: Dialect
   readonly resolver: Resolver
+  readonly unit: Unit | null
   readonly region: Region
 }
 
@@ -79,6 +86,11 @@ const readSmallestGap = (sides: readonly Side[]): number | null => {
 const escapes = (input: {readonly target: Ref; readonly property: string; readonly px: number; readonly why: string}) =>
   ({kind: 'escape', ...input}) satisfies Escape
 
+const authoredCount = (input: {readonly name: string; readonly multiple: number}): string => {
+  if (input.multiple === NOTHING) return '0'
+  return input.multiple === ONCE ? `var(${input.name})` : `calc(var(${input.name}) * ${input.multiple})`
+}
+
 const readAmounted = (input: {
   readonly resolved: Resolved
   readonly target: Ref
@@ -86,6 +98,10 @@ const readAmounted = (input: {
 }): Amounted => {
   const {resolved} = input
   if (resolved.tier === 'token') return {amount: {token: resolved.token, as: resolved.authored}}
+  if (resolved.tier === 'unit') {
+    const {name} = resolved.declaration
+    return {amount: {token: name, as: authoredCount({name, multiple: resolved.multiple})}}
+  }
   if (resolved.tier === 'escape')
     return {escape: escapes({target: input.target, property: input.property, px: resolved.px, why: resolved.why})}
   const relation = RelationSchema.safeParse(resolved.value)
@@ -98,6 +114,25 @@ const readAmounted = (input: {
       why: `${input.property} reads as ${resolved.value}, which an amount cannot carry`,
     }),
   }
+}
+
+const countsTheUnit = (amount: Amount): boolean => typeof amount !== 'string' && amount.token === PROPOSED_UNIT
+
+const countsFromTheUnit = (hint: Hint): boolean => {
+  if (hint.kind === 'gap') return countsTheUnit(hint.amount)
+  if (hint.kind === 'pad') return countsTheUnit(hint.block) || countsTheUnit(hint.inline)
+  return false
+}
+
+const declareUnit = (input: {readonly unit: Unit; readonly target: Ref}): Escape => {
+  const {unit} = input
+  const left = unit.residuals.length === NOTHING ? '' : `, and does not explain ${unit.residuals.join('px, ')}px`
+  return escapes({
+    target: input.target,
+    property: PROPOSED_UNIT,
+    px: unit.base,
+    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of ${unit.base}px${left}; declare ${PROPOSED_UNIT}: ${unit.base}px once at the root, and every spacing below is a count of it`,
+  })
 }
 
 const readFlow = (input: {readonly target: Ref; readonly layout: AutoLayout}): Flow => ({
@@ -114,6 +149,7 @@ const readGap = (input: {
   readonly target: Ref
   readonly layout: AutoLayout
   readonly children: readonly Placed[]
+  readonly parentGap: number | null
 }): readonly Hint[] => {
   const wanted = input.layout.gap
   if (wanted === null || input.children.length < EDGES) return []
@@ -124,15 +160,17 @@ const readGap = (input: {
     resolved: input.reading.resolver.resolve({
       value: {property, px: wanted},
       dialect: input.reading.dialect,
+      unit: input.reading.unit,
     }),
     target: input.target,
     property,
   })
-  if ('escape' in amounted) return [amounted.escape]
+  const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - wanted) <= lengthPx
+  if ('escape' in amounted && !sharesItsParentsGap) return [amounted.escape]
   const gap: Gap = {
     kind: 'gap',
     target: input.target,
-    amount: amounted.amount,
+    amount: 'escape' in amounted ? 'equal' : amounted.amount,
     axis: input.layout.wrap ? 'both' : input.layout.axis,
   }
   return [gap]
@@ -148,6 +186,7 @@ const readPad = (input: {
 }): readonly Hint[] => {
   const wanted = input.layout.padding
   if (!symmetric(wanted)) return []
+  if (readBlock(wanted) <= NOTHING && readInline(wanted) <= NOTHING) return []
   const inner = hugs(input.children.map((child) => child.dom.box))
   const observed = inner === null ? null : readInsets(input.dom.box, inner)
   const agrees =
@@ -157,7 +196,11 @@ const readPad = (input: {
   if (agrees) return []
   const resolve = (property: string, px: number) =>
     readAmounted({
-      resolved: input.reading.resolver.resolve({value: {property, px}, dialect: input.reading.dialect}),
+      resolved: input.reading.resolver.resolve({
+        value: {property, px},
+        dialect: input.reading.dialect,
+        unit: input.reading.unit,
+      }),
       target: input.target,
       property,
     })
@@ -195,6 +238,7 @@ const readFill = (input: {
   const resolved = input.reading.resolver.resolve({
     value: {property: 'flex', text: word},
     dialect: input.reading.dialect,
+    unit: input.reading.unit,
   })
   if (resolved.tier !== 'intrinsic') return []
   const share = RelationSchema.safeParse(resolved.value)
@@ -259,7 +303,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       if (at !== undefined) parents.set(at, node)
     }
   const held = readRegionKeys(reading.design, reading.region)
-  return [...held].flatMap((key): readonly Hint[] => {
+  const hints = [...held].flatMap((key): readonly Hint[] => {
     const found = partnered.get(key)
     if (found === undefined) return []
     const {node, dom, ref: target} = found
@@ -270,7 +314,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
         ? []
         : [
             readFlow({target, layout}),
-            ...readGap({reading, target, layout, children}),
+            ...readGap({reading, target, layout, children, parentGap: parents.get(key)?.autoLayout?.gap ?? null}),
             ...readPad({reading, target, node, dom, layout, children}),
           ]
     const owner = parents.get(key)
@@ -282,4 +326,8 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readAlign({target, node, dom, parent, siblings: placedChildren(parent.node)}),
     ]
   })
+  const {unit} = reading
+  const root = partnered.get(reading.region.key)?.ref ?? hints.find((hint) => 'target' in hint)?.target
+  if (unit === null || root === undefined || !hints.some(countsFromTheUnit)) return hints
+  return [declareUnit({unit, target: root}), ...hints]
 }
