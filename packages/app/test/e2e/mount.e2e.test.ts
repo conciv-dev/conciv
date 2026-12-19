@@ -10,12 +10,24 @@ import {PANEL_EVENT, type WidgetPanelCommand} from '@conciv/types/event-bus'
 import {mountConciv, type MountedConciv, type PluginEntry} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
+  const HOST_SCROLL = 500
+
   const test = baseTest.extend<{
     element: HTMLElement
     otherElement: HTMLElement
     mounts: MountedConciv[]
     engine: FakeEngine
+    scrolledHostPage: number
   }>({
+    scrolledHostPage: async ({task: _task}, use) => {
+      const tall = document.createElement('div')
+      tall.style.height = '4000px'
+      document.body.append(tall)
+      window.scrollTo(0, HOST_SCROLL)
+      await use(window.scrollY)
+      tall.remove()
+      window.scrollTo(0, 0)
+    },
     element: async ({task: _task}, use) => {
       const element = document.createElement('div')
       document.body.append(element)
@@ -40,11 +52,12 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('an invalid id throws at the call, a widget unmounted before it loads never renders, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, named like the first but for case and bound to no engine, stays closed, and a remount in the same tab reopens its last screen', async ({
+  test('an invalid id throws at the call, a widget unmounted before it loads never renders, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, named like the first but for case and bound to no engine, stays closed, a remount in the same tab reopens its last screen, and the host page keeps its scroll and its scroll restoration through every mount', async ({
     element,
     otherElement,
     engine,
     mounts,
+    scrolledHostPage,
   }) => {
     const sendPanel = (target: HTMLElement, command: WidgetPanelCommand) =>
       target.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: command}))
@@ -101,6 +114,9 @@ describe('the host page drives the widget through its handle', () => {
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
     mounts.push(mountConciv(element, trustedInit))
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+
+    expect(history.scrollRestoration).toBe('auto')
+    expect(window.scrollY).toBe(scrolledHostPage)
   })
 })
 

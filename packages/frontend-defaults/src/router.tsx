@@ -60,6 +60,8 @@ function createPluginPanels(): PluginPanels {
   }
 }
 
+const neverRestoresScroll = (): boolean => false
+
 export function createConcivRouter() {
   const log = useLog()
   const queryClient = useQueryClient()
@@ -74,7 +76,7 @@ export function createConcivRouter() {
   const router = createRouter({
     routeTree,
     history: navigation.history,
-    scrollRestoration: () => false,
+    scrollRestoration: false,
     defaultPendingComponent: PendingPane,
     defaultPendingMs: MIN_DELAY.ms,
     defaultPendingMinMs: MIN_DELAY.minMs,
@@ -93,6 +95,7 @@ export function createConcivRouter() {
       },
     },
   })
+  router.update({...router.options, scrollRestoration: neverRestoresScroll})
   if (typeof window !== 'undefined') window.__TSR_ROUTER__ = hostRouter
   const shownSessions = (): string[] =>
     uniq(
