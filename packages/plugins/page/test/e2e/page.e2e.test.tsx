@@ -678,7 +678,7 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads the address of a tab with secrets in it', () => {
-    test('with the panel never opened and no router to vouch for the path, the tab the page reports and the route the page plugin answers both keep the redacted query and hash and lose only the path, so the token in the query, the token in the hash and the login code a magic link carries reach neither', async ({
+    test('with the panel never opened and no router to vouch for the path, the tab the page reports and the route the page plugin answers both keep the redacted query and the hash route as the page wrote it and lose only the path, so the token in the query, the token in the hash and the login code a magic link carries reach neither', async ({
       createEngine,
     }) => {
       const address = new URL(location.href)
@@ -687,12 +687,12 @@ describe('the page plugin in the widget', () => {
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
 
       const search = '?plant=fern&token=%5Bredacted%5D'
-      const vouched = `${address.origin}/${search}#jwt=%5Bredacted%5D`
+      const vouched = `${address.origin}/${search}#/dashboard?jwt=%5Bredacted%5D`
       const reported = await engine.event('tab.updated', {data: {tab: {url: vouched}}})
       history.replaceState(
         null,
         '',
-        `${address.pathname}?plant=fern&token=abc123#jwt=xyz789&${MAGIC_LINK_PARAM}=654321`,
+        `${address.pathname}?plant=fern&token=abc123#/dashboard?jwt=xyz789&${MAGIC_LINK_PARAM}=654321`,
       )
       expect(new URL(location.href).hash).toContain(`${MAGIC_LINK_PARAM}=654321`)
       await reported.arrived
