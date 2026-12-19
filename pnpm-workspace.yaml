@@ -67,6 +67,7 @@ catalog:
   '@bomb.sh/router': ^0.8.0
   '@chenglou/pretext': 1.0.0
   '@clack/prompts': '^1.8.1'
+  '@csstools/media-query-list-parser': ^5.0.3
   '@effect/platform-node': 4.1.5
   '@effect/opentelemetry': 4.1.5
   '@opentelemetry/api': 1.9.1
@@ -81,6 +82,7 @@ catalog:
   '@opentelemetry/sdk-trace-node': 2.8.0
   '@excalidraw/excalidraw': '^0.18.1'
   '@excalidraw/mermaid-to-excalidraw': '3.0.0'
+  '@floating-ui/dom': '^1.8.0'
   '@hono/node-server': '^2.1.5'
   '@lydell/node-pty': ^1.1.0
   '@orama/orama': 3.1.18
@@ -225,6 +227,7 @@ catalog:
   playwright-core: '^1.64.1'
   postcss: '^8.5.32'
   postcss-selector-parser: '^7.1.7'
+  postcss-value-parser: ^4.2.0
   preact: '^11.1.0'
   publint: '^0.3.25'
   react: '^19.3.1'

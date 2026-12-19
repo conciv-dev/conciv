@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@conciv/ui-kit-system": "workspace:*",
-    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/dom": "catalog:",
     "@tiptap/core": "catalog:",
     "@tiptap/extension-document": "catalog:",
     "@tiptap/extension-hard-break": "catalog:",

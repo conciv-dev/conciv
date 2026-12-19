@@ -24,6 +24,7 @@
     "@conciv/plugin-recorder": "workspace:*",
     "@conciv/plugin-tanstack": "workspace:*",
     "@conciv/plugin-test-runner": "workspace:*",
+    "@conciv/plugin-viewport": "workspace:*",
     "@conciv/plugin-whiteboard": "workspace:*",
     "@conciv/types": "workspace:*",
     "@tailwindcss/vite": "catalog:",
