@@ -4,9 +4,10 @@ import {test} from '../utils/engine-test.js'
 import {BrowserTabId} from '@conciv/types/chat-types'
 
 describe('untrusted socket', () => {
-  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize, with no id to act on it by, signing in turns that page into a shown page listed with its tab id, href, title and state and no session while the page of a browser that has not signed in stays one to authorize, and every page is gone once its socket closes', async ({
+  test("a browser that has not logged in may call only the login procedures, whether it arrives with no token or holding an earlier engine's one, which leaves it untrusted rather than unreachable, an agent sees its page as one to authorize, with no id to act on it by, signing in turns that page into a shown page listed with its tab id, href, title and state and no session while the page of a browser that has not signed in stays one to authorize, a printed code trusts a browser holding a stale token the same way, and every page is gone once its socket closes", async ({
     createEngine,
     untrusted,
+    holding,
     mcpAgent,
   }) => {
     const about = {
@@ -23,6 +24,7 @@ describe('untrusted socket', () => {
       focused: false,
       visible: true,
     }
+    const earlier = await createEngine()
     const engine = await createEngine()
     const agent = await mcpAgent(engine)
     const listedTabs = async (args: Record<string, unknown>) =>
@@ -31,9 +33,13 @@ describe('untrusted socket', () => {
         .parse((await agent.callTool({name: 'list_tabs', arguments: args})).structuredContent).tabs
     const browser = untrusted(engine, about)
     const closing = untrusted(engine, pricing)
+    const stale = holding(engine, earlier.address.token)
 
     await expect(browser.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
     await expect(closing.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
+    await expect(stale.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
+    expect(await stale.trust.requestTrust()).toBe(false)
+    expect(stale.trust.status()).toBe('untrusted')
     const listed = await listedTabs({})
     expect(listed).toEqual([
       expect.objectContaining({href: about.url, pageTitle: about.title, state: 'unauthorized'}),
@@ -52,6 +58,12 @@ describe('untrusted socket', () => {
     await expect(browser.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
     await expect(browser.rpc.auth.issueCode()).rejects.toMatchObject({code: 'FORBIDDEN'})
     await signedIn.arrived
+
+    await expect(stale.trust.requestTrustWithCode(await engine.loginCode())).resolves.toEqual({
+      type: 'trusted',
+      token: expect.any(String),
+    })
+    expect(stale.trust.status()).toBe('trusted')
 
     expect(await listedTabs({})).toEqual([
       expect.objectContaining({href: about.url, pageTitle: about.title, state: 'visible'}),
