@@ -5,6 +5,7 @@ export type Delta = {
   readonly hint: Hint
   readonly honoured: 'honoured' | 'violated' | 'advisory'
   readonly observed: string | null
+  readonly commonRegion: Ref | null
 }
 
 export type Coverage = {readonly paired: readonly Ref[]; readonly unpaired: readonly Ref[]}

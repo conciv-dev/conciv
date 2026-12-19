@@ -1,3 +1,5 @@
+import {z} from 'zod'
+import {PercentSchema, RatioSchema} from '../hints/amount.js'
 import type {Flow} from '../hints/flow.js'
 import type {ContainerContext, Declaration} from './declaration.js'
 import type {Axis, Box, Insets, Size} from './geometry.js'
@@ -79,14 +81,48 @@ export type SrcNode = Hashed & {
 
 export type AnyNode = ComNode | FomNode | DomNode | CssomNode | SrcNode
 
-export type Tolerances = {
-  readonly pairMargin: number
-  readonly demotionMargin: number
-  readonly geometryPx: number
-  readonly colorDeltaE: number
-  readonly overlapFloor: number
-  readonly nearCenterPx: number
-  readonly threshold: number
-}
+const positionIsTighterThanLength = (tolerances: {alignmentPx: number; lengthPx: number}) =>
+  tolerances.alignmentPx <= tolerances.lengthPx
+
+export const ChannelOrderSchema = z.tuple([
+  z.literal('position'),
+  z.literal('length'),
+  z.literal('angle'),
+  z.literal('area'),
+  z.literal('color'),
+])
+
+export type ChannelOrder = z.infer<typeof ChannelOrderSchema>
+
+export const ColorToleranceSchema = z.strictObject({
+  flatAreaDeltaE2000: z.number().positive(),
+  textAndEdgeDeltaE2000: z.number().positive(),
+  spatialFilter: z.literal('s-cielab'),
+})
+
+export type ColorTolerance = z.infer<typeof ColorToleranceSchema>
+
+export const SpacingToleranceSchema = z.strictObject({
+  groupingWinsByRatio: RatioSchema,
+  outrankedBy: z.literal('containment'),
+})
+
+export type SpacingTolerance = z.infer<typeof SpacingToleranceSchema>
+
+export const TolerancesSchema = z
+  .strictObject({
+    channelOrder: ChannelOrderSchema,
+    alignmentPx: z.number().positive(),
+    placementPercentOfSeparation: PercentSchema,
+    lengthPx: z.number().positive(),
+    angleDegrees: z.number().positive(),
+    areaOverlapPercent: PercentSchema,
+    color: ColorToleranceSchema,
+    spacing: SpacingToleranceSchema,
+    pairingNearestRatio: z.number().positive().lt(1),
+  })
+  .refine(positionIsTighterThanLength, 'position is judged more precisely than length')
+
+export type Tolerances = z.infer<typeof TolerancesSchema>
 
 export type Measured = {readonly width: number; readonly dom: Tree<DomNode>; readonly cssom: Tree<CssomNode>}
