@@ -10,23 +10,35 @@ export const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orph
 
 export type StandingState = z.infer<typeof StandingStateSchema>
 
-export const EdgeRowSchema = z.object({
-  kind: EdgeKindSchema,
-  leftKey: z.string().min(1),
-  rightKey: z.string().min(1).nullable(),
-  state: StandingStateSchema.nullable(),
-  runs: z.number().int().nonnegative(),
-  missing: z.number().int().nonnegative(),
-  listed: z.boolean(),
-  cardinality: CardinalitySchema.nullable(),
-  confidence: z.number().nullable(),
-  margin: z.number().nullable(),
-  pinned: z.boolean().nullable(),
-  reason: ReasonTagSchema.nullable(),
-  reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
-  movedFrom: z.string().min(1).nullable(),
-  movedWhy: ReasonTagSchema.nullable(),
-})
+const EDGE_COLUMNS = ['rightKey', 'cardinality', 'confidence', 'margin', 'pinned', 'reason'] as const
+
+type EdgeColumns = Readonly<Record<(typeof EDGE_COLUMNS)[number], unknown>>
+
+const holdsWholeEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] !== null)
+
+const holdsNoEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] === null)
+
+export const EdgeRowSchema = z
+  .object({
+    kind: EdgeKindSchema,
+    leftKey: z.string().min(1),
+    rightKey: z.string().min(1).nullable(),
+    state: StandingStateSchema,
+    runs: z.number().int().nonnegative(),
+    missing: z.number().int().nonnegative(),
+    cardinality: CardinalitySchema.nullable(),
+    confidence: z.number().nullable(),
+    margin: z.number().nullable(),
+    pinned: z.boolean().nullable(),
+    reason: ReasonTagSchema.nullable(),
+    reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
+    movedFrom: z.string().min(1).nullable(),
+    movedWhy: ReasonTagSchema.nullable(),
+  })
+  .refine(
+    (row) => (row.state === 'orphan' ? holdsNoEdge(row) : holdsWholeEdge(row)),
+    'an orphan row holds no edge, and every other row holds a whole one',
+  )
 
 export type EdgeRow = z.infer<typeof EdgeRowSchema>
 
@@ -47,7 +59,7 @@ const StampedSchema = z.object({
   at: z.number().int(),
 })
 
-export const EdgeFactsSchema = EdgeRowSchema.extend(StampedSchema.shape)
+export const EdgeFactsSchema = z.intersection(EdgeRowSchema, StampedSchema)
 
 export type EdgeFacts = z.infer<typeof EdgeFactsSchema>
 

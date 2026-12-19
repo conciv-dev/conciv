@@ -1,4 +1,5 @@
-import {index, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
+import {sql} from 'drizzle-orm'
+import {check, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {Cardinality, EdgeKind, EdgeReason, Score} from '../model/edge.js'
 import type {Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
@@ -27,10 +28,9 @@ export const edges = sqliteTable(
     kind: text('kind').$type<EdgeKind>().notNull(),
     leftKey: text('left_key').notNull(),
     rightKey: text('right_key'),
-    state: text('state').$type<Standing['state']>(),
+    state: text('state').$type<Standing['state']>().notNull(),
     runs: integer('runs').notNull(),
     missing: integer('missing').notNull(),
-    listed: integer('listed', {mode: 'boolean'}).notNull(),
     cardinality: text('cardinality').$type<Cardinality>(),
     confidence: real('confidence'),
     margin: real('margin'),
@@ -40,7 +40,19 @@ export const edges = sqliteTable(
     movedFrom: text('moved_from'),
     movedWhy: text('moved_why').$type<EdgeReason['by']>(),
   },
-  (table) => [index('edges_pair').on(table.target, table.revision, table.kind, table.leftKey, table.rightKey)],
+  (table) => [
+    uniqueIndex('edges_pair').on(
+      table.target,
+      table.revision,
+      table.kind,
+      table.leftKey,
+      sql`coalesce(${table.rightKey}, '')`,
+    ),
+    check(
+      'edges_shape',
+      sql`(${table.state} = 'orphan' and ${table.rightKey} is null and ${table.cardinality} is null and ${table.confidence} is null and ${table.margin} is null and ${table.pinned} is null and ${table.reason} is null) or (${table.state} <> 'orphan' and ${table.rightKey} is not null and ${table.cardinality} is not null and ${table.confidence} is not null and ${table.margin} is not null and ${table.pinned} is not null and ${table.reason} is not null)`,
+    ),
+  ],
 )
 
 export const ballots = sqliteTable(
@@ -59,7 +71,9 @@ export const ballots = sqliteTable(
     terms: text('terms', {mode: 'json'}).$type<Score['terms']>().notNull(),
     won: integer('won', {mode: 'boolean'}).notNull(),
   },
-  (table) => [index('ballots_pair').on(table.target, table.revision, table.kind, table.leftKey, table.candidateKey)],
+  (table) => [
+    uniqueIndex('ballots_pair').on(table.target, table.revision, table.kind, table.leftKey, table.candidateKey),
+  ],
 )
 
 export const openings = sqliteTable(

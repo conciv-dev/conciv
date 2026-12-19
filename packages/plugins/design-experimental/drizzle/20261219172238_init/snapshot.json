@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "28127322-5328-4bf4-80b6-d0e66a826d64",
+  "id": "6c3542a9-3b5b-411e-bfc5-3067d54d9ce2",
   "prevIds": ["00000000-0000-0000-0000-000000000000"],
   "ddl": [
     {
@@ -194,7 +194,7 @@
       "table": "edges",
       "name": "state",
       "type": "text",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -213,16 +213,6 @@
     {
       "table": "edges",
       "name": "missing",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "edges",
-      "name": "listed",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -435,7 +425,7 @@
           "isExpression": false
         }
       ],
-      "isUnique": false,
+      "isUnique": true,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -461,11 +451,11 @@
           "isExpression": false
         },
         {
-          "value": "right_key",
-          "isExpression": false
+          "value": "coalesce(\"right_key\", '')",
+          "isExpression": true
         }
       ],
-      "isUnique": false,
+      "isUnique": true,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -545,6 +535,12 @@
       "columns": ["target_id"],
       "nameExplicit": false,
       "entityType": "pks"
+    },
+    {
+      "table": "edges",
+      "name": "edges_shape",
+      "value": "(\"state\" = 'orphan' and \"right_key\" is null and \"cardinality\" is null and \"confidence\" is null and \"margin\" is null and \"pinned\" is null and \"reason\" is null) or (\"state\" <> 'orphan' and \"right_key\" is not null and \"cardinality\" is not null and \"confidence\" is not null and \"margin\" is not null and \"pinned\" is not null and \"reason\" is not null)",
+      "entityType": "checks"
     }
   ],
   "renames": []

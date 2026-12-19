@@ -7,7 +7,8 @@ import type {Ballot, Edge} from '../../src/model/edge.js'
 import {persistMapping, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
 import {celLayer} from '../../src/store/cel.js'
-import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
+import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
+import {edges} from '../../src/store/store-schema.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 
 describe('the mapping the store keeps', () => {
@@ -67,14 +68,20 @@ describe('the mapping the store keeps', () => {
     })
   }
 
-  const inTemporaryStore = <Value>(use: (store: MappingStore) => Effect.Effect<Value, unknown>) => {
+  const inTemporaryStore = <Value>(
+    use: (store: MappingStore, db: Effect.Success<typeof StoreDb>) => Effect.Effect<Value, unknown>,
+  ) => {
     const directory = tempDir('design-store-')
     const layer = mappingStoreLayer(PROJECT).pipe(
-      Layer.provide(Layer.merge(storeDbLayer(join(directory, 'store')), celLayer)),
+      Layer.provideMerge(Layer.merge(storeDbLayer(join(directory, 'store')), celLayer)),
       Layer.provide(NodeFileSystem.layer),
     )
     return Effect.runPromise(
-      Effect.flatMap(MappingStore, use).pipe(Effect.provide(layer), Effect.scoped) as Effect.Effect<Value>,
+      Effect.all([MappingStore, StoreDb]).pipe(
+        Effect.flatMap(([store, db]) => use(store, db)),
+        Effect.provide(layer),
+        Effect.scoped,
+      ) as Effect.Effect<Value>,
     )
   }
 
@@ -171,5 +178,68 @@ describe('the mapping the store keeps', () => {
       ['c', 'lost', 'gone'],
       ['d', 'orphan', 'gone'],
     ])
+  })
+
+  it('writes a revision twice without doubling a row, and refuses a duplicate underneath', async () => {
+    const twice = await inTemporaryStore((store, db) =>
+      Effect.gen(function* () {
+        yield* store.write({...TARGET, mapping: MAPPING})
+        const once = yield* store.edgesWhere({...TARGET})
+        const banded = yield* store.calibration({...TARGET, bands: [0.1, 0.5]})
+        yield* store.write({...TARGET, mapping: MAPPING})
+        const again = yield* store.edgesWhere({...TARGET})
+        const rewritten = yield* store.calibration({...TARGET, bands: [0.1, 0.5]})
+        const row = (yield* db.select().from(edges).limit(1))[0]
+        const doubled = yield* Effect.exit(
+          db.insert(edges).values({...row, seq: undefined} as typeof edges.$inferInsert),
+        )
+        return {once: once.total, again: again.total, banded, rewritten, doubled: Exit.isFailure(doubled)}
+      }),
+    )
+    expect(twice.again).toBe(twice.once)
+    expect(twice.rewritten).toEqual(twice.banded)
+    expect(twice.doubled).toBe(true)
+  })
+
+  it('refuses a row the model could not read back, whatever the column it is missing', async () => {
+    const refused = await inTemporaryStore((store, db) =>
+      Effect.gen(function* () {
+        const orphanOnly = reviveMapping({
+          edges: [],
+          standings: [{node: ORPHAN, standing: {state: 'orphan', tried: []}}],
+          revision: 1,
+        })
+        const unnamed = yield* Effect.exit(store.write({...TARGET, mapping: orphanOnly}))
+        const unstanding = yield* Effect.exit(
+          store.write({...TARGET, mapping: reviveMapping({edges: [WIDE], standings: [], revision: 1})}),
+        )
+        yield* store.write({...TARGET, mapping: MAPPING})
+        const target = (yield* db.select().from(edges).limit(1))[0]?.target ?? 0
+        const halfEdge = yield* Effect.exit(
+          db.insert(edges).values({
+            target,
+            revision: 9,
+            at: 0,
+            kind: 'fom-dom',
+            leftKey: 'z',
+            rightKey: '9',
+            state: 'matched',
+            runs: 1,
+            missing: 0,
+            cardinality: 'one',
+            confidence: 0.5,
+            margin: null,
+            pinned: false,
+            reason: 'vote',
+          }),
+        )
+        return {
+          unnamed: Exit.isFailure(unnamed),
+          unstanding: Exit.isFailure(unstanding),
+          halfEdge: Exit.isFailure(halfEdge),
+        }
+      }),
+    )
+    expect(refused).toEqual({unnamed: true, unstanding: true, halfEdge: true})
   })
 })

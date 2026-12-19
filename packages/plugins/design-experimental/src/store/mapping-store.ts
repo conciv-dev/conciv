@@ -142,7 +142,6 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   state: row.state,
   runs: row.runs,
   missing: row.missing,
-  listed: row.listed,
   cardinality: row.cardinality,
   confidence: row.confidence,
   margin: row.margin,

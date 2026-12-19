@@ -69,6 +69,8 @@ const edgeColumns = (edge: Edge | null) =>
 
 const MISPLACED_STANDING = 'a standing is held at the node its edge leaves, and this one is not'
 
+const UNSTANDING = 'an edge in a mapping carries no standing, and the table keeps one row per standing'
+
 const UNNAMED_KIND = 'a mapping whose only standing is an orphan does not say which kinds it paired'
 
 const readOnlyKind = (mapping: Mapping): EdgeKind => {
@@ -79,8 +81,7 @@ const readOnlyKind = (mapping: Mapping): EdgeKind => {
 }
 
 export const rowsOfMapping = (mapping: Mapping): readonly EdgeWrite[] => {
-  const listed = new Set(mapping.edges.map(readSides))
-  const standings = mapping.standings.map((entry): EdgeWrite => {
+  const rows = mapping.standings.map((entry): EdgeWrite => {
     const edge = standsOn(entry.standing)
     if (edge !== null && address(edge.left) !== address(entry.node)) throw new Error(MISPLACED_STANDING)
     return {
@@ -89,31 +90,18 @@ export const rowsOfMapping = (mapping: Mapping): readonly EdgeWrite[] => {
       state: entry.standing.state,
       runs: entry.standing.state === 'matched' || entry.standing.state === 'tentative' ? entry.standing.runs : 0,
       missing: entry.standing.state === 'lost' ? entry.standing.missing : 0,
-      listed: edge !== null && listed.has(readSides(edge)),
       ...edgeColumns(edge),
       ballots: readBallots(entry.standing, edge),
     }
   })
-  const held = new Set(
-    standings.flatMap((row) => (row.rightKey === null ? [] : [`${row.kind}|${row.leftKey}|${row.rightKey}`])),
+  const stood = new Set(
+    mapping.standings.flatMap((entry) => {
+      const edge = standsOn(entry.standing)
+      return edge === null ? [] : [readSides(edge)]
+    }),
   )
-  const bare = mapping.edges.flatMap((edge): readonly EdgeWrite[] =>
-    held.has(readSides(edge))
-      ? []
-      : [
-          {
-            kind: edge.kind,
-            leftKey: edge.left.key,
-            state: null,
-            runs: 0,
-            missing: 0,
-            listed: true,
-            ...edgeColumns(edge),
-            ballots: edge.reason.by === 'vote' ? edge.reason.ballots : [],
-          },
-        ],
-  )
-  return [...standings, ...bare]
+  if (mapping.edges.some((edge) => !stood.has(readSides(edge)))) throw new Error(UNSTANDING)
+  return rows
 }
 
 const readReason = (row: EdgeRow, ballots: readonly Ballot[]) => {
@@ -172,7 +160,9 @@ export const mappingOfRows = (input: {
     const edge = edgeOfRow(row, ballots)
     return {row, edge, standing: standingOfRow(row, edge, ballots)}
   })
-  const edges = read.flatMap(({row, edge}) => (row.listed && edge !== null ? [edge] : []))
+  const edges = read.flatMap(({row, edge}) =>
+    edge !== null && (row.state === 'matched' || row.state === 'tentative') ? [edge] : [],
+  )
   const standings = read.flatMap(({row, standing}): readonly StandingEntry[] =>
     standing === null ? [] : [{node: {model: edgeModels(row.kind)[0], key: row.leftKey}, standing}],
   )

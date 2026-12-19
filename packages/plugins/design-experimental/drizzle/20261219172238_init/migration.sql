@@ -20,10 +20,9 @@ CREATE TABLE `edges` (
 	`kind` text NOT NULL,
 	`left_key` text NOT NULL,
 	`right_key` text,
-	`state` text,
+	`state` text NOT NULL,
 	`runs` integer NOT NULL,
 	`missing` integer NOT NULL,
-	`listed` integer NOT NULL,
 	`cardinality` text,
 	`confidence` real,
 	`margin` real,
@@ -32,7 +31,8 @@ CREATE TABLE `edges` (
 	`reason_detail` text,
 	`moved_from` text,
 	`moved_why` text,
-	CONSTRAINT `fk_edges_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`)
+	CONSTRAINT `fk_edges_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),
+	CONSTRAINT "edges_shape" CHECK(("state" = 'orphan' and "right_key" is null and "cardinality" is null and "confidence" is null and "margin" is null and "pinned" is null and "reason" is null) or ("state" <> 'orphan' and "right_key" is not null and "cardinality" is not null and "confidence" is not null and "margin" is not null and "pinned" is not null and "reason" is not null))
 );
 --> statement-breakpoint
 CREATE TABLE `openings` (
@@ -52,6 +52,6 @@ CREATE TABLE `targets` (
 	`design_node` text NOT NULL
 );
 --> statement-breakpoint
-CREATE INDEX `ballots_pair` ON `ballots` (`target_id`,`revision`,`kind`,`left_key`,`candidate_key`);--> statement-breakpoint
-CREATE INDEX `edges_pair` ON `edges` (`target_id`,`revision`,`kind`,`left_key`,`right_key`);--> statement-breakpoint
+CREATE UNIQUE INDEX `ballots_pair` ON `ballots` (`target_id`,`revision`,`kind`,`left_key`,`candidate_key`);--> statement-breakpoint
+CREATE UNIQUE INDEX `edges_pair` ON `edges` (`target_id`,`revision`,`kind`,`left_key`,coalesce("right_key", ''));--> statement-breakpoint
 CREATE UNIQUE INDEX `targets_ref` ON `targets` (`project`,`route`,`design_file`,`design_node`);
