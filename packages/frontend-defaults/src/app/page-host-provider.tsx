@@ -1,7 +1,7 @@
-import {createContext, onCleanup, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {createContext, onCleanup, untrack, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {insert} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {createElementSize, createWindowSize} from '@solid-primitives/resize-observer'
+import {createElementSize, createWindowSize, getElementSize, getWindowSize} from '@solid-primitives/resize-observer'
 import {widgetErrors} from '@conciv/errors'
 import type {ConcivSurface} from '@conciv/types/config-types'
 import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
@@ -16,6 +16,7 @@ type PageHost = {
   readonly width: Accessor<number>
   readonly height: Accessor<number>
   readonly phone: Accessor<boolean>
+  readonly settled: Accessor<boolean>
 }
 
 const PageHostContext = createContext<PageHost>()
@@ -101,8 +102,16 @@ function openHostElement(host: Extract<Platform['host'], {kind: 'element'}>): Sh
 }
 
 function pageHost(root: ShadowRoot | Document): PageHost {
-  const size = root instanceof ShadowRoot ? createElementSize(root.host) : createWindowSize()
-  return {root, width: () => size.width, height: () => size.height, phone: () => isPhoneBox(size)}
+  const element = root instanceof ShadowRoot ? root.host : null
+  const size = element ? createElementSize(element) : createWindowSize()
+  const readNow = (): {width: number | null; height: number | null} =>
+    element ? getElementSize(element) : getWindowSize()
+  const settled = (): boolean =>
+    untrack(() => {
+      const now = readNow()
+      return now.width === size.width && now.height === size.height
+    })
+  return {root, width: () => size.width, height: () => size.height, phone: () => isPhoneBox(size), settled}
 }
 
 export function PageHostProvider(props: ParentProps): JSX.Element {

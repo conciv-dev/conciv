@@ -63,6 +63,7 @@ export function createLauncherLayout() {
 
   return {
     viewport,
+    settled: page.settled,
     narrow,
     held,
     hold,
