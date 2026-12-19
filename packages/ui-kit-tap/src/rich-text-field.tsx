@@ -228,6 +228,10 @@ export function RichTextField(props: {
   const dismissMenu = (char: string): void => {
     if (editorView) dismissTrigger(editorView, suggestions, char)
   }
+  const releaseEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || menu.access.state() !== null) return
+    for (const {char} of suggestions) if (char !== undefined) dismissMenu(char)
+  }
 
   onMount(() => {
     if (!host) return
@@ -243,6 +247,7 @@ export function RichTextField(props: {
             if (history) return applyHistory(editor, history)
             if (insideComposition(editorState, event)) return false
             if (triggerMenuKeyDown(menu.access, event, {dismiss: dismissMenu, tabCommits: false})) return true
+            releaseEscape(event)
             if (backspaceAtStartAction(editorState, event, props.onBackspaceAtStart)) return true
             return enterAction(editor, event, submitDraft)
           } finally {

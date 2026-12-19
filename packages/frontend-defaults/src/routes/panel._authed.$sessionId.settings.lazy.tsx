@@ -22,8 +22,6 @@ import {Icon} from '@conciv/ui-kit-chat'
 import {Route as SettingsRoute} from './panel._authed.$sessionId.settings'
 import {CHAT_INSET_END} from '../pane/inset-classes.js'
 import {useRpc} from '../app/engine-provider.js'
-import {onEscape} from '../lib/escape.js'
-import {useSettingsExitLink} from '../lib/view-link.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const SCOPE = 'min-h-11 px-1.5'
@@ -113,15 +111,10 @@ function SettingsLayout(): JSX.Element {
     const tab = tabs().find((candidate) => candidate.id === id)
     if (tab) void router.navigate(tab.link)
   }
-  const exit = useSettingsExitLink()
-  const escape = onEscape(() => {
-    const link = exit()
-    if (link) void router.navigate(link)
-  })
   const changeScope = (scope: SettingsScope) =>
     void router.navigate({to: '.', search: (previous) => ({...previous, scope})})
   return (
-    <div class={PAGE} onKeyDown={escape}>
+    <div class={PAGE}>
       <SettingsHeader
         class="ps-chat-inset pe-3"
         title="Settings"
