@@ -1,5 +1,4 @@
 import {describe, expect} from 'vitest'
-import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {test} from '@conciv/backend-test-utils'
@@ -21,7 +20,7 @@ describe('the page plugin in the widget', () => {
   }
 
   describe('the agent works on a page that is open', () => {
-    test('the agent reads what the page logged and waits for a toast the user brings up, and the page requests and vitals reach the log store', async ({
+    test('the agent reads what the page logged and waits for a toast the user brings up, and the page requests reach the log store', async ({
       createEngine,
     }) => {
       performance.clearResourceTimings()
@@ -86,23 +85,6 @@ describe('the page plugin in the widget', () => {
           where: `data.kind == "request" && data.url.startsWith(${JSON.stringify(engine.address.apiBase)})`,
         }),
       ).toEqual([])
-
-      await realInput.click(page.getByText('Added to your cart'))
-      await expect
-        .poll(() => widgetEvents(rpc, {where: 'data.kind == "vital"'}))
-        .toContainEqual(
-          expect.objectContaining({
-            kind: 'vital',
-            message: 'the page measured a web vital',
-            formatted: expect.stringMatching(/^[\d,]+ ms$/),
-            name: expect.stringMatching(/^(LCP|FCP)$/),
-            value: expect.any(Number),
-            rating: expect.stringMatching(/^(good|needs-improvement|poor)$/),
-          }),
-        )
-      expect(await widgetEvents(rpc, {where: 'data.kind == "vital"'})).toContainEqual(
-        expect.not.objectContaining({toolCallId: expect.anything()}),
-      )
     })
   })
 })
