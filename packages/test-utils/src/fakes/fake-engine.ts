@@ -153,7 +153,13 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     const token = options.loggedIn === false ? undefined : (required ?? '')
     const made = fakeConnection(router, access, () => reading.version, {token, ...connectOptions})
     access.connections.add(made)
-    return made.connection
+    return {
+      ...made.connection,
+      dispose: () => {
+        access.connections.delete(made)
+        made.connection.dispose()
+      },
+    }
   }
   const connection = connect()
   const drop = (): void => {

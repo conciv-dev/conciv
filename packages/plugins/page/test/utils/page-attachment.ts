@@ -1,3 +1,4 @@
+import {onTestFinished} from 'vitest'
 import {z} from 'zod'
 import {browserClient, type BrowserClient, type Engine} from '@conciv/backend-test-utils'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
@@ -34,6 +35,7 @@ export async function openPage(engine: Engine, opened?: OpenedTab): Promise<Brow
   const page = {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: tab.visible ?? true}
   const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
   const socket = browserClient(engine.address.apiBase, {token: engine.address.token, page: () => page})
+  onTestFinished(() => socket.close())
   await shown.arrived
   return socket
 }
