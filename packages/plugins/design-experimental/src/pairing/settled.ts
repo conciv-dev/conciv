@@ -1,0 +1,67 @@
+import type {Edge} from '../model/edge.js'
+import type {AnyNode} from '../model/nodes.js'
+import type {Ref} from '../model/ref.js'
+import type {Tree} from '../model/tree.js'
+import type {Settled} from '../services/scorer.js'
+import {readChildren} from './placement.js'
+
+export type Lineage = {
+  readonly parents: ReadonlyMap<string, string>
+  readonly descendants: ReadonlyMap<string, number>
+}
+
+export const readLineage = (tree: Tree<AnyNode>): Lineage => {
+  const keyed = new Map<AnyNode, string>(Object.entries(tree.byKey).map(([key, node]) => [node, key]))
+  const parents = new Map<string, string>()
+  for (const [node, key] of keyed)
+    for (const child of readChildren(node)) {
+      const childKey = keyed.get(child)
+      if (childKey !== undefined) parents.set(childKey, key)
+    }
+  const descendants = new Map<string, number>()
+  for (const key of keyed.values()) {
+    let walk = parents.get(key)
+    const seen = new Set<string>([key])
+    while (walk !== undefined && !seen.has(walk)) {
+      seen.add(walk)
+      descendants.set(walk, (descendants.get(walk) ?? 0) + 1)
+      walk = parents.get(walk)
+    }
+  }
+  return {parents, descendants}
+}
+
+const readAncestors = (lineage: Lineage, key: string): readonly string[] => {
+  const line: string[] = []
+  const seen = new Set<string>([key])
+  let walk = lineage.parents.get(key)
+  while (walk !== undefined && !seen.has(walk)) {
+    seen.add(walk)
+    line.push(walk)
+    walk = lineage.parents.get(walk)
+  }
+  return line
+}
+
+export const readSettled = (input: {
+  readonly left: Lineage
+  readonly right: Lineage
+  readonly edges: readonly Edge[]
+}): Settled => {
+  const shared = new Map<string, number>()
+  for (const edge of input.edges)
+    for (const above of readAncestors(input.left, edge.left.key))
+      for (const over of readAncestors(input.right, edge.right.key)) {
+        const cell = `${above}|${over}`
+        shared.set(cell, (shared.get(cell) ?? 0) + 1)
+      }
+  return {
+    below: (left: Ref, right: Ref) => ({
+      shared: shared.get(`${left.key}|${right.key}`) ?? 0,
+      left: input.left.descendants.get(left.key) ?? 0,
+      right: input.right.descendants.get(right.key) ?? 0,
+    }),
+  }
+}
+
+export const NOTHING_SETTLED: Settled = {below: () => ({shared: 0, left: 0, right: 0})}

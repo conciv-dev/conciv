@@ -25,6 +25,7 @@
   "dependencies": {
     "effect": "catalog:",
     "evlog": "catalog:",
+    "linear-sum-assignment": "1.0.9",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -37,6 +38,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 54
+    "testBudget": 55
   }
 }

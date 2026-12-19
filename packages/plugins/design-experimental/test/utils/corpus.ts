@@ -308,7 +308,7 @@ const readGold = (input: {readonly rows: readonly DomRow[]; readonly fom: readon
   return links
 }
 
-const CORPUS_PAGES: readonly {readonly page: string; readonly design: string}[] = [
+export const CORPUS_PAGES: readonly {readonly page: string; readonly design: string}[] = [
   {page: 'chal1-figma', design: 'figma-tagged-nodes'},
   {page: 'chal1-figma-div', design: 'figma-tagged-nodes'},
   {page: 'chal1-figma2', design: 'figma2-nodes'},
@@ -324,7 +324,10 @@ const corpusDirectory = fileURLToPath(new URL('../fixtures/corpus/', import.meta
 
 const readJson = async (file: string): Promise<unknown> => JSON.parse(await readFile(corpusDirectory + file, 'utf8'))
 
-const loadCorpusPage = async (entry: {readonly page: string; readonly design: string}): Promise<LabelledPage> => {
+export const loadCorpusPage = async (entry: {
+  readonly page: string
+  readonly design: string
+}): Promise<LabelledPage> => {
   const parsedDom = DomFileSchema.parse(await readJson(`${entry.page}-dom.json`))
   const rows = Array.isArray(parsedDom) ? parsedDom : parsedDom.dom
   const fom = FomFileSchema.parse(await readJson(`${entry.design}.json`)).nodes

@@ -1,0 +1,41 @@
+import {Effect} from 'effect'
+import type {Score} from '../model/edge.js'
+import type {AnyNode} from '../model/nodes.js'
+import type {Ref} from '../model/ref.js'
+import type {Scorer, ScorerFactory} from '../services/scorer.js'
+import {readSide, type Sided} from './sides.js'
+import {fitTerms, readRaw, TERM_NAMES} from './weights.js'
+
+export const STRUCTURE_WEIGHT = 1
+
+const ONE_DESCENDANT = 1
+
+const sameRef = (one: Ref, other: Ref) => one.model === other.model && one.key === other.key
+
+export const measuredScorer: ScorerFactory = (input) =>
+  Effect.sync((): Scorer => {
+    const left = readSide(input.left)
+    const right = readSide(input.right)
+    const fitted = fitTerms({left, right, candidacy: input.candidacy, rules: input.rules})
+    const sided = new WeakMap<AnyNode, Sided>()
+    for (const one of [...left, ...right]) sided.set(one.node, one)
+
+    return ({left: one, right: other, context}): Score => {
+      const scoredLeft = sided.get(one)
+      const scoredRight = sided.get(other)
+      if (scoredLeft === undefined || scoredRight === undefined) return {total: 0, terms: {}}
+      const raw = readRaw({left: scoredLeft, right: scoredRight, shift: fitted.shift, scale: fitted.scale})
+      const below = context.settled.below(scoredLeft.ref, scoredRight.ref)
+      const reachable = Math.max(ONE_DESCENDANT, Math.min(below.left, below.right))
+      const seeded = context.seeds
+        .filter((seed) => sameRef(seed.left, scoredLeft.ref) && sameRef(seed.right, scoredRight.ref))
+        .reduce((sum, seed) => sum + seed.weight, 0)
+      const terms: Record<string, number> = {
+        structure: (STRUCTURE_WEIGHT * below.shared) / reachable,
+        seed: seeded,
+      }
+      for (const name of TERM_NAMES) terms[name] = fitted.weights[name] * raw[name]
+      const total = Object.values(terms).reduce((sum, value) => sum + value, 0)
+      return {total, terms}
+    }
+  })
