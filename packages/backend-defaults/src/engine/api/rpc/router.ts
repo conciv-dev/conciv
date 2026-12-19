@@ -77,7 +77,7 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
     ),
     send: os.chat.send.handler(
       handlerGen(function* ({input, context, signal, lastEventId}) {
-        const browserTabId = callerPage(context)
+        const browserTabId = yield* Effect.promise(() => callerPage(context))
         if (input.model !== undefined || input.effort !== undefined) {
           const outcome = yield* switchSessionChoice(deps.chat, input)
           if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())

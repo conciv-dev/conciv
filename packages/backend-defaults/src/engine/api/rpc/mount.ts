@@ -11,6 +11,7 @@ import {
   isHarnessSessionId,
   isSessionId,
   SessionId,
+  type BrowserTabHolder,
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
 import {rpcHeader, type RpcContext, type RpcShownPage} from '@conciv/types/rpc-types'
@@ -191,16 +192,16 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
-function callerShown(context: RpcContext): RpcShownPage | null {
-  return context.socket?.shown() ?? null
-}
-
-export function callerSettled(context: RpcContext): Promise<RpcShownPage | null> {
+function callerShown(context: RpcContext): Promise<RpcShownPage | null> {
   return context.socket?.settled() ?? Promise.resolve(null)
 }
 
-export function callerPage(context: RpcContext): BrowserTabId | null {
-  return callerShown(context)?.page ?? null
+export function callerPage(context: RpcContext): Promise<BrowserTabId | null> {
+  return callerShown(context).then((shown) => shown?.page ?? null)
+}
+
+export function callerHolder(context: RpcContext): Promise<BrowserTabHolder | null> {
+  return callerShown(context).then((shown) => shown?.holder ?? null)
 }
 
 export function headerNativeId(context: RpcContext): HarnessSessionId | null {
@@ -236,7 +237,7 @@ export function makeSessionOs(deps: RpcDeps): SessionOs {
   return os.use(
     middlewareGen(function* ({context, next}) {
       const scope = yield* callerScope(deps, context)
-      const browserTabId = callerPage(context)
+      const browserTabId = yield* Effect.promise(() => callerPage(context))
       yield* admitHubCaller(deps, {context, session: scope, browserTabId})
       return yield* next({context: {session: scope, browserTabId}})
     }),
@@ -247,7 +248,8 @@ export function makeToolCallOs(deps: RpcDeps): SessionOs {
   return os.use(
     middlewareGen(function* ({context, next}, input) {
       const scope = yield* callerScope(deps, context)
-      const browserTabId = namedPage(input) ?? callerPage(context)
+      const named = namedPage(input)
+      const browserTabId = named ?? (yield* Effect.promise(() => callerPage(context)))
       return yield* next({context: {session: scope, browserTabId}})
     }),
   )
