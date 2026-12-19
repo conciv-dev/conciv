@@ -1,8 +1,9 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {Edge, EdgeKind} from '../model/edge.js'
 import type {Dialect} from '../model/dialect.js'
-import type {Band, Mapping} from '../model/mapping.js'
+import type {Band, Mapping, Standing} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Seed} from '../model/seed.js'
@@ -17,6 +18,12 @@ import {address, readSide, type Sided} from './sides.js'
 export const CANDIDATES_KEPT = 8
 
 const NO_EVIDENCE = 0
+
+const countStanding = (mapping: Mapping, state: Standing['state']) =>
+  mapping.standings.filter((entry) => entry.standing.state === state).length
+
+const countKept = (input: {readonly leftRefs: readonly Ref[]; readonly candidacy: Candidacy}) =>
+  input.leftRefs.reduce((total, left) => total + input.candidacy.of(left).length, 0)
 
 export type PairInput = {
   readonly kind: EdgeKind
@@ -130,6 +137,14 @@ export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, Des
     const leftRefs = left.map((sided) => sided.ref)
     const rightRefs = right.map((sided) => sided.ref)
     const candidacy = yield* input.pairing.candidates({left: input.left, right: input.right, keep: input.keep})
+    const kept = countKept({leftRefs, candidacy})
+    yield* Log.debug('design pairing listed its candidates', {
+      kind: input.kind,
+      leftNodes: left.length,
+      rightNodes: right.length,
+      candidatesKept: kept,
+      candidatesDropped: candidacy.dropped,
+    })
     const scorer = yield* input.pairing.scorer({
       left: input.left,
       right: input.right,
@@ -137,6 +152,7 @@ export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, Des
       rules: input.rules,
       dialect: input.dialect,
     })
+    yield* Log.debug('design pairing built its scorer', {scoredPairs: kept})
     const refuse = measuredRefusal({left, right, scorer, rules: input.rules})
     const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
     const solve = (settled: Settled, above: ReadonlyMap<string, Edge>) =>
@@ -152,11 +168,32 @@ export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, Des
       })
     const blind = yield* solve(NOTHING_SETTLED, new Map())
     const settled = readSettled({...lineage, edges: blind.value})
+    yield* Log.debug('design pairing solved blind', {blindEdges: blind.value.length, blindComplete: blind.complete})
     const grounded = yield* solve(settled, readAbove({parents: lineage.left.parents, edges: blind.value}))
+    yield* Log.debug('design pairing solved against what settled', {
+      groundedEdges: grounded.value.length,
+      groundedComplete: grounded.complete,
+    })
     const mapping = yield* input.pairing.stabiliser({
       fresh: grounded.value,
       previous: input.previous,
       band: input.band,
     })
-    return {value: mapping, complete: blind.complete && grounded.complete, pending: grounded.pending}
+    const complete = blind.complete && grounded.complete
+    yield* Log.info('design pairing settled a page', {
+      kind: input.kind,
+      leftNodes: left.length,
+      rightNodes: right.length,
+      candidatesKept: kept,
+      candidatesDropped: candidacy.dropped,
+      edges: mapping.edges.length,
+      revision: mapping.revision,
+      matched: countStanding(mapping, 'matched'),
+      tentative: countStanding(mapping, 'tentative'),
+      lost: countStanding(mapping, 'lost'),
+      orphan: countStanding(mapping, 'orphan'),
+      complete,
+      pending: grounded.pending.length,
+    })
+    return {value: mapping, complete, pending: grounded.pending}
   })

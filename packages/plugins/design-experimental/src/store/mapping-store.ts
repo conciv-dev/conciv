@@ -3,6 +3,7 @@ import {SqliteClient} from '@effect/sql-sqlite-node'
 import {and, count, desc, eq, gte, isNotNull, lte, sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {reviveMapping, type Mapping} from '../model/mapping.js'
@@ -236,6 +237,7 @@ export const mappingStoreLayer = (project: string) =>
           const target = yield* findTarget(db, project, input)
           if (target === null) return null
           const revision = yield* newestRevision(db, target)
+          yield* Log.debug('design store read a mapping', {route: input.route, revision})
           return revision === null ? null : yield* readRevision(db, target, revision)
         })
 
@@ -276,6 +278,12 @@ export const mappingStoreLayer = (project: string) =>
             })),
           )
           if (cast.length > 0) yield* db.insert(ballots).values(cast).pipe(Effect.mapError(storeFailed))
+          yield* Log.debug('design store wrote a mapping', {
+            route: input.route,
+            revision,
+            edgeRows: rows.length,
+            ballotRows: cast.length,
+          })
         })
 
       const readOpenings: MappingStore['openings'] = (file) =>
