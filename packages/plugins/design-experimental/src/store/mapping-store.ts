@@ -255,19 +255,6 @@ export const mappingStoreLayer = (project: string) =>
             try: () => rowsOfMapping(input.mapping),
             catch: (cause) => designErrors.STORE({detail: readDetail(cause)}),
           })
-          yield* db
-            .delete(edges)
-            .where(and(eq(edges.target, target), eq(edges.revision, revision)))
-            .pipe(Effect.mapError(storeFailed))
-          yield* db
-            .delete(ballots)
-            .where(and(eq(ballots.target, target), eq(ballots.revision, revision)))
-            .pipe(Effect.mapError(storeFailed))
-          if (rows.length > 0)
-            yield* db
-              .insert(edges)
-              .values(rows.map(({ballots: _cast, ...row}) => ({...row, target, revision, at})))
-              .pipe(Effect.mapError(storeFailed))
           const cast = rows.flatMap((row) =>
             row.ballots.map((ballot) => ({
               target,
@@ -281,7 +268,19 @@ export const mappingStoreLayer = (project: string) =>
               won: ballot.won,
             })),
           )
-          if (cast.length > 0) yield* db.insert(ballots).values(cast).pipe(Effect.mapError(storeFailed))
+          yield* db
+            .transaction((tx) =>
+              Effect.gen(function* () {
+                yield* tx.delete(edges).where(and(eq(edges.target, target), eq(edges.revision, revision)))
+                yield* tx.delete(ballots).where(and(eq(ballots.target, target), eq(ballots.revision, revision)))
+                if (rows.length > 0)
+                  yield* tx
+                    .insert(edges)
+                    .values(rows.map(({ballots: _cast, ...row}) => ({...row, target, revision, at})))
+                if (cast.length > 0) yield* tx.insert(ballots).values(cast)
+              }),
+            )
+            .pipe(Effect.mapError(storeFailed))
           yield* Log.debug('design store wrote a mapping', {
             route: input.route,
             revision,
