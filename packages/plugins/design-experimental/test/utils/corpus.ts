@@ -308,7 +308,7 @@ const readGold = (input: {readonly rows: readonly DomRow[]; readonly fom: readon
   return links
 }
 
-export const CORPUS_PAGES: readonly {readonly page: string; readonly design: string}[] = [
+const CORPUS_PAGES: readonly {readonly page: string; readonly design: string}[] = [
   {page: 'chal1-figma', design: 'figma-tagged-nodes'},
   {page: 'chal1-figma-div', design: 'figma-tagged-nodes'},
   {page: 'chal1-figma2', design: 'figma2-nodes'},
@@ -320,7 +320,7 @@ export const CORPUS_PAGES: readonly {readonly page: string; readonly design: str
   {page: 'tag2-figma5-2-div', design: 'figma5-tagged-nodes'},
 ]
 
-const corpusDirectory = fileURLToPath(new URL('../fixtures/corpus/', import.meta.url))
+export const corpusDirectory = fileURLToPath(new URL('../fixtures/corpus/', import.meta.url))
 
 const readJson = async (file: string): Promise<unknown> => JSON.parse(await readFile(corpusDirectory + file, 'utf8'))
 
