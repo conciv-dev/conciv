@@ -179,7 +179,7 @@ export type EngineSocket = Pick<WSContext, 'close'>
 export type TrustedBrowsers = {
   has: (token: string) => boolean
   grant: (requester: BrowserRequester, grantedAt: number) => Promise<string>
-  hold: (socket: EngineSocket, token: string) => () => void
+  hold: (socket: EngineSocket, held: {readonly token: string; readonly revoked: () => void}) => () => void
   close: () => void
 }
 
@@ -199,7 +199,7 @@ async function trustedHashes(stateDir: string, runtime: EngineRuntime): Promise<
 
 export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRuntime): Promise<TrustedBrowsers> {
   await createConcivStateDir(stateDir)
-  const sockets = new Map<EngineSocket, {hash: string}>()
+  const sockets = new Map<EngineSocket, {hash: string; revoked: () => void}>()
   const trusted = {hashes: await trustedHashes(stateDir, runtime), turns: Promise.resolve()}
   const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
     const turn = trusted.turns.then(run)
@@ -218,8 +218,9 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
       promiseInUnit(() =>
         inTurn(reread).then(() => {
           for (const [socket, held] of sockets) {
-            if (!trusted.hashes.has(held.hash))
-              socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
+            if (trusted.hashes.has(held.hash)) continue
+            held.revoked()
+            socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
           }
         }),
       ),
@@ -235,8 +236,8 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
         await reread()
         return token
       }),
-    hold: (socket, token) => {
-      const held = {hash: tokenHash(token)}
+    hold: (socket, holding) => {
+      const held = {hash: tokenHash(holding.token), revoked: holding.revoked}
       if (!trusted.hashes.has(held.hash)) return () => {}
       sockets.set(socket, held)
       return () => {
@@ -277,7 +278,10 @@ function makeUnauthorizedPages(): UnauthorizedPages {
 export type ConnectionTrust = {
   trusts: (token: string | undefined) => boolean
   isEngine: (token: string | undefined) => boolean
-  trustConnection: (socket: EngineSocket, token: string) => (() => void) | null
+  trustConnection: (
+    socket: EngineSocket,
+    held: {readonly token: string; readonly revoked: () => void},
+  ) => (() => void) | null
   unauthorized: UnauthorizedPages
 }
 
@@ -287,7 +291,7 @@ export function makeConnectionTrust(agentToken: string, browsers: TrustedBrowser
   return {
     trusts,
     isEngine,
-    trustConnection: (socket, token) => (trusts(token) ? browsers.hold(socket, token) : null),
+    trustConnection: (socket, held) => (trusts(held.token) ? browsers.hold(socket, held) : null),
     unauthorized: makeUnauthorizedPages(),
   }
 }

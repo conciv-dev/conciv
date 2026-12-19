@@ -33,6 +33,7 @@ type SocketGateState = {readonly phase: 'connecting'} | OpenSocket | {readonly p
 type SocketGateEvent =
   | {readonly type: 'opened'; readonly socket: EngineSocket}
   | {readonly type: 'admitted'; readonly hold: () => void}
+  | {readonly type: 'revoked'}
   | {readonly type: 'presented'; readonly tab: BrowserTab}
   | {readonly type: 'showing'; readonly tab: BrowserTab; readonly showing: Showing}
   | {readonly type: 'settled'; readonly tab: BrowserTab; readonly acquired: Acquired}
@@ -78,6 +79,14 @@ function admitted(state: OpenSocket, hold: () => void): SocketGateTransition {
   return {state: trusted, effects: seen === undefined ? [] : [{type: 'show', tab: seen}]}
 }
 
+function revoked(state: OpenSocket): SocketGateTransition {
+  if (!state.trusted) return {state, effects: []}
+  return {
+    state: {phase: 'open', socket: state.socket, trusted: false, seen: state.page?.tab},
+    effects: letGoOfOpen(state),
+  }
+}
+
 function presented(state: OpenSocket, tab: BrowserTab): SocketGateTransition {
   if (!state.trusted) {
     if (state.seen !== undefined && state.seen.id !== tab.id) return {state, effects: []}
@@ -115,6 +124,7 @@ function transitionSocketGate(state: SocketGateState, event: SocketGateEvent): S
         state.phase === 'open'
           ? admitted(state, admit.hold)
           : {state, effects: [{type: 'let-go', release: admit.hold}]},
+      revoked: (): SocketGateTransition => (state.phase === 'open' ? revoked(state) : {state, effects: []}),
       presented: (present): SocketGateTransition =>
         state.phase === 'open' ? presented(state, present.tab) : {state, effects: []},
       showing: (page): SocketGateTransition => showing(state, page),
@@ -163,7 +173,7 @@ export function rpcSocketGate(
   const admit = (token: string): boolean => {
     const current = held.state
     if (current.phase !== 'open') return false
-    const hold = trust.trustConnection(current.socket, token)
+    const hold = trust.trustConnection(current.socket, {token, revoked: () => apply({type: 'revoked'})})
     if (hold === null) return false
     apply({type: 'admitted', hold})
     return exposed().access === 'all'
