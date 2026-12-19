@@ -3,13 +3,15 @@ import {corpusBench} from '../../src/bench/bench.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {CANDIDATES_KEPT} from '../../src/pairing/pair.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
-import {readSide} from '../../src/pairing/sides.js'
+import {address, readSide, type Sided} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
-import {fitTerms, TERM_NAMES, type Fitted} from '../../src/pairing/weights.js'
+import {fitTerms, readRaw, TERM_NAMES, type Fitted} from '../../src/pairing/weights.js'
 import type {Edit, LabelledPage, PageScore} from '../../src/services/bench.js'
+import type {Candidacy} from '../../src/services/candidates.js'
 import {loadCorpus} from './corpus.js'
+import {measureDependence, type Dependence, type Sample} from './dependence.js'
 
 export const REFERENCE_RATE: Readonly<Record<string, number>> = {
   'chal1-figma': 0.962,
@@ -57,6 +59,26 @@ export type Measured = {
   readonly recall: number
   readonly dropped: number
   readonly fitted: Fitted
+  readonly dependence: Dependence
+}
+
+const readSamples = (input: {
+  readonly page: LabelledPage
+  readonly left: readonly Sided[]
+  readonly right: readonly Sided[]
+  readonly candidacy: Candidacy
+  readonly fitted: Fitted
+}): readonly Sample[] => {
+  const rightByAddress = new Map(input.right.map((sided) => [address(sided.ref), sided]))
+  const gold = new Set(input.page.gold.map((link) => `${link.left.key}|${link.right.key}`))
+  return input.left.flatMap((one) =>
+    input.candidacy.of(one.ref).flatMap((ref) => {
+      const other = rightByAddress.get(address(ref))
+      if (other === undefined) return []
+      const raw = readRaw({left: one, right: other, shift: input.fitted.shift, scale: input.fitted.scale})
+      return [{one: raw.nearness, other: raw.overlap, truth: gold.has(`${one.ref.key}|${other.ref.key}`)}]
+    }),
+  )
 }
 
 export const measureCorpus = async (): Promise<readonly Measured[]> => {
@@ -74,11 +96,14 @@ export const measureCorpus = async (): Promise<readonly Measured[]> => {
       )
       const [score] = report.perPage
       if (score === undefined) throw new Error(`the bench scored no page for ${page.page}`)
+      const right = readSide(page.right)
+      const fitted = fitTerms({left, right, candidacy, rules: MEASURED_TOLERANCES})
       return {
         score,
         recall: held / page.gold.length,
         dropped: candidacy.dropped,
-        fitted: fitTerms({left, right: readSide(page.right), candidacy, rules: MEASURED_TOLERANCES}),
+        fitted,
+        dependence: measureDependence(readSamples({page, left, right, candidacy, fitted})),
       }
     }),
   )
@@ -87,6 +112,8 @@ export const measureCorpus = async (): Promise<readonly Measured[]> => {
 const PLACES = 3
 
 const WEIGHT_PLACES = 2
+
+const BIT_PLACES = 3
 
 const signed = (value: number) => (value >= 0 ? `+${value.toFixed(PLACES)}` : value.toFixed(PLACES))
 
@@ -129,6 +156,20 @@ export const formatCorpusResult = (measured: readonly Measured[]): string => {
     ]
     return `| ${cells.join(' | ')} |`
   })
+  const dependence = measured.map((one) => {
+    const {pairs, correlation, shared, truthOne, truthOther, gainOne, gainOther} = one.dependence
+    const {disjoint, gainWhereMeeting, floor} = one.dependence
+    const cells = [
+      one.score.page,
+      pairs,
+      correlation.toFixed(BIT_PLACES),
+      ...[shared, truthOne, truthOther, gainOne, gainOther].map((bits) => bits.toFixed(BIT_PLACES)),
+      disjoint.toFixed(BIT_PLACES),
+      gainWhereMeeting.toFixed(BIT_PLACES),
+      floor.toFixed(BIT_PLACES),
+    ]
+    return `| ${cells.join(' | ')} |`
+  })
   return [
     '# The first real matcher, measured on this corpus',
     '',
@@ -156,6 +197,24 @@ export const formatCorpusResult = (measured: readonly Measured[]): string => {
     `| page | ${TERM_NAMES.join(' | ')} | shift | scale | dropped |`,
     `|---|${TERM_NAMES.map(() => '---|').join('')}---|---|---|`,
     ...weights,
+    '',
+    '## Are `nearness` and `overlap` one signal or two',
+    '',
+    'Summing log-likelihood ratios assumes the terms are conditionally independent given the match, and Winkler',
+    '2006 lists a violation of that assumption as the first practical failure of the model. These two read the same',
+    'two boxes, so the assumption is measured rather than taken. `r` is the correlation between the two terms over',
+    'the candidate pairs the page generated. `shared` is the mutual information between them, and `truth` what each',
+    'carries about the gold link, both over eight equal-frequency bins and in bits. `gain` is what each still',
+    'carries about the gold link once the other is known, so a near-zero gain is a term the sum is counting twice.',
+    '`disjoint` is the share of candidate pairs whose boxes do not meet at all, where `overlap` is pinned at zero',
+    'and can say nothing; the last column is the gain of `overlap` over `nearness` on the remaining pairs alone, so',
+    'a term that only earns its place where the boxes meet would show it there and nowhere else.',
+    '`floor` is the same gain measured against a shuffled truth, averaged over five shuffles: the bias a plug-in',
+    'estimate over finite bins shows when there is nothing to find. A gain at its floor is a gain of nothing.',
+    '',
+    '| page | pairs | r | shared | truth: nearness | truth: overlap | gain: nearness | gain: overlap | disjoint | gain: overlap, meeting only | floor |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+    ...dependence,
     '',
   ].join('\n')
 }

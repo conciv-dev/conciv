@@ -40,3 +40,29 @@ the candidate pairs that candidate generation discarded.
 | tag2-figma4-3-div | 5.08 | 5.63 | 4.28 | 2.70 | 0.39 | 0.00 | 0.99 | -0.2, 2.1 | 28 | 254930 |
 | tag2-figma5-2 | 4.88 | 5.33 | 4.24 | 3.27 | 0.53 | 0.00 | 1.06 | -0.1, 0.3 | 38 | 89984 |
 | tag2-figma5-2-div | 4.75 | 5.18 | 4.31 | 3.29 | 0.56 | 0.00 | 1.06 | -0.1, 0.3 | 39 | 86728 |
+
+## Are `nearness` and `overlap` one signal or two
+
+Summing log-likelihood ratios assumes the terms are conditionally independent given the match, and Winkler
+2006 lists a violation of that assumption as the first practical failure of the model. These two read the same
+two boxes, so the assumption is measured rather than taken. `r` is the correlation between the two terms over
+the candidate pairs the page generated. `shared` is the mutual information between them, and `truth` what each
+carries about the gold link, both over eight equal-frequency bins and in bits. `gain` is what each still
+carries about the gold link once the other is known, so a near-zero gain is a term the sum is counting twice.
+`disjoint` is the share of candidate pairs whose boxes do not meet at all, where `overlap` is pinned at zero
+and can say nothing; the last column is the gain of `overlap` over `nearness` on the remaining pairs alone, so
+a term that only earns its place where the boxes meet would show it there and nowhere else.
+`floor` is the same gain measured against a shuffled truth, averaged over five shuffles: the bias a plug-in
+estimate over finite bins shows when there is nothing to find. A gain at its floor is a gain of nothing.
+
+| page | pairs | r | shared | truth: nearness | truth: overlap | gain: nearness | gain: overlap | disjoint | gain: overlap, meeting only | floor |
+|---|---|---|---|---|---|---|---|---|---|---|
+| chal1-figma | 1208 | 0.896 | 0.679 | 0.377 | 0.373 | 0.011 | 0.007 | 0.647 | 0.031 | 0.008 |
+| chal1-figma-div | 1208 | 0.895 | 0.664 | 0.344 | 0.321 | 0.025 | 0.003 | 0.647 | 0.048 | 0.008 |
+| chal1-figma2 | 784 | 0.814 | 0.730 | 0.417 | 0.397 | 0.048 | 0.028 | 0.599 | 0.014 | 0.019 |
+| chal1-figma3 | 328 | 0.858 | 0.571 | 0.370 | 0.325 | 0.068 | 0.023 | 0.558 | 0.109 | 0.051 |
+| chal1-figma4 | 4240 | 0.898 | 0.725 | 0.279 | 0.278 | 0.019 | 0.019 | 0.594 | 0.050 | 0.006 |
+| tag2-figma4-3 | 4240 | 0.914 | 0.892 | 0.290 | 0.270 | 0.035 | 0.016 | 0.502 | 0.040 | 0.005 |
+| tag2-figma4-3-div | 4240 | 0.880 | 0.668 | 0.236 | 0.199 | 0.078 | 0.041 | 0.542 | 0.055 | 0.006 |
+| tag2-figma5-2 | 2368 | 0.878 | 0.579 | 0.370 | 0.380 | 0.033 | 0.043 | 0.568 | 0.040 | 0.008 |
+| tag2-figma5-2-div | 2368 | 0.878 | 0.617 | 0.342 | 0.320 | 0.039 | 0.017 | 0.579 | 0.027 | 0.008 |
