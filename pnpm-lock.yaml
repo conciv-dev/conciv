@@ -841,6 +841,9 @@ importers:
       '@conciv/plugin-test-runner':
         specifier: workspace:*
         version: link:../../../packages/plugins/test-runner
+      '@conciv/plugin-viewport':
+        specifier: workspace:*
+        version: link:../../../packages/plugins/viewport
       '@conciv/plugin-whiteboard':
         specifier: workspace:*
         version: link:../../../packages/plugins/whiteboard
