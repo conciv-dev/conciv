@@ -1,33 +1,30 @@
-import {createMemo, Show, type JSX} from 'solid-js'
+import {createMemo, onCleanup, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createEventSignal} from '@solid-primitives/event-listener'
+import {Debouncer} from '@tanstack/pacer'
 import {z} from 'zod'
 import type {IconName, Ui, UiSegmentGroupItem} from '@conciv/frontend-plugin-api'
 import type {Size} from './rpc.js'
 
-const SMALLEST = 200
-
-const LARGEST = 4000
-
-const Side = z.int().min(SMALLEST).max(LARGEST)
+const Side = z.int().min(200).max(4000)
 
 export const SizeInput = z.object({width: Side, height: Side})
+
+const SMALLEST = Side.minValue ?? 0
+
+const LARGEST = Side.maxValue ?? 0
 
 const CUSTOM = 'custom'
 
 const OFF = 'off'
 
-const RANGE = `${Side.minValue} to ${Side.maxValue}`
+const SETTLED_MS = 300
 
-const WHOLE = !Side.safeParse(1.5).success
+const RANGE = `${SMALLEST} to ${LARGEST}`
 
-const SIGNED = Side.safeParse(-(Side.maxValue ?? 0)).success
+const STEP_KEYS: readonly string[] = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']
 
-const LONGEST = String(Side.maxValue ?? '').length
-
-const REFUSED = `A width and a height are whole numbers of pixels, ${RANGE}.`
-
-const FIELD = 'w-16 font-mono tabular-nums'
+const FIELD = 'w-24'
 
 const SIZE_GROUP = 'inline-flex items-center gap-0.5 p-0.5 rounded-md bg-hover border border-control'
 
@@ -39,7 +36,7 @@ const SWAP = 'Swap width and height'
 
 type Preset = {readonly id: string; readonly label: string; readonly icon: IconName; readonly size: Size}
 
-type Fields = {readonly width: string; readonly height: string}
+type Fields = {readonly width: number | undefined; readonly height: number | undefined}
 
 type Axis = keyof Fields
 
@@ -60,64 +57,61 @@ export function presetId(size: Size | null): string | null {
   return PRESETS.find((preset) => preset.size.width === size.width && preset.size.height === size.height)?.id ?? null
 }
 
-function readFields(size: Size): Fields {
-  return {width: String(size.width), height: String(size.height)}
-}
-
 function sizeSentence(size: Size | null): string {
   return size === null ? 'The page is at the real window size' : `The page is at ${size.width} × ${size.height}`
 }
 
-function outOfRange(value: string): boolean {
-  return value !== '' && !Side.safeParse(Number(value)).success
+function steppedAt(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('button') !== null
 }
 
-function keepTypeable(value: string): string {
-  let kept = ''
-  for (const character of value) if (typeable(kept + character)) kept += character
-  return kept
-}
-
-function typeable(value: string): boolean {
-  if (value === '') return true
-  if (value.length > LONGEST) return false
-  const asked = Number(value)
-  if (!Number.isFinite(asked) || String(asked) !== value) return false
-  if (WHOLE && !Number.isInteger(asked)) return false
-  return SIGNED || asked >= 0
+function sameSize(size: Size | null, wanted: Size): boolean {
+  return size !== null && size.width === wanted.width && size.height === wanted.height
 }
 
 type SizeFieldsProps = {
   readonly ui: Ui
   readonly fields: Fields
   readonly swappable: boolean
-  readonly showRefusal: boolean
-  readonly onWrite: (axis: Axis, value: string) => void
-  readonly onSubmit: () => void
+  readonly onWrite: (axis: Axis, value: number | undefined) => void
+  readonly onCommit: (axis: Axis, value: number | undefined) => void
+  readonly onStep: () => void
   readonly onSwap: () => void
 }
 
 function SizeFields(props: SizeFieldsProps): JSX.Element {
   return (
-    <div class={SIZE_GROUP}>
-      <props.ui.TextInput
+    <div
+      class={SIZE_GROUP}
+      onPointerUp={(event) => {
+        if (steppedAt(event.target)) props.onStep()
+      }}
+      onKeyUp={(event) => {
+        if (STEP_KEYS.includes(event.key)) props.onStep()
+      }}
+    >
+      <props.ui.NumberInput
         class={FIELD}
         label={`Width in pixels, ${RANGE}`}
+        unit="px"
+        min={SMALLEST}
+        max={LARGEST}
         value={props.fields.width}
-        invalid={outOfRange(props.fields.width)}
-        onInput={(value) => props.onWrite('width', value)}
-        onSubmit={props.onSubmit}
+        onChange={(value) => props.onWrite('width', value)}
+        onCommit={(value) => props.onCommit('width', value)}
       />
       <span aria-hidden="true" class="text-sm color-faint">
         ×
       </span>
-      <props.ui.TextInput
+      <props.ui.NumberInput
         class={FIELD}
         label={`Height in pixels, ${RANGE}`}
+        unit="px"
+        min={SMALLEST}
+        max={LARGEST}
         value={props.fields.height}
-        invalid={outOfRange(props.fields.height)}
-        onInput={(value) => props.onWrite('height', value)}
-        onSubmit={props.onSubmit}
+        onChange={(value) => props.onWrite('height', value)}
+        onCommit={(value) => props.onCommit('height', value)}
       />
       <props.ui.Tooltip value={SWAP}>
         <props.ui.IconButton icon="arrow-left-right" label={SWAP} disabled={!props.swappable} onClick={props.onSwap} />
@@ -135,61 +129,54 @@ type ViewportControlsProps = {
 
 export function ViewportControls(props: ViewportControlsProps): JSX.Element {
   const resized = createEventSignal<{resize: Event}>(window, 'resize')
-  const [draft, setDraft] = createStore<{
-    open: boolean
-    width: string
-    height: string
-    showRefusal: boolean
-    echo: {axis: Axis; text: string} | null
-  }>({open: false, width: '', height: '', showRefusal: false, echo: null})
+  const [draft, setDraft] = createStore<{open: boolean; width: number | undefined; height: number | undefined}>({
+    open: false,
+    width: undefined,
+    height: undefined,
+  })
   const atPage = createMemo<Size>(() => {
     resized()
     return props.size ?? props.real()
   })
-  const held = (): Fields => (draft.open ? {width: draft.width, height: draft.height} : readFields(atPage()))
-  const fields = (): Fields => {
-    const echo = draft.echo
-    return echo === null ? held() : {...held(), [echo.axis]: echo.text}
-  }
+  const fields = (): Fields => (draft.open ? {width: draft.width, height: draft.height} : atPage())
   const picked = () => {
     if (draft.open) return CUSTOM
     if (props.size === null) return OFF
     return presetId(props.size) ?? CUSTOM
   }
-  const asked = () => SizeInput.safeParse({width: Number(fields().width), height: Number(fields().height)})
+  const asked = () => SizeInput.safeParse(fields())
   const apply = (size: Size) => {
-    setDraft({open: presetId(size) === null, showRefusal: false, echo: null, ...readFields(size)})
+    setDraft({open: presetId(size) === null, width: size.width, height: size.height})
     props.onPick(size)
   }
-  const submit = () => {
-    const wanted = asked()
-    if (wanted.success) apply(wanted.data)
-    else setDraft('showRefusal', true)
+  const settle = new Debouncer(apply, {wait: SETTLED_MS})
+  onCleanup(() => settle.cancel())
+  const write = (axis: Axis, value: number | undefined) => {
+    const next = {...fields(), [axis]: value}
+    setDraft({open: true, ...next})
+    const wanted = SizeInput.safeParse(next)
+    if (wanted.success) settle.maybeExecute(wanted.data)
+    else settle.cancel()
+  }
+  const commit = (axis: Axis, value: number | undefined) => {
+    settle.cancel()
+    const wanted = SizeInput.safeParse({...fields(), [axis]: value})
+    if (wanted.success && !sameSize(props.size, wanted.data)) apply(wanted.data)
   }
   const swap = () => {
+    settle.cancel()
     const wanted = asked()
     if (wanted.success) apply({width: wanted.data.height, height: wanted.data.width})
-    else setDraft('showRefusal', true)
-  }
-  const write = (axis: Axis, value: string) => {
-    const kept = keepTypeable(value)
-    const now = held()
-    if (kept === now[axis]) {
-      setDraft('echo', {axis, text: value})
-      setDraft('echo', null)
-      return
-    }
-    const next = {...now, [axis]: kept}
-    setDraft({open: true, ...next, echo: null, showRefusal: outOfRange(next.width) || outOfRange(next.height)})
   }
   const choose = (value: string) => {
+    settle.cancel()
     if (value === OFF) {
-      setDraft({open: false, showRefusal: false, echo: null})
+      setDraft('open', false)
       props.onPick(null)
       return
     }
     if (value === CUSTOM) {
-      setDraft({open: true, showRefusal: false, echo: null, ...held()})
+      setDraft({open: true, ...fields()})
       return
     }
     const preset = PRESETS.find((candidate) => candidate.id === value)
@@ -206,17 +193,12 @@ export function ViewportControls(props: ViewportControlsProps): JSX.Element {
           ui={props.ui}
           fields={fields()}
           swappable={asked().success}
-          showRefusal={draft.showRefusal}
           onWrite={write}
-          onSubmit={submit}
+          onCommit={commit}
+          onStep={() => settle.flush()}
           onSwap={swap}
         />
       </div>
-      <Show when={draft.showRefusal}>
-        <p role="status" aria-live="polite" class="text-xs color-error">
-          {REFUSED}
-        </p>
-      </Show>
     </div>
   )
 }
