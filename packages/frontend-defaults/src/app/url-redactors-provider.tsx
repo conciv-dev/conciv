@@ -1,9 +1,7 @@
 import {createSignal} from 'solid-js'
 import {createSimpleContext} from './simple-context.js'
 
-type VouchedUrl = string
-
-export type RedactUrl = (href: string) => VouchedUrl
+export type RedactUrl = (href: string) => string
 
 type UrlRedactors = {
   readonly redactors: () => readonly RedactUrl[]

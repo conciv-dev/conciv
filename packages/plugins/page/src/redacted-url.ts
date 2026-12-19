@@ -83,9 +83,7 @@ export function redactedResourceUrl(url: URL): string {
 
 export function redactedUrl(href: string): string {
   const url = redactedQuery(new URL(href))
-  const pathname = vouchedPathname(url.pathname)
 
-  if (pathname === null) return url.origin
-  url.pathname = pathname
+  url.pathname = vouchedPathname(url.pathname) ?? '/'
   return url.href
 }

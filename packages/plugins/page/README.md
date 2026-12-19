@@ -59,7 +59,7 @@ sessions acting on one page never interleave; the lane goes away once its tab ha
 `ctx.browserTab.id` (`answerCommands` in `attachment.ts`) on the shell's own engine (the builtin server, where the tab
 is registered) while it is compatible and connected, whether or not a chat is attached.
 
-The `route` operation's `pathname`, `search` and `href` go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It answers only what it can vouch for: with no TanStack router in the page, or no last match to rebuild the path from, it answers the ORIGIN alone rather than the raw pathname, so a secret in the path never leaves the browser. Otherwise it drops user info, strips the magic-link parameter
+The `route` operation's `pathname`, `search` and `href` go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It answers only the parts of the url it can vouch for: with no TanStack router in the page, or no last match to rebuild the path from, the path becomes `/` rather than travelling raw, so a secret in a path segment never leaves the browser, while the query and the hash — which it judges by key and needs no router for — are redacted and kept. It drops user info, strips the magic-link parameter
 (`MAGIC_LINK_PARAM`) from the query and the hash so a login code a user pasted into the page reaches no agent-readable
 answer, and puts `[redacted]` in place of secret query and hash values and secret route params. The same answer reaches the model, outside agents through the hub,
 the terminal and the thread's tool card.
