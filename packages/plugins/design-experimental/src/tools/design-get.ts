@@ -62,7 +62,12 @@ export const designGetTool = (input: {
             })
       const output: GetOutput = {
         design,
-        regions: [{region, verdict: scorer.verdict(readScored({mapping: settled.value, complete: settled.complete}))}],
+        regions: [
+          {
+            region,
+            verdict: scorer.verdict(readScored({mapping: settled.value, complete: settled.complete, deltas: []})),
+          },
+        ],
         hints: [...hints],
         unpaired: [...readUnpaired(settled.value)],
         pins: readPins(settled.value),

@@ -1,9 +1,15 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
+import {deltaMachine} from '../check/delta-machine.js'
 import {designErrors} from '../errors/errors.js'
+import {hintMachine} from '../hint/hint-machine.js'
+import type {Hint} from '../hints/hint.js'
+import type {Delta} from '../model/check.js'
 import type {Mapping} from '../model/mapping.js'
-import type {FomNode} from '../model/nodes.js'
+import type {FomNode, Measured} from '../model/nodes.js'
+import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
+import {readFomSpine, readView} from '../model/view.js'
 import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {DesignSource} from '../services/design-source.js'
 import {CheckScorer} from '../services/check-scorer.js'
@@ -43,6 +49,34 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   revision: mapping.revision,
 })
 
+const NO_DELTAS: readonly Delta[] = []
+
+const readDeltas = (input: {
+  readonly mapping: Mapping
+  readonly tree: Tree<FomNode>
+  readonly observed: readonly Measured[]
+  readonly region: Region
+}): readonly Delta[] => {
+  const [first] = input.observed
+  if (first === undefined) return NO_DELTAS
+  const hash = `${input.tree.root.hash}:${first.dom.root.hash}:${input.region.key}:${input.mapping.revision}`
+  const projection = readView({spine: readFomSpine(input.tree), edges: input.mapping.edges})
+  const read = hintMachine({hash, projection, region: input.region, design: input.tree, observed: input.observed}, null)
+  return deltaMachine(
+    {hash, hints: read.hints, observed: input.observed, pairs: input.mapping.edges, region: input.region},
+    null,
+  ).deltas
+}
+
+const violatedHints = (deltas: readonly Delta[]): readonly Hint[] =>
+  deltas.flatMap((delta) => (delta.honoured === 'violated' ? [delta.hint] : []))
+
+const honouredRefs = (deltas: readonly Delta[]): readonly Ref[] => {
+  const held = new Map<string, Ref>()
+  for (const delta of deltas) if (delta.honoured === 'honoured') held.set(delta.pair.left.key, delta.pair.left)
+  return [...held.values()]
+}
+
 export const designCheckTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer>
   readonly tabs: OpenTabs
@@ -72,11 +106,13 @@ export const designCheckTool = (input: {
       const complete = measured.complete && measured.value.length > 0
       const mapping = stored === null ? null : narrow(stored, readRegionKeys(tree, args.region))
       const scorer = yield* CheckScorer
+      const deltas =
+        mapping === null ? NO_DELTAS : readDeltas({mapping, tree, observed: measured.value, region: args.region})
       const output: CheckOutput = {
         region: args.region,
-        verdict: mapping === null ? 'not-yet' : scorer.verdict(readScored({mapping, complete})),
-        hints: [],
-        honoured: [],
+        verdict: mapping === null ? 'not-yet' : scorer.verdict(readScored({mapping, complete, deltas})),
+        hints: [...violatedHints(deltas)],
+        honoured: [...honouredRefs(deltas)],
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
         complete,
         pending: [...measured.pending],
