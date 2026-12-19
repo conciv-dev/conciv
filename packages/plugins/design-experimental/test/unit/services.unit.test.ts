@@ -11,6 +11,7 @@ describe('the services', () => {
       'Collapser',
       'DesignSource',
       'Judge',
+      'MappingStore',
       'Measurer',
       'Resolver',
       'ScorerFactory',

@@ -12,10 +12,11 @@ describe('the pairing inputs', () => {
     expect(SeedSchema.safeParse({...seed, weight: Number.POSITIVE_INFINITY}).success).toBe(false)
   })
 
-  it('refuses a band that costs less to mint an identity than to retire one', () => {
-    const band = {incumbent: 0.05, margin: 0.1, retire: 0.3}
-    expect(BandSchema.safeParse({...band, mint: 0.5}).success).toBe(true)
-    expect(BandSchema.safeParse({...band, mint: 0.2}).success).toBe(false)
+  it('counts the runs a band mints and retires an identity over in whole runs', () => {
+    const band = {incumbent: 0.05, margin: 0.1, retire: 3}
+    expect(BandSchema.safeParse({...band, mint: 2}).success).toBe(true)
+    expect(BandSchema.safeParse({...band, mint: 1.5}).success).toBe(false)
+    expect(BandSchema.safeParse({...band, mint: -1}).success).toBe(false)
   })
 
   it('refuses a score with an unnamed term', () => {
