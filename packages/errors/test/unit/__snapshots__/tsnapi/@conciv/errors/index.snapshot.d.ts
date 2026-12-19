@@ -964,9 +964,11 @@ export declare const cliErrors: import("evlog").ErrorCatalog<"cli", {
   };
   readonly HUB_TAB_NOT_OPEN: {
     readonly status: 404;
-    readonly message: ({ tab }: {
+    readonly message: ({ tab, open }: {
       tab: string;
+      open: string;
     }) => string;
+    readonly fix: "Call list_tabs and pass one of the tab ids it prints.";
   };
   readonly NO_HANDLER: {
     readonly status: 500;

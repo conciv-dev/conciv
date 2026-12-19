@@ -144,7 +144,9 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   },
   HUB_TAB_NOT_OPEN: {
     status: 404,
-    message: ({tab}: {tab: string}) => `TAB_NOT_OPEN: tab ${tab} is not open; call list_tabs`,
+    message: ({tab, open}: {tab: string; open: string}) =>
+      `TAB_NOT_OPEN: tab ${tab} is not open; ${open.length > 0 ? `open now: ${open}` : 'no tab is open'}`,
+    fix: 'Call list_tabs and pass one of the tab ids it prints.',
   },
   NO_HANDLER: {status: 500, message: ({route}: {route: string}) => `the route ${route} has no handler`},
   EMPTY_CATALOG: {status: 500, message: 'the registry catalog returned no data'},
