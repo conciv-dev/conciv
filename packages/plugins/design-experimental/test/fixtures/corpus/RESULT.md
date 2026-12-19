@@ -11,16 +11,16 @@ the number of pairs that moved when one name was rewritten and one node was give
 
 | page | matched | missed | error | spurious | old | ref | delta | flips | recall |
 |---|---|---|---|---|---|---|---|---|---|
-| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 0.962 | -0.022 | 2 | 0.955 |
+| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 0.962 | -0.022 | 0 | 0.955 |
 | chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 0.877 | -0.015 | 1 | 0.877 |
 | chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0.990 | +0.010 | 0 | 1.000 |
 | chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0.946 | +0.027 | 0 | 0.973 |
-| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 0.970 | -0.046 | 4 | 0.997 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0.994 | -0.005 | 4 | 1.000 |
-| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 0.900 | -0.017 | 2 | 0.981 |
+| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 0.970 | -0.046 | 5 | 0.997 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0.994 | -0.005 | 0 | 1.000 |
+| tag2-figma4-3-div | 415 | 22 | 34 | 27 | 0.881 | 0.900 | -0.019 | 6 | 0.981 |
 | tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0.997 | +0.003 | 0 | 1.000 |
 | tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0.875 | +0.007 | 0 | 0.979 |
-| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | | | 13 | |
+| **all nine** | 2219 | 49 | 103 | 116 | 0.936 | | | 12 | |
 
 ## The weights the pages measured
 
@@ -31,15 +31,15 @@ the candidate pairs that candidate generation discarded.
 
 | page | geometry | text | label | family | mark | extent | shift | scale | dropped |
 |---|---|---|---|---|---|---|---|---|---|
-| chal1-figma | 4.35 | 2.94 | 2.36 | 0.98 | 3.28 | 0.63 | -0.1, 0.0 | 121 | 23254 |
-| chal1-figma-div | 4.31 | 2.94 | 2.36 | 0.95 | 2.92 | 0.62 | -0.1, 0.0 | 121 | 22952 |
-| chal1-figma2 | 3.78 | 3.51 | 2.96 | 0.60 | 0.00 | 0.67 | -0.3, -0.0 | 50 | 10388 |
-| chal1-figma3 | 3.16 | 3.44 | 2.83 | 0.61 | 0.00 | 1.01 | 0.1, 1.5 | 110 | 1722 |
-| chal1-figma4 | 5.03 | 4.13 | 2.68 | 0.42 | 0.00 | 0.87 | -0.1, 0.2 | 30 | 232670 |
-| tag2-figma4-3 | 4.86 | 4.68 | 2.99 | 0.38 | 0.00 | 1.01 | -0.2, 0.2 | 28 | 284610 |
-| tag2-figma4-3-div | 5.29 | 4.28 | 2.70 | 0.39 | 0.00 | 0.99 | -0.2, 2.1 | 28 | 254930 |
-| tag2-figma5-2 | 5.07 | 4.24 | 3.27 | 0.53 | 0.00 | 1.06 | -0.1, 0.3 | 38 | 89984 |
-| tag2-figma5-2-div | 4.93 | 4.31 | 3.29 | 0.56 | 0.00 | 1.06 | -0.1, 0.3 | 39 | 86728 |
+| chal1-figma | 4.35 | 0.00 | 0.00 | 0.98 | 3.28 | 0.63 | -0.1, 0.0 | 121 | 23254 |
+| chal1-figma-div | 4.31 | 0.00 | 0.00 | 0.95 | 2.92 | 0.62 | -0.1, 0.0 | 121 | 22952 |
+| chal1-figma2 | 3.78 | 0.00 | 0.00 | 0.60 | 0.00 | 0.67 | -0.3, -0.0 | 50 | 10388 |
+| chal1-figma3 | 3.16 | 0.00 | 0.00 | 0.61 | 0.00 | 1.01 | 0.1, 1.5 | 110 | 1722 |
+| chal1-figma4 | 5.03 | 0.00 | 0.00 | 0.42 | 0.00 | 0.87 | -0.1, 0.2 | 30 | 232670 |
+| tag2-figma4-3 | 4.86 | 0.00 | 0.00 | 0.38 | 0.00 | 1.01 | -0.2, 0.2 | 28 | 284610 |
+| tag2-figma4-3-div | 5.29 | 0.00 | 0.00 | 0.39 | 0.00 | 0.99 | -0.2, 2.1 | 28 | 254930 |
+| tag2-figma5-2 | 5.07 | 0.00 | 0.00 | 0.53 | 0.00 | 1.06 | -0.1, 0.3 | 38 | 89984 |
+| tag2-figma5-2-div | 4.93 | 0.00 | 0.00 | 0.56 | 0.00 | 1.06 | -0.1, 0.3 | 39 | 86728 |
 
 ## Why `nearness` and `overlap` are one term
 
@@ -81,53 +81,77 @@ nothing. `frequency` weights an agreement by how rare the agreeing string is in 
 `blind` drops text and label both, which is the GVT and GUIPilot design: no content in the assignment cost at
 all.
 
+`blind` is the one the matcher keeps. Seven of the nine pages score the same under all five, three of the four
+`-div` pages included; the whole difference lives on the two largest pages and never exceeds two gold links out
+of 2371, which is under a thousandth and below anything nine pages can resolve. So the configurations are one
+measurement, and the simplest of them wins: no content in the cost at all. It costs one gold link on
+`tag2-figma4-3-div` against `dice`, and it buys a text comparison that owes the pairing nothing, which is what
+lets a matched pair whose copy differs be reported as a finding rather than scored as a demerit. The four
+losers stay selectable, `KEPT_TEXT` names the winner, and the per-page rows below are why.
+
 `agreeGivenMatch` is the share of text-bearing design nodes that have an exactly agreeing candidate,
 `agreeByChance` the same share over random text-bearing pairs from the page, and `onAgreement` /
 `onDisagreement` are their log ratios, the weight the model gives each level. `missingLevel` is where a pair
 with text on one side only sits between those two weights. `typicalWeight` is the mean log frequency weight
-over random text-bearing pairs, the divisor that keeps a rare string in scale.
+over random text-bearing pairs, the divisor that keeps a rare string in scale. `weight: text` and
+`weight: label` are what those two terms measured on that page under that configuration, so a block of zeroes
+is a channel the cost cannot hear and the numbers beside it are what the channel was worth when it could.
+### text: `blind`
+
+| page | matched | missed | error | spurious | old | flips | weight: text | weight: label |
+|---|---|---|---|---|---|---|---|---|
+| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 0 | 0.00 | 0.00 |
+| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 | 0.00 | 0.00 |
+| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 | 0.00 | 0.00 |
+| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 0.00 | 0.00 |
+| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 5 | 0.00 | 0.00 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 | 0.00 | 0.00 |
+| tag2-figma4-3-div | 415 | 22 | 34 | 27 | 0.881 | 6 | 0.00 | 0.00 |
+| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 0.00 | 0.00 |
+| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 0.00 | 0.00 |
+| **all nine** | 2219 | 49 | 103 | 116 | 0.936 | 12 |  |  |
 ### text: `dice`
 
-| page | matched | missed | error | spurious | old | flips |
-|---|---|---|---|---|---|---|
-| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 2 |
-| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 |
-| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 |
-| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 |
-| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 4 |
-| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 2 |
-| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 |
-| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 |
-| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | 13 |
+| page | matched | missed | error | spurious | old | flips | weight: text | weight: label |
+|---|---|---|---|---|---|---|---|---|
+| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 2 | 2.94 | 2.36 |
+| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 | 2.94 | 2.36 |
+| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 | 3.51 | 2.96 |
+| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 3.44 | 2.83 |
+| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 | 4.13 | 2.68 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 4 | 4.68 | 2.99 |
+| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 2 | 4.28 | 2.70 |
+| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 4.24 | 3.27 |
+| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 4.31 | 3.29 |
+| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | 13 |  |  |
 ### text: `none`
 
-| page | matched | missed | error | spurious | old | flips |
-|---|---|---|---|---|---|---|
-| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 1 |
-| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 |
-| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 |
-| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 |
-| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 |
-| tag2-figma4-3-div | 414 | 23 | 34 | 28 | 0.879 | 2 |
-| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 |
-| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 |
-| **all nine** | 2218 | 50 | 103 | 117 | 0.935 | 8 |
+| page | matched | missed | error | spurious | old | flips | weight: text | weight: label |
+|---|---|---|---|---|---|---|---|---|
+| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 1 | 0.00 | 2.36 |
+| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 | 0.00 | 2.36 |
+| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 | 0.00 | 2.96 |
+| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 0.00 | 2.83 |
+| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 | 0.00 | 2.68 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 | 0.00 | 2.99 |
+| tag2-figma4-3-div | 414 | 23 | 34 | 28 | 0.879 | 2 | 0.00 | 2.70 |
+| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 0.00 | 3.27 |
+| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 0.00 | 3.29 |
+| **all nine** | 2218 | 50 | 103 | 117 | 0.935 | 8 |  |  |
 ### text: `levels`
 
-| page | matched | missed | error | spurious | old | flips |
-|---|---|---|---|---|---|---|
-| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 2 |
-| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 |
-| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 |
-| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 |
-| chal1-figma4 | 365 | 21 | 10 | 38 | 0.922 | 5 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 |
-| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 4 |
-| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 |
-| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 |
-| **all nine** | 2219 | 50 | 102 | 115 | 0.936 | 12 |
+| page | matched | missed | error | spurious | old | flips | weight: text | weight: label |
+|---|---|---|---|---|---|---|---|---|
+| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 2 | 0.12 | 2.36 |
+| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 | 0.12 | 2.36 |
+| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 | 0.18 | 2.96 |
+| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 0.47 | 2.83 |
+| chal1-figma4 | 365 | 21 | 10 | 38 | 0.922 | 5 | 0.17 | 2.68 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 | 0.17 | 2.99 |
+| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 4 | 0.17 | 2.70 |
+| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 0.30 | 3.27 |
+| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 0.31 | 3.29 |
+| **all nine** | 2219 | 50 | 102 | 115 | 0.936 | 12 |  |  |
 
 | page | agreeGivenMatch | agreeByChance | onAgreement | onDisagreement | missingLevel | typicalWeight |
 |---|---|---|---|---|---|---|
@@ -142,18 +166,18 @@ over random text-bearing pairs, the divisor that keeps a rare string in scale.
 | tag2-figma5-2-div | 0.987 | 0.011 | 4.498 | -4.358 | 0.492 |  |
 ### text: `frequency`
 
-| page | matched | missed | error | spurious | old | flips |
-|---|---|---|---|---|---|---|
-| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 2 |
-| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 0 |
-| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 |
-| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 |
-| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 |
-| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 2 |
-| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 |
-| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 |
-| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | 8 |
+| page | matched | missed | error | spurious | old | flips | weight: text | weight: label |
+|---|---|---|---|---|---|---|---|---|
+| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 2 | 3.26 | 2.36 |
+| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 0 | 3.33 | 2.36 |
+| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 | 3.66 | 2.96 |
+| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 3.44 | 2.83 |
+| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 | 4.25 | 2.68 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 | 4.82 | 2.99 |
+| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 2 | 4.34 | 2.70 |
+| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 4.24 | 3.27 |
+| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 4.31 | 3.29 |
+| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | 8 |  |  |
 
 | page | agreeGivenMatch | agreeByChance | onAgreement | onDisagreement | missingLevel | typicalWeight |
 |---|---|---|---|---|---|---|
@@ -166,17 +190,3 @@ over random text-bearing pairs, the divisor that keeps a rare string in scale.
 | tag2-figma4-3-div |  |  |  |  |  | 4.705 |
 | tag2-figma5-2 |  |  |  |  |  | 4.884 |
 | tag2-figma5-2-div |  |  |  |  |  | 4.900 |
-### text: `blind`
-
-| page | matched | missed | error | spurious | old | flips |
-|---|---|---|---|---|---|---|
-| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 0 |
-| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 |
-| chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 |
-| chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 |
-| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 5 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 |
-| tag2-figma4-3-div | 415 | 22 | 34 | 27 | 0.881 | 6 |
-| tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 |
-| tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 |
-| **all nine** | 2219 | 49 | 103 | 116 | 0.936 | 12 |

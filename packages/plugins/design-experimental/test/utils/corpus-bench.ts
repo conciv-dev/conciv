@@ -162,11 +162,21 @@ const ablationPreface = (): readonly string[] => [
   '`blind` drops text and label both, which is the GVT and GUIPilot design: no content in the assignment cost at',
   'all.',
   '',
+  '`blind` is the one the matcher keeps. Seven of the nine pages score the same under all five, three of the four',
+  '`-div` pages included; the whole difference lives on the two largest pages and never exceeds two gold links out',
+  'of 2371, which is under a thousandth and below anything nine pages can resolve. So the configurations are one',
+  'measurement, and the simplest of them wins: no content in the cost at all. It costs one gold link on',
+  '`tag2-figma4-3-div` against `dice`, and it buys a text comparison that owes the pairing nothing, which is what',
+  'lets a matched pair whose copy differs be reported as a finding rather than scored as a demerit. The four',
+  'losers stay selectable, `KEPT_TEXT` names the winner, and the per-page rows below are why.',
+  '',
   '`agreeGivenMatch` is the share of text-bearing design nodes that have an exactly agreeing candidate,',
   '`agreeByChance` the same share over random text-bearing pairs from the page, and `onAgreement` /',
   '`onDisagreement` are their log ratios, the weight the model gives each level. `missingLevel` is where a pair',
   'with text on one side only sits between those two weights. `typicalWeight` is the mean log frequency weight',
-  'over random text-bearing pairs, the divisor that keeps a rare string in scale.',
+  'over random text-bearing pairs, the divisor that keeps a rare string in scale. `weight: text` and',
+  '`weight: label` are what those two terms measured on that page under that configuration, so a block of zeroes',
+  'is a channel the cost cannot hear and the numbers beside it are what the channel was worth when it could.',
   '',
 ]
 
@@ -204,6 +214,8 @@ export const formatAblated = (run: Ablated): string => {
       placed.spurious,
       readOldRate(placed).toFixed(PLACES),
       one.score.flips,
+      one.fitted.weights.text.toFixed(WEIGHT_PLACES),
+      one.fitted.weights.label.toFixed(WEIGHT_PLACES),
     ]
     return `| ${cells.join(' | ')} |`
   })
@@ -216,6 +228,8 @@ export const formatAblated = (run: Ablated): string => {
     sum.spurious,
     readOldRate(sum).toFixed(PLACES),
     sum.flips,
+    '',
+    '',
   ]
   const constants = readConstants(run.measured)
   const measured =
@@ -230,8 +244,8 @@ export const formatAblated = (run: Ablated): string => {
   return [
     `### text: \`${run.strategy}\``,
     '',
-    '| page | matched | missed | error | spurious | old | flips |',
-    '|---|---|---|---|---|---|---|',
+    '| page | matched | missed | error | spurious | old | flips | weight: text | weight: label |',
+    '|---|---|---|---|---|---|---|---|---|',
     ...rows,
     `| ${totals.join(' | ')} |`,
     '',

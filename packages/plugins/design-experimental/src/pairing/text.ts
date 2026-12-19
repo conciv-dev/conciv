@@ -19,11 +19,11 @@ export const measureDice = (left: ReadonlySet<string>, right: ReadonlySet<string
   return (BIGRAM * shared) / (left.size + right.size)
 }
 
-export const TEXT_STRATEGIES = ['dice', 'none', 'levels', 'frequency', 'blind'] as const
+export const TEXT_STRATEGIES = ['blind', 'dice', 'none', 'levels', 'frequency'] as const
 
 export type TextStrategy = (typeof TEXT_STRATEGIES)[number]
 
-export const KEPT_TEXT: TextStrategy = 'dice'
+export const KEPT_TEXT: TextStrategy = 'blind'
 
 export type Texted = {
   readonly text: string
