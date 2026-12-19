@@ -24,6 +24,7 @@ import {
 
 const NEAR_START_VIEWPORTS = 3
 const GLIDE_VIEWPORTS = 2
+const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
 
 type ViewportAnchor = {mode: 'resume-following'} | {mode: 'preserve-reader-anchor'; offset: number}
 
@@ -178,7 +179,12 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   let recovery: OffsetRecovery = {phase: 'viewport-attached'}
   let restingAnchor: ViewportAnchor = {mode: 'resume-following'}
-  const readerInput = createReaderInput(config.scrollElement, {onInput: () => instance.cancelScroll()})
+  const readerInput = createReaderInput(config.scrollElement, {
+    onInput: () => instance.cancelScroll(),
+    onWheel: (event, element) => {
+      if (wheelReachesEnd(event, element)) readerInput.aim()
+    },
+  })
 
   const rememberAnchor = (element: HTMLElement): void => {
     restingAnchor =
@@ -451,4 +457,33 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       }
     },
   }
+}
+
+function wheelReachesEnd(event: WheelEvent, thread: HTMLElement): boolean {
+  const distance = wheelPixels(event, thread)
+  if (distance <= 0 || distance < remainingBelow(thread)) return false
+  const path = event.composedPath()
+  return !path.slice(0, path.indexOf(thread)).some(takesDownwardWheel)
+}
+
+function wheelPixels(event: WheelEvent, thread: HTMLElement): number {
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return event.deltaY * thread.clientHeight
+  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * measureLineHeight(thread)
+  return event.deltaY
+}
+
+function measureLineHeight(element: HTMLElement): number {
+  const style = getComputedStyle(element)
+  return Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize)
+}
+
+function remainingBelow(element: Element): number {
+  return element.scrollHeight - element.clientHeight - element.scrollTop
+}
+
+function takesDownwardWheel(target: EventTarget): boolean {
+  if (!(target instanceof Element) || target.scrollHeight <= target.clientHeight) return false
+  const style = getComputedStyle(target)
+  if (!SCROLLABLE_OVERFLOW.includes(style.overflowY)) return false
+  return remainingBelow(target) > SCROLL_END_THRESHOLD_PX || style.overscrollBehaviorY !== 'auto'
 }
