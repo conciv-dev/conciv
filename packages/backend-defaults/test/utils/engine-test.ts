@@ -46,6 +46,7 @@ type Fixtures = EngineFixtures & {
   ) => Promise<Engine>
   connect: (engine: Engine) => EngineClient
   untrusted: (engine: Engine, page?: BrowserTab) => BrowserClient
+  holding: (engine: Engine, token: string) => BrowserClient
   agentPath: (bins: string[]) => string
   openTab: (engine: Engine) => Promise<void>
   mcpAgent: (engine: Engine, headers?: Record<string, string>) => Promise<Client>
@@ -129,6 +130,15 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
       const client = browserClient(new URL(engine.address.apiBase).origin, {
         page: page === undefined ? undefined : () => page,
       })
+      clients.push(client)
+      return client
+    })
+    for (const client of clients) client.close()
+  },
+  holding: async ({task: _task}, use) => {
+    const clients: BrowserClient[] = []
+    await use((engine, token) => {
+      const client = browserClient(new URL(engine.address.apiBase).origin, {token})
       clients.push(client)
       return client
     })
