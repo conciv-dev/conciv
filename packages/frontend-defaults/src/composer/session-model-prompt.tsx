@@ -6,7 +6,7 @@ import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePane} from '../app/pane-context.js'
 import {useSessionModels} from '../data/harness-meta.js'
 import {useNotices, useAnnounce} from '../shell/notice-context.js'
-import {rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
+import {rpcErrorCode, sessionGone, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
 import type {HarnessMenuEntry} from '@conciv/types/chat-types'
 import type {PaneDraftStorage} from '../pane/draft-storage.js'
 import {useRpc} from '../app/engine-provider.js'
@@ -36,7 +36,7 @@ function switchFailure(error: unknown, target: SwitchNames): string {
   if (code === 'SESSION_RUNNING') return `Wait for the reply to finish, then switch to ${target.harness}.`
   if (code === 'UNKNOWN_HARNESS') return `${target.harness} is no longer available.`
   if (code === 'UNKNOWN_MODEL') return `${target.label} is no longer available.`
-  if (code === 'NOT_FOUND') return SESSION_NOT_FOUND_MESSAGE
+  if (sessionGone(error)) return SESSION_NOT_FOUND_MESSAGE
   return `Couldn’t switch to ${target.label}.`
 }
 

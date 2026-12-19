@@ -37,6 +37,7 @@ import {
   type NativePage,
 } from '../../sessions/session-rows.js'
 import {createChatSession, deleteSession, renameSession} from '../../sessions/session-actions.js'
+import {deletedSessionError} from '../../../turn.js'
 import type {createSessionSearch} from '../../sessions/session-search.js'
 import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount.js'
 import {inSpan} from '../../../ai.js'
@@ -254,9 +255,9 @@ export function streamHarnessMenu(harnesses: readonly HarnessAdapter[]) {
   )
 }
 
-const sameModel = (model: string | null) => (model === null ? isNull(sessions.model) : eq(sessions.model, model))
+const sameModel = (model: string | null = null) => (model === null ? isNull(sessions.model) : eq(sessions.model, model))
 
-const sameEffort = (effort: ReasoningEffort | null) =>
+const sameEffort = (effort: ReasoningEffort | null = null) =>
   effort === null ? isNull(sessions.effort) : eq(sessions.effort, effort)
 
 async function ensuredRow(chat: ChatContext, sessionId: SessionId): Promise<SessionRecord | null> {
@@ -265,13 +266,6 @@ async function ensuredRow(chat: ChatContext, sessionId: SessionId): Promise<Sess
 }
 
 type SessionChoice = {sessionId: SessionId; model?: string; effort?: ReasoningEffort | null}
-
-type CheckedChoice = {
-  before: SessionRecord | null
-  harnessKind: string
-  model?: string
-  effort: ReasoningEffort | null
-}
 
 function keptEffort(effort: ReasoningEffort | null | undefined, efforts: readonly ReasoningEffort[]) {
   return effort !== null && effort !== undefined && efforts.includes(effort) ? effort : null
@@ -283,10 +277,8 @@ async function readFallbackModel(harness: HarnessAdapter, firstListed: string | 
 
 async function checkSessionChoice(
   chat: ChatContext,
-  choice: SessionChoice,
-): Promise<CheckedChoice | 'unknown' | 'unsupported'> {
-  const before = await rowById(chat.rows, choice.sessionId)
-  const harness = await chat.harnessFor(choice.sessionId)
+  {choice, before, harness}: {choice: SessionChoice; before: SessionRecord | null; harness: HarnessAdapter},
+): Promise<{effort: ReasoningEffort | null} | 'unknown' | 'unsupported'> {
   const models = await resolveHarnessModels(harness, {signal: chat.signal})
   if (choice.model !== undefined && !models.some((listed) => listed.id === choice.model && !listed.disabled))
     return 'unknown'
@@ -294,32 +286,37 @@ async function checkSessionChoice(
   const efforts = models.find((listed) => listed.id === modelId)?.efforts ?? []
   const effort = choice.effort === undefined ? keptEffort(before?.effort, efforts) : choice.effort
   if (effort !== null && !efforts.includes(effort)) return 'unsupported'
-  return {before, harnessKind: harness.id, model: choice.model, effort}
+  return {effort}
 }
 
 export function switchSessionChoice(
   chat: ChatContext,
   choice: SessionChoice,
-): Effect.Effect<'switched' | 'missing' | 'unknown' | 'unsupported'> {
+): Effect.Effect<'switched' | 'deleted' | 'unknownHarness' | 'unknown' | 'unsupported'> {
   return Effect.gen(function* () {
-    const checked = yield* Effect.promise(() => checkSessionChoice(chat, choice))
+    const before = yield* Effect.promise(() => rowById(chat.rows, choice.sessionId))
+    if (before !== null && before.deletedAt !== null) return 'deleted' as const
+    const harness =
+      before === null ? chat.defaultHarness : chat.harnesses.find((adapter) => adapter.id === before.harnessKind)
+    if (harness === undefined) return 'unknownHarness' as const
+    const checked = yield* Effect.promise(() => checkSessionChoice(chat, {choice, before, harness}))
     if (typeof checked === 'string') return checked
     yield* Effect.promise(() => ensureRow(chat.rows, choice.sessionId))
     const written = yield* chat.db
       .update(sessions)
-      .set({model: checked.model, effort: checked.effort, updatedAt: Date.now()})
+      .set({model: choice.model, effort: checked.effort, updatedAt: Date.now()})
       .where(
         and(
           eq(sessions.id, choice.sessionId),
-          eq(sessions.harnessKind, checked.harnessKind),
-          sameModel(checked.before?.model ?? null),
-          sameEffort(checked.before?.effort ?? null),
+          isNull(sessions.deletedAt),
+          eq(sessions.harnessKind, harness.id),
+          sameModel(before?.model),
+          sameEffort(before?.effort),
         ),
       )
       .returning({id: sessions.id})
       .pipe(Effect.orDie)
     if (written.length > 0) return 'switched' as const
-    if ((yield* Effect.promise(() => rowById(chat.rows, choice.sessionId))) === null) return 'missing' as const
     return yield* switchSessionChoice(chat, choice)
   })
 }
@@ -440,7 +437,8 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     model: os.sessions.model.handler(
       handlerGen(function* ({input}) {
         const outcome = yield* switchSessionChoice(chat, {sessionId: input.sessionId, model: input.model})
-        if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
+        if (outcome === 'deleted') return yield* Effect.fail(deletedSessionError(input.sessionId))
+        if (outcome === 'unknownHarness') return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
         if (outcome === 'unknown') return yield* Effect.fail(engineErrors.UNKNOWN_MODEL())
         return {model: input.model}
       }),
@@ -470,7 +468,8 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     compact: os.sessions.compact.handler(
       handlerGen(function* ({input}) {
         const row = yield* Effect.promise(() => rowById(scope, input.sessionId))
-        if (row === null || row.deletedAt !== null) return yield* Effect.fail(engineErrors.NOT_FOUND())
+        if (row === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
+        if (row.deletedAt !== null) return yield* Effect.fail(deletedSessionError(input.sessionId))
         yield* Effect.promise(() => deps.runtime.forSession(input.sessionId).run.compact())
         return {ok: true as const}
       }),

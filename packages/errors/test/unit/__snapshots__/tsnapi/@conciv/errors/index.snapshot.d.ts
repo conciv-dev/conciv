@@ -1176,6 +1176,12 @@ export declare const engineErrorEntries: {
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
   };
+  readonly DELETED: {
+    readonly status: 410;
+    readonly message: 'the session was deleted';
+    readonly why: 'the session id names a session that was deleted, so its row is kept only as a tombstone';
+    readonly fix: 'restore that session, or start a new one';
+  };
   readonly INVALID_ARGS: {
     readonly status: 400;
     readonly message: 'the tool rejected the arguments';
@@ -1416,6 +1422,12 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'session not found';
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
+  };
+  readonly DELETED: {
+    readonly status: 410;
+    readonly message: 'the session was deleted';
+    readonly why: 'the session id names a session that was deleted, so its row is kept only as a tombstone';
+    readonly fix: 'restore that session, or start a new one';
   };
   readonly INVALID_ARGS: {
     readonly status: 400;

@@ -1,5 +1,6 @@
 import {isReachabilityError} from '@conciv/client'
-import {ErrorDetailSchema} from '@conciv/protocol'
+import {contractCode, ErrorDetailSchema} from '@conciv/protocol'
+import {engineErrors} from '@conciv/errors'
 import {ORPCError} from '@orpc/client'
 import {EvlogError} from 'evlog'
 import {z} from 'zod'
@@ -32,4 +33,11 @@ export function classifyRpcError(
 
 export function rpcErrorCode(error: unknown): string | null {
   return CodedErrorSchema.safeParse(error).data?.code ?? null
+}
+
+const SESSION_GONE_CODES: readonly string[] = [contractCode(engineErrors.NOT_FOUND), contractCode(engineErrors.DELETED)]
+
+export function sessionGone(error: unknown): boolean {
+  const code = rpcErrorCode(error)
+  return code !== null && SESSION_GONE_CODES.includes(code)
 }
