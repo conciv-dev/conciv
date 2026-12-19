@@ -12,11 +12,11 @@ import {Measurer} from '../services/measurer.js'
 import {ScorerFactory} from '../services/scorer.js'
 import {Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
-import type {DesignRef, PageRef, Region} from '../tools/schemas.js'
+import type {DesignRef, PageRef, Pasted, Region} from '../tools/schemas.js'
 
 export type SettleInput = {
   readonly design: DesignRef
-  readonly document: unknown
+  readonly document: Pasted | null
   readonly page: PageRef
   readonly region: Region | null
   readonly widths: readonly number[]
