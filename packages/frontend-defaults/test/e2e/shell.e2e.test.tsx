@@ -595,7 +595,7 @@ describe('a named widget across a remount', () => {
 
     await mountShell({engine, browserTab, id: 'docs', settings: {defaultOpen: true}})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-    expect((await browserTabsOnceCounted(engine, 1)).tabs[0]?.id).toBe(browserTab)
+    expect((await browserTabsOnceCounted(engine, 1)).tabs[0]).toMatchObject({id: browserTab, url: location.origin})
     await pressSettings(user, 'page')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()

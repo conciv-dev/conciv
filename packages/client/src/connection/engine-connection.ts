@@ -48,16 +48,15 @@ import {
 import {Socket} from 'effect/socket'
 import {focusManager} from '@tanstack/query-core'
 import {
-  CONCIV_BROWSER_TAB_HEADER,
   CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
   CONCIV_ORIGIN_HEADER,
   CONCIV_SESSION_HEADER,
-  type BrowserTabId,
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
-import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult, type SocketPage} from '@conciv/protocol'
+import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult} from '@conciv/protocol'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {
@@ -77,7 +76,6 @@ import {Log} from '@internal/log'
 
 export type RpcClientContext = RetryLinkPluginContext & {
   concivSessionId?: string
-  concivBrowserTab?: BrowserTabId
   concivOrigin?: 'hub'
   concivClient?: string
   concivHarnessSessionId?: HarnessSessionId
@@ -91,7 +89,14 @@ export type ReachabilityListener = (reachable: boolean) => void
 
 export type EngineTokenSource = () => Promise<string>
 
-export type PageSource = () => SocketPage | undefined
+export type PageSource = () => BrowserTab | undefined
+
+export type EngineConnectionSetup = {
+  readonly timings?: EngineConnectionTimings
+  readonly token?: string
+  readonly tokenSource?: EngineTokenSource
+  readonly page?: PageSource
+}
 
 export type EngineTrust = {
   isTrusted: () => boolean
@@ -216,10 +221,9 @@ function closeCode(error: Socket.SocketError): number {
 }
 
 export function callHeaders(options: ClientOptions<RpcClientContext>): Record<string, string> {
-  const {concivSessionId, concivBrowserTab, concivOrigin, concivClient, concivHarnessSessionId} = options.context
+  const {concivSessionId, concivOrigin, concivClient, concivHarnessSessionId} = options.context
   return {
     ...(concivSessionId ? {[CONCIV_SESSION_HEADER]: concivSessionId} : {}),
-    ...(concivBrowserTab ? {[CONCIV_BROWSER_TAB_HEADER]: concivBrowserTab} : {}),
     ...(concivOrigin ? {[CONCIV_ORIGIN_HEADER]: concivOrigin} : {}),
     ...(concivClient ? {[CONCIV_CLIENT_HEADER]: concivClient} : {}),
     ...(concivHarnessSessionId ? {[CONCIV_HARNESS_SESSION_HEADER]: concivHarnessSessionId} : {}),
@@ -286,11 +290,9 @@ function sourcedToken(source: EngineTokenSource): Effect.Effect<string | undefin
 
 export const makeEngineConnection = Effect.fn('EngineConnection.make')(function* (
   key: string,
-  timings: EngineConnectionTimings = defaultEngineConnectionTimings,
-  engineToken?: string,
-  engineTokenSource?: EngineTokenSource,
-  page?: PageSource,
+  setup: EngineConnectionSetup = {},
 ) {
+  const timings = setup.timings ?? defaultEngineConnectionTimings
   const services = yield* Effect.context<never>()
   const run = Effect.runPromiseWith(services)
   const runNow = Effect.runSyncWith(services)
@@ -299,8 +301,8 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const makeWebSocket = yield* Socket.WebSocketConstructor
   const live = yield* Ref.make(Option.none<Socket.WebSocketLike>())
   const connectToken = Effect.gen(function* () {
-    if (engineToken !== undefined) return engineToken
-    return engineTokenSource === undefined ? undefined : yield* sourcedToken(engineTokenSource)
+    if (setup.token !== undefined) return setup.token
+    return setup.tokenSource === undefined ? undefined : yield* sourcedToken(setup.tokenSource)
   })
   const socket = yield* Socket.fromWebSocket(
     Effect.acquireRelease(
@@ -351,7 +353,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const settled = (signal: AbortSignal | undefined): Effect.Effect<void> =>
     Effect.gen(function* () {
-      yield* dispatch({type: 'call-started'})
+      yield* dispatch({type: 'socket-needed'})
       const start = yield* SubscriptionRef.get(state)
       if (start.socket === 'open' || start.socket === 'disposed') return
       yield* SubscriptionRef.changes(state).pipe(
@@ -464,10 +466,16 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       ),
     )
 
-  const sendTrustFrame = (token: string) =>
-    writer
-      .write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: page?.()}))
-      .pipe(Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})))
+  const sendTrustFrame = (token: string | undefined) =>
+    Effect.try(() => setup.page?.()).pipe(
+      Effect.catch((error) =>
+        Log.error('[conciv] the page could not be read for the trust frame', {cause: error}).pipe(
+          Effect.as<BrowserTab | undefined>(undefined),
+        ),
+      ),
+      Effect.flatMap((page) => writer.write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page}))),
+      Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})),
+    )
 
   const after = (delay: Duration.Duration, event: ConnectionEvent) =>
     Effect.andThen(Duration.isZero(delay) ? Effect.void : Effect.sleep(delay), dispatch(event))
@@ -634,7 +642,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const link: ClientLink<RpcClientContext> = {
     call: (path, input, options) => {
-      runDetached(dispatch({type: 'call-started'}))
+      runDetached(dispatch({type: 'socket-needed'}))
       if (isStreamingCall(path))
         return watchedWhileOpen(() =>
           rpc.call(path, input, {
@@ -664,7 +672,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const answered = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
     call.pipe(Effect.timeout(Duration.millis(timings.authTimeoutMs)))
 
-  const socketOpen = dispatch({type: 'call-started'}).pipe(
+  const socketOpen = dispatch({type: 'socket-needed'}).pipe(
     Effect.andThen(
       SubscriptionRef.changes(state).pipe(
         Stream.filter(
@@ -681,20 +689,20 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     ),
   )
 
-  const trustAnswer = (token: string): Effect.Effect<boolean, unknown> =>
+  const trustAnswer = (token: string | undefined): Effect.Effect<boolean, unknown> =>
     socketOpen.pipe(
       Effect.andThen(answered(auth.trust({token}, {context: {retry: 0}}))),
       Effect.map(({trusted}) => trusted),
       Effect.catchIf(unauthorized, () => Effect.succeed(false)),
     )
 
-  const settle = (token: string, trusted: boolean): Effect.Effect<boolean> =>
+  const settle = (token: string | undefined, trusted: boolean): Effect.Effect<boolean> =>
     dispatch(trusted ? {type: 'trusted', token} : {type: 'trust-refused', token}).pipe(Effect.as(trusted))
 
-  const askWithToken = (token: string): Effect.Effect<boolean, unknown> =>
+  const askWithToken = (token: string | undefined): Effect.Effect<boolean, unknown> =>
     trustAnswer(token).pipe(Effect.flatMap((trusted) => settle(token, trusted)))
 
-  const askHeldThenSource = (held: string, source: EngineTokenSource, storedOnly: boolean) =>
+  const askHeldThenSource = (held: string | undefined, source: EngineTokenSource, storedOnly: boolean) =>
     Effect.gen(function* () {
       if (yield* trustAnswer(held)) return yield* settle(held, true)
       if (storedOnly) return false
@@ -707,8 +715,8 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const ask = (storedOnly: boolean): Effect.Effect<boolean> =>
     Effect.gen(function* () {
-      const held = current().token ?? (yield* readStoredToken(key)) ?? ''
-      const source = engineTokenSource
+      const held = current().token ?? (yield* readStoredToken(key))
+      const source = setup.tokenSource
       if (source === undefined) return yield* askWithToken(held)
       return yield* askHeldThenSource(held, source, storedOnly)
     }).pipe(
@@ -771,6 +779,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     Stream.runForEach((focused) => dispatch(pageFocus(focused))),
     Effect.forkIn(lifetime),
   )
+  if (setup.page !== undefined) yield* dispatch({type: 'socket-needed'})
 
   yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
 

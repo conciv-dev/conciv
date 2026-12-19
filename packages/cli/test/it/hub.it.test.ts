@@ -3,9 +3,10 @@ import {realpathSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
-import {makeBrowserEngineConnection, makeEngineRpcClient, makeRpcClient} from '@conciv/client'
+import {makeRpcClient} from '@conciv/client'
+
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
-import type {Engine} from '@conciv/backend-test-utils'
+import {browserClient, type Engine} from '@conciv/backend-test-utils'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {test} from '../utils/hub-test.js'
 import cliManifest from '../../package.json' with {type: 'json'}
@@ -14,10 +15,11 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {cliErrors} from '@conciv/errors'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {pendingAsks, permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
-import {CONCIV_SESSION_HEADER, createBrowserTabId} from '@conciv/types/chat-types'
+import {BrowserTabId, CONCIV_SESSION_HEADER, createBrowserTabId} from '@conciv/types/chat-types'
 
 describe('the hub', () => {
-  const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
+  const BROWSER_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
+  const PRICING_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
 
   const SHELF_URL = 'http://localhost:5173/shelf'
 
@@ -60,24 +62,14 @@ describe('the hub', () => {
     const openWidget = async () => {
       const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
-      const gone = new AbortController()
-      const ended = widget.tabs
-        .open(
-          {
-            connectionId: 'widget-1',
-            tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
-          },
-          {signal: gone.signal},
-        )
-        .then(
-          () => undefined,
-          (error: unknown) => error,
-        )
+      const socket = browserClient(engine.address.apiBase, {
+        token: engine.address.token,
+        page: () => ({id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true}),
+      })
       await changes.next()
       await changes.return?.()
       return async () => {
-        gone.abort()
-        expect(await ended).toBeInstanceOf(Error)
+        socket.close()
       }
     }
     const allowed = async <Answer>(call: () => Promise<Answer>): Promise<Answer> => {
@@ -140,12 +132,16 @@ describe('the hub', () => {
       unreachable: [],
     })
     expect(realpathSync(listed.tabs[0].root)).toBe(engine.root)
-    const unpaired = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
-      page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing'}),
+    const unpaired = browserClient(new URL(engine.address.apiBase).origin, {
+      page: () => ({
+        id: PRICING_TAB,
+        url: 'http://localhost:5173/pricing',
+        title: 'Pricing',
+        focused: false,
+        visible: true,
+      }),
     })
-    await expect(makeEngineRpcClient(() => unpaired).sessions.list({})).rejects.toThrow(
-      'this connection is not trusted',
-    )
+    await expect(unpaired.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
     const unauthorized = expect.objectContaining({
       href: 'http://localhost:5173/pricing',
       pageTitle: 'Pricing',
@@ -164,7 +160,7 @@ describe('the hub', () => {
         unreachable: [],
       },
     })
-    unpaired.dispose()
+    unpaired.close()
 
     expect(
       readText(await allowed(() => agent.callTool('execute_typescript', {typescriptCode: "return 'fern'", session}))),

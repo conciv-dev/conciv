@@ -159,7 +159,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, utils: QueryUt
     key: `${server.id}\n${SESSION}`,
     id: SESSION,
     tab: SESSION,
-    browserTab: {id: createBrowserTabId(), connectionId: crypto.randomUUID()},
+    browserTab: {id: createBrowserTabId()},
     server,
     pending: false,
     location: {directory: AbsolutePath.make(engine.directory)},

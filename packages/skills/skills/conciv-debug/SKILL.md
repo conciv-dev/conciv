@@ -124,12 +124,12 @@ not hung.
 The chat runtime deliberately has no single "settled" moment, and it is split across three surfaces
 rather than one subscribe call:
 
-- **The one-shot snapshot is `chat.hydrate`** (`packages/protocol/src/contract.ts:506-509`), served by
+- **The one-shot snapshot is `chat.hydrate`** (`packages/protocol/src/contract.ts:468-471`), served by
   the chat plane's `hydrate` (`packages/backend-defaults/src/index.ts:189-217`). It resolves once with messages, the
   active run, the last run lifecycle, and the permission rows (a waiting ask is a pending `sandbox.approval` row); it never streams.
 - **The turn itself streams over the rpc socket**: `chat.send` starts a run and streams it, and
   `chat.join` streams a run again from a `lastEventId` (`ChatJoinInput`,
-  `packages/protocol/src/contract.ts:109`, used at `packages/protocol/src/contract.ts:505`), which is
+  `packages/protocol/src/contract.ts:97`, used at `packages/protocol/src/contract.ts:467`), which is
   how a reload rejoins a run already in flight.
 - **Out-of-band session events** ride the `chat.events` iterator: the session scope yields a catch-up and
   then the session bus's `events` generator (`packages/backend-defaults/src/engine/runtime/core-runtime.ts:32`), which lives

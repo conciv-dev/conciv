@@ -43,10 +43,7 @@ export var RESULT_CAP_CHARS /* const */
 export var SessionHitSchema /* const */
 export var SessionMetaSchema /* const */
 export var SettingsNamespaceSchema /* const */
-export var SOCKET_PAGE_HREF_MAX_LENGTH /* const */
-export var SOCKET_PAGE_TITLE_MAX_LENGTH /* const */
 export var SOCKET_TRUST_FRAME /* const */
-export var SocketPageSchema /* const */
 export var SocketTrustFrameSchema /* const */
 export var SourceLocSchema /* const */
 export var ToolCommandSignatureSchema /* const */

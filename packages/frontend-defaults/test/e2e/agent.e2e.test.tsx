@@ -558,31 +558,42 @@ describe('the agent moves to another session on the same widget', () => {
   })
 })
 
-describe('a page that connects again', () => {
-  test('the same page opening again from another connection ends the call that waited on it', async ({
+describe('a second document of the same named widget', () => {
+  test('it claims an id of its own, both pages are listed, the call waiting on the first page is untouched, and that page closing ends it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
-    await showWidget(engine)
     const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    const lateShip = engine.session.tool('agent_act').failure({steps: [{ref: 'Ship the release', action: 'press'}]})
-    await screen.findByRole('group', {name: 'Permission request'})
+    const first = await engine.event('tab.opened')
+    await mountShell({
+      engine: {address: engine.address},
+      id: 'release-desk',
+      plugins: [releaseDesk()],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
+    })
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await first.arrived
     const [shownTab] = (await host.tabs.list({})).tabs
     expect(shownTab).toEqual(expect.objectContaining({id: expect.any(String)}))
-    const reopened = await engine.event('tab.opened', {data: {tabId: shownTab?.id}})
-    const left = new AbortController()
-    const staleOpen =
-      shownTab &&
-      host.tabs.open({connectionId: crypto.randomUUID(), tab: shownTab}, {signal: left.signal}).catch(() => 'left')
-    await reopened.arrived
+
+    const lateShip = engine.session.tool('agent_act').failure({steps: [{ref: 'Ship the release', action: 'press'}]})
+    await screen.findByRole('group', {name: 'Permission request'})
+    const second = await engine.event('tab.opened')
+    await mountShell({engine: {address: engine.address}, id: 'release-desk', initialEntries: ['/']})
+    await second.arrived
+
+    const listed = (await host.tabs.list({})).tabs
+    expect(listed).toHaveLength(2)
+    const claimed = listed.map((tab) => tab.id).filter((id) => id !== shownTab?.id)
+    expect(claimed).toEqual([expect.stringMatching(new RegExp(`^${shownTab?.id}\\.[0-9a-f-]+$`))])
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).toBeInTheDocument()
+
+    cleanup()
     expect(JSON.parse((await lateShip).message)).toEqual(
       expect.objectContaining({
         error: expect.objectContaining({message: 'The conciv widget on that page closed before it answered.'}),
       }),
     )
-    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    left.abort()
-    expect(await staleOpen).toBe('left')
   })
 })
 

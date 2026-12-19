@@ -2700,6 +2700,11 @@ export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
     readonly why: "The browser refused the Web Lock request.";
     readonly fix: "Nothing to do: the widget keeps the id without the lock.";
   };
+  readonly NOT_REPORTED: {
+    readonly message: "The page change could not be reported to the engine.";
+    readonly why: "The engine refused or never answered the tabs.state write that carries the page.";
+    readonly fix: "Nothing to do: the widget reports the page again on its next change.";
+  };
   readonly NOT_OPEN: {
     readonly status: 503;
     readonly message: "The browser tab is not open on this engine.";

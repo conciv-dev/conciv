@@ -6,15 +6,15 @@ import {answerCatalogErrors, contract, isCatalogError} from '@conciv/protocol'
 import {z} from 'zod'
 import {
   BrowserTabId,
-  CONCIV_BROWSER_TAB_HEADER,
   CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_SESSION_HEADER,
   isHarnessSessionId,
   isSessionId,
   SessionId,
+  type BrowserTabHolder,
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
-import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
+import {rpcHeader, type RpcContext, type RpcShownPage} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../../index.js'
 import type {ConcivDb} from '../../../db/connection.js'
@@ -192,21 +192,16 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
-export function headerBrowserTabId(context: RpcContext): Effect.Effect<BrowserTabId | null, EvlogError> {
-  const raw = rpcHeader(context, CONCIV_BROWSER_TAB_HEADER)?.trim()
-  if (!raw) return Effect.succeed(null)
-  if (hubOrigin((header) => rpcHeader(context, header)) !== null)
-    return Effect.fail(
-      engineErrors.BAD_REQUEST({
-        message: `the ${CONCIV_BROWSER_TAB_HEADER} header names the page a call comes from, and an outside caller has none; name the page to act on as the call's tabId input`,
-        fix: `drop the ${CONCIV_BROWSER_TAB_HEADER} header and send the page as the tabId input of the call`,
-      }),
-    )
-  const parsed = BrowserTabId.safeParse(raw)
-  if (parsed.success) return Effect.succeed(parsed.data)
-  return Effect.fail(
-    engineErrors.BAD_REQUEST({message: `the ${CONCIV_BROWSER_TAB_HEADER} header carries a malformed browser tab id`}),
-  )
+function callerShown(context: RpcContext): Promise<RpcShownPage | null> {
+  return context.socket?.settled() ?? Promise.resolve(null)
+}
+
+export function callerPage(context: RpcContext): Promise<BrowserTabId | null> {
+  return callerShown(context).then((shown) => shown?.page ?? null)
+}
+
+export function callerHolder(context: RpcContext): Promise<BrowserTabHolder | null> {
+  return callerShown(context).then((shown) => shown?.holder ?? null)
 }
 
 export function headerNativeId(context: RpcContext): HarnessSessionId | null {
@@ -242,7 +237,7 @@ export function makeSessionOs(deps: RpcDeps): SessionOs {
   return os.use(
     middlewareGen(function* ({context, next}) {
       const scope = yield* callerScope(deps, context)
-      const browserTabId = yield* headerBrowserTabId(context)
+      const browserTabId = yield* Effect.promise(() => callerPage(context))
       yield* admitHubCaller(deps, {context, session: scope, browserTabId})
       return yield* next({context: {session: scope, browserTabId}})
     }),
@@ -253,8 +248,8 @@ export function makeToolCallOs(deps: RpcDeps): SessionOs {
   return os.use(
     middlewareGen(function* ({context, next}, input) {
       const scope = yield* callerScope(deps, context)
-      const header = yield* headerBrowserTabId(context)
-      const browserTabId = namedPage(input) ?? header
+      const named = namedPage(input)
+      const browserTabId = named ?? (yield* Effect.promise(() => callerPage(context)))
       return yield* next({context: {session: scope, browserTabId}})
     }),
   )

@@ -56,7 +56,7 @@ describe('the connection machine', () => {
   })
 
   it('a socket that closed asks the health route before it opens again, waits longer each time the engine stays unreachable, starts over once it stayed open, and a hidden tab tries nothing until it is shown', () => {
-    const called = transitionConnection(createConnectionState('token-a', timings), {type: 'call-started'})
+    const called = transitionConnection(createConnectionState('token-a', timings), {type: 'socket-needed'})
     expect(called.effects).toEqual([{type: 'schedule-retry', attempt: 1, delayMs: 0}])
 
     const connecting = transitionConnection(called.state, {type: 'retry-due', attempt: 1})
@@ -102,7 +102,7 @@ describe('the connection machine', () => {
     expect(hiddenWhileWaiting).toMatchObject({effects: [], state: {connection: {socket: 'waiting', attempt: 5}}})
     expect(transitionPage(hiddenWhileWaiting.state, {type: 'retry-due', attempt: 4}).effects).toEqual([])
     expect(transitionPage(hiddenWhileWaiting.state, {type: 'retry-due', attempt: 5}).effects).toEqual([])
-    expect(transitionPage(hiddenWhileWaiting.state, {type: 'call-started'}).effects).toEqual([])
+    expect(transitionPage(hiddenWhileWaiting.state, {type: 'socket-needed'}).effects).toEqual([])
 
     const shown = transitionPage(hiddenWhileWaiting.state, {type: 'page-visible'})
     expect(shown.effects).toEqual([{type: 'schedule-retry', attempt: 6, delayMs: 0}])
@@ -142,7 +142,7 @@ describe('the connection machine', () => {
 
   it('Retry from unreachable starts the wait over, drops an attempt that hangs and checks trust again, which a trusted answer settles and a late timeout leaves alone', () => {
     const failing: ConnectionEvent[] = [
-      {type: 'call-started'},
+      {type: 'socket-needed'},
       {type: 'retry-due', attempt: 1},
       {type: 'socket-opened', attempt: 1},
       {type: 'trust-unanswered'},
@@ -206,7 +206,7 @@ describe('the connection machine', () => {
     )
     const reopened = transitionConnection(reconnecting, {type: 'socket-opened', attempt: 7})
     expect(reopened.effects).toEqual([
-      {type: 'send-trust-frame', token: ''},
+      {type: 'send-trust-frame', token: undefined},
       {type: 'schedule-uptime', attempt: 7},
       {type: 'publish', signal: {type: 'reachable', reachable: true}},
       {type: 'ask-trust'},
@@ -225,7 +225,7 @@ describe('the connection machine', () => {
 
   it('a socket closed for a revoked login is not opened again and the page is revoked, and one the engine closes going away is opened again only on Retry or when the page is shown again', () => {
     const toTrusted: ConnectionEvent[] = [
-      {type: 'call-started'},
+      {type: 'socket-needed'},
       {type: 'retry-due', attempt: 1},
       {type: 'socket-opened', attempt: 1},
       {type: 'trusted', token: 'token-a'},
@@ -252,7 +252,7 @@ describe('the connection machine', () => {
       {type: 'close-peer'},
     ])
     expect(goingAway.state.connection).toMatchObject({socket: 'waiting', trust: 'trusted', attempt: 2})
-    expect(transitionPage(goingAway.state, {type: 'call-started'}).effects).toEqual([])
+    expect(transitionPage(goingAway.state, {type: 'socket-needed'}).effects).toEqual([])
     expect(transitionPage(goingAway.state, {type: 'reset-requested'}).effects).toEqual([
       {type: 'schedule-retry', attempt: 3, delayMs: 0},
     ])
@@ -266,7 +266,7 @@ describe('the connection machine', () => {
 
   it("a stalled socket is closed and opened again, the old socket's events are ignored, and an event stream the engine ends backs off", () => {
     const toOpen: ConnectionEvent[] = [
-      {type: 'call-started'},
+      {type: 'socket-needed'},
       {type: 'retry-due', attempt: 1},
       {type: 'socket-opened', attempt: 1},
     ]

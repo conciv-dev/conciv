@@ -14,8 +14,6 @@ export const CONCIV_ORIGIN_HEADER = 'x-conciv-origin'
 
 export const CONCIV_CLIENT_HEADER = 'x-conciv-client'
 
-export const CONCIV_BROWSER_TAB_HEADER = 'x-conciv-browser-tab-id'
-
 export const DraftItemSchema = z.object({key: z.string(), value: z.json()})
 
 export type DraftItem = z.infer<typeof DraftItemSchema>
@@ -85,6 +83,8 @@ export const BrowserTabId = z
   .regex(new RegExp(`^tab_${UUID_PATTERN}(\\.${UUID_PATTERN}){0,7}$`, 'u'))
   .brand<'ConcivBrowserTabId'>()
 export type BrowserTabId = z.infer<typeof BrowserTabId>
+
+export type BrowserTabHolder = {readonly tab: BrowserTabId}
 
 export function isBrowserTabId(id: unknown): id is BrowserTabId {
   return BrowserTabId.safeParse(id).success

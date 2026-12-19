@@ -1,6 +1,7 @@
 import {Predicate} from 'effect'
 import {z} from 'zod'
 import {isEqual} from 'es-toolkit'
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
 import {dehydrate} from './dehydrate.js'
 import {rootFibers} from './react.js'
@@ -43,12 +44,13 @@ function findRouter(): Router | undefined {
   return undefined
 }
 
-function redactedPathname(pathname: string): string {
+function vouchedPathname(pathname: string): string | null {
   const router = findRouter()
   const match = RouteMatch.safeParse(router?.state.matches.at(-1))
-  if (!router || !match.success) return pathname
+  if (!router || !match.success) return null
   const redacted = Params.safeParse(dehydrate(match.data.params))
-  if (!redacted.success || isEqual(redacted.data, match.data.params)) return pathname
+  if (!redacted.success) return null
+  if (isEqual(redacted.data, match.data.params)) return pathname
   return router.buildLocation({to: match.data.fullPath, params: redacted.data}).pathname
 }
 
@@ -60,9 +62,10 @@ function redactedValue(key: string, value: string): string {
 
 function redactedPairs(text: string): string {
   const pairs = [...new URLSearchParams(text.slice(1))]
-  const redacted = pairs.map(([key, value]) => [key, redactedValue(key, value)])
+  const kept = pairs.filter(([key]) => key !== MAGIC_LINK_PARAM)
+  const redacted = kept.map(([key, value]) => [key, redactedValue(key, value)])
 
-  if (redacted.every(([, value], index) => value === pairs[index]?.[1])) return text
+  if (kept.length === pairs.length && redacted.every(([, value], index) => value === pairs[index]?.[1])) return text
   return new URLSearchParams(redacted).toString()
 }
 
@@ -81,6 +84,6 @@ export function redactedResourceUrl(url: URL): string {
 export function redactedUrl(href: string): string {
   const url = redactedQuery(new URL(href))
 
-  url.pathname = redactedPathname(url.pathname)
+  url.pathname = vouchedPathname(url.pathname) ?? '/'
   return url.href
 }

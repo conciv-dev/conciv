@@ -1,9 +1,10 @@
-import {describe, expect} from 'vitest'
+import {describe, expect, onTestFinished} from 'vitest'
 import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
 import {z} from 'zod'
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
@@ -678,32 +679,46 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads the address of a tab with secrets in it', () => {
-    test('with the panel never opened, the tab the page reports and the route both name its address, hiding the token in the query and in the hash', async ({
+    test('with the panel never opened and no router to vouch for the path, the tab the page reports and the route the page plugin answers both keep the redacted query and hash and lose only the path, so the token in the query, the token in the hash and the login code a magic link carries reach neither', async ({
       createEngine,
     }) => {
       const address = new URL(location.href)
-      history.replaceState(null, '', `${address.pathname}?plant=fern&token=abc123#jwt=xyz789`)
+      onTestFinished(() => history.replaceState(null, '', address.href))
       const engine = await openPage(createEngine, {panelClosed: true})
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
-      const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 
-      expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({
-        tabs: [{url: redacted, focused: true, visible: true}],
-      })
-      expect(await engine.session.tool('page_route').call({})).toEqual({
-        pathname: address.pathname,
-        search: '?plant=fern&token=%5Bredacted%5D',
-        href: redacted,
+      const search = '?plant=fern&token=%5Bredacted%5D'
+      const vouched = `${address.origin}/${search}#jwt=%5Bredacted%5D`
+      const reported = await engine.event('tab.updated', {data: {tab: {url: vouched}}})
+      history.replaceState(
+        null,
+        '',
+        `${address.pathname}?plant=fern&token=abc123#jwt=xyz789&${MAGIC_LINK_PARAM}=654321`,
+      )
+      expect(new URL(location.href).hash).toContain(`${MAGIC_LINK_PARAM}=654321`)
+      await reported.arrived
+      const listed = await engine.session.tool('browser_tabs_list').call({})
+      expect(listed).toMatchObject({tabs: [{url: vouched, focused: true, visible: true}]})
+      const route = await engine.session.tool('page_route').call({})
+      expect(route).toEqual({
+        pathname: '/',
+        search,
+        href: vouched,
         title: document.title,
         state: 'visible',
       })
+      const answers = JSON.stringify({listed, route})
+      expect(answers).not.toContain(MAGIC_LINK_PARAM)
+      expect(answers).not.toContain('654321')
+      expect(answers).not.toContain('abc123')
+      expect(answers).not.toContain('xyz789')
     })
   })
 
   describe('a plugin adds its own page operation', () => {
     test('the operation reads the page, and a name no plugin registered is refused', async ({createEngine}) => {
       const engine = await openPage(createEngine, {plugins: [{id: 'basket-reader', plugin: basketReader}]})
-      expect(await screen.findByText('Basket reader ready')).toBeVisible()
+      await expect.element(page.getByText('Basket reader ready')).toBeVisible()
       render(() => (
         <ul id="basket">
           <li>Boston fern</li>

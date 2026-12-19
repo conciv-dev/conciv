@@ -22,7 +22,6 @@ export var ChatToolSchema /* const */
 export var ChatToolsSchema /* const */
 export var CODE_MODE_EXTERNAL_PREFIX /* const */
 export var CODE_MODE_TIMEOUT_MS /* const */
-export var CONCIV_BROWSER_TAB_HEADER /* const */
 export var CONCIV_CLIENT_HEADER /* const */
 export var CONCIV_HARNESS_SESSION_HEADER /* const */
 export var CONCIV_ORIGIN_HEADER /* const */

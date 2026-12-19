@@ -1,12 +1,6 @@
 import {Effect, Exit, Scope} from 'effect'
 import {Socket} from 'effect/socket'
-import {SOCKET_PAGE_HREF_MAX_LENGTH, SOCKET_PAGE_TITLE_MAX_LENGTH, type SocketPage} from '@conciv/protocol'
-import {
-  makeEngineConnection,
-  type EngineConnection,
-  type EngineTokenSource,
-  type PageSource,
-} from './engine-connection.js'
+import {makeEngineConnection, type EngineConnection, type EngineConnectionSetup} from './engine-connection.js'
 import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 
 export {
@@ -24,10 +18,12 @@ export {
   isEngineUnreachable,
   trustedAgain,
   type EngineConnection,
+  type EngineConnectionSetup,
   type EngineTokenSource,
   type EngineTrust,
   type EngineUnreachable,
   type ReachabilityListener,
+  type PageSource,
   type RpcClientContext,
   type SessionAccessor,
   type TrustListener,
@@ -35,19 +31,8 @@ export {
 
 export type BrowserEngineConnection = EngineConnection & {readonly dispose: () => void}
 
-export type BrowserEngineConnectionOptions = {
-  readonly token?: string
-  readonly tokenSource?: EngineTokenSource
+export type BrowserEngineConnectionOptions = Omit<EngineConnectionSetup, 'timings'> & {
   readonly timings?: Partial<EngineConnectionTimings>
-  readonly page?: PageSource
-}
-
-function currentPage(): SocketPage | undefined {
-  if (typeof location === 'undefined' || typeof document === 'undefined') return undefined
-  return {
-    href: `${location.origin}${location.pathname}`.slice(0, SOCKET_PAGE_HREF_MAX_LENGTH),
-    title: document.title.slice(0, SOCKET_PAGE_TITLE_MAX_LENGTH),
-  }
 }
 
 export function normalizeApiBase(apiBase: string): string {
@@ -62,13 +47,10 @@ export function makeBrowserEngineConnection(
 ): BrowserEngineConnection {
   const scope = Scope.makeUnsafe()
   const connection = Effect.runSync(
-    makeEngineConnection(
-      normalizeApiBase(apiBase),
-      {...defaultEngineConnectionTimings, ...options.timings},
-      options.token,
-      options.tokenSource,
-      options.page ?? currentPage,
-    ).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
+    makeEngineConnection(normalizeApiBase(apiBase), {
+      ...options,
+      timings: {...defaultEngineConnectionTimings, ...options.timings},
+    }).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
   )
   return {
     ...connection,

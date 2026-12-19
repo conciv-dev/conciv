@@ -55,8 +55,8 @@ function isBuiltin(plugin: TestPlugin): boolean {
 }
 
 function shellEngine(engine: FakeEngine | RealEngine | undefined): Platform['engine'] {
-  if (engine !== undefined && 'connection' in engine)
-    return {kind: 'given', engine: {apiBase: engine.apiBase, connection: engine.connection}}
+  if (engine !== undefined && 'connect' in engine)
+    return {kind: 'given', connect: (page) => ({apiBase: engine.apiBase, connection: engine.connect({page})})}
   return {
     kind: 'address',
     apiBase: engine?.address.apiBase,

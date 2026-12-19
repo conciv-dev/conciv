@@ -14,6 +14,7 @@ describe('the browser tab claim settles on an id and whether its history may be 
   const stored = BrowserTabId.parse(`tab_${uuid()}`)
   const deep = BrowserTabId.parse([`tab_${uuid()}`, ...Array.from({length: 7}, uuid)].join('.'))
   const first = uuid()
+  const second = uuid()
   const read = (tab: BrowserTabId): TabClaimEvent => ({type: 'id-read', read: 'value', tab})
   const made = (value: string): TabClaimEvent => ({type: 'uuid-made', uuid: value})
   const lock = (answer: 'granted' | 'refused' | 'unavailable' | 'failed'): TabClaimEvent => ({
@@ -85,28 +86,29 @@ describe('the browser tab claim settles on an id and whether its history may be 
       claimed: {tab: `tab_${first}`, persist: true},
     },
     {
-      name: 'a second refusal keeps the derived id without persisting it',
-      events: [read(stored), lock('refused'), made(first), saved('ok'), lock('refused')],
+      name: 'a second refusal takes a fresh id of its own, derived from nothing and never saved',
+      events: [read(stored), lock('refused'), made(first), saved('ok'), lock('refused'), made(second)],
       effects: [
         {type: 'read-id'},
         {type: 'request-lock', tab: stored},
         {type: 'make-uuid'},
         {type: 'save-id', tab: `${stored}.${first}`},
         {type: 'request-lock', tab: `${stored}.${first}`},
+        {type: 'make-uuid'},
       ],
-      claimed: {tab: `${stored}.${first}`, persist: false},
+      claimed: {tab: `tab_${second}`, persist: false},
     },
     {
-      name: 'no lock manager keeps the stored id without persisting it',
-      events: [read(stored), lock('unavailable')],
-      effects: [{type: 'read-id'}, {type: 'request-lock', tab: stored}],
-      claimed: {tab: stored, persist: false},
+      name: 'no lock manager takes a fresh id rather than the stored one, which another document may also hold',
+      events: [read(stored), lock('unavailable'), made(first)],
+      effects: [{type: 'read-id'}, {type: 'request-lock', tab: stored}, {type: 'make-uuid'}],
+      claimed: {tab: `tab_${first}`, persist: false},
     },
     {
-      name: 'a failed lock request keeps the stored id without persisting it',
-      events: [read(stored), lock('failed')],
-      effects: [{type: 'read-id'}, {type: 'request-lock', tab: stored}],
-      claimed: {tab: stored, persist: false},
+      name: 'a failed lock request takes a fresh id rather than the stored one',
+      events: [read(stored), lock('failed'), made(first)],
+      effects: [{type: 'read-id'}, {type: 'request-lock', tab: stored}, {type: 'make-uuid'}],
+      claimed: {tab: `tab_${first}`, persist: false},
     },
   ])('$name', ({events, effects, claimed}) => {
     const walked = run(events)

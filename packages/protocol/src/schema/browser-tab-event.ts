@@ -20,14 +20,14 @@ const Ref = {
 const options = {
   durable: {
     aggregate: 'tabId',
-    version: 3,
+    version: 4,
   },
 } as const
 
 export const Opened = EventDefinition.durable({
   type: 'tab.opened',
   ...options,
-  schema: {...Ref, connectionId: Schema.String, tab: BrowserTab},
+  schema: {...Ref, tab: BrowserTab},
 })
 export type Opened = typeof Opened.Type
 
@@ -41,7 +41,7 @@ export type Updated = typeof Updated.Type
 export const Closed = EventDefinition.durable({
   type: 'tab.closed',
   ...options,
-  schema: {...Ref, connectionId: Schema.String},
+  schema: Ref,
 })
 export type Closed = typeof Closed.Type
 

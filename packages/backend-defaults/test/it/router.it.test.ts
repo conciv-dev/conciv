@@ -6,6 +6,7 @@ import {describe} from 'vitest'
 import {z} from 'zod'
 import {BROWSER_TAB, test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
+import {browserClient} from '@internal/engine-kit'
 import {claude} from '@conciv/harness/claude'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType, outsideCallEvent, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
@@ -399,17 +400,13 @@ describe.concurrent('outside agents', () => {
 
     const [pageA] = (await connect(engine).tabs.list({})).tabs
     const pageB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
-    const pageBGone = new AbortController()
-    const pageBOpen = connect(engine)
-      .tabs.open(
-        {
-          connectionId: 'widget-2',
-          tab: {id: pageB, url: 'http://localhost:5173/b', title: 'Page B', focused: false, visible: true},
-        },
-        {signal: pageBGone.signal},
-      )
-      .catch(() => 'closed')
-    await expect.poll(() => connect(engine).tabs.list({tabId: pageB})).toMatchObject({tabs: [{id: pageB}]})
+    const pageBShown = await engine.event('tab.opened', {data: {tabId: pageB}})
+    const pageBSocket = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({id: pageB, url: 'http://localhost:5173/b', title: 'Page B', focused: false, visible: true}),
+    })
+    await pageBShown.arrived
+    expect(await connect(engine).tabs.list({tabId: pageB})).toMatchObject({tabs: [{id: pageB}]})
     const discoverOn = (tab: BrowserTabId) =>
       hub.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], session, tab}})
     const discoveredEcho = {
@@ -430,8 +427,7 @@ describe.concurrent('outside agents', () => {
     await askOnB.arrived
     await engine.session.approve()
     expect(await firstOnB).toEqual(discoveredEcho)
-    pageBGone.abort()
-    await pageBOpen
+    pageBSocket.close()
 
     const asked = await engine.event('permission.asked')
     const early = execute('Early')

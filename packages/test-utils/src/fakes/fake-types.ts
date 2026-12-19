@@ -1,13 +1,14 @@
 import type {ProcedureContract, InferSchemaInput, InferSchemaOutput} from '@orpc/contract'
 import type {contract, DraftRow} from '@conciv/protocol'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
-import type {ChatCommand, ChatModels} from '@conciv/types/chat-types'
+import type {BrowserTabHolder, ChatCommand, ChatModels} from '@conciv/types/chat-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
-import type {EngineConnection, EngineTokenSource} from '@conciv/client'
+import type {BrowserEngineConnection, EngineConnection, EngineTokenSource, PageSource} from '@conciv/client'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 
 export type Promisable<T> = T | Promise<T>
 
-export type Call = {readonly signal: AbortSignal | undefined}
+export type Call = {readonly signal: AbortSignal | undefined; readonly holder: BrowserTabHolder | null}
 
 type Handler<P> =
   P extends ProcedureContract<infer Input, infer Output, infer _Errors>
@@ -115,13 +116,21 @@ export type FakeSynthetic = {
 
 export type FakeSend = {readonly sessionId: string; readonly messages: readonly ChatMessage[]}
 
-export type FakeConnectOptions = {readonly token?: string; readonly tokenSource?: EngineTokenSource}
+export type FakePages = {
+  readonly show: (tab: BrowserTab) => {readonly holder: BrowserTabHolder; readonly release: () => void}
+}
+
+export type FakeConnectOptions = {
+  readonly token?: string
+  readonly tokenSource?: EngineTokenSource
+  readonly page?: PageSource
+}
 
 export type FakeEngine = {
   readonly apiBase: string
   readonly directory: string
   readonly connection: EngineConnection
-  connect(options?: FakeConnectOptions): EngineConnection
+  connect(options?: FakeConnectOptions): BrowserEngineConnection
   reply(...replies: FakeReply[]): void
   gate(): FakeGate
   hold(path: string): FakeGate

@@ -17,7 +17,10 @@ declare module 'vitest/browser' {
   interface BrowserCommands extends EngineCommands {}
 }
 
+export {browserClient} from '@internal/engine-kit/browser-client'
+
 export type {
+  BrowserClient,
   Engine,
   EngineAddress,
   EngineClock,

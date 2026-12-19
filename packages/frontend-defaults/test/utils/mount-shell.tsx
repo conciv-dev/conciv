@@ -67,7 +67,7 @@ type RealShellEngine = {
 }
 
 type MountShellOptions = {
-  readonly engine: Pick<FakeEngine, 'apiBase' | 'connection'> | RealShellEngine
+  readonly engine: Pick<FakeEngine, 'apiBase' | 'connect'> | RealShellEngine
   readonly plugins?: readonly ShellPlugin[]
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
@@ -86,8 +86,9 @@ function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' 
       timings: {...TIMINGS, engine: {...TIMINGS.engine, ...timings}},
     }
   }
+  const given = options.engine
   return {
-    engine: {kind: 'given', engine: {apiBase: options.engine.apiBase, connection: options.engine.connection}},
+    engine: {kind: 'given', connect: (page) => ({apiBase: given.apiBase, connection: given.connect({page})})},
     timings: TIMINGS,
   }
 }
@@ -106,10 +107,10 @@ function shellEntry(plugin: ShellPlugin): Entry {
 }
 
 function seedBrowserTab(options: MountShellOptions): void {
-  if (typeof options.id !== 'string' || options.browserTab === undefined) return
+  if (typeof options.id !== 'string') return
   const key = `conciv-tab-id:${options.id}`
   onTestFinished(() => sessionStorage.removeItem(key))
-  sessionStorage.setItem(key, options.browserTab)
+  if (options.browserTab !== undefined) sessionStorage.setItem(key, options.browserTab)
 }
 
 export async function mountShell(options: MountShellOptions): Promise<PanelProxy> {

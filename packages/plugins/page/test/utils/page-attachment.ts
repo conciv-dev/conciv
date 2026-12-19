@@ -1,9 +1,11 @@
+import {onTestFinished} from 'vitest'
 import {z} from 'zod'
-import type {Engine} from '@conciv/backend-test-utils'
+import {browserClient, type BrowserClient, type Engine} from '@conciv/backend-test-utils'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {Command} from '@conciv/protocol/page'
 
-export const TAB = 'tab_11111111-1111-4111-8111-111111111111'
+export const TAB = BrowserTabId.parse('tab_11111111-1111-4111-8111-111111111111')
 
 export const SHOT = {
   id: 'file_22222222-2222-4222-8222-222222222222',
@@ -22,28 +24,20 @@ export function widgetClient(engine: Pick<Engine, 'address'>): EngineClient {
 
 type OpenedTab = {
   readonly session: Engine['session']
-  readonly id: string
+  readonly id: BrowserTabId
   readonly url: string
   readonly title: string
-  readonly signal?: AbortSignal
+  readonly visible?: boolean
 }
 
-export async function openPage(engine: Engine, opened?: OpenedTab): Promise<{ended: Promise<string>}> {
+export async function openPage(engine: Engine, opened?: OpenedTab): Promise<BrowserClient> {
   const tab = opened ?? {session: engine.session, id: TAB, url: REDACTED_URL, title: 'Checkout'}
+  const page = {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: tab.visible ?? true}
   const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
-  const call = widgetClient(engine).tabs.open(
-    {
-      connectionId: `connection-${tab.id}`,
-      tab: {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: true},
-    },
-    {signal: tab.signal},
-  )
-  const ended = call.then(
-    (result) => (result === 'replaced' ? 'replaced' : 'closed'),
-    () => 'closed',
-  )
+  const socket = browserClient(engine.address.apiBase, {token: engine.address.token, page: () => page})
+  onTestFinished(() => socket.close())
   await shown.arrived
-  return {ended}
+  return socket
 }
 
 type Answered = {value: unknown; files: readonly unknown[]}

@@ -3,7 +3,7 @@ import {UiAgent} from '@conciv/protocol/ui-agent'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {modelMessagesToUIMessages} from '@tanstack/ai-client'
 import manifest from '../../package.json' with {type: 'json'}
-import type {EngineConnection} from '@conciv/client'
+import type {BrowserEngineConnection} from '@conciv/client'
 import {aborted, channel} from './fake-channel.js'
 import {createChat} from './fake-chat.js'
 import {authHandlers, endLinks, fakeConnection, type Access} from './fake-connection.js'
@@ -90,6 +90,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
   const drafts = new Map<string, DraftRow>()
   const required = options.loggedIn === false ? (options.token ?? crypto.randomUUID()) : options.token
   const access: Access = {
+    pages: tabs,
     required,
     code: undefined,
     failures: 0,
@@ -148,12 +149,19 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     unanswered,
     holds,
   )
-  const connect = (connectOptions: FakeConnectOptions = {}): EngineConnection => {
-    const made = fakeConnection(router, access, () => reading.version, connectOptions)
+  const connect = (connectOptions: FakeConnectOptions = {}): BrowserEngineConnection => {
+    const token = options.loggedIn === false ? undefined : (required ?? '')
+    const made = fakeConnection(router, access, () => reading.version, {token, ...connectOptions})
     access.connections.add(made)
-    return made.connection
+    return {
+      ...made.connection,
+      dispose: () => {
+        access.connections.delete(made)
+        made.connection.dispose()
+      },
+    }
   }
-  const connection = connect({token: options.loggedIn === false ? undefined : (required ?? '')})
+  const connection = connect()
   const drop = (): void => {
     access.up ??= Promise.withResolvers<void>()
     access.connections.forEach((made) => made.reachable(false))
@@ -212,6 +220,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     dispose: () => {
       events.end()
       endLinks(access)
+      access.connections.forEach((made) => made.connection.dispose())
       access.connections.clear()
     },
   }

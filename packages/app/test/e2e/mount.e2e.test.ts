@@ -91,7 +91,7 @@ describe('the host page drives the widget through its handle', () => {
     await expect.element(launcher).not.toBeInTheDocument()
     const trustedInit = {
       id: 'host',
-      engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
+      engine: OpaqueEngine.createInstance('v1', {connect: (page) => engine.connect({page}), apiBase: engine.apiBase}),
     }
     const trusted = mountConciv(element, trustedInit)
     mounts.push(trusted)
@@ -207,7 +207,7 @@ describe('the host page hands the widget an engine', () => {
       target.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: command}))
     engine.reply(FakeLLM.text('The engine you gave me answered.'))
     const mounted = mountConciv(element, {
-      engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
+      engine: OpaqueEngine.createInstance('v1', {connect: (page) => engine.connect({page}), apiBase: engine.apiBase}),
       plugins: notesPlugin('first'),
     })
     sendPanel(element, 'open')
@@ -224,7 +224,10 @@ describe('the host page hands the widget an engine', () => {
     expect(await nextNotes(firstNotes)).toEqual(matchNotes('first'))
 
     const other = mountConciv(otherElement, {
-      engine: OpaqueEngine.createInstance('v1', {connection: otherEngine.connection, apiBase: otherEngine.apiBase}),
+      engine: OpaqueEngine.createInstance('v1', {
+        connect: (page) => otherEngine.connect({page}),
+        apiBase: otherEngine.apiBase,
+      }),
       plugins: notesPlugin('second'),
     })
     sendPanel(otherElement, 'open')

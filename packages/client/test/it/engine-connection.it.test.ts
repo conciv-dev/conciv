@@ -69,7 +69,7 @@ describe('the trust check on a socket that is slow to open', () => {
       Effect.scoped(
         Effect.gen(function* () {
           const engine = yield* engineThatNeverAnswers
-          const connection = yield* makeEngineConnection(engine.origin, defaultEngineConnectionTimings).pipe(
+          const connection = yield* makeEngineConnection(engine.origin, {timings: defaultEngineConnectionTimings}).pipe(
             Effect.provide(Socket.layerWebSocketConstructorGlobal),
           )
           const asked = connection.trust.requestTrust()
