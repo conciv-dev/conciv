@@ -1,4 +1,5 @@
-import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
+import {Show, createEffect, getOwner, onCleanup, onMount, runWithOwner, untrack, type JSX} from 'solid-js'
+import {onElementConnect} from '@solid-primitives/lifecycle'
 import {Editor, type CommandProps} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import type {EditorView} from '@tiptap/pm/view'
@@ -229,10 +230,9 @@ export function RichTextField(props: {
     if (editorView) dismissTrigger(editorView, suggestions, char)
   }
 
-  onMount(() => {
-    if (!host) return
+  const startEditor = (element: HTMLDivElement): void => {
     const editor: Editor = new Editor({
-      element: host,
+      element,
       content: buildDocument(props.value),
       editorProps: {
         handleDOMEvents: input.handleDOMEvents,
@@ -324,6 +324,13 @@ export function RichTextField(props: {
         editor.chain().command(openingSelectionCommand(selection)).run()
       },
     })
+  }
+
+  onMount(() => {
+    const element = host
+    const owner = getOwner()
+    if (!element || !owner) return
+    onElementConnect(element, () => runWithOwner(owner, () => untrack(() => startEditor(element))))
   })
 
   const viewportClass = () => `${VIEWPORT}  ${props.viewportClass ?? ''}`

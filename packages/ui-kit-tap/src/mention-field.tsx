@@ -1,4 +1,5 @@
-import {Show, createEffect, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
+import {Show, createEffect, createSignal, getOwner, onCleanup, onMount, runWithOwner, untrack, type JSX} from 'solid-js'
+import {onElementConnect} from '@solid-primitives/lifecycle'
 import {Editor} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import {Document} from '@tiptap/extension-document'
@@ -118,10 +119,9 @@ export function MentionField(props: {
     props.onEmptyChange?.(true)
   }
 
-  onMount(() => {
-    if (!host) return
+  const startEditor = (element: HTMLDivElement): void => {
     const instance = new Editor({
-      element: host,
+      element,
       editorProps: {
         attributes: editableAttributes(),
         handleDOMEvents: input.handleDOMEvents,
@@ -165,6 +165,13 @@ export function MentionField(props: {
       submit,
       element: instance.view.dom,
     })
+  }
+
+  onMount(() => {
+    const element = host
+    const owner = getOwner()
+    if (!element || !owner) return
+    onElementConnect(element, () => runWithOwner(owner, () => untrack(() => startEditor(element))))
   })
   onCleanup(() => editor?.destroy())
 
