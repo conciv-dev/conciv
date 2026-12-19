@@ -24,7 +24,7 @@ describe('the agent reads a design region and the pairing stays put', () => {
     revision: null,
   }
 
-  test('design_get pairs a corpus page and the store holds its edges, a second call reads those rows back instead of pairing again, design_check scores the region from them, and design_query selects by predicate', async ({
+  test('design_get pairs a corpus page, turns the pairing into hints, and the store holds its edges, a second call reads those rows back instead of pairing again and returns the same hints, design_check scores the region from them, and design_query selects by predicate', async ({
     createEngine,
     expect,
   }) => {
@@ -34,10 +34,12 @@ describe('the agent reads a design region and the pairing stays put', () => {
     expect(first).toMatchObject({
       design: {file: DESIGN, node: '0:0'},
       regions: [{region: WHOLE}],
-      hints: [],
       complete: true,
       pending: [],
     })
+    expect(first.hints.filter((hint) => hint.kind === 'flow').length).toBeGreaterThan(0)
+    expect(first.hints.every((hint) => 'target' in hint && hint.target.model === 'dom')).toBe(true)
+    expect(first.hints.some((hint) => hint.kind === 'gap' || hint.kind === 'pad')).toBe(false)
 
     const stored = QueryOutputSchema.parse(await engine.session.tool('design_query').call(QUERY))
     expect(stored.total).toBeGreaterThan(0)

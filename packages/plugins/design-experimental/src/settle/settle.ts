@@ -23,7 +23,11 @@ export type SettleInput = {
   readonly deadline: Deadline
 }
 
-export type SettleAnswer = Answer<Mapping> & {readonly paired: boolean}
+export type SettleAnswer = Answer<Mapping> & {
+  readonly paired: boolean
+  readonly design: Tree<FomNode>
+  readonly page: Tree<DomNode> | null
+}
 
 export type SettleServices = Candidates | DesignSource | MappingStore | Measurer | ScorerFactory | Solver | Stabiliser
 
@@ -83,7 +87,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       widths: input.widths.length,
     })
     const value = previous ?? emptyMapping(previous)
-    return {value, complete: false, pending: measured.pending, paired: false} satisfies SettleAnswer
+    return {
+      value,
+      complete: false,
+      pending: measured.pending,
+      paired: false,
+      design: left,
+      page: null,
+    } satisfies SettleAnswer
   }
   if (previous !== null && !inputsMoved({previous, left, right: first.dom})) {
     yield* Log.info('design read a settled target instead of pairing it', {
@@ -100,6 +111,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       complete: measured.complete,
       pending: measured.pending,
       paired: false,
+      design: left,
+      page: first.dom,
     } satisfies SettleAnswer
   }
   const paired = yield* runPairing({
@@ -122,7 +135,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       deadlineMs: input.deadline.ms,
     })
     const value = previous ?? emptyMapping(previous)
-    return {value, complete: false, pending: measured.pending, paired: false} satisfies SettleAnswer
+    return {
+      value,
+      complete: false,
+      pending: measured.pending,
+      paired: false,
+      design: left,
+      page: first.dom,
+    } satisfies SettleAnswer
   }
   const settled = paired.value
   yield* store.write({...target, mapping: settled.value})
@@ -142,5 +162,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     complete: settled.complete && measured.complete,
     pending: [...settled.pending, ...measured.pending],
     paired: true,
+    design: left,
+    page: first.dom,
   } satisfies SettleAnswer
 })

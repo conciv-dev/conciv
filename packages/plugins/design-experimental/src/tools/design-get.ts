@@ -1,7 +1,11 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
+import {readHints} from '../hint/hints.js'
+import {readFingerprint} from '../model/tree.js'
 import {CheckScorer} from '../services/check-scorer.js'
+import {Resolver} from '../services/resolver.js'
+import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../settle/settle.js'
 import {readDesignRef} from './design-link.js'
 import {readPageRef, type OpenTabs} from './page.js'
@@ -15,9 +19,10 @@ const DESCRIPTION =
   'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame.'
 
 export const designGetTool = (input: {
-  readonly services: Context.Context<SettleServices | CheckScorer>
+  readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
   readonly tabs: OpenTabs
   readonly targets: Targets
+  readonly project: string
 }): Tool.Info<typeof GetInputSchema, typeof GetOutputSchema> => ({
   name: 'get',
   description: DESCRIPTION,
@@ -38,11 +43,24 @@ export const designGetTool = (input: {
       })
       yield* input.targets.remember({route: page.route, design})
       const scorer = yield* CheckScorer
+      const resolver = yield* Resolver
+      const dialect = yield* (yield* Vocabulary).at(readFingerprint(input.project))
       const region = args.region ?? RegionSchema.parse({model: 'fom', key: design.node})
+      const hints =
+        settled.page === null
+          ? []
+          : readHints({
+              design: settled.design,
+              page: settled.page,
+              mapping: settled.value,
+              dialect,
+              resolver,
+              region,
+            })
       const output: GetOutput = {
         design,
         regions: [{region, verdict: scorer.verdict(readScored({mapping: settled.value, complete: settled.complete}))}],
-        hints: [],
+        hints: [...hints],
         unpaired: [...readUnpaired(settled.value)],
         pins: readPins(settled.value),
         complete: settled.complete,

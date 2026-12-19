@@ -8,6 +8,11 @@ declare const fingerprint: unique symbol
 
 export type Fingerprint = string & {readonly [fingerprint]: true}
 
+export function readFingerprint(value: string): Fingerprint
+export function readFingerprint(value: string): string {
+  return value
+}
+
 export type Deadline = {readonly ms: number}
 
 export type Answer<A> = {readonly value: A; readonly complete: boolean; readonly pending: readonly Ref[]}
