@@ -2,7 +2,7 @@ import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {Context, Effect, FileSystem, Layer, Path} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
-import {corpusDesignSourceLayer} from './corpus/design-source.js'
+import {figmaDesignSourceLayer} from './figma/design-source.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
 import {measuredScorer} from './pairing/scorer.js'
@@ -43,7 +43,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     Layer.mergeAll(
       store,
       pairingLayer,
-      corpusDesignSourceLayer,
+      figmaDesignSourceLayer(ctx),
       browserMeasurerLayer(ctx),
       checkScorerLayer,
       ladderResolverLayer,

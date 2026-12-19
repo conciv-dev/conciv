@@ -17,7 +17,7 @@ describe('the agent asks the design tools about a page no browser holds', () => 
       await engine.session
         .tool('design_get')
         .failure({design: 'figma3-tagged-nodes', page: PAGE, region: null, document: null}),
-    ).toMatchObject({tool: 'design_get', message: expect.stringContaining(`the page ${PAGE.tab} is no longer open`)})
+    ).toMatchObject({tool: 'design_get', message: expect.stringContaining('the saved Figma key was refused')})
 
     expect(await engine.session.tool('design_check').failure({region: WHOLE, page: PAGE})).toMatchObject({
       tool: 'design_check',
