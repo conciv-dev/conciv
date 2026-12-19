@@ -5,6 +5,12 @@
 export type Align = z.infer<typeof AlignSchema>;
 export type Amount = z.infer<typeof AmountSchema>;
 export type Anchor = {
+  readonly find: (_: {
+    readonly bundle: Bundle;
+    readonly tree: Tree<AnyNode>;
+  }) => Found;
+};
+export type Anchored = {
   readonly edge: Edge;
   readonly owns: readonly Ref[];
 };
@@ -13,7 +19,7 @@ export type AnchorInput = Hashed & {
 };
 export type AnchorMachine = Machine<AnchorInput, AnchorOutput>;
 export type AnchorOutput = Hashed & {
-  readonly anchors: readonly Anchor[];
+  readonly anchors: readonly Anchored[];
 };
 export type Angle = z.infer<typeof AngleSchema>;
 export type Answer<A> = {
@@ -50,6 +56,7 @@ export type Box = Size & {
   readonly x: number;
   readonly y: number;
 };
+export type Bundle = z.infer<typeof BundleSchema>;
 export type Candidacy = {
   readonly of: (_: Ref) => readonly Ref[];
   readonly dropped: number;
@@ -190,6 +197,17 @@ export type DomNode = Hashed & {
 export type DomReader = (_: {
   readonly root: HTMLElement;
 }) => Tree<DomNode>;
+export type Drift = (_: {
+  readonly mapping: Mapping;
+  readonly left: Tree<AnyNode>;
+  readonly right: Tree<AnyNode>;
+  readonly scorer: Scorer;
+  readonly margin: number;
+}) => Effect$1.Effect<Drifted, DesignError>;
+export type Drifted = {
+  readonly rescored: number;
+  readonly propped: readonly Propped[];
+};
 export type Edge = z.infer<typeof EdgeSchema>;
 export type EdgeKind = z.infer<typeof EdgeKindSchema>;
 export type EdgeReason = z.infer<typeof EdgeReasonSchema>;
@@ -238,6 +256,16 @@ export type FomPaint = {
 export type FomPaintStop = {
   readonly color: Color;
   readonly at: number;
+};
+export type Found = {
+  readonly by: 'id';
+  readonly node: Ref;
+  readonly duplicates: readonly Ref[];
+} | {
+  readonly by: 'path' | 'digest' | 'quote' | 'ancestor';
+  readonly node: Ref;
+} | {
+  readonly by: 'orphan';
 };
 export type Gap = z.infer<typeof GapSchema>;
 export type GetInput = z.infer<typeof GetInputSchema>;
@@ -293,6 +321,7 @@ export type KeyInput = Hashed & {
 export type KeyMachine = Machine<KeyInput, KeyOutput>;
 export type KeyOutput = Hashed & {
   readonly keys: Readonly<Record<number, string>>;
+  readonly reminted: readonly Reminted[];
 };
 export type LayoutInput = Hashed & {
   readonly tree: Tree<FomNode>;
@@ -307,6 +336,22 @@ export type Mapping = {
   readonly edges: readonly Edge[];
   readonly at: (_: Ref) => Standing | null;
   readonly revision: number;
+};
+export type MappingStore = {
+  readonly read: (_: {
+    readonly route: string;
+    readonly design: DesignRef;
+  }) => Effect$1.Effect<Mapping | null, DesignError>;
+  readonly write: (_: {
+    readonly route: string;
+    readonly design: DesignRef;
+    readonly mapping: Mapping;
+  }) => Effect$1.Effect<void, DesignError>;
+  readonly openings: (_: string) => Effect$1.Effect<KeyedFile | null, DesignError>;
+  readonly keep: (_: {
+    readonly file: string;
+    readonly keyed: KeyedFile;
+  }) => Effect$1.Effect<void, DesignError>;
 };
 export type Mark = {
   readonly kind: 'image' | 'svg' | 'video';
@@ -369,6 +414,11 @@ export type PinOutput = Hashed & {
   readonly moved: readonly Moved[];
 };
 export type Place = z.infer<typeof PlaceSchema>;
+export type Propped = {
+  readonly edge: Edge;
+  readonly cold: Score;
+  readonly held: number;
+};
 export type Props = readonly PropShape[];
 export type PropShape = {
   readonly name: string;
@@ -381,6 +431,11 @@ export type Reflow = z.infer<typeof ReflowSchema>;
 export type RefusalPrice = (_: Ref) => number;
 export type Region = z.infer<typeof RegionSchema>;
 export type Relation = z.infer<typeof RelationSchema>;
+export type Reminted = {
+  readonly opening: number;
+  readonly copied: string;
+  readonly minted: string;
+};
 export type Resolved = {
   readonly tier: 'token';
   readonly token: string;
@@ -471,22 +526,8 @@ export type Stamper = {
     readonly map: SourceMap;
   } | null, DesignError>;
 };
-export type Standing = {
-  readonly state: 'matched';
-  readonly edge: Edge;
-  readonly runs: number;
-} | {
-  readonly state: 'tentative';
-  readonly edge: Edge;
-  readonly runs: number;
-} | {
-  readonly state: 'lost';
-  readonly was: Edge;
-  readonly missing: number;
-} | {
-  readonly state: 'orphan';
-  readonly tried: readonly Ballot[];
-};
+export type Standing = z.infer<typeof StandingSchema>;
+export type StoredMapping = z.infer<typeof StoredMappingSchema>;
 export type Stroke = z.infer<typeof StrokeSchema>;
 export type StrokeSide = z.infer<typeof StrokeSideSchema>;
 export type TextRun = {
@@ -594,6 +635,7 @@ export declare const AmountSchema: z.ZodUnion<readonly [z.ZodObject<{
   parent: "parent";
   remaining: "remaining";
 }>]>;
+export declare const Anchor: Context.Service<Anchor, Anchor>;
 export declare const AngleSchema: z.ZodString;
 export declare const BallotSchema: z.ZodObject<{
   candidate: z.ZodObject<{
@@ -648,6 +690,17 @@ export declare const BleedSchema: z.ZodObject<{
     viewport: "viewport";
   }>;
   why: z.ZodString;
+}, z.core.$strict>;
+export declare const BundleSchema: z.ZodObject<{
+  id: z.ZodNullable<z.ZodString>;
+  path: z.ZodReadonly<z.ZodArray<z.ZodNumber>>;
+  digest: z.ZodString;
+  quote: z.ZodNullable<z.ZodObject<{
+    text: z.ZodString;
+    before: z.ZodString;
+    after: z.ZodString;
+  }, z.core.$strict>>;
+  ancestor: z.ZodNullable<z.ZodString>;
 }, z.core.$strict>;
 export declare const Candidates: Context.Service<Candidates, Candidates>;
 export declare const CardinalitySchema: z.ZodEnum<{
@@ -1427,6 +1480,7 @@ export declare const DesignRefSchema: z.ZodObject<{
   node: z.ZodString;
 }, z.core.$strip>;
 export declare const DesignSource: Context.Service<DesignSource, DesignSource>;
+export declare const Drift: Context.Service<Drift, Drift>;
 export declare const EdgeKindSchema: z.ZodEnum<{
   "com-dom": "com-dom";
   "com-src": "com-src";
@@ -3282,6 +3336,7 @@ export declare const LinesAtWidthSchema: z.ZodObject<{
   lines: z.ZodString;
   at: z.ZodString;
 }, z.core.$strict>;
+export declare const MappingStore: Context.Service<MappingStore, MappingStore>;
 export declare const Measurer: Context.Service<Measurer, Measurer>;
 export declare const MediaSchema: z.ZodObject<{
   kind: z.ZodLiteral<"media">;
@@ -3550,6 +3605,10 @@ export declare const PaintSchema: z.ZodObject<{
 }, z.core.$strict>;
 export declare const PastedSchema: z.ZodUnknown;
 export declare const PercentSchema: z.ZodString;
+export declare const persistMapping: (input: {
+  readonly mapping: Mapping;
+  readonly nodes: readonly Ref[];
+}) => StoredMapping;
 export declare const PlaceSchema: z.ZodObject<{
   kind: z.ZodLiteral<"place">;
   target: z.ZodObject<{
@@ -3648,6 +3707,7 @@ export declare const RelationSchema: z.ZodEnum<{
   remaining: "remaining";
 }>;
 export declare const Resolver: Context.Service<Resolver, Resolver>;
+export declare const reviveMapping: (stored: StoredMapping) => Mapping;
 export declare const ScorerFactory: Context.Service<ScorerFactory, ScorerFactory>;
 export declare const ScoreSchema: z.ZodObject<{
   total: z.ZodNumber;
@@ -3730,6 +3790,1017 @@ export declare const SetupSchema: z.ZodObject<{
 export declare const Solver: Context.Service<Solver, Solver>;
 export declare const Stabiliser: Context.Service<Stabiliser, Stabiliser>;
 export declare const Stamper: Context.Service<Stamper, Stamper>;
+export declare const StandingSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+  state: z.ZodLiteral<"matched">;
+  edge: z.ZodObject<{
+    kind: z.ZodEnum<{
+      "com-dom": "com-dom";
+      "com-src": "com-src";
+      "dom-cssom": "dom-cssom";
+      "fom-com": "fom-com";
+      "fom-dom": "fom-dom";
+      "fom-fom": "fom-fom";
+      "fom-src": "fom-src";
+    }>;
+    left: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    right: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    cardinality: z.ZodEnum<{
+      "many-to-one": "many-to-one";
+      one: "one";
+      "one-to-many": "one-to-many";
+      "painted-by": "painted-by";
+    }>;
+    reason: z.ZodDiscriminatedUnion<[z.ZodObject<{
+      by: z.ZodLiteral<"stamp">;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"cascade">;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"vote">;
+      ballots: z.ZodArray<z.ZodObject<{
+        candidate: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        score: z.ZodObject<{
+          total: z.ZodNumber;
+          terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        }, z.core.$strip>;
+        won: z.ZodBoolean;
+      }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"name">;
+      term: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"carried">;
+      from: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"declared">;
+    }, z.core.$strip>], "by">;
+    confidence: z.ZodNumber;
+    margin: z.ZodNumber;
+    pinned: z.ZodBoolean;
+    moved: z.ZodNullable<z.ZodObject<{
+      from: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+      why: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        by: z.ZodLiteral<"stamp">;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"cascade">;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"vote">;
+        ballots: z.ZodArray<z.ZodObject<{
+          candidate: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+          score: z.ZodObject<{
+            total: z.ZodNumber;
+            terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+          }, z.core.$strip>;
+          won: z.ZodBoolean;
+        }, z.core.$strip>>;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"name">;
+        term: z.ZodString;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"carried">;
+        from: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"declared">;
+      }, z.core.$strip>], "by">;
+    }, z.core.$strip>>;
+  }, z.core.$strip>;
+  runs: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+  state: z.ZodLiteral<"tentative">;
+  edge: z.ZodObject<{
+    kind: z.ZodEnum<{
+      "com-dom": "com-dom";
+      "com-src": "com-src";
+      "dom-cssom": "dom-cssom";
+      "fom-com": "fom-com";
+      "fom-dom": "fom-dom";
+      "fom-fom": "fom-fom";
+      "fom-src": "fom-src";
+    }>;
+    left: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    right: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    cardinality: z.ZodEnum<{
+      "many-to-one": "many-to-one";
+      one: "one";
+      "one-to-many": "one-to-many";
+      "painted-by": "painted-by";
+    }>;
+    reason: z.ZodDiscriminatedUnion<[z.ZodObject<{
+      by: z.ZodLiteral<"stamp">;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"cascade">;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"vote">;
+      ballots: z.ZodArray<z.ZodObject<{
+        candidate: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        score: z.ZodObject<{
+          total: z.ZodNumber;
+          terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        }, z.core.$strip>;
+        won: z.ZodBoolean;
+      }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"name">;
+      term: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"carried">;
+      from: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"declared">;
+    }, z.core.$strip>], "by">;
+    confidence: z.ZodNumber;
+    margin: z.ZodNumber;
+    pinned: z.ZodBoolean;
+    moved: z.ZodNullable<z.ZodObject<{
+      from: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+      why: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        by: z.ZodLiteral<"stamp">;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"cascade">;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"vote">;
+        ballots: z.ZodArray<z.ZodObject<{
+          candidate: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+          score: z.ZodObject<{
+            total: z.ZodNumber;
+            terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+          }, z.core.$strip>;
+          won: z.ZodBoolean;
+        }, z.core.$strip>>;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"name">;
+        term: z.ZodString;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"carried">;
+        from: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"declared">;
+      }, z.core.$strip>], "by">;
+    }, z.core.$strip>>;
+  }, z.core.$strip>;
+  runs: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+  state: z.ZodLiteral<"lost">;
+  was: z.ZodObject<{
+    kind: z.ZodEnum<{
+      "com-dom": "com-dom";
+      "com-src": "com-src";
+      "dom-cssom": "dom-cssom";
+      "fom-com": "fom-com";
+      "fom-dom": "fom-dom";
+      "fom-fom": "fom-fom";
+      "fom-src": "fom-src";
+    }>;
+    left: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    right: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    cardinality: z.ZodEnum<{
+      "many-to-one": "many-to-one";
+      one: "one";
+      "one-to-many": "one-to-many";
+      "painted-by": "painted-by";
+    }>;
+    reason: z.ZodDiscriminatedUnion<[z.ZodObject<{
+      by: z.ZodLiteral<"stamp">;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"cascade">;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"vote">;
+      ballots: z.ZodArray<z.ZodObject<{
+        candidate: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        score: z.ZodObject<{
+          total: z.ZodNumber;
+          terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        }, z.core.$strip>;
+        won: z.ZodBoolean;
+      }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"name">;
+      term: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"carried">;
+      from: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"declared">;
+    }, z.core.$strip>], "by">;
+    confidence: z.ZodNumber;
+    margin: z.ZodNumber;
+    pinned: z.ZodBoolean;
+    moved: z.ZodNullable<z.ZodObject<{
+      from: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+      why: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        by: z.ZodLiteral<"stamp">;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"cascade">;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"vote">;
+        ballots: z.ZodArray<z.ZodObject<{
+          candidate: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+          score: z.ZodObject<{
+            total: z.ZodNumber;
+            terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+          }, z.core.$strip>;
+          won: z.ZodBoolean;
+        }, z.core.$strip>>;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"name">;
+        term: z.ZodString;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"carried">;
+        from: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"declared">;
+      }, z.core.$strip>], "by">;
+    }, z.core.$strip>>;
+  }, z.core.$strip>;
+  missing: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+  state: z.ZodLiteral<"orphan">;
+  tried: z.ZodArray<z.ZodObject<{
+    candidate: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    score: z.ZodObject<{
+      total: z.ZodNumber;
+      terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+    }, z.core.$strip>;
+    won: z.ZodBoolean;
+  }, z.core.$strip>>;
+}, z.core.$strict>], "state">;
+export declare const StoredMappingSchema: z.ZodObject<{
+  edges: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+    kind: z.ZodEnum<{
+      "com-dom": "com-dom";
+      "com-src": "com-src";
+      "dom-cssom": "dom-cssom";
+      "fom-com": "fom-com";
+      "fom-dom": "fom-dom";
+      "fom-fom": "fom-fom";
+      "fom-src": "fom-src";
+    }>;
+    left: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    right: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    cardinality: z.ZodEnum<{
+      "many-to-one": "many-to-one";
+      one: "one";
+      "one-to-many": "one-to-many";
+      "painted-by": "painted-by";
+    }>;
+    reason: z.ZodDiscriminatedUnion<[z.ZodObject<{
+      by: z.ZodLiteral<"stamp">;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"cascade">;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"vote">;
+      ballots: z.ZodArray<z.ZodObject<{
+        candidate: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        score: z.ZodObject<{
+          total: z.ZodNumber;
+          terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        }, z.core.$strip>;
+        won: z.ZodBoolean;
+      }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"name">;
+      term: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"carried">;
+      from: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+      by: z.ZodLiteral<"declared">;
+    }, z.core.$strip>], "by">;
+    confidence: z.ZodNumber;
+    margin: z.ZodNumber;
+    pinned: z.ZodBoolean;
+    moved: z.ZodNullable<z.ZodObject<{
+      from: z.ZodObject<{
+        model: z.ZodEnum<{
+          com: "com";
+          cssom: "cssom";
+          dom: "dom";
+          fom: "fom";
+          src: "src";
+        }>;
+        key: z.ZodString;
+      }, z.core.$strip>;
+      why: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        by: z.ZodLiteral<"stamp">;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"cascade">;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"vote">;
+        ballots: z.ZodArray<z.ZodObject<{
+          candidate: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+          score: z.ZodObject<{
+            total: z.ZodNumber;
+            terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+          }, z.core.$strip>;
+          won: z.ZodBoolean;
+        }, z.core.$strip>>;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"name">;
+        term: z.ZodString;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"carried">;
+        from: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+      }, z.core.$strip>, z.ZodObject<{
+        by: z.ZodLiteral<"declared">;
+      }, z.core.$strip>], "by">;
+    }, z.core.$strip>>;
+  }, z.core.$strip>>>;
+  standings: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+    node: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    standing: z.ZodDiscriminatedUnion<[z.ZodObject<{
+      state: z.ZodLiteral<"matched">;
+      edge: z.ZodObject<{
+        kind: z.ZodEnum<{
+          "com-dom": "com-dom";
+          "com-src": "com-src";
+          "dom-cssom": "dom-cssom";
+          "fom-com": "fom-com";
+          "fom-dom": "fom-dom";
+          "fom-fom": "fom-fom";
+          "fom-src": "fom-src";
+        }>;
+        left: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        right: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        cardinality: z.ZodEnum<{
+          "many-to-one": "many-to-one";
+          one: "one";
+          "one-to-many": "one-to-many";
+          "painted-by": "painted-by";
+        }>;
+        reason: z.ZodDiscriminatedUnion<[z.ZodObject<{
+          by: z.ZodLiteral<"stamp">;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"cascade">;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"vote">;
+          ballots: z.ZodArray<z.ZodObject<{
+            candidate: z.ZodObject<{
+              model: z.ZodEnum<{
+                com: "com";
+                cssom: "cssom";
+                dom: "dom";
+                fom: "fom";
+                src: "src";
+              }>;
+              key: z.ZodString;
+            }, z.core.$strip>;
+            score: z.ZodObject<{
+              total: z.ZodNumber;
+              terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+            }, z.core.$strip>;
+            won: z.ZodBoolean;
+          }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"name">;
+          term: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"carried">;
+          from: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"declared">;
+        }, z.core.$strip>], "by">;
+        confidence: z.ZodNumber;
+        margin: z.ZodNumber;
+        pinned: z.ZodBoolean;
+        moved: z.ZodNullable<z.ZodObject<{
+          from: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+          why: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            by: z.ZodLiteral<"stamp">;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"cascade">;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"vote">;
+            ballots: z.ZodArray<z.ZodObject<{
+              candidate: z.ZodObject<{
+                model: z.ZodEnum<{
+                  com: "com";
+                  cssom: "cssom";
+                  dom: "dom";
+                  fom: "fom";
+                  src: "src";
+                }>;
+                key: z.ZodString;
+              }, z.core.$strip>;
+              score: z.ZodObject<{
+                total: z.ZodNumber;
+                terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+              }, z.core.$strip>;
+              won: z.ZodBoolean;
+            }, z.core.$strip>>;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"name">;
+            term: z.ZodString;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"carried">;
+            from: z.ZodObject<{
+              model: z.ZodEnum<{
+                com: "com";
+                cssom: "cssom";
+                dom: "dom";
+                fom: "fom";
+                src: "src";
+              }>;
+              key: z.ZodString;
+            }, z.core.$strip>;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"declared">;
+          }, z.core.$strip>], "by">;
+        }, z.core.$strip>>;
+      }, z.core.$strip>;
+      runs: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+      state: z.ZodLiteral<"tentative">;
+      edge: z.ZodObject<{
+        kind: z.ZodEnum<{
+          "com-dom": "com-dom";
+          "com-src": "com-src";
+          "dom-cssom": "dom-cssom";
+          "fom-com": "fom-com";
+          "fom-dom": "fom-dom";
+          "fom-fom": "fom-fom";
+          "fom-src": "fom-src";
+        }>;
+        left: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        right: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        cardinality: z.ZodEnum<{
+          "many-to-one": "many-to-one";
+          one: "one";
+          "one-to-many": "one-to-many";
+          "painted-by": "painted-by";
+        }>;
+        reason: z.ZodDiscriminatedUnion<[z.ZodObject<{
+          by: z.ZodLiteral<"stamp">;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"cascade">;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"vote">;
+          ballots: z.ZodArray<z.ZodObject<{
+            candidate: z.ZodObject<{
+              model: z.ZodEnum<{
+                com: "com";
+                cssom: "cssom";
+                dom: "dom";
+                fom: "fom";
+                src: "src";
+              }>;
+              key: z.ZodString;
+            }, z.core.$strip>;
+            score: z.ZodObject<{
+              total: z.ZodNumber;
+              terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+            }, z.core.$strip>;
+            won: z.ZodBoolean;
+          }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"name">;
+          term: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"carried">;
+          from: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"declared">;
+        }, z.core.$strip>], "by">;
+        confidence: z.ZodNumber;
+        margin: z.ZodNumber;
+        pinned: z.ZodBoolean;
+        moved: z.ZodNullable<z.ZodObject<{
+          from: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+          why: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            by: z.ZodLiteral<"stamp">;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"cascade">;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"vote">;
+            ballots: z.ZodArray<z.ZodObject<{
+              candidate: z.ZodObject<{
+                model: z.ZodEnum<{
+                  com: "com";
+                  cssom: "cssom";
+                  dom: "dom";
+                  fom: "fom";
+                  src: "src";
+                }>;
+                key: z.ZodString;
+              }, z.core.$strip>;
+              score: z.ZodObject<{
+                total: z.ZodNumber;
+                terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+              }, z.core.$strip>;
+              won: z.ZodBoolean;
+            }, z.core.$strip>>;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"name">;
+            term: z.ZodString;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"carried">;
+            from: z.ZodObject<{
+              model: z.ZodEnum<{
+                com: "com";
+                cssom: "cssom";
+                dom: "dom";
+                fom: "fom";
+                src: "src";
+              }>;
+              key: z.ZodString;
+            }, z.core.$strip>;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"declared">;
+          }, z.core.$strip>], "by">;
+        }, z.core.$strip>>;
+      }, z.core.$strip>;
+      runs: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+      state: z.ZodLiteral<"lost">;
+      was: z.ZodObject<{
+        kind: z.ZodEnum<{
+          "com-dom": "com-dom";
+          "com-src": "com-src";
+          "dom-cssom": "dom-cssom";
+          "fom-com": "fom-com";
+          "fom-dom": "fom-dom";
+          "fom-fom": "fom-fom";
+          "fom-src": "fom-src";
+        }>;
+        left: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        right: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        cardinality: z.ZodEnum<{
+          "many-to-one": "many-to-one";
+          one: "one";
+          "one-to-many": "one-to-many";
+          "painted-by": "painted-by";
+        }>;
+        reason: z.ZodDiscriminatedUnion<[z.ZodObject<{
+          by: z.ZodLiteral<"stamp">;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"cascade">;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"vote">;
+          ballots: z.ZodArray<z.ZodObject<{
+            candidate: z.ZodObject<{
+              model: z.ZodEnum<{
+                com: "com";
+                cssom: "cssom";
+                dom: "dom";
+                fom: "fom";
+                src: "src";
+              }>;
+              key: z.ZodString;
+            }, z.core.$strip>;
+            score: z.ZodObject<{
+              total: z.ZodNumber;
+              terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+            }, z.core.$strip>;
+            won: z.ZodBoolean;
+          }, z.core.$strip>>;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"name">;
+          term: z.ZodString;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"carried">;
+          from: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+        }, z.core.$strip>, z.ZodObject<{
+          by: z.ZodLiteral<"declared">;
+        }, z.core.$strip>], "by">;
+        confidence: z.ZodNumber;
+        margin: z.ZodNumber;
+        pinned: z.ZodBoolean;
+        moved: z.ZodNullable<z.ZodObject<{
+          from: z.ZodObject<{
+            model: z.ZodEnum<{
+              com: "com";
+              cssom: "cssom";
+              dom: "dom";
+              fom: "fom";
+              src: "src";
+            }>;
+            key: z.ZodString;
+          }, z.core.$strip>;
+          why: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            by: z.ZodLiteral<"stamp">;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"cascade">;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"vote">;
+            ballots: z.ZodArray<z.ZodObject<{
+              candidate: z.ZodObject<{
+                model: z.ZodEnum<{
+                  com: "com";
+                  cssom: "cssom";
+                  dom: "dom";
+                  fom: "fom";
+                  src: "src";
+                }>;
+                key: z.ZodString;
+              }, z.core.$strip>;
+              score: z.ZodObject<{
+                total: z.ZodNumber;
+                terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+              }, z.core.$strip>;
+              won: z.ZodBoolean;
+            }, z.core.$strip>>;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"name">;
+            term: z.ZodString;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"carried">;
+            from: z.ZodObject<{
+              model: z.ZodEnum<{
+                com: "com";
+                cssom: "cssom";
+                dom: "dom";
+                fom: "fom";
+                src: "src";
+              }>;
+              key: z.ZodString;
+            }, z.core.$strip>;
+          }, z.core.$strip>, z.ZodObject<{
+            by: z.ZodLiteral<"declared">;
+          }, z.core.$strip>], "by">;
+        }, z.core.$strip>>;
+      }, z.core.$strip>;
+      missing: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+      state: z.ZodLiteral<"orphan">;
+      tried: z.ZodArray<z.ZodObject<{
+        candidate: z.ZodObject<{
+          model: z.ZodEnum<{
+            com: "com";
+            cssom: "cssom";
+            dom: "dom";
+            fom: "fom";
+            src: "src";
+          }>;
+          key: z.ZodString;
+        }, z.core.$strip>;
+        score: z.ZodObject<{
+          total: z.ZodNumber;
+          terms: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        }, z.core.$strip>;
+        won: z.ZodBoolean;
+      }, z.core.$strip>>;
+    }, z.core.$strict>], "state">;
+  }, z.core.$strict>>>;
+  revision: z.ZodNumber;
+}, z.core.$strict>;
 export declare const StrokeSchema: z.ZodObject<{
   kind: z.ZodLiteral<"stroke">;
   target: z.ZodObject<{

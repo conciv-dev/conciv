@@ -5,11 +5,13 @@ describe('the services', () => {
   it('has a tag for every service the spec names', async () => {
     const module = await import('../../src/services/index.js')
     expect(Object.keys(module).toSorted()).toEqual([
+      'Anchor',
       'Candidates',
       'Carrier',
       'Catalog',
       'Collapser',
       'DesignSource',
+      'Drift',
       'Judge',
       'MappingStore',
       'Measurer',

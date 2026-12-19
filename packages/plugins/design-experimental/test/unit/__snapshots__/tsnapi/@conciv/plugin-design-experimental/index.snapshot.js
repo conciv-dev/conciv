@@ -4,11 +4,13 @@
 // #region Variables
 export var AlignSchema /* const */
 export var AmountSchema /* const */
+export var Anchor /* const */
 export var AngleSchema /* const */
 export var BallotSchema /* const */
 export var BandSchema /* const */
 export var BehaviourSchema /* const */
 export var BleedSchema /* const */
+export var BundleSchema /* const */
 export var Candidates /* const */
 export var CardinalitySchema /* const */
 export var Carrier /* const */
@@ -22,6 +24,7 @@ export var DecisionSchema /* const */
 export var designErrors /* const */
 export var DesignRefSchema /* const */
 export var DesignSource /* const */
+export var Drift /* const */
 export var EdgeKindSchema /* const */
 export var edgeModels /* const */
 export var EdgeReasonSchema /* const */
@@ -41,6 +44,7 @@ export var HintSchema /* const */
 export var IconStepSchema /* const */
 export var Judge /* const */
 export var LinesAtWidthSchema /* const */
+export var MappingStore /* const */
 export var Measurer /* const */
 export var MediaSchema /* const */
 export var ModelSchema /* const */
@@ -52,6 +56,7 @@ export var PaintLayerSchema /* const */
 export var PaintSchema /* const */
 export var PastedSchema /* const */
 export var PercentSchema /* const */
+export var persistMapping /* const */
 export var PlaceSchema /* const */
 export var RatioSchema /* const */
 export var ReflowSchema /* const */
@@ -59,6 +64,7 @@ export var RefSchema /* const */
 export var RegionSchema /* const */
 export var RelationSchema /* const */
 export var Resolver /* const */
+export var reviveMapping /* const */
 export var ScorerFactory /* const */
 export var ScoreSchema /* const */
 export var SeedSchema /* const */
@@ -66,6 +72,8 @@ export var SetupSchema /* const */
 export var Solver /* const */
 export var Stabiliser /* const */
 export var Stamper /* const */
+export var StandingSchema /* const */
+export var StoredMappingSchema /* const */
 export var StrokeSchema /* const */
 export var StrokeSideSchema /* const */
 export var TokenSchema /* const */
