@@ -49,8 +49,6 @@ import {type PanelPlace} from '../shell/panel/place.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
-import {leaveScreen} from '../lib/leave-screen.js'
-import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -417,26 +415,7 @@ function RootChrome(props: {session: () => string | null}) {
   )
   const onKeyDown = (event: KeyboardEvent & {currentTarget: HTMLDivElement; target: Element}) => {
     if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
-    if (panelSize.resizing()) {
-      panelSize.cancelResize(event)
-      return
-    }
-    const settingsExit = latestSettingsExitLink(router)
-    if (settingsExit) {
-      event.preventDefault()
-      void router.navigate(settingsExit)
-      return
-    }
-    if (panelMatch()) {
-      if (!shutterOpen()) return
-      event.preventDefault()
-      void panel.close()
-      return
-    }
-    if (closedMatch()) return
-    event.preventDefault()
-    if (quickMatch()) return leaveQuick()
-    leaveScreen(router, props.session())
+    if (panelSize.resizing()) panelSize.cancelResize(event)
   }
 
   const switchQuick = () => {

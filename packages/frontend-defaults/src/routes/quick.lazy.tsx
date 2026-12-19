@@ -22,6 +22,7 @@ import {SessionPillPending, UsagePending} from '../shell/pending.js'
 import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
+import {onEscape} from '../lib/escape.js'
 import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
@@ -217,6 +218,8 @@ function QuickLayer(): JSX.Element {
     return binding ? formatForDisplay(binding) : undefined
   }
 
+  const escape = onEscape(leave)
+
   let restoreFocus: HTMLElement | null = null
   onMount(() => {
     restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -227,6 +230,7 @@ function QuickLayer(): JSX.Element {
     <section
       class={qtShellClass()}
       data-conciv-qt
+      onKeyDown={escape}
       data-conciv-suppressed={layers.anyHiding() ? '' : undefined}
       inert={layers.anyHiding()}
       aria-hidden={layers.anyHiding() || undefined}
