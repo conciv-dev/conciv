@@ -38,6 +38,12 @@ export const engineErrorEntries = {
     why: 'no session with that id exists on this engine',
     fix: 'list the sessions and use an id from that list',
   },
+  DELETED: {
+    status: 410,
+    message: 'the session was deleted',
+    why: 'the session id names a session that was deleted, so its row is kept only as a tombstone',
+    fix: 'restore that session, or start a new one',
+  },
   INVALID_ARGS: {
     status: 400,
     message: 'the tool rejected the arguments',

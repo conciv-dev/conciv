@@ -9,7 +9,7 @@ import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
-import {addSession, browserTabsOnceAnyShown, browserTabsOnceCounted, readSession} from '../utils/engine-client.js'
+import {addSession, browserTabsOnceCounted, readSession} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
 import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
@@ -455,8 +455,8 @@ describe('opening and closing the panel', () => {
     const engine = shellEngine()
     await mountShell({engine, initialEntries: ['/']})
 
-    expect((await browserTabsOnceAnyShown(engine)).tabs.map((tab) => tab.title)).toEqual([document.title])
-    expect(await createORPCClient<EngineClient>(engine.connect().link).tabs.sessions()).toEqual([])
+    expect((await browserTabsOnceCounted(engine, 1)).tabs.map((tab) => tab.title)).toEqual([document.title])
+    expect((await createORPCClient<EngineClient>(engine.connect().link).sessions.list({})).sessions).toEqual([])
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const opened = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(opened).toBeVisible()
@@ -595,7 +595,7 @@ describe('a named widget across a remount', () => {
 
     await mountShell({engine, browserTab, id: 'docs', settings: {defaultOpen: true}})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-    expect((await browserTabsOnceAnyShown(engine)).tabs[0]?.id).toBe(browserTab)
+    expect((await browserTabsOnceCounted(engine, 1)).tabs[0]).toMatchObject({id: browserTab, url: location.origin})
     await pressSettings(user, 'page')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()
@@ -844,10 +844,9 @@ describe('a plugin tab, its dialogs and its overlay', () => {
 
     await user.click(screen.getByRole('tab', {name: 'Pantry'}))
     expect(await within(screen.getByRole('tabpanel', {name: 'Pantry'})).findByText('Two jars')).toBeVisible()
-    await browserTabsOnceAnyShown(engine)
-    const [shownIn] = await createORPCClient<EngineClient>(engine.connect().link).tabs.sessions()
+    await browserTabsOnceCounted(engine, 1)
     cleanup()
-    expect((await browserTabsOnceCounted(engine, SessionId.parse(shownIn), 0)).tabs).toEqual([])
+    expect((await browserTabsOnceCounted(engine, 0)).tabs).toEqual([])
   })
 
   it.each([

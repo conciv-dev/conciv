@@ -1,6 +1,6 @@
-import {untrack} from 'solid-js'
+import {untrack, type Accessor} from 'solid-js'
 import type {RouterHistory} from '@tanstack/solid-router'
-import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
+import type {BrowserEngineConnection, EngineConnectionTimings, PageSource} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PanelProxy} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
@@ -21,21 +21,29 @@ export type ConcivTimings = {
   logBatchMs?: number
 }
 
-export type ConnectedEngine = {readonly apiBase: string; readonly connection: EngineConnection}
+export type HostPage = Accessor<{
+  readonly url: string
+  readonly title: string
+  readonly focused: boolean
+  readonly visible: boolean
+}>
+
+export type ConnectedEngine = {readonly apiBase: string; readonly connection: BrowserEngineConnection}
 
 export type EngineSource =
   | {readonly kind: 'address'; readonly apiBase: string | undefined; readonly tokenSource?: () => Promise<string>}
-  | {readonly kind: 'given'; readonly engine: ConnectedEngine}
+  | {readonly kind: 'given'; readonly connect: (page: PageSource) => ConnectedEngine}
 
 export type Platform = {
   engine: EngineSource
   id: WidgetId
   tab: 'claim' | 'fresh'
   navigation: 'browser' | 'stored' | {history: RouterHistory}
-  host:
+  host: {readonly page?: HostPage} & (
     | {readonly kind: 'element'; readonly el: HTMLElement; readonly surface: ConcivSurface}
     | {readonly kind: 'shadow'; readonly root: ShadowRoot}
     | {readonly kind: 'document'}
+  )
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins

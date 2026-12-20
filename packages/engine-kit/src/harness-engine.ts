@@ -292,7 +292,8 @@ function approvePending(engine: Engine, sessionId: string): Promise<void> {
       const pending = (): Promise<string[]> =>
         rpc.chat.hydrate({sessionId}).then(({messages}) => pendingAsks(messages).map((ask) => ask.approvalId))
       if ((await pending()).length === 0) await matching(asks, ASKED_EVENT, {data: {sessionId}})
-      for (const approvalId of await pending()) await rpc.chat.permissionDecision({approvalId, reply: 'once'})
+      for (const approvalId of await pending())
+        await rpc.chat.permissionDecision({sessionId, approvalId, reply: 'once'})
     } finally {
       abort.abort()
     }

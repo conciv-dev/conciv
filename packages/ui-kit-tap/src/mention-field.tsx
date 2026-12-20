@@ -1,4 +1,5 @@
 import {Show, createEffect, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
+import {whenHostIsInPage} from './host-in-page.js'
 import {Editor} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import {Document} from '@tiptap/extension-document'
@@ -118,10 +119,9 @@ export function MentionField(props: {
     props.onEmptyChange?.(true)
   }
 
-  onMount(() => {
-    if (!host) return
+  const startEditor = (element: HTMLDivElement): void => {
     const instance = new Editor({
-      element: host,
+      element,
       editorProps: {
         attributes: editableAttributes(),
         handleDOMEvents: input.handleDOMEvents,
@@ -165,6 +165,10 @@ export function MentionField(props: {
       submit,
       element: instance.view.dom,
     })
+  }
+
+  onMount(() => {
+    if (host) whenHostIsInPage(host, startEditor)
   })
   onCleanup(() => editor?.destroy())
 

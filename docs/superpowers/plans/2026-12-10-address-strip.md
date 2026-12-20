@@ -1,4 +1,4 @@
-# One-row Safari title bar that folds to the page name (FIR-128) Implementation Plan
+# One-row Safari title bar that folds to the page name (CONCIV-128) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -28,7 +28,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - AGENTS.md rules: functions not classes, no IIFEs, no comments, no `any`/`as`/`@ts-ignore`, ≤2 params else one
   options object, no raw `createSignal`/`createEffect` in new code, no module-level state, the creator releases its
   own resources (`onCleanup` where created).
-- Styling: preset classes and the FIR-122 closed token set only; no bracket classes in source (blocklist), no margins
+- Styling: preset classes and the CONCIV-122 closed token set only; no bracket classes in source (blocklist), no margins
   except `m*-auto`, no new `.css`. Fluid values live in the preset (Task 2).
 - Logic in machines (decision 29): the fold is a zag machine; its timers are machine effects; components send events
   and read the machine's `api` only.
@@ -90,7 +90,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
       `cd packages/frontend-defaults && pnpm vitest run test/e2e/launcher-place.e2e.test.tsx`
 - [ ] **Step 3: Implement** `DOCK_MIN_WIDTH_REM = 22.5`, `DOCK_MIN_HEIGHT_REM = 12`, picked by `isSideEdge`.
 - [ ] **Step 4: Fable runs it, expect PASS.**
-- [ ] **Step 5: Commit** `fix(frontend-defaults): a side dock is never narrower than the floating panel (FIR-128)`
+- [ ] **Step 5: Commit** `fix(frontend-defaults): a side dock is never narrower than the floating panel (CONCIV-128)`
 
 ### Task 2: Fluid title bar shortcuts in the preset
 
@@ -126,7 +126,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - [ ] **Step 2: Fable runs it, expect FAIL**: `TURBO_CONCURRENCY=70% turbo run test --filter=@internal/uno-preset`
 - [ ] **Step 3: Implement** `titlebar.ts`; colours only from the closed token set.
 - [ ] **Step 4: Fable runs it, expect PASS.**
-- [ ] **Step 5: Commit** `feat(uno-preset): fluid title bar shortcuts (FIR-128)`
+- [ ] **Step 5: Commit** `feat(uno-preset): fluid title bar shortcuts (CONCIV-128)`
 
 ### Task 3: The `TitleBar` compound and its layout stories
 
@@ -162,7 +162,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - [ ] **Step 2: Fable runs them, expect FAIL**: `TURBO_CONCURRENCY=70% turbo run test --filter=conciv-storybook`
 - [ ] **Step 3: Implement** `title-bar.tsx`.
 - [ ] **Step 4: Fable runs them, expect PASS** (axe included: the preview runs a11y as `error`).
-- [ ] **Step 5: Commit** `feat(frontend-defaults): TitleBar compound, one Safari row (FIR-128)`
+- [ ] **Step 5: Commit** `feat(frontend-defaults): TitleBar compound, one Safari row (CONCIV-128)`
 
 ### Task 4: The thread exposes the reader's scroll, handed up through the pane
 
@@ -193,7 +193,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - [ ] **Step 3: Implement** the exposure and the pane slot; `chat-pane.tsx` registers the viewport from a part inside
       `Thread` (the inset comes from the preset, see the table). As built: the story moved into Task 5's `FoldJourney`; a play cannot reach CDP in the Storybook UI, so plays drive the reader with Tab.
 - [ ] **Step 4: Fable runs it, expect PASS.**
-- [ ] **Step 5: Commit** `feat(ui-kit-chat): the thread exposes the reader's scroll (FIR-128)`
+- [ ] **Step 5: Commit** `feat(ui-kit-chat): the thread exposes the reader's scroll (CONCIV-128)`
 
 ### Task 5: The fold machine
 
@@ -245,7 +245,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - [ ] **Step 3: Implement** the machine and connect. Root turns `reader`/`atEnd` changes into `TRAVEL`, `SCROLL_END`,
       `AT_END`; Bar sends pointer and focus events and `CLICK` for a press that did not move.
 - [ ] **Step 4: Fable runs it, expect PASS** in Chromium and Firefox.
-- [ ] **Step 5: Commit** `feat(frontend-defaults): the title bar folds with the reader's scroll (FIR-128)`
+- [ ] **Step 5: Commit** `feat(frontend-defaults): the title bar folds with the reader's scroll (CONCIV-128)`
 
 ### Task 6: The dot card's rows and the session load error item
 
@@ -277,7 +277,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - [ ] **Step 2: Fable runs both, expect FAIL.**
 - [ ] **Step 3: Implement**; delete the toolbar `PaneAlert` and `TOOLBAR_FILL`, and `RenameButton`.
 - [ ] **Step 4: Fable runs both, expect PASS.**
-- [ ] **Step 5: Commit** `feat(frontend-defaults): session actions in the connection card, load error as a status item (FIR-128)`
+- [ ] **Step 5: Commit** `feat(frontend-defaults): session actions in the connection card, load error as a status item (CONCIV-128)`
 
 ### Task 7: Wire the one-row header into the panel and update the journeys
 
@@ -306,4 +306,4 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - [ ] **Step 4: Fable runs** `pnpm test:affected`, `pnpm typecheck:affected`, `pnpm lint`, `fallow audit --format json
   --quiet --explain --gate-marker agent`, builds the widget, and checks the tanstack example against main in
       Chromium and Firefox at 360 and 500px: full, folded, hover, focus, card open, docked left, plugin view, Settings.
-- [ ] **Step 5: Commit** `feat(frontend-defaults): the session header is one Safari row (FIR-128)`
+- [ ] **Step 5: Commit** `feat(frontend-defaults): the session header is one Safari row (CONCIV-128)`

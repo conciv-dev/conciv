@@ -2,8 +2,8 @@ import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test as base, vi, type TestAPI} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {makeBrowserEngineConnection, makeEngineRpcClient, type EngineClient} from '@conciv/client'
-import type {SocketPage} from '@conciv/protocol'
+import type {EngineClient} from '@conciv/client'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {
   browserClient,
   createEngine,
@@ -18,12 +18,12 @@ import {createBackend} from '../../src/backend.js'
 import type {LoginAnnouncement} from '../../src/engine/engine-login.js'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import type {DrainContext} from 'evlog'
-import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
+import {BrowserTabId, CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
-const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
+export const BROWSER_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
 
 type Launched = {engine: Engine; client: EngineClient}
 
@@ -45,7 +45,8 @@ type Fixtures = EngineFixtures & {
     logDrain?: (context: DrainContext) => void,
   ) => Promise<Engine>
   connect: (engine: Engine) => EngineClient
-  untrusted: (engine: Engine, page?: SocketPage) => BrowserClient
+  untrusted: (engine: Engine, page?: BrowserTab) => BrowserClient
+  holding: (engine: Engine, token: string) => BrowserClient
   agentPath: (bins: string[]) => string
   openTab: (engine: Engine) => Promise<void>
   mcpAgent: (engine: Engine, headers?: Record<string, string>) => Promise<Client>
@@ -91,25 +92,18 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
     for (const client of clients) client.close()
   },
   openTab: async ({task: _task}, use) => {
-    const opened: Array<{client: BrowserClient; gone: AbortController; closed: Promise<unknown>}> = []
+    const opened: BrowserClient[] = []
     await use(async (engine) => {
-      const client = browserClient(engine.address.apiBase, {token: engine.address.token})
-      const changes = (await client.rpc.tabs.changes())[Symbol.asyncIterator]()
+      const watching = browserClient(engine.address.apiBase, {token: engine.address.token})
+      opened.push(watching)
+      const changes = (await watching.rpc.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
-      const gone = new AbortController()
       const tab = {id: BROWSER_TAB, url: 'http://localhost:5173/', title: 'Home', focused: true, visible: true}
-      const closed = client.rpc.tabs
-        .open({sessionId: engine.session.id, connectionId: 'widget-1', tab}, {signal: gone.signal})
-        .catch(() => 'closed')
-      opened.push({client, gone, closed})
+      opened.push(browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab}))
       await changes.next()
       await changes.return?.()
     })
-    for (const {client, gone, closed} of opened) {
-      gone.abort()
-      await closed
-      client.close()
-    }
+    for (const client of opened) client.close()
   },
   mcpAgent: async ({task: _task}, use) => {
     const clients: Client[] = []
@@ -133,8 +127,18 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
   untrusted: async ({task: _task}, use) => {
     const clients: BrowserClient[] = []
     await use((engine, page) => {
-      const connection = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {page: () => page})
-      const client = {rpc: makeEngineRpcClient(() => connection), close: connection.dispose}
+      const client = browserClient(new URL(engine.address.apiBase).origin, {
+        page: page === undefined ? undefined : () => page,
+      })
+      clients.push(client)
+      return client
+    })
+    for (const client of clients) client.close()
+  },
+  holding: async ({task: _task}, use) => {
+    const clients: BrowserClient[] = []
+    await use((engine, token) => {
+      const client = browserClient(new URL(engine.address.apiBase).origin, {token})
       clients.push(client)
       return client
     })

@@ -1,10 +1,16 @@
+import {spawn, type ChildProcess} from 'node:child_process'
 import {once} from 'node:events'
+import {realpathSync} from 'node:fs'
 import {createServer} from 'node:http'
+import {createRequire} from 'node:module'
+import {join} from 'node:path'
+import {createInterface} from 'node:readline'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
-import {makeBrowserEngineConnection, makeEngineRpcClient, makeRpcClient} from '@conciv/client'
+import {makeRpcClient} from '@conciv/client'
+
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
-import type {Engine} from '@conciv/backend-test-utils'
+import {browserClient, type Engine} from '@conciv/backend-test-utils'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {test} from '../utils/hub-test.js'
 import cliManifest from '../../package.json' with {type: 'json'}
@@ -13,10 +19,11 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {cliErrors} from '@conciv/errors'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {pendingAsks, permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
-import {CONCIV_SESSION_HEADER, createBrowserTabId} from '@conciv/types/chat-types'
+import {BrowserTabId, CONCIV_SESSION_HEADER, createBrowserTabId} from '@conciv/types/chat-types'
 
 describe('the hub', () => {
-  const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
+  const BROWSER_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
+  const PRICING_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
 
   const SHELF_URL = 'http://localhost:5173/shelf'
 
@@ -33,6 +40,11 @@ describe('the hub', () => {
   }
 
   const TextReplySchema = z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])})
+
+  const PageListingSchema = z.object({
+    tabs: z.tuple([z.object({root: z.string()}).loose()]),
+    unreachable: z.array(z.unknown()),
+  })
 
   function readText(reply: unknown): unknown {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
@@ -54,25 +66,14 @@ describe('the hub', () => {
     const openWidget = async () => {
       const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
-      const gone = new AbortController()
-      const ended = widget.tabs
-        .open(
-          {
-            sessionId: session,
-            connectionId: 'widget-1',
-            tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
-          },
-          {signal: gone.signal},
-        )
-        .then(
-          () => undefined,
-          (error: unknown) => error,
-        )
+      const socket = browserClient(engine.address.apiBase, {
+        token: engine.address.token,
+        page: () => ({id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true}),
+      })
       await changes.next()
       await changes.return?.()
       return async () => {
-        gone.abort()
-        expect(await ended).toBeInstanceOf(Error)
+        socket.close()
       }
     }
     const allowed = async <Answer>(call: () => Promise<Answer>): Promise<Answer> => {
@@ -80,7 +81,27 @@ describe('the hub', () => {
       const answer = call()
       await asked.arrived
       const [ask] = pendingAsks((await widget.chat.hydrate({sessionId: session})).messages)
-      await tabWidget.chat.permissionDecision({approvalId: z.string().parse(ask?.approvalId), reply: 'always'})
+      await tabWidget.chat.permissionDecision({
+        sessionId: session,
+        approvalId: z.string().parse(ask?.approvalId),
+        reply: 'always',
+      })
+      return answer
+    }
+    const approve = async <Answer>(call: () => Promise<Answer>): Promise<Answer> => {
+      const asked = await engine.event('permission.asked')
+      const answer = call()
+      await asked.arrived
+      const {sessions} = await widget.sessions.list({includeHidden: true})
+      for (const listed of sessions) {
+        const [ask] = pendingAsks((await widget.chat.hydrate({sessionId: listed.id})).messages)
+        if (ask === undefined) continue
+        const client = makeRpcClient(engine.address.apiBase, {
+          token: engine.address.token,
+          headers: {[CONCIV_SESSION_HEADER]: listed.id},
+        })
+        await client.chat.permissionDecision({sessionId: listed.id, approvalId: ask.approvalId, reply: 'always'})
+      }
       return answer
     }
     const watchCards = async () => {
@@ -98,16 +119,16 @@ describe('the hub', () => {
       }
       return settled
     }
-    return {widget, session, openWidget, allowed, watchCards}
+    return {widget, session, openWidget, allowed, approve, watchCards}
   }
 
-  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
+  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, acts in every tab id the listing printed with discover_tools and execute_typescript and the script runs in that very page, is told a tab no engine has open is not open and which ids are, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
     createEngine,
     hub,
     rawHub,
   }) => {
     const engine = await createEngine(SHELF, {clock: 'test'})
-    const {widget, session, openWidget, allowed, watchCards} = await openShelf(engine)
+    const {widget, session, openWidget, allowed, approve, watchCards} = await openShelf(engine)
     await openWidget()
     const agent = await hub(engine.home, 'claude', {CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION})
     const tools = await agent.tools()
@@ -120,25 +141,31 @@ describe('the hub', () => {
       tools: tools.map((tool) => ({name: tool.name, _meta: alwaysLoaded})),
     })
 
-    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+    const listed = PageListingSchema.parse(readText(await agent.callTool('list_tabs', {})))
+    expect(listed).toEqual({
       tabs: [
         expect.objectContaining({
-          session,
+          tab: BROWSER_TAB,
+          root: expect.any(String),
           href: SHELF_URL,
           pageTitle: 'Plant shelf',
           state: 'visible',
-          browserTabs: [{id: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'}],
           instructions: 'Water plants before noon.',
         }),
       ],
       unreachable: [],
     })
-    const unpaired = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
-      page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing'}),
+    expect(realpathSync(listed.tabs[0].root)).toBe(engine.root)
+    const unpaired = browserClient(new URL(engine.address.apiBase).origin, {
+      page: () => ({
+        id: PRICING_TAB,
+        url: 'http://localhost:5173/pricing',
+        title: 'Pricing',
+        focused: false,
+        visible: true,
+      }),
     })
-    await expect(makeEngineRpcClient(() => unpaired).sessions.list({})).rejects.toThrow(
-      'this connection is not trusted',
-    )
+    await expect(unpaired.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
     const unauthorized = expect.objectContaining({
       href: 'http://localhost:5173/pricing',
       pageTitle: 'Pricing',
@@ -146,15 +173,18 @@ describe('the hub', () => {
       authorize: expect.stringContaining('the 6-digit code printed in the terminal running the dev server'),
     })
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
-      tabs: [expect.objectContaining({session, state: 'visible'}), unauthorized],
+      tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, state: 'visible'}), unauthorized],
       unreachable: [],
     })
     const toolsTabs = await cli(['tools', 'tabs'], {engine})
     expect(JSON.parse(toolsTabs.stdout)).toEqual({
       ok: true,
-      data: {tabs: [expect.objectContaining({session, state: 'visible'}), unauthorized], unreachable: []},
+      data: {
+        tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, state: 'visible'}), unauthorized],
+        unreachable: [],
+      },
     })
-    unpaired.dispose()
+    unpaired.close()
 
     expect(
       readText(await allowed(() => agent.callTool('execute_typescript', {typescriptCode: "return 'fern'", session}))),
@@ -166,11 +196,42 @@ describe('the hub', () => {
     expect((await widget.sessions.list({includeHidden: true})).sessions).toContainEqual(
       expect.objectContaining({native: expect.objectContaining({nativeId: CLAUDE_SESSION})}),
     )
+    const pricing = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({
+        id: PRICING_TAB,
+        url: 'http://localhost:5173/pricing',
+        title: 'Pricing',
+        focused: false,
+        visible: false,
+      }),
+    })
+    await expect
+      .poll(async () => (await widget.tabs.list({})).tabs.map((open) => open.id))
+      .toEqual([BROWSER_TAB, PRICING_TAB])
+    const TabsSchema = z.object({tabs: z.array(z.object({tab: BrowserTabId}).loose())})
+    const listedTabs = TabsSchema.parse(readText(await agent.callTool('list_tabs', {}))).tabs.map((row) => row.tab)
+    expect(listedTabs).toEqual([BROWSER_TAB, PRICING_TAB])
+    const actsIn = async (tab: BrowserTabId) => {
+      const discovered = await approve(() => agent.callTool('discover_tools', {toolNames: ['shelf_caller'], tab}))
+      expect(TextReplySchema.parse(discovered).content[0].text).toContain('shelf_caller')
+      return readText(
+        await agent.callTool('execute_typescript', {typescriptCode: 'return await external_shelf_caller({})', tab}),
+      )
+    }
+    for (const tab of listedTabs) expect(await actsIn(tab)).toEqual({result: {origin: 'hub', tab}, logs: []})
+
     const closed = createBrowserTabId()
     expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab: closed})).toMatchObject({
-      content: [{type: 'text', text: cliErrors.HUB_TAB_NOT_OPEN({tab: closed}).message}],
+      content: [
+        {
+          type: 'text',
+          text: `${cliErrors.HUB_TAB_NOT_OPEN({tab: closed, open: `${BROWSER_TAB}, ${PRICING_TAB}`}).message}\nfix: ${cliErrors.HUB_TAB_NOT_OPEN.fix}`,
+        },
+      ],
       isError: true,
     })
+    pricing.close()
 
     const gemini = await hub(engine.home, 'gemini-cli')
     const geminiCardSettled = await watchCards()
@@ -221,7 +282,7 @@ describe('the hub', () => {
     rawHub,
   }) => {
     const engine = await createEngine(SHELF, {clock: 'test'})
-    const {widget, session, openWidget, allowed, watchCards} = await openShelf(engine)
+    const {widget, session, openWidget, allowed, approve, watchCards} = await openShelf(engine)
     const closeFirst = await openWidget()
     const agent = await hub(engine.home, 'claude')
     const waterLater = (plant: string) =>
@@ -250,7 +311,7 @@ describe('the hub', () => {
 
     const uninitialized = rawHub(engine.home)
     expect(readText(await uninitialized.request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
-      tabs: [expect.objectContaining({session})],
+      tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'})],
       unreachable: [],
     })
     expect(uninitialized.heard()).toEqual([
@@ -259,7 +320,17 @@ describe('the hub', () => {
         id: 1,
         result: {
           content: [{type: 'text', text: expect.any(String)}],
-          structuredContent: {tabs: [expect.objectContaining({session})], unreachable: []},
+          structuredContent: {
+            tabs: [
+              expect.objectContaining({
+                tab: BROWSER_TAB,
+                href: SHELF_URL,
+                pageTitle: 'Plant shelf',
+                state: 'visible',
+              }),
+            ],
+            unreachable: [],
+          },
         },
       },
     ])
@@ -269,7 +340,15 @@ describe('the hub', () => {
     const instructions = expect.stringMatching(
       /^Use these conciv tools to see and drive the running app: [^.]*conciv browser tabs[\s\S]*list_tabs first[\s\S]*discover_tools[\s\S]*execute_typescript[\s\S]*wait_jobs/,
     )
-    const noSuchTool = {content: [{type: 'text', text: 'conciv has no tool no_such_tool'}], isError: true}
+    const noSuchTool = {
+      content: [
+        {
+          type: 'text',
+          text: `${cliErrors.HUB_TOOL_UNKNOWN({name: 'no_such_tool'}).message}\nfix: ${cliErrors.HUB_TOOL_UNKNOWN.fix}`,
+        },
+      ],
+      isError: true,
+    }
     const ToolAnswerSchema = z.object({content: z.unknown(), isError: z.unknown()})
     const v2025 = rawHub(engine.home, 'codex')
     const opened = await v2025.request('initialize', {
@@ -336,7 +415,12 @@ describe('the hub', () => {
     ).toEqual(noSuchTool)
     const listed = await v2026.request('tools/call', {...envelope, name: 'list_tabs', arguments: {}})
     expect(z.object({structuredContent: z.unknown()}).parse(listed)).toEqual({
-      structuredContent: {tabs: [expect.objectContaining({session})], unreachable: []},
+      structuredContent: {
+        tabs: [
+          expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'}),
+        ],
+        unreachable: [],
+      },
     })
     expect(v2026.heard()).toMatchObject([
       {id: 1, result: {}},
@@ -352,6 +436,16 @@ describe('the hub', () => {
       content: [{type: 'text', text: expect.stringMatching(/^more than one conciv dev server is running \(/)}],
       isError: true,
     })
+    expect(
+      readText(
+        await approve(() =>
+          agent.callTool('execute_typescript', {
+            typescriptCode: 'return await external_shelf_caller({})',
+            tab: BROWSER_TAB,
+          }),
+        ),
+      ),
+    ).toEqual({result: {origin: 'hub', tab: BROWSER_TAB}, logs: []})
   })
 
   test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs; a call to an engine that refuses the connection is sent once more and then says so', async ({
@@ -375,7 +469,10 @@ describe('the hub', () => {
     })
     expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], session})).toMatchObject({
       content: [
-        {type: 'text', text: cliErrors.TAB_LOOKUP_FAILED({tab: session, named: `${row.root} (${newer})`}).message},
+        {
+          type: 'text',
+          text: `${cliErrors.TAB_LOOKUP_FAILED({tab: session, named: `${row.root} (${newer})`}).message}\nfix: ${cliErrors.TAB_LOOKUP_FAILED.fix}`,
+        },
       ],
       isError: true,
     })
@@ -423,12 +520,15 @@ describe('the hub', () => {
       tabs: [],
       unreachable: [{root: row.root, error: expect.any(String)}],
     })
-    expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], session})).toMatchObject({
+    const unread = await agent.callTool('discover_tools', {toolNames: ['shelf_label'], session})
+    expect(unread).toMatchObject({
       content: [
         {type: 'text', text: expect.stringMatching(new RegExp(`^could not tell whether tab ${session} is open`))},
       ],
       isError: true,
     })
+    expect(TextReplySchema.parse(unread).content[0].text).toContain(row.root)
+    expect(TextReplySchema.parse(unread).content[0].text).not.toContain('open now')
     stalled.closeAllConnections()
     stalled.close()
     await once(stalled, 'close')
@@ -485,6 +585,74 @@ describe('the hub', () => {
       expect(afterFirst).toHaveLength(before.length + 1)
       expect(readText(await quiet.callTool('execute_typescript', ownScript))).toEqual(ownReply)
       expect((await listedSessions()).map((listed) => listed.id)).toEqual(afterFirst)
+    })
+  })
+
+  describe('a hub whose agent is gone', () => {
+    const PidsSchema = z.object({hub: z.number(), sibling: z.number()})
+
+    const running = (pid: number): boolean => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    const OpeningReplySchema = z.object({jsonrpc: z.literal('2.0'), id: z.literal(1), result: z.unknown()})
+
+    const died = async (child: ChildProcess, what: string): Promise<never> => {
+      await once(child, 'exit')
+      throw new Error(`${what} exited with code ${String(child.exitCode)} before it was ready`)
+    }
+
+    const opening = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {protocolVersion: '2025-11-25', capabilities: {}, clientInfo: {name: 'orphan-check', version: '1'}},
+    }
+
+    test('exits when the agent can no longer read its answers, its stdin still open and its parent alive, and exits when the agent that started it is killed outright, even though a sibling process still holds the write end of its stdin so no end of input ever arrives', async () => {
+      const home = tempDir('hub-orphan-')
+      const bin = createRequire(import.meta.url).resolve('@conciv/cli/bin')
+      const unread = spawn(process.execPath, [bin, 'mcp', 'serve', '--agent', 'claude'], {
+        env: {CONCIV_HOME: home, HOME: home, PATH: process.env.PATH ?? ''},
+        stdio: ['pipe', 'pipe', 'inherit'],
+      })
+      try {
+        const lines = createInterface({input: unread.stdout})
+        unread.stdin.write(`${JSON.stringify(opening)}\n`)
+        const [answer] = await Promise.race([once(lines, 'line'), died(unread, 'the hub')])
+        OpeningReplySchema.parse(JSON.parse(z.string().parse(answer)))
+        lines.close()
+        unread.stdout.destroy()
+        unread.stdin.write(`${JSON.stringify({jsonrpc: '2.0', id: 2, method: 'ping', params: {}})}\n`)
+        await once(unread, 'exit')
+        expect(unread.exitCode).toBe(0)
+      } finally {
+        unread.kill('SIGKILL')
+      }
+
+      const agent = spawn(process.execPath, [join(import.meta.dirname, '../fixtures/orphan-hub.js'), bin, home], {
+        stdio: ['ignore', 'pipe', 'inherit'],
+      })
+      const announced = new Promise<string>((resolve) => {
+        agent.stdout.setEncoding('utf8').once('data', resolve)
+      })
+      const pids = PidsSchema.parse(
+        JSON.parse(await Promise.race([announced, died(agent, 'the agent that starts the hub')])),
+      )
+      try {
+        expect(running(pids.hub)).toBe(true)
+        process.kill(z.number().parse(agent.pid), 'SIGKILL')
+        await once(agent, 'exit')
+        await expect.poll(() => running(pids.hub)).toBe(false)
+      } finally {
+        if (running(pids.hub)) process.kill(pids.hub, 'SIGKILL')
+        if (running(pids.sibling)) process.kill(pids.sibling, 'SIGKILL')
+      }
     })
   })
 })

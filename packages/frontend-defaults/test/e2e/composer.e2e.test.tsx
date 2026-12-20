@@ -934,15 +934,11 @@ describe('drive mode', () => {
       const reply = await screen.findByRole('article', {name: 'Reply to: Hello from the driver'})
       expect(await within(reply).findByText('Driven answer')).toBeVisible()
 
-      const closed = await engine.event('tab.closed')
-      const reopened = await engine.event('tab.opened')
-      await closed.arrived
-      await reopened.arrived
       expect((await driver.snapshot()).nodes).toContainEqual(
         expect.objectContaining({role: 'textbox', label: 'Message the conciv agent'}),
       )
       const outside = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-      expect((await outside.tabs.list({sessionId: engine.session.id})).tabs).toHaveLength(1)
+      expect((await outside.tabs.list({})).tabs).toHaveLength(1)
     },
   )
 })

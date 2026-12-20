@@ -211,12 +211,12 @@ export interface Composer {
 }
 
 export interface AttachedSession extends SessionRef {
-  readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
+  readonly browserTab: {readonly id: BrowserTabId}
 }
 
 export interface MountedSession extends SessionRef {
   readonly visit: object
-  readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
+  readonly browserTab: {readonly id: BrowserTabId}
   readonly directory: string
   /** @remarks Not implemented yet. Always undefined in this version. */
   readonly local: boolean | undefined
@@ -992,6 +992,20 @@ export interface UiSwitchProps {
   readonly disabled?: boolean
 }
 
+export interface UiSegmentGroupItem {
+  readonly value: string
+  readonly label: string
+  readonly icon?: IconName
+}
+
+export interface UiSegmentGroupProps {
+  readonly items: readonly UiSegmentGroupItem[]
+  readonly value: string | null
+  readonly onChange: (value: string) => void
+  readonly label: string
+  readonly disabled?: boolean
+}
+
 export interface UiTextInputProps {
   readonly value: string
   readonly onInput: (value: string) => void
@@ -1003,6 +1017,20 @@ export interface UiTextInputProps {
   readonly disabled?: boolean
   readonly invalid?: boolean
   readonly autofocus?: boolean
+  readonly class?: string
+}
+
+export interface UiNumberInputProps {
+  readonly value: number | undefined
+  readonly onChange: (value: number | undefined) => void
+  readonly onCommit?: (value: number | undefined) => void
+  readonly label: string
+  readonly min?: number
+  readonly max?: number
+  readonly step?: number
+  readonly unit?: string
+  readonly disabled?: boolean
+  readonly invalid?: boolean
   readonly class?: string
 }
 
@@ -1287,6 +1315,25 @@ export interface Ui {
    */
   Switch(props: UiSwitchProps): JSX.Element
   /**
+   * A row of segments of which one is chosen, for a choice between a few options shown side by side.
+   *
+   * @param props - The segments, the chosen value, `null` while nothing is chosen, and its handler.
+   *
+   * @example
+   * ```tsx
+   * <ctx.ui.SegmentGroup
+   *   label="Density"
+   *   items={[
+   *     { value: "comfortable", label: "Comfortable" },
+   *     { value: "compact", label: "Compact" },
+   *   ]}
+   *   value={density()}
+   *   onChange={setDensity}
+   * />
+   * ```
+   */
+  SegmentGroup(props: UiSegmentGroupProps): JSX.Element
+  /**
    * A one-line text field.
    *
    * @param props - Its text, accessible name and handlers.
@@ -1297,6 +1344,21 @@ export interface Ui {
    * ```
    */
   TextInput(props: UiTextInputProps): JSX.Element
+  /**
+   * A one-line number field with stepper buttons, for a count, a size or any other number: it takes digits only, steps
+   * with the arrow keys and by ten with Page Up and Page Down, and reads its value with `unit` after it. `value` is
+   * `undefined` while the field is empty. `onChange` reports every edit, so the field it draws stays in step with
+   * `value`; `onCommit` reports only the value the user settles on, when they leave the field or press Enter, for work
+   * too costly to run on each keystroke.
+   *
+   * @param props - Its number, accessible name, handlers and bounds.
+   *
+   * @example
+   * ```tsx
+   * <ctx.ui.NumberInput label="Width" unit="px" min={320} max={3840} value={width()} onCommit={resize} onChange={setWidth} />
+   * ```
+   */
+  NumberInput(props: UiNumberInputProps): JSX.Element
   /**
    * A select that opens a list of choices, as the app's settings rows do. The value is a string; `T` narrows it to
    * your choices' values.

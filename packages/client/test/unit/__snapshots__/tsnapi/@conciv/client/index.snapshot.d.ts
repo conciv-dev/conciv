@@ -29,11 +29,8 @@ export interface Servers {
 export type BrowserEngineConnection = EngineConnection & {
   readonly dispose: () => void;
 };
-export type BrowserEngineConnectionOptions = {
-  readonly token?: string;
-  readonly tokenSource?: EngineTokenSource;
+export type BrowserEngineConnectionOptions = Omit<EngineConnectionSetup, 'timings'> & {
   readonly timings?: Partial<EngineConnectionTimings>;
-  readonly page?: PageSource;
 };
 export type ChatConnection = SubscribeConnectionAdapter & {
   joinRun: (_: string, _?: AbortSignal) => AsyncIterable<ChatEvent>;
@@ -75,7 +72,7 @@ export type ClientConnectionStatus = 'connected' | 'connecting' | 'reconnecting'
 export type ConcivClient = ReturnType<typeof make>;
 export type ConcivEvent = ServerEvent | RpcEvent | ServerConnected;
 export type ConnectionEvent = {
-  readonly type: 'call-started';
+  readonly type: 'socket-needed';
 } | {
   readonly type: 'reset-requested';
 } | {
@@ -103,10 +100,10 @@ export type ConnectionEvent = {
   readonly attempt: number;
 } | {
   readonly type: 'trusted';
-  readonly token: string;
+  readonly token: string | undefined;
 } | {
   readonly type: 'trust-refused';
-  readonly token: string;
+  readonly token: string | undefined;
 } | {
   readonly type: 'trust-unanswered';
 } | {
@@ -139,6 +136,12 @@ export type EngineConnection = {
   readonly subscribeReachability: (_: ReachabilityListener) => () => void;
   readonly version: () => Promise<string | null>;
 };
+export type EngineConnectionSetup = {
+  readonly timings?: EngineConnectionTimings;
+  readonly token?: string;
+  readonly tokenSource?: EngineTokenSource;
+  readonly page?: PageSource;
+};
 export type EngineConnectionTimings = {
   readonly reconnectMinDelayMs: number;
   readonly reconnectMaxDelayMs: number;
@@ -166,6 +169,7 @@ export type EngineTrust = {
   }) => Promise<void>;
 };
 export type EngineUnreachable = EvlogError;
+export type PageSource = () => BrowserTab | undefined;
 export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOptions> = { readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options>; } & {
   readonly events: {
     readonly subscribe: <Name extends keyof D['events'] & string>(_: Name, _?: RpcCallOptions) => AsyncIterable<RpcEventPayload<D, Name>>;
@@ -184,7 +188,6 @@ export type RpcCallOptions = {
 };
 export type RpcClientContext = RetryLinkPluginContext & {
   concivSessionId?: string;
-  concivBrowserTab?: BrowserTabId;
   concivOrigin?: 'hub';
   concivClient?: string;
   concivHarnessSessionId?: HarnessSessionId;
@@ -289,7 +292,6 @@ export declare function isReachabilityError(_: unknown): boolean;
 export declare function makeBrowserEngineConnection(_: string, _?: BrowserEngineConnectionOptions): BrowserEngineConnection;
 export declare function makeEngineRpcClient(_: () => EngineConnection | undefined, _?: {
   session?: SessionAccessor;
-  tab?: () => BrowserTabId;
 }): EngineClient;
 export declare function makeQueryUtils(_: Omit<EngineClient, 'event'>, _?: QueryUtilsOptions): RouterUtils<Omit<EngineClient, 'event'>>;
 export declare function makeRouterUtils<Router extends AnyNestedClient>(_: Router, _?: QueryUtilsOptions): RouterUtils<Router>;
@@ -328,7 +330,6 @@ type ConnectionTransition = {
 type DecodeError<S> = S extends Schema.Top ? Schema.SchemaError : never;
 type MethodInput<D extends Rpc.PortableDefinition, Name extends keyof D['methods']> = Rpc.Input<D['methods'][Name]['input']>;
 type MethodOutput<D extends Rpc.PortableDefinition, Name extends keyof D['methods']> = Rpc.Output<D['methods'][Name]['output']>;
-type PageSource = () => SocketPage | undefined;
 type PluginList = Awaited<ReturnType<RouterContractClient<typeof contract>['plugin']['list']>>;
 type RpcEvent = {
   id: string;

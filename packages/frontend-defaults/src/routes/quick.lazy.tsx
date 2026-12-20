@@ -4,7 +4,7 @@ import type {SessionMeta} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {For, Show, Suspense, createUniqueId, onCleanup, onMount, type JSX} from 'solid-js'
+import {For, Show, Suspense, createUniqueId, onCleanup, onMount, untrack, type JSX} from 'solid-js'
 import {Button, buttonClass, createResizable, Kbd, Tooltip} from '@conciv/ui-kit-system'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
@@ -22,11 +22,13 @@ import {SessionPillPending, UsagePending} from '../shell/pending.js'
 import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
+import {leaveOnEscape} from '../lib/escape.js'
 import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useSessions} from '../app/sessions-provider.js'
+import {usePageHost} from '../app/page-host-provider.js'
 
 const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon'})
 
@@ -197,7 +199,7 @@ function QuickLayer(): JSX.Element {
   }
 
   const resize = createResizable({
-    initial: Math.round(window.innerHeight * 0.52),
+    initial: Math.round(untrack(() => usePageHost().height()) * 0.52),
     min: 200,
     collapseAt: 120,
     storageKey: 'conciv-qt-height',
@@ -216,6 +218,8 @@ function QuickLayer(): JSX.Element {
     return binding ? formatForDisplay(binding) : undefined
   }
 
+  const escape = leaveOnEscape(leave)
+
   let restoreFocus: HTMLElement | null = null
   onMount(() => {
     restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -226,6 +230,7 @@ function QuickLayer(): JSX.Element {
     <section
       class={qtShellClass()}
       data-conciv-qt
+      onKeyDown={escape}
       data-conciv-suppressed={layers.anyHiding() ? '' : undefined}
       inert={layers.anyHiding()}
       aria-hidden={layers.anyHiding() || undefined}

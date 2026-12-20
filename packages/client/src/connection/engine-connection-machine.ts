@@ -45,7 +45,7 @@ export type ConnectionSignal =
   | {readonly type: 'status'; readonly status: TrustStatus; readonly previous: TrustStatus}
 
 export type ConnectionEvent =
-  | {readonly type: 'call-started'}
+  | {readonly type: 'socket-needed'}
   | {readonly type: 'reset-requested'}
   | {readonly type: 'stalled'}
   | {readonly type: 'stream-ended'}
@@ -55,8 +55,8 @@ export type ConnectionEvent =
   | {readonly type: 'socket-opened'; readonly attempt: number}
   | {readonly type: 'socket-closed'; readonly attempt: number; readonly code: number}
   | {readonly type: 'uptime-reached'; readonly attempt: number}
-  | {readonly type: 'trusted'; readonly token: string}
-  | {readonly type: 'trust-refused'; readonly token: string}
+  | {readonly type: 'trusted'; readonly token: string | undefined}
+  | {readonly type: 'trust-refused'; readonly token: string | undefined}
   | {readonly type: 'trust-unanswered'}
   | {readonly type: 'unauthorized'; readonly token: string | undefined}
   | {readonly type: 'token-stored'}
@@ -68,7 +68,7 @@ export type ConnectionEffect =
   | {readonly type: 'open-socket'; readonly attempt: number}
   | {readonly type: 'close-socket'}
   | {readonly type: 'close-peer'}
-  | {readonly type: 'send-trust-frame'; readonly token: string}
+  | {readonly type: 'send-trust-frame'; readonly token: string | undefined}
   | {readonly type: 'schedule-uptime'; readonly attempt: number}
   | {readonly type: 'publish'; readonly signal: ConnectionSignal}
   | {readonly type: 'ask-trust'}
@@ -159,15 +159,17 @@ function distrust(state: ConnectionState, refused: string | undefined): Connecti
   return {state: next.state, effects: [...forget, ...next.effects]}
 }
 
-function refuse(state: ConnectionState, token: string): ConnectionTransition {
+function refuse(state: ConnectionState, token: string | undefined): ConnectionTransition {
   if (state.trust === 'trusted' && state.token !== token) return unchanged(state)
   const next = withTrust({...state, token: state.token === token ? undefined : state.token}, refusedStatus(token))
-  return {state: next.state, effects: [{type: 'forget-token', token}, ...next.effects]}
+  const forget: ConnectionEffect[] = token === undefined ? [] : [{type: 'forget-token', token}]
+  return {state: next.state, effects: [...forget, ...next.effects]}
 }
 
-function trustWith(state: ConnectionState, token: string): ConnectionTransition {
+function trustWith(state: ConnectionState, token: string | undefined): ConnectionTransition {
   const next = withTrust({...state, token}, 'trusted')
-  return {state: next.state, effects: [{type: 'store-token', token}, ...next.effects]}
+  const store: ConnectionEffect[] = token === undefined ? [] : [{type: 'store-token', token}]
+  return {state: next.state, effects: [...store, ...next.effects]}
 }
 
 function open(state: ConnectionState): ConnectionTransition {
@@ -175,7 +177,7 @@ function open(state: ConnectionState): ConnectionTransition {
   return {
     state: {...state, socket: 'open', healthFirst: false},
     effects: [
-      {type: 'send-trust-frame', token: state.token ?? ''},
+      {type: 'send-trust-frame', token: state.token},
       {type: 'schedule-uptime', attempt: state.attempt},
       {type: 'publish', signal: {type: 'reachable', reachable: true}},
       ...ask,
@@ -228,14 +230,18 @@ function checkStoredToken(state: ConnectionState): ConnectionTransition {
 }
 
 function dispose(state: ConnectionState): ConnectionTransition {
-  return {state: {...state, socket: 'disposed'}, effects: [{type: 'close-socket'}, {type: 'close-peer'}]}
+  const gone = withTrust(state, 'unreachable')
+  return {
+    state: {...gone.state, socket: 'disposed'},
+    effects: [...gone.effects, {type: 'close-socket'}, {type: 'close-peer'}],
+  }
 }
 
 export function transitionConnection(state: ConnectionState, event: ConnectionEvent): ConnectionTransition {
   if (state.socket === 'disposed') return unchanged(state)
   return Match.value(event).pipe(
     Match.discriminatorsExhaustive('type')({
-      'call-started': () => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
+      'socket-needed': () => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
       'reset-requested': () => resetSocket(state),
       stalled: () => (state.socket === 'open' ? dropAndReconnect({...state, healthFirst: true}) : unchanged(state)),
       'stream-ended': () => (state.socket === 'open' ? endAndReconnect(state) : unchanged(state)),

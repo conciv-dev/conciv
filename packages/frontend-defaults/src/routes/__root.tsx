@@ -10,10 +10,10 @@ import {
   useRouter,
   type AnyRouter,
 } from '@tanstack/solid-router'
-import {useQuery, useQueryClient} from '@conciv/client'
+import {useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
+import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount, type Accessor} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
@@ -38,7 +38,7 @@ import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
 import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
-import {createLauncherLayout} from '../shell/launcher/layout.js'
+import {createLauncherLayout, type Size} from '../shell/launcher/layout.js'
 import {seedPlace, type Place} from '../shell/launcher/place.js'
 import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
@@ -49,8 +49,6 @@ import {type PanelPlace} from '../shell/panel/place.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
-import {leaveScreen} from '../lib/leave-screen.js'
-import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -128,10 +126,9 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const activeSession = createMemo<string | null>((previous) => sessionFromRoute() ?? previous, null)
-  session.read = activeSession
+  session.read = sessionFromRoute
   const liveSessions = makeLiveSessions({
-    active: activeSession,
+    active: sessionFromRoute,
     rpc,
     connection,
     queryClient,
@@ -140,10 +137,7 @@ function AppRoot() {
     timings,
   })
 
-  const value: AppContextValue = {
-    liveSessions,
-    activeSession,
-  }
+  const value: AppContextValue = {liveSessions}
 
   return (
     <EnvironmentProvider value={() => rootNode}>
@@ -157,7 +151,7 @@ function AppRoot() {
             >
               <PluginAttachment>
                 <PluginPanelKeys />
-                <RootChrome activeSession={activeSession} />
+                <RootChrome session={sessionFromRoute} />
                 <PluginOverlay />
               </PluginAttachment>
             </PluginRoot>
@@ -168,7 +162,7 @@ function AppRoot() {
   )
 }
 
-function RootChrome(props: {activeSession: () => string | null}) {
+function RootChrome(props: {session: () => string | null}) {
   const platform = usePlatform()
   const events = hostEvents(platform.host)
   const settings = useSettings()
@@ -205,7 +199,7 @@ function RootChrome(props: {activeSession: () => string | null}) {
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
-  const kept = createKeptPlace(seed)
+  const kept = createKeptPlace(seed, layout.viewport)
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
   const drawer = (): TriggerEdge | null => {
     const {drag, value} = launcherPlace.api()
@@ -279,18 +273,10 @@ function RootChrome(props: {activeSession: () => string | null}) {
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
-  const activity = () => liveSessions.activityIn(props.activeSession())
-  const activeRowRunning = createStoredRunning(
-    () => (activity() === 'unmounted' ? props.activeSession() : null),
-    connected,
-  )
-  const working = () => {
-    if (activity() === 'unmounted') return activeRowRunning()
-    return activity() === 'running'
-  }
+  const working = () => liveSessions.activityIn(props.session()) === 'running'
   const waiting = followCoreAttention({
     liveSessions,
-    active: () => props.activeSession(),
+    active: () => props.session(),
     panelOpen,
     working,
   })
@@ -330,7 +316,7 @@ function RootChrome(props: {activeSession: () => string | null}) {
     })
   }
   followActingNotice({
-    active: () => props.activeSession(),
+    active: () => props.session(),
     panelOpen,
     open: (sessionId) => showPanel(undefined, sessionId),
   })
@@ -420,36 +406,16 @@ function RootChrome(props: {activeSession: () => string | null}) {
     onCleanup(platform.panel.setTarget(panel))
   })
 
-  let layerTookEscape = false
   createEventListener(
     () => rootEl,
     'keydown',
-    (event) => (layerTookEscape = event.defaultPrevented),
+    (event) => {
+      if (event.key !== 'Escape' || !panelSize.resizing()) return
+      event.stopPropagation()
+      panelSize.cancelResize(event)
+    },
     {capture: true},
   )
-  const onKeyDown = (event: KeyboardEvent & {currentTarget: HTMLDivElement; target: Element}) => {
-    if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
-    if (panelSize.resizing()) {
-      panelSize.cancelResize(event)
-      return
-    }
-    const settingsExit = latestSettingsExitLink(router)
-    if (settingsExit) {
-      event.preventDefault()
-      void router.navigate(settingsExit)
-      return
-    }
-    if (panelMatch()) {
-      if (!shutterOpen()) return
-      event.preventDefault()
-      void panel.close()
-      return
-    }
-    if (closedMatch()) return
-    event.preventDefault()
-    if (quickMatch()) return leaveQuick()
-    leaveScreen(router, props.activeSession())
-  }
 
   const switchQuick = () => {
     const revealed = revealDock()
@@ -485,7 +451,6 @@ function RootChrome(props: {activeSession: () => string | null}) {
       data-theme={theme().skin}
       data-chat-width={preferences.stored().chatWidth}
       ref={(el) => (rootEl = el)}
-      onKeyDown={onKeyDown}
     >
       <PanelChromeContext.Provider
         value={{
@@ -531,18 +496,6 @@ function createLoginLocked(): () => boolean {
   return () => login !== undefined && engineLock(login.status()) !== null
 }
 
-function createKeptPlace(seed: Place) {
-  return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed})
-}
-
-function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
-  const {utils} = useRpc()
-  const activeRow = useQuery(() => {
-    const sessionId = activeSession()
-    return {
-      ...utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
-      enabled: sessionId !== null && connected(),
-    }
-  })
-  return () => (activeRow.isSuccess ? activeRow.data.running : false)
+function createKeptPlace(seed: Place, box: Accessor<Size>) {
+  return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed, box})
 }

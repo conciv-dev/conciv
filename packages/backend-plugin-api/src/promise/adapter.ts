@@ -498,10 +498,8 @@ export function fromPromise(plugin: Plugin.Plugin) {
               register(host.tool.hook(name, (event) => toolHook[name](() => Promise.resolve(callback(event))))),
           },
           browserTabs: {
-            list: (sessionId) => run(host.browserTabs.list(sessionId)),
-            resolve: (sessionId, tabId) => run(host.browserTabs.resolve(sessionId, tabId)),
+            list: () => run(host.browserTabs.list()),
             byId: (tabId) => run(host.browserTabs.byId(tabId)),
-            sessions: () => run(host.browserTabs.sessions()),
           },
           job: {
             start: ({run: work, cancel, ...input}) =>

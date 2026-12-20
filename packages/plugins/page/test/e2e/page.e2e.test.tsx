@@ -1,16 +1,18 @@
-import {describe, expect} from 'vitest'
+import {describe, expect, onTestFinished} from 'vitest'
 import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
 import {z} from 'zod'
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {aiErrors} from '@conciv/errors'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
-import {widgetClient} from '../utils/page-attachment.js'
-import {openPage, pageServes} from '../utils/widget-page.js'
+import {actingNow, widgetClient} from '../utils/page-attachment.js'
+import {openPage} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
 
@@ -25,14 +27,13 @@ describe('the page plugin in the widget', () => {
     type: z.literal('image'),
     source: z.object({type: z.literal('data'), mimeType: z.literal('image/webp'), value: z.string()}),
   })
-  const Screenshot = z.object({
-    result: z.object({
-      width: z.number(),
-      height: z.number(),
-      files: z.tuple([z.object({mime: z.literal('image/webp'), bytes: z.number()})]),
-    }),
-    files: z.array(z.unknown()),
+  const Shot = z.object({
+    width: z.number(),
+    height: z.number(),
+    warnings: z.array(z.string()).optional(),
+    files: z.tuple([z.object({mime: z.literal('image/webp'), bytes: z.number()})]),
   })
+  const Screenshot = z.object({result: Shot, files: z.array(z.unknown())})
 
   async function toolAnswer(engine: Awaited<ReturnType<typeof openPage>>, toolCallId: string) {
     const requests = await engine.requests()
@@ -56,6 +57,7 @@ describe('the page plugin in the widget', () => {
         pageCall('c8', 'settext', {selector: '#title', text: 'Fern shop'}),
         pageCall('c9', 'css', {text: '#promo { display: none }'}),
         pageCall('c10', 'screenshot', {}),
+        pageCall('c11', 'screenshot', {dpr: 2}),
         TestLLM.text('The shop is updated'),
       )
       const host = render(() => (
@@ -115,19 +117,15 @@ describe('the page plugin in the widget', () => {
       expect(within(reply).getByText('Added a class to')).toBeVisible()
       expect(within(reply).getByText('Set the text of')).toBeVisible()
       expect(within(reply).getByText('Injected CSS')).toBeVisible()
-      expect(within(reply).getByRole('img', {name: 'Took a screenshot'})).toBeVisible()
+      expect(within(reply).getAllByRole('img', {name: 'Took a screenshot'})).toHaveLength(2)
       const shot = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c10'))?.content)))
-      const [picture] = shot.files.flatMap((part) => {
-        const image = Picture.safeParse(part)
-        return image.success ? [image.data] : []
-      })
-      const sent = await (await fetch(`data:image/webp;base64,${picture?.source.value}`)).blob()
+      const plain = shot.result
+      const picture = Picture.parse(shot.files.find((part) => Picture.safeParse(part).success))
+      const sent = await (await fetch(`data:image/webp;base64,${picture.source.value}`)).blob()
       const seen = await createImageBitmap(sent)
-      expect({width: seen.width, height: seen.height, bytes: sent.size}).toEqual({
-        width: shot.result.width,
-        height: shot.result.height,
-        bytes: shot.result.files[0].bytes,
-      })
+      expect([seen.width, seen.height, sent.size]).toEqual([plain.width, plain.height, plain.files[0].bytes])
+      const sharp = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c11'))?.content))).result
+      expect([sharp.width, sharp.height, sharp.warnings]).toEqual([plain.width * 2, plain.height * 2, undefined])
       await page.viewport(375, 800)
       expect([window.innerWidth, window.innerHeight]).toEqual([375, 800])
     })
@@ -195,7 +193,7 @@ describe('the page plugin in the widget', () => {
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
     })
 
-    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name whose Stop ends that call and the notice goes, on its next call Open shows its session and the notice goes, and with the panel closed the launcher raises the alert until another client stops the call", async ({
+    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered; an agent acting from its own session raises a notice with its name whose Stop ends that call and the notice goes, on its next call Open shows its session and the notice goes, and with the panel closed the launcher raises the alert until another client stops the call, and a call still running when the engine restarts leaves nothing acting on the page once the engine is back, with no notice and no launcher alert left, and is answered with the engine-stopped error", async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
@@ -210,61 +208,52 @@ describe('the page plugin in the widget', () => {
           </button>
         </form>
       ))
-
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
-      const answered = engine
-        .outside({session: SessionId.parse(engine.session.id)})
-        .execute(
-          [
-            `await external_page_fill({selector: '#name', value: 'Ada'})`,
-            `try { await external_page_wait({selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
-            `await external_page_click({selector: '#buy'})`,
-            `return 'bought'`,
-          ].join('\n'),
-        )
+      const script = [
+        `await external_page_fill({selector: '#name', value: 'Ada'})`,
+        `try { await external_page_wait({selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
+        `await external_page_click({selector: '#buy'})`,
+        `return 'bought'`,
+      ].join('\n')
+      const answered = engine.outside({session: SessionId.parse(engine.session.id)}).execute(script)
       const mask = await masked
       await expect.element(screen.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
       expect(mask).toBeInTheDocument()
       const answer = await answered
-
       expect(answer.isError).not.toBe(true)
       await expect.element(mask).not.toBeInTheDocument()
       expect(screen.queryByRole('status', {name: /is acting on this page$/})).not.toBeInTheDocument()
-
       const user = userEvent.setup()
-      const listed = await engine.outside().tabs()
-      const [shown] = z
-        .object({browserTabs: z.array(z.object({id: BrowserTabId}))})
-        .parse(listed.find((row) => row.session === engine.session.id)).browserTabs
-      const tab = BrowserTabId.parse(shown?.id)
+      const [{tab}] = z.tuple([z.object({tab: BrowserTabId}).loose()]).parse(await engine.outside().tabs())
       const agent = engine.outside({client: 'Claude Code', tab})
       const waitOnPage = `await external_page_wait({selector: '#never', state: 'visible', timeout: 30000})`
       const acting = page.getByRole('status', {name: 'Claude Code is acting on this page'})
+      const alerted = 'Open conciv chat, Claude Code is acting on this page'
       const first = agent.execute(waitOnPage)
       const notice = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
       await user.click(within(notice).getByRole('button', {name: 'Stop'}))
       await first
       await expect.element(acting).not.toBeInTheDocument()
-
       const second = agent.execute(waitOnPage)
       const reraised = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
       await user.click(within(reraised).getByRole('button', {name: 'Open'}))
-      const ShowingRow = z.object({session: SessionId, browserTabs: z.array(z.object({id: BrowserTabId}))})
-      const showing = async () =>
-        (await engine.outside().tabs())
-          .map((row) => ShowingRow.safeParse(row).data)
-          .find((row) => row?.browserTabs.some((shownTab) => shownTab.id === tab))?.session
-      await expect.poll(showing).toSatisfy((session) => session !== undefined && session !== engine.session.id)
-      const agentSession = SessionId.parse(await showing())
+      const agentSession = (await actingNow(engine, tab))[0]?.sessionId
+      expect(agentSession).not.toBe(engine.session.id)
       await expect.element(acting).not.toBeInTheDocument()
 
       await user.click(screen.getByRole('button', {name: 'Close chat'}))
-      expect(
-        await screen.findByRole('button', {name: 'Open conciv chat, Claude Code is acting on this page'}),
-      ).toBeVisible()
-      await widgetClient(engine).chat.stop({sessionId: agentSession})
+      expect(await screen.findByRole('button', {name: alerted})).toBeVisible()
+      await widgetClient(engine).chat.stop({sessionId: SessionId.parse(agentSession)})
       await second
       expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+      const third = agent.execute(waitOnPage)
+      await screen.findByRole('button', {name: alerted})
+      await engine.restart()
+      expect(await actingNow(engine, tab)).toEqual([])
+      await expect.element(acting).not.toBeInTheDocument()
+      await expect.element(page.getByRole('button', {name: /is acting on this page$/})).not.toBeInTheDocument()
+      const ended = JSON.parse((await third).content.map((part) => (part.type === 'text' ? part.text : '')).join(''))
+      expect(ended).toEqual({error: {message: aiErrors.ENGINE_STOPPED({name: 'execute_typescript'}).message}})
     })
   })
 
@@ -526,29 +515,25 @@ describe('the page plugin in the widget', () => {
     })
   })
 
-  describe('the page follows the session the user switches to', () => {
-    test("after a switch the page answers the session the user picked, and the old session's call still reaches the page as the last one focused", async ({
+  describe('the page stays one page while the user switches chats', () => {
+    test('after a switch the page answers the chat the user picked, and the chat they left still reaches the page', async ({
       createEngine,
     }) => {
       const user = userEvent.setup()
       const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
       const alpha = await engine.newSession('Alpha')
       const bravo = await engine.newSession('Bravo')
-      const onBravo = await pageServes(engine, bravo.id)
+      const opened = await engine.event('tab.opened')
       await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: [`/panel/${bravo.id}?open=true`]})
-      await onBravo.arrived
+      await opened.arrived
       expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
 
       await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Bravo'}))
       await user.click(await screen.findByRole('button', {name: 'Session: Bravo'}))
-      const onAlpha = await pageServes(engine, alpha.id)
-      const offBravo = await pageServes(engine, bravo.id, false)
       await user.click(await screen.findByRole('option', {name: /^Alpha, Edited/}))
       expect(await screen.findByText('Switched to Alpha')).toBeVisible()
-      await onAlpha.arrived
 
       expect(await alpha.tool('page_route').call({})).toMatchObject({pathname: '/'})
-      await offBravo.arrived
       expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
     })
   })
@@ -689,32 +674,46 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads the address of a tab with secrets in it', () => {
-    test('with the panel never opened, the tab the page reports and the route both name its address, hiding the token in the query and in the hash', async ({
+    test('with the panel never opened and no router to vouch for the path, the tab the page reports and the route the page plugin answers both keep the redacted query and the hash route as the page wrote it and lose only the path, so the token in the query, the token in the hash and the login code a magic link carries reach neither', async ({
       createEngine,
     }) => {
       const address = new URL(location.href)
-      history.replaceState(null, '', `${address.pathname}?plant=fern&token=abc123#jwt=xyz789`)
+      onTestFinished(() => history.replaceState(null, '', address.href))
       const engine = await openPage(createEngine, {panelClosed: true})
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
-      const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 
-      expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({
-        tabs: [{url: redacted, focused: true, visible: true}],
-      })
-      expect(await engine.session.tool('page_route').call({})).toEqual({
-        pathname: address.pathname,
-        search: '?plant=fern&token=%5Bredacted%5D',
-        href: redacted,
+      const search = '?plant=fern&token=%5Bredacted%5D'
+      const vouched = `${address.origin}/${search}#/dashboard?jwt=%5Bredacted%5D`
+      const reported = await engine.event('tab.updated', {data: {tab: {url: vouched}}})
+      history.replaceState(
+        null,
+        '',
+        `${address.pathname}?plant=fern&token=abc123#/dashboard?jwt=xyz789&${MAGIC_LINK_PARAM}=654321`,
+      )
+      expect(new URL(location.href).hash).toContain(`${MAGIC_LINK_PARAM}=654321`)
+      await reported.arrived
+      const listed = await engine.session.tool('browser_tabs_list').call({})
+      expect(listed).toMatchObject({tabs: [{url: vouched, focused: true, visible: true}]})
+      const route = await engine.session.tool('page_route').call({})
+      expect(route).toEqual({
+        pathname: '/',
+        search,
+        href: vouched,
         title: document.title,
         state: 'visible',
       })
+      const answers = JSON.stringify({listed, route})
+      expect(answers).not.toContain(MAGIC_LINK_PARAM)
+      expect(answers).not.toContain('654321')
+      expect(answers).not.toContain('abc123')
+      expect(answers).not.toContain('xyz789')
     })
   })
 
   describe('a plugin adds its own page operation', () => {
     test('the operation reads the page, and a name no plugin registered is refused', async ({createEngine}) => {
       const engine = await openPage(createEngine, {plugins: [{id: 'basket-reader', plugin: basketReader}]})
-      expect(await screen.findByText('Basket reader ready')).toBeVisible()
+      await expect.element(page.getByText('Basket reader ready')).toBeVisible()
       render(() => (
         <ul id="basket">
           <li>Boston fern</li>

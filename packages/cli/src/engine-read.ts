@@ -1,9 +1,9 @@
-import {log} from 'evlog'
+import {log, type EvlogError} from 'evlog'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+import {isDefinedError, safe} from '@orpc/client'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
-import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
@@ -13,7 +13,11 @@ export const PROBE_MS = 300
 
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
 
-const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
+const TabRowSchema = z.object({tab: z.string().optional(), session: z.string().optional()}).loose()
+
+export type TabRow = z.infer<typeof TabRowSchema>
+
+const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(TabRowSchema)})})
 
 const AnswerTextSchema = z.object({content: z.array(z.unknown())})
 
@@ -29,7 +33,7 @@ export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure
 
 type Unreachable = {root: string; error: string}
 
-export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]}
+export type TabsListing = {tabs: TabRow[]; unreachable: Unreachable[]}
 
 type Signal = {signal: AbortSignal}
 
@@ -59,8 +63,12 @@ export function homeRead(home: string, reading: Promise<Checked>): Promise<Check
 
 export type Named = {tabId: BrowserTabId} | {sessionId: SessionId}
 
-function readState(rpc: EngineClient, named: Named, options: Signal): Promise<BrowserTabList> {
-  return rpc.tabs.list(named, options)
+async function holds(rpc: EngineClient, named: Named, options: Signal): Promise<boolean> {
+  if ('tabId' in named) return (await rpc.tabs.list(named, options)).tabs.length > 0
+  const result = await safe(rpc.sessions.get(named, options))
+  if (result.isSuccess) return !result.data.hidden
+  if (isDefinedError(result.error) && result.error.code === 'NOT_FOUND') return false
+  throw result.error
 }
 
 function askTab<Row extends {apiBase: string; token: string}>(
@@ -70,12 +78,8 @@ function askTab<Row extends {apiBase: string; token: string}>(
 ): Promise<TabAsk<Row>> {
   const rpc = makeRpcClient(row.apiBase, {token: row.token})
   const options = {signal: AbortSignal.timeout(timeoutMs)}
-  return Promise.all([readState(rpc, named, options), rpc.meta.project(undefined, options)]).then(
-    ([state, project]): TabAsk<Row> => ({
-      row,
-      answer: {open: state.tabs.length > 0, instructions: project.instructions},
-      failure: null,
-    }),
+  return Promise.all([holds(rpc, named, options), rpc.meta.project(undefined, options)]).then(
+    ([open, project]): TabAsk<Row> => ({row, answer: {open, instructions: project.instructions}, failure: null}),
     (failure: unknown): TabAsk<Row> => ({row, answer: null, failure}),
   )
 }
@@ -95,7 +99,7 @@ export async function listTabs(home: string): Promise<TabsListing> {
 
 async function engineTabs(row: EngineRow): Promise<TabsListing> {
   const mcp = loopbackMcpUrl(row)
-  if (mcp.url === null) return {tabs: [], unreachable: [{root: row.root, error: mcp.failure}]}
+  if (mcp.url === null) return {tabs: [], unreachable: [{root: row.root, error: mcp.failure.message}]}
   const signal = AbortSignal.timeout(ENGINE_READ_MS)
   try {
     const answer = await withEngineMcp(mcp.url, {}, signal, (client) =>
@@ -110,11 +114,11 @@ async function engineTabs(row: EngineRow): Promise<TabsListing> {
   }
 }
 
-export function loopbackMcpUrl(row: EngineRow): {url: string; failure: null} | {url: null; failure: string} {
+export function loopbackMcpUrl(row: EngineRow): {url: string; failure: null} | {url: null; failure: EvlogError} {
   const url = row.mcpUrl
-  if (url === null) return {url: null, failure: cliErrors.NO_MCP_URL({root: row.root}).message}
+  if (url === null) return {url: null, failure: cliErrors.NO_MCP_URL({root: row.root})}
   if (!URL.canParse(url) || !LOOPBACK_HOSTS.includes(new URL(url).hostname))
-    return {url: null, failure: cliErrors.MCP_NOT_LOOPBACK({root: row.root}).message}
+    return {url: null, failure: cliErrors.MCP_NOT_LOOPBACK({root: row.root})}
   return {url, failure: null}
 }
 
@@ -142,7 +146,7 @@ function fetchUntil(signal: AbortSignal): typeof fetch {
     fetch(input, {...init, signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])})
 }
 
-export function readTabsAnswer(answer: unknown): {tabs: unknown[]; failure: null} | {tabs: null; failure: string} {
+export function readTabsAnswer(answer: unknown): {tabs: TabRow[]; failure: null} | {tabs: null; failure: string} {
   const tabs = TabsAnswerSchema.safeParse(answer)
   return tabs.success
     ? {tabs: tabs.data.structuredContent.tabs, failure: null}

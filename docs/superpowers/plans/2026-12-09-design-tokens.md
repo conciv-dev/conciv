@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, Solid, UnoCSS (presetWind4 under `@internal/uno-preset`), Storybook 10 with `@storybook/addon-vitest` and `@storybook/addon-a11y` (axe), oxlint JS plugins with `RuleTester`.
 
-**Spec:** `docs/specs/design-tokens.md` and Linear [FIR-122](https://linear.app/firstweek/issue/FIR-122). The issue's Agent notes hold the full old-to-new table.
+**Spec:** `docs/specs/design-tokens.md` and Linear [CONCIV-122](https://linear.app/firstweek/issue/CONCIV-122). The issue's Agent notes hold the full old-to-new table.
 
 ## Global Constraints
 
@@ -258,7 +258,7 @@ The maintainer picked option E from live buttons (2026-12-09): see the spec's St
 
 ### Task 4d: The preset speaks antfu's class names
 
-**Files:** `packages/uno-preset/src/colors.ts`, `packages/uno-preset/test/unit/` (one test), `packages/uno-preset/package.json` (`test` script, `testBudget` 1, if FIR-126 has not added them yet).
+**Files:** `packages/uno-preset/src/colors.ts`, `packages/uno-preset/test/unit/` (one test), `packages/uno-preset/package.json` (`test` script, `testBudget` 1, if CONCIV-126 has not added them yet).
 
 **Interfaces:**
 

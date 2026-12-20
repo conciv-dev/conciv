@@ -148,8 +148,11 @@ export { UiMenuRadioGroup }
 export { UiMenuRadioItem }
 export { UiMenuSeparator }
 export { UiMenuSubProps }
+export { UiNumberInputProps }
 export { UiPopoverProps }
 export { UiRelativeTimeProps }
+export { UiSegmentGroupItem }
+export { UiSegmentGroupProps }
 export { UiSelectOption }
 export { UiSelectProps }
 export { UiSettingsLayoutProps }

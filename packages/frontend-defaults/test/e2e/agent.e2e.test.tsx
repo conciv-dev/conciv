@@ -3,7 +3,7 @@ import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
 import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
@@ -16,23 +16,29 @@ describe('an agent reaches the page it names', () => {
     const elsewhere = await engine.newSession('Elsewhere')
     const unwatched = await engine.newSession('Unwatched')
 
-    expect((await unwatched.tool('agent_snapshot').failure({})).message).toContain(
-      'No browser tab of this session is open.',
-    )
+    expect((await unwatched.tool('agent_snapshot').failure({})).message).toContain('No browser tab is open.')
 
-    const ownTab = await engine.event('tab.opened', {data: {sessionID: engine.session.id}})
-    const elsewhereTab = await engine.event('tab.opened', {data: {sessionID: elsewhere.id}})
-    await mountShell({engine: {address: engine.address}, initialEntries: [`/panel/${elsewhere.id}?open=true`]})
+    const ownTabId = BrowserTabId.parse('tab_00000000-0000-4000-8000-0000000000a1')
+    const elsewhereTabId = BrowserTabId.parse('tab_00000000-0000-4000-8000-0000000000a2')
+    const ownTab = await engine.event('tab.opened', {data: {tabId: ownTabId}})
+    const elsewhereTab = await engine.event('tab.opened', {data: {tabId: elsewhereTabId}})
     await mountShell({
       engine: {address: engine.address},
+      id: 'elsewhere-widget',
+      browserTab: elsewhereTabId,
+      initialEntries: [`/panel/${elsewhere.id}?open=true`],
+    })
+    await mountShell({
+      engine: {address: engine.address},
+      id: 'own-widget',
+      browserTab: ownTabId,
       plugins: [releaseDesk()],
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'}).nth(1)).toBeVisible()
     expect(screen.getAllByRole('textbox', {name: 'Message the conciv agent'})).toHaveLength(2)
-    const tabOpened = z.object({data: z.object({tabId: z.string()})})
-    const ownTabId = tabOpened.parse(await ownTab.arrived).data.tabId
-    const elsewhereTabId = tabOpened.parse(await elsewhereTab.arrived).data.tabId
+    await ownTab.arrived
+    await elsewhereTab.arrived
 
     expect(await engine.session.tool('agent_snapshot').call({tabId: ownTabId})).toEqual(
       expect.arrayContaining([
@@ -499,10 +505,9 @@ describe('the agent moves to another session on the same widget', () => {
         ],
       }),
     ).toEqual(expect.objectContaining({ok: true}))
-    const switched = await engine.session
-      .tool('agent_act')
-      .failure({steps: [{ref: picker, action: 'setValue', args: [[unwatched.id]]}]})
-    expect(switched.message).toContain('The conciv widget showing this session closed before it answered.')
+    expect(
+      await engine.session.tool('agent_act').call({steps: [{ref: picker, action: 'setValue', args: [[unwatched.id]]}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Unwatched'})).toBeVisible()
     const notOwn = await unwatched.tool('agent_history').failure({op: 'undoSource', source: 'agent'})
     expect(JSON.parse(notOwn.message)).toEqual(
@@ -553,34 +558,42 @@ describe('the agent moves to another session on the same widget', () => {
   })
 })
 
-describe('a tab another session takes over', () => {
-  test('a tab another session takes over ends the call that waited on it', async ({createEngine}) => {
+describe('a second document of the same named widget', () => {
+  test('it claims an id of its own, both pages are listed, the call waiting on the first page is untouched, and that page closing ends it', async ({
+    createEngine,
+  }) => {
     const engine = await startEngine(createEngine)
-    const other = await engine.newSession()
-    await showWidget(engine)
     const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const first = await engine.event('tab.opened')
+    await mountShell({
+      engine: {address: engine.address},
+      id: 'release-desk',
+      plugins: [releaseDesk()],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
+    })
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await first.arrived
+    const [shownTab] = (await host.tabs.list({})).tabs
+    expect(shownTab).toEqual(expect.objectContaining({id: expect.any(String)}))
+
     const lateShip = engine.session.tool('agent_act').failure({steps: [{ref: 'Ship the release', action: 'press'}]})
     await screen.findByRole('group', {name: 'Permission request'})
-    const [shownTab] = (await host.tabs.list({sessionId: engine.session.id})).tabs
-    expect(shownTab).toEqual(expect.objectContaining({id: expect.any(String)}))
-    const reopened = await engine.event('tab.opened', {data: {sessionID: other.id, tabId: shownTab?.id}})
-    const left = new AbortController()
-    const staleOpen =
-      shownTab &&
-      host.tabs
-        .open({sessionId: other.id, connectionId: crypto.randomUUID(), tab: shownTab}, {signal: left.signal})
-        .catch(() => 'left')
-    await reopened.arrived
+    const second = await engine.event('tab.opened')
+    await mountShell({engine: {address: engine.address}, id: 'release-desk', initialEntries: ['/']})
+    await second.arrived
+
+    const listed = (await host.tabs.list({})).tabs
+    expect(listed).toHaveLength(2)
+    const claimed = listed.map((tab) => tab.id).filter((id) => id !== shownTab?.id)
+    expect(claimed).toEqual([expect.stringMatching(new RegExp(`^${shownTab?.id}\\.[0-9a-f-]+$`))])
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).toBeInTheDocument()
+
+    cleanup()
     expect(JSON.parse((await lateShip).message)).toEqual(
       expect.objectContaining({
-        error: expect.objectContaining({
-          message: 'The conciv widget showing this session closed before it answered.',
-        }),
+        error: expect.objectContaining({message: 'The conciv widget on that page closed before it answered.'}),
       }),
     )
-    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    left.abort()
-    expect(await staleOpen).toBe('left')
   })
 })
 
@@ -590,7 +603,7 @@ describe('the agent reaches only the focused quick terminal pane', () => {
   }) => {
     const engine = await startEngine(createEngine)
     const other = await engine.newSession('Other pane')
-    const otherShown = await engine.event('tab.opened', {data: {sessionID: other.id}})
+    const otherShown = await engine.event('tab.opened')
     await mountShell({
       engine: {address: engine.address},
       initialEntries: [`/quick?panes=${JSON.stringify([other.id, engine.session.id])}&focus=0`],
@@ -598,9 +611,7 @@ describe('the agent reaches only the focused quick terminal pane', () => {
     await otherShown.arrived
     const [otherComposer, ownComposer] = await screen.findAllByRole('textbox', {name: 'Message the conciv agent'})
     await userEvent.type(otherComposer ?? screen.getByRole('textbox'), 'Draft of the other pane')
-    const ownShown = await engine.event('tab.opened', {data: {sessionID: engine.session.id}})
     await userEvent.click(ownComposer ?? screen.getByRole('textbox'))
-    await ownShown.arrived
 
     const listed = z
       .array(z.object({label: z.string().optional()}))

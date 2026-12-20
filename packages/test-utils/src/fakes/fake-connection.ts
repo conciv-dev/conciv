@@ -9,13 +9,21 @@ import {
   type ConnectionEvent,
   type ConnectionState,
 } from '@conciv/client'
-import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientContext, TrustListener} from '@conciv/client'
+import type {
+  BrowserEngineConnection,
+  EngineTrust,
+  ReachabilityListener,
+  RpcClientContext,
+  TrustListener,
+} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import type {ExchangeResult} from '@conciv/protocol'
+import type {BrowserTabHolder} from '@conciv/types/chat-types'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
-import type {FakeConnectOptions} from './fake-types.js'
+import type {FakeConnectOptions, FakePages} from './fake-types.js'
 
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
 const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
@@ -44,6 +52,7 @@ function refusedTrust(error: unknown): boolean {
 }
 
 export type Access = {
+  readonly pages: FakePages
   required: string | undefined
   code: string | undefined
   failures: number
@@ -54,7 +63,7 @@ export type Access = {
 }
 
 type FakeConnection = {
-  readonly connection: EngineConnection
+  readonly connection: BrowserEngineConnection
   readonly revoke: () => void
   readonly reachable: (reachable: boolean) => void
 }
@@ -79,11 +88,41 @@ export function fakeConnection(
   options: FakeConnectOptions,
 ): FakeConnection {
   const state: {current: ConnectionState} = {current: {...createConnectionState(options.token), socket: 'open'}}
+  const shown: {holder: BrowserTabHolder | null; hide: (() => void) | null; gone: boolean} = {
+    holder: null,
+    hide: null,
+    gone: false,
+  }
+  const read = (): BrowserTab | undefined => {
+    try {
+      return options.page?.()
+    } catch {
+      return undefined
+    }
+  }
+  const hidePage = (): void => {
+    const stop = shown.hide
+    shown.holder = null
+    shown.hide = null
+    stop?.()
+  }
+  const reconcilePage = (): void => {
+    const tab = read()
+    if (shown.gone || tab === undefined || access.up !== undefined || !accepts(access, state.current.token)) {
+      hidePage()
+      return
+    }
+    if (shown.hide !== null) return
+    const opened = access.pages.show(tab)
+    shown.holder = opened.holder
+    shown.hide = opened.release
+  }
   const trustListeners = new Set<TrustListener>()
   const reachabilityListeners = new Set<ReachabilityListener>()
   const dispatch = (event: ConnectionEvent): void => {
     const next = transitionConnection(state.current, event)
     state.current = {...next.state, socket: 'open'}
+    reconcilePage()
     for (const effect of next.effects) {
       if (effect.type !== 'publish') continue
       const signal = effect.signal
@@ -104,19 +143,29 @@ export function fakeConnection(
     }
     const lifetime = new AbortController()
     access.links.add(lifetime)
+    const release = (): void => {
+      access.links.delete(lifetime)
+      lifetime.abort()
+    }
     const ended = signal === undefined ? lifetime.signal : AbortSignal.any([signal, lifetime.signal])
-    ended.addEventListener('abort', () => access.links.delete(lifetime), {once: true})
+    ended.addEventListener('abort', release, {once: true})
     try {
-      const result: unknown = await callProcedure(procedure, input, {signal: ended})
-      if (!isAsyncIterable(result)) access.links.delete(lifetime)
-      return heldOpen(result, path, {
+      const result: unknown = await callProcedure(procedure, input, {
+        signal: ended,
+        context: {holder: shown.holder},
+      })
+      if (!isAsyncIterable(result)) {
+        release()
+        return result
+      }
+      return heldOpen(result, path, release, {
         link: lifetime.signal,
         caller: signal,
         back: () => backAndTrusted(signal),
         reopen: () => invoke(path, input, signal),
       })
     } catch (error) {
-      access.links.delete(lifetime)
+      release()
       if (refusedTrust(error)) dispatch({type: 'unauthorized', token: sent})
       throw error instanceof ORPCError ? await reconcileORPCError(procedure['~orpc'].errorMap, error) : error
     }
@@ -161,7 +210,7 @@ export function fakeConnection(
     call: (path, input, callOptions) => retried(path, input, callOptions, 1),
   }
   const auth = createORPCClient<EngineClient>(link).auth
-  const trustWithToken = async (token: string): Promise<boolean> => {
+  const trustWithToken = async (token: string | undefined): Promise<boolean> => {
     const {trusted} = await auth.trust({token})
     dispatch(trusted ? {type: 'trusted', token} : {type: 'trust-refused', token})
     return trusted
@@ -170,7 +219,7 @@ export function fakeConnection(
     options.tokenSource === undefined ? undefined : options.tokenSource().catch(() => undefined)
   const requestTrust = async (storedOnly: boolean): Promise<boolean> => {
     if (state.current.trust === 'trusted') return true
-    const held = state.current.token ?? ''
+    const held = state.current.token
     if (options.tokenSource === undefined) return trustWithToken(held)
     const {trusted} = await auth.trust({token: held})
     if (trusted) return trustWithToken(held)
@@ -202,11 +251,16 @@ export function fakeConnection(
       await auth.requestCode({reissue: requested.reissue ?? false})
     },
   }
+  reconcilePage()
   return {
     connection: {
       link,
       trust,
       reset: () => undefined,
+      dispose: () => {
+        shown.gone = true
+        hidePage()
+      },
       subscribeReachability: (listener) => {
         reachabilityListeners.add(listener)
         listener(access.up === undefined)
@@ -214,8 +268,14 @@ export function fakeConnection(
       },
       version: async () => version(),
     },
-    revoke: () => dispatch({type: 'socket-closed', attempt: state.current.attempt, code: REVOKED_SOCKET_CLOSE_CODE}),
-    reachable: (reachable) => reachabilityListeners.forEach((listener) => listener(reachable)),
+    revoke: () => {
+      dispatch({type: 'socket-closed', attempt: state.current.attempt, code: REVOKED_SOCKET_CLOSE_CODE})
+      hidePage()
+    },
+    reachable: (reachable) => {
+      reconcilePage()
+      reachabilityListeners.forEach((listener) => listener(reachable))
+    },
   }
 }
 
@@ -223,9 +283,21 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   return typeof value === 'object' && value !== null && Symbol.asyncIterator in value
 }
 
-function heldOpen(result: unknown, path: readonly string[], dropped: DroppedStream): unknown {
-  if (!isAsyncIterable(result) || path[0] === 'chat') return result
-  return reopenedAfterDrop(result, dropped)
+function heldOpen(
+  stream: AsyncIterable<unknown>,
+  path: readonly string[],
+  release: () => void,
+  dropped: DroppedStream,
+): AsyncGenerator<unknown> {
+  return releasedAtEnd(path[0] === 'chat' ? stream : reopenedAfterDrop(stream, dropped), release)
+}
+
+async function* releasedAtEnd(stream: AsyncIterable<unknown>, release: () => void): AsyncGenerator<unknown> {
+  try {
+    yield* stream
+  } finally {
+    release()
+  }
 }
 
 type DroppedStream = {
@@ -261,7 +333,7 @@ export function authHandlers(access: Access) {
     return access.required
   }
   return {
-    trust: ({token}: {token: string}) => ({trusted: accepts(access, token)}),
+    trust: ({token}: {token?: string | undefined}) => ({trusted: accepts(access, token)}),
     requestCode: ({reissue}: {reissue?: boolean | undefined}) => {
       if (reissue === true || access.code === undefined) issueCode(access)
       return {expiresAt: Date.now() + 60_000}

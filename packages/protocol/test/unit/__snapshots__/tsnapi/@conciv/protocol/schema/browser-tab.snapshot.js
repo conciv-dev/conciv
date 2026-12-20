@@ -3,8 +3,8 @@
  */
 // #region Variables
 export var BrowserTab /* const */
+export var BrowserTabActing /* const */
 export var BrowserTabList /* const */
-export var BrowserTabOpen /* const */
 export var BrowserTabsChange /* const */
 export var HistoryCommand /* const */
 export var WIDGET_HISTORY_MAX_BYTES /* const */

@@ -1,7 +1,7 @@
 # Spacing and sizes: fewer numbers, and a rule that keeps them few
 
 Status: decided by the maintainer, 2026-12-14; icons decided 2026-12-15 (`1em`, centered on its line). Replaces the 2026-12-09 draft (which had named sizes, layout
-names and a Storybook page; all three are dropped). Lands after FIR-126, FIR-136 and FIR-145 (all merged).
+names and a Storybook page; all three are dropped). Lands after CONCIV-126, CONCIV-136 and CONCIV-145 (all merged).
 
 ## Problem
 
@@ -34,7 +34,7 @@ blocks only plain `z-` numbers. Its components stay on a short list out of habit
 ## Decisions (maintainer, 2026-12-14)
 
 1. **Cut the numbers.** Every rare number moves to its nearest number on the allowed list, checked on screenshots.
-2. **Add a blocklist rule** that refuses any spacing or size number not on the allowed list, as FIR-136 did for plain
+2. **Add a blocklist rule** that refuses any spacing or size number not on the allowed list, as CONCIV-136 did for plain
    `z-` numbers. Here we go further than antfu, so the cut cannot wear away.
 3. **No size names.** No `size-icon`, `h-control` or `w-menu`. Control sizes stay in the kit Button, which already
    owns them (its `size` prop). Widths stay plain numbers where the component is used, as antfu does.
@@ -107,7 +107,7 @@ translate):
   where the site really needs its own value.
 
 **Not checked by the rule:** keywords (`full`, `auto`, `fit`, `min`, `max`, `screen`), fractions (`1/2`) and
-brackets. Brackets stay as FIR-126 decided: fine for one-off geometry in the component (`calc`, `min`, `clamp`,
+brackets. Brackets stay as CONCIV-126 decided: fine for one-off geometry in the component (`calc`, `min`, `clamp`,
 `var`), never for a token value.
 
 ## The rule
@@ -118,7 +118,7 @@ brackets. Brackets stay as FIR-126 decided: fine for one-off geometry in the com
 - It runs where the existing rules run: the generator (so a refused class makes no CSS, in the widget, Storybook and
   every plugin sheet), `unocss/blocklist` in lint, and CI's `check-uno-blocklist`.
 - The generator refuses the class everywhere, stories included: the lint override for stories cannot bring a refused
-  class back (FIR-136). So stories move their numbers too.
+  class back (CONCIV-136). So stories move their numbers too.
 - A preset shortcut's own expansion is never re-checked, so a shortcut may hold any number. None needs to today.
 
 ## Order of work
@@ -131,7 +131,7 @@ when the branch is ready (maintainer, 2026-12-15).
    Screenshot pass after.
 2. **Moves, one package per commit,** in this order: ui-kit-system, ui-kit-chat, ui-kit-chat-tools,
    frontend-app-api, frontend-defaults, then the plugins. Each commit only changes numbers on the lines that hold
-   them (the touch rule from the narrow FIR-126 plan); no restyling.
+   them (the touch rule from the narrow CONCIV-126 plan); no restyling.
 3. **Screenshot pass** after each package: every story, four skins, main against the branch. A story that changes
    by more than the move itself is fixed, or shown to the maintainer.
 4. **The rule, the README list and the preset test** in the last commit.
@@ -154,4 +154,4 @@ when the branch is ready (maintainer, 2026-12-15).
   ColorPicker `w-60`, NumberInput `w-36`). They stay in the kit; an off-list one only moves to the nearest allowed number,
   like every other class.
 - The marketing site, examples and e2e host apps (already outside the blocklist).
-- FIR-135 (plugin builds skip UnoCSS transformers).
+- CONCIV-135 (plugin builds skip UnoCSS transformers).

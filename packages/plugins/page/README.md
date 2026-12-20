@@ -33,8 +33,6 @@ A built-in: it draws with the UI kits directly and is one of the two plugin pack
   of its own, and to accept a queue (`connection.ts`).
 - `queuedActionTimeoutMs` (milliseconds, default 7 000): how long each queued action has to confirm once the tab
   reaches it.
-- `permissionSyncTimeoutMs` (milliseconds, default 10 000): how long granting or revoking a session's page permissions
-  may take before the sync is given up with a warning.
 
 ## Browser part
 
@@ -52,8 +50,8 @@ Open tabs are core (`tabs.*` in `@conciv/protocol`): the shell opens a browser t
 (`frontend-defaults/src/runtime/browser-tab/open-browser-tab.ts`) and the engine lists it whether or not this plugin
 is installed. The page plugin holds no tab data and picks no tab: its tools declare `inTab`, so the platform adds
 `tabId`, resolves the tab and hands it on `context.tab`; `page.operate` and `hmr.wait` take the resolved `tabId` from
-their caller. Its engine half reads `ctx.browserTabs.list` only to grant the page permission; a page call is matched by its tab id
-alone, and the tab is checked open with `ctx.browserTabs.byId` (whatever session the page shows) before a command is
+their caller. Its engine half reads no tab list; a page call is matched by its tab id
+alone, and the tab is checked open with `ctx.browserTabs.byId` before a command is
 sent and when a reading call waits for its tab to come back. A mutating command and a queue's playback wait in the
 tab's lane (`serialized` in `connection.ts`, one at a time per browser tab, whatever session sent them), so two
 sessions acting on one page never interleave; the lane goes away once its tab has nothing in flight. The page rpc's `command` and `result` take `tabId` and
@@ -61,13 +59,14 @@ sessions acting on one page never interleave; the lane goes away once its tab ha
 `ctx.browserTab.id` (`answerCommands` in `attachment.ts`) on the shell's own engine (the builtin server, where the tab
 is registered) while it is compatible and connected, whether or not a chat is attached.
 
-The `route` operation's `pathname`, `search` and `href` go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It drops user info, and puts `[redacted]` in place of secret
-query and hash values and secret route params. The same answer reaches the model, outside agents through the hub,
+The `route` operation's `pathname`, `search` and `href` go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It answers only the parts of the url it can vouch for: with no TanStack router in the page, or no last match to rebuild the path from, the path becomes `/` rather than travelling raw, so a secret in a path segment never leaves the browser, while the query and the hash — which it judges by key and needs no router for — are redacted and kept. It drops user info, strips the magic-link parameter
+(`MAGIC_LINK_PARAM`) from the query and the hash so a login code a user pasted into the page reaches no agent-readable
+answer, and puts `[redacted]` in place of secret query and hash values and secret route params. The same answer reaches the model, outside agents through the hub,
 the terminal and the thread's tool card.
 
 The terminal runs the page tools as `conciv tools page <verb>`: the engine's `registry.invoke` runs the plugin's
 tool for the session `--session` or `CONCIV_SESSION_ID` names, on the page `--tab` names (else the visible tab the user
-focused last). No page tool asks for permission, `eval` included: each runs once the session has an open tab or the
+focused last). No page tool asks for permission, `eval` included: each runs while any page is open, or when the
 call names an open page.
 
 A queue hands its work to the core job service: `runQueue` (`src/connection.ts`) starts a job (`ctx.job.start`, id
@@ -84,9 +83,9 @@ which answers the kept result again (`src/queue.ts` `wait`; the newest 200 finis
 `KEPT_QUEUES` in `src/queue-machine.ts`).
 Deleting a session cancels its jobs (the core `Job.cancelSession`), and when the page plugin hears `session.deleted`
 it drops that session's queue records (`src/queue.ts` `cancelSession`), so `queue.wait` on one answers
-`no queue <id> on this tab`. It also stops what the session's tabs are still playing: each request in flight gets the
+`no queue <id> on this tab`. It also stops what that session was still playing: each of its requests in flight gets the
 same `cancel` control a dropped request gets (`src/connection.ts` `deleted`), and the queue's next actions are never
-sent (the session's tabs are gone, so they settle `disconnected before dispatch`). A closed tab gets no cancel:
+sent (they settle `disconnected before dispatch`). A closed tab gets no cancel:
 nothing is left to receive it.
 
 The engine activates the plugins it is given in the host's post position (`InstancePlugins.bound([], {post:
@@ -96,9 +95,11 @@ pushes its page rules onto every agent. A tool call that arrives while its plugi
 after a reload meets the restart window: work started after the reload waits for activation (`Plugin.awaitActivation`
 in `@conciv/backend-app-api`), a call already in flight does not.
 
-Page tools are offered while a tab is open. They carry `permission: 'page'`; the engine half denies `page` on
-every agent and grants it to the session while one of its tabs is open (it follows `tab.opened` and `tab.closed`), so with no tab neither the chat nor an
-outside agent is offered a page tool, and they are gone again once the last tab goes.
+Page tools are offered while any page is open, to every chat and to an outside agent, and never ask. They carry
+`permission: 'page'`; the engine half denies `page` on every agent, and the engine allows every `inTab` tool while a
+page is open, so with no page neither the chat nor an outside agent is offered a page tool, and they are gone again
+once the last page goes. The page skill is listed either way: its text tells the agent to ask the user to open the
+page when no page tool is offered.
 
 A page failure is the plugin's own error, a `[page.<code>]` message:
 

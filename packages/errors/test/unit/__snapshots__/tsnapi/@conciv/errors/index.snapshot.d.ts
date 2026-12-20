@@ -964,9 +964,11 @@ export declare const cliErrors: import("evlog").ErrorCatalog<"cli", {
   };
   readonly HUB_TAB_NOT_OPEN: {
     readonly status: 404;
-    readonly message: ({ tab }: {
+    readonly message: ({ tab, open }: {
       tab: string;
+      open: string;
     }) => string;
+    readonly fix: "Call list_tabs and pass one of the tab ids it prints.";
   };
   readonly NO_HANDLER: {
     readonly status: 500;
@@ -1175,6 +1177,12 @@ export declare const engineErrorEntries: {
     readonly message: 'session not found';
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
+  };
+  readonly DELETED: {
+    readonly status: 410;
+    readonly message: 'the session was deleted';
+    readonly why: 'the session id names a session that was deleted, so its row is kept only as a tombstone';
+    readonly fix: 'restore that session, or start a new one';
   };
   readonly INVALID_ARGS: {
     readonly status: 400;
@@ -1416,6 +1424,12 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'session not found';
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
+  };
+  readonly DELETED: {
+    readonly status: 410;
+    readonly message: 'the session was deleted';
+    readonly why: 'the session id names a session that was deleted, so its row is kept only as a tombstone';
+    readonly fix: 'restore that session, or start a new one';
   };
   readonly INVALID_ARGS: {
     readonly status: 400;
@@ -2693,18 +2707,17 @@ export declare const storyErrors: import("evlog").ErrorCatalog<"story", {
   };
 }>;
 export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
-  readonly OTHER_LOCATION: {
-    readonly status: 503;
-    readonly message: "Session belongs to another location.";
-    readonly why: "The session was started in another project folder than this engine serves.";
-    readonly fix: "Open the tab on the engine that serves the session folder.";
-  };
   readonly NOT_CLAIMED: {
     readonly message: ({ name }: {
       name: string;
     }) => string;
     readonly why: "The browser refused the Web Lock request.";
     readonly fix: "Nothing to do: the widget keeps the id without the lock.";
+  };
+  readonly NOT_REPORTED: {
+    readonly message: "The page change could not be reported to the engine.";
+    readonly why: "The engine refused or never answered the tabs.state write that carries the page.";
+    readonly fix: "Nothing to do: the widget reports the page again on its next change.";
   };
   readonly NOT_OPEN: {
     readonly status: 503;
@@ -2714,8 +2727,8 @@ export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
   };
   readonly NONE_OPEN: {
     readonly status: 409;
-    readonly message: "No browser tab of this session is open.";
-    readonly why: "The call runs in a browser tab, and no page with the conciv panel is connected to this session.";
+    readonly message: "No browser tab is open.";
+    readonly why: "The call runs in a browser tab, and no page with the conciv panel is connected.";
     readonly fix: "Ask the user to open the page with the conciv panel and wait for it to connect, then call browser_tabs.list. Repeating the call while no tab is open will not help.";
   };
   readonly UNKNOWN: {
@@ -3029,9 +3042,9 @@ export declare const toolErrors: import("evlog").ErrorCatalog<"tool", {
   };
   readonly WIDGET_LEFT: {
     readonly status: 410;
-    readonly message: "The conciv widget showing this session closed before it answered.";
+    readonly message: "The conciv widget on that page closed before it answered.";
     readonly why: "The browser tab that took the call closed or navigated away before it sent its answer.";
-    readonly fix: "Open the conciv widget on this session again, then repeat the call.";
+    readonly fix: "Open the page with the conciv widget again, then repeat the call.";
   };
   readonly HISTORY_SEEK_NOT_OWN: {
     readonly status: 403;

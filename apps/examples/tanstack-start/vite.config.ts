@@ -27,6 +27,7 @@ export default defineConfig(async () => {
           './node_modules/@conciv/plugin-recorder',
           './node_modules/@conciv/plugin-whiteboard',
           './node_modules/@conciv/plugin-design-experimental',
+          './node_modules/@conciv/plugin-viewport',
         ],
       }),
     ],

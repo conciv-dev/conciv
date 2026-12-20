@@ -11,6 +11,7 @@ import type {TtySession} from '../../pty/pty-sessions.js'
 import {Agent, Event, Location, Permission, Plugin, Rpc, Skill, Tool} from '@conciv/backend-app-api'
 import {FileSystem} from '../../../index.js'
 import {approvalDenied} from '../../../ai.js'
+import {deletedSessionError} from '../../../turn.js'
 import * as EventFeed from '../../event-feed.js'
 import {
   cappedText,
@@ -44,15 +45,13 @@ import {runsRouter} from './runs.js'
 import {readProject} from '../../lib/project.js'
 import {
   admitOutsideCall,
-  headerBrowserTabId,
+  callerPage,
   headerNativeId,
   makeHubAdmission,
-  makeSessionOs,
   makeToolCallOs,
   os,
   type EngineRpcContext,
   type RpcDeps,
-  type SessionOs,
 } from './mount.js'
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
@@ -66,7 +65,7 @@ import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
-function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeof contract.chat, EngineRpcContext> {
+function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
     events: os.chat.events.handler(
       handlerGen(function* ({input, signal}) {
@@ -77,10 +76,11 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
     ),
     send: os.chat.send.handler(
       handlerGen(function* ({input, context, signal, lastEventId}) {
-        const browserTabId = yield* headerBrowserTabId(context)
+        const browserTabId = yield* Effect.promise(() => callerPage(context))
         if (input.model !== undefined || input.effort !== undefined) {
           const outcome = yield* switchSessionChoice(deps.chat, input)
-          if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
+          if (outcome === 'deleted') return yield* Effect.fail(deletedSessionError(input.sessionId))
+          if (outcome === 'unknownHarness') return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
           if (outcome === 'unknown') return yield* Effect.fail(engineErrors.UNKNOWN_MODEL())
           if (outcome === 'unsupported') return yield* Effect.fail(engineErrors.UNSUPPORTED_EFFORT())
         }
@@ -112,15 +112,15 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
         return {ok: true}
       }),
     ),
-    permissionDecision: sessionOs.chat.permissionDecision.handler(
-      handlerGen(function* ({input, context}) {
+    permissionDecision: os.chat.permissionDecision.handler(
+      handlerGen(function* ({input}) {
         const decided = yield* Effect.promise(() =>
           decidePermissionCard(
             {
               answer: deps.answerPermission,
               cancelDead: (sessionId) => deps.chat.plane.cancelDeadAsks(sessionId),
             },
-            context.session.id,
+            input.sessionId,
             input,
           ),
         )
@@ -400,7 +400,6 @@ function missingPluginOutcome<Success>(
 export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, EngineRpcContext> {
   const chat = deps.chat
   const db = chat.db
-  const sessionOs = makeSessionOs(deps)
   const toolCallOs = makeToolCallOs(deps)
   const engineOs = os.use(makeEngineLevelGate()).use(makeHubAdmission(deps))
   return engineOs.router({
@@ -423,7 +422,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     integration: integrationRouter(),
     logs: logsRouter(),
     runs: runsRouter(db),
-    chat: chatRouter(deps, sessionOs),
+    chat: chatRouter(deps),
     settings: {
       all: os.settings.all.handler(
         handlerGen(function* ({input}) {

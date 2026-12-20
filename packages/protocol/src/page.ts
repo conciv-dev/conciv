@@ -310,6 +310,14 @@ export const Operations = [
         .describe(
           'CSS selectors for host-page elements to leave out of the image, such as a devtools button; conciv UI is always left out, and a selector the page cannot read is skipped with a warning',
         ),
+      dpr: z
+        .number()
+        .min(1)
+        .max(3)
+        .optional()
+        .describe(
+          "image pixels per CSS pixel; the default 1 makes the image's coordinates the page's own, and a higher value is for judging rendering detail such as a retina asset, a hairline border or small type, not layout",
+        ),
     },
     z.object({
       width: z.number(),
@@ -628,7 +636,6 @@ export const Definition = Rpc.define({
   events: {
     control: {schema: Control},
     'captures.saved': {schema: z.object({sessionId: SessionId})},
-    'permissions.synced': {schema: z.object({sessionId: SessionId, allow: z.boolean()})},
     'queue.finished': {
       schema: z.object({
         sessionId: SessionId,

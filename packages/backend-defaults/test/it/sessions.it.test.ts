@@ -155,7 +155,11 @@ describe('sessions', () => {
     })
     const events: ChatEvent[] = []
     for await (const event of turn) events.push(event)
-    await expect(client.sessions.compact({sessionId})).rejects.toThrow(expect.objectContaining({code: 'NOT_FOUND'}))
+    await expect(client.sessions.model({sessionId, model: 'sonnet'})).rejects.toMatchObject({code: 'DELETED'})
+    await expect(client.sessions.compact({sessionId})).rejects.toMatchObject({code: 'DELETED'})
+    await expect(
+      client.sessions.compact({sessionId: 'ses_00000000-0000-4000-8000-000000000000'}),
+    ).rejects.toMatchObject({code: 'NOT_FOUND'})
     await client.sessions.restore({sessionId})
     const afterRestore = await client.sessions.list({})
 

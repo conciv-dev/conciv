@@ -59,8 +59,8 @@ function initialApiBase(init: ConcivInit): string | undefined {
 
 function engineSource(init: ConcivInit): EngineSource {
   if (init.engine === undefined) return {kind: 'address', apiBase: initialApiBase(init), tokenSource: init.engineToken}
-  const {apiBase, connection} = OpaqueEngine.toInternal(init.engine)
-  return {kind: 'given', engine: {apiBase, connection}}
+  const {apiBase, connect} = OpaqueEngine.toInternal(init.engine)
+  return {kind: 'given', connect: (page) => ({apiBase, connection: connect(page)})}
 }
 
 export function mountImpl({

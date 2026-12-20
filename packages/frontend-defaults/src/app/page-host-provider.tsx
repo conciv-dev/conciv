@@ -1,15 +1,25 @@
-import {createContext, onCleanup, useContext, type JSX, type ParentProps} from 'solid-js'
+import {createContext, onCleanup, untrack, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {insert} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
+import {createElementSize, createWindowSize, getElementSize, getWindowSize} from '@solid-primitives/resize-observer'
 import {widgetErrors} from '@conciv/errors'
 import type {ConcivSurface} from '@conciv/types/config-types'
 import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
+import {isPhoneBox} from '@internal/frontend-app-api/lib/media-query'
 import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
 import {widgetSheet} from '../lib/widget-styles.js'
 import {WIDGET_LAYER} from '../lib/widget-layer.js'
 import {usePlatform, type Platform} from './platform.js'
 
-const PageHostContext = createContext<{readonly root: ShadowRoot | Document}>()
+type PageHost = {
+  readonly root: ShadowRoot | Document
+  readonly width: Accessor<number>
+  readonly height: Accessor<number>
+  readonly phone: Accessor<boolean>
+  readonly settled: Accessor<boolean>
+}
+
+const PageHostContext = createContext<PageHost>()
 
 const KEYBOARD_EVENTS = ['keydown', 'keypress', 'keyup'] as const
 
@@ -91,17 +101,32 @@ function openHostElement(host: Extract<Platform['host'], {kind: 'element'}>): Sh
   return root
 }
 
+function pageHost(root: ShadowRoot | Document): PageHost {
+  const element = root instanceof ShadowRoot ? root.host : null
+  const size = element ? createElementSize(element) : createWindowSize()
+  const readNow = (): {width: number | null; height: number | null} =>
+    element ? getElementSize(element) : getWindowSize()
+  const settled = (): boolean =>
+    untrack(() => {
+      const now = readNow()
+      return now.width === size.width && now.height === size.height
+    })
+  return {root, width: () => size.width, height: () => size.height, phone: () => isPhoneBox(size), settled}
+}
+
 export function PageHostProvider(props: ParentProps): JSX.Element {
   const host = usePlatform().host
   registerFonts(CHAT_FONTS)
   if (host.kind === 'document') {
-    return <PageHostContext.Provider value={{root: document}}>{props.children}</PageHostContext.Provider>
+    const page = pageHost(document)
+    return <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>
   }
   onCleanup(removePageTagsOnceNoWidgetIsLeft)
   const root = host.kind === 'shadow' ? host.root : openHostElement(host)
   root.adoptedStyleSheets = [widgetSheet()]
   registerWind4Properties()
-  insert(root, () => <PageHostContext.Provider value={{root}}>{props.children}</PageHostContext.Provider>)
+  const page = pageHost(root)
+  insert(root, () => <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>)
   return undefined
 }
 

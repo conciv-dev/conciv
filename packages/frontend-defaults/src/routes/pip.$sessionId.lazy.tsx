@@ -16,6 +16,7 @@ import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {Link} from '../lib/link.js'
+import {leaveOnEscape} from '../lib/escape.js'
 
 const POPPED_OUT = 'fixed inset-0 pointer-events-auto bg-secondary color-base'
 
@@ -37,6 +38,7 @@ function PipSession(): JSX.Element {
       search: {...search, open: true, new: row() === undefined ? params().sessionId : undefined},
     })
   const returnInline = (search: {popOut?: 'lost'}) => void navigate({...inline(search), replace: true})
+  const escape = leaveOnEscape(() => void navigate(inline({})))
 
   onMount(() => {
     const opened = openPipWindow({title: 'conciv', theme})
@@ -57,7 +59,7 @@ function PipSession(): JSX.Element {
       <Show when={settings.surface === 'dock' && pip()}>
         <Empty.Root
           class={POPPED_OUT}
-          asChild={(rootProps) => <section {...rootProps({'aria-label': 'conciv chat agent'})} />}
+          asChild={(rootProps) => <section {...rootProps({'aria-label': 'conciv chat agent', onKeyDown: escape})} />}
         >
           <Empty.Header>
             <Empty.Media variant="icon">

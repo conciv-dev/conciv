@@ -1,7 +1,7 @@
 import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
-import {test as it} from '@conciv/backend-test-utils'
+import {browserClient, test as it} from '@conciv/backend-test-utils'
 import {createBrowserTabId} from '@conciv/types/chat-types'
 import {cli} from '../utils/cli.js'
 
@@ -64,24 +64,16 @@ describe('tools', () => {
     const page = createBrowserTabId()
     const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await changes.next()
-    const closed = new AbortController()
-    const open = widget.tabs
-      .open(
-        {
-          sessionId: engine.session.id,
-          connectionId: 'widget-1',
-          tab: {id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true},
-        },
-        {signal: closed.signal},
-      )
-      .catch(() => 'closed')
+    const socket = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true}),
+    })
     await changes.next()
     await changes.return?.()
 
     const acted = await cli(['tools', 'shelf', 'caller', '--tab', page], {engine})
 
     expect(JSON.parse(acted.stdout)).toEqual({ok: true, data: {origin: 'hub', tab: page}})
-    closed.abort()
-    await open
+    socket.close()
   })
 })

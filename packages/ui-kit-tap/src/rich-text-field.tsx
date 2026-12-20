@@ -1,4 +1,5 @@
 import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
+import {whenHostIsInPage} from './host-in-page.js'
 import {Editor, type CommandProps} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import type {EditorView} from '@tiptap/pm/view'
@@ -229,10 +230,9 @@ export function RichTextField(props: {
     if (editorView) dismissTrigger(editorView, suggestions, char)
   }
 
-  onMount(() => {
-    if (!host) return
+  const startEditor = (element: HTMLDivElement): void => {
     const editor: Editor = new Editor({
-      element: host,
+      element,
       content: buildDocument(props.value),
       editorProps: {
         handleDOMEvents: input.handleDOMEvents,
@@ -324,6 +324,10 @@ export function RichTextField(props: {
         editor.chain().command(openingSelectionCommand(selection)).run()
       },
     })
+  }
+
+  onMount(() => {
+    if (host) whenHostIsInPage(host, startEditor)
   })
 
   const viewportClass = () => `${VIEWPORT}  ${props.viewportClass ?? ''}`

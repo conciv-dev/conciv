@@ -44,12 +44,15 @@ export const designPageLayer = (ctx: Pick<PluginContext, 'rpc' | 'browserTabs'>)
     const page = ctx.rpc(PageDefinition)
     const failed = (cause: {readonly message: string}) => designErrors.PAGE({detail: cause.message})
     const operateFailed = (cause: PageError) => (noPage(cause) ? designErrors.NO_PAGE() : failed(cause))
-    const served = (sessionId: Session.Id) =>
-      ctx.browserTabs.resolve(sessionId).pipe(Effect.mapError(() => designErrors.NO_PAGE()))
+    const served = () =>
+      Effect.flatMap(ctx.browserTabs.list(), ({tabs}) => {
+        const [tab] = tabs
+        return tab === undefined ? Effect.fail(designErrors.NO_PAGE()) : Effect.succeed(tab)
+      })
     type Payload = Parameters<typeof page.operate>[0]['input']
     const operate = <A, I>(sessionId: Session.Id, name: string, input: Payload, output: Schema.Codec<A, I>) =>
       Effect.gen(function* () {
-        const tab = yield* served(sessionId)
+        const tab = yield* served()
         const value = yield* page
           .operate({sessionId, tabId: tab.id, name, input, reading: true})
           .pipe(Effect.mapError(operateFailed))
@@ -61,7 +64,7 @@ export const designPageLayer = (ctx: Pick<PluginContext, 'rpc' | 'browserTabs'>)
       })
     const service: DesignPageShape = {
       settle: (sessionId, timeout) =>
-        served(sessionId).pipe(
+        served().pipe(
           Effect.flatMap((tab) => page['hmr.wait']({sessionId, tabId: tab.id, timeout}).pipe(Effect.mapError(failed))),
         ),
       measure: (sessionId, input) => operate(sessionId, MEASURE_OPERATION, input, Measured),

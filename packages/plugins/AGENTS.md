@@ -6,11 +6,21 @@ Rules for work under `packages/plugins/`. Repo-wide rules are in the root `AGENT
 
 - Before a plugin builds plumbing, look for the primitive in the plugin APIs (`frontend-plugin-api/src/host-apis.ts`,
   `backend-plugin-api/src/effect/plugin.ts`); what is there is used, not rebuilt.
+- Effect belongs to the engine part. A browser part is Solid and the plugin API: no `Effect`, no
+  `ManagedRuntime`, no `SubscriptionRef`, `Semaphore` or `FiberHandle` in the window. Hold state in Solid, await a
+  promise, and put async work where `Plugin.Setup` says it goes — `createKeyed`, or `useQuery` from `@conciv/client`
+  in a view, with `ctx.signal`.
 - A plugin's saved state (a user's choice, anything that outlives the page) goes through the browser part's
   `ctx.storage.store(key, {schema, initial, scope})`, or `stores` in the definition for keys known up front. A
   `'server'` scope is kept by the engine in its settings, per project, for every browser. Never build it yourself: no
   engine `ctx.storage` plus rpc procedures, change events, revisions or write locks to carry a browser choice.
 
+- `ctx.ui` is a subset of `@conciv/ui-kit-system`, not the whole of it. Before building any control, list
+  `packages/ui-kit-system/src/` — `SegmentGroup`, `NumberInput`, `RadioCards`, `Tabs` and more live there and are
+  invisible from `ctx.ui`. A part the kit already has is never rebuilt: if `ctx.ui` lacks it, that is a gap to raise
+  with the maintainer, and the wrapper belongs beside `Switch` in `frontend-app-api/src/plugin/ui.tsx`. The same goes
+  for artwork: the app's icon catalog (`ui-kit-chat/src/icons/catalog.ts`) is where an icon is added, not a plugin's
+  own SVG.
 - Nothing is added to the ui-kit packages (`ui-kit-*`) or to the internal plugin ui (`OpaqueUi.toInternal`,
   `@internal/frontend-app-api`) without the maintainer's specific request. A plugin that misses a part builds it in
   its own package.

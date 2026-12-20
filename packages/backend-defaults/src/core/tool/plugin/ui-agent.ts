@@ -16,7 +16,7 @@ import {
 import type {SessionId} from '@conciv/types/chat-types'
 import {agentErrors, permissionErrors, toolErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
-import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema} from 'effect'
+import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Ref, Schema} from 'effect'
 import {Log} from '@internal/log'
 
 const ASK_TIMEOUT = Duration.minutes(5)
@@ -155,7 +155,7 @@ export const Plugin = {
     const calls = yield* Ref.make<readonly PendingCall[]>([])
     const ownCalls = yield* Ref.make<ReadonlyMap<string, readonly string[]>>(new Map())
     const notes = yield* Ref.make<ReadonlyMap<SessionId, Notes>>(new Map())
-    const tabs = yield* Ref.make<ReadonlyMap<string, SessionId | undefined>>(new Map())
+    const actors = yield* Ref.make<ReadonlyMap<string, ReadonlySet<SessionId>>>(new Map())
 
     const updateNotes = ({sessionId, update}: {sessionId: SessionId; update: (kept: Notes) => Notes}) =>
       Ref.update(notes, (all) => new Map(all).set(sessionId, update(all.get(sessionId) ?? noNotes)))
@@ -165,25 +165,8 @@ export const Plugin = {
 
     const dropCall = (call: PendingCall) => Ref.update(calls, (pending) => pending.filter((entry) => entry !== call))
 
-    const listedSession = (tabId: string) =>
-      ctx.browserTabs.sessions().pipe(
-        Effect.flatMap((sessions) =>
-          Effect.findFirst(sessions, (sessionId) =>
-            ctx.browserTabs.list(sessionId).pipe(Effect.map((listed) => listed.tabs.some((tab) => tab.id === tabId))),
-          ),
-        ),
-        Effect.tap((found) =>
-          Option.isSome(found) ? Ref.update(tabs, (known) => new Map(known).set(tabId, found.value)) : Effect.void,
-        ),
-      )
-
-    const sessionForTab = (tabId: string) =>
-      Ref.get(tabs).pipe(
-        Effect.flatMap((known) => {
-          const sessionId = known.get(tabId)
-          return sessionId === undefined ? listedSession(tabId) : Effect.succeed(Option.some(sessionId))
-        }),
-      )
+    const acted = ({tabId, sessionId}: {tabId: string; sessionId: SessionId}) =>
+      Ref.update(actors, (known) => new Map(known).set(tabId, new Set([...(known.get(tabId) ?? []), sessionId])))
 
     const assertAction = ({call, action}: {call: PendingCall; action: AgentAction}) =>
       call.permission
@@ -281,16 +264,18 @@ export const Plugin = {
           ),
         changed: ({tabId, change, callId}) =>
           Effect.gen(function* () {
-            const sessionId = yield* sessionForTab(tabId)
-            if (Option.isNone(sessionId)) return
-            const own =
-              callId !== undefined &&
-              (yield* Ref.get(ownCalls)).get(callerKey({sessionId: sessionId.value, origin: 'chat'}))?.includes(callId)
-            if (own) return
-            yield* updateNotes({
-              sessionId: sessionId.value,
-              update: (kept) => ({...kept, changes: withChange(kept.changes, change)}),
-            })
+            const heard = (yield* Ref.get(actors)).get(tabId) ?? new Set<SessionId>()
+            const calls = yield* Ref.get(ownCalls)
+            const told = [...heard].filter(
+              (sessionId) =>
+                callId === undefined || !calls.get(callerKey({sessionId, origin: 'chat'}))?.includes(callId),
+            )
+            yield* Effect.forEach(
+              told,
+              (sessionId) =>
+                updateNotes({sessionId, update: (kept) => ({...kept, changes: withChange(kept.changes, change)})}),
+              {discard: true},
+            )
           }),
       })
       .pipe(Effect.orDie)
@@ -349,6 +334,7 @@ export const Plugin = {
           asks: yield* FiberSet.make<AgentAllowAnswer>(),
         }
         yield* Ref.update(calls, (pending) => [...pending, call])
+        yield* acted({tabId: call.tabId, sessionId: call.sessionId})
         const outcome = yield* Effect.gen(function* () {
           yield* registration.events
             .emit('call', {requestId: call.requestId, tabId: call.tabId, request})
@@ -453,24 +439,26 @@ export const Plugin = {
         ),
       )
 
-    yield* ctx.event.on(['tab.opened', 'tab.closed'], (event) => {
-      if (event.type === 'tab.opened')
-        return Ref.update(tabs, (known) => new Map(known).set(event.data.tabId, event.data.sessionID)).pipe(
-          Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)),
-        )
-      return Ref.update(tabs, (known) => {
-        if (known.get(event.data.tabId) !== event.data.sessionID) return known
-        const next = new Map(known)
-        next.delete(event.data.tabId)
-        return next
-      }).pipe(Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)))
-    })
+    yield* ctx.event.on(['tab.opened', 'tab.closed'], (event) =>
+      Ref.update(actors, (known) => new Map([...known].filter(([tabId]) => tabId !== event.data.tabId))).pipe(
+        Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)),
+      ),
+    )
 
     const forget = (sessionId: SessionId) =>
       Effect.all([
         Ref.update(notes, (all) => new Map([...all].filter(([key]) => key !== sessionId))),
         Ref.update(ownCalls, (all) => new Map([...all].filter(([key]) => !key.endsWith(` ${sessionId}`)))),
-        Ref.update(tabs, (all) => new Map([...all].filter(([, owner]) => owner !== sessionId))),
+        Ref.update(
+          actors,
+          (all) =>
+            new Map(
+              [...all].flatMap(([tabId, heard]): [string, ReadonlySet<SessionId>][] => {
+                const kept = new Set([...heard].filter((id) => id !== sessionId))
+                return kept.size === 0 ? [] : [[tabId, kept]]
+              }),
+            ),
+        ),
       ])
 
     yield* ctx.event.on(['session.deleted'], (event) => forget(event.data.sessionID))

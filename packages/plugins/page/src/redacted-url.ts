@@ -1,6 +1,7 @@
 import {Predicate} from 'effect'
 import {z} from 'zod'
 import {isEqual} from 'es-toolkit'
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
 import {dehydrate} from './dehydrate.js'
 import {rootFibers} from './react.js'
@@ -43,12 +44,13 @@ function findRouter(): Router | undefined {
   return undefined
 }
 
-function redactedPathname(pathname: string): string {
+function vouchedPathname(pathname: string): string | null {
   const router = findRouter()
   const match = RouteMatch.safeParse(router?.state.matches.at(-1))
-  if (!router || !match.success) return pathname
+  if (!router || !match.success) return null
   const redacted = Params.safeParse(dehydrate(match.data.params))
-  if (!redacted.success || isEqual(redacted.data, match.data.params)) return pathname
+  if (!redacted.success) return null
+  if (isEqual(redacted.data, match.data.params)) return pathname
   return router.buildLocation({to: match.data.fullPath, params: redacted.data}).pathname
 }
 
@@ -58,19 +60,42 @@ function redactedValue(key: string, value: string): string {
   return pair.success ? (pair.data[key] ?? value) : value
 }
 
-function redactedPairs(text: string): string {
-  const pairs = [...new URLSearchParams(text.slice(1))]
-  const redacted = pairs.map(([key, value]) => [key, redactedValue(key, value)])
+function partKey(part: string): string {
+  return part.split('=')[0] ?? ''
+}
 
-  if (redacted.every(([, value], index) => value === pairs[index]?.[1])) return text
+function redactedPart(part: string): string {
+  const key = partKey(part)
+  const value = part.slice(key.length + 1)
+  const redacted = redactedValue(key, value)
+  return redacted === value ? part : `${key}=${encodeURIComponent(redacted)}`
+}
+
+function redactedFragment(hash: string): string {
+  const fragment = hash.replace(/^#/, '')
+  const queryAt = fragment.indexOf('?')
+  const route = queryAt === -1 ? '' : fragment.slice(0, queryAt + 1)
+  const parts = fragment.slice(route.length).split('&')
+  const redacted = parts.filter((part) => partKey(part) !== MAGIC_LINK_PARAM).map(redactedPart)
+  if (redacted.length === parts.length && redacted.every((part, index) => part === parts[index])) return fragment
+  const query = redacted.join('&')
+  return query === '' ? route.slice(0, -1) : `${route}${query}`
+}
+
+function redactedPairs(text: string): string {
+  const pairs = [...new URLSearchParams(text)]
+  const kept = pairs.filter(([key]) => key !== MAGIC_LINK_PARAM)
+  const redacted = kept.map(([key, value]) => [key, redactedValue(key, value)])
+
+  if (kept.length === pairs.length && redacted.every(([, value], index) => value === pairs[index]?.[1])) return text
   return new URLSearchParams(redacted).toString()
 }
 
 function redactedQuery(url: URL): URL {
   url.username = ''
   url.password = ''
-  url.search = redactedPairs(url.search)
-  url.hash = redactedPairs(url.hash)
+  url.search = redactedPairs(url.search.slice(1))
+  url.hash = redactedFragment(url.hash)
   return url
 }
 
@@ -81,6 +106,6 @@ export function redactedResourceUrl(url: URL): string {
 export function redactedUrl(href: string): string {
   const url = redactedQuery(new URL(href))
 
-  url.pathname = redactedPathname(url.pathname)
+  url.pathname = vouchedPathname(url.pathname) ?? '/'
   return url.href
 }

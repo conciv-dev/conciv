@@ -7,7 +7,7 @@ import {PANEL} from '@internal/uno-preset/panel'
 import {GUTTER, isSideEdge, stackRoom, type TriggerEdge} from '../launcher/geometry.js'
 import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
 import type {Kept} from '../launcher/kept.js'
-import {remToPx, viewportHeight, type LauncherLayout, type Size} from '../launcher/layout.js'
+import {remToPx, type LauncherLayout, type Size} from '../launcher/layout.js'
 import type {Boxes} from '../launcher/boxes.js'
 
 export const SHEET_DEFAULT = 0.7
@@ -39,8 +39,8 @@ function panelMin(): Size {
   return panelMinSize(remToPx(1))
 }
 
-export function panelDefault(): Size {
-  const height = viewportHeight()
+export function panelDefault(box: Size): Size {
+  const height = box.height
   return {
     width: PANEL.defaultWidth,
     height: Math.min(PANEL.defaultHeight, height * PANEL.defaultHeightShare, height - remToPx(PANEL.heightInsetRem)),
@@ -67,6 +67,12 @@ const ARROWS = {
   s: {grow: 'ArrowDown', shrink: 'ArrowUp'},
   w: {grow: 'ArrowLeft', shrink: 'ArrowRight'},
   e: {grow: 'ArrowRight', shrink: 'ArrowLeft'},
+}
+
+function dispatchedOnElement(
+  event: KeyboardEvent,
+): event is KeyboardEvent & {currentTarget: HTMLElement; target: Element} {
+  return event.currentTarget instanceof HTMLElement && event.target instanceof Element
 }
 
 export function createPanelSize(options: {
@@ -206,7 +212,7 @@ export function createPanelSize(options: {
         return
       }
       if (!save) gesture.mode ??= look
-      if (!save && (gesture.mode !== look || !layout.knowsWindow())) return
+      if (!save && (gesture.mode !== look || !layout.settled())) return
       setSize(look, details.size)
       if (save) currentStore(look).save()
       else showWhen(!collapses(look, details.size))
@@ -266,13 +272,14 @@ export function createPanelSize(options: {
     currentStore(look).save()
   }
 
-  function cancelResize(event: KeyboardEvent & {currentTarget: HTMLElement; target: Element}): void {
+  function cancelResize(event: KeyboardEvent): void {
     const keydown = api().getContentProps().onKeyDown
-    if (typeof keydown === 'function') keydown(event)
+    if (typeof keydown !== 'function' || !dispatchedOnElement(event)) return
+    keydown(event)
   }
 
   const resetSize = (): void => {
-    stored.size.set(panelDefault())
+    stored.size.set(panelDefault(viewport()))
     stored.size.save()
   }
   const resetSheet = (): void => {

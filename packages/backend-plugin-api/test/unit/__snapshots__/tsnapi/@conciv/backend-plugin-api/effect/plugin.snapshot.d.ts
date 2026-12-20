@@ -3,10 +3,8 @@
  */
 // #region Interfaces
 export interface BrowserTabDomain {
-  readonly list: (_: SessionId) => Effect.Effect<BrowserTabList>;
-  readonly resolve: (_: SessionId, _?: string) => Effect.Effect<BrowserTab, EvlogError>;
+  readonly list: () => Effect.Effect<BrowserTabList>;
   readonly byId: (_: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>;
-  readonly sessions: () => Effect.Effect<SessionId[]>;
 }
 export interface Context {
   readonly app: App;

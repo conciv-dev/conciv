@@ -86,11 +86,7 @@ export { SessionsChange }
 export { SettingsNamespaceSchema }
 export { SettingsScope }
 export { SettingsSnapshot }
-export { SOCKET_PAGE_HREF_MAX_LENGTH }
-export { SOCKET_PAGE_TITLE_MAX_LENGTH }
 export { SOCKET_TRUST_FRAME }
-export { SocketPage }
-export { SocketPageSchema }
 export { SocketTrustFrame }
 export { SocketTrustFrameSchema }
 export { SourceLoc }

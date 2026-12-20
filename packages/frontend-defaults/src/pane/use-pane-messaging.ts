@@ -11,7 +11,7 @@ import type {EngineNotices} from '../shell/notice-context.js'
 import type {PaneDraftStorage} from './draft-storage.js'
 import {checkSend, checkSendState, type SendState, type SendVerdict} from './send-checks.js'
 import {SESSION_DELETED_MESSAGE, sessionDeleted} from './run-error-row.js'
-import {errorFix, rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
+import {errorFix, sessionGone, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
 import {widgetErrors} from '@conciv/errors'
 
 const RefusalToneSchema = z.enum(['info', 'warn']).catch('warn')
@@ -29,7 +29,7 @@ function sendRefusal(failure: unknown): {message: string; tone: 'info' | 'warn'}
 }
 
 function compactFailureMessage(error: unknown): string {
-  if (rpcErrorCode(error) === 'NOT_FOUND') return SESSION_NOT_FOUND_MESSAGE
+  if (sessionGone(error)) return SESSION_NOT_FOUND_MESSAGE
   return 'Compaction failed. The session may be busy. Try again in a moment.'
 }
 

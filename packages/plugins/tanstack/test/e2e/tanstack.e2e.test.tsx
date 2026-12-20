@@ -50,10 +50,7 @@ describe('a TanStack page operation runs in the tab the platform picks', () => {
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: ['@internal/plugin-page']})
-    const served = await engine.event('rpc.experimental.page.permissions.synced', {
-      data: {sessionId: engine.session.id, allow: true},
-    })
-    const focusedTab = {data: {sessionID: engine.session.id, tab: {focused: true}}}
+    const focusedTab = {data: {tab: {focused: true}}}
     const openedFocused = await engine.event('tab.opened', focusedTab)
     const updatedFocused = await engine.event('tab.updated', focusedTab)
     await renderTestApp({
@@ -61,7 +58,6 @@ describe('a TanStack page operation runs in the tab the platform picks', () => {
       plugins: [pageTestPlugin],
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
-    await served.arrived
     await Promise.race([openedFocused.arrived, updatedFocused.arrived])
 
     const [first] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs

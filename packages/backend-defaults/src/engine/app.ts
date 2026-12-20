@@ -82,6 +82,8 @@ import * as Tab from '@conciv/backend-app-api/core/tab'
 import {SessionInbox} from '../index.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
+import {showPageOn, type ShowPage} from '../core/tab/show-page.js'
+import {rpcSocketGate} from './socket-gate.js'
 import {readModel} from '../db/read-model.js'
 import {openDb} from '../db/connection.js'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
@@ -121,7 +123,6 @@ import {
   makeCodeStore,
   makeConnectionTrust,
   makeEngineGate,
-  rpcSocketGate,
   watchTrustedBrowsers,
   type ConnectionTrust,
   type GatedFetch,
@@ -369,6 +370,7 @@ function composeRoutes(
     version: (() => string | undefined) | undefined
     onShutdown?: () => void
     trust: ConnectionTrust
+    showPage: ShowPage
     runtime: EngineRuntime
     tracer: Tracer | undefined
     callContext: (logger: RequestLogger | undefined) => Promise<object>
@@ -404,7 +406,7 @@ function composeRoutes(
         upgrade: upgradeWebSocket,
         onError: (message) =>
           deps.runtime.logInUnit('rpc.socket', Log.error('the rpc socket failed', {detail: message})),
-        gate: (c) => rpcSocketGate(deps.trust, c.req.url),
+        gate: (c) => rpcSocketGate(deps.trust, {connectUrl: c.req.url, show: deps.showPage}),
         callContext: deps.callContext,
         events: deps.events,
       }),
@@ -1141,6 +1143,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       version: opts.app?.version,
       onShutdown: opts.onShutdown,
       trust,
+      showPage: showPageOn(pluginHost),
       runtime: pluginHost,
       tracer,
       callContext: makeCallContext(pluginHost),

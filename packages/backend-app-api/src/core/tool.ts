@@ -8,8 +8,6 @@ import type {EvlogError} from 'evlog'
 import type * as Agent from '@conciv/protocol/schema/agent'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import * as Permission from '@conciv/protocol/schema/permission'
-import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
-import * as Bus from './bus.js'
 import * as Image from './image.js'
 import * as PluginHooks from './plugin/hooks.js'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
@@ -84,27 +82,15 @@ export const layer = Layer.effect(
     const hooks = yield* PluginHooks.Service
     const image = yield* Image.Service
     const tabs = yield* Tab.Service
-    const bus = yield* Bus.Service
-
-    const acting = (context: Tool.TabContext, phase: 'started' | 'ended') =>
-      bus
-        .publish(BrowserTabEvent.Acting, {
-          tabId: context.tab.id,
-          sessionID: context.sessionId,
-          origin: context.origin,
-          client: context.client,
-          phase,
-        })
-        .pipe(Effect.asVoid)
 
     const placed = Effect.fn('Tool.placed')(function* (tool: Tool.Info, input: unknown, context: Tool.Context) {
-      if (tool.options?.inTab !== true) return {input, context, ended: Effect.void}
+      if (tool.options?.inTab !== true) return {input, context}
       const named = yield* placement(tool, input)
       const tabId = named.tabId ?? context.browserTabId
       const tab = yield* (tabId === null ? tabs.latest() : tabs.byId(tabId)).pipe(Effect.mapError(refusedTab))
       const inTab: Tool.TabContext = {...context, tab}
-      yield* acting(inTab, 'started')
-      return {input: named.input, context: inTab, ended: acting(inTab, 'ended')}
+      yield* tabs.act({callId: context.id, tabId: tab.id, sessionId: context.sessionId, client: context.client})
+      return {input: named.input, context: inTab}
     })
 
     type NormalizedItem = Tool.Content | 'decode' | 'size'
@@ -162,7 +148,8 @@ export const layer = Layer.effect(
         'gen_ai.agent.name': context.agent,
       })
       const execution = yield* placed(tool, input, context).pipe(
-        Effect.flatMap((call) => execute(tool, call.input, call.context).pipe(Effect.ensuring(call.ended))),
+        Effect.flatMap((call) => execute(tool, call.input, call.context)),
+        Effect.scoped,
         Effect.map((value) => ({value})),
         Effect.catchTag('Tool.Error', (failure) => Effect.succeed({failure})),
       )

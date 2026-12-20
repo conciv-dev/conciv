@@ -181,8 +181,7 @@ export async function recordNativeId(
 }
 
 export async function ensureRow(scope: RowScope, id: SessionId): Promise<void> {
-  if (await rowById(scope, id)) return
-  await createRow(scope, {
+  const record = freshRecord({
     id,
     harnessSessionId: null,
     harnessKind: scope.harnessKind,
@@ -193,6 +192,11 @@ export async function ensureRow(scope: RowScope, id: SessionId): Promise<void> {
     cwd: scope.cwd,
     deletedAt: null,
   })
+  const born = await scope.run(
+    scope.db.insert(sessions).values(record).onConflictDoNothing({target: sessions.id}).returning({id: sessions.id}),
+  )
+  if (born.length === 0) return
+  await scope.publishCreated(record)
   await markNew(scope, id)
 }
 

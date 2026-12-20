@@ -15,6 +15,7 @@ const NOT_NODE_ENTRIES: readonly string[] = [
   '@conciv/plugin-recorder/plugin-experimental',
   '@conciv/plugin-tanstack/plugin-experimental',
   '@conciv/plugin-test-runner/plugin-experimental',
+  '@conciv/plugin-viewport/plugin-experimental',
   '@conciv/plugin-whiteboard/plugin-experimental',
 ]
 

@@ -10,16 +10,17 @@ import {useSetupErrors} from './setup-errors.js'
 export function WidgetLogProvider(props: ParentProps): JSX.Element {
   const platform = usePlatform()
   const {client} = useRpc()
-  const {tab} = useBrowserTab()
+  const page = useBrowserTab()
   const setupErrors = useSetupErrors()
   const logs = new AbortController()
   onCleanup(() => logs.abort())
   const widgetLog = startWidgetLog(client, logs.signal, {
     batchIntervalMs: platform.timings?.logBatchMs,
     redact: readLogRedact({config: platform.logRedact}),
-    stamp: {browserTab: tab, widget: platform.id},
+    stamp: {browserTab: page.tab, widget: platform.id},
   })
-  for (const error of setupErrors.collect())
-    widgetLog.log.warn({message: 'the widget met an error while it was set up', action: 'setup', cause: error})
+  setupErrors.shipTo((error) =>
+    widgetLog.log.warn({message: 'the widget met an error it could not show', action: 'setup', cause: error}),
+  )
   return <WidgetLogContext.Provider value={widgetLog}>{props.children}</WidgetLogContext.Provider>
 }

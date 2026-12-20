@@ -27,7 +27,7 @@ export async function approveFromElsewhere(engine: FakeEngine): Promise<void> {
   const {messages} = await client.chat.hydrate({sessionId: PANE_SESSION})
   const approvalId = pendingAsks(messages)[0]?.approvalId
   if (approvalId === undefined) throw new Error('no ask is waiting to be approved')
-  await client.chat.permissionDecision({approvalId, reply: 'once'})
+  await client.chat.permissionDecision({sessionId: PANE_SESSION, approvalId, reply: 'once'})
 }
 
 export async function uiAnswers(engine: FakeEngine): Promise<unknown[]> {
@@ -60,13 +60,16 @@ export async function renameFromElsewhere(engine: FakeEngine, from: string, to: 
   await client.sessions.rename({sessionId: SessionId.parse(open.id), title: to})
 }
 
-async function onceTabsRead<T>(engine: FakeEngine, read: (client: EngineClient) => Promise<T | undefined>): Promise<T> {
+async function onceTabsRead<T>(
+  engine: FakeEngine,
+  read: (seen: {client: EngineClient; version: number}) => Promise<T | undefined>,
+): Promise<T> {
   const client = engineClient(engine)
   const watching = new AbortController()
   try {
     const changes = await client.tabs.changes(undefined, {signal: watching.signal})
     for (let step = await changes.next(); step.done !== true; step = await changes.next()) {
-      const found = await read(client)
+      const found = await read({client, version: step.value.version})
       if (found !== undefined) return found
     }
   } finally {
@@ -75,18 +78,14 @@ async function onceTabsRead<T>(engine: FakeEngine, read: (client: EngineClient) 
   throw new Error('the engine stopped reporting browser tab changes')
 }
 
-export function browserTabsOnceCounted(engine: FakeEngine, sessionId: SessionId, count: number) {
-  return onceTabsRead(engine, async (client) => {
-    const listed = await client.tabs.list({sessionId})
-    return listed.tabs.length === count ? listed : undefined
-  })
+export function browserPagesVersion(engine: FakeEngine): Promise<number> {
+  return onceTabsRead(engine, async ({version}) => version)
 }
 
-export function browserTabsOnceAnyShown(engine: FakeEngine) {
-  return onceTabsRead(engine, async (client) => {
-    const [sessionId] = await client.tabs.sessions()
-    const listed = await client.tabs.list({sessionId})
-    return listed.tabs.length === 0 ? undefined : listed
+export function browserTabsOnceCounted(engine: FakeEngine, count: number) {
+  return onceTabsRead(engine, async ({client}) => {
+    const listed = await client.tabs.list({})
+    return listed.tabs.length === count ? listed : undefined
   })
 }
 

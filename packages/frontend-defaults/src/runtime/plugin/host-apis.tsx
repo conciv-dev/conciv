@@ -1,8 +1,7 @@
-import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
-  createRenderEffect,
   createSignal,
   from,
   getOwner,
@@ -10,13 +9,10 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
-  useContext,
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
-import {Effect, Fiber} from 'effect'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
-import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
@@ -47,15 +43,15 @@ import type {
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {useActiveSession, useLiveSessions} from '../../app/context'
+import {useLiveSessions} from '../../app/context'
 import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
 import {createSessionRun} from '../../app/live-sessions.js'
-import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {createPrefersDark} from '@solid-primitives/media'
 import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
 import {useConnected, useEngine, usePluginClient, useRpc} from '../../app/engine-provider.js'
+import {useUrlRedactors} from '../../app/url-redactors-provider.js'
 import {usePlatform} from '../../app/platform.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
 import {useNotices, useAnnounce, useAttention} from '../../shell/notice-context'
@@ -87,6 +83,7 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
+import {usePageHost} from '../../app/page-host-provider.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -471,7 +468,6 @@ function useRoutedSessions() {
 
 export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
-  const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
   const {utils} = useRpc()
   const paneDrafts = usePaneDrafts()
@@ -482,7 +478,6 @@ export function createPluginAttachment(apis: HostApis) {
   const router = useRouter()
   const route = useRoutedSessions()
   const inSettings = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
-  const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
   const [routedView, setRoutedView] = createSignal<Accessor<MountedSession | undefined>>()
@@ -533,19 +528,16 @@ export function createPluginAttachment(apis: HostApis) {
     return key && view?.key === key ? view : undefined
   })
 
-  const browserTab = Object.freeze({
-    id: useBrowserTab().tab,
-    connectionId: crypto.randomUUID(),
-  })
-  const notices = useNotices()
-  const redact = (href: string) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)
+  const {contribute} = useUrlRedactors()
+  const browserTab = Object.freeze({id: useBrowserTab().tab})
+  createMemo(() => onCleanup(contribute(host.list(BrowserTabUrl).map((entry) => entry.redact))))
 
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 
   const attached = createMemo((): AttachedSession | undefined => {
-    const id = active()
+    const id = route().routed
 
-    if (id === null) return undefined
+    if (id === undefined) return undefined
 
     return {
       key: sessionKey(id),
@@ -563,23 +555,7 @@ export function createPluginAttachment(apis: HostApis) {
     }
   })
 
-  createRenderEffect(
-    on([attached, connection, attachedRoot], ([session, connected, root]) => {
-      if (!connected || root === undefined || !engine.compatible) return
-      const held = Effect.runFork(
-        openBrowserTab({
-          client: engine.client,
-          sessionId: session?.id,
-          browserTab,
-          redact: (href) => untrack(() => redact(href)),
-          refused: (title) => void notices.notify(title, {tone: 'danger'}),
-        }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),
-      )
-      onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))
-    }),
-  )
-
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const phone = usePageHost().phone
   const mobileViews = createMobileViews()
 
   const mobileView = createMemo(() => {
