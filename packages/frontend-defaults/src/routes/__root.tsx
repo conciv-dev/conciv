@@ -3,7 +3,6 @@ import {
   createRootRouteWithContext,
   retainSearchParams,
   stripSearchParams,
-  useLocation,
   useMatchRoute,
   useRouterState,
   getRouteApi,
@@ -137,7 +136,6 @@ function RootChrome(props: {session: () => string | null}) {
   const onQuick = showing({to: '/quick'})
   const onLogin = showing({to: '/login'})
   const panelOpen = usePanelOpen()
-  const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const onKindChanged = (docked: boolean) => focusWhenShown(() => (docked ? tabShown() : launcherVisible()))
@@ -226,7 +224,7 @@ function RootChrome(props: {session: () => string | null}) {
       if (!revealed) leaveQuick()
       return
     }
-    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
+    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: router.latestLocation.href}})
   }
   createHotkeys(() => [
     ...preferences
