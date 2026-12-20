@@ -317,7 +317,7 @@ function RootChrome(props: {session: () => string | null}) {
     )
   }
   const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!panelOpen()) held = (rootEl && hostFocusTarget(rootEl)) ?? held
+    if (!panelOpen() && settings.surface !== 'dock') held = (rootEl && hostFocusTarget(rootEl)) ?? held
     return openPanelOn(router, {
       waitingOn: sessionId,
       onPanel: Boolean(panelMatch() || connectMatch()),
