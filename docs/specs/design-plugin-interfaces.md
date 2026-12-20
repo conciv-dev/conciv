@@ -1040,3 +1040,89 @@ rests on a declaration rather than a guess.
 With both readers real, `design_check` compares a measured region against the design it was built from
 and returns deltas and hints, and a region reports `done` because its layout agrees, not because its
 input was empty.
+
+## A project's vocabulary is read from what it runs, not from what it configures
+
+The first real run found no spacing token in a Tailwind v4 project and degraded every amount to a raw
+pixel. The cause is general, not a Tailwind detail: `projectVocabulary` globs `**/*.css` in the project
+and excludes `node_modules`, so it sees only the stylesheets the project authored by hand. The example's
+own CSS declares colours and a font and no spacing at all; its spacing scale arrives through
+`@import 'tailwindcss'` and is emitted by the build as `--spacing` plus utilities like
+`.gap-4 { gap: calc(var(--spacing) * 4) }`. The vocabulary did not exist until the toolchain ran.
+
+Reading each toolchain's configuration does not generalise. Tailwind v3 states its scale in a JS config,
+v4 in CSS `@theme`, UnoCSS in a TS config with presets that compute values, Panda and Vanilla Extract in
+build-time TS, and a plain project in hand-written custom properties. Supporting them means a reader per
+tool, each executing project code to learn a number, and each wrong the moment the tool changes.
+
+**The page is the vocabulary.** Whatever the toolchain, by the time the page runs its tokens are CSS: a
+custom property with a value, or a class whose rule sets a declaration. We already read the page's
+stylesheets to build the CSSOM, so the vocabulary is harvested from the same pass, and it is correct for
+every toolchain by construction because it reads the output rather than the intent.
+
+### Two harvests
+
+**Named values.** Custom properties declared on a root scope (`:root`, `:host`, `html`) with their
+values, carrying the condition they were declared under. This covers hand-written tokens, Tailwind v4's
+`@theme` output, shadcn's variables, and anything that compiles to custom properties.
+
+**Utility classes.** A rule whose selector is a single class and whose body sets one declaration is a
+utility: `.gap-4 { gap: calc(var(--spacing) * 4) }`. Harvesting those gives the writable form in projects
+where the value never becomes a named token — Tailwind v3, UnoCSS, Bootstrap. The class is what the
+codebase writes, so the class is what a hint must propose.
+
+### Classification is by use, not by name
+
+Today a token is spacing because its name matches `(space|spacing|gap|pad|…)`. That misses `--sp-1`,
+`--s4` and `--rhythm`, and miscounts `--sizes-icon`. It is also the same mistake the matcher already
+refuses elsewhere: judging a thing by its label instead of its evidence.
+
+A token is a spacing token because the project **uses** it as one. `gap: var(--space-4)` and
+`.gap-4 { gap: … }` both say so, and both are visible in the rules we already walk. The same evidence
+classifies colour, radius and typography. A token used in two roles belongs to both; a token used in none
+is not vocabulary, it is a variable.
+
+### A token's value belongs to its condition
+
+A custom property redeclared under `@media (prefers-color-scheme: dark)` or `:root[data-theme="dark"]`
+has one value per condition, and the resolver must compare against the condition the measurement was
+taken under. Matching a design value against the union of light and dark values is how a token gets
+chosen whose active value is not the value that matched.
+
+### What the page cannot show is not a gap
+
+Utility CSS is tree-shaken, so a page carries only the utilities it uses. That is the right scope: a hint
+proposes what the project demonstrably writes, not what it could theoretically express. An amount with no
+token behind it falls to the unit fit that already exists, and then to an escape — unchanged.
+
+Two limits are real and are reported rather than hidden. A cross-origin stylesheet cannot be read, so its
+tokens are absent; the measurement already distinguishes absent from zero. And a page measured before its
+styles load has no vocabulary, which is a reason to answer `pending`, never to answer "no token".
+
+### The bundler is the source
+
+Harvesting from the page reads the output, which is right, but it reads it late and partially. The same
+output passes through our own bundler first: `ctx.bundler.transform(code, id)` hands us every CSS module
+as the pipeline processes it. We parse it with the postcss this package already depends on, accumulate
+the two harvests, and return the code untouched — an observer, not a transform.
+
+There is no second environment to cover. conciv is itself the bundler plugin the project installs, so
+wherever this plugin runs, our bundler ran first — the agent-driven headless browser included, since it
+drives the user's own app on the same dev server. The vocabulary is therefore read once, at build, and
+the page is measured for geometry and declarations only.
+
+Read there, the vocabulary is better in four ways. It is the whole app's CSS rather than the slice one
+page happened to pull in. It is immune to the cross-origin limit, because we hold the source text. It
+costs nothing at measure time, which matters for a measurer that already walks every rule against every
+node. And it carries what the page has thrown away: the authored form, so a token is reported with the
+file and line that declares it.
+
+The one case it cannot see is a style injected at runtime by CSS-in-JS, which never passes through the
+CSS pipeline. That is left unhandled until a project needs it, rather than paid for in advance by a
+second source.
+
+**One ordering risk decides whether this works at all.** Our transform must run after the toolchain has
+generated its CSS. Observing `@import 'tailwindcss'` before Tailwind expands it yields nothing, and the
+plugin API's `bundler.transform` states no ordering. The first thing to establish is what our hook
+actually receives for a Tailwind v4 and an UnoCSS project; if it is the unexpanded source, this source
+needs an ordering guarantee from the plugin API before it is worth building.
