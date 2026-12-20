@@ -1650,6 +1650,12 @@ export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-r
       reason: string;
     }) => string;
   };
+  readonly SETTINGS_FILE_UNREADABLE: {
+    readonly message: ({ key }: {
+      key: string;
+    }) => string;
+    readonly fix: "Repair or delete the settings file; conciv reads it again on the next change.";
+  };
   readonly NATIVE_ROW_VANISHED: {
     message: ({ nativeId }: {
       nativeId: string;
