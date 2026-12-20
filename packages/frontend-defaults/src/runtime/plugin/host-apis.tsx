@@ -450,7 +450,7 @@ export type HostApis = ReturnType<typeof createHostApis>
 
 export {PluginAttachmentProvider} from './attachment'
 
-function useRoutedSessions() {
+export function useRoutedSessions() {
   const params = useParams({strict: false})
   const search = useSearch({strict: false})
 
