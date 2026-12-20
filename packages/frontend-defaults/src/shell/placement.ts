@@ -17,8 +17,7 @@ import type {PlaceApi} from './launcher/place/place.types.js'
 import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
 import {createEventListener} from '@solid-primitives/event-listener'
-import {useRouter} from '@tanstack/solid-router'
-import {closePanelAddress, openPanelHere, usePanelOpen} from '../lib/panel-address.js'
+import {usePanelOpen} from '../lib/panel-address.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
@@ -87,13 +86,12 @@ function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | unde
 export function createPlacement(options: {
   panel: Accessor<HTMLElement | undefined>
   widget: Accessor<HTMLElement | undefined>
+  setOpen: (open: boolean) => void
   onKindChanged: (docked: boolean) => void
 }): Placement {
   const settings = useSettings()
   const preferences = usePreferences()
-  const router = useRouter()
   const panelOpen = usePanelOpen()
-  const setAddress = (open: boolean) => void (open ? openPanelHere(router) : closePanelAddress(router))
   const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
@@ -162,7 +160,7 @@ export function createPlacement(options: {
         return {width: Math.max(min.width, width), height: Math.max(min.height, height)}
       },
       onValueChangeEnd: ({value}: {value: Place}) => stored.save(value),
-      onOpenChange: ({open}: {open: boolean}) => setAddress(open),
+      onOpenChange: ({open}: {open: boolean}) => options.setOpen(open),
     },
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
@@ -257,8 +255,8 @@ export function createPlacement(options: {
     dock,
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
     isOpen: panelOpen,
-    open: () => setAddress(true),
-    close: () => setAddress(false),
+    open: () => options.setOpen(true),
+    close: () => options.setOpen(false),
   })
   createEventListener(
     options.widget,

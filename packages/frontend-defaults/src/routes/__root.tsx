@@ -93,6 +93,7 @@ function RootChrome() {
   const placement = createPlacement({
     panel: panelElement,
     widget: () => rootEl,
+    setOpen: (open) => void (open ? verbs.open() : verbs.close()),
     onKindChanged: (docked) => focus.whenPartShows(docked),
   })
 
