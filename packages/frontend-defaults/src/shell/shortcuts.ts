@@ -5,10 +5,11 @@ import {usePanel} from '../lib/panel-address.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
-import type {Placement} from './placement.js'
+import {usePlacement} from './placement.js'
 
-export function createShellShortcuts(input: {placement: Placement}): void {
+export function createShellShortcuts(): void {
   const panel = usePanel()
+  const placement = usePlacement()
   const platform = usePlatform()
   const router = useRouter()
   const settings = useSettings()
@@ -34,10 +35,10 @@ export function createShellShortcuts(input: {placement: Placement}): void {
     ...(settings.quickTerminal.enabled
       ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: switchQuick}))
       : []),
-    ...(input.placement.launcherShown()
+    ...(placement.launcherShown()
       ? preferences.shortcut('toggleMagnetic').map((binding) => ({
           hotkey: toRawHotkey(binding),
-          callback: input.placement.toggleMagnetic,
+          callback: placement.toggleMagnetic,
           options: {ignoreInputs: true},
         }))
       : []),

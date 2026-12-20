@@ -14,7 +14,7 @@ import {
 import {isSideEdge, type TriggerCorner, type TriggerEdge} from './geometry.js'
 import type {Box, Size} from './layout.js'
 import {bandFilter} from '../panel/band.js'
-import type {Placement} from '../placement.js'
+import {usePlacement} from '../placement.js'
 import {usePanel} from '../../lib/panel-address.js'
 
 function holds(active: Element): boolean {
@@ -84,7 +84,6 @@ export function activateOnClick(button: HTMLElement, activate: () => void): void
 }
 
 export function DraggableLauncher(props: {
-  place: Placement
   suppressed: () => '' | undefined
   locked: () => boolean
   working: () => boolean
@@ -92,25 +91,26 @@ export function DraggableLauncher(props: {
   children: (launcher: {footer: Accessor<boolean>}) => JSX.Element
 }): JSX.Element {
   const panel = usePanel()
-  const footer = (): boolean => props.place.boxes().launcher.foot
+  const placement = usePlacement()
+  const footer = (): boolean => placement.boxes().launcher.foot
   const tabState = (): EdgeTabState => ({locked: props.locked(), working: props.working(), waiting: props.waiting()})
-  const tabId = untrack(() => props.place.api().getTabProps().id)
+  const tabId = untrack(() => placement.api().getTabProps().id)
 
   return (
-    <div {...props.place.api().getRootProps()} class="contents">
-      <Show when={props.place.api().hotCorner}>
-        {(corner) => <div {...props.place.api().getMarkProps()} class={`${MARK} ${HOT_CORNER_AT[corner()]}`} />}
+    <div {...placement.api().getRootProps()} class="contents">
+      <Show when={placement.api().hotCorner}>
+        {(corner) => <div {...placement.api().getMarkProps()} class={`${MARK} ${HOT_CORNER_AT[corner()]}`} />}
       </Show>
-      <Show when={props.place.api().hotEdge}>
+      <Show when={placement.api().hotEdge}>
         {(edge) => (
           <div
-            {...props.place.api().getMarkProps()}
+            {...placement.api().getMarkProps()}
             class={`${MARK} ${DOCK_MARK_AT[edge()]}`}
-            style={markStyle({edge: edge(), size: props.place.dock.size(edge())})}
+            style={markStyle({edge: edge(), size: placement.dock.size(edge())})}
           />
         )}
       </Show>
-      <Show when={props.place.boxes().tab}>
+      <Show when={placement.boxes().tab}>
         {(tab) => (
           <Tooltip.Root
             ids={{trigger: tabId}}
@@ -118,7 +118,7 @@ export function DraggableLauncher(props: {
             positioning={{strategy: 'fixed', placement: EDGE_TOOLTIP_SIDE[tab().edge], gutter: 6}}
           >
             <Tooltip.Trigger
-              {...props.place.api().getTabProps()}
+              {...placement.api().getTabProps()}
               class={`${EDGE_TAB_BUTTON} ${edgeTabSlides(tabState()) ? EDGE_TAB_RING.onLabel : EDGE_TAB_RING.own} ${EDGE_TAB} ${EDGE_TAB_AT[tab().edge]} ${tab().shown ? EDGE_TAB_LIVE : EDGE_TAB_HIDDEN}`}
               style={{left: `${tab().box.left}px`, top: `${tab().box.top}px`}}
               aria-label={edgeTabName(tabState())}
@@ -132,7 +132,7 @@ export function DraggableLauncher(props: {
             >
               <EdgeTabFace
                 edge={tab().edge}
-                grows={labelGrowth({edge: tab().edge, box: tab().box, viewport: props.place.layout.viewport()})}
+                grows={labelGrowth({edge: tab().edge, box: tab().box, viewport: placement.layout.viewport()})}
                 state={tabState()}
               />
             </Tooltip.Trigger>
@@ -141,31 +141,29 @@ export function DraggableLauncher(props: {
         )}
       </Show>
       <div
-        {...props.place.api().getLauncherProps()}
+        {...placement.api().getLauncherProps()}
         data-foot={footer() ? '' : undefined}
         class={cn(
           LAUNCHER_PLACE,
           footer() && LAUNCHER_FOOT,
-          props.place.magnetic() && LAUNCHER_MAGNETIC,
-          !props.place.boxes().launcher.shown && LAUNCHER_HIDDEN,
+          placement.magnetic() && LAUNCHER_MAGNETIC,
+          !placement.boxes().launcher.shown && LAUNCHER_HIDDEN,
         )}
         style={placeStyle({
-          ...props.place.boxes().launcher,
-          bent: props.place.band.shown(props.place.dock.drawer()) !== null,
+          ...placement.boxes().launcher,
+          bent: placement.band.shown(placement.dock.drawer()) !== null,
         })}
-        onPointerEnter={(event) => props.place.layout.hold({holds, launcher: event.currentTarget, pointerInside: true})}
-        onPointerLeave={(event) =>
-          props.place.layout.hold({holds, launcher: event.currentTarget, pointerInside: false})
-        }
+        onPointerEnter={(event) => placement.layout.hold({holds, launcher: event.currentTarget, pointerInside: true})}
+        onPointerLeave={(event) => placement.layout.hold({holds, launcher: event.currentTarget, pointerInside: false})}
         on:focusin={(event) =>
-          props.place.layout.hold({
+          placement.layout.hold({
             holds,
             launcher: event.currentTarget,
             pointerInside: event.currentTarget.matches(':hover'),
           })
         }
         on:focusout={(event) =>
-          props.place.layout.hold({
+          placement.layout.hold({
             holds,
             launcher: event.currentTarget,
             pointerInside: event.currentTarget.matches(':hover'),

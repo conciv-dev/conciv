@@ -13,7 +13,7 @@ import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
 import {LOCKED_LABEL} from './launcher/edge-tab.js'
-import type {Placement} from './placement.js'
+import {usePlacement} from './placement.js'
 
 const HALFWAY_TO_HEAD_CENTRE_PERCENT =
   ((0.5 - (robotSkin.headFractions.top + robotSkin.headFractions.bottom) / 2) / 2) * 100
@@ -102,10 +102,11 @@ function fabClass(options: {towardStart: boolean; footer: boolean}): string {
   return cn(FAB_BASE, options.towardStart && 'flex-row-reverse', FAB_LIFT, options.footer && FAB_FOOT)
 }
 
-export function ShellFab(props: {place: Placement}): JSX.Element {
+export function ShellFab(): JSX.Element {
   const fabId = createUniqueId()
   const settings = useSettings()
   const panel = usePanel()
+  const placement = usePlacement()
   const panelOpen = usePanelOpen()
   const layers = useLayers()
   const suppressed = () => (layers.anyHiding() ? '' : undefined)
@@ -113,24 +114,23 @@ export function ShellFab(props: {place: Placement}): JSX.Element {
   const locked = () => loginLocked() && !panelOpen()
   const avoid = createMemo((): EmitterRect | undefined => {
     if (!panelOpen() || settings.surface === 'dock') return undefined
-    const box = props.place.boxes().panel.box
+    const box = placement.boxes().panel.box
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
   const waitingLabel = createMemo(() => waitingSummary(panel.waiting()))
   const heldWaiting = createMemo<string | null>(
-    (shown) => (props.place.layout.held() ? shown : waitingLabel()),
+    (shown) => (placement.layout.held() ? shown : waitingLabel()),
     untrack(waitingLabel),
   )
   const badge = (): string | null => (locked() ? UNAUTHORIZED_BADGE : heldWaiting())
   const attending = () => panel.working() || (!locked() && waitingLabel() !== null)
-  const rightHalf = () => props.place.boxes().launcher.labelLeft
+  const rightHalf = () => placement.boxes().launcher.labelLeft
   const mouse = createMediaQuery(MOUSE_QUERY)
   const touch = createMediaQuery(TOUCH_QUERY)
   const [reveal, setReveal] = createStore({hovered: false, focusVisible: false})
   const revealed = () => touch() || reveal.focusVisible || (mouse() && reveal.hovered)
   return (
     <DraggableLauncher
-      place={props.place}
       suppressed={suppressed}
       locked={locked}
       working={panel.working}

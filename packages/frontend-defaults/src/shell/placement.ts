@@ -1,4 +1,4 @@
-import {createEffect, createMemo, createReaction, createResource, on, type Accessor} from 'solid-js'
+import {createEffect, createMemo, createReaction, createResource, createSignal, on, type Accessor} from 'solid-js'
 import {isEqual} from 'es-toolkit'
 import {useMachine} from '@conciv/ui-kit-system/agent'
 import {playMorphBetween, type MorphPart} from '../lib/morph.js'
@@ -17,11 +17,14 @@ import type {PlaceApi} from './launcher/place/place.types.js'
 import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
 import {createEventListener} from '@solid-primitives/event-listener'
+import {createSimpleContext} from '../app/simple-context.js'
 import {usePanel, usePanelOpen} from '../lib/panel-address.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
 export type Placement = {
+  frame: (element: HTMLElement) => void
+  element: Accessor<HTMLElement | undefined>
   layout: LauncherLayout
   dock: DockHost
   size: PanelSize
@@ -83,11 +86,9 @@ function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | unde
   return !panel && to.panel.shown && !isEqual(from.panel, to.panel) ? from.panel : null
 }
 
-export function createPlacement(options: {
-  panel: Accessor<HTMLElement | undefined>
-  widget: Accessor<HTMLElement | undefined>
-}): Placement {
+function createPlacement(): Placement {
   const panel = usePanel()
+  const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const settings = useSettings()
   const preferences = usePreferences()
   const panelOpen = usePanelOpen()
@@ -228,7 +229,7 @@ export function createPlacement(options: {
   }
 
   createEffect(
-    on([boxes, options.panel], ([next, element], _, painted?: Painted): Painted => {
+    on([boxes, panelElement], ([next, element], _, painted?: Painted): Painted => {
       const {drag, dragging, value} = api()
       const open = next.panel.shown
       band.follow(next.panel.bend)
@@ -262,7 +263,7 @@ export function createPlacement(options: {
     close: () => void panel.verbs.close(),
   })
   createEventListener(
-    options.widget,
+    panel.widget,
     'keydown',
     (event) => {
       if (event.key !== 'Escape' || !panelSize.resizing()) return
@@ -272,6 +273,8 @@ export function createPlacement(options: {
     {capture: true},
   )
   return {
+    frame: setPanelElement,
+    element: panelElement,
     layout,
     dock,
     size: panelSize,
@@ -294,3 +297,9 @@ export function createPlacement(options: {
     },
   }
 }
+
+export const {use: usePlacement, provider: PlacementProvider} = createSimpleContext({
+  name: 'Placement',
+  gate: false,
+  init: createPlacement,
+})

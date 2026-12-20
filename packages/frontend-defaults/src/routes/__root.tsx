@@ -1,6 +1,6 @@
 import {Outlet, createRootRouteWithContext, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {Show, createSignal, onCleanup, onMount} from 'solid-js'
+import {Show, onCleanup, onMount} from 'solid-js'
 import type {ConcivRouterContext} from '../router.js'
 import {reportPanelToHost, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
@@ -10,7 +10,7 @@ import {useConnected, useEngine} from '../app/engine-provider.js'
 import {followActingNotice} from '../app/acting-notice.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {createPlacement} from '../shell/placement.js'
+import {PlacementProvider, usePlacement} from '../shell/placement.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
 import {PanelProvider, usePanel, usePanelOpen} from '../lib/panel-address.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
@@ -52,7 +52,9 @@ function AppRoot() {
               <PluginAttachment>
                 <PluginPanelKeys />
                 <PanelProvider>
-                  <RootChrome />
+                  <PlacementProvider>
+                    <RootChrome />
+                  </PlacementProvider>
                 </PanelProvider>
                 <PluginOverlay />
               </PluginAttachment>
@@ -70,11 +72,8 @@ function RootChrome() {
   const connected = useConnected()
   const preferences = usePreferences()
   const panel = usePanel()
+  const placement = usePlacement()
   const panelOpen = usePanelOpen()
-  const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const placement = createPlacement({panel: panelElement, widget: () => rootEl})
-
-  let rootEl: HTMLDivElement | undefined
   reportPanelToHost({
     host: platform.host,
     id: platform.id,
@@ -92,31 +91,28 @@ function RootChrome() {
   })
   onMount(() => onCleanup(platform.panel.setTarget(panel.verbs)))
 
-  createShellShortcuts({placement})
+  createShellShortcuts()
 
   return (
     <div
       class={theme().scheme}
       data-theme={theme().skin}
       data-chat-width={preferences.read('chatWidth')}
-      ref={(el) => {
-        rootEl = el
-        panel.holdWidget(el)
-      }}
+      ref={panel.holdWidget}
     >
       <PanelChromeContext.Provider
         value={{
           close: () => void panel.verbs.close(),
-          frame: setPanelElement,
-          panel: panelElement,
-          widget: () => rootEl,
+          frame: placement.frame,
+          panel: placement.element,
+          widget: panel.widget,
           place: placement,
         }}
       >
         <Outlet />
       </PanelChromeContext.Provider>
       <Show when={placement.launcherShown()}>
-        <ShellFab place={placement} />
+        <ShellFab />
       </Show>
     </div>
   )
