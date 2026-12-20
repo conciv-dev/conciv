@@ -19,12 +19,12 @@ const MAX_ROWS = 1000
 export const QueryInputSchema = z.object({
   from: z.enum(['edges', 'ballots']),
   route: z.string().min(1),
-  where: z.string().min(1).max(MAX_EXPRESSION).nullable(),
-  grep: z.string().min(1).nullable(),
-  sort: z.array(OrderSchema).max(MAX_ORDERS).nullable(),
-  limit: z.number().int().positive().max(MAX_ROWS).nullable(),
-  cursor: z.string().min(1).nullable(),
-  revision: z.number().int().nonnegative().nullable(),
+  where: z.string().min(1).max(MAX_EXPRESSION).nullish(),
+  grep: z.string().min(1).nullish(),
+  sort: z.array(OrderSchema).max(MAX_ORDERS).nullish(),
+  limit: z.number().int().positive().max(MAX_ROWS).nullish(),
+  cursor: z.string().min(1).nullish(),
+  revision: z.number().int().nonnegative().nullish(),
 })
 
 export type QueryInput = z.infer<typeof QueryInputSchema>

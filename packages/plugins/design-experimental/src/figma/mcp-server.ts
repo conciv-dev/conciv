@@ -13,6 +13,8 @@ const CONNECT_DEADLINE = '3 seconds'
 
 const CALL_DEADLINE = '30 seconds'
 
+const OPTIONAL_DEADLINE = '5 seconds'
+
 const TextPartSchema = z.object({type: z.literal('text'), text: z.string()})
 
 const ReplySchema = z.object({
@@ -57,7 +59,7 @@ const devModeMcp = (client: Client): FigmaMcp => ({
       catch: (cause) => unreachable(`${tool} failed: ${spoken(cause)}`),
     }).pipe(
       Effect.timeoutOrElse({
-        duration: CALL_DEADLINE,
+        duration: tool === 'get_design_context' ? OPTIONAL_DEADLINE : CALL_DEADLINE,
         orElse: () => Effect.fail(unreachable(`${tool} did not answer`)),
       }),
       Effect.flatMap((raw) => readReply(tool, raw)),

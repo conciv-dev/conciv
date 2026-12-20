@@ -5252,18 +5252,18 @@ export declare const QueryInputSchema: z.ZodObject<{
     edges: "edges";
   }>;
   route: z.ZodString;
-  where: z.ZodNullable<z.ZodString>;
-  grep: z.ZodNullable<z.ZodString>;
-  sort: z.ZodNullable<z.ZodArray<z.ZodObject<{
+  where: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+  grep: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+  sort: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
     field: z.ZodString;
     dir: z.ZodEnum<{
       asc: "asc";
       desc: "desc";
     }>;
-  }, z.core.$strip>>>;
-  limit: z.ZodNullable<z.ZodNumber>;
-  cursor: z.ZodNullable<z.ZodString>;
-  revision: z.ZodNullable<z.ZodNumber>;
+  }, z.core.$strip>>>>;
+  limit: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+  cursor: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+  revision: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
 }, z.core.$strip>;
 export declare const QueryOutputSchema: z.ZodObject<{
   results: z.ZodArray<z.ZodUnion<readonly [z.ZodIntersection<z.ZodObject<{
