@@ -1,5 +1,5 @@
-import {Show, createEffect, getOwner, onCleanup, onMount, runWithOwner, untrack, type JSX} from 'solid-js'
-import {onElementConnect} from '@solid-primitives/lifecycle'
+import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
+import {whenHostIsInPage} from './host-in-page.js'
 import {Editor, type CommandProps} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import type {EditorView} from '@tiptap/pm/view'
@@ -327,10 +327,7 @@ export function RichTextField(props: {
   }
 
   onMount(() => {
-    const element = host
-    const owner = getOwner()
-    if (!element || !owner) return
-    onElementConnect(element, () => runWithOwner(owner, () => untrack(() => startEditor(element))))
+    if (host) whenHostIsInPage(host, startEditor)
   })
 
   const viewportClass = () => `${VIEWPORT}  ${props.viewportClass ?? ''}`

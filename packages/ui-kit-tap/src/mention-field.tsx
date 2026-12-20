@@ -1,5 +1,5 @@
-import {Show, createEffect, createSignal, getOwner, onCleanup, onMount, runWithOwner, untrack, type JSX} from 'solid-js'
-import {onElementConnect} from '@solid-primitives/lifecycle'
+import {Show, createEffect, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
+import {whenHostIsInPage} from './host-in-page.js'
 import {Editor} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import {Document} from '@tiptap/extension-document'
@@ -168,10 +168,7 @@ export function MentionField(props: {
   }
 
   onMount(() => {
-    const element = host
-    const owner = getOwner()
-    if (!element || !owner) return
-    onElementConnect(element, () => runWithOwner(owner, () => untrack(() => startEditor(element))))
+    if (host) whenHostIsInPage(host, startEditor)
   })
   onCleanup(() => editor?.destroy())
 

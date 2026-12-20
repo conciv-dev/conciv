@@ -40,7 +40,7 @@
   "dependencies": {
     "@conciv/ui-kit-system": "workspace:*",
     "@floating-ui/dom": "catalog:",
-    "@solid-primitives/lifecycle": "catalog:",
+    "@solid-primitives/mutation-observer": "catalog:",
     "@tiptap/core": "catalog:",
     "@tiptap/extension-document": "catalog:",
     "@tiptap/extension-hard-break": "catalog:",
