@@ -52,10 +52,9 @@ const styledBy = (code: string): Readonly<Record<string, McpStyles>> | null => {
 const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.gen(function* () {
     const node = readNodeId(ref)
-    const [metadata, context, defs] = yield* Effect.all(
-      [mcp.call('get_metadata', node), mcp.call('get_design_context', node), mcp.call('get_variable_defs', node)],
-      {concurrency: 'unbounded'},
-    )
+    const metadata = yield* mcp.call('get_metadata', node)
+    const context = yield* mcp.call('get_design_context', node)
+    const defs = yield* mcp.call('get_variable_defs', node)
     const shape = pickShape(readMcpShapes(metadata.join('\n')), node)
     if (shape === null) return yield* Effect.fail(unreachable(ref, 'the open document holds no such node'))
     const styles = styledBy(context[0] ?? '')
