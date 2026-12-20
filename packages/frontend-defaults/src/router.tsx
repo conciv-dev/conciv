@@ -9,6 +9,7 @@ import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import type {EngineClient} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
+import type {ShellScreen} from './lib/shell-screen.js'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import type {ConcivSettings} from './data/settings.js'
 import {useSettings} from './app/preferences-provider.js'
@@ -43,7 +44,7 @@ type ConcivApi = {
   readonly pluginPanels: PluginPanels
 }
 
-export type ConcivRouterContext = {conciv: ConcivApi}
+export type ConcivRouterContext = {conciv: ConcivApi; shell?: {screen: ShellScreen}}
 
 function createPluginPanels(): PluginPanels {
   const bound: {lookup?: PanelKeyLookup} = {}

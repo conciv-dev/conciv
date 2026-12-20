@@ -3,8 +3,7 @@ import {
   createRootRouteWithContext,
   retainSearchParams,
   stripSearchParams,
-  useLocation,
-  useMatchRoute,
+  useMatches,
   useRouterState,
   useRouter,
   type AnyRouter,
@@ -137,30 +136,16 @@ function RootChrome() {
   const liveSessions = useLiveSessions()
   const preferences = usePreferences()
   const router = useRouter()
-  const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const latest =
-    <T,>(pending: () => T, settled: () => T) =>
-    (): T =>
-      routerPending() ? pending() : settled()
-  const sessionMatch = latest(
-    matchRoute({to: '/panel/$sessionId', fuzzy: true, pending: true}),
-    matchRoute({to: '/panel/$sessionId', fuzzy: true}),
-  )
-  const panelIndexMatch = latest(matchRoute({to: '/panel', pending: true}), matchRoute({to: '/panel'}))
-  const panelMatch = (): boolean => Boolean(sessionMatch()) || Boolean(panelIndexMatch())
-  const connectMatch = latest(matchRoute({to: '/panel/connect', pending: true}), matchRoute({to: '/panel/connect'}))
-  const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
-  const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
-  const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
+  const screen = useMatches({
+    select: (matches) => matches.findLast((match) => match.context.shell)?.context.shell?.screen ?? 'closed',
+  })
+  const shutterOpen = useRouterState({select: (state) => state.location.search.open === true})
   const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
-  const shutterOpen = useLocation({select: (location) => location.search.open === true})
-  const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = createLoginLocked()
-  const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
+  const panelOpen = () => screen() === 'panel' && shutterOpen()
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
@@ -276,7 +261,7 @@ function RootChrome() {
     if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
     return openPanelOn(router, {
       waitingOn: sessionId,
-      onPanel: Boolean(panelMatch() || connectMatch()),
+      onPanel: screen() === 'panel',
       state,
     })
   }
@@ -307,7 +292,7 @@ function RootChrome() {
     })
   }
   const openStoredOnLoad = createReaction(() => {
-    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedMatch()) void showPanel(SYSTEM_MOVE)
+    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && screen() === 'closed') void showPanel(SYSTEM_MOVE)
   })
   openStoredOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
@@ -332,8 +317,8 @@ function RootChrome() {
       return showPanel()
     },
     close: () => {
-      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}})
-      return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
+      if (screen() === 'login') return router.navigate({to: '/', search: {open: undefined}})
+      return panelOpen() || (screen() === 'closed' && shutterOpen()) ? closePanel() : Promise.resolve()
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
   }
@@ -365,7 +350,8 @@ function RootChrome() {
 
   onMount(() => {
     const opensOnLoad = () =>
-      (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
+      (settings.surface === 'dock' && screen() === 'panel' && !shutterOpen()) ||
+      (settings.defaultOpen && screen() === 'closed')
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
     onCleanup(platform.panel.setTarget(panel))
@@ -384,11 +370,11 @@ function RootChrome() {
 
   const switchQuick = () => {
     const revealed = revealDock()
-    if (quickMatch()) {
+    if (screen() === 'quick') {
       if (!revealed) leaveQuick()
       return
     }
-    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
+    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: router.latestLocation.href}})
   }
   const toggleMagnetic = () => {
     kept.magnetic.set(!kept.magnetic.value())

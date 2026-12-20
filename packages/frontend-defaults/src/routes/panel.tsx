@@ -3,6 +3,7 @@ import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
 import {useSettings} from '../app/preferences-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePanelChrome} from '../app/panel-chrome.js'
+import {shellScreen} from '../lib/shell-screen.js'
 import {leaveOnEscape} from '../lib/escape.js'
 import {useSettingsExitLink} from '../lib/view-link.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
@@ -59,7 +60,7 @@ function PluginServerCover(props: ParentProps) {
   )
 }
 
-export const Route = createFileRoute('/panel')({component: PanelLayout})
+export const Route = createFileRoute('/panel')({beforeLoad: () => shellScreen('panel'), component: PanelLayout})
 
 function PanelLayout(): JSX.Element {
   const layers = useLayers()

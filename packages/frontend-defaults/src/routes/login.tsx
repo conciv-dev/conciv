@@ -4,11 +4,13 @@ import {Show, type JSX} from 'solid-js'
 import {LoginDialog} from '../app/login-dialog.js'
 import {loggedIn, useLogin} from '../app/login-provider.js'
 import {loginSearchSchema} from '../lib/login-search-schemas.js'
+import {shellScreen} from '../lib/shell-screen.js'
 
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearchSchema,
   beforeLoad: async ({context, search}) => {
     if (await loggedIn(context)) throw redirect({state: SYSTEM_MOVE, href: search.redirect ?? '/panel?open=true'})
+    return shellScreen('login')
   },
   component: LoginRoute,
 })
