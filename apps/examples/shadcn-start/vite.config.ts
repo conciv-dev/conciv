@@ -16,7 +16,7 @@ export default defineConfig({
         './node_modules/@internal/plugin-page',
         './node_modules/@conciv/plugin-tanstack',
         './node_modules/@conciv/plugin-viewport',
-        ['./node_modules/@conciv/plugin-design-experimental', {figmaDesktopServer: true}],
+        ['./node_modules/@conciv/plugin-design-experimental', {figmaBrowser: true}],
       ],
     }),
   ],

@@ -2,7 +2,9 @@ import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {Context, Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
-import {figmaDesignSourceLayer} from './figma/design-source.js'
+import {figmaDesignSourceLayer, asksForBrowser, browserProfile} from './figma/design-source.js'
+import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
+import {FigmaBrowser} from './services/figma-browser.js'
 import {stamperLayer} from './identity/stamper.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
@@ -50,6 +52,13 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   yield* Log.debug('design registered the strategies every slot can be swapped for', {
     strategies: strategies.listed.map((one) => `${one.slot}:${one.name}${one.byDefault ? ' (default)' : ''}`),
   })
+  const browser = asksForBrowser(ctx.options)
+    ? yield* Effect.orDie(
+        Layer.build(
+          playwrightFigmaBrowser({storage: ctx.storage.directory, profile: browserProfile(ctx.options)}),
+        ).pipe(Effect.map((held) => Context.get(held, FigmaBrowser))),
+      )
+    : null
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
@@ -59,7 +68,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       Layer.mergeAll(
         store,
         pairingLayer(strategies),
-        figmaDesignSourceLayer(ctx).pipe(Layer.provide(store)),
+        figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(store)),
         browserMeasurerLayer(ctx),
         checkScorerLayer,
         ladderResolverLayer,

@@ -1213,3 +1213,39 @@ The read carries that on the tree, as `Tree.unread`: the facts the code tool wou
 through as `unread`, so a caller tells a design with no auto-layout from a design we could not read it
 for. It is not folded into `complete` or `pending`, which speak for the pairing and the page
 measurement, not for the design read.
+
+## Figma has a third door, and it is the one the editor itself uses
+
+The desktop server has a ceiling. Measured on a working afternoon it answered `get_metadata` with
+`Rate limit exceeded, please try again tomorrow` — a daily cap, not a per-minute one, and it ends a
+day's work rather than slowing it. The REST API has its own limit and needs a personal access token,
+which expires. Two doors, both metered.
+
+The editor is a third. Figma's web app installs its plugin API on the page: `window.figma` carries
+`getNodeById`, `currentPage`, `root`, `fileKey`, `variables` and `mixed` — the documented surface a
+plugin gets, reachable from the page without a plugin, without a token, and without the Dev Mode server.
+Measured against a real file it answers in full: for the Pricing 01 desktop frame, 111 nodes, with
+`characters` and typography on 26 of them, `fills` on 36, `layoutMode` and padding on 63,
+`boundVariables` on 33 and `constraints` on all 111. Those are exactly the facts `get_design_context`
+withholds when it goes quiet.
+
+It reads through the API Figma documents, so it tracks what Figma means, not what a file format happens
+to expose. What it is not is supported _at that location_: the plugin API is specified inside a plugin
+sandbox, and finding it on the top window is an implementation detail Figma may withdraw. That is the
+trade — no meter, no token, against a surface with no compatibility promise.
+
+Two facts constrain the shape, both measured rather than assumed. The editor will not boot headless:
+in a headless browser `window.figma` stayed `undefined` for two minutes, and appeared at once when the
+same profile ran with a real rendering context. And it needs a signed-in session, which lives in a
+browser profile directory and is a credential: never logged, never committed, and configurable.
+
+So it is a third `DesignSource`, opt-in behind `figmaBrowser`, the same way the desktop server is opt-in
+behind `figmaDesktopServer`. A browser is not a design concept, so it does not belong in the source: the
+source depends on a `FigmaBrowser` tag whose one method answers a `FigmaNodesDocument` for a file and a
+node, and the driver lives only in that tag's Layer. The suite provides a fake Layer, as it does for
+every other service here, so the source is tested without a browser.
+
+The document it answers is the shape the REST reader already parses, so nothing downstream changes: the
+FOM builder, the pairing and the hints do not learn that a third door exists. A browser is expensive to
+open, so one context is held for the plugin's life in a `Scope` and reused across reads, rather than
+paid for per design.

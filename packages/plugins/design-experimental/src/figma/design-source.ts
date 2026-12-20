@@ -16,6 +16,7 @@ import {mcpDesignSource} from './mcp-design-source.js'
 import {connectDevMode, DEV_MODE_SERVER} from './mcp-server.js'
 import {keepCachedDesign, readCachedDesign} from '../store/design-cache.js'
 import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
+import type {FigmaBrowser} from '../services/figma-browser.js'
 
 const PASTED = 'the pasted design'
 
@@ -35,6 +36,13 @@ const grow = (
     catch: (cause) => designErrors.UNPARSED({file, detail: readDetail(cause)}),
   })
 }
+
+export const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
+  read: (input) =>
+    'pasted' in input
+      ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: PASTED}))
+      : Effect.flatMap(browser.read(input.ref), (document) => grow(document, input.ref, refName(input.ref))),
+})
 
 const pastedRef: DesignRef = {file: PASTED, node: ''}
 
@@ -73,13 +81,31 @@ export const localFirst = (local: DesignSource, rest: DesignSource): DesignSourc
         ),
 })
 
-const DesktopOptionsSchema = z.looseObject({figmaDesktopServer: z.boolean().optional()})
+const DesktopOptionsSchema = z.looseObject({
+  figmaDesktopServer: z.boolean().optional(),
+  figmaBrowser: z.boolean().optional(),
+  figmaBrowserProfile: z.string().min(1).optional(),
+})
+
+export const browserProfile = (options: unknown): string | null =>
+  DesktopOptionsSchema.safeParse(options ?? {}).data?.figmaBrowserProfile ?? null
+
+const BROWSER_OPTION = 'figmaBrowser'
+
+export const asksForBrowser = (options: unknown): boolean =>
+  DesktopOptionsSchema.safeParse(options ?? {}).data?.figmaBrowser === true
 
 const asksForDesktopServer = (options: unknown): boolean =>
   DesktopOptionsSchema.safeParse(options ?? {}).data?.figmaDesktopServer === true
 
-const chosenDesignSource = (rest: DesignSource, options: unknown) =>
+const chosenDesignSource = (rest: DesignSource, options: unknown, browser: FigmaBrowser | null) =>
   Effect.gen(function* () {
+    if (browser !== null && asksForBrowser(options)) {
+      yield* Log.info('the project asked for the Figma editor in a browser, it is the design source', {
+        option: BROWSER_OPTION,
+      })
+      return localFirst(browserDesignSource(browser), rest)
+    }
     if (!asksForDesktopServer(options)) {
       yield* Log.info('the project did not ask for the Figma desktop server, the REST API is the design source', {
         option: DESKTOP_OPTION,
@@ -102,13 +128,14 @@ const chosenDesignSource = (rest: DesignSource, options: unknown) =>
 
 export const figmaDesignSourceLayer = (
   ctx: Pick<PluginContext, 'integration' | 'options'>,
+  browser: FigmaBrowser | null = null,
 ): Layer.Layer<DesignSource, never, StoreDatabase> =>
   Layer.effect(DesignSource)(
     Effect.gen(function* () {
       yield* Effect.orDie(declareFigmaKey(ctx))
       const api = yield* FigmaApi
       const db = yield* StoreDb
-      return yield* chosenDesignSource(figmaDesignSource(api, db), ctx.options)
+      return yield* chosenDesignSource(figmaDesignSource(api, db), ctx.options, browser)
     }),
   ).pipe(
     Layer.provide(

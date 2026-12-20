@@ -3346,7 +3346,7 @@ export declare const EscapeSchema: z.ZodObject<{
   px: z.ZodNumber;
   why: z.ZodString;
 }, z.core.$strict>;
-export declare const figmaDesignSourceLayer: (ctx: Pick<Context$1, 'integration' | 'options'>) => Layer.Layer<DesignSource, never, StoreDatabase>;
+export declare const figmaDesignSourceLayer: (ctx: Pick<Context$1, 'integration' | 'options'>, browser?: FigmaBrowser | null) => Layer.Layer<DesignSource, never, StoreDatabase>;
 export declare const FillSchema: z.ZodObject<{
   kind: z.ZodLiteral<"fill">;
   target: z.ZodObject<{
@@ -7565,6 +7565,7 @@ export default _default
 
 // #region Referenced (internal)
 type CallerSession = Tool.Context['sessionId'];
+declare const FigmaBrowser: Context.Service<FigmaBrowser, FigmaBrowser>;
 type Held = Aligned & {
   readonly key: string;
 };

@@ -39,6 +39,7 @@
     "evlog": "catalog:",
     "linear-sum-assignment": "1.0.9",
     "oxc-parser": "catalog:",
+    "playwright": "catalog:",
     "postcss": "catalog:",
     "zod": "catalog:"
   },
@@ -55,7 +56,6 @@
     "@solidjs/testing-library": "catalog:",
     "@types/node": "catalog:",
     "drizzle-kit": "catalog:",
-    "playwright": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
     "tsnapi": "catalog:",

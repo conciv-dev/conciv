@@ -221,8 +221,8 @@ const readPad = (input: {
       : [[side, resolve(`padding-${side}`, wanted[side])] as const],
   )
   if (asked.length === NOTHING_ASKED) return []
-  const escapes = asked.flatMap(([, amounted]) => ('escape' in amounted ? [amounted.escape] : []))
-  if (escapes.length > NOTHING_ASKED) return escapes
+  const refused = asked.flatMap(([, amounted]) => ('escape' in amounted ? [amounted.escape] : []))
+  if (refused.length > NOTHING_ASKED) return refused
   const sides = Object.fromEntries(
     asked.flatMap(([side, amounted]) => ('escape' in amounted ? [] : [[side, amounted.amount] as const])),
   ) as Partial<Record<PadSide, Pad['top']>>
