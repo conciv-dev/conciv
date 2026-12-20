@@ -54,10 +54,22 @@ export const PlacedSchema = z.strictObject({
 
 export type Placed = z.infer<typeof PlacedSchema>
 
+const FillReadingSchema = z.strictObject({
+  surface: z.enum(['flat', 'text-or-edge']),
+  deltaE2000: z.number().finite().nonnegative(),
+})
+
+const FilledSchema = z.strictObject({
+  readings: z.array(FillReadingSchema).readonly(),
+  designUnstated: CountSchema,
+  pageUnstated: CountSchema,
+})
+
 export const PageScoreSchema = z.strictObject({
   page: PageNameSchema,
   placed: PlacedSchema,
   flips: CountSchema,
+  filled: FilledSchema,
 })
 
 export type PageScore = z.infer<typeof PageScoreSchema>
@@ -65,6 +77,7 @@ export type PageScore = z.infer<typeof PageScoreSchema>
 export const ReportSchema = z.strictObject({
   placed: PlacedSchema,
   flips: CountSchema,
+  filled: FilledSchema,
   perPage: z.array(PageScoreSchema).readonly(),
   fitted: z.array(PageNameSchema).readonly(),
 })

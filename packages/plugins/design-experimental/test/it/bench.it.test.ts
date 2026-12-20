@@ -60,6 +60,11 @@ describe('the bench', () => {
     expect(unedited.flips).toBe(nothingMoved)
     expect(report.flips).toBeLessThan(scored?.placed.matched ?? 0)
 
+    const noFillWasComparable = 0
+    expect(report.filled).toEqual(scored?.filled)
+    expect(scored?.filled.pageUnstated).toBeGreaterThan(noFillWasComparable)
+    expect(scored?.filled.readings.length).toBe(noFillWasComparable)
+
     const contest = await Effect.runPromise(corpusBench.compare({base: report, challenger: again}))
     expect(contest).toEqual({
       pages: [{page: 'chal1-figma', base: scored?.placed, challenger: scored?.placed}],

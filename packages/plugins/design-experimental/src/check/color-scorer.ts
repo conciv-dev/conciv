@@ -1,7 +1,7 @@
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Agreement} from './spacing-scorer.js'
 
-const {flatAreaDeltaE2000, textAndEdgeDeltaE2000} = MEASURED_TOLERANCES.color
+const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000} = MEASURED_TOLERANCES.color
 
 export type Surface = 'flat' | 'text-or-edge'
 
@@ -204,6 +204,6 @@ export const scoreColor = (input: {
   const design = readLab(input.design)
   const page = readLab(input.page)
   if (design === null || page === null) return 'unstated'
-  const tolerance = input.surface === 'flat' ? flatAreaDeltaE2000 : textAndEdgeDeltaE2000
+  const tolerance = input.surface === 'flat' ? flatAreaDeltaE2000 : provisionalTextAndEdgeDeltaE2000
   return deltaE2000(design, page) <= tolerance ? 'agrees' : 'differs'
 }

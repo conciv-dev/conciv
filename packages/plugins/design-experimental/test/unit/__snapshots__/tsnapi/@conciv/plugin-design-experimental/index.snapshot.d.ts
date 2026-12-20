@@ -2095,8 +2095,7 @@ export declare const ChSchema: z.ZodString;
 export declare const Collapser: Context.Service<Collapser, Collapser>;
 export declare const ColorToleranceSchema: z.ZodObject<{
   flatAreaDeltaE2000: z.ZodNumber;
-  textAndEdgeDeltaE2000: z.ZodNumber;
-  spatialFilter: z.ZodLiteral<"s-cielab">;
+  provisionalTextAndEdgeDeltaE2000: z.ZodNumber;
 }, z.core.$strict>;
 export declare const contentMoved: (sides: PairedSides) => boolean;
 export declare const ContestSchema: z.ZodObject<{
@@ -5133,6 +5132,17 @@ export declare const PageScoreSchema: z.ZodObject<{
     error: z.ZodNumber;
   }, z.core.$strict>;
   flips: z.ZodNumber;
+  filled: z.ZodObject<{
+    readings: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+      surface: z.ZodEnum<{
+        flat: "flat";
+        "text-or-edge": "text-or-edge";
+      }>;
+      deltaE2000: z.ZodNumber;
+    }, z.core.$strict>>>;
+    designUnstated: z.ZodNumber;
+    pageUnstated: z.ZodNumber;
+  }, z.core.$strict>;
 }, z.core.$strict>;
 export declare const PageStampSchema: z.ZodObject<{
   node: z.ZodString;
@@ -5615,6 +5625,17 @@ export declare const ReportSchema: z.ZodObject<{
     error: z.ZodNumber;
   }, z.core.$strict>;
   flips: z.ZodNumber;
+  filled: z.ZodObject<{
+    readings: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+      surface: z.ZodEnum<{
+        flat: "flat";
+        "text-or-edge": "text-or-edge";
+      }>;
+      deltaE2000: z.ZodNumber;
+    }, z.core.$strict>>>;
+    designUnstated: z.ZodNumber;
+    pageUnstated: z.ZodNumber;
+  }, z.core.$strict>;
   perPage: z.ZodReadonly<z.ZodArray<z.ZodObject<{
     page: z.ZodString;
     placed: z.ZodObject<{
@@ -5624,6 +5645,17 @@ export declare const ReportSchema: z.ZodObject<{
       error: z.ZodNumber;
     }, z.core.$strict>;
     flips: z.ZodNumber;
+    filled: z.ZodObject<{
+      readings: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+        surface: z.ZodEnum<{
+          flat: "flat";
+          "text-or-edge": "text-or-edge";
+        }>;
+        deltaE2000: z.ZodNumber;
+      }, z.core.$strict>>>;
+      designUnstated: z.ZodNumber;
+      pageUnstated: z.ZodNumber;
+    }, z.core.$strict>;
   }, z.core.$strict>>>;
   fitted: z.ZodReadonly<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;
@@ -7508,8 +7540,7 @@ export declare const TolerancesSchema: z.ZodObject<{
   areaOverlapPercent: z.ZodString;
   color: z.ZodObject<{
     flatAreaDeltaE2000: z.ZodNumber;
-    textAndEdgeDeltaE2000: z.ZodNumber;
-    spatialFilter: z.ZodLiteral<"s-cielab">;
+    provisionalTextAndEdgeDeltaE2000: z.ZodNumber;
   }, z.core.$strict>;
   spacing: z.ZodObject<{
     groupingWinsByRatio: z.ZodString;

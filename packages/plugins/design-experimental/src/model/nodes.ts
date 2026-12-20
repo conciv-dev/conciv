@@ -114,8 +114,7 @@ export type ChannelOrder = z.infer<typeof ChannelOrderSchema>
 
 export const ColorToleranceSchema = z.strictObject({
   flatAreaDeltaE2000: z.number().positive(),
-  textAndEdgeDeltaE2000: z.number().positive(),
-  spatialFilter: z.literal('s-cielab'),
+  provisionalTextAndEdgeDeltaE2000: z.number().positive(),
 })
 
 export type ColorTolerance = z.infer<typeof ColorToleranceSchema>
