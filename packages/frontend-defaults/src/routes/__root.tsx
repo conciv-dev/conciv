@@ -38,7 +38,7 @@ import {useRoutedSessions} from '../runtime/plugin/host-apis.js'
 import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import {createPlacement} from '../shell/placement.js'
 import {toRawHotkey} from '../lib/hotkey.js'
-import {hostFocusTarget} from '../lib/host-focus.js'
+import {createFocusReturn} from '../lib/host-focus.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
@@ -166,8 +166,7 @@ function RootChrome(props: {session: () => string | null}) {
 
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined
-  let pendingFabFocus = false
-  let hostRestoreTarget: HTMLElement | null = null
+  const focus = createFocusReturn({widget: () => rootEl, tab: placement.tab, fab: () => fabEl})
 
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
     if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
@@ -190,7 +189,7 @@ function RootChrome(props: {session: () => string | null}) {
     )
   }
   const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
+    if (!panelOpen()) focus.capture()
     if (sessionId !== undefined)
       return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, state})
     if (onPanel()) return router.navigate({to: '.', search: (prev) => ({...prev, open: true}), replace: true, state})
@@ -203,24 +202,8 @@ function RootChrome(props: {session: () => string | null}) {
   })
   const closePanel = (restoreFocus = true): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
-    const captured = hostRestoreTarget
-    hostRestoreTarget = null
     return router.navigate({to: '.', search: (prev) => ({...prev, open: undefined}), replace: true}).then(() => {
-      if (!restoreFocus) return
-      if (captured?.isConnected) {
-        captured.focus()
-        return
-      }
-      const tab = placement.tab()
-      if (tab?.isConnected) {
-        tab.focus()
-        return
-      }
-      if (fabEl?.isConnected) {
-        fabEl.focus()
-        return
-      }
-      pendingFabFocus = true
+      if (restoreFocus) focus.restore()
     })
   }
   const openStoredOnLoad = createReaction(() => {
@@ -343,9 +326,7 @@ function RootChrome(props: {session: () => string | null}) {
         <ShellFab
           ref={(el) => {
             fabEl = el
-            if (!pendingFabFocus) return
-            pendingFabFocus = false
-            el.focus()
+            focus.focusPart()
           }}
           place={placement}
           open={panelOpen}
