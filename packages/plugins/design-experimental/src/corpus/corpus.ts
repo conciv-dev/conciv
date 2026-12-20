@@ -376,20 +376,16 @@ const readStatedFills = (row: DomRow): Readonly<Record<string, string>> => ({
 const cssomTree = (rows: readonly DomRow[]): Tree<CssomNode> => {
   const byKey: Record<string, CssomNode> = {}
   for (const row of rows)
-    byKey[nodeKey(row.i)] = {
-      key: nodeKey(row.i),
+    byKey[rowKey(row)] = {
+      key: rowKey(row),
       fingerprint: null,
       declarations: [],
       properties: readStatedFills(row),
       container: null,
     }
-  const {roots} = childrenIndex(
-    rows,
-    (row) => nodeKey(row.i),
-    (row) => (row.parent === null ? null : nodeKey(row.parent)),
-  )
+  const {roots} = childrenIndex(rows, rowKey, (row) => (row.parent === null ? null : String(row.parent)))
   const [only, ...rest] = roots
-  const root = only === undefined ? undefined : byKey[nodeKey(only.i)]
+  const root = only === undefined ? undefined : byKey[rowKey(only)]
   if (root === undefined || rest.length > 0) throw new Error('a corpus page side needs exactly one root node')
   return {root, byKey}
 }

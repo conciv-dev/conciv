@@ -1376,11 +1376,27 @@ So:
 - no reader mints a key from a counter
 
 An unstamped node is a text wrapper or the internal markup of a pre-compiled dependency, whose JSX was
-lowered to calls before we ever saw it, so there is no opening left to stamp. This project's own markup
-is covered at any depth, which is why the path fallback is a small residue rather than the common case.
-Two ways to shrink it further stay unbuilt until something needs them: stamping component openings and
-relying on the prop forwarding the kit components already do, which would reach a dependency's root
-element but not its inside, and assigning keys to the residue at measure time from the stamped ancestor.
+lowered to calls before we ever saw it, so there is no opening left to stamp. This project's own markup is
+covered at any depth.
+
+**The residue is not small, and a path key does not survive an edit.** Measured on the real page, the
+store holds 313 `fom-dom` edges against 105 stamped elements, so most paired page nodes are named by a
+path and not by a stamp. A path is positional by construction: an unstamped element inserted above an
+unstamped node moves every stored edge below it onto its neighbour. Nothing currently catches that. The
+key still exists, so the guard that refuses a stored mapping whose keys are unknown is satisfied, and an
+insertion only adds fingerprints, so the check for moved content stays quiet. The page is then answered
+from a mapping that names the wrong elements — which is the fault this whole change exists to remove,
+surviving in the half of the page the stamp does not reach.
+
+It is written here rather than hidden because the test asserts it: an edge onto an unstamped node follows
+the insertion above it. Two things would close it, in order of cost. The cheap one belongs with the node
+tables: an observation records the fingerprint of the node it saw, so a guard compares the stored
+fingerprint against the one now at that key, and a shifted path sends the page back to pairing instead of
+answering wrongly. That turns a silent wrong answer into a re-pair, which is the behaviour every other
+staleness path in this plugin already has. The thorough one is to stop having a residue: stamp component
+openings too and rely on the prop forwarding the kit components already do, which reaches a dependency's
+root element but not its inside, or assign keys to the remainder at measure time from the stamped
+ancestor. Neither is built.
 
 **The position is already stamped, and it is the current one.** `data-conciv-site` carries
 `file:line:column`, written by the same transform that writes the key, so the element on the page names
