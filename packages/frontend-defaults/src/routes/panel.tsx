@@ -2,7 +2,8 @@ import {Outlet, createFileRoute, useRouter} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
 import {useSettings} from '../app/preferences-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
-import {usePanelChrome} from '../app/panel-chrome.js'
+import {usePanel} from '../lib/panel.js'
+import {usePlacement} from '../shell/placement.js'
 import {leaveOnEscape} from '../lib/escape.js'
 import {useSettingsExitLink} from '../lib/view-link.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
@@ -63,22 +64,22 @@ export const Route = createFileRoute('/panel')({component: PanelLayout})
 
 function PanelLayout(): JSX.Element {
   const layers = useLayers()
-  const panelChrome = usePanelChrome()
-  const place = panelChrome.place
+  const panel = usePanel()
+  const place = usePlacement()
   const open = Route.useSearch({select: (search) => search.open ?? false})
   const docked = useSettings().surface === 'dock'
   const look = (): PanelLook => {
     if (docked) return 'fill'
     return place.sheet() ? 'sheet' : 'float'
   }
-  usePanelMotion({open, panel: panelChrome.panel, morphing: place.morphing})
+  usePanelMotion({open, panel: place.element, morphing: place.morphing})
   const router = useRouter()
   const exitSettings = useSettingsExitLink()
   const escape = leaveOnEscape(() => {
     if (!open()) return
     const settings = exitSettings()
     if (settings) return void router.navigate(settings)
-    panelChrome.close()
+    void panel.verbs.close()
   })
 
   const mounted = createMemo((was: boolean) => was || open(), false)
@@ -94,7 +95,7 @@ function PanelLayout(): JSX.Element {
           inert={layers.anyHiding()}
           aria-hidden={layers.anyHiding() || undefined}
           style={panelStyle({place, look: look()})}
-          ref={panelChrome.frame}
+          ref={place.frame}
           role="dialog"
           tabindex={-1}
           aria-label="conciv chat agent"
@@ -105,8 +106,8 @@ function PanelLayout(): JSX.Element {
               place={place}
               look={look()}
               open={open()}
-              panel={panelChrome.panel}
-              close={panelChrome.close}
+              panel={place.element}
+              close={() => void panel.verbs.close()}
             />
           </Show>
           <PanelClip rulers={panelRulers({place, look: look()})} lit={place.size.lit}>
@@ -115,7 +116,7 @@ function PanelLayout(): JSX.Element {
               <Outlet />
             </PluginServerCover>
           </PanelClip>
-          <PanelBend place={place} panel={panelChrome.panel} />
+          <PanelBend place={place} panel={place.element} />
         </section>
       </PanelFocusTrap>
     </Show>

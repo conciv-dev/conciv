@@ -18,7 +18,8 @@ import type {StatusBarView} from '../pane/status-bar.js'
 import {useSettings} from '../app/preferences-provider.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
+import {usePanel} from '../lib/panel.js'
+import {usePlacement} from './placement.js'
 import {ContextSummary, hasContextUsage} from '../pane/context-tracker.js'
 import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices, useAnnounce} from './notice-context.js'
@@ -152,7 +153,7 @@ function PositionRow(props: {place: Placement}): JSX.Element {
 }
 
 function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Element {
-  const panelChrome = usePanelChrome()
+  const panel = usePanel()
   const settings = useSettings()
   return (
     <TitleBar.Fade
@@ -166,7 +167,7 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
               <Tooltip.Trigger
                 asChild={(triggerProps) => (
                   <Button
-                    {...triggerProps({onClick: () => panelChrome.close()})}
+                    {...triggerProps({onClick: () => void panel.verbs.close()})}
                     variant="danger"
                     size="none"
                     class={LIGHT}
@@ -244,7 +245,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
   const optionsId = createUniqueId()
   let backButton: HTMLButtonElement | null = null
 
-  const panelChrome = usePanelChrome()
+  const place = usePlacement()
   const working = () => pane.chat().runInProgress()
   const reload = () => {
     if (chatShown()) return pane.refresh()
@@ -253,8 +254,8 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
 
   return (
     <TitleBar.Bar
-      class={panelChrome.place.movable() ? BAR_MOVABLE : ''}
-      {...(panelChrome.place.movable() ? panelChrome.place.api().getDragHandleProps({from: 'header'}) : {})}
+      class={place.movable() ? BAR_MOVABLE : ''}
+      {...(place.movable() ? place.api().getDragHandleProps({from: 'header'}) : {})}
     >
       <TitleBar.Start>
         <TrafficLights popOut={popOut} />
@@ -297,8 +298,8 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
           <SiteCard.Narrow>
             <SettingsRow sessionId={params().sessionId} />
           </SiteCard.Narrow>
-          <Show when={panelChrome.place.positionable()}>
-            <PositionRow place={panelChrome.place} />
+          <Show when={place.positionable()}>
+            <PositionRow place={place} />
           </Show>
         </AddressBar>
       </TitleBar.Center>

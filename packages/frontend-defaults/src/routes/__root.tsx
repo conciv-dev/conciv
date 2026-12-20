@@ -14,7 +14,6 @@ import {createHostReport} from '../shell/host-report.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
 import {PanelProvider, usePanel} from '../lib/panel.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
-import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
@@ -81,17 +80,7 @@ function RootChrome() {
       data-chat-width={preferences.read('chatWidth')}
       ref={panel.holdWidget}
     >
-      <PanelChromeContext.Provider
-        value={{
-          close: () => void panel.verbs.close(),
-          frame: placement.frame,
-          panel: placement.element,
-          widget: panel.widget,
-          place: placement,
-        }}
-      >
-        <Outlet />
-      </PanelChromeContext.Provider>
+      <Outlet />
       <Show when={placement.launcherShown()}>
         <ShellFab />
       </Show>
