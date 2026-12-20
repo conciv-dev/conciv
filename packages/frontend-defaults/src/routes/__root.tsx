@@ -188,13 +188,17 @@ function RootChrome(props: {session: () => string | null}) {
       if (restoreFocus) focus.restore()
     })
   }
-  const openOnLoad = createReaction(() => {
+  const openOnLoad = () => {
     const docked = settings.surface === 'dock'
     const hostOpens = settings.defaultOpen
     const userOpens = !settings.fromHost.defaultOpen && preferences.openOnLoad()
     if (!panelOpen() && (docked || hostOpens || userOpens)) void openPanel(SYSTEM_MOVE)
+  }
+  const armOpenOnLoad = createReaction(openOnLoad)
+  onMount(() => {
+    if (preferences.status() === 'success') openOnLoad()
+    else armOpenOnLoad(() => preferences.status() === 'success')
   })
-  openOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
     if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
     const root = rootEl?.getRootNode()
