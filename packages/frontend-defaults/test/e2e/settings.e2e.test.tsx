@@ -449,7 +449,7 @@ describe('the general settings change the panel', () => {
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })
 
-  test('a launcher and an open on load set by the page are shown locked in settings', async () => {
+  test('a launcher and an open on load set by the page are shown locked in settings, and the page opens the panel even while the preferences never load', async () => {
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), settings: {launcher: 'native', defaultOpen: true}, initialEntries: ['/']})
 
@@ -458,6 +458,15 @@ describe('the general settings change the panel', () => {
     expect(await screen.findByRole('combobox', {name: 'Launcher'})).toHaveTextContent('Native')
     expect(screen.getByText('Set in conciv({launcher}) by this project.')).toBeVisible()
     expect(screen.getByText('Set in conciv({defaultOpen}) by this project.')).toBeVisible()
+    cleanup()
+
+    await mountShell({
+      engine: shellEngine(createFakeEngine({handlers: {settings: {all: () => new Promise<never>(() => {})}}})),
+      settings: {launcher: 'native', defaultOpen: true},
+      initialEntries: ['/'],
+    })
+
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })
 })
 

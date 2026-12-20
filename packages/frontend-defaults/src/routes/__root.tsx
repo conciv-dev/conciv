@@ -132,12 +132,14 @@ function RootChrome() {
     open: (sessionId) => openPanel(undefined, sessionId),
   })
   const openOnLoad = () => {
-    const opens = settings.fromHost.defaultOpen ? settings.defaultOpen : preferences.openOnLoad()
-    if (onClosed() && opens) void openPanel(SYSTEM_MOVE)
+    if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) void openPanel(SYSTEM_MOVE)
   }
   const armOpenOnLoad = createReaction(openOnLoad)
   onMount(() => {
     if (settings.surface === 'dock' && !addressOpen()) void openPanel(SYSTEM_MOVE)
+    if (settings.fromHost.defaultOpen) {
+      if (onClosed() && settings.defaultOpen) void openPanel(SYSTEM_MOVE)
+    }
     if (preferences.status() === 'success') openOnLoad()
     else armOpenOnLoad(() => preferences.status() === 'success')
   })
