@@ -26,14 +26,16 @@ import {
 import type {ConcivRouterContext} from '../router.js'
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {AppContext, type AppContextValue} from '../app/context.js'
+import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
 import {useHostTheme, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
 import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
 import {followActingNotice} from '../app/acting-notice.js'
+import {followCoreAttention} from '../app/attention-sources.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {useAnnounce, useAttention, useNotices} from '../shell/notice-context.js'
+import {useRoutedSessions} from '../runtime/plugin/host-apis.js'
+import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import {createPlacement} from '../shell/placement.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
@@ -157,7 +159,8 @@ function RootChrome(props: {session: () => string | null}) {
   const settings = useSettings()
   const theme = useHostTheme()
   const connected = useConnected()
-  const attention = useAttention()
+  const liveSessions = useLiveSessions()
+  const routedSessions = useRoutedSessions()
   const preferences = usePreferences()
   const router = useRouter()
   const matchRoute = useMatchRoute()
@@ -168,7 +171,6 @@ function RootChrome(props: {session: () => string | null}) {
   const onLogin = () => Boolean(matchRoute({to: '/login', pending: true}))
   const panelOpen = () => onPanel() && addressOpen()
   const href = useLocation({select: (location) => location.href})
-  const waitingOn = (): string | undefined => (panelOpen() ? undefined : attention.notices().at(-1)?.sessionId)
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const setOpen = (open: boolean) => void (open ? panel.open() : panel.close())
@@ -177,6 +179,15 @@ function RootChrome(props: {session: () => string | null}) {
   const tabShown = createMemo(() => placement.boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => placement.boxes().launcher.shown)
   const focusWhenShown = createReaction(() => (tabShown() ? placement.tab() : fabEl)?.focus())
+
+  const routed = () => routedSessions().routed ?? null
+  const working = () => liveSessions.activityIn(routed()) === 'running'
+  const waiting = followCoreAttention({
+    liveSessions,
+    active: routed,
+    panelOpen,
+    working,
+  })
 
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined
@@ -203,7 +214,7 @@ function RootChrome(props: {session: () => string | null}) {
       }),
     )
   }
-  const showPanel = (state?: MoveState, sessionId = waitingOn()): Promise<void> => {
+  const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
     if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
     return openPanelOn(router, {
       waitingOn: sessionId,
@@ -366,6 +377,8 @@ function RootChrome(props: {session: () => string | null}) {
           }}
           place={placement}
           open={panelOpen}
+          working={working}
+          waiting={waiting}
           onToggle={() => void panel.toggle()}
         />
       </Show>

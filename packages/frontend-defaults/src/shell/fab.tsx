@@ -5,12 +5,9 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip, cn} from '@conciv/ui-kit-system'
 import {Mascot, robotSkin, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
-import {followCoreAttention} from '../app/attention-sources.js'
-import {useLiveSessions} from '../app/context.js'
 import {useLogin} from '../app/login-provider.js'
 import {useSettings} from '../app/preferences-provider.js'
 import {engineLock} from '../app/reachability.js'
-import {useRoutedSessions} from '../runtime/plugin/host-apis.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
@@ -108,30 +105,28 @@ export function ShellFab(props: {
   ref: (el: HTMLButtonElement) => void
   place: Placement
   open: () => boolean
+  working: () => boolean
+  waiting: () => readonly AttentionNotice[]
   onToggle: () => void
 }): JSX.Element {
   const fabId = createUniqueId()
   const settings = useSettings()
   const layers = useLayers()
-  const liveSessions = useLiveSessions()
   const suppressed = () => (layers.anyHiding() ? '' : undefined)
   const loginLocked = createLoginLocked()
   const locked = () => loginLocked() && !props.open()
-  const routed = () => useRoutedSessions()().routed ?? null
-  const working = () => liveSessions.activityIn(routed()) === 'running'
-  const waiting = followCoreAttention({liveSessions, active: routed, panelOpen: () => props.open(), working})
   const avoid = createMemo((): EmitterRect | undefined => {
     if (!props.open() || settings.surface === 'dock') return undefined
     const box = props.place.boxes().panel.box
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
-  const waitingLabel = createMemo(() => waitingSummary(waiting()))
+  const waitingLabel = createMemo(() => waitingSummary(props.waiting()))
   const heldWaiting = createMemo<string | null>(
     (shown) => (props.place.layout.held() ? shown : waitingLabel()),
     untrack(waitingLabel),
   )
   const badge = (): string | null => (locked() ? UNAUTHORIZED_BADGE : heldWaiting())
-  const attending = () => working() || (!locked() && waitingLabel() !== null)
+  const attending = () => props.working() || (!locked() && waitingLabel() !== null)
   const rightHalf = () => props.place.boxes().launcher.labelLeft
   const mouse = createMediaQuery(MOUSE_QUERY)
   const touch = createMediaQuery(TOUCH_QUERY)
@@ -142,8 +137,8 @@ export function ShellFab(props: {
       place={props.place}
       suppressed={suppressed}
       locked={locked}
-      working={working}
-      waiting={() => waiting().length}
+      working={props.working}
+      waiting={() => props.waiting().length}
     >
       {(place) => {
         const towardStart = () => badge() !== null && rightHalf() && !place.footer()
@@ -170,7 +165,7 @@ export function ShellFab(props: {
               inert={suppressed() !== undefined}
               aria-hidden={suppressed() === undefined ? undefined : true}
               aria-label={fabLabel(props.open(), badge())}
-              aria-busy={working()}
+              aria-busy={props.working()}
               aria-haspopup={locked() ? 'dialog' : undefined}
               aria-expanded={locked() ? undefined : props.open()}
               aria-controls={locked() ? undefined : 'conciv-chat-panel'}
@@ -181,10 +176,10 @@ export function ShellFab(props: {
                 </Show>
               </Suspense>
               <span class={FAB_ROBOT}>
-                <FabRobot open={props.open} working={working} avoid={avoid} />
-                <Show when={!locked() && waiting().length > 0}>
+                <FabRobot open={props.open} working={props.working} avoid={avoid} />
+                <Show when={!locked() && props.waiting().length > 0}>
                   <span class={FAB_COUNT} aria-hidden="true">
-                    <span class={COUNT_BADGE_DIGITS}>{waiting().length}</span>
+                    <span class={COUNT_BADGE_DIGITS}>{props.waiting().length}</span>
                   </span>
                 </Show>
               </span>
