@@ -11,7 +11,7 @@ export const StampsInputSchema = z.strictObject({})
 export type StampsInput = z.infer<typeof StampsInputSchema>
 
 export const PageStampSchema = z.strictObject({
-  hash: z.string().min(1),
+  node: z.string().min(1),
   key: z.string().min(1),
   site: z.string().min(1),
   tag: z.string().min(1),

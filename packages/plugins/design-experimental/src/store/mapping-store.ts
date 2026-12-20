@@ -7,7 +7,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {edgeModels} from '../model/edge.js'
-import {reviveMapping, type Mapping} from '../model/mapping.js'
+import {reviveMapping, type Fingerprints, type Mapping} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import {ordered, paged, type BallotFacts, type Banded, type Change, type EdgeFacts, type Query} from '../model/row.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
@@ -93,6 +93,17 @@ export const newestRevision = (db: StoreDatabase, target: number): Effect.Effect
       Effect.mapError(storeFailed),
     )
 
+const readFingerprints = (db: StoreDatabase, target: number): Effect.Effect<Fingerprints | null, DesignError> =>
+  db
+    .select({fingerprints: targets.fingerprints})
+    .from(targets)
+    .where(eq(targets.id, target))
+    .limit(1)
+    .pipe(
+      Effect.map((found) => found[0]?.fingerprints ?? null),
+      Effect.mapError(storeFailed),
+    )
+
 export const readRevision = (
   db: StoreDatabase,
   target: number,
@@ -111,8 +122,9 @@ export const readRevision = (
       .where(and(eq(ballots.target, target), eq(ballots.revision, revision)))
       .orderBy(ballots.seq)
       .pipe(Effect.mapError(storeFailed))
+    const fingerprints = yield* readFingerprints(db, target)
     const stored = yield* Effect.try({
-      try: () => mappingOfRows({edges: edgeRows, ballots: ballotRows, revision}),
+      try: () => mappingOfRows({edges: edgeRows, ballots: ballotRows, revision, fingerprints}),
       catch: (cause) => designErrors.STORE({detail: readDetail(cause)}),
     })
     return reviveMapping(stored)
@@ -278,6 +290,7 @@ export const mappingStoreLayer = (project: string) =>
                     .insert(edges)
                     .values(rows.map(({ballots: _cast, ...row}) => ({...row, target, revision, at})))
                 if (cast.length > 0) yield* tx.insert(ballots).values(cast)
+                yield* tx.update(targets).set({fingerprints: input.mapping.fingerprints}).where(eq(targets.id, target))
               }),
             )
             .pipe(Effect.mapError(storeFailed))

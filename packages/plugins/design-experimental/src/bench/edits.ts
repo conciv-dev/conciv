@@ -1,3 +1,4 @@
+import {mintFingerprint} from '../model/fingerprint.js'
 import type {AnyNode, DomNode, FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import {readChildren} from '../pairing/placement.js'
@@ -15,9 +16,10 @@ type Surgery<N> = {
 const FOM_SURGERY: Surgery<FomNode> = {
   children: (node) => node.children,
   withChildren: (node, children) => ({...node, children}),
-  rename: (node, to) => ({...node, name: to}),
+  rename: (node, to) => ({...node, name: to, fingerprint: mintFingerprint({name: to, was: node.fingerprint})}),
   wrap: (node) => ({
-    hash: `${node.hash}${WRAPPED}`,
+    key: `${node.key}${WRAPPED}`,
+    fingerprint: mintFingerprint({wrapped: node.key}),
     name: `${node.name}${WRAPPED}`,
     kind: 'group',
     box: node.box,
@@ -35,9 +37,10 @@ const FOM_SURGERY: Surgery<FomNode> = {
 const DOM_SURGERY: Surgery<DomNode> = {
   children: (node) => node.children,
   withChildren: (node, children) => ({...node, children}),
-  rename: (node, to) => ({...node, tag: to}),
+  rename: (node, to) => ({...node, tag: to, fingerprint: mintFingerprint({tag: to, was: node.fingerprint})}),
   wrap: (node) => ({
-    hash: `${node.hash}${WRAPPED}`,
+    key: `${node.key}${WRAPPED}`,
+    fingerprint: mintFingerprint({wrapped: node.key}),
     tag: 'div',
     box: node.box,
     text: null,
@@ -48,7 +51,7 @@ const DOM_SURGERY: Surgery<DomNode> = {
   }),
 }
 
-const spliceAt = <N extends {readonly hash: string}>(input: {
+const spliceAt = <N extends {readonly key: string}>(input: {
   readonly surgery: Surgery<N>
   readonly node: N
   readonly key: string
@@ -57,7 +60,7 @@ const spliceAt = <N extends {readonly hash: string}>(input: {
   const {surgery, node, key, make} = input
   const children = surgery.children(node)
   const next = children.flatMap((child) => {
-    if (child.hash === key) return make(child)
+    if (child.key === key) return make(child)
     const deeper = spliceAt({surgery, node: child, key, make})
     return [deeper ?? child]
   })
@@ -68,14 +71,14 @@ const spliceAt = <N extends {readonly hash: string}>(input: {
 const reindex = (root: AnyNode): Tree<AnyNode> => {
   const byKey: Record<string, AnyNode> = {}
   const walk = (node: AnyNode) => {
-    byKey[node.hash] = node
+    byKey[node.key] = node
     for (const child of readChildren(node)) walk(child)
   }
   walk(root)
   return {root, byKey}
 }
 
-const editSide = <N extends AnyNode & {readonly hash: string}>(input: {
+const editSide = <N extends AnyNode & {readonly key: string}>(input: {
   readonly surgery: Surgery<N>
   readonly root: N
   readonly edit: Edit
@@ -84,7 +87,7 @@ const editSide = <N extends AnyNode & {readonly hash: string}>(input: {
   if (edit.does !== 'rename' && edit.does !== 'wrap') return null
   const make = (target: N): readonly N[] =>
     edit.does === 'rename' ? [surgery.rename(target, edit.to)] : [surgery.wrap(target)]
-  if (root.hash === edit.target.key) {
+  if (root.key === edit.target.key) {
     const [grown] = make(root)
     return grown === undefined ? null : reindex(grown)
   }

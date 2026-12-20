@@ -1,7 +1,8 @@
 import type {ContainerContext, Declaration, Specificity} from '../model/declaration.js'
+import {mintFingerprint} from '../model/fingerprint.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {CssomReader} from '../services/measurer.js'
-import {nodeHash} from './node-hash.js'
+import {nodeKey} from './node-key.js'
 import {readChildren} from './walk.js'
 
 type View = Window & typeof globalThis
@@ -281,19 +282,23 @@ const readContainer = (element: HTMLElement, view: View): ContainerContext | nul
 export const readCssom: CssomReader = (input) => {
   const view = input.element.ownerDocument.defaultView
   const byKey: Record<string, CssomNode> = {}
-  if (view === null) return {root: {hash: nodeHash(0), declarations: [], properties: {}, container: null}, byKey}
+  if (view === null)
+    return {
+      root: {key: nodeKey(0), fingerprint: null, declarations: [], properties: {}, container: null},
+      byKey,
+    }
   const rules = authorRules(input.element.ownerDocument, view)
   const counter = {next: 0}
   const grow = (element: HTMLElement): CssomNode => {
-    const hash = nodeHash(counter.next)
+    const key = nodeKey(counter.next)
     counter.next += 1
-    const node: CssomNode = {
-      hash,
+    const content = {
       declarations: readDeclarations(element, rules, rules.length),
       properties: readProperties(view.getComputedStyle(element)),
       container: readContainer(element, view),
     }
-    byKey[hash] = node
+    const node: CssomNode = {key, fingerprint: mintFingerprint(content), ...content}
+    byKey[key] = node
     for (const child of readChildren(element)) grow(child)
     return node
   }

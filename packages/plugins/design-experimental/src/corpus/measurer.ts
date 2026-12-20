@@ -16,7 +16,7 @@ export const readCorpusPage = (page: PageRef): string | null => {
 }
 
 const undeclared = (dom: Tree<DomNode>): Tree<CssomNode> => ({
-  root: {hash: dom.root.hash, declarations: [], properties: {}, container: null},
+  root: {key: dom.root.key, fingerprint: null, declarations: [], properties: {}, container: null},
   byKey: {},
 })
 

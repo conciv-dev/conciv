@@ -63,5 +63,6 @@ export const bandStabiliser: Stabiliser = (input) =>
       edges,
       standings: [...standings, ...lost, ...orphans],
       revision: (input.previous?.revision ?? 0) + FIRST_RUN,
+      fingerprints: null,
     })
   })

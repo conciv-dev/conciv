@@ -34,7 +34,8 @@ describe('the Figma desktop server is a second design source', () => {
   }
   const restTree: Tree<FomNode> = {
     root: {
-      hash: 'rest',
+      key: 'rest',
+      fingerprint: null,
       name: 'read over REST',
       kind: 'frame',
       box: {x: 0, y: 0, w: 1, h: 1},
@@ -57,7 +58,7 @@ describe('the Figma desktop server is a second design source', () => {
   it('builds a FOM from what the Dev Mode server answers, carrying the design its own variable names', async () => {
     const tree = await Effect.runPromise(mcpDesignSource(recordedMcp()).read({ref: button}))
 
-    expect(tree.root.hash).toBe('2423:2754')
+    expect(tree.root.key).toBe('2423:2754')
     expect(tree.root.kind).toBe('component')
     expect(tree.root.box).toEqual({x: 0, y: 0, w: 122, h: 48})
     expect(tree.root.variants).toEqual({Style: 'Default', Size: 'Extra Large', State: 'Default', Shape: 'Round'})

@@ -33,6 +33,7 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   standings: mapping.standings.filter((entry) => held.has(entry.node.key)),
   at: mapping.at,
   revision: mapping.revision,
+  fingerprints: mapping.fingerprints,
 })
 
 const NO_DELTAS: readonly Delta[] = []
@@ -47,7 +48,7 @@ const readDeltas = (input: {
   readonly region: Region
 }): readonly Delta[] => {
   if (input.page === null) return NO_DELTAS
-  const hash = `${input.page.root.hash}:${input.region.key}:${input.mapping.revision}`
+  const hash = `${input.page.root.key}:${input.region.key}:${input.mapping.revision}`
   return deltaMachine(
     {hash, hints: input.hints, observed: input.observed, pairs: input.mapping.edges, region: input.region},
     null,

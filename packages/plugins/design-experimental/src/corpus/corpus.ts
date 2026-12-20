@@ -18,7 +18,8 @@ import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
 import type {Tree} from '../model/tree.js'
 import type {TextRun} from '../model/typography.js'
 import type {GoldLink, LabelledPage} from '../services/bench.js'
-import {nodeHash} from '../page/node-hash.js'
+import {mintFingerprint} from '../model/fingerprint.js'
+import {nodeKey} from '../page/node-key.js'
 
 const BoxSchema = z.object({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
 
@@ -328,37 +329,39 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
     rows,
     readKey: (row) => row.id,
     readParent: (row) => row.within,
-    build: (row, children) => ({
-      hash: row.id,
-      name: row.name,
-      kind: readFomKind(row),
-      box: row.box,
-      text: readTextRun(row),
-      fills: (row.fills ?? []).flatMap(readPaint),
-      autoLayout: readAutoLayout(row),
-      sizing: readSizing(row),
-      constraints: readConstraints(row),
-      variables: {},
-      variants: {},
-      children,
-    }),
+    build: (row, children) => {
+      const content = {
+        name: row.name,
+        kind: readFomKind(row),
+        box: row.box,
+        text: readTextRun(row),
+        fills: (row.fills ?? []).flatMap(readPaint),
+        autoLayout: readAutoLayout(row),
+        sizing: readSizing(row),
+        constraints: readConstraints(row),
+        variables: {},
+        variants: {},
+      }
+      return {key: row.id, fingerprint: mintFingerprint(content), ...content, children}
+    },
   })
 
 const domTree = (rows: readonly DomRow[]): Tree<DomNode> =>
   growTree<DomRow, DomNode>({
     rows,
-    readKey: (row) => nodeHash(row.i),
-    readParent: (row) => (row.parent === null ? null : nodeHash(row.parent)),
-    build: (row, children) => ({
-      hash: nodeHash(row.i),
-      tag: row.tag,
-      box: row.box,
-      text: row.text === '' ? null : row.text,
-      marks: readMarks(row),
-      role: null,
-      label: null,
-      children,
-    }),
+    readKey: (row) => nodeKey(row.i),
+    readParent: (row) => (row.parent === null ? null : nodeKey(row.parent)),
+    build: (row, children) => {
+      const content = {
+        tag: row.tag,
+        box: row.box,
+        text: row.text === '' ? null : row.text,
+        marks: readMarks(row),
+        role: null,
+        label: null,
+      }
+      return {key: nodeKey(row.i), fingerprint: mintFingerprint(content), ...content, children}
+    },
   })
 
 const hasArea = (row: FomRow) => row.box.w > 0 && row.box.h > 0
@@ -371,7 +374,7 @@ const readGold = (input: {readonly rows: readonly DomRow[]; readonly fom: readon
     for (const id of [...(row.truth === null ? [] : [row.truth]), ...(row.also ?? [])]) {
       if (claimed.has(id) || !placed.has(id)) continue
       claimed.add(id)
-      links.push({left: {model: 'fom', key: id}, right: {model: 'dom', key: nodeHash(row.i)}, claim: 'defended'})
+      links.push({left: {model: 'fom', key: id}, right: {model: 'dom', key: nodeKey(row.i)}, claim: 'defended'})
     }
   return links
 }

@@ -23,12 +23,12 @@ describe('the readers tell a declared zero from a property the page never declar
 
     const dom = readDom({root: host})
     const cssom = readCssom({element: host})
-    const cardHash = dom.root.children[0]?.hash ?? ''
-    const headingHash = dom.root.children[0]?.children[0]?.hash ?? ''
-    const cardStyle = cssom.byKey[cardHash]
-    const headingStyle = cssom.byKey[headingHash]
+    const cardKey = dom.root.children[0]?.key ?? ''
+    const headingKey = dom.root.children[0]?.children[0]?.key ?? ''
+    const cardStyle = cssom.byKey[cardKey]
+    const headingStyle = cssom.byKey[headingKey]
 
-    expect(dom.byKey[headingHash]?.text).toBe('Spring sale')
+    expect(dom.byKey[headingKey]?.text).toBe('Spring sale')
     expect(named(cardStyle?.declarations ?? [], 'gap')).toMatchObject([{value: '0px', specificity: [0, 1, 0]}])
     expect(named(cardStyle?.declarations ?? [], '--card-space')).toMatchObject([{value: '4px'}])
     expect(named(headingStyle?.declarations ?? [], 'gap')).toEqual([])

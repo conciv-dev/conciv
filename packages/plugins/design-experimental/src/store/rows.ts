@@ -3,6 +3,7 @@ import {
   StoredMappingSchema,
   type Mapping,
   type Standing,
+  type Fingerprints,
   type StandingEntry,
   type StoredMapping,
 } from '../model/mapping.js'
@@ -148,6 +149,7 @@ export const mappingOfRows = (input: {
   readonly edges: readonly EdgeRow[]
   readonly ballots: readonly BallotRow[]
   readonly revision: number
+  readonly fingerprints: Fingerprints | null
 }): StoredMapping => {
   const cast = new Map<string, Ballot[]>()
   for (const row of input.ballots) {
@@ -167,5 +169,10 @@ export const mappingOfRows = (input: {
   const standings = read.flatMap(({row, standing}): readonly StandingEntry[] =>
     standing === null ? [] : [{node: {model: edgeModels(row.kind)[0], key: row.leftKey}, standing}],
   )
-  return StoredMappingSchema.parse({edges, standings, revision: input.revision})
+  return StoredMappingSchema.parse({
+    edges,
+    standings,
+    revision: input.revision,
+    fingerprints: input.fingerprints,
+  })
 }

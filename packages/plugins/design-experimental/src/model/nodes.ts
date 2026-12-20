@@ -4,16 +4,15 @@ import type {Flow} from '../hints/flow.js'
 import type {ContainerContext, Declaration} from './declaration.js'
 import type {Axis, Box, Insets, Size} from './geometry.js'
 import type {FomPaint} from './paint.js'
-import type {Fingerprint, Hashed, Tree} from './tree.js'
+import type {Fingerprint, Identified, Tree} from './tree.js'
 import type {TextRun} from './typography.js'
 
-export type ComNode = Hashed & {
+export type ComNode = Identified & {
   readonly project: string
   readonly session: string
   readonly page: string
   readonly route: string
   readonly site: string
-  readonly instance: string
   readonly fingerprint: Fingerprint
 }
 
@@ -37,7 +36,7 @@ export type FomAnchor = 'min' | 'max' | 'center' | 'scale' | 'stretch'
 
 export type FomConstraints = {readonly horizontal: FomAnchor; readonly vertical: FomAnchor}
 
-export type FomNode = Hashed & {
+export type FomNode = Identified & {
   readonly name: string
   readonly kind: FomKind
   readonly box: Box
@@ -58,7 +57,7 @@ export type Mark = {
   readonly decorative: boolean
 }
 
-export type DomNode = Hashed & {
+export type DomNode = Identified & {
   readonly tag: string
   readonly box: Box
   readonly text: string | null
@@ -68,7 +67,7 @@ export type DomNode = Hashed & {
   readonly children: readonly DomNode[]
 }
 
-export type CssomNode = Hashed & {
+export type CssomNode = Identified & {
   readonly declarations: readonly Declaration[]
   readonly properties: Readonly<Record<string, string>>
   readonly container: ContainerContext | null
@@ -82,7 +81,7 @@ export type PropShape = {
 
 export type Props = readonly PropShape[]
 
-export type SrcNode = Hashed & {
+export type SrcNode = Identified & {
   readonly site: string
   readonly component: string
   readonly props: Props

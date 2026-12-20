@@ -47,7 +47,7 @@ const readEdits = (page: LabelledPage): readonly Edit[] => {
     .toSorted((one, other) => other.placement.name.length - one.placement.name.length)
     .at(0)
   const deepest = sided
-    .filter((one) => one.ref.key !== page.left.root.hash)
+    .filter((one) => one.ref.key !== page.left.root.key)
     .toSorted((one, other) => other.extent - one.extent)
     .at(0)
   const rename: readonly Edit[] =
