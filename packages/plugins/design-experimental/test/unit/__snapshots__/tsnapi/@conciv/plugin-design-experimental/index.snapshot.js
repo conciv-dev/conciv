@@ -44,6 +44,7 @@ export var checkScorerLayer /* const */
 export var ChSchema /* const */
 export var Collapser /* const */
 export var ColorToleranceSchema /* const */
+export var contentMoved /* const */
 export var ContestSchema /* const */
 export var ControlSchema /* const */
 export var CORPUS_PAGES /* const */
@@ -87,6 +88,7 @@ export var EmSchema /* const */
 export var EscapeSchema /* const */
 export var figmaDesignSourceLayer /* const */
 export var FillSchema /* const */
+export var FingerprintsSchema /* const */
 export var fitTerms /* const */
 export var fitUnit /* const */
 export var FlowSchema /* const */
@@ -166,6 +168,7 @@ export var readMargin /* const */
 export var readOpenings /* const */
 export var readPageRef /* const */
 export var readPageStamps /* const */
+export var readPairedFingerprints /* const */
 export var readPins /* const */
 export var readPlacement /* const */
 export var readProps /* const */
