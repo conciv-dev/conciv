@@ -463,6 +463,7 @@ export type Measured = {
 };
 export type Measurer = {
   readonly read: (_: {
+    readonly session: CallerSession;
     readonly page: PageRef;
     readonly widths: readonly number[];
     readonly region: Region | null;
@@ -667,6 +668,7 @@ export type Settled = {
   };
 };
 export type SettleInput = {
+  readonly session: CallerSession;
   readonly design: DesignRef;
   readonly document: Pasted | null;
   readonly page: PageRef;
@@ -5389,6 +5391,7 @@ export declare const readPageRef: (input: {
   readonly tabs: OpenTabs;
 }) => Effect$1.Effect<PageRef, DesignError>;
 export declare const readPageStamps: (ctx: Pages, input: {
+  readonly session: CallerSession;
   readonly page: PageRef;
   readonly deadline: Deadline;
 }) => Effect$1.Effect<readonly PageStamp[], DesignError>;
@@ -7406,6 +7409,7 @@ export default _default
 // #endregion
 
 // #region Referenced (internal)
+type CallerSession = Tool.Context['sessionId'];
 type Held = Aligned & {
   readonly key: string;
 };

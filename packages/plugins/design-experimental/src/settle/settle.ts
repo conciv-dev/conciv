@@ -10,11 +10,13 @@ import {DesignSource} from '../services/design-source.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
 import {ScorerFactory} from '../services/scorer.js'
+import type {CallerSession} from '../services/session.js'
 import {Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
 import type {DesignRef, PageRef, Pasted, Region} from '../tools/schemas.js'
 
 export type SettleInput = {
+  readonly session: CallerSession
   readonly design: DesignRef
   readonly document: Pasted | null
   readonly page: PageRef
@@ -73,6 +75,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const target = {route: input.page.route, design: input.design}
   const left = yield* source.read(input.document === null ? {ref: input.design} : {pasted: input.document})
   const measured = yield* measurer.read({
+    session: input.session,
     page: input.page,
     widths: input.widths,
     region: input.region,

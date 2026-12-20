@@ -35,6 +35,7 @@ export const designGetTool = (input: {
       const design = readDesignRef(args.design)
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
       const settled = yield* settleTarget({
+        session: context.sessionId,
         design,
         document: args.document,
         page,

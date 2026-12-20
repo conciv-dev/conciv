@@ -1,5 +1,6 @@
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {Definition as PageDefinition} from '@conciv/protocol/page'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {Effect, Layer, Option} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
@@ -9,6 +10,7 @@ import type {Answer, Deadline, Tree} from '../model/tree.js'
 import {MEASURE_OPERATION, MeasurementSchema, type Measurement} from '../page/measurement.js'
 import {STAMPS_OPERATION, StampingSchema, type PageStamp} from '../page/stamps.js'
 import {Measurer} from '../services/measurer.js'
+import type {CallerSession} from '../services/session.js'
 import type {PageRef} from '../tools/schemas.js'
 
 export type Pages = Pick<PluginContext, 'rpc' | 'browserTabs'>
@@ -45,23 +47,23 @@ const readMeasured = (reading: Measurement): readonly Measured[] | null => {
 const unreadable = (page: PageRef, detail: string) => designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
 
 const findTab = (ctx: Pages, page: PageRef) =>
-  Effect.gen(function* () {
-    const sessions = yield* ctx.browserTabs.sessions()
-    for (const sessionId of sessions) {
-      const open = yield* ctx.browserTabs.list(sessionId)
-      const tab = open.tabs.find((entry) => entry.id === page.tab)
-      if (tab !== undefined) return {sessionId, tabId: tab.id}
-    }
-    return yield* Effect.fail(designErrors.PAGE_GONE({page: page.tab}))
-  })
+  ctx.browserTabs
+    .byId(BrowserTab.shape.id.parse(page.tab))
+    .pipe(Effect.mapError(() => designErrors.PAGE_GONE({page: page.tab})))
 
 const browserMeasurer = (ctx: Pages): Measurer => ({
   read: (input) =>
     Effect.gen(function* () {
-      const target = yield* findTab(ctx, input.page)
+      const tab = yield* findTab(ctx, input.page)
       const answered = yield* ctx
         .rpc(PageDefinition)
-        .operate({...target, name: MEASURE_OPERATION, input: {widths: [...input.widths]}, reading: true})
+        .operate({
+          sessionId: input.session,
+          tabId: tab.id,
+          name: MEASURE_OPERATION,
+          input: {widths: [...input.widths]},
+          reading: true,
+        })
         .pipe(
           Effect.mapError((error) => unreadable(input.page, error.message)),
           Effect.timeoutOption(input.deadline.ms),
@@ -85,13 +87,13 @@ export const browserMeasurerLayer = (ctx: Pages): Layer.Layer<Measurer> => Layer
 
 export const readPageStamps = (
   ctx: Pages,
-  input: {readonly page: PageRef; readonly deadline: Deadline},
+  input: {readonly session: CallerSession; readonly page: PageRef; readonly deadline: Deadline},
 ): Effect.Effect<readonly PageStamp[], DesignError> =>
   Effect.gen(function* () {
-    const target = yield* findTab(ctx, input.page)
+    const tab = yield* findTab(ctx, input.page)
     const answered = yield* ctx
       .rpc(PageDefinition)
-      .operate({...target, name: STAMPS_OPERATION, input: {}, reading: true})
+      .operate({sessionId: input.session, tabId: tab.id, name: STAMPS_OPERATION, input: {}, reading: true})
       .pipe(
         Effect.mapError((error) => unreadable(input.page, error.message)),
         Effect.timeoutOption(input.deadline.ms),

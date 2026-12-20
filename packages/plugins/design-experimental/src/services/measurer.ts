@@ -3,6 +3,7 @@ import type {DesignError} from '../errors/errors.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
 import type {PageRef, Region} from '../tools/schemas.js'
+import type {CallerSession} from './session.js'
 
 export type DomReader = (input: {readonly root: HTMLElement}) => Tree<DomNode>
 
@@ -10,6 +11,7 @@ export type CssomReader = (input: {readonly element: HTMLElement}) => Tree<Cssom
 
 export type Measurer = {
   readonly read: (input: {
+    readonly session: CallerSession
     readonly page: PageRef
     readonly widths: readonly number[]
     readonly region: Region | null

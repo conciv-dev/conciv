@@ -74,7 +74,7 @@ export const designCheckTool = (input: {
   options: DESIGN_TOOL_OPTIONS,
   input: CheckInputSchema,
   output: CheckOutputSchema,
-  execute: (args) =>
+  execute: (args, context) =>
     Effect.gen(function* () {
       const page = yield* readPageRef({page: args.page, tabId: null, tabs: input.tabs})
       const design = yield* input.targets.recall(page.route)
@@ -84,6 +84,7 @@ export const designCheckTool = (input: {
       const store = yield* MappingStore
       const tree = yield* source.read({ref: design})
       const measured = yield* measurer.read({
+        session: context.sessionId,
         page,
         widths: PAGE_WIDTHS,
         region: args.region,
