@@ -18,8 +18,14 @@ exactly like a page whose panel is closed. If you do not know about this you wil
 is closed, start reasoning about the UI from `getBoundingClientRect` numbers instead of looking at it,
 and ship blind guesses to the user's screen. That has happened.
 
-Even with `inspectable` on, `page_screenshot` has been seen to time out at 5s and to return stale,
-byte-identical frames (CONCIV-121). Do not rely on it for the widget.
+With `inspectable` on, `page_screenshot` does show the panel. It did not until #1617: the panel
+animates itself in from zero opacity, a capture clones the page into a fresh tree where that entry
+style applies again and nothing ever transitions, so the panel came out invisible and every capture
+looked byte-identical to the last. If you are on a branch older than that merge, rebase before
+concluding the tool is broken.
+
+It can still time out at 5s under load (CONCIV-121). When it does, or when you need the panel at a
+size or state the live one is not in, drive the browser yourself.
 
 ## The path that works
 
