@@ -22,7 +22,6 @@ export function FormatNumber(_) {}
 export function HotkeyRecorder(_) {}
 export function isDocument(_) {}
 export function isShadowRoot(_) {}
-export function isSkinName(_) {}
 export function Kbd(_) {}
 export function NumberInput(_) {}
 export function PasswordInput(_) {}
@@ -32,7 +31,6 @@ export function Presence(_) {}
 export function RadioCards(_) {}
 export function readStorage(_, _, _) {}
 export function RelativeTime(_) {}
-export function skinDefinition(_) {}
 export function springEasing(_) {}
 export function StatusDot(_) {}
 export function TagsInput(_) {}
@@ -57,7 +55,6 @@ export var Callout /* const */
 export var CheckboxPrimitive /* const */
 export var Collapsible /* const */
 export var Combobox /* const */
-export var DEFAULT_SKIN_NAME /* const */
 export var Dialog /* const */
 export var Drawer /* const */
 export var Editable /* const */
@@ -80,8 +77,6 @@ export var RadioGroupPrimitive /* const */
 export var ScrollArea /* const */
 export var SegmentGroup /* const */
 export var Select /* const */
-export var SKIN_NAMES /* const */
-export var SKINS /* const */
 export var Slider /* const */
 export var Splitter /* const */
 export var Swap /* const */
@@ -97,9 +92,14 @@ export var Tooltip /* const */
 export { cn }
 export { createListCollection }
 export { createToaster }
+export { DEFAULT_SKIN_NAME }
 export { FocusTrap }
 export { Highlight }
+export { isSkinName }
 export { Progress }
+export { SKIN_NAMES }
+export { skinDefinition }
+export { SKINS }
 export { useEnvironmentContext }
 export { useFormatHotkey }
 export { useHotkeys }

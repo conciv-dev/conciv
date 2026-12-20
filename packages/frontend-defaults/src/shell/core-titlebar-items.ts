@@ -50,7 +50,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
         search: {from: returnView()},
       }),
   }
-  const inspectable = createMemo(() => preferences.stored().inspectable === true)
+  const inspectable = createMemo(() => preferences.read('inspectable'))
   const lockedLabel = createMemo(() => (login === undefined ? null : lockedMessage(reachability.locked())))
   const locked = createMemo((): TitlebarItem | undefined => {
     const label = lockedLabel()

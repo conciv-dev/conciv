@@ -24,6 +24,8 @@ export default defineConfig({
     'src/tool-call-types.ts',
     'src/secret-key.ts',
     'src/min-delay.ts',
+    'src/skins.ts',
+    'src/preferences.ts',
   ],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
