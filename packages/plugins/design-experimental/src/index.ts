@@ -9,6 +9,7 @@ export {corpusMeasurer, corpusMeasurerLayer, readCorpusPage} from './corpus/meas
 export * from './design/tree-machine.js'
 export * from './errors/errors.js'
 export {figmaDesignSourceLayer} from './figma/design-source.js'
+export {readPageStamps} from './measure/browser-measurer.js'
 export * from './hint/hint-machine.js'
 export {readHints, type HintReading} from './hint/hints.js'
 export * from './hints/amount.js'
@@ -23,6 +24,35 @@ export * from './hints/stroke.js'
 export * from './hints/type.js'
 export * from './identity/key-machine.js'
 export * from './identity/site-machine.js'
+export {stamperLayer} from './identity/stamper.js'
+export {
+  declaredKey,
+  declaresSite,
+  digest,
+  hostElement,
+  insertAt,
+  JSX_EXTENSIONS,
+  lineMappings,
+  lineStarts,
+  moduleFile,
+  parseOpenings,
+  placeAt,
+  readOpenings,
+  readProps,
+  stampedCode,
+  type Stamp,
+} from './identity/stamp-machine.js'
+export {
+  keyedOpenings,
+  placeInstances,
+  readComTree,
+  readSrcTree,
+  stampEdges,
+  type ComContext,
+  type Duplicated,
+  type Instanced,
+  type PlacedStamp,
+} from './identity/trees.js'
 export * from './layout/layout-machine.js'
 export * from './model/anchor.js'
 export * from './model/check.js'
@@ -42,6 +72,18 @@ export * from './model/tree.js'
 export * from './model/typography.js'
 export * from './model/view.js'
 export * from './page/elements-machine.js'
+export {readStamps, type StampReader} from './page/stamp-reader.js'
+export {
+  KEY_ATTRIBUTE,
+  PageStampSchema,
+  SITE_ATTRIBUTE,
+  STAMPS_OPERATION,
+  StampingSchema,
+  StampsInputSchema,
+  type PageStamp,
+  type Stamping,
+  type StampsInput,
+} from './page/stamps.js'
 export * from './pairing/index.js'
 export * from './pair/anchor-machine.js'
 export * from './pin/pin-machine.js'

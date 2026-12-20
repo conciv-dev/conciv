@@ -94,36 +94,40 @@ const readSamples = (input: {
   )
 }
 
-export const measureCorpus = async (strategy: TextStrategy): Promise<readonly Measured[]> => {
-  const pages = await loadCorpus()
-  return Promise.all(
-    pages.map(async (page): Promise<Measured> => {
-      const left = readSide(page.left)
-      const candidacy = await Effect.runPromise(
-        nearestCandidates({left: page.left, right: page.right, keep: CANDIDATES_KEPT}),
-      )
-      const reachable = new Set(left.flatMap((one) => candidacy.of(one.ref).map((ref) => `${one.ref.key}|${ref.key}`)))
-      const held = page.gold.filter((link) => reachable.has(`${link.left.key}|${link.right.key}`)).length
-      const report = await Effect.runPromise(
-        corpusBench.run({
-          corpus: {fit: [], held: [page]},
-          pairing: pairingWith(strategy),
-          edits: readEdits(page),
-        }),
-      )
-      const [score] = report.perPage
-      if (score === undefined) throw new Error(`the bench scored no page for ${page.page}`)
-      const right = readSide(page.right)
-      const fitted = fitTermsWith({left, right, candidacy, rules: MEASURED_TOLERANCES, strategy})
-      return {
-        score,
-        recall: held / page.gold.length,
-        dropped: candidacy.dropped,
-        fitted,
-        dependence: measureDependence(readSamples({page, left, right, candidacy, fitted})),
-      }
+export const measurePage = async (input: {
+  readonly page: LabelledPage
+  readonly strategy: TextStrategy
+}): Promise<Measured> => {
+  const {page, strategy} = input
+  const left = readSide(page.left)
+  const candidacy = await Effect.runPromise(
+    nearestCandidates({left: page.left, right: page.right, keep: CANDIDATES_KEPT}),
+  )
+  const reachable = new Set(left.flatMap((one) => candidacy.of(one.ref).map((ref) => `${one.ref.key}|${ref.key}`)))
+  const held = page.gold.filter((link) => reachable.has(`${link.left.key}|${link.right.key}`)).length
+  const report = await Effect.runPromise(
+    corpusBench.run({
+      corpus: {fit: [], held: [page]},
+      pairing: pairingWith(strategy),
+      edits: readEdits(page),
     }),
   )
+  const [score] = report.perPage
+  if (score === undefined) throw new Error(`the bench scored no page for ${page.page}`)
+  const right = readSide(page.right)
+  const fitted = fitTermsWith({left, right, candidacy, rules: MEASURED_TOLERANCES, strategy})
+  return {
+    score,
+    recall: held / page.gold.length,
+    dropped: candidacy.dropped,
+    fitted,
+    dependence: measureDependence(readSamples({page, left, right, candidacy, fitted})),
+  }
+}
+
+export const measureCorpus = async (strategy: TextStrategy): Promise<readonly Measured[]> => {
+  const pages = await loadCorpus()
+  return Promise.all(pages.map((page) => measurePage({page, strategy})))
 }
 
 const PLACES = 3

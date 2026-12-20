@@ -3,7 +3,8 @@ import {PageOperation} from '@conciv/frontend-plugin-api/page'
 import pluginCss from './.generated/css.js'
 import {DESIGN_KEY_SETTINGS, DesignGetFailed, DesignKeySettings} from './key/key-settings.js'
 import {MEASURE_OPERATION, MeasureInputSchema} from './page/measurement.js'
-import {measurePage} from './page/runtime.js'
+import {measurePage, stampedPage} from './page/runtime.js'
+import {STAMPS_OPERATION, StampsInputSchema} from './page/stamps.js'
 
 const designExperimental: Plugin.Definition = Plugin.define({
   setup(ctx) {
@@ -19,6 +20,10 @@ const designExperimental: Plugin.Definition = Plugin.define({
     ctx.add(PageOperation, {
       name: MEASURE_OPERATION,
       run: async (input) => measurePage(MeasureInputSchema.parse(input)),
+    })
+    ctx.add(PageOperation, {
+      name: STAMPS_OPERATION,
+      run: async (input) => stampedPage(StampsInputSchema.parse(input)),
     })
   },
 })
