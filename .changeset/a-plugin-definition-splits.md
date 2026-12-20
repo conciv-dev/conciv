@@ -10,5 +10,8 @@ on demand, so the declarations load without the setup's code; the author still w
 for it. The app awaits `__splitSetup` while it loads the bundle and hands `create` a plain synchronous setup. A
 plugin whose early code already ran in the host page's own graph records that on the page, and the app skips its
 `beforeRegister` instead of calling it a second time and reports the error that call caught, which no log could carry
-before the app existed. The viewport plugin's early half is guarded, so a throw there costs the page one feature
-rather than its whole client graph, and the engine no longer serves a stale copy of it for its lifetime.
+before the app existed. The early half is emitted too, from the same source and in a build of its own: the declarations
+and only what `beforeRegister` reaches, bundled into one framework-free file the host page's own bundler serves, which
+calls it guarded and records the call on the page. A throw there now costs the page one feature rather than its whole
+client graph, the viewport plugin no longer hand-writes that half, and the engine no longer serves a stale copy of it
+for its lifetime.
