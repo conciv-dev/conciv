@@ -19,7 +19,8 @@ const designExperimental: Plugin.Definition = Plugin.define({
     ctx.add(ToolRegistry, {name: 'design_get', errorComponent: DesignGetFailed})
     ctx.add(PageOperation, {
       name: MEASURE_OPERATION,
-      run: async (input) => measurePage(MeasureInputSchema.parse(input)),
+      run: async (input, signal) =>
+        measurePage(MeasureInputSchema.parse(input), {operations: ctx.list(PageOperation), signal}),
     })
     ctx.add(PageOperation, {
       name: STAMPS_OPERATION,
