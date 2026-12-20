@@ -732,6 +732,7 @@ export type Stamp = {
   readonly at: number;
   readonly key: string | null;
   readonly site: string;
+  readonly list: string | null;
 };
 export type Stamper = {
   readonly transform: (_: {
@@ -2193,6 +2194,7 @@ export declare const DecisionSchema: z.ZodObject<{
   }>;
 }, z.core.$strip>;
 export declare const declaredKey: (node: JSXOpeningElement) => string | null;
+export declare const declaredList: (node: JSXOpeningElement, code: string) => string | null;
 export declare const declaresSite: (node: JSXOpeningElement) => boolean;
 export declare const DEFAULT_LIMIT: number;
 export declare const deltaMachine: DeltaMachine;
@@ -4831,12 +4833,14 @@ export declare const insertAt: (node: JSXOpeningElement) => number;
 export declare const JSX_EXTENSIONS: readonly string[];
 export declare const KEY_ATTRIBUTE: string;
 export declare const keyedOpenings: (files: readonly KeyedFile[]) => Readonly<Record<string, KeyedOpening>>;
+export declare const keysKnown: (sides: PairedSides) => boolean;
 export declare const lineMappings: (code: string) => string;
 export declare const LinesAtWidthSchema: z.ZodObject<{
   lines: z.ZodString;
   at: z.ZodString;
 }, z.core.$strict>;
 export declare const lineStarts: (code: string) => readonly number[];
+export declare const LIST_ATTRIBUTE: string;
 export declare const loadCorpus: () => Promise<readonly LabelledPage[]>;
 export declare const loadCorpusPage: (entry: {
   readonly page: string;
@@ -5138,6 +5142,7 @@ export declare const PageStampSchema: z.ZodObject<{
   node: z.ZodString;
   key: z.ZodString;
   site: z.ZodString;
+  list: z.ZodNullable<z.ZodString>;
   tag: z.ZodString;
   parent: z.ZodNullable<z.ZodString>;
 }, z.core.$strict>;
@@ -5828,6 +5833,7 @@ export declare const StampingSchema: z.ZodObject<{
     node: z.ZodString;
     key: z.ZodString;
     site: z.ZodString;
+    list: z.ZodNullable<z.ZodString>;
     tag: z.ZodString;
     parent: z.ZodNullable<z.ZodString>;
   }, z.core.$strict>>;

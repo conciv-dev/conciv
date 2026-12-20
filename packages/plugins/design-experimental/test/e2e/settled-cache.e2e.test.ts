@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'vitest'
 import {contentMoved} from '../../src/model/mapping.js'
-import {readPairedElements, readSides, recordRun} from '../utils/design-run.js'
-import {renderPricing} from '../utils/pricing-fixture.js'
+import {readElementKey, readPairedElements, readSides, recordKeys, recordRun} from '../utils/design-run.js'
+import {makePlan, renderPricing} from '../utils/pricing-fixture.js'
 
 describe('a settled page is read back after an insertion and paired again after an edit', () => {
   const stillNames = (
@@ -9,21 +9,29 @@ describe('a settled page is read back after an insertion and paired again after 
     after: readonly (HTMLElement | null)[],
   ): readonly boolean[] => after.map((element, at) => element === before[at])
 
-  test('an element inserted above a stamped card leaves every stored edge naming the element it named before, and the page still reads as settled', () => {
+  test('a plan inserted above the plans a run paired leaves every stamped edge naming the element it named before, while an edge onto an unstamped node follows the insertion above it instead', () => {
     const page = renderPricing()
-    const mapping = recordRun(page.host)
-    const before = readPairedElements(mapping, page.host)
     const [plan] = page.plans
-
-    const banner = document.createElement('div')
-    banner.textContent = 'Save 20% yearly'
-    plan?.card.parentElement?.insertBefore(banner, plan.card)
-    const after = readPairedElements(mapping, page.host)
+    const head = plan?.head ?? page.host
+    const stamped = recordRun(page.host)
+    const onHead = recordKeys([readElementKey(page.host, head)])
+    const before = readPairedElements(stamped, page.host)
 
     expect(before).not.toHaveLength(0)
     expect(before).not.toContain(null)
-    expect(stillNames(before, after)).not.toContain(false)
-    expect(contentMoved({mapping, ...readSides(page.host)})).toBe(false)
+    expect(readPairedElements(onHead, page.host)[0]).toBe(head)
+
+    page.grid.insertBefore(makePlan({name: 'Yearly', price: '$290'}).card, page.grid.firstChild)
+    const afterPlan = readPairedElements(stamped, page.host)
+    const banner = document.createElement('div')
+    banner.textContent = 'Save 20% yearly'
+    plan?.card.insertBefore(banner, head)
+    const afterBanner = readPairedElements(stamped, page.host)
+
+    expect(stillNames(before, afterPlan)).not.toContain(false)
+    expect(stillNames(before, afterBanner)).not.toContain(false)
+    expect(readPairedElements(onHead, page.host)[0]).toBe(banner)
+    expect(contentMoved({mapping: stamped, ...readSides(page.host)})).toBe(false)
   })
 
   test('an edit to one node is seen even though every edge still names the element it named before', () => {

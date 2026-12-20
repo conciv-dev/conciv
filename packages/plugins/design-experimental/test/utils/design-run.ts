@@ -1,3 +1,4 @@
+import type {Edge} from '../../src/model/edge.js'
 import {readComTree, stampEdges} from '../../src/identity/trees.js'
 import {readPairedFingerprints, reviveMapping, type Mapping} from '../../src/model/mapping.js'
 import {readDom} from '../../src/page/dom-reader.js'
@@ -13,24 +14,53 @@ export const readSides = (host: HTMLElement) => ({
   right: readDom({root: host}),
 })
 
-export const recordRun = (host: HTMLElement): Mapping => {
-  const edges = stampEdges(readStamps({root: host})).filter((edge) => edge.kind === 'com-dom')
-  const mapping = reviveMapping({
+const matched = (edges: readonly Edge[], fingerprints: Mapping['fingerprints']): Mapping =>
+  reviveMapping({
     edges,
     standings: edges.map((edge) => ({node: edge.left, standing: {state: 'matched', edge, runs: FIRST_RUN}})),
     revision: FIRST_RUN,
-    fingerprints: null,
+    fingerprints,
   })
-  return {...mapping, fingerprints: readPairedFingerprints({mapping, ...readSides(host)})}
+
+export const recordRun = (host: HTMLElement): Mapping => {
+  const edges = stampEdges(readStamps({root: host})).filter((edge) => edge.kind === 'com-dom')
+  const mapping = matched(edges, null)
+  return matched(edges, readPairedFingerprints({mapping, ...readSides(host)}))
 }
+
+export const recordKeys = (keys: readonly string[]): Mapping =>
+  matched(
+    keys.map((key, at) => ({
+      kind: 'fom-dom',
+      left: {model: 'fom', key: `${String(at)}:1`},
+      right: {model: 'dom', key},
+      cardinality: 'one',
+      reason: {by: 'declared'},
+      confidence: 1,
+      margin: 1,
+      pinned: false,
+      moved: null,
+    })),
+    null,
+  )
 
 const collectElements = (keyed: KeyedElement, into: Map<string, HTMLElement>): void => {
   into.set(keyed.key, keyed.element)
   for (const child of keyed.children) collectElements(child, into)
 }
 
-export const readPairedElements = (mapping: Mapping, host: HTMLElement): readonly (HTMLElement | null)[] => {
+const elementsByKey = (host: HTMLElement): ReadonlyMap<string, HTMLElement> => {
   const elements = new Map<string, HTMLElement>()
   collectElements(readKeyedElements(host), elements)
+  return elements
+}
+
+export const readPairedElements = (mapping: Mapping, host: HTMLElement): readonly (HTMLElement | null)[] => {
+  const elements = elementsByKey(host)
   return mapping.edges.map((edge) => elements.get(edge.right.key) ?? null)
+}
+
+export const readElementKey = (host: HTMLElement, element: HTMLElement): string => {
+  const found = [...elementsByKey(host).entries()].find(([, kept]) => kept === element)
+  return found?.[0] ?? ''
 }

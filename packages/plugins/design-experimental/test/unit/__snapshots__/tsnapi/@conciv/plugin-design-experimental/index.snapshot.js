@@ -59,6 +59,7 @@ export var countsWhole /* const */
 export var coverageScorer /* const */
 export var DecisionSchema /* const */
 export var declaredKey /* const */
+export var declaredList /* const */
 export var declaresSite /* const */
 export var DEFAULT_LIMIT /* const */
 export var deltaMachine /* const */
@@ -107,9 +108,11 @@ export var insertAt /* const */
 export var JSX_EXTENSIONS /* const */
 export var KEY_ATTRIBUTE /* const */
 export var keyedOpenings /* const */
+export var keysKnown /* const */
 export var lineMappings /* const */
 export var LinesAtWidthSchema /* const */
 export var lineStarts /* const */
+export var LIST_ATTRIBUTE /* const */
 export var loadCorpus /* const */
 export var loadCorpusPage /* const */
 export var loadDesignTree /* const */

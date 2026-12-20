@@ -35,9 +35,9 @@ const featureItem = (feature: string): HTMLElement => {
   return item
 }
 
-export type PlanCard = {readonly card: HTMLElement; readonly title: HTMLElement}
+export type PlanCard = {readonly card: HTMLElement; readonly head: HTMLElement; readonly title: HTMLElement}
 
-const planCard = (plan: {readonly name: string; readonly price: string}): PlanCard => {
+export const makePlan = (plan: {readonly name: string; readonly price: string}): PlanCard => {
   const card = stamped({tag: 'article', key: 'cArD', line: 40, list: plan.name})
   const head = document.createElement('div')
   const title = stamped({tag: 'h2', key: 'tItL', line: 44})
@@ -48,19 +48,23 @@ const planCard = (plan: {readonly name: string; readonly price: string}): PlanCa
   const list = stamped({tag: 'ul', key: 'lIsT', line: 59})
   list.append(...FEATURES.map(featureItem))
   card.append(head, list)
-  return {card, title}
+  return {card, head, title}
 }
 
-export type PricingPage = {readonly host: HTMLElement; readonly plans: readonly PlanCard[]}
+export type PricingPage = {
+  readonly host: HTMLElement
+  readonly grid: HTMLElement
+  readonly plans: readonly PlanCard[]
+}
 
 export const renderPricing = (): PricingPage => {
   const host = document.createElement('div')
   const section = stamped({tag: 'section', key: 'pRiCiNg', line: 75})
-  const plans = PLANS.map(planCard)
+  const plans = PLANS.map(makePlan)
   const grid = document.createElement('div')
   grid.append(...plans.map((plan) => plan.card))
   section.append(grid)
   host.append(section)
   document.body.replaceChildren(host)
-  return {host, plans}
+  return {host, grid, plans}
 }

@@ -35,20 +35,22 @@ const readStamp = (element: HTMLElement): ElementStamp | null => {
 const listedOpening = (stamp: ElementStamp): string =>
   stamp.list === null ? stamp.opening : `${stamp.opening}${WITHIN}${stamp.list}`
 
-const placedOpening = (stamp: ElementStamp, seen: Map<string, number>): string => {
-  const listed = listedOpening(stamp)
+const under = (parent: string | null, segment: string): string => `${parent ?? ''}${STEP}${segment}`
+
+const placedOpening = (stamp: ElementStamp, parent: string | null, seen: Map<string, number>): string => {
+  const listed = under(parent, listedOpening(stamp))
   const before = seen.get(listed) ?? NONE
   seen.set(listed, before + ONCE)
   return before === NONE ? listed : `${listed}${REPEAT}${String(before)}`
 }
 
-const pathUnder = (parent: string | null, path: readonly number[]): string => `${parent ?? ''}${STEP}${path.join(STEP)}`
+const pathUnder = (parent: string | null, path: readonly number[]): string => under(parent, path.join(STEP))
 
 export const readKeyedElements = (root: HTMLElement): KeyedElement => {
   const seen = new Map<string, number>()
   const grow = (element: HTMLElement, parent: string | null, path: readonly number[]): KeyedElement => {
     const stamp = readStamp(element)
-    const key = stamp === null ? pathUnder(parent, path) : placedOpening(stamp, seen)
+    const key = stamp === null ? pathUnder(parent, path) : placedOpening(stamp, parent, seen)
     const children = readChildren(element).map((child, index) =>
       grow(child, stamp === null ? parent : key, stamp === null ? [...path, index] : [index]),
     )

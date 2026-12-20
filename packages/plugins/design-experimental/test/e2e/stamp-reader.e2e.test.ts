@@ -29,28 +29,28 @@ describe('the page reads the stamp off the element that carries it', () => {
     const stamps = readStamps({root: host})
 
     expect(stamps).toEqual([
-      {node: 'aBcD', key: 'aBcD', site: 'src/card.tsx:3:5', list: null, tag: 'section', parent: null},
-      {node: 'eFgH', key: 'eFgH', site: 'src/card.tsx:5:9', list: null, tag: 'h2', parent: 'aBcD'},
+      {node: '/aBcD', key: 'aBcD', site: 'src/card.tsx:3:5', list: null, tag: 'section', parent: null},
+      {node: '/aBcD/eFgH', key: 'eFgH', site: 'src/card.tsx:5:9', list: null, tag: 'h2', parent: '/aBcD'},
       {
-        node: 'iJkL@Audit log',
+        node: '/aBcD/iJkL@Audit log',
         key: 'iJkL',
         site: 'src/card.tsx:8:11',
         list: 'Audit log',
         tag: 'li',
-        parent: 'aBcD',
+        parent: '/aBcD',
       },
       {
-        node: 'iJkL@Custom domains',
+        node: '/aBcD/iJkL@Custom domains',
         key: 'iJkL',
         site: 'src/card.tsx:8:11',
         list: 'Custom domains',
         tag: 'li',
-        parent: 'aBcD',
+        parent: '/aBcD',
       },
     ])
-    expect(dom.root.children[0]?.key).toBe('aBcD')
-    expect(dom.root.children[0]?.children[0]?.key).toBe('aBcD/0')
-    expect(dom.byKey['eFgH']?.tag).toBe('h2')
-    expect(dom.byKey['iJkL@Custom domains']?.tag).toBe('li')
+    expect(dom.root.children[0]?.key).toBe('/aBcD')
+    expect(dom.root.children[0]?.children[0]?.key).toBe('/aBcD/0')
+    expect(dom.byKey['/aBcD/eFgH']?.tag).toBe('h2')
+    expect(dom.byKey['/aBcD/iJkL@Custom domains']?.tag).toBe('li')
   })
 })
