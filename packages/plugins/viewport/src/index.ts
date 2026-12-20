@@ -107,7 +107,6 @@ export default Plugin.define({
     yield* register(ctx, page)
     yield* ctx.skill.transform((editor) => editor.add(info))
     yield* registerRpc(ctx, page).pipe(Effect.orDie)
-    const source = yield* Effect.cached(runtimeSource)
-    yield* ctx.bundler.transform((editor) => editor.add(hooks(source)))
+    yield* ctx.bundler.transform((editor) => editor.add(hooks(runtimeSource)))
   }),
 })

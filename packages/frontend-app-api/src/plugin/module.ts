@@ -91,9 +91,27 @@ export async function pluginDefinition(
 
   if (!bundle.ok) return {id, windowEntry: () => Promise.reject(bundle.cause)}
 
-  const setup = bundle.value.setup
+  const setup = bundleSetup(bundle.value)
 
-  return {...bundle.value.definition, id, windowEntry: async () => ({default: (ctx: never) => setup?.(ctx)})}
+  return {
+    ...bundle.value.definition,
+    id,
+    windowEntry: async () => {
+      const real = await setup()
+
+      return {default: (ctx: never) => real?.(ctx)}
+    },
+  }
+}
+
+function isSplitSetup(value: unknown): value is SplitSetup {
+  return typeof value === 'function'
+}
+
+function bundleSetup(bundle: PluginBundle): SplitSetup {
+  const split: unknown = Reflect.get(bundle.exports, '__splitSetup')
+
+  return isSplitSetup(split) ? split : () => Promise.resolve(bundle.setup)
 }
 
 const nodeBuiltins: readonly string[] = [
@@ -187,6 +205,8 @@ function inertModule(name: string): InertModule {
 type BundlePlugin = Plugin.Declarations & {
   readonly setup?: (ctx: never) => Plugin.Cleanup | void
 }
+
+type SplitSetup = () => Promise<BundlePlugin['setup']>
 
 type PluginBundle = {
   readonly definition: Plugin.Declarations

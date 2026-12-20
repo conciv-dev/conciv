@@ -53,6 +53,7 @@ import {
   type PluginDialogEffect,
   type PluginDialogEvent,
 } from './dialog-machine'
+import {drainEarlyRegister} from './early'
 import {PluginArea} from './plugin-area'
 import {PluginLoader} from './plugin-loader'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
@@ -487,8 +488,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
         (cause: unknown) => dispatch({type: 'failed', id: effect.id, attempt: effect.attempt, cause}),
       )
 
-    if (effect.type === 'register')
-      return effect.definition.beforeRegister?.(input.plugin?.(effect.id)?.options ?? input.options?.(effect.id) ?? {})
+    if (effect.type === 'register') return register(effect)
 
     if (effect.type === 'create')
       return void runWithOwner(owner, () =>
@@ -541,6 +541,17 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
       })
 
     log.error({message: 'plugin failed', action: 'plugin', plugin: effect.id, error: effect.cause})
+  }
+
+  const register = (effect: Extract<PluginHostEffect<Instance>, {type: 'register'}>) => {
+    const early = drainEarlyRegister(effect.id)
+
+    if (early.error !== undefined)
+      log.error({message: 'the plugin could not start early', action: 'plugin', plugin: effect.id, error: early.error})
+
+    if (early.ran) return
+
+    effect.definition.beforeRegister?.(input.plugin?.(effect.id)?.options ?? input.options?.(effect.id) ?? {})
   }
 
   const start = (effect: Extract<PluginHostEffect<Instance>, {type: 'start'}>) => {
