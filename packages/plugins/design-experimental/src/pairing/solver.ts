@@ -133,24 +133,38 @@ const readBlocked = (input: {
   return worst + worst + loudest + CERTAINTY
 }
 
-const readEdge = (input: {readonly seat: Seat; readonly chosen: Candidate; readonly kind: EdgeKind}): Edge => {
-  const ballots = readBallots(input.seat.candidates, input.chosen.node)
-  const [second = NOTHING] = ballots
+export const readVoted = (input: {
+  readonly kind: EdgeKind
+  readonly left: Ref
+  readonly right: Ref
+  readonly total: number
+  readonly ballots: readonly Ballot[]
+}): Edge => {
+  const [second = NOTHING] = input.ballots
     .filter((ballot) => !ballot.won)
     .map((ballot) => ballot.score.total)
     .toSorted((first, next) => next - first)
   return {
     kind: input.kind,
-    left: input.seat.node,
-    right: input.chosen.node,
+    left: input.left,
+    right: input.right,
     cardinality: 'one',
-    reason: {by: 'vote', ballots},
-    confidence: readConfidence(input.chosen.score.total),
-    margin: readMargin({best: input.chosen.score.total, second}),
+    reason: {by: 'vote', ballots: [...input.ballots]},
+    confidence: readConfidence(input.total),
+    margin: readMargin({best: input.total, second}),
     pinned: false,
     moved: null,
   }
 }
+
+const readEdge = (input: {readonly seat: Seat; readonly chosen: Candidate; readonly kind: EdgeKind}): Edge =>
+  readVoted({
+    kind: input.kind,
+    left: input.seat.node,
+    right: input.chosen.node,
+    total: input.chosen.score.total,
+    ballots: readBallots(input.seat.candidates, input.chosen.node),
+  })
 
 const solveBlock = (
   input: {readonly block: Block; readonly refuse: RefusalPrice; readonly blocked: number} & {

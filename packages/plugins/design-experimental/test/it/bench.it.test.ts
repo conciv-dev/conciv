@@ -4,7 +4,7 @@ import {corpusBench} from '../../src/bench/bench.js'
 import {applyEdit} from '../../src/bench/edits.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
-import {readSide} from '../../src/pairing/sides.js'
+import {readPlaced} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import type {Edit} from '../../src/services/bench.js'
@@ -22,7 +22,7 @@ describe('the bench', () => {
       stabiliser: bandStabiliser,
     }
     const linked = new Set(page.gold.map((link) => link.left.key))
-    const sided = readSide(page.left).filter((one) => linked.has(one.ref.key))
+    const sided = readPlaced(page.left).filter((one) => linked.has(one.ref.key))
     const named = sided
       .filter((one) => one.placement.family === 'text')
       .toSorted((one, other) => other.placement.name.length - one.placement.name.length)

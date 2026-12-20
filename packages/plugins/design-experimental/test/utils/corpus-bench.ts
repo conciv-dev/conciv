@@ -1,10 +1,10 @@
 import {Effect} from 'effect'
 import {corpusBench} from '../../src/bench/bench.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
-import {measureNearness, measureOverlap} from '../../src/pairing/geometry.js'
+import {KEPT_NEARNESS, measureNearness, measureOverlap} from '../../src/pairing/geometry.js'
 import {CANDIDATES_KEPT} from '../../src/pairing/pair.js'
 import {textScorer} from '../../src/pairing/scorer.js'
-import {address, readSide, type Sided} from '../../src/pairing/sides.js'
+import {address, readPlaced, type Sided} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import type {TextStrategy} from '../../src/pairing/text.js'
@@ -41,7 +41,7 @@ export const readOldRate = (placed: PageScore['placed']): number => {
 
 const readEdits = (page: LabelledPage): readonly Edit[] => {
   const linked = new Set(page.gold.map((link) => link.left.key))
-  const sided = readSide(page.left).filter((one) => linked.has(one.ref.key))
+  const sided = readPlaced(page.left).filter((one) => linked.has(one.ref.key))
   const named = sided
     .filter((one) => one.placement.family === 'text')
     .toSorted((one, other) => other.placement.name.length - one.placement.name.length)
@@ -64,7 +64,7 @@ export type Measured = {
   readonly dependence: Dependence
 }
 
-export type Ablated = {
+type Ablated = {
   readonly strategy: TextStrategy
   readonly measured: readonly Measured[]
 }
@@ -99,7 +99,7 @@ export const measurePage = async (input: {
   readonly strategy: TextStrategy
 }): Promise<Measured> => {
   const {page, strategy} = input
-  const left = readSide(page.left)
+  const left = readPlaced(page.left)
   const candidacy = await Effect.runPromise(
     nearestCandidates({left: page.left, right: page.right, keep: CANDIDATES_KEPT}),
   )
@@ -114,8 +114,8 @@ export const measurePage = async (input: {
   )
   const [score] = report.perPage
   if (score === undefined) throw new Error(`the bench scored no page for ${page.page}`)
-  const right = readSide(page.right)
-  const fitted = fitTermsWith({left, right, candidacy, rules: MEASURED_TOLERANCES, strategy})
+  const right = readPlaced(page.right)
+  const fitted = fitTermsWith({left, right, candidacy, rules: MEASURED_TOLERANCES, strategy, nearness: KEPT_NEARNESS})
   return {
     score,
     recall: held / page.gold.length,

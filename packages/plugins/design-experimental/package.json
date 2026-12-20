@@ -26,8 +26,7 @@
     "build:css": "node scripts/build-css.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "gen-migrations": "node scripts/gen-migrations.ts",
-    "bench": "node --experimental-strip-types scripts/corpus-bench.ts"
+    "gen-migrations": "node scripts/gen-migrations.ts"
   },
   "dependencies": {
     "@conciv/protocol": "workspace:^",
