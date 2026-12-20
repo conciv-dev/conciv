@@ -1,14 +1,5 @@
-import {
-  Outlet,
-  createRootRouteWithContext,
-  retainSearchParams,
-  stripSearchParams,
-  useMatchRoute,
-  useRouterState,
-  useRouter,
-} from '@tanstack/solid-router'
+import {Outlet, createRootRouteWithContext, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
@@ -23,11 +14,10 @@ import {followCoreAttention} from '../app/attention-sources.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {createPlacement} from '../shell/placement.js'
-import {toRawHotkey} from '../lib/hotkey.js'
+import {createShellShortcuts} from '../shell/shortcuts.js'
 import {createFocusReturn} from '../lib/host-focus.js'
 import {usePanelCommands, usePanelOpen} from '../lib/panel-address.js'
 import {useRoutedSessions} from '../lib/routed-sessions.js'
-import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -85,14 +75,7 @@ function RootChrome() {
   const liveSessions = useLiveSessions()
   const routedSessions = useRoutedSessions()
   const preferences = usePreferences()
-  const router = useRouter()
-  const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const quickPending = matchRoute({to: '/quick', pending: true})
-  const quickSettled = matchRoute({to: '/quick'})
-  const onQuick = () => Boolean(routerPending() ? quickPending() : quickSettled())
   const panelOpen = usePanelOpen()
-  const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const placement = createPlacement({
     panel: panelElement,
@@ -157,29 +140,7 @@ function RootChrome() {
   })
   onMount(() => onCleanup(platform.panel.setTarget(verbs)))
 
-  const switchQuick = () => {
-    const revealed = settings.surface === 'dock' && revealDock()
-    if (onQuick()) {
-      if (!revealed) leaveQuick()
-      return
-    }
-    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: router.latestLocation.href}})
-  }
-  createHotkeys(() => [
-    ...preferences
-      .shortcut('togglePanel')
-      .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void verbs.toggle()})),
-    ...(settings.quickTerminal.enabled
-      ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: switchQuick}))
-      : []),
-    ...(placement.launcherShown()
-      ? preferences.shortcut('toggleMagnetic').map((binding) => ({
-          hotkey: toRawHotkey(binding),
-          callback: placement.toggleMagnetic,
-          options: {ignoreInputs: true},
-        }))
-      : []),
-  ])
+  createShellShortcuts({verbs, placement, revealDock})
 
   return (
     <div
