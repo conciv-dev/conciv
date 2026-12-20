@@ -332,7 +332,7 @@ function RootChrome(props: {session: () => string | null}) {
   const closePanel = (restoreFocus = true): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
     return setShutter(router, false).then(() => {
-      if (panelOpen() || !rootEl) return
+      if (panelOpen() || !rootEl?.isConnected) return
       const host = held
       held = null
       if (restoreFocus && !hostFocusTarget(rootEl) && !takeFocus(host)) focusPart()
