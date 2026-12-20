@@ -33,6 +33,7 @@
     "@conciv/protocol": "workspace:^",
     "@effect/sql-sqlite-node": "catalog:",
     "@marcbachmann/cel-js": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
     "diff": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",

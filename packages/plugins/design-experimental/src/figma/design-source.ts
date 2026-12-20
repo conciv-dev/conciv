@@ -1,5 +1,6 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import {Effect, Layer} from 'effect'
+import {Effect, Layer, Option} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
@@ -10,6 +11,8 @@ import {FigmaApi, figmaApiLayer, readNodesDocument, refName} from './figma-api.j
 import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import type {FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, readFomTree} from './fom-reader.js'
+import {mcpDesignSource} from './mcp-design-source.js'
+import {connectDevMode, DEV_MODE_SERVER} from './mcp-server.js'
 import {keepCachedDesign, readCachedDesign} from '../store/design-cache.js'
 import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
 
@@ -52,6 +55,36 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
         ),
 })
 
+export const localFirst = (local: DesignSource, rest: DesignSource): DesignSource => ({
+  read: (input) =>
+    'pasted' in input
+      ? rest.read(input)
+      : local.read(input).pipe(
+          Effect.tapError((cause) =>
+            Log.warn('the Figma desktop server could not serve the design, the REST API answers instead', {
+              ref: refName(input.ref),
+              cause,
+            }),
+          ),
+          Effect.catch(() => rest.read(input)),
+        ),
+})
+
+const chosenDesignSource = (rest: DesignSource) =>
+  Effect.gen(function* () {
+    const local = yield* Effect.option(connectDevMode)
+    if (Option.isNone(local)) {
+      yield* Log.info('the Figma desktop server did not answer, the REST API is the design source', {
+        server: DEV_MODE_SERVER,
+      })
+      return rest
+    }
+    yield* Log.info('the Figma desktop server answered, it is the design source for the open document', {
+      server: DEV_MODE_SERVER,
+    })
+    return localFirst(mcpDesignSource(local.value), rest)
+  })
+
 export const figmaDesignSourceLayer = (
   ctx: Pick<PluginContext, 'integration'>,
 ): Layer.Layer<DesignSource, never, StoreDatabase> =>
@@ -60,7 +93,7 @@ export const figmaDesignSourceLayer = (
       yield* Effect.orDie(declareFigmaKey(ctx))
       const api = yield* FigmaApi
       const db = yield* StoreDb
-      return figmaDesignSource(api, db)
+      return yield* chosenDesignSource(figmaDesignSource(api, db))
     }),
   ).pipe(
     Layer.provide(

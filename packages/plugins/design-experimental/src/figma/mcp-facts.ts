@@ -1,0 +1,203 @@
+import type {Flow} from '../hints/flow.js'
+import type {Insets} from '../model/geometry.js'
+import type {AutoLayout} from '../model/nodes.js'
+import type {Color, FomPaint} from '../model/paint.js'
+import type {TextRun, Typography} from '../model/typography.js'
+import type {McpStyles} from './mcp-context.js'
+
+export type McpFacts = {
+  readonly autoLayout: AutoLayout | null
+  readonly fills: readonly FomPaint[]
+  readonly text: TextRun | null
+  readonly variables: Readonly<Record<string, string>>
+}
+
+const UNMEASURED = 0
+
+const CHANNEL_MAX = 255
+
+const HEX = 16
+
+const SHORT_HEX = 4
+
+const LONG_HEX = 7
+
+const ALPHA_HEX = 9
+
+const OPAQUE = 1
+
+const ROW: AutoLayout['axis'] = 'row'
+
+const STYLED = /^(?<prefix>[a-z]+|[a-z]+-[a-z-]+?)-\[(?:(?<kind>[a-z-]+):)?(?<value>.+)\]$/u
+
+const BOUND = /^var\(--(?<name>[^,)]+?)(?:,(?<fallback>.*))?\)$/u
+
+const ALIGNS: Readonly<Record<string, Flow['align']>> = {
+  'items-start': 'start',
+  'items-center': 'center',
+  'items-end': 'end',
+  'items-baseline': 'baseline',
+  'items-stretch': 'stretch',
+}
+
+const JUSTIFIES: Readonly<Record<string, Flow['justify']>> = {
+  'justify-start': 'start',
+  'justify-center': 'center',
+  'justify-end': 'end',
+  'justify-between': 'between',
+}
+
+const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
+  gap: ['itemSpacing'],
+  p: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'],
+  px: ['paddingLeft', 'paddingRight'],
+  py: ['paddingTop', 'paddingBottom'],
+  pt: ['paddingTop'],
+  pr: ['paddingRight'],
+  pb: ['paddingBottom'],
+  pl: ['paddingLeft'],
+  bg: ['fills'],
+  rounded: ['cornerRadius'],
+  leading: ['lineHeight'],
+  tracking: ['letterSpacing'],
+}
+
+const KINDED: Readonly<Record<string, string>> = {
+  'text:color': 'fills',
+  'text:length': 'fontSize',
+  'font:family-name': 'fontFamily',
+  'font:': 'fontWeight',
+}
+
+const KEYWORDS: Readonly<Record<string, Color>> = {
+  white: {r: CHANNEL_MAX, g: CHANNEL_MAX, b: CHANNEL_MAX, a: OPAQUE, token: null},
+  black: {r: UNMEASURED, g: UNMEASURED, b: UNMEASURED, a: OPAQUE, token: null},
+}
+
+type Styled = {readonly property: string; readonly value: string; readonly token: string | null}
+
+export const variableKey = (name: string): string => name.toLowerCase().replaceAll(' ', '-')
+
+const listProperties = (prefix: string, kind: string | undefined): readonly string[] => {
+  const kinded = KINDED[`${prefix}:${kind ?? ''}`]
+  if (kinded !== undefined) return [kinded]
+  return kind === undefined ? (PROPERTIES[prefix] ?? []) : []
+}
+
+const readBound = (written: string): {readonly value: string; readonly token: string | null} => {
+  const found = BOUND.exec(written)?.groups
+  return found === undefined ? {value: written, token: null} : {value: found.fallback ?? '', token: found.name ?? null}
+}
+
+const styledWord = (word: string): readonly Styled[] => {
+  const found = STYLED.exec(word)?.groups
+  if (found === undefined) return []
+  const bound = readBound(found.value ?? '')
+  return listProperties(found.prefix ?? '', found.kind).map((property) => ({property, ...bound}))
+}
+
+const styledWords = (classes: readonly string[]): readonly Styled[] => classes.flatMap(styledWord)
+
+const valued = (styled: readonly Styled[], property: string): string | null =>
+  styled.find((one) => one.property === property)?.value ?? null
+
+const readLength = (styled: readonly Styled[], property: string): number | null => {
+  const written = valued(styled, property)
+  if (written === null) return null
+  const measure = Number(written.replace('px', ''))
+  return Number.isFinite(measure) ? measure : null
+}
+
+const readPadding = (styled: readonly Styled[]): Insets => ({
+  top: readLength(styled, 'paddingTop') ?? UNMEASURED,
+  right: readLength(styled, 'paddingRight') ?? UNMEASURED,
+  bottom: readLength(styled, 'paddingBottom') ?? UNMEASURED,
+  left: readLength(styled, 'paddingLeft') ?? UNMEASURED,
+})
+
+const namedBy = (classes: readonly string[], named: Readonly<Record<string, Flow['align']>>): Flow['align'] | null => {
+  const word = classes.find((one) => named[one] !== undefined)
+  return word === undefined ? null : (named[word] ?? null)
+}
+
+const readAutoLayout = (classes: readonly string[], styled: readonly Styled[]): AutoLayout | null => {
+  if (!classes.includes('flex')) return null
+  const justify = classes.find((one) => JUSTIFIES[one] !== undefined)
+  return {
+    axis: classes.includes('flex-col') ? 'column' : ROW,
+    gap: readLength(styled, 'itemSpacing'),
+    padding: readPadding(styled),
+    align: namedBy(classes, ALIGNS) ?? 'start',
+    justify: justify === undefined ? 'start' : (JUSTIFIES[justify] ?? 'start'),
+    wrap: classes.includes('flex-wrap'),
+    grow: classes.includes('grow'),
+  }
+}
+
+const channel = (text: string, at: number, width: number): number => {
+  const part = text.slice(at, at + width)
+  return Number.parseInt(width === 1 ? `${part}${part}` : part, HEX)
+}
+
+const hexColor = (text: string, token: string | null): Color | null => {
+  const width = text.length === SHORT_HEX ? 1 : 2
+  if (text.length !== SHORT_HEX && text.length !== LONG_HEX && text.length !== ALPHA_HEX) return null
+  const alpha = text.length === ALPHA_HEX ? channel(text, LONG_HEX, width) / CHANNEL_MAX : OPAQUE
+  const color = {
+    r: channel(text, 1, width),
+    g: channel(text, 1 + width, width),
+    b: channel(text, 1 + width + width, width),
+    a: alpha,
+    token,
+  }
+  return Number.isFinite(color.r + color.g + color.b) ? color : null
+}
+
+const readColor = (styled: readonly Styled[]): Color | null => {
+  const painted = styled.find((one) => one.property === 'fills')
+  if (painted === undefined) return null
+  if (painted.value.startsWith('#')) return hexColor(painted.value, painted.token)
+  const keyword = KEYWORDS[painted.value]
+  return keyword === undefined ? null : {...keyword, token: painted.token}
+}
+
+const readFills = (styled: readonly Styled[]): readonly FomPaint[] => {
+  const color = readColor(styled)
+  return color === null ? [] : [{layer: 'solid', color}]
+}
+
+const readFamily = (styled: readonly Styled[]): string =>
+  (valued(styled, 'fontFamily') ?? '').replaceAll("'", '').replaceAll('_', ' ')
+
+const readTypography = (styled: readonly Styled[]): Typography => ({
+  family: readFamily(styled),
+  weight: readLength(styled, 'fontWeight') ?? UNMEASURED,
+  size: readLength(styled, 'fontSize') ?? UNMEASURED,
+  lineHeight: readLength(styled, 'lineHeight') ?? UNMEASURED,
+  letterSpacing: readLength(styled, 'letterSpacing') ?? UNMEASURED,
+  capHeight: UNMEASURED,
+  baseline: UNMEASURED,
+})
+
+const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null =>
+  styles.text === null ? null : {content: styles.text, typography: readTypography(styled)}
+
+const readVariables = (
+  styled: readonly Styled[],
+  names: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    styled.flatMap((one) =>
+      one.token === null ? [] : [[one.property, names[variableKey(one.token)] ?? one.token] as const],
+    ),
+  )
+
+export const readMcpFacts = (styles: McpStyles, names: Readonly<Record<string, string>>): McpFacts => {
+  const styled = styledWords(styles.classes)
+  return {
+    autoLayout: readAutoLayout(styles.classes, styled),
+    fills: readFills(styled),
+    text: readText(styles, styled),
+    variables: readVariables(styled, names),
+  }
+}
