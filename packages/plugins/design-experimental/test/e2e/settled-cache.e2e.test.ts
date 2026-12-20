@@ -3,13 +3,13 @@ import {contentMoved} from '../../src/model/mapping.js'
 import {readElementKey, readPairedElements, readSides, recordKeys, recordRun} from '../utils/design-run.js'
 import {makePlan, renderPricing} from '../utils/pricing-fixture.js'
 
-describe('a settled page is read back after an insertion and paired again after an edit', () => {
+describe('the keys a run recorded survive an insertion and an edit, and both send the page back to pairing', () => {
   const stillNames = (
     before: readonly (HTMLElement | null)[],
     after: readonly (HTMLElement | null)[],
   ): readonly boolean[] => after.map((element, at) => element === before[at])
 
-  test('a plan inserted above the plans a run paired leaves every stamped edge naming the element it named before, while an edge onto an unstamped node follows the insertion above it instead', () => {
+  test('a plan inserted above the plans a run paired leaves every stamped edge naming the element it named before and the moved boxes send the page back to pairing, while an edge onto an unstamped node follows the insertion above it instead', () => {
     const page = renderPricing()
     const [plan] = page.plans
     const head = plan?.head ?? page.host
@@ -31,7 +31,7 @@ describe('a settled page is read back after an insertion and paired again after 
     expect(stillNames(before, afterPlan)).not.toContain(false)
     expect(stillNames(before, afterBanner)).not.toContain(false)
     expect(readPairedElements(onHead, page.host)[0]).toBe(banner)
-    expect(contentMoved({mapping: stamped, ...readSides(page.host)})).toBe(false)
+    expect(contentMoved({mapping: stamped, ...readSides(page.host)})).toBe(true)
   })
 
   test('an edit to one node is seen even though every edge still names the element it named before', () => {
