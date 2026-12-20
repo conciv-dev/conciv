@@ -58,7 +58,7 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {engine, servers, session} = useEngine()
+  const {engine, servers} = useEngine()
   const {client: rpc} = useRpc()
   const connection = () => engine()?.connection
   const platform = usePlatform()
@@ -78,7 +78,6 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  session.read = sessionFromRoute
   const liveSessions = makeLiveSessions({
     active: sessionFromRoute,
     rpc,
