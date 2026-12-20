@@ -1,13 +1,13 @@
 import {createContext, useContext} from 'solid-js'
 import {widgetErrors} from '@conciv/errors'
-import type {PanelPlace} from '../shell/panel/place.js'
+import type {Placement} from '../shell/placement.js'
 
 type PanelChrome = {
   close: () => void
   frame: (element: HTMLElement) => void
   panel: () => HTMLElement | undefined
   widget: () => HTMLElement | undefined
-  place: PanelPlace
+  place: Placement
 }
 
 export const PanelChromeContext = createContext<PanelChrome>()

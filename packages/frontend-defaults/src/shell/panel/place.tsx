@@ -1,15 +1,14 @@
-import {For, onCleanup, onMount, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {For, onCleanup, onMount, Show, type JSX, type ParentProps} from 'solid-js'
 import {disableTextSelection} from '@zag-js/dom-query'
 import {FloatingPanel} from '@conciv/ui-kit-system'
-import {remToPx, type LauncherLayout} from '../launcher/layout.js'
+import {remToPx} from '../launcher/layout.js'
 import type {TriggerEdge} from '../launcher/geometry.js'
-import type {DockHost} from './dock.js'
-import {GUTTER, footPad, type Boxes} from '../launcher/boxes.js'
+import {GUTTER, footPad} from '../launcher/boxes.js'
 import type {Side} from '../launcher/place.js'
-import type {PlaceApi} from '../launcher/place/place.types.js'
 import type {Axis, LitBy, PanelSize} from './size.js'
-import {BandFilter, bandFilter, type Band} from './band.js'
+import {BandFilter, bandFilter} from './band.js'
 import {shadowReach} from './bend.js'
+import type {Placement} from '../placement.js'
 
 const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-base leading-chat font-sans [container-type:size]'
 const PANEL_CARD = 'bg-secondary border border-base rounded-xl shadow-lg'
@@ -73,20 +72,6 @@ const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-pill bg-active'
 export type PanelLook = 'fill' | 'sheet' | 'float'
 type RulerAxis = 'n' | 's' | 'e' | 'w'
 
-export type PanelPlace = {
-  layout: LauncherLayout
-  dock: DockHost
-  size: PanelSize
-  api: Accessor<PlaceApi>
-  boxes: Accessor<Boxes>
-  band: Band
-  morphing: Accessor<boolean>
-  sheet: Accessor<boolean>
-  positionable: Accessor<boolean>
-  movable: Accessor<boolean>
-  reset: () => void
-}
-
 function readOrigin(side: Side): string {
   return `${side.vertical === 'above' ? 'bottom' : 'top'} ${side.horizontal}`
 }
@@ -106,7 +91,7 @@ export function panelClass(options: {look: PanelLook; open: boolean; docked: Tri
   return `${PANEL_BASE} ${lookClass(options)} ${shownClass(options)}`
 }
 
-function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
+function placeStyle(options: {place: Placement; look: PanelLook}): JSX.CSSProperties | undefined {
   const {place, look} = options
   if (look === 'fill') return undefined
   const {launcher, panel} = place.boxes()
@@ -132,7 +117,7 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
   }
 }
 
-export function panelStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
+export function panelStyle(options: {place: Placement; look: PanelLook}): JSX.CSSProperties | undefined {
   const style = placeStyle(options)
   return options.place.size.resizing() ? {...style, transition: 'none'} : style
 }
@@ -141,12 +126,12 @@ function isRulerAxis(axis: Axis): axis is RulerAxis {
   return axis === 'n' || axis === 's' || axis === 'e' || axis === 'w'
 }
 
-export function panelRulers(options: {place: PanelPlace; look: PanelLook}): RulerAxis[] {
+export function panelRulers(options: {place: Placement; look: PanelLook}): RulerAxis[] {
   const {place, look} = options
   return look === 'float' ? place.size.offered().filter(isRulerAxis) : []
 }
 
-export function PanelBend(props: {place: PanelPlace; panel: () => HTMLElement | undefined}): JSX.Element {
+export function PanelBend(props: {place: Placement; panel: () => HTMLElement | undefined}): JSX.Element {
   const boxes = () => props.place.boxes()
   return (
     <Show when={props.place.band.shown(props.place.dock.drawer())}>
@@ -261,7 +246,7 @@ function ResizeSelectionLock(props: {panel: () => HTMLElement | undefined}): und
 }
 
 export function PanelHandles(props: {
-  place: PanelPlace
+  place: Placement
   look: PanelLook
   open: boolean
   panel: () => HTMLElement | undefined

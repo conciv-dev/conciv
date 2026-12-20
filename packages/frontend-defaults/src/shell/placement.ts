@@ -1,19 +1,43 @@
 import {createEffect, createMemo, createResource, on, type Accessor} from 'solid-js'
 import {isEqual} from 'es-toolkit'
 import {useMachine} from '@conciv/ui-kit-system/agent'
-import {playMorphBetween, type MorphPart} from '../../lib/morph.js'
-import {layoutBoxes, type Boxes, type PartBox} from './boxes.js'
-import {bentBox} from '../panel/bend.js'
-import {createBand, type Band} from '../panel/band.js'
+import {playMorphBetween, type MorphPart} from '../lib/morph.js'
+import {layoutBoxes, type Boxes, type PartBox} from './launcher/boxes.js'
+import {bentBox} from './panel/bend.js'
+import {createBand, type Band} from './panel/band.js'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {panelMinSize} from '../panel/size.js'
-import {tabBox} from './geometry.js'
-import {remToPx, type Size} from './layout.js'
-import type {Place} from './place.js'
-import * as place from './place/place.js'
-import * as dom from './place/place.dom.js'
-import {isDrawerPull, type Drag} from './place/place.drag.js'
-import type {PlaceApi} from './place/place.types.js'
+import {createPanelSize, panelMinSize, type PanelSize} from './panel/size.js'
+import {tabBox, type TriggerEdge} from './launcher/geometry.js'
+import {createLauncherLayout, remToPx, type LauncherLayout, type Size} from './launcher/layout.js'
+import {seedPlace, type Place} from './launcher/place.js'
+import * as place from './launcher/place/place.js'
+import * as dom from './launcher/place/place.dom.js'
+import {isDrawerPull, type Drag} from './launcher/place/place.drag.js'
+import type {PlaceApi} from './launcher/place/place.types.js'
+import {createDock, type DockHost} from './panel/dock.js'
+import {createPlaceStores} from './place-stores.js'
+import {useRpc} from '../app/engine-provider.js'
+import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
+
+export type Placement = {
+  layout: LauncherLayout
+  dock: DockHost
+  size: PanelSize
+  api: Accessor<PlaceApi>
+  boxes: Accessor<Boxes>
+  band: Band
+  morphing: Accessor<boolean>
+  tab: () => HTMLButtonElement | null
+  sheet: Accessor<boolean>
+  phone: Accessor<boolean>
+  launcherShown: Accessor<boolean>
+  dockAllowed: Accessor<boolean>
+  positionable: Accessor<boolean>
+  movable: Accessor<boolean>
+  magnetic: Accessor<boolean>
+  toggleMagnetic: () => void
+  reset: () => void
+}
 
 type Painted = {boxes: Boxes; drag: Drag | null; value: Place; open: boolean; missed: Boxes['panel'] | null}
 type Elements = {launcher: HTMLElement | null; panel: HTMLElement | undefined; tab: HTMLElement | null}
@@ -57,25 +81,50 @@ function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | unde
   return !panel && to.panel.shown && !isEqual(from.panel, to.panel) ? from.panel : null
 }
 
-export function createPlace(options: {
-  stored: {value: Accessor<Place>; save: (place: Place) => void}
-  seed: Place
+export function createPlacement(options: {
   open: Accessor<boolean>
-  sheet: Accessor<boolean>
-  launcherShown: Accessor<boolean>
   setOpen: (open: boolean) => void
-  dockAllowed: Accessor<boolean>
-  magnetic: Accessor<boolean>
   panel: Accessor<HTMLElement | undefined>
-  sizes: Accessor<{
-    viewport: Size
-    panel: Size
-    sheet: number
-    drawerWidth: number
-    drawerHeight: number
-    phone: boolean
-  }>
-}): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>; band: Band; morphing: Accessor<boolean>} {
+  onKindChanged: (docked: boolean) => void
+}): Placement {
+  const settings = useSettings()
+  const preferences = usePreferences()
+  const layout = createLauncherLayout()
+  const phone = layout.narrow
+  const sheet = () => settings.surface !== 'dock' && phone()
+  const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
+  const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
+  const kept = createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed, box: layout.viewport})
+  const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
+  const drawer = (): TriggerEdge | null => {
+    const {drag, value} = api()
+    return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
+  }
+  const dock = createDock({
+    drawer,
+    viewport: layout.viewport,
+    stored: {width: kept.dockWidth, height: kept.dockHeight},
+  })
+  const stored = {
+    value: kept.place.value,
+    save: (value: Place) => {
+      const prior = kept.place.value()
+      kept.place.save(value)
+      if (!options.open() && dockAllowed() && prior.kind !== value.kind) options.onKindChanged(value.kind === 'docked')
+    },
+  }
+  const sizes = () => ({
+    viewport: layout.viewport(),
+    panel: kept.size.value(),
+    sheet: kept.sheet.value(),
+    drawerWidth: dock.size('left'),
+    drawerHeight: dock.size('top'),
+    phone: phone(),
+  })
+  const toggleMagnetic = () => {
+    kept.magnetic.set(!kept.magnetic.value())
+    kept.magnetic.save()
+  }
   const rem = remToPx(1)
   const service = useMachine({
     machine: place,
@@ -84,30 +133,30 @@ export function createPlace(options: {
         return options.open()
       },
       get sheet() {
-        return options.sheet()
+        return sheet()
       },
       get launcherShown() {
-        return options.launcherShown()
+        return launcherShown()
       },
       get dockAllowed() {
-        return options.dockAllowed()
+        return dockAllowed()
       },
       get magnetic() {
-        return options.magnetic()
+        return kept.magnetic.value()
       },
-      seed: options.seed,
+      seed,
       get value() {
-        return options.stored.value()
+        return stored.value()
       },
       get viewport() {
-        return options.sizes().viewport
+        return sizes().viewport
       },
       get panelSize() {
-        const {width, height} = options.sizes().panel
+        const {width, height} = sizes().panel
         const min = panelMinSize(rem)
         return {width: Math.max(min.width, width), height: Math.max(min.height, height)}
       },
-      onValueChangeEnd: ({value}: {value: Place}) => options.stored.save(value),
+      onValueChangeEnd: ({value}: {value: Place}) => stored.save(value),
       onOpenChange: ({open}: {open: boolean}) => options.setOpen(open),
     },
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
@@ -129,8 +178,8 @@ export function createPlace(options: {
       reduced: prefersReducedMotion(),
       launcher: api().launcherSize,
       open: options.open(),
-      ...options.sizes(),
-      dockAllowed: options.dockAllowed(),
+      ...sizes(),
+      dockAllowed: dockAllowed(),
       rem,
     }),
   )
@@ -141,7 +190,7 @@ export function createPlace(options: {
   })
   const playBetween = (parts: {elements: Elements; from: Boxes; to: Boxes; spring?: boolean}) =>
     playMorphBetween(
-      morphParts({...parts, value: api().value, viewport: options.sizes().viewport}),
+      morphParts({...parts, value: api().value, viewport: sizes().viewport}),
       parts.spring ? 'spring' : 'glide',
     )
 
@@ -196,5 +245,36 @@ export function createPlace(options: {
       return settled ? settle(painted, now, panel) : morphFromPainted(painted, now, panel)
     }),
   )
-  return {api, boxes, band, morphing: () => morph.loading}
+  const panelSize = createPanelSize({
+    layout,
+    boxes,
+    sheet,
+    dock,
+    stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
+    isOpen: options.open,
+    open: () => options.setOpen(true),
+    close: () => options.setOpen(false),
+  })
+  return {
+    layout,
+    dock,
+    size: panelSize,
+    api,
+    boxes,
+    band,
+    morphing: () => morph.loading,
+    tab: () => dom.getTabEl(service.scope),
+    sheet,
+    phone,
+    launcherShown,
+    dockAllowed,
+    positionable: () => dockAllowed() && !phone(),
+    movable: () => options.open() && !phone() && settings.surface !== 'dock',
+    magnetic: kept.magnetic.value,
+    toggleMagnetic,
+    reset: () => {
+      kept.reset()
+      api().reset()
+    },
+  }
 }

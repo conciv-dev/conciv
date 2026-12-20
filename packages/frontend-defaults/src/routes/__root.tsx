@@ -13,7 +13,7 @@ import {
 import {useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount, type Accessor} from 'solid-js'
+import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
@@ -27,7 +27,7 @@ import type {ConcivRouterContext} from '../router.js'
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
 import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
-import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
+import {useHostTheme, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
 import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
@@ -38,14 +38,7 @@ import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
 import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
-import {createLauncherLayout, type Size} from '../shell/launcher/layout.js'
-import {seedPlace, type Place} from '../shell/launcher/place.js'
-import {createPlace} from '../shell/launcher/place-runner.js'
-import {createPlaceStores} from '../shell/place-stores.js'
-import {createDock} from '../shell/panel/dock.js'
-import type {TriggerEdge} from '../shell/launcher/geometry.js'
-import {createPanelSize} from '../shell/panel/size.js'
-import {type PanelPlace} from '../shell/panel/place.js'
+import {createPlacement} from '../shell/placement.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
@@ -188,88 +181,21 @@ function RootChrome(props: {session: () => string | null}) {
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
   const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
-  const layout = createLauncherLayout()
-  const phone = layout.narrow
-  const sheet = () => settings.surface !== 'dock' && phone()
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = createLoginLocked()
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
-  const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
-  const kept = createKeptPlace(seed, layout.viewport)
-  const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
-  const drawer = (): TriggerEdge | null => {
-    const {drag, value} = launcherPlace.api()
-    return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
-  }
-  const dock = createDock({
-    drawer,
-    viewport: layout.viewport,
-    stored: {width: kept.dockWidth, height: kept.dockHeight},
-  })
-  const launcherPlace = createPlace({
-    stored: {
-      value: kept.place.value,
-      save: (value) => {
-        const prior = kept.place.value()
-        kept.place.save(value)
-        if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) {
-          focusWhenShown(() => (value.kind === 'docked' ? tabShown() : launcherVisible()))
-        }
-      },
-    },
-    seed,
-    open: panelOpen,
-    sheet,
-    launcherShown,
-    dockAllowed,
-    magnetic: kept.magnetic.value,
-    panel: panelElement,
-    sizes: () => ({
-      viewport: layout.viewport(),
-      panel: kept.size.value(),
-      sheet: kept.sheet.value(),
-      drawerWidth: dock.size('left'),
-      drawerHeight: dock.size('top'),
-      phone: phone(),
-    }),
-    setOpen: (open) => void (open ? panel.open() : panel.close()),
-  })
-  const tabShown = createMemo(() => launcherPlace.boxes().tab?.shown === true)
-  const launcherVisible = createMemo(() => launcherPlace.boxes().launcher.shown)
-  const focusWhenShown = createReaction(() => (tabShown() ? tabEl : fabEl)?.focus())
-  const panelSize = createPanelSize({
-    layout,
-    boxes: launcherPlace.boxes,
-    sheet,
-    dock,
-    stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
-    isOpen: panelOpen,
-    open: () => void panel.open(),
-    close: () => void panel.close(),
-  })
-  const place: PanelPlace = {
-    layout,
-    dock,
-    size: panelSize,
-    api: launcherPlace.api,
-    boxes: launcherPlace.boxes,
-    band: launcherPlace.band,
-    morphing: launcherPlace.morphing,
-    sheet,
-    positionable: () => dockAllowed() && !phone(),
-    movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
-    reset: () => {
-      kept.reset()
-      launcherPlace.api().reset()
-    },
-  }
+  const setOpen = (open: boolean) => void (open ? panel.open() : panel.close())
+  const onKindChanged = (docked: boolean) => focusWhenShown(() => (docked ? tabShown() : launcherVisible()))
+  const placement = createPlacement({open: panelOpen, setOpen, panel: panelElement, onKindChanged})
+  const tabShown = createMemo(() => placement.boxes().tab?.shown === true)
+  const launcherVisible = createMemo(() => placement.boxes().launcher.shown)
+  const focusWhenShown = createReaction(() => (tabShown() ? placement.tab() : fabEl)?.focus())
   const digitObstacle = createMemo((): EmitterRect | undefined => {
     if (!panelOpen() || settings.surface === 'dock') return undefined
-    const box = launcherPlace.boxes().panel.box
+    const box = placement.boxes().panel.box
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
@@ -376,8 +302,8 @@ function RootChrome(props: {session: () => string | null}) {
   createEffect(() => {
     panelOpen()
     connected()
-    launcherShown()
-    launcherPlace.boxes()
+    placement.launcherShown()
+    placement.boxes()
     let lastKey = ''
     let stableFrames = 0
     let frame = 0
@@ -410,9 +336,9 @@ function RootChrome(props: {session: () => string | null}) {
     () => rootEl,
     'keydown',
     (event) => {
-      if (event.key !== 'Escape' || !panelSize.resizing()) return
+      if (event.key !== 'Escape' || !placement.size.resizing()) return
       event.stopPropagation()
-      panelSize.cancelResize(event)
+      placement.size.cancelResize(event)
     },
     {capture: true},
   )
@@ -425,10 +351,6 @@ function RootChrome(props: {session: () => string | null}) {
     }
     void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
   }
-  const toggleMagnetic = () => {
-    kept.magnetic.set(!kept.magnetic.value())
-    kept.magnetic.save()
-  }
   createHotkeys(() => [
     ...preferences
       .shortcut('togglePanel')
@@ -436,10 +358,10 @@ function RootChrome(props: {session: () => string | null}) {
     ...(settings.quickTerminal.enabled
       ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: switchQuick}))
       : []),
-    ...(launcherShown()
+    ...(placement.launcherShown()
       ? preferences.shortcut('toggleMagnetic').map((binding) => ({
           hotkey: toRawHotkey(binding),
-          callback: toggleMagnetic,
+          callback: placement.toggleMagnetic,
           options: {ignoreInputs: true},
         }))
       : []),
@@ -458,12 +380,12 @@ function RootChrome(props: {session: () => string | null}) {
           frame: setPanelElement,
           panel: panelElement,
           widget: () => rootEl,
-          place,
+          place: placement,
         }}
       >
         <Outlet />
       </PanelChromeContext.Provider>
-      <Show when={launcherShown()}>
+      <Show when={placement.launcherShown()}>
         <ShellFab
           ref={(el) => {
             fabEl = el
@@ -479,12 +401,12 @@ function RootChrome(props: {session: () => string | null}) {
           locked={() => locked() && !panelOpen()}
           waiting={waiting}
           onToggle={() => void panel.toggle()}
-          layout={layout}
-          api={launcherPlace.api}
-          boxes={launcherPlace.boxes}
-          band={launcherPlace.band}
-          dock={dock}
-          magnetic={kept.magnetic.value}
+          layout={placement.layout}
+          api={placement.api}
+          boxes={placement.boxes}
+          band={placement.band}
+          dock={placement.dock}
+          magnetic={placement.magnetic}
         />
       </Show>
     </div>
@@ -494,8 +416,4 @@ function RootChrome(props: {session: () => string | null}) {
 function createLoginLocked(): () => boolean {
   const login = useLogin()
   return () => login !== undefined && engineLock(login.status()) !== null
-}
-
-function createKeptPlace(seed: Place, box: Accessor<Size>) {
-  return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed, box})
 }

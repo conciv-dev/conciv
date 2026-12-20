@@ -26,7 +26,7 @@ import {usePopOut} from './pop-out.js'
 import {Link} from '../lib/link.js'
 import {useSettingsExitLink, useSettingsReturnView} from '../lib/view-link.js'
 import {PositionMenu} from './panel/position-menu.js'
-import type {PanelPlace} from './panel/place.js'
+import type {Placement} from './placement.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
 
@@ -128,7 +128,7 @@ function SettingsRow(props: {sessionId: string}): JSX.Element {
   )
 }
 
-function PositionRow(props: {place: PanelPlace}): JSX.Element {
+function PositionRow(props: {place: Placement}): JSX.Element {
   return (
     <Popover.Context>
       {(popover) => (
