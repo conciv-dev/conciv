@@ -1,4 +1,4 @@
-import {useMatchRoute, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
+import {useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {createReaction, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -12,6 +12,7 @@ import {createSimpleContext} from '../app/simple-context.js'
 import {useRoutedSessions} from './routed-sessions.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
 import {hostFocusTarget} from './host-focus.js'
+import {latestMatch} from './latest-match.js'
 
 type PanelParts = {
   widget: () => HTMLElement | undefined
@@ -31,15 +32,9 @@ function usePanelShutterOpen(): () => boolean {
 }
 
 export function usePanelOpen(): () => boolean {
-  const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
   const shutterOpen = usePanelShutterOpen()
-  const panelPending = matchRoute({to: '/panel', fuzzy: true, pending: true})
-  const panelSettled = matchRoute({to: '/panel', fuzzy: true})
-  const closedPending = matchRoute({to: '/', pending: true})
-  const closedSettled = matchRoute({to: '/'})
-  const onPanel = () => Boolean(routerPending() ? panelPending() : panelSettled())
-  const onClosed = () => Boolean(routerPending() ? closedPending() : closedSettled())
+  const onPanel = latestMatch({to: '/panel', fuzzy: true})
+  const onClosed = latestMatch({to: '/'})
   return () => shutterOpen() && (onPanel() || onClosed())
 }
 
@@ -106,15 +101,9 @@ function usePanelCommands(input: {parts: PanelParts; waiting: () => readonly Att
   }
   const router = useRouter()
   const settings = useSettings()
-  const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
   const panelOpen = usePanelOpen()
-  const panelPending = matchRoute({to: '/panel', fuzzy: true, pending: true})
-  const panelSettled = matchRoute({to: '/panel', fuzzy: true})
-  const loginPending = matchRoute({to: '/login', pending: true})
-  const loginSettled = matchRoute({to: '/login'})
-  const onPanel = () => Boolean(routerPending() ? panelPending() : panelSettled())
-  const onLogin = () => Boolean(routerPending() ? loginPending() : loginSettled())
+  const onPanel = latestMatch({to: '/panel', fuzzy: true})
+  const onLogin = latestMatch({to: '/login'})
   const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = input.waiting().at(-1)?.sessionId): Promise<void> => {
     if (!panelOpen()) capture()
     if (sessionId !== undefined) return openPanelOnSession(router, {sessionId, state})
@@ -161,11 +150,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const settings = useSettings()
     const preferences = usePreferences()
     const addressOpen = usePanelShutterOpen()
-    const matchRoute = useMatchRoute()
-    const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-    const closedPending = matchRoute({to: '/', pending: true})
-    const closedSettled = matchRoute({to: '/'})
-    const onClosed = () => Boolean(routerPending() ? closedPending() : closedSettled())
+    const onClosed = latestMatch({to: '/'})
     const openOnLoad = () => {
       if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) void commands.openPanel(SYSTEM_MOVE)
     }

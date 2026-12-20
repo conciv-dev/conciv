@@ -1,8 +1,9 @@
-import {useMatchRoute, useRouter, useRouterState} from '@tanstack/solid-router'
+import {useRouter} from '@tanstack/solid-router'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {revealDock, usePlatform} from '../app/platform.js'
 import {usePanel} from '../lib/panel-address.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
+import {latestMatch} from '../lib/latest-match.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {usePlacement} from './placement.js'
@@ -14,11 +15,7 @@ export function createShellShortcuts(): void {
   const router = useRouter()
   const settings = useSettings()
   const preferences = usePreferences()
-  const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const quickPending = matchRoute({to: '/quick', pending: true})
-  const quickSettled = matchRoute({to: '/quick'})
-  const onQuick = () => Boolean(routerPending() ? quickPending() : quickSettled())
+  const onQuick = latestMatch({to: '/quick'})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const switchQuick = () => {
     const revealed = settings.surface === 'dock' && revealDock(platform)
