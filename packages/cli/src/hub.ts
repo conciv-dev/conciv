@@ -1,9 +1,8 @@
-import {once} from 'node:events'
 import {z} from 'zod'
 import {log, type EvlogError} from 'evlog'
 import type {MCPClient} from '@tanstack/ai-mcp'
-import {McpServer, type ServerContext, type Tool} from '@modelcontextprotocol/server'
-import {serveStdio} from '@modelcontextprotocol/server/stdio'
+import {McpServer, type ServerContext, type Tool, type Transport} from '@modelcontextprotocol/server'
+import {serveStdio, StdioServerTransport} from '@modelcontextprotocol/server/stdio'
 import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
 import {
   BrowserTabId,
@@ -30,6 +29,10 @@ import {
 import {cliErrors} from '@conciv/errors'
 
 const NO_TIMEOUT_MS = 2 ** 31 - 1
+
+const ORPHAN_POLL_MS = 1_000
+
+const SHUTDOWN_SIGNALS: readonly NodeJS.Signals[] = ['SIGTERM', 'SIGINT', 'SIGHUP']
 
 const TAB_INPUT = {
   type: 'string',
@@ -301,8 +304,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return server
   }
 
-  const served = serveStdio(hubServer, {onerror: reportOffWire})
-  await once(process.stdin, 'end')
+  const closedWire = Promise.withResolvers<void>()
+  const served = serveStdio(hubServer, {onerror: reportOffWire, transport: watchedStdio(closedWire.resolve)})
+  await untilAgentGone(closedWire.promise)
   await served.close()
   return {report: 'none', code: 0}
 }
@@ -313,6 +317,37 @@ function openTabIds(tabs: readonly TabRow[]): string {
 
 function silently(entries: readonly Unreachable[]): string {
   return entries.map((entry) => `${entry.root} (${entry.error})`).join('; ')
+}
+
+function watchedStdio(closed: () => void): Transport {
+  const wire = new StdioServerTransport()
+  const watched: Transport = {
+    start: () => wire.start(),
+    send: (message) => wire.send(message),
+    close: () => wire.close(),
+  }
+  wire.onmessage = (message) => watched.onmessage?.(message)
+  wire.onerror = (error) => watched.onerror?.(error)
+  wire.onclose = () => {
+    closed()
+    watched.onclose?.()
+  }
+  return watched
+}
+
+function untilAgentGone(closedWire: Promise<void>): Promise<void> {
+  const {promise, resolve} = Promise.withResolvers<void>()
+  const startedUnder = process.ppid
+  const polled = setInterval(() => {
+    if (process.ppid !== startedUnder) resolve()
+  }, ORPHAN_POLL_MS)
+  const stop = () => resolve()
+  void closedWire.then(stop)
+  for (const signal of SHUTDOWN_SIGNALS) process.once(signal, stop)
+  return promise.finally(() => {
+    clearInterval(polled)
+    for (const signal of SHUTDOWN_SIGNALS) process.off(signal, stop)
+  })
 }
 
 function reportOffWire(error: unknown): void {
