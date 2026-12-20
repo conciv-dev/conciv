@@ -290,11 +290,11 @@ function RootChrome(props: {session: () => string | null}) {
   }
   const partShows = createMemo(() => launcherShown() && !layers.anyHiding() && (tabShown() || launcherVisible()))
   const focusPart = (): void => {
-    if (panelOpen() || (rootEl && hostFocusTarget(rootEl))) return
-    if (takeFocus(tabEl) || takeFocus(fabEl)) return
+    if (panelOpen() || !rootEl?.isConnected || hostFocusTarget(rootEl)) return
+    if (partShows() && (takeFocus(tabEl) || takeFocus(fabEl))) return
     whenPartShows(partShows)
   }
-  const whenPartShows = createReaction(focusPart)
+  const whenPartShows = createReaction(() => requestAnimationFrame(focusPart))
 
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
     if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
