@@ -6,10 +6,23 @@ import {readChildren} from './walk.js'
 
 type View = Window & typeof globalThis
 
+type Declared = {readonly property: string; readonly value: string}
+
 type AuthorRule = {
   readonly selectors: readonly string[]
-  readonly style: CSSStyleDeclaration
+  readonly declared: readonly Declared[]
   readonly order: number
+}
+
+type RuleKey = {readonly kind: 'id' | 'class' | 'tag'; readonly name: string}
+
+type Buckets = Record<RuleKey['kind'], Map<string, AuthorRule[]>>
+
+type RuleIndex = {
+  readonly any: readonly AuthorRule[]
+  readonly byId: ReadonlyMap<string, readonly AuthorRule[]>
+  readonly byClass: ReadonlyMap<string, readonly AuthorRule[]>
+  readonly byTag: ReadonlyMap<string, readonly AuthorRule[]>
 }
 
 const TRACKED: readonly string[] = [
@@ -159,6 +172,18 @@ const NO_MATCH = 0
 
 const CUSTOM = '--'
 
+const ESCAPE = '\\'
+
+const NAMESPACE = '|'
+
+const COMBINATORS = ' \t\n\r\f>+~'
+
+const CLASS_OR_ID = /([#.])((?:\\.|[^\s#.:>+~,*|="'[\]()\\])+)/u
+
+const TYPE = /^((?:\\.|[^\s#.:>+~,*|="'[\]()\\])+)/u
+
+const HEX_ESCAPE = /\\[0-9a-fA-F]/u
+
 const IDS = /#[\w-]+/gu
 
 const CLASSES = /\.[\w-]+/gu
@@ -203,17 +228,13 @@ const readableRules = (sheet: CSSStyleSheet): readonly CSSRule[] => {
   }
 }
 
-const declaresAnything = (style: CSSStyleDeclaration): boolean => {
-  for (const property of TRACKED) if (style.getPropertyValue(property) !== '') return true
-  for (let index = 0; index < style.length; index += 1) if (style.item(index).startsWith(CUSTOM)) return true
-  return false
-}
-
 const collectRules = (rules: readonly CSSRule[], view: View, into: AuthorRule[]): void => {
   for (const rule of rules) {
     if (rule instanceof view.CSSMediaRule && !view.matchMedia(rule.conditionText).matches) continue
-    if (rule instanceof view.CSSStyleRule && declaresAnything(rule.style))
-      into.push({selectors: rule.selectorText.split(','), style: rule.style, order: into.length})
+    if (rule instanceof view.CSSStyleRule) {
+      const declared = declaredIn(rule.style)
+      if (declared.length > NO_MATCH) into.push({selectors: rule.selectorText.split(','), declared, order: into.length})
+    }
     if (rule instanceof view.CSSGroupingRule) collectRules(Array.from(rule.cssRules), view, into)
   }
 }
@@ -225,20 +246,22 @@ const authorRules = (doc: Document, view: View): readonly AuthorRule[] => {
   return collected
 }
 
-const declaredIn = (style: CSSStyleDeclaration, specificity: Specificity, order: number): readonly Declaration[] => {
-  const found: Declaration[] = []
+const declaredIn = (style: CSSStyleDeclaration): readonly Declared[] => {
+  const found: Declared[] = []
   for (const property of TRACKED) {
     const value = style.getPropertyValue(property)
-    if (value !== '') found.push({property, value, authored: value, specificity, order})
+    if (value !== '') found.push({property, value})
   }
   for (let index = 0; index < style.length; index += 1) {
     const property = style.item(index)
     if (!property.startsWith(CUSTOM)) continue
-    const value = style.getPropertyValue(property)
-    found.push({property, value, authored: value, specificity, order})
+    found.push({property, value: style.getPropertyValue(property)})
   }
   return found
 }
+
+const cascadedFrom = (declared: readonly Declared[], specificity: Specificity, order: number): readonly Declaration[] =>
+  declared.map(({property, value}) => ({property, value, authored: value, specificity, order}))
 
 const matchedSpecificity = (element: HTMLElement, rule: AuthorRule): Specificity | null => {
   const hit = rule.selectors.map((selector) => selector.trim()).filter((selector) => matches(element, selector))
@@ -246,16 +269,90 @@ const matchedSpecificity = (element: HTMLElement, rule: AuthorRule): Specificity
   return first === undefined ? null : rest.reduce(stronger, first)
 }
 
-const readDeclarations = (
-  element: HTMLElement,
-  rules: readonly AuthorRule[],
-  inlineOrder: number,
-): readonly Declaration[] => {
-  const cascaded = rules.flatMap((rule) => {
+const withoutGroups = (compound: string): string => {
+  let plain = ''
+  let depth = 0
+  for (let index = 0; index < compound.length; index += 1) {
+    const char = compound[index] ?? ''
+    if (char === ESCAPE) {
+      plain += char + (compound[index + 1] ?? '')
+      index += 1
+    } else if (char === '(' || char === '[') depth += 1
+    else if (char === ')' || char === ']') depth = Math.max(0, depth - 1)
+    else if (depth === 0) plain += char
+  }
+  return plain
+}
+
+const unescaped = (name: string): string => name.replace(/\\(.)/gu, '$1')
+
+const lastCompound = (selector: string): string => {
+  let depth = 0
+  let start = 0
+  for (let index = 0; index < selector.length; index += 1) {
+    const char = selector[index] ?? ''
+    if (char === ESCAPE) {
+      index += 1
+      continue
+    }
+    if (char === '(' || char === '[') depth += 1
+    else if (char === ')' || char === ']') depth = Math.max(0, depth - 1)
+    else if (depth === 0 && COMBINATORS.includes(char)) start = index + 1
+  }
+  return selector.slice(start)
+}
+
+const compoundKey = (compound: string): RuleKey | null => {
+  if (compound.includes(NAMESPACE)) return null
+  const plain = withoutGroups(compound)
+  const named = CLASS_OR_ID.exec(plain)
+  if (named !== null) return {kind: named[1] === '#' ? 'id' : 'class', name: unescaped(named[2] ?? '')}
+  const typed = TYPE.exec(plain)
+  return typed === null ? null : {kind: 'tag', name: unescaped(typed[1] ?? '').toLowerCase()}
+}
+
+const keyFor = (selector: string): RuleKey | null =>
+  HEX_ESCAPE.test(selector) ? null : compoundKey(lastCompound(selector.trim()))
+
+const under = (bucket: Map<string, AuthorRule[]>, name: string, rule: AuthorRule): void => {
+  const held = bucket.get(name)
+  if (held === undefined) bucket.set(name, [rule])
+  else held.push(rule)
+}
+
+const place = (rule: AuthorRule, buckets: Buckets, any: AuthorRule[]): void => {
+  const keys = rule.selectors.map(keyFor)
+  if (keys.some((key) => key === null)) {
+    any.push(rule)
+    return
+  }
+  for (const key of keys) if (key !== null) under(buckets[key.kind], key.name, rule)
+}
+
+const indexRules = (rules: readonly AuthorRule[]): RuleIndex => {
+  const buckets: Buckets = {id: new Map(), class: new Map(), tag: new Map()}
+  const any: AuthorRule[] = []
+  for (const rule of rules) place(rule, buckets, any)
+  return {any, byId: buckets.id, byClass: buckets.class, byTag: buckets.tag}
+}
+
+const candidateRules = (index: RuleIndex, element: HTMLElement): readonly AuthorRule[] => {
+  const picked = new Set<AuthorRule>(index.any)
+  const take = (held: readonly AuthorRule[] | undefined) => {
+    for (const rule of held ?? []) picked.add(rule)
+  }
+  take(index.byTag.get(element.tagName.toLowerCase()))
+  if (element.id !== '') take(index.byId.get(element.id))
+  for (const name of element.classList) take(index.byClass.get(name))
+  return [...picked].toSorted((one, other) => one.order - other.order)
+}
+
+const readDeclarations = (element: HTMLElement, index: RuleIndex, inlineOrder: number): readonly Declaration[] => {
+  const cascaded = candidateRules(index, element).flatMap((rule) => {
     const specificity = matchedSpecificity(element, rule)
-    return specificity === null ? [] : declaredIn(rule.style, specificity, rule.order)
+    return specificity === null ? [] : cascadedFrom(rule.declared, specificity, rule.order)
   })
-  return [...cascaded, ...declaredIn(element.style, INLINE_SPECIFICITY, inlineOrder)]
+  return [...cascaded, ...cascadedFrom(declaredIn(element.style), INLINE_SPECIFICITY, inlineOrder)]
 }
 
 const readProperties = (computed: CSSStyleDeclaration): Readonly<Record<string, string>> => {
@@ -267,13 +364,17 @@ const readProperties = (computed: CSSStyleDeclaration): Readonly<Record<string, 
   return read
 }
 
-const readContainer = (element: HTMLElement, view: View): ContainerContext | null => {
-  for (let node: HTMLElement | null = element; node !== null; node = node.parentElement) {
-    const style = view.getComputedStyle(node)
-    const type = style.getPropertyValue('container-type')
-    if (type !== 'inline-size' && type !== 'size') continue
-    const name = style.getPropertyValue('container-name')
-    return {name: name === '' || name === 'none' ? null : name, type}
+const ownContainer = (computed: CSSStyleDeclaration): ContainerContext | null => {
+  const type = computed.getPropertyValue('container-type')
+  if (type !== 'inline-size' && type !== 'size') return null
+  const name = computed.getPropertyValue('container-name')
+  return {name: name === '' || name === 'none' ? null : name, type}
+}
+
+const containerAbove = (element: HTMLElement, view: View): ContainerContext | null => {
+  for (let node = element.parentElement; node !== null; node = node.parentElement) {
+    const found = ownContainer(view.getComputedStyle(node))
+    if (found !== null) return found
   }
   return null
 }
@@ -283,19 +384,22 @@ export const readCssom: CssomReader = (input) => {
   const byKey: Record<string, CssomNode> = {}
   if (view === null) return {root: {hash: nodeHash(0), declarations: [], properties: {}, container: null}, byKey}
   const rules = authorRules(input.element.ownerDocument, view)
+  const index = indexRules(rules)
   const counter = {next: 0}
-  const grow = (element: HTMLElement): CssomNode => {
+  const grow = (element: HTMLElement, inherited: ContainerContext | null): CssomNode => {
     const hash = nodeHash(counter.next)
     counter.next += 1
+    const computed = view.getComputedStyle(element)
+    const container = ownContainer(computed) ?? inherited
     const node: CssomNode = {
       hash,
-      declarations: readDeclarations(element, rules, rules.length),
-      properties: readProperties(view.getComputedStyle(element)),
-      container: readContainer(element, view),
+      declarations: readDeclarations(element, index, rules.length),
+      properties: readProperties(computed),
+      container,
     }
     byKey[hash] = node
-    for (const child of readChildren(element)) grow(child)
+    for (const child of readChildren(element)) grow(child, container)
     return node
   }
-  return {root: grow(input.element), byKey}
+  return {root: grow(input.element, containerAbove(input.element, view)), byKey}
 }

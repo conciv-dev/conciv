@@ -2,6 +2,7 @@ import {describe, expect, test} from 'vitest'
 import type {Declaration} from '../../src/model/declaration.js'
 import {readCssom} from '../../src/page/cssom-reader.js'
 import {readDom} from '../../src/page/dom-reader.js'
+import {measurePage} from '../../src/page/runtime.js'
 
 describe('the readers tell a declared zero from a property the page never declares', () => {
   const SHEET = '.card { display: flex; flex-direction: column; gap: 0px; --card-space: 4px }'
@@ -34,5 +35,18 @@ describe('the readers tell a declared zero from a property the page never declar
     expect(named(headingStyle?.declarations ?? [], 'gap')).toEqual([])
     expect(named(headingStyle?.declarations ?? [], '--card-space')).toEqual([])
     expect(headingStyle?.properties).not.toHaveProperty('--card-space')
+  })
+})
+
+describe('a width the page cannot be shown at is reported, never guessed', () => {
+  test('with no viewport plugin to show it, a phone width is measured nowhere and comes back as missed, so the engine reports it pending', async () => {
+    const asked = 390
+    const before = document.documentElement.clientWidth
+
+    const measurement = await measurePage({widths: [asked]}, {operations: [], signal: new AbortController().signal})
+
+    expect(measurement.measured).toEqual([])
+    expect(measurement.missed).toEqual([asked])
+    expect(document.documentElement.clientWidth).toBe(before)
   })
 })
