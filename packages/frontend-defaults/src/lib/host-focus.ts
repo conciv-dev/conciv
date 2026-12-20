@@ -16,7 +16,7 @@ export function hostFocusTarget(widgetContainer: HTMLElement): HTMLElement | nul
 
 export type FocusReturn = {
   capture: () => void
-  restore: () => void
+  release: () => () => void
   focusPart: () => void
   whenPartShows: (docked: boolean) => void
 }
@@ -33,24 +33,26 @@ export function createFocusReturn(parts: {
   const launcherVisible = createMemo(() => parts.boxes().launcher.shown)
   const focusWhenShown = createReaction(() => (tabShown() ? parts.tab() : parts.fab())?.focus())
   const whenPartShows = (docked: boolean) => focusWhenShown(docked ? tabShown : launcherVisible)
-  const restore = () => {
+  const release = () => {
     const captured = held
     held = null
-    if (captured?.isConnected) {
-      captured.focus()
-      return
+    return () => {
+      if (captured?.isConnected) {
+        captured.focus()
+        return
+      }
+      const tab = parts.tab()
+      if (tab?.isConnected) {
+        tab.focus()
+        return
+      }
+      const fab = parts.fab()
+      if (fab?.isConnected) {
+        fab.focus()
+        return
+      }
+      pending = true
     }
-    const tab = parts.tab()
-    if (tab?.isConnected) {
-      tab.focus()
-      return
-    }
-    const fab = parts.fab()
-    if (fab?.isConnected) {
-      fab.focus()
-      return
-    }
-    pending = true
   }
   const focusPart = () => {
     if (!pending) return
@@ -61,5 +63,5 @@ export function createFocusReturn(parts: {
     const widget = parts.widget()
     held = widget ? hostFocusTarget(widget) : null
   }
-  return {capture, restore, focusPart, whenPartShows}
+  return {capture, release, focusPart, whenPartShows}
 }

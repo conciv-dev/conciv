@@ -31,7 +31,7 @@ function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?
   })
 }
 
-export function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Promise<void> {
+function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Promise<void> {
   const open: true = true
   return router.navigate({
     to: '.',
@@ -41,7 +41,7 @@ export function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Pr
   })
 }
 
-export function closePanelAddress(router: AnyRouter): Promise<void> {
+function closePanelAddress(router: AnyRouter): Promise<void> {
   return router.navigate({
     to: '.',
     search: (prev: Record<string, unknown>) => ({...prev, open: undefined}),
@@ -77,8 +77,9 @@ export function usePanelCommands(input: {
   }
   const closePanel = (restoreFocus = true): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
+    const restore = input.focus.release()
     return closePanelAddress(router).then(() => {
-      if (restoreFocus) input.focus.restore()
+      if (restoreFocus) restore()
     })
   }
   const verbs: PanelDefinition = {
@@ -88,8 +89,7 @@ export function usePanelCommands(input: {
     },
     close: () => {
       if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
-      if (!panelOpen() || settings.surface === 'dock') return Promise.resolve()
-      return closePanelAddress(router).then(() => input.focus.restore())
+      return panelOpen() ? closePanel() : Promise.resolve()
     },
     toggle: () => ((settings.surface === 'dock' && input.revealDock()) || !panelOpen() ? openPanel() : closePanel()),
   }
