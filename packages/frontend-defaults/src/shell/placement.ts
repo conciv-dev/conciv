@@ -18,7 +18,7 @@ import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {createSimpleContext} from '../app/simple-context.js'
-import {usePanel, usePanelOpen} from '../lib/panel-address.js'
+import {usePanel, usePanelOpen} from '../lib/panel.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 

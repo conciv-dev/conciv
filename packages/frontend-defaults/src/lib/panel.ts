@@ -27,12 +27,12 @@ type PanelCommands = {
   focusPart: () => void
 }
 
-function usePanelShutterOpen(): () => boolean {
+function useSearchOpen(): () => boolean {
   return useRouterState({select: (state) => state.location.search.open === true})
 }
 
 export function usePanelOpen(): () => boolean {
-  const shutterOpen = usePanelShutterOpen()
+  const shutterOpen = useSearchOpen()
   const onPanel = latestMatch({to: '/panel', fuzzy: true})
   const onClosed = latestMatch({to: '/'})
   return () => shutterOpen() && (onPanel() || onClosed())
@@ -149,7 +149,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const commands = usePanelCommands({parts, waiting})
     const settings = useSettings()
     const preferences = usePreferences()
-    const addressOpen = usePanelShutterOpen()
+    const addressOpen = useSearchOpen()
     const onClosed = latestMatch({to: '/'})
     const openOnLoad = () => {
       if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) void commands.openPanel(SYSTEM_MOVE)

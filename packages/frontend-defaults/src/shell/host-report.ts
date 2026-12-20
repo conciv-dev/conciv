@@ -4,7 +4,7 @@ import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {useConnected} from '../app/engine-provider.js'
 import {usePreferences} from '../app/preferences-provider.js'
-import {usePanel, usePanelOpen} from '../lib/panel-address.js'
+import {usePanel, usePanelOpen} from '../lib/panel.js'
 import {usePlacement} from './placement.js'
 
 export function createHostReport(): void {

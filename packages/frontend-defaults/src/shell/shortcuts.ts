@@ -1,7 +1,7 @@
 import {useRouter} from '@tanstack/solid-router'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {revealDock, usePlatform} from '../app/platform.js'
-import {usePanel} from '../lib/panel-address.js'
+import {usePanel} from '../lib/panel.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
 import {latestMatch} from '../lib/latest-match.js'
 import {toRawHotkey} from '../lib/hotkey.js'

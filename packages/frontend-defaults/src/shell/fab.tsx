@@ -1,7 +1,7 @@
 import {Show, Suspense, createMemo, createUniqueId, untrack, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMediaQuery} from '@solid-primitives/media'
-import {usePanel, usePanelOpen} from '../lib/panel-address.js'
+import {usePanel, usePanelOpen} from '../lib/panel.js'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip, cn} from '@conciv/ui-kit-system'
 import {Mascot, robotSkin, type EmitterRect} from '@conciv/mascot/solid'

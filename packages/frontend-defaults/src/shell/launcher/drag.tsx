@@ -15,7 +15,7 @@ import {isSideEdge, type TriggerCorner, type TriggerEdge} from './geometry.js'
 import type {Box, Size} from './layout.js'
 import {bandFilter} from '../panel/band.js'
 import {usePlacement} from '../placement.js'
-import {usePanel} from '../../lib/panel-address.js'
+import {usePanel} from '../../lib/panel.js'
 
 function holds(active: Element): boolean {
   return active.closest('[data-holds]') !== null
