@@ -141,9 +141,8 @@ function RootChrome(props: {session: () => string | null}) {
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const setOpen = (shown: boolean) => void (shown ? open() : close())
   const onKindChanged = (docked: boolean) => focusWhenShown(() => (docked ? tabShown() : launcherVisible()))
-  const placement = createPlacement({open: panelOpen, setOpen, panel: panelElement, onKindChanged})
+  const placement = createPlacement({panel: panelElement, onKindChanged})
   const tabShown = createMemo(() => placement.boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => placement.boxes().launcher.shown)
   const focusWhenShown = createReaction(() => (tabShown() ? placement.tab() : fabEl)?.focus())
@@ -207,7 +206,10 @@ function RootChrome(props: {session: () => string | null}) {
   }
   const close = () => {
     if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
-    return panelOpen() || (onClosed() && addressOpen()) ? closePanel() : Promise.resolve()
+    if (!(panelOpen() || (onClosed() && addressOpen())) || settings.surface === 'dock') return Promise.resolve()
+    return router
+      .navigate({to: '.', search: (prev) => ({...prev, open: undefined}), replace: true})
+      .then(() => focus.restore())
   }
   const toggle = () => ((settings.surface === 'dock' && revealDock()) || !panelOpen() ? openPanel() : closePanel())
 

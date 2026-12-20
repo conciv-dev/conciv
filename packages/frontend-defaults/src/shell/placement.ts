@@ -16,6 +16,13 @@ import {isDrawerPull, type Drag} from './launcher/place/place.drag.js'
 import type {PlaceApi} from './launcher/place/place.types.js'
 import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
+import {
+  useMatchRoute,
+  useRouter,
+  useRouterState,
+  type RegisteredRouter,
+  type UseMatchRouteOptions,
+} from '@tanstack/solid-router'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
@@ -82,13 +89,24 @@ function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | unde
 }
 
 export function createPlacement(options: {
-  open: Accessor<boolean>
-  setOpen: (open: boolean) => void
   panel: Accessor<HTMLElement | undefined>
   onKindChanged: (docked: boolean) => void
 }): Placement {
   const settings = useSettings()
   const preferences = usePreferences()
+  const router = useRouter()
+  const matchRoute = useMatchRoute()
+  const addressOpen = useRouterState({select: (state) => state.location.search.open === true})
+  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
+  const showing = (opts: UseMatchRouteOptions<RegisteredRouter, string, string>) => {
+    const pending = matchRoute({...opts, pending: true})
+    const settled = matchRoute(opts)
+    return () => Boolean(routerPending() ? pending() : settled())
+  }
+  const onPanel = showing({to: '/panel', fuzzy: true})
+  const panelOpen = () => onPanel() && addressOpen()
+  const setAddress = (open: true | undefined) =>
+    void router.navigate({to: '.', search: (prev) => ({...prev, open}), replace: true})
   const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
@@ -110,7 +128,7 @@ export function createPlacement(options: {
     save: (value: Place) => {
       const prior = kept.place.value()
       kept.place.save(value)
-      if (!options.open() && dockAllowed() && prior.kind !== value.kind) options.onKindChanged(value.kind === 'docked')
+      if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) options.onKindChanged(value.kind === 'docked')
     },
   }
   const sizes = () => ({
@@ -130,7 +148,7 @@ export function createPlacement(options: {
     machine: place,
     props: {
       get open() {
-        return options.open()
+        return panelOpen()
       },
       get sheet() {
         return sheet()
@@ -157,7 +175,7 @@ export function createPlacement(options: {
         return {width: Math.max(min.width, width), height: Math.max(min.height, height)}
       },
       onValueChangeEnd: ({value}: {value: Place}) => stored.save(value),
-      onOpenChange: ({open}: {open: boolean}) => options.setOpen(open),
+      onOpenChange: ({open}: {open: boolean}) => setAddress(open ? true : undefined),
     },
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
@@ -177,7 +195,7 @@ export function createPlacement(options: {
       drag: api().drag,
       reduced: prefersReducedMotion(),
       launcher: api().launcherSize,
-      open: options.open(),
+      open: panelOpen(),
       ...sizes(),
       dockAllowed: dockAllowed(),
       rem,
@@ -251,9 +269,9 @@ export function createPlacement(options: {
     sheet,
     dock,
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
-    isOpen: options.open,
-    open: () => options.setOpen(true),
-    close: () => options.setOpen(false),
+    isOpen: panelOpen,
+    open: () => setAddress(true),
+    close: () => setAddress(undefined),
   })
   return {
     layout,
@@ -269,7 +287,7 @@ export function createPlacement(options: {
     launcherShown,
     dockAllowed,
     positionable: () => dockAllowed() && !phone(),
-    movable: () => options.open() && !phone() && settings.surface !== 'dock',
+    movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
     magnetic: kept.magnetic.value,
     toggleMagnetic,
     reset: () => {
