@@ -1,6 +1,8 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import {Effect, Layer} from 'effect'
+import {Effect, Layer, Result} from 'effect'
 import {FetchHttpClient} from 'effect/http'
+import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
@@ -10,10 +12,14 @@ import {FigmaApi, figmaApiLayer, readNodesDocument, refName} from './figma-api.j
 import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import type {FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, readFomTree} from './fom-reader.js'
+import {mcpDesignSource} from './mcp-design-source.js'
+import {connectDevMode, DEV_MODE_SERVER} from './mcp-server.js'
 import {keepCachedDesign, readCachedDesign} from '../store/design-cache.js'
 import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
 
 const PASTED = 'the pasted design'
+
+const DESKTOP_OPTION = 'figmaDesktopServer'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
@@ -52,15 +58,57 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
         ),
 })
 
+export const localFirst = (local: DesignSource, rest: DesignSource): DesignSource => ({
+  read: (input) =>
+    'pasted' in input
+      ? rest.read(input)
+      : local.read(input).pipe(
+          Effect.tapError((cause) =>
+            Log.warn('the Figma desktop server could not serve the design, the REST API answers instead', {
+              ref: refName(input.ref),
+              cause,
+            }),
+          ),
+          Effect.catch(() => rest.read(input)),
+        ),
+})
+
+const DesktopOptionsSchema = z.looseObject({figmaDesktopServer: z.boolean().optional()})
+
+const asksForDesktopServer = (options: unknown): boolean =>
+  DesktopOptionsSchema.safeParse(options ?? {}).data?.figmaDesktopServer === true
+
+const chosenDesignSource = (rest: DesignSource, options: unknown) =>
+  Effect.gen(function* () {
+    if (!asksForDesktopServer(options)) {
+      yield* Log.info('the project did not ask for the Figma desktop server, the REST API is the design source', {
+        option: DESKTOP_OPTION,
+      })
+      return rest
+    }
+    const local = yield* Effect.result(connectDevMode)
+    if (Result.isFailure(local)) {
+      yield* Log.info('the Figma desktop server did not answer, the REST API is the design source', {
+        server: DEV_MODE_SERVER,
+        cause: local.failure,
+      })
+      return rest
+    }
+    yield* Log.info('the Figma desktop server answered, it is the design source for the open document', {
+      server: DEV_MODE_SERVER,
+    })
+    return localFirst(mcpDesignSource(local.success), rest)
+  })
+
 export const figmaDesignSourceLayer = (
-  ctx: Pick<PluginContext, 'integration'>,
+  ctx: Pick<PluginContext, 'integration' | 'options'>,
 ): Layer.Layer<DesignSource, never, StoreDatabase> =>
   Layer.effect(DesignSource)(
     Effect.gen(function* () {
       yield* Effect.orDie(declareFigmaKey(ctx))
       const api = yield* FigmaApi
       const db = yield* StoreDb
-      return figmaDesignSource(api, db)
+      return yield* chosenDesignSource(figmaDesignSource(api, db), ctx.options)
     }),
   ).pipe(
     Layer.provide(

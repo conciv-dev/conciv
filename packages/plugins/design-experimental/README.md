@@ -12,3 +12,10 @@ The design this package implements is `docs/specs/design-plugin-interfaces.md`.
 - The package ships no CSS, so it has no `build:css` step and no `uno.config.ts`.
 - The package is private (`"private": true`, no `publishConfig`, no `files`): nothing here is published to npm and a
   change to it takes no changeset.
+
+## Options
+
+- `figmaDesktopServer` (boolean, default `false`): read designs from the Figma desktop app's Dev Mode MCP server on
+  `http://127.0.0.1:3845/mcp` instead of the REST API, for the document the user has open. The server is only used
+  when the handshake identifies Figma's own Dev Mode server, and the REST API answers whenever it cannot; both the
+  choice and every fallback are log lines.

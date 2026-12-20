@@ -40,8 +40,6 @@ const FigmaAliasSchema = z.object({id: z.string()})
 
 const FigmaBoundSchema = z.union([FigmaAliasSchema, z.array(FigmaAliasSchema), z.record(z.string(), FigmaAliasSchema)])
 
-export type FigmaBound = z.infer<typeof FigmaBoundSchema>
-
 const FigmaNodeSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
