@@ -30,3 +30,10 @@ Rules for work under `packages/plugins/`. Repo-wide rules are in the root `AGENT
 - The widget bundle must externalize the shared Ark/Solid deps; a second bundled copy splits the
   Solid/Ark context and plugin popovers render at 0,0. Guarded by the mount-externals build test (`packages/app/test/unit/mount-impl.unit.test.ts`);
   don't weaken it.
+- Code that must run before the host page's own code goes in a `./runtime-entry` export, not in `setup` and not in
+  `beforeRegister`. The host imports that export into the app's own modules, so it is evaluated before them on every
+  bundler; `beforeRegister` runs early enough only for a plugin built into the widget, because an external plugin's
+  bundle is fetched after the widget mounts. The export must be node-resolvable: on Turbopack an app module can import
+  a package specifier and nothing else — not an absolute path, not a `virtual:` id, and `turbopack.resolveAlias` maps a
+  specifier to another specifier rather than to a file. Keep that entry small and side-effect-guarded; the viewport
+  plugin's is three lines (`packages/plugins/viewport/src/runtime-entry.ts`).
