@@ -118,26 +118,26 @@ is a channel the cost cannot hear and the numbers beside it are what the channel
 | chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 | 2.94 | 2.36 |
 | chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 | 3.51 | 2.96 |
 | chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 3.44 | 2.83 |
-| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 | 4.13 | 2.68 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 4 | 4.68 | 2.99 |
-| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 2 | 4.28 | 2.70 |
+| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 5 | 4.13 | 2.68 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 2 | 4.68 | 2.99 |
+| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 4 | 4.28 | 2.70 |
 | tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 4.24 | 3.27 |
 | tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 4.31 | 3.29 |
-| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | 13 |  |  |
+| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | 14 |  |  |
 ### text: `none`
 
 | page | matched | missed | error | spurious | old | flips | weight: text | weight: label |
 |---|---|---|---|---|---|---|---|---|
-| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 1 | 0.00 | 2.36 |
+| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 2 | 0.00 | 2.36 |
 | chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 1 | 0.00 | 2.36 |
 | chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 | 0.00 | 2.96 |
 | chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 0.00 | 2.83 |
-| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 | 0.00 | 2.68 |
+| chal1-figma4 | 365 | 21 | 10 | 40 | 0.922 | 2 | 0.00 | 2.68 |
 | tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 | 0.00 | 2.99 |
-| tag2-figma4-3-div | 414 | 23 | 34 | 28 | 0.879 | 2 | 0.00 | 2.70 |
+| tag2-figma4-3-div | 414 | 23 | 34 | 28 | 0.879 | 0 | 0.00 | 2.70 |
 | tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 0.00 | 3.27 |
 | tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 0.00 | 3.29 |
-| **all nine** | 2218 | 50 | 103 | 117 | 0.935 | 8 |  |  |
+| **all nine** | 2217 | 50 | 104 | 117 | 0.935 | 5 |  |  |
 ### text: `levels`
 
 | page | matched | missed | error | spurious | old | flips | weight: text | weight: label |
@@ -148,10 +148,10 @@ is a channel the cost cannot hear and the numbers beside it are what the channel
 | chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 0.47 | 2.83 |
 | chal1-figma4 | 365 | 21 | 10 | 38 | 0.922 | 5 | 0.17 | 2.68 |
 | tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 | 0.17 | 2.99 |
-| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 4 | 0.17 | 2.70 |
+| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 2 | 0.17 | 2.70 |
 | tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 0.30 | 3.27 |
 | tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 0.31 | 3.29 |
-| **all nine** | 2219 | 50 | 102 | 115 | 0.936 | 12 |  |  |
+| **all nine** | 2219 | 50 | 102 | 115 | 0.936 | 10 |  |  |
 
 | page | agreeGivenMatch | agreeByChance | onAgreement | onDisagreement | missingLevel | typicalWeight |
 |---|---|---|---|---|---|---|
@@ -168,16 +168,16 @@ is a channel the cost cannot hear and the numbers beside it are what the channel
 
 | page | matched | missed | error | spurious | old | flips | weight: text | weight: label |
 |---|---|---|---|---|---|---|---|---|
-| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 2 | 3.26 | 2.36 |
-| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 0 | 3.33 | 2.36 |
+| chal1-figma | 125 | 3 | 5 | 18 | 0.940 | 1 | 3.26 | 2.36 |
+| chal1-figma-div | 112 | 3 | 15 | 20 | 0.862 | 2 | 3.33 | 2.36 |
 | chal1-figma2 | 98 | 0 | 0 | 0 | 1.000 | 0 | 3.66 | 2.96 |
 | chal1-figma3 | 36 | 0 | 1 | 4 | 0.973 | 0 | 3.44 | 2.83 |
-| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 4 | 4.25 | 2.68 |
-| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 0 | 4.82 | 2.99 |
-| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 2 | 4.34 | 2.70 |
+| chal1-figma4 | 366 | 21 | 9 | 40 | 0.924 | 5 | 4.25 | 2.68 |
+| tag2-figma4-3 | 524 | 0 | 6 | 0 | 0.989 | 2 | 4.82 | 2.99 |
+| tag2-figma4-3-div | 416 | 23 | 32 | 28 | 0.883 | 4 | 4.34 | 2.70 |
 | tag2-figma5-2 | 296 | 0 | 0 | 0 | 1.000 | 0 | 4.24 | 3.27 |
 | tag2-figma5-2-div | 247 | 0 | 33 | 7 | 0.882 | 0 | 4.31 | 3.29 |
-| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | 8 |  |  |
+| **all nine** | 2220 | 50 | 101 | 117 | 0.936 | 14 |  |  |
 
 | page | agreeGivenMatch | agreeByChance | onAgreement | onDisagreement | missingLevel | typicalWeight |
 |---|---|---|---|---|---|---|

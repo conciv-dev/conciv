@@ -155,6 +155,7 @@ export type Corpus = {
 export type CostMatrix = {
   readonly left: readonly Ref[];
   readonly right: readonly Ref[];
+  readonly of: (_: Ref) => readonly Ref[];
   readonly at: (_: Ref, _: Ref) => Score | null;
 };
 export type Counts = {
@@ -490,6 +491,10 @@ export type Pairing = {
   readonly solver: Solver;
   readonly stabiliser: Stabiliser;
 };
+export type Pairings = {
+  readonly edges: readonly Edge[];
+  readonly refused: readonly Refusal[];
+};
 export type PairInput = {
   readonly kind: EdgeKind;
   readonly left: Tree<AnyNode>;
@@ -551,6 +556,10 @@ export type Raw = {
 export type ReasonTag = z.infer<typeof ReasonTagSchema>;
 export type Ref = z.infer<typeof RefSchema>;
 export type Reflow = z.infer<typeof ReflowSchema>;
+export type Refusal = {
+  readonly node: Ref;
+  readonly tried: readonly Ballot[];
+};
 export type RefusalPrice = (_: Ref) => number;
 export type Region = z.infer<typeof RegionSchema>;
 export type Relation = z.infer<typeof RelationSchema>;
@@ -661,7 +670,7 @@ export type Solver = (_: {
   readonly cardinality: Cardinality;
   readonly refuse: RefusalPrice;
   readonly deadline: Deadline;
-}) => Effect$1.Effect<Answer<readonly Edge[]>, DesignError>;
+}) => Effect$1.Effect<Answer<Pairings>, DesignError>;
 export type SourceMap = {
   readonly version: number;
   readonly mappings: string;
@@ -676,6 +685,7 @@ export type SrcNode = Hashed & {
 };
 export type Stabiliser = (_: {
   readonly fresh: readonly Edge[];
+  readonly refused: readonly Refusal[];
   readonly previous: Mapping | null;
   readonly band: Band;
 }) => Effect$1.Effect<Mapping, DesignError>;
