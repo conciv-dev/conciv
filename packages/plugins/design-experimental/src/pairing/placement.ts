@@ -64,3 +64,11 @@ export const readModel = (node: AnyNode): Model | null => {
 }
 
 export const readChildren = (node: AnyNode): readonly AnyNode[] => ('children' in node ? node.children : [])
+
+export const readLabel = (node: AnyNode): string => {
+  if ('kind' in node) return node.name
+  if ('tag' in node) return node.tag
+  if ('declarations' in node) return ''
+  if ('component' in node) return node.component
+  return node.site
+}

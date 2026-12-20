@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
 import type {Candidacy, Candidates} from '../services/candidates.js'
 import {measureSpread, readDelta} from './geometry.js'
-import {address, readSide, type Sided} from './sides.js'
+import {address, readPlaced, type Sided} from './sides.js'
 import {measureDice} from './text.js'
 
 const FAMILY_AGREES = 1
@@ -31,8 +31,8 @@ const keepBest = (input: {
 
 export const nearestCandidates: Candidates = (input) =>
   Effect.sync((): Candidacy => {
-    const left = readSide(input.left)
-    const right = readSide(input.right)
+    const left = readPlaced(input.left)
+    const right = readPlaced(input.right)
     const scale = measureSpread([...left, ...right].map((sided) => sided.placement.box))
     const forwards = new Map(
       left.map((from) => [address(from.ref), keepBest({from, against: right, keep: input.keep, scale})]),

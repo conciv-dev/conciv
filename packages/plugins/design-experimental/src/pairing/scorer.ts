@@ -3,8 +3,9 @@ import type {Score} from '../model/edge.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Scorer, ScorerFactory} from '../services/scorer.js'
+import {KEPT_NEARNESS, type Nearness} from './geometry.js'
 import {readLineage} from './settled.js'
-import {readSide, type Sided} from './sides.js'
+import {readPlaced, type Sided} from './sides.js'
 import {KEPT_TEXT, type TextStrategy} from './text.js'
 import {fitTermsWith, readRaw, TERM_NAMES} from './weights.js'
 
@@ -18,13 +19,22 @@ const NOT_SETTLED = 0
 
 const sameRef = (one: Ref, other: Ref) => one.model === other.model && one.key === other.key
 
-export const textScorer =
-  (strategy: TextStrategy): ScorerFactory =>
+export type Chosen = {readonly text: TextStrategy; readonly nearness: Nearness}
+
+export const chosenScorer =
+  (chosen: Chosen): ScorerFactory =>
   (input) =>
     Effect.sync((): Scorer => {
-      const left = readSide(input.left)
-      const right = readSide(input.right)
-      const fitted = fitTermsWith({left, right, candidacy: input.candidacy, rules: input.rules, strategy})
+      const left = readPlaced(input.left)
+      const right = readPlaced(input.right)
+      const fitted = fitTermsWith({
+        left,
+        right,
+        candidacy: input.candidacy,
+        rules: input.rules,
+        strategy: chosen.text,
+        nearness: chosen.nearness,
+      })
       const over = readLineage(input.right).parents
       const sided = new WeakMap<AnyNode, Sided>()
       for (const one of [...left, ...right]) sided.set(one.node, one)
@@ -39,6 +49,7 @@ export const textScorer =
           shift: fitted.shift,
           scale: fitted.scale,
           reading: fitted.reading,
+          nearness: chosen.nearness,
         })
         const below = context.settled.below(scoredLeft.ref, scoredRight.ref)
         const reachable = Math.max(ONE_DESCENDANT, Math.min(below.left, below.right))
@@ -57,5 +68,8 @@ export const textScorer =
         return {total, terms}
       }
     })
+
+export const textScorer = (strategy: TextStrategy): ScorerFactory =>
+  chosenScorer({text: strategy, nearness: KEPT_NEARNESS})
 
 export const measuredScorer: ScorerFactory = textScorer(KEPT_TEXT)

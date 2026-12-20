@@ -1,4 +1,4 @@
-import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {Context, Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
@@ -6,9 +6,10 @@ import {figmaDesignSourceLayer} from './figma/design-source.js'
 import {stamperLayer} from './identity/stamper.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
-import {measuredScorer} from './pairing/scorer.js'
-import {assignmentSolver} from './pairing/solver.js'
+import {designStrategies} from './pairing/registry.js'
+import {chosenScorer} from './pairing/scorer.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
+import type {Strategies} from './pairing/strategies.js'
 import {ladderResolverLayer} from './resolve/ladder-resolver.js'
 import {Candidates} from './services/candidates.js'
 import {CheckScorer} from './services/check-scorer.js'
@@ -30,17 +31,24 @@ import {designQueryTool} from './tools/design-query.js'
 import {makeTargets} from './tools/targets.js'
 import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
 
-const pairingLayer = Layer.mergeAll(
-  Layer.succeed(Candidates)(nearestCandidates),
-  Layer.succeed(ScorerFactory)(measuredScorer),
-  Layer.succeed(Solver)(assignmentSolver),
-  Layer.succeed(Stabiliser)(bandStabiliser),
-)
+const pairingLayer = (strategies: Strategies) =>
+  Layer.mergeAll(
+    Layer.succeed(Candidates)(nearestCandidates),
+    Layer.succeed(ScorerFactory)(
+      chosenScorer({text: strategies.byDefault('text').use, nearness: strategies.byDefault('nearness').use}),
+    ),
+    Layer.succeed(Solver)(strategies.byDefault('assignment').use),
+    Layer.succeed(Stabiliser)(bandStabiliser),
+  )
 
 const start = Effect.fn('design-experimental.start')(function* (ctx: PluginContext) {
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
   const path = yield* Path.Path
   const harvest = yield* Ref.make<BundlerHarvest>(new Map())
+  const strategies = designStrategies()
+  yield* Log.debug('design registered the strategies every slot can be swapped for', {
+    strategies: strategies.listed.map((one) => `${one.slot}:${one.name}${one.byDefault ? ' (default)' : ''}`),
+  })
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
@@ -49,7 +57,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       stamperLayer,
       Layer.mergeAll(
         store,
-        pairingLayer,
+        pairingLayer(strategies),
         figmaDesignSourceLayer(ctx).pipe(Layer.provide(store)),
         browserMeasurerLayer(ctx),
         checkScorerLayer,

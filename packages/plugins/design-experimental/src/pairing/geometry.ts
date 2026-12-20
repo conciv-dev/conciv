@@ -29,12 +29,14 @@ export const measureSpread = (boxes: readonly Box[]): number => {
   return Math.max(Math.sqrt(middle), 1)
 }
 
-export const measureNearness = (input: {
+export type Nearness = (input: {
   readonly left: Box
   readonly right: Box
   readonly shift: Shift
   readonly scale: number
-}): number => {
+}) => number
+
+export const measureNearness: Nearness = (input) => {
   const {left, right, shift} = input
   const delta = readDelta({left, right})
   const centreX = delta.x - shift.x
@@ -44,6 +46,10 @@ export const measureNearness = (input: {
   const wasserstein = Math.hypot(centreX, centreY, spanW, spanH)
   return Math.exp(-wasserstein / input.scale)
 }
+
+export const iouNearness: Nearness = (input) => measureOverlap(input.left, input.right)
+
+export const KEPT_NEARNESS: Nearness = measureNearness
 
 export const fitShift = (deltas: readonly Shift[], bin: number): Shift => {
   const width = Math.max(bin, 1)

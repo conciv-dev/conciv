@@ -1,6 +1,14 @@
 import type {Tolerances} from '../model/nodes.js'
 import type {Candidacy} from '../services/candidates.js'
-import {fitShift, measureNearness, measureOverlap, measureSpread, readDelta, type Shift} from './geometry.js'
+import {
+  fitShift,
+  KEPT_NEARNESS,
+  measureOverlap,
+  measureSpread,
+  readDelta,
+  type Nearness,
+  type Shift,
+} from './geometry.js'
 import {drawPairs, SAMPLES} from './noise.js'
 import {address, type Sided} from './sides.js'
 import {KEPT_TEXT, readsText, type TextReading, type TextStrategy} from './text.js'
@@ -31,12 +39,13 @@ export const readRaw = (input: {
   readonly shift: Shift
   readonly scale: number
   readonly reading: TextReading
+  readonly nearness: Nearness
 }): Raw => {
   const left = input.left.placement
   const right = input.right.placement
   return {
     geometry:
-      (measureNearness({left: left.box, right: right.box, shift: input.shift, scale: input.scale}) +
+      (input.nearness({left: left.box, right: right.box, shift: input.shift, scale: input.scale}) +
         measureOverlap(left.box, right.box)) /
       READINGS,
     text: input.reading.text(input.left, input.right),
@@ -93,13 +102,11 @@ const readChance = (input: {
   readonly shift: Shift
   readonly scale: number
   readonly reading: TextReading
+  readonly nearness: Nearness
 }): Raw => {
   let totals = ZERO_RAW
   for (const [one, other] of drawPairs(input.left, input.right)) {
-    totals = addRaw(
-      totals,
-      readRaw({left: one, right: other, shift: input.shift, scale: input.scale, reading: input.reading}),
-    )
+    totals = addRaw(totals, readRaw({...input, left: one, right: other}))
   }
   return meanRaw(totals, SAMPLES)
 }
@@ -111,6 +118,7 @@ const readAgreement = (input: {
   readonly shift: Shift
   readonly scale: number
   readonly reading: TextReading
+  readonly nearness: Nearness
 }): Raw => {
   let totals = ZERO_RAW
   let counted = 0
@@ -120,10 +128,7 @@ const readAgreement = (input: {
     for (const ref of input.candidacy.of(one.ref)) {
       const other = input.rightByAddress.get(address(ref))
       if (other === undefined) continue
-      best = bestRaw(
-        best,
-        readRaw({left: one, right: other, shift: input.shift, scale: input.scale, reading: input.reading}),
-      )
+      best = bestRaw(best, readRaw({...input, left: one, right: other}))
       seen = true
     }
     if (!seen) continue
@@ -168,6 +173,7 @@ export const fitTermsWith = (input: {
   readonly candidacy: Candidacy
   readonly rules: Tolerances
   readonly strategy: TextStrategy
+  readonly nearness: Nearness
 }): FittedText => {
   const {left, right, candidacy} = input
   const rightByAddress = new Map(right.map((sided) => [address(sided.ref), sided]))
@@ -185,8 +191,9 @@ export const fitTermsWith = (input: {
     right,
     candidates: readCandidates({left, rightByAddress, candidacy}),
   })
-  const chance = readChance({left, right, shift, scale, reading})
-  const agreement = readAgreement({left, rightByAddress, candidacy, shift, scale, reading})
+  const {nearness} = input
+  const chance = readChance({left, right, shift, scale, reading, nearness})
+  const agreement = readAgreement({left, rightByAddress, candidacy, shift, scale, reading, nearness})
   return {shift, scale, chance, agreement, weights: readWeights(agreement, chance), reading}
 }
 
@@ -195,4 +202,4 @@ export const fitTerms = (input: {
   readonly right: readonly Sided[]
   readonly candidacy: Candidacy
   readonly rules: Tolerances
-}): Fitted => fitTermsWith({...input, strategy: KEPT_TEXT})
+}): Fitted => fitTermsWith({...input, strategy: KEPT_TEXT, nearness: KEPT_NEARNESS})

@@ -4,8 +4,15 @@ import {ScoreSchema, type Score} from '../../src/model/edge.js'
 import {BandSchema} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
 import {SeedSchema} from '../../src/model/seed.js'
+import type {CssomNode, DomNode, FomNode, SrcNode} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
+import {nearestCandidates} from '../../src/pairing/candidates.js'
+import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
+import {designStrategies} from '../../src/pairing/registry.js'
+import {measuredScorer} from '../../src/pairing/scorer.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 
 describe('the pairing inputs', () => {
   it('weighs a seed in range, counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
@@ -54,5 +61,141 @@ describe('the pairing inputs', () => {
     expect(standing !== null && standing.state === 'orphan' ? standing.tried : []).toEqual([
       {candidate: RIGHT, score: SCORE, won: false},
     ])
+    const PAIRING = {
+      candidates: nearestCandidates,
+      scorer: measuredScorer,
+      solver: assignmentSolver,
+      stabiliser: bandStabiliser,
+    }
+
+    const BOX = {x: 0, y: 0, w: 10, h: 10}
+
+    const dom = (hash: string, children: readonly DomNode[]): DomNode => ({
+      hash,
+      tag: 'div',
+      box: BOX,
+      text: null,
+      marks: [],
+      role: null,
+      label: null,
+      children,
+    })
+
+    const cssom = (hash: string): CssomNode => ({hash, declarations: [], properties: {}, container: null})
+
+    const fom = (name: string, children: readonly FomNode[]): FomNode => ({
+      hash: name,
+      name,
+      kind: children.length === 0 ? 'text' : 'frame',
+      box: BOX,
+      text: null,
+      fills: [],
+      autoLayout: null,
+      sizing: null,
+      constraints: null,
+      variables: {},
+      variants: {},
+      children,
+    })
+
+    const src = (component: string, children: readonly SrcNode[]): SrcNode => ({
+      hash: component,
+      site: `app.tsx:1:${String(children.length)}`,
+      component,
+      props: [],
+      children,
+    })
+
+    const designTree = (): Tree<FomNode> => {
+      const leaf = fom('Button', [])
+      const root = fom('Page', [leaf])
+      return {root, byKey: {Page: root, Button: leaf}}
+    }
+
+    const sourceTree = (): Tree<SrcNode> => {
+      const leaf = src('Button', [])
+      const root = src('Document', [leaf])
+      return {root, byKey: {Document: root, Button: leaf}}
+    }
+
+    const settleWith = (input: {
+      readonly kind: Parameters<typeof runPairing>[0]['kind']
+      readonly left: Parameters<typeof runPairing>[0]['left']
+      readonly right: Parameters<typeof runPairing>[0]['right']
+      readonly seeds?: Parameters<typeof runPairing>[0]['seeds']
+    }) =>
+      Effect.runPromise(
+        runPairing({
+          kind: input.kind,
+          left: input.left,
+          right: input.right,
+          seeds: input.seeds ?? [],
+          previous: null,
+          pairing: PAIRING,
+          deadline: {ms: 30_000},
+          rules: MEASURED_TOLERANCES,
+          dialect: NO_DIALECT,
+          band: MEASURED_BAND,
+          keep: CANDIDATES_KEPT,
+        }),
+      )
+
+    const strategies = designStrategies()
+
+    expect(strategies.listed.filter((one) => one.byDefault).map((one) => `${one.slot}:${one.name}`)).toEqual([
+      'nearness:normalized-gaussian-wasserstein',
+      'assignment:jonker-volgenant',
+      'text:blind',
+      'structure:flat-assignment',
+    ])
+    expect(strategies.of('nearness').map((one) => one.name)).toEqual([
+      'normalized-gaussian-wasserstein',
+      'intersection-over-union',
+    ])
+    expect(strategies.of('assignment').map((one) => one.name)).toEqual(['jonker-volgenant', 'greedy-nearest-first'])
+    expect(strategies.of('text').map((one) => one.name)).toEqual(['blind', 'dice', 'none', 'levels', 'frequency'])
+    expect(strategies.of('structure').map((one) => one.name)).toEqual(['flat-assignment', 'gumtree'])
+    expect(strategies.named('structure', 'gumtree')?.cites).toContain('Falleri')
+    expect(strategies.named('assignment', 'jonker-volgenant')?.cites).toContain('Jonker')
+    expect(strategies.named('nearness', 'intersection-over-union')?.cites).toContain('Jaccard')
+    expect(strategies.named('assignment', 'nothing-registered')).toBeNull()
+
+    const leaf = dom('1', [])
+    const top = dom('0', [leaf])
+    const page = {root: top, byKey: {0: top, 1: leaf}}
+    const style = cssom('0')
+    const styles = {root: style, byKey: {0: style, 1: cssom('1')}}
+    const joined = await settleWith({kind: 'dom-cssom', left: page, right: styles})
+
+    expect(joined.value.edges.map((edge) => edge.reason.by)).toEqual(['cascade', 'cascade'])
+    expect(joined.value.edges.every((edge) => edge.confidence === 1 && edge.margin === 1)).toBe(true)
+
+    const named = await settleWith({kind: 'fom-src', left: designTree(), right: sourceTree()})
+    const [byName] = named.value.edges
+
+    expect(named.value.edges).toHaveLength(1)
+    expect(byName?.reason).toEqual({by: 'name', term: 'button'})
+    expect(byName?.right).toEqual({model: 'src', key: 'Button'})
+
+    const revised = await settleWith({kind: 'fom-fom', left: designTree(), right: designTree()})
+
+    expect(revised.value.edges.map((edge) => edge.left.key).toSorted()).toEqual(['Button', 'Page'])
+    expect(revised.value.edges.every((edge) => edge.reason.by === 'vote')).toBe(true)
+
+    const spine = await settleWith({
+      kind: 'com-dom',
+      left: {root: top, byKey: {0: top}},
+      right: page,
+      seeds: [{left: {model: 'com', key: 'a'}, right: {model: 'dom', key: '0'}, weight: 1, why: {by: 'stamp'}}],
+    })
+
+    expect(spine.value.edges.map((edge) => edge.reason)).toEqual([{by: 'stamp'}])
+    expect(spine.value.edges.every((edge) => edge.confidence === 1 && edge.margin === 1)).toBe(true)
+
+    const unknown = await settleWith({kind: 'fom-com', left: designTree(), right: designTree()})
+
+    expect(unknown.value.edges).toEqual([])
+    expect(unknown.complete).toBe(false)
+    expect(unknown.pending.map((ref) => ref.key).toSorted()).toEqual(['Button', 'Page'])
   })
 })
