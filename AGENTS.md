@@ -55,10 +55,14 @@ in a tool that does not.
 - Root `e2e/` suites load the prebuilt widget bundle: run `pnpm turbo run build --filter=@conciv/app` first.
 - If the commit hook aborts with a `next-index-*.lock.lock` error, run `pnpm format:fix`, then
   `git commit --no-verify`.
-- Stop a dev server by its port: `lsof -ti tcp:PORT -sTCP:LISTEN | xargs -r kill`. Without `-sTCP:LISTEN`,
-  `lsof` also matches the user's connected browser and kills their tab. Never `pkill -f` a bundler name: broad
-  enough to match yours, it stops every other worktree's server too, and narrow enough to be safe, it matches
-  nothing and leaves the old server serving (`docs/agents/toolchain.md`).
+- Kill only a process you started, by the pid you kept when you started it. Several conciv dev servers run at
+  once, one per worktree, each belonging to a different session. Never `pkill -f vite`, `pkill -f node`,
+  `killall node`, or any kill of a pid you did not start: broad enough to match yours, the pattern stops every
+  other worktree's server too, and narrow enough to be safe, it matches nothing and leaves the old server
+  serving (`docs/agents/toolchain.md`).
+- To free a port, first prove it is yours: `lsof -ti tcp:PORT -sTCP:LISTEN` must answer the pid you started.
+  If it answers anything else the server is another session's, so leave it and say so. Without `-sTCP:LISTEN`,
+  `lsof` also matches the user's connected browser and kills their tab.
 
 ## Rules
 
