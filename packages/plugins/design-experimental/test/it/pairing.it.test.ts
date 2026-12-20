@@ -5,7 +5,7 @@ import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
-import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {loadCorpusPage} from '../../src/corpus/corpus.js'
 
 describe('the four pairing services', () => {
@@ -26,7 +26,7 @@ describe('the four pairing services', () => {
         },
         deadline: {ms: 30_000},
         rules: MEASURED_TOLERANCES,
-        dialect: {tokens: [], authored: () => null, containerQueries: false},
+        dialect: NO_DIALECT,
         band: MEASURED_BAND,
         keep: CANDIDATES_KEPT,
       }),

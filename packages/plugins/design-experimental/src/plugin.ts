@@ -1,6 +1,6 @@
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import {Context, Effect, FileSystem, Layer, Path} from 'effect'
+import {Context, Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
 import {figmaDesignSourceLayer} from './figma/design-source.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
@@ -19,6 +19,8 @@ import {Vocabulary} from './services/vocabulary.js'
 import {celLayer} from './store/cel.js'
 import {mappingStoreLayer, storeDbLayer} from './store/mapping-store.js'
 import type {SettleServices} from './settle/settle.js'
+import type {BundlerHarvest} from './vocabulary/css-harvest.js'
+import {cssHarvestHooks} from './vocabulary/harvest-hooks.js'
 import {projectVocabularyLayer} from './vocabulary/project-vocabulary.js'
 import {designCheckTool} from './tools/design-check.js'
 import {designGetTool} from './tools/design-get.js'
@@ -36,6 +38,7 @@ const pairingLayer = Layer.mergeAll(
 const start = Effect.fn('design-experimental.start')(function* (ctx: PluginContext) {
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
   const path = yield* Path.Path
+  const harvest = yield* Ref.make<BundlerHarvest>(new Map())
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
@@ -47,9 +50,10 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       browserMeasurerLayer(ctx),
       checkScorerLayer,
       ladderResolverLayer,
-      projectVocabularyLayer(ctx.location.project.directory),
+      projectVocabularyLayer({root: ctx.location.project.directory, harvest}),
     ),
   ).pipe(Effect.provideContext(platform), Effect.orDie)
+  yield* ctx.bundler.transform((editor) => editor.add(cssHarvestHooks(harvest)))
   const targets = yield* makeTargets
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {

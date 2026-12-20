@@ -13,7 +13,19 @@ describe('the check reads a built region against the design it came from', () =>
   const REGION: Region = {model: 'fom', key: '0:1'}
 
   const DIALECT: Dialect = {
-    tokens: [{name: '--space-4', value: '16px', scheme: 'any', source: 'tokens.css', from: 'parsed'}],
+    tokens: [
+      {
+        name: '--space-4',
+        value: '16px',
+        scheme: 'any',
+        condition: '',
+        roles: ['spacing'],
+        source: 'tokens.css',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+    scale: null,
     authored: (token) => `var(${token})`,
     containerQueries: false,
   }

@@ -113,6 +113,7 @@ const readAmounted = (input: {
 }): Amounted => {
   const {resolved} = input
   if (resolved.tier === 'token') return {amount: {token: resolved.token, as: resolved.authored}}
+  if (resolved.tier === 'utility') return {amount: {token: resolved.className, as: resolved.className}}
   if (resolved.tier === 'unit') {
     const {name} = resolved.declaration
     return {amount: {token: name, as: authoredCount({name, multiple: resolved.multiple})}}

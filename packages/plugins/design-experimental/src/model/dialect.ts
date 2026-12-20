@@ -4,18 +4,40 @@ export type AuthoredForm = string
 
 export type TokenScheme = 'light' | 'dark' | 'any'
 
-export type TokenSource = 'parsed' | 'cssom'
+export type TokenSource = 'parsed' | 'cssom' | 'bundler'
+
+export type TokenRole = 'spacing' | 'color'
 
 export type TokenEntry = {
   readonly name: string
   readonly value: string
   readonly scheme: TokenScheme
+  readonly condition: string
+  readonly roles: readonly TokenRole[]
   readonly source: string
   readonly from: TokenSource
 }
 
+export type UtilityEntry = {
+  readonly className: string
+  readonly property: string
+  readonly value: string
+  readonly condition: string
+  readonly roles: readonly TokenRole[]
+  readonly px: number | null
+  readonly source: string
+}
+
+export type ScaleEntry = {
+  readonly name: string
+  readonly value: string
+  readonly px: number
+}
+
 export type Dialect = {
   readonly tokens: readonly TokenEntry[]
+  readonly utilities: readonly UtilityEntry[]
+  readonly scale: ScaleEntry | null
   readonly authored: (token: string) => AuthoredForm | null
   readonly containerQueries: boolean
 }
@@ -30,6 +52,7 @@ export type UnitDeclaration = {readonly name: string; readonly value: string}
 
 export type Resolved =
   | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm}
+  | {readonly tier: 'utility'; readonly className: string}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
   | {readonly tier: 'unit'; readonly multiple: number; readonly declaration: UnitDeclaration}
   | {readonly tier: 'escape'; readonly px: number; readonly why: string}

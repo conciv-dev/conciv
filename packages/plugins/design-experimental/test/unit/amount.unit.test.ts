@@ -3,7 +3,7 @@ import {AmountSchema, PercentSchema} from '../../src/hints/amount.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit} from '../../src/resolve/unit-fit.js'
-import {makeDialect, readTokens} from '../../src/vocabulary/project-vocabulary.js'
+import {readDialect, harvestCss, joinHarvests} from '../../src/vocabulary/css-harvest.js'
 
 describe('an amount', () => {
   it('takes a token with its authored form, and the resolver names one only where the project it reads has it', () => {
@@ -15,17 +15,24 @@ describe('an amount', () => {
         --space-3: 0.75rem;
         --radius-sm: 4px;
         --brand: #ff0000;
-        --space-brand: var(--brand);
       }
       .card { --space-9: 36px; }
+      .row { gap: var(--space-2); padding-block: var(--space-3); }
+      .chip { border-radius: var(--radius-sm); color: var(--brand); }
     `
-    const tokens = readTokens({source: 'app/tokens.css', css})
-    expect(tokens.map((token) => token.name)).toEqual(['--space-2', '--space-3'])
-    expect(tokens.every((token) => token.from === 'parsed' && token.source === 'app/tokens.css')).toBe(true)
+    const harvest = harvestCss({source: 'app/tokens.css', css, from: 'parsed'})
+    expect(harvest.declared.map((entry) => entry.name)).toEqual(['--space-2', '--space-3', '--radius-sm', '--brand'])
+    expect(harvest.utilities).toEqual([])
 
-    const dialect = makeDialect({tokens, containerQueries: false})
+    const dialect = readDialect(harvest)
+    const rolesNamed = (name: string) => dialect.tokens.find((token) => token.name === name)?.roles
+    expect(rolesNamed('--space-2')).toEqual(['spacing'])
+    expect(rolesNamed('--space-3')).toEqual(['spacing'])
+    expect(rolesNamed('--radius-sm')).toEqual([])
+    expect(rolesNamed('--brand')).toEqual(['color'])
+    expect(dialect.tokens.every((token) => token.from === 'parsed' && token.source === 'app/tokens.css')).toBe(true)
     expect(dialect.authored('--space-2')).toBe('var(--space-2)')
-    expect(dialect.authored('--radius-sm')).toBe(null)
+    expect(dialect.authored('--space-9')).toBe(null)
 
     const gap = ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect, unit: null})
     expect(gap).toEqual({tier: 'token', token: '--space-2', authored: 'var(--space-2)'})
@@ -38,6 +45,56 @@ describe('an amount', () => {
     const offScale = ladderResolver.resolve({value: {property: 'gap', px: 30}, dialect, unit: null})
     expect(offScale).toMatchObject({tier: 'escape', px: 30})
     expect(offScale.tier === 'escape' && offScale.why).toContain('--space-3')
+
+    const built = `
+      @layer theme {
+        :root, :host { --spacing: 0.25rem; --accent: #17888c; }
+      }
+      :root[data-theme='dark'] { --accent: #4fd1c8; }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) { --accent: #4fd1c8; }
+      }
+      @layer utilities {
+        .gap-1 { gap: var(--spacing); }
+        .gap-x-4 { column-gap: calc(var(--spacing) * 4); }
+        .text-accent { color: var(--accent); }
+        .flex { display: flex; }
+        .card-shell { border: 1px solid var(--accent); background: none; }
+        .a .b { gap: var(--spacing); }
+      }
+    `
+    const build = readDialect(joinHarvests([harvestCss({source: 'styles.css', css: built, from: 'bundler'})]))
+    expect(build.utilities.map((utility) => [utility.className, utility.property, utility.px])).toEqual([
+      ['gap-1', 'gap', 4],
+      ['gap-x-4', 'column-gap', 16],
+      ['text-accent', 'color', null],
+      ['flex', 'display', null],
+    ])
+    expect(build.utilities.find((utility) => utility.className === 'gap-x-4')?.roles).toEqual(['spacing'])
+    expect(build.tokens.find((token) => token.name === '--spacing')?.roles).toEqual(['spacing'])
+    expect(
+      build.tokens
+        .filter((token) => token.name === '--accent')
+        .map((token) => [token.value, token.condition, token.scheme]),
+    ).toEqual([
+      ['#17888c', '', 'any'],
+      ['#4fd1c8', "[data-theme='dark']", 'dark'],
+      ['#4fd1c8', "@media (prefers-color-scheme: dark) and :not([data-theme='light'])", 'dark'],
+    ])
+    expect(build.tokens.find((token) => token.name === '--accent')?.roles).toEqual(['color'])
+    expect(build.scale).toEqual({name: '--spacing', value: '0.25rem', px: 4})
+
+    const columnGap = ladderResolver.resolve({value: {property: 'column-gap', px: 16}, dialect: build, unit: null})
+    expect(columnGap).toEqual({tier: 'utility', className: 'gap-x-4'})
+    expect(
+      columnGap.tier === 'utility' &&
+        AmountSchema.safeParse({token: columnGap.className, as: columnGap.className}).success,
+    ).toBe(true)
+    expect(ladderResolver.resolve({value: {property: 'padding-inline', px: 24}, dialect: build, unit: null})).toEqual({
+      tier: 'unit',
+      multiple: 6,
+      declaration: {name: '--spacing', value: '0.25rem'},
+    })
 
     expect(ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT, unit: null})).toEqual({
       tier: 'intrinsic',

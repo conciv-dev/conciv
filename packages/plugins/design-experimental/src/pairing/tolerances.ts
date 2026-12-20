@@ -17,7 +17,13 @@ export const MEASURED_TOLERANCES: Tolerances = {
 
 export const MEASURED_BAND = {incumbent: 0.05, margin: 1 - MEASURED_TOLERANCES.pairingNearestRatio, mint: 1, retire: 2}
 
-export const NO_DIALECT: Dialect = {tokens: [], authored: () => null, containerQueries: false}
+export const NO_DIALECT: Dialect = {
+  tokens: [],
+  utilities: [],
+  scale: null,
+  authored: () => null,
+  containerQueries: false,
+}
 
 export const PAGE_WIDTHS: readonly number[] = [1280]
 
