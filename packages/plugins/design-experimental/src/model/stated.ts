@@ -1,0 +1,18 @@
+import type {Ref} from './ref.js'
+
+export type Channel = 'position' | 'length' | 'angle' | 'area' | 'color'
+
+export type Spacing = {
+  readonly inside: number
+  readonly around: number
+  readonly contained: boolean
+}
+
+export type Stated = {
+  readonly design: Ref
+  readonly page: Ref
+  readonly channel: Channel
+  readonly property: string
+  readonly spacing: {readonly design: Spacing; readonly page: Spacing} | null
+  readonly separation: {readonly design: number; readonly page: number; readonly apart: number} | null
+}

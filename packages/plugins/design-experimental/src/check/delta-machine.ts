@@ -68,7 +68,7 @@ const readAxis = (properties: Readonly<Record<string, string>>): Flow['axis'] | 
   return COLUMNS.includes(display) ? 'column' : null
 }
 
-const judgeFlow = (hint: Flow, style: CssomNode): Outcome => {
+const scoreFlow = (hint: Flow, style: CssomNode): Outcome => {
   if (!declares(style, FLOWS)) return ABSENT
   const axis = readAxis(style.properties)
   if (axis === null) return ABSENT
@@ -77,7 +77,7 @@ const judgeFlow = (hint: Flow, style: CssomNode): Outcome => {
 
 const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
 
-const judgeEscape = (hint: Escape, style: CssomNode, extent: number): Outcome => {
+const scoreEscape = (hint: Escape, style: CssomNode, extent: number): Outcome => {
   if (!declares(style, FAMILY[hint.property] ?? [hint.property])) return ABSENT
   const px = readPixels(style.properties[hint.property])
   if (px === null) return ABSENT
@@ -96,28 +96,26 @@ const GAP_PROPERTIES: Readonly<Record<Gap['axis'], readonly string[]>> = {
 
 const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left']
 
-const judgeAsked = (input: {
-  readonly style: CssomNode
-  readonly properties: readonly string[]
-  readonly extent: number
-}): Outcome => ({
-  verdict: 'violated',
-  observed:
-    input.properties.map((property) => input.style.properties[property]).find((value) => value !== undefined) ?? null,
-  alternatives: bandsAcross(input.extent),
+const observedIn = (style: CssomNode, properties: readonly string[]): string | null =>
+  properties.map((property) => style.properties[property]).find((value) => value !== undefined) ?? null
+
+const unscored = (style: CssomNode, properties: readonly string[]): Outcome => ({
+  verdict: 'advisory',
+  observed: observedIn(style, properties),
+  alternatives: ONE,
 })
 
-const judge = (input: {readonly hint: Hint; readonly target: string; readonly measured: Measured}): Outcome | null => {
+const score = (input: {readonly hint: Hint; readonly target: string; readonly measured: Measured}): Outcome | null => {
   const style = input.measured.cssom.byKey[input.target]
   const box = input.measured.dom.byKey[input.target]?.box
   if (style === undefined || box === undefined) return null
   const {hint} = input
   const extent = Math.max(box.w, box.h)
-  if (hint.kind === 'flow') return judgeFlow(hint, style)
-  if (hint.kind === 'escape') return judgeEscape(hint, style, extent)
-  if (hint.kind === 'gap') return judgeAsked({style, properties: GAP_PROPERTIES[hint.axis], extent})
-  if (hint.kind === 'pad') return judgeAsked({style, properties: PAD_PROPERTIES, extent})
-  if (hint.kind === 'fill' || hint.kind === 'align') return judgeAsked({style, properties: NO_PROPERTIES, extent})
+  if (hint.kind === 'flow') return scoreFlow(hint, style)
+  if (hint.kind === 'escape') return scoreEscape(hint, style, extent)
+  if (hint.kind === 'gap') return unscored(style, GAP_PROPERTIES[hint.axis])
+  if (hint.kind === 'pad') return unscored(style, PAD_PROPERTIES)
+  if (hint.kind === 'fill' || hint.kind === 'align') return unscored(style, NO_PROPERTIES)
   return ABSENT
 }
 
@@ -137,11 +135,11 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const target = hint.target.key
     const pair = pairs.get(target)
     if (pair === undefined) return NO_DELTAS
-    const judged = input.observed.flatMap((measured) => {
-      const outcome = judge({hint, target, measured})
+    const scored = input.observed.flatMap((measured) => {
+      const outcome = score({hint, target, measured})
       return outcome === null ? [] : [outcome]
     })
-    const outcome = worst(judged)
+    const outcome = worst(scored)
     const expectedByChance = ONE / outcome.alternatives
     const undistinguished = expectedByChance >= reportWhenExpectedByChanceBelow
     return [

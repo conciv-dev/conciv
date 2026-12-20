@@ -1263,3 +1263,38 @@ spends that budget and settles nothing, which is the same mistake as letting one
 the whole read. So the window is opened on the sign-in page and left open, and the read fails at once
 with `FIGMA_SIGN_IN` — which names the profile and says to call again. The context is held for the
 plugin's life, so the next call reuses that same window, by then signed in, with a full budget.
+
+## A page is scored against a design, and nothing judges it
+
+There was a `judge` in `check/`, and under it `judgeAsked` answered `violated` without comparing
+anything. Every `pad`, `gap`, `fill` and `align` hint was a violation by construction, so a region
+carrying any of them read `broken` whatever the page did. A section with 80px of padding, against a
+design asking for 80px, was reported as a violation. Only `flow` and `escape` ever compared, which is
+why they were the only kinds that could come back honoured.
+
+The concept is gone. There is one concept, the scorer, and it reads the measured tolerances that were
+derived from the research rather than inventing a rule at the call site.
+
+What it must not do is compare pixels, and the research is specific about why. Spacing has no pixel
+budget: only relative distances carry grouping (Kubovy & Wagemans), so a spacing change matters **iff it
+flips which grouping wins**, which is a pass or a fail with no constant in it, and a container's border
+outranks any spacing inside it (Palmer's common region). Position is two regimes rather than one number:
+edges meant to line up are a vernier task at about a pixel, and an element placed against a reference
+some distance away tolerates a few percent of that distance (Weber, after Westheimer). Colour is ΔE00
+against a just-noticeable difference, not an RGB distance. The channels are ordered tightest to loosest
+— position, length, angle, area, colour (Cleveland & McGill) — and the comparison is asymmetric, because
+a thing the design has and the build lacks is not the same as a thing the build adds (Tversky). Nothing
+is reported at all unless its expected number of false alarms under a random-layout null is below one
+(the a-contrario principle), which is the one parameter in the whole arrangement.
+
+So the shape is two layers. The scorer reads a tree of raw facts: per paired node, per channel, what the
+design states and what the page measured, in whatever units the channel is natural in. Pixels live
+there, and they stay there. What the agent receives is rendered from the result, in the project's own
+vocabulary — `py-20`, `gap-6`, a sentence naming what disagrees — and carries no pixel, because a pixel
+is not a thing an agent can act on in a codebase that writes tokens.
+
+That also retires the single word verdict as the headline. A comparison is a decomposition, not a
+judgement: what the design has and the build is missing, what the build adds, and how far apart the
+paired things are, each reported in its own channel. GOSPA is the model for that decomposition, though
+as the research notes it is an evaluation instrument first, so the harness uses it whole and the tool
+surface reports the parts the agent can act on.

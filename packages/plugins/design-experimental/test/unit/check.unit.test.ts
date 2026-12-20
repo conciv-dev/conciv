@@ -148,7 +148,7 @@ describe('the check reads a built region against the design it came from', () =>
     return {hints, deltas: deltaMachine({hash: 'one', hints, observed, pairs: edges, region: REGION}, null).deltas}
   }
 
-  it('asks for the gap as the token the project names rather than a pixel, reports the wider gap the page was built with as violated, and holds the agreeing flow honoured', () => {
+  it('asks for the gap as the token the project names rather than a pixel, leaves the wider gap the page was built with unscored until the scorer reads grouping, and holds the agreeing flow honoured', () => {
     const built = check({
       key: '0',
       fingerprint: null,
@@ -161,7 +161,8 @@ describe('the check reads a built region against the design it came from', () =>
     expect(built.hints.filter((hint) => hint.kind === 'gap')).toMatchObject([
       {amount: {token: '--space-4', as: 'var(--space-4)'}, axis: 'row'},
     ])
-    expect(built.deltas.filter((delta) => delta.honoured === 'violated')).toMatchObject([
+    expect(built.deltas.filter((delta) => delta.honoured === 'violated')).toEqual([])
+    expect(built.deltas.filter((delta) => delta.honoured === 'advisory')).toMatchObject([
       {hint: {kind: 'gap'}, observed: '140px', pair: {left: {key: '0:1'}}},
     ])
     expect(built.deltas.filter((delta) => delta.honoured === 'honoured')).toMatchObject([
