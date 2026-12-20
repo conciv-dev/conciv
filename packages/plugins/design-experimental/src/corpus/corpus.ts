@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
 import type {
   AutoLayout,
+  CssomNode,
   DomNode,
   FomAnchor,
   FomConstraints,
@@ -33,6 +34,8 @@ const DomRowSchema = z.object({
   kids: z.number().int().nonnegative(),
   truth: z.string().nullable(),
   also: z.array(z.string()).optional(),
+  bg: z.string().optional(),
+  color: z.string().optional(),
 })
 
 const DomFileSchema = z.union([
@@ -364,6 +367,32 @@ const domTree = (rows: readonly DomRow[]): Tree<DomNode> =>
     },
   })
 
+const readStatedFills = (row: DomRow): Readonly<Record<string, string>> => ({
+  ...(row.bg === undefined ? {} : {'background-color': row.bg}),
+  ...(row.color === undefined ? {} : {color: row.color}),
+})
+
+const cssomTree = (rows: readonly DomRow[]): Tree<CssomNode> => {
+  const byKey: Record<string, CssomNode> = {}
+  for (const row of rows)
+    byKey[nodeKey(row.i)] = {
+      key: nodeKey(row.i),
+      fingerprint: null,
+      declarations: [],
+      properties: readStatedFills(row),
+      container: null,
+    }
+  const {roots} = childrenIndex(
+    rows,
+    (row) => nodeKey(row.i),
+    (row) => (row.parent === null ? null : nodeKey(row.parent)),
+  )
+  const [only, ...rest] = roots
+  const root = only === undefined ? undefined : byKey[nodeKey(only.i)]
+  if (root === undefined || rest.length > 0) throw new Error('a corpus page side needs exactly one root node')
+  return {root, byKey}
+}
+
 const hasArea = (row: FomRow) => row.box.w > 0 && row.box.h > 0
 
 const readGold = (input: {readonly rows: readonly DomRow[]; readonly fom: readonly FomRow[]}): readonly GoldLink[] => {
@@ -434,6 +463,7 @@ export const loadCorpusPage = async (entry: {
     kind: 'fom-dom',
     left: fomTree(fom),
     right: domTree(rows),
+    styles: cssomTree(rows),
     gold: readGold({rows, fom}),
   }
 }

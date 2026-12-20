@@ -202,6 +202,7 @@ export type Delta = {
   readonly expectedByChance: number;
 };
 export type DeltaInput = Hashed & {
+  readonly agreements: Readonly<Record<string, Agreement>>;
   readonly hints: readonly Hint[];
   readonly observed: readonly Measured[];
   readonly pairs: readonly Edge[];
@@ -412,6 +413,7 @@ export type LabelledPage = {
   readonly kind: EdgeKind;
   readonly left: Tree<AnyNode>;
   readonly right: Tree<AnyNode>;
+  readonly styles: Tree<CssomNode>;
   readonly gold: readonly GoldLink[];
 };
 export type LayoutInput = Hashed & {
@@ -1390,6 +1392,7 @@ export declare const ChangeSchema: z.ZodObject<{
     at: z.ZodNumber;
   }, z.core.$strip>>>;
 }, z.core.$strip>;
+export declare const CHANNEL_MAX: number;
 export declare const ChannelOrderSchema: z.ZodTuple<[z.ZodLiteral<"position">, z.ZodLiteral<"length">, z.ZodLiteral<"angle">, z.ZodLiteral<"area">, z.ZodLiteral<"color">], null>;
 export declare const CHECK_DEADLINE: {
   ms: number;
@@ -2095,8 +2098,7 @@ export declare const ChSchema: z.ZodString;
 export declare const Collapser: Context.Service<Collapser, Collapser>;
 export declare const ColorToleranceSchema: z.ZodObject<{
   flatAreaDeltaE2000: z.ZodNumber;
-  textAndEdgeDeltaE2000: z.ZodNumber;
-  spatialFilter: z.ZodLiteral<"s-cielab">;
+  provisionalTextAndEdgeDeltaE2000: z.ZodNumber;
 }, z.core.$strict>;
 export declare const contentMoved: (sides: PairedSides) => boolean;
 export declare const ContestSchema: z.ZodObject<{
@@ -5133,6 +5135,18 @@ export declare const PageScoreSchema: z.ZodObject<{
     error: z.ZodNumber;
   }, z.core.$strict>;
   flips: z.ZodNumber;
+  filled: z.ZodObject<{
+    readings: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+      surface: z.ZodEnum<{
+        flat: "flat";
+        "text-or-edge": "text-or-edge";
+      }>;
+      deltaE2000: z.ZodNumber;
+    }, z.core.$strict>>>;
+    beyondProvisional: z.ZodNumber;
+    designUnstated: z.ZodNumber;
+    pageUnstated: z.ZodNumber;
+  }, z.core.$strict>;
 }, z.core.$strict>;
 export declare const PageStampSchema: z.ZodObject<{
   node: z.ZodString;
@@ -5615,6 +5629,18 @@ export declare const ReportSchema: z.ZodObject<{
     error: z.ZodNumber;
   }, z.core.$strict>;
   flips: z.ZodNumber;
+  filled: z.ZodObject<{
+    readings: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+      surface: z.ZodEnum<{
+        flat: "flat";
+        "text-or-edge": "text-or-edge";
+      }>;
+      deltaE2000: z.ZodNumber;
+    }, z.core.$strict>>>;
+    beyondProvisional: z.ZodNumber;
+    designUnstated: z.ZodNumber;
+    pageUnstated: z.ZodNumber;
+  }, z.core.$strict>;
   perPage: z.ZodReadonly<z.ZodArray<z.ZodObject<{
     page: z.ZodString;
     placed: z.ZodObject<{
@@ -5624,6 +5650,18 @@ export declare const ReportSchema: z.ZodObject<{
       error: z.ZodNumber;
     }, z.core.$strict>;
     flips: z.ZodNumber;
+    filled: z.ZodObject<{
+      readings: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+        surface: z.ZodEnum<{
+          flat: "flat";
+          "text-or-edge": "text-or-edge";
+        }>;
+        deltaE2000: z.ZodNumber;
+      }, z.core.$strict>>>;
+      beyondProvisional: z.ZodNumber;
+      designUnstated: z.ZodNumber;
+      pageUnstated: z.ZodNumber;
+    }, z.core.$strict>;
   }, z.core.$strict>>>;
   fitted: z.ZodReadonly<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;
@@ -7508,8 +7546,7 @@ export declare const TolerancesSchema: z.ZodObject<{
   areaOverlapPercent: z.ZodString;
   color: z.ZodObject<{
     flatAreaDeltaE2000: z.ZodNumber;
-    textAndEdgeDeltaE2000: z.ZodNumber;
-    spatialFilter: z.ZodLiteral<"s-cielab">;
+    provisionalTextAndEdgeDeltaE2000: z.ZodNumber;
   }, z.core.$strict>;
   spacing: z.ZodObject<{
     groupingWinsByRatio: z.ZodString;
@@ -7579,6 +7616,7 @@ export default _default
 // #endregion
 
 // #region Referenced (internal)
+type Agreement = 'agrees' | 'differs' | 'unstated';
 type CallerSession = Tool.Context['sessionId'];
 declare const FigmaBrowser: Context.Service<FigmaBrowser, FigmaBrowser>;
 type Held = Aligned & {

@@ -2,7 +2,7 @@ import {Context, type Effect} from 'effect'
 import {z} from 'zod'
 import type {DesignError} from '../errors/errors.js'
 import type {EdgeKind} from '../model/edge.js'
-import type {AnyNode} from '../model/nodes.js'
+import type {AnyNode, CssomNode} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import type {Pairing} from './pair.js'
@@ -37,6 +37,7 @@ export type LabelledPage = {
   readonly kind: EdgeKind
   readonly left: Tree<AnyNode>
   readonly right: Tree<AnyNode>
+  readonly styles: Tree<CssomNode>
   readonly gold: readonly GoldLink[]
 }
 
@@ -54,10 +55,23 @@ export const PlacedSchema = z.strictObject({
 
 export type Placed = z.infer<typeof PlacedSchema>
 
+const FillReadingSchema = z.strictObject({
+  surface: z.enum(['flat', 'text-or-edge']),
+  deltaE2000: z.number().finite().nonnegative(),
+})
+
+const FilledSchema = z.strictObject({
+  readings: z.array(FillReadingSchema).readonly(),
+  beyondProvisional: CountSchema,
+  designUnstated: CountSchema,
+  pageUnstated: CountSchema,
+})
+
 export const PageScoreSchema = z.strictObject({
   page: PageNameSchema,
   placed: PlacedSchema,
   flips: CountSchema,
+  filled: FilledSchema,
 })
 
 export type PageScore = z.infer<typeof PageScoreSchema>
@@ -65,6 +79,7 @@ export type PageScore = z.infer<typeof PageScoreSchema>
 export const ReportSchema = z.strictObject({
   placed: PlacedSchema,
   flips: CountSchema,
+  filled: FilledSchema,
   perPage: z.array(PageScoreSchema).readonly(),
   fitted: z.array(PageNameSchema).readonly(),
 })

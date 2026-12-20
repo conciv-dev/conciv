@@ -84,6 +84,9 @@ describe('the scorer reads colour in the shapes the plugin holds', () => {
     expect(scoreColor({design: SLATE_950, page: 'var(--background)', surface: 'flat'})).toBe('unstated')
     expect(scoreColor({design: SLATE_950, page: 'oklch(0.13 0.028 261.7)', surface: 'flat'})).toBe('unstated')
     expect(scoreColor({design: {r: 2, g: 6, b: 23}, page: 'rgb(2, 6, 23)', surface: 'flat'})).toBe('unstated')
+    expect(scoreColor({design: SLATE_950, page: 'rgba(0, 0, 0, 0)', surface: 'flat'})).toBe('unstated')
+    expect(scoreColor({design: SLATE_950, page: '#00000000', surface: 'flat'})).toBe('unstated')
+    expect(scoreColor({design: {...SLATE_950, a: 0}, page: 'rgb(2, 6, 23)', surface: 'flat'})).toBe('unstated')
   })
 })
 

@@ -1,3 +1,5 @@
+export const CHANNEL_MAX = 255
+
 export type Color = {
   readonly r: number
   readonly g: number

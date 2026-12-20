@@ -60,6 +60,15 @@ describe('the bench', () => {
     expect(unedited.flips).toBe(nothingMoved)
     expect(report.flips).toBeLessThan(scored?.placed.matched ?? 0)
 
+    const fillsTheGoldLinksAlreadyCarry = 20
+    const filled = scored?.filled
+    expect(report.filled).toEqual(filled)
+    expect(filled?.readings.length).toBeGreaterThan(fillsTheGoldLinksAlreadyCarry)
+    expect(filled?.readings.every((reading) => Number.isFinite(reading.deltaE2000))).toBe(true)
+    expect(filled?.readings.some((reading) => reading.surface === 'flat')).toBe(true)
+    expect(filled?.readings.some((reading) => reading.surface === 'text-or-edge')).toBe(true)
+    expect(filled?.pageUnstated).toBeGreaterThan(nothingMoved)
+
     const contest = await Effect.runPromise(corpusBench.compare({base: report, challenger: again}))
     expect(contest).toEqual({
       pages: [{page: 'chal1-figma', base: scored?.placed, challenger: scored?.placed}],

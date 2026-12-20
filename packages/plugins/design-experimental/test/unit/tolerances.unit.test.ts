@@ -9,7 +9,7 @@ describe('the tolerance set', () => {
     lengthPx: 2,
     angleDegrees: 1.5,
     areaOverlapPercent: '5%',
-    color: {flatAreaDeltaE2000: 1, textAndEdgeDeltaE2000: 2.3, spatialFilter: 's-cielab'},
+    color: {flatAreaDeltaE2000: 1, provisionalTextAndEdgeDeltaE2000: 2.3},
     spacing: {groupingWinsByRatio: '3 / 2', outrankedBy: 'containment'},
     pairingNearestRatio: 0.8,
     asymmetry: {missingCost: 3, extraCost: 1},
@@ -22,6 +22,8 @@ describe('the tolerance set', () => {
     expect(TolerancesSchema.safeParse(placementAsLength).success).toBe(false)
     const colourAsChannels = {...measured, color: {r: 4, g: 4, b: 4}}
     expect(TolerancesSchema.safeParse(colourAsChannels).success).toBe(false)
+    const colourFilteredAsAnImage = {...measured, color: {...measured.color, spatialFilter: 's-cielab'}}
+    expect(TolerancesSchema.safeParse(colourFilteredAsAnImage).success).toBe(false)
     const spacingInPixels = {...measured, spacing: {groupingWinsByRatio: '8px', outrankedBy: 'containment'}}
     expect(TolerancesSchema.safeParse(spacingInPixels).success).toBe(false)
     const positionLooserThanLength = {...measured, alignmentPx: 6}

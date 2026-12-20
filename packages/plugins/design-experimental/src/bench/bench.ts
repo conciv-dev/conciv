@@ -1,4 +1,5 @@
 import {Effect} from 'effect'
+import {deltaE2000, readLab} from '../check/color-scorer.js'
 import type {DesignError} from '../errors/errors.js'
 import type {Mapping} from '../model/mapping.js'
 import {CANDIDATES_KEPT, runPairing} from '../pairing/pair.js'
@@ -6,6 +7,7 @@ import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../pairing/toleran
 import type {Bench, Contest, Edit, LabelledPage, PageScore, Placed, Report} from '../services/bench.js'
 import type {Pairing} from '../services/pair.js'
 import {applyEdit, WRAPPED} from './edits.js'
+import {readDesignFill, readPageFill, type DesignFill} from './fill.js'
 
 const BENCH_DEADLINE = {ms: 120_000}
 
@@ -46,6 +48,35 @@ export const accountFor = (input: {
   return {matched, missed, spurious, error}
 }
 
+const accountForFills = (input: {readonly page: LabelledPage; readonly mapping: Mapping}): PageScore['filled'] => {
+  const readings: {surface: DesignFill['surface']; deltaE2000: number}[] = []
+  let designUnstated = 0
+  let pageUnstated = 0
+  for (const edge of input.mapping.edges) {
+    const left = input.page.left.byKey[edge.left.key]
+    if (left === undefined) continue
+    const fill = readDesignFill(left)
+    const design = fill === null ? null : readLab(fill.color)
+    if (fill === null || design === null) {
+      designUnstated += 1
+      continue
+    }
+    const stated = readPageFill(input.page.styles.byKey[edge.right.key], fill.surface)
+    const page = stated === null ? null : readLab(stated)
+    if (page === null) {
+      pageUnstated += 1
+      continue
+    }
+    readings.push({surface: fill.surface, deltaE2000: deltaE2000(design, page)})
+  }
+  const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000} = MEASURED_TOLERANCES.color
+  const beyond = readings.filter(
+    (reading) =>
+      reading.deltaE2000 > (reading.surface === 'flat' ? flatAreaDeltaE2000 : provisionalTextAndEdgeDeltaE2000),
+  )
+  return {readings, beyondProvisional: beyond.length, designUnstated, pageUnstated}
+}
+
 const countFlips = (input: {
   readonly before: ReadonlyMap<string, string>
   readonly after: ReadonlyMap<string, string>
@@ -75,7 +106,12 @@ const measurePage = (input: {
       const after = yield* pairPage({page: edited, pairing: input.pairing})
       flips += countFlips({before, after: readChosen(after.value), edit})
     }
-    return {page: input.page.page, placed: accountFor({gold: input.page.gold, chosen: before}), flips}
+    return {
+      page: input.page.page,
+      placed: accountFor({gold: input.page.gold, chosen: before}),
+      flips,
+      filled: accountForFills({page: input.page, mapping: settled.value}),
+    }
   })
 
 const addPlaced = (totals: Placed, next: Placed): Placed => ({
@@ -87,6 +123,15 @@ const addPlaced = (totals: Placed, next: Placed): Placed => ({
 
 const NO_PLACEMENTS: Placed = {matched: 0, missed: 0, spurious: 0, error: 0}
 
+const addFilled = (totals: PageScore['filled'], next: PageScore['filled']): PageScore['filled'] => ({
+  readings: [...totals.readings, ...next.readings],
+  beyondProvisional: totals.beyondProvisional + next.beyondProvisional,
+  designUnstated: totals.designUnstated + next.designUnstated,
+  pageUnstated: totals.pageUnstated + next.pageUnstated,
+})
+
+const NO_FILLS: PageScore['filled'] = {readings: [], beyondProvisional: 0, designUnstated: 0, pageUnstated: 0}
+
 export const corpusBench: Bench = {
   run: (input) =>
     Effect.gen(function* run() {
@@ -96,6 +141,7 @@ export const corpusBench: Bench = {
       const report: Report = {
         placed: scores.reduce((totals, score) => addPlaced(totals, score.placed), NO_PLACEMENTS),
         flips: scores.reduce((total, score) => total + score.flips, 0),
+        filled: scores.reduce((totals, score) => addFilled(totals, score.filled), NO_FILLS),
         perPage: scores,
         fitted: input.corpus.fit.map((page) => page.page),
       }

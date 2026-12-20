@@ -35,6 +35,7 @@ export var Catalog /* const */
 export var Cel /* const */
 export var celLayer /* const */
 export var ChangeSchema /* const */
+export var CHANNEL_MAX /* const */
 export var ChannelOrderSchema /* const */
 export var CHECK_DEADLINE /* const */
 export var CheckInputSchema /* const */
