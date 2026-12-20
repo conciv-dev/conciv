@@ -6,6 +6,7 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {withConciv} from '../../src/core/nextjs.js'
+import concivPrelude from '../../src/nextjs/prelude-loader.js'
 import {test} from '../utils/unplugin-test.js'
 
 describe('withConciv', () => {
@@ -143,16 +144,50 @@ describe('withConciv', () => {
     })
   })
 
-  test('the webpack hook keeps the engine out of edge bundles, compiles instrumentation first in node dev, and runs the user hook after', async () => {
+  test('the webpack hook keeps the engine out of edge bundles, compiles instrumentation first in node dev, and runs the user hook after, and Turbopack gets a prelude rule for each configured plugin that exports an early runtime', async () => {
     const project = tempDir('next-app-')
     mkdirSync(join(project, 'src'))
     writeFileSync(join(project, 'src', 'instrumentation.ts'), '')
-    const config = await withConciv({
-      webpack: (webpackConfig: {resolve?: {alias?: Record<string, string | false>}}) => ({
-        ...webpackConfig,
-        resolve: {alias: {...webpackConfig.resolve?.alias, user: 'kept'}},
+    const withRuntime = join(project, 'node_modules', '@acme', 'with-runtime')
+    const without = join(project, 'node_modules', '@acme', 'without-runtime')
+    mkdirSync(withRuntime, {recursive: true})
+    mkdirSync(without, {recursive: true})
+    writeFileSync(
+      join(withRuntime, 'package.json'),
+      JSON.stringify({
+        name: '@acme/with-runtime',
+        exports: {'.': './dist/index.js', './runtime-entry': './dist/runtime-entry.js'},
       }),
-    })
+    )
+    writeFileSync(
+      join(without, 'package.json'),
+      JSON.stringify({name: '@acme/without-runtime', exports: {'.': './dist/index.js'}}),
+    )
+
+    const config = await withConciv(
+      {
+        webpack: (webpackConfig: {resolve?: {alias?: Record<string, string | false>}}) => ({
+          ...webpackConfig,
+          resolve: {alias: {...webpackConfig.resolve?.alias, user: 'kept'}},
+        }),
+      },
+      {plugins: [without, [withRuntime, {}]]},
+    )
+
+    const rules = z
+      .record(z.string(), z.array(z.object({loader: z.string(), options: z.object({specifier: z.string()})})))
+      .parse(config.turbopack?.rules)
+    expect(Object.keys(rules)).toEqual(['*.ts', '*.tsx', '*.jsx'])
+    for (const use of Object.values(rules)) {
+      expect(use.map((step) => step.options.specifier)).toEqual(['@acme/with-runtime/runtime-entry'])
+      expect(use[0]?.loader.endsWith('nextjs/prelude-loader.js')).toBe(true)
+    }
+
+    const specifier = '@acme/with-runtime/runtime-entry'
+    const context = {getOptions: () => ({specifier})}
+    const once = concivPrelude.call(context, "'use client'\nexport const a = 1")
+    expect(once).toBe(`'use client'\nimport ${JSON.stringify(specifier)}\nexport const a = 1`)
+    expect(concivPrelude.call(context, once)).toBe(once)
 
     const edge = config.webpack?.({resolve: {alias: {}}}, {nextRuntime: 'edge'})
     expect(edge?.resolve?.alias).toEqual({

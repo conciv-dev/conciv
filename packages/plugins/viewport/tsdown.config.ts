@@ -10,6 +10,7 @@ export default defineConfig([
     exports: {
       customExports: (exports) => ({
         ...exports,
+        './runtime-entry': './dist/runtime-entry.js',
         './plugin-experimental': {types: './dist/plugin-experimental.d.cts', default: './dist/plugin-experimental.cjs'},
       }),
     },

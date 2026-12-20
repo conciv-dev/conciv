@@ -1,12 +1,4 @@
-import {extname} from 'node:path'
 import type {Engine} from '@conciv/backend'
-
-const SCRIPT_EXTENSIONS = ['', '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts']
-
-export function isScriptModule(id: string): boolean {
-  const [path = ''] = id.split(/[?#]/)
-  return SCRIPT_EXTENSIONS.includes(extname(path))
-}
 
 export function makePluginBundlerHooks(engine: () => Engine | undefined | Promise<Engine | undefined>) {
   return {

@@ -26,6 +26,7 @@
     ".": "./dist/index.js",
     "./rpc": "./dist/rpc.js",
     "./package.json": "./package.json",
+    "./runtime-entry": "./dist/runtime-entry.js",
     "./plugin-experimental": {
       "types": "./dist/plugin-experimental.d.cts",
       "default": "./dist/plugin-experimental.cjs"
@@ -84,6 +85,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 18
+    "testBudget": 17
   }
 }
