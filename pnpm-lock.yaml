@@ -6718,6 +6718,9 @@ importers:
       '@floating-ui/dom':
         specifier: 'catalog:'
         version: 1.8.0
+      '@solid-primitives/mutation-observer':
+        specifier: 'catalog:'
+        version: 1.2.4(solid-js@1.9.20)
       '@tiptap/core':
         specifier: 'catalog:'
         version: 3.32.1(@tiptap/pm@3.32.1)
