@@ -4,11 +4,10 @@ import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {useConnected} from '../app/engine-provider.js'
 import {usePreferences} from '../app/preferences-provider.js'
-import {createSimpleContext} from '../app/simple-context.js'
 import {usePanel, usePanelOpen} from '../lib/panel-address.js'
 import {usePlacement} from './placement.js'
 
-function reportPanelToHost(): Record<string, never> {
+export function createHostReport(): void {
   const platform = usePlatform()
   const connected = useConnected()
   const preferences = usePreferences()
@@ -62,11 +61,4 @@ function reportPanelToHost(): Record<string, never> {
     onCleanup(() => cancelAnimationFrame(frame))
   })
   makeEventListener(window, 'resize', report)
-  return {}
 }
-
-export const {provider: HostReportProvider} = createSimpleContext({
-  name: 'HostReport',
-  gate: false,
-  init: reportPanelToHost,
-})

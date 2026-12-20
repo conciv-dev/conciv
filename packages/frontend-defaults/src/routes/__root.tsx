@@ -10,7 +10,7 @@ import {useEngine} from '../app/engine-provider.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {PlacementProvider, usePlacement} from '../shell/placement.js'
-import {HostReportProvider} from '../shell/host-report.js'
+import {createHostReport} from '../shell/host-report.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
 import {PanelProvider, usePanel} from '../lib/panel-address.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
@@ -53,9 +53,7 @@ function AppRoot() {
                 <PluginPanelKeys />
                 <PanelProvider>
                   <PlacementProvider>
-                    <HostReportProvider>
-                      <RootChrome />
-                    </HostReportProvider>
+                    <RootChrome />
                   </PlacementProvider>
                 </PanelProvider>
                 <PluginOverlay />
@@ -73,6 +71,7 @@ function RootChrome() {
   const preferences = usePreferences()
   const panel = usePanel()
   const placement = usePlacement()
+  createHostReport()
   createShellShortcuts()
 
   return (
