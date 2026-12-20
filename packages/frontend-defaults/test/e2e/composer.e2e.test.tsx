@@ -12,6 +12,7 @@ import {mountShell} from '../utils/mount-shell.js'
 import {composerEngine} from '../utils/sample-engines.js'
 import {elsewhereSession, ENGINE_HARNESS, harness, mentionAgent} from '../utils/sample-data.js'
 import {reviewNotesPlugin} from '../utils/sample-plugins.js'
+import {PLACED_SIZE, returningUser} from '../utils/returning-user.js'
 
 describe('the composer menus', () => {
   test('a pick from the slash list or the model menu, Escape and an outside click each close the menu and give the composer its focus back at once', async () => {
@@ -857,6 +858,17 @@ describe('the composer actions menu', () => {
     expect(input).toHaveTextContent('Second task')
     expect(screen.queryByRole('article', {name: 'You: Second task'})).not.toBeInTheDocument()
     expect(engine.sent()).toHaveLength(1)
+  })
+
+  test('a panel smaller than the window opens the menu above the composer, inside the panel', async () => {
+    const user = userEvent.setup({delay: null})
+    await mountShell({engine: returningUser({...PLACED_SIZE, 'launcher-spot': {triggerCorner: 'top-left'}})})
+
+    const trigger = await screen.findByRole('button', {name: 'More composer actions'})
+    await user.click(trigger)
+    const menu = await screen.findByRole('menu', {name: 'More composer actions'})
+    await expect.poll(() => menu.getBoundingClientRect().top).toBeGreaterThan(0)
+    expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top)
   })
 })
 
