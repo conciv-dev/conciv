@@ -1,3 +1,4 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import {Effect, type Scope} from 'effect'
@@ -63,6 +64,21 @@ const devModeMcp = (client: Client): FigmaMcp => ({
     ),
 })
 
+const DEV_MODE_NAME = 'figma dev mode'
+
+const named = (client: Client): string => client.getServerVersion()?.name ?? 'a server that gave no name'
+
+const isDevMode = (client: Client): boolean => named(client).toLowerCase().includes(DEV_MODE_NAME)
+
+const identified = (client: Client): Effect.Effect<Client, DesignError> => {
+  if (isDevMode(client)) return Effect.succeed(client)
+  const answered = named(client)
+  return Log.warn('something other than Figma holds the Dev Mode port, it is not read as a design source', {
+    server: DEV_MODE_URL,
+    answered,
+  }).pipe(Effect.flatMap(() => Effect.fail(unreachable(`${answered} answered, not Figma`))))
+}
+
 export const connectDevMode: Effect.Effect<FigmaMcp, DesignError, Scope.Scope> = Effect.acquireRelease(
   Effect.tryPromise({
     try: async () => {
@@ -78,4 +94,4 @@ export const connectDevMode: Effect.Effect<FigmaMcp, DesignError, Scope.Scope> =
     }),
   ),
   (client) => Effect.promise(() => client.close()).pipe(Effect.ignore),
-).pipe(Effect.map(devModeMcp))
+).pipe(Effect.flatMap(identified), Effect.map(devModeMcp))

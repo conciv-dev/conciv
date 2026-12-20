@@ -46,10 +46,11 @@ const readMeasured = (reading: Measurement): readonly Measured[] | null => {
 
 const unreadable = (page: PageRef, detail: string) => designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
 
-const findTab = (ctx: Pages, page: PageRef) =>
-  ctx.browserTabs
-    .byId(BrowserTab.shape.id.parse(page.tab))
-    .pipe(Effect.mapError(() => designErrors.PAGE_GONE({page: page.tab})))
+const findTab = (ctx: Pages, page: PageRef) => {
+  const named = BrowserTab.shape.id.safeParse(page.tab)
+  if (!named.success) return Effect.fail(designErrors.PAGE_GONE({page: page.tab}))
+  return ctx.browserTabs.byId(named.data).pipe(Effect.mapError(() => designErrors.PAGE_GONE({page: page.tab})))
+}
 
 const browserMeasurer = (ctx: Pages): Measurer => ({
   read: (input) =>
