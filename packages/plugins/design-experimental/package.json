@@ -48,6 +48,7 @@
     "@conciv/client": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@effect/platform-node": "catalog:",
+    "@figma/rest-api-spec": "0.47.0",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
