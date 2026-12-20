@@ -1,8 +1,25 @@
-import {createContext, useContext} from 'solid-js'
-import {widgetErrors} from '@conciv/errors'
+import {useLocation, useRouter} from '@tanstack/solid-router'
 import type {PanelPlace} from '../shell/panel/place.js'
+import {createSimpleContext} from './simple-context.js'
 
-type PanelChrome = {
+export type ShellScreen = 'closed' | 'panel' | 'quick' | 'login' | 'pip'
+
+type ShellState = {screen: () => ShellScreen; open: () => boolean}
+
+export function createShellState(): ShellState {
+  const router = useRouter()
+  const shell = useLocation({
+    select: (location) => {
+      const matches = router.matchRoutes(location.pathname, location.search)
+      const screen = matches.findLast((match) => match.staticData.shell)?.staticData.shell ?? 'closed'
+      return {screen, open: screen === 'panel' && location.search.open === true}
+    },
+  })
+  return {screen: () => shell().screen, open: () => shell().open}
+}
+
+type PanelChromeParts = {
+  shell: ShellState
   close: () => void
   frame: (element: HTMLElement) => void
   panel: () => HTMLElement | undefined
@@ -10,10 +27,16 @@ type PanelChrome = {
   place: PanelPlace
 }
 
-export const PanelChromeContext = createContext<PanelChrome>()
-
-export function usePanelChrome(): PanelChrome {
-  const value = useContext(PanelChromeContext)
-  if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook: 'usePanelChrome', provider: 'the panel chrome provider'})
-  return value
-}
+export const {use: usePanelChrome, provider: PanelChromeProvider} = createSimpleContext({
+  name: 'PanelChrome',
+  gate: false,
+  init: (parts: PanelChromeParts) => ({
+    close: parts.close,
+    frame: parts.frame,
+    panel: parts.panel,
+    widget: parts.widget,
+    place: parts.place,
+    screen: parts.shell.screen,
+    open: parts.shell.open,
+  }),
+})

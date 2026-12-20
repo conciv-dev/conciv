@@ -3,6 +3,7 @@ import {ORPCError} from '@orpc/client'
 import {ensureLoggedIn} from '../app/login-provider.js'
 
 export const Route = createFileRoute('/pip/$sessionId')({
+  staticData: {shell: 'pip'},
   beforeLoad: ensureLoggedIn,
   loader: async ({context, params}) => {
     await context.conciv.queryClient

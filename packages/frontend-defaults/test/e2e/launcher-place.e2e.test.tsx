@@ -89,6 +89,7 @@ describe('docking on every edge and leaving the dock', () => {
     await user.click(button('Minimize conciv chat'))
     await expect.element(panel).not.toBeVisible()
     await expect.element(page.getByRole('button', {name: 'Show conciv launcher'})).toHaveFocus()
+    expect(screen.queryByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
     await expect.poll(() => boxOn(button('Show conciv launcher'))).toEqual(LEFT_TAB)
 
     await reload(['/'])

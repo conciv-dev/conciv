@@ -3,8 +3,6 @@ import {
   createRootRouteWithContext,
   retainSearchParams,
   stripSearchParams,
-  useLocation,
-  useMatchRoute,
   useRouterState,
   getRouteApi,
   useRouter,
@@ -50,7 +48,7 @@ import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
-import {PanelChromeContext} from '../app/panel-chrome.js'
+import {PanelChromeProvider, createShellState} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
@@ -172,30 +170,13 @@ function RootChrome(props: {session: () => string | null}) {
   const liveSessions = useLiveSessions()
   const preferences = usePreferences()
   const router = useRouter()
-  const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const latest =
-    <T,>(pending: () => T, settled: () => T) =>
-    (): T =>
-      routerPending() ? pending() : settled()
-  const sessionMatch = latest(
-    matchRoute({to: '/panel/$sessionId', fuzzy: true, pending: true}),
-    matchRoute({to: '/panel/$sessionId', fuzzy: true}),
-  )
-  const panelIndexMatch = latest(matchRoute({to: '/panel', pending: true}), matchRoute({to: '/panel'}))
-  const panelMatch = (): boolean => Boolean(sessionMatch()) || Boolean(panelIndexMatch())
-  const connectMatch = latest(matchRoute({to: '/panel/connect', pending: true}), matchRoute({to: '/panel/connect'}))
-  const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
-  const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
-  const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
+  const shell = createShellState()
   const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
-  const shutterOpen = useLocation({select: (location) => location.search.open === true})
-  const href = useLocation({select: (location) => location.href})
+  const href = useRouterState({select: (state) => state.location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = createLoginLocked()
-  const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
@@ -216,13 +197,13 @@ function RootChrome(props: {session: () => string | null}) {
       save: (value) => {
         const prior = kept.place.value()
         kept.place.save(value)
-        if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) {
+        if (!shell.open() && dockAllowed() && prior.kind !== value.kind) {
           focusWhenShown(() => (value.kind === 'docked' ? tabShown() : launcherVisible()))
         }
       },
     },
     seed,
-    open: panelOpen,
+    open: shell.open,
     sheet,
     launcherShown,
     dockAllowed,
@@ -247,7 +228,7 @@ function RootChrome(props: {session: () => string | null}) {
     sheet,
     dock,
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
-    isOpen: panelOpen,
+    isOpen: shell.open,
     open: () => void panel.open(),
     close: () => void panel.close(),
   })
@@ -261,14 +242,14 @@ function RootChrome(props: {session: () => string | null}) {
     morphing: launcherPlace.morphing,
     sheet,
     positionable: () => dockAllowed() && !phone(),
-    movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
+    movable: () => shell.open() && !phone() && settings.surface !== 'dock',
     reset: () => {
       kept.reset()
       launcherPlace.api().reset()
     },
   }
   const digitObstacle = createMemo((): EmitterRect | undefined => {
-    if (!panelOpen() || settings.surface === 'dock') return undefined
+    if (!shell.open() || settings.surface === 'dock') return undefined
     const box = launcherPlace.boxes().panel.box
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
@@ -277,7 +258,7 @@ function RootChrome(props: {session: () => string | null}) {
   const waiting = followCoreAttention({
     liveSessions,
     active: () => props.session(),
-    panelOpen,
+    panelOpen: shell.open,
     working,
   })
 
@@ -293,7 +274,7 @@ function RootChrome(props: {session: () => string | null}) {
     return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
   }
   const reportPanelState = () => {
-    const open = panelOpen()
+    const open = shell.open()
     events.dispatchEvent(
       new CustomEvent(PANEL_TOGGLED_EVENT, {
         detail: {
@@ -308,16 +289,16 @@ function RootChrome(props: {session: () => string | null}) {
     )
   }
   const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
+    if (!shell.open()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
     return openPanelOn(router, {
       waitingOn: sessionId,
-      onPanel: Boolean(panelMatch() || connectMatch()),
+      onPanel: shell.screen() === 'panel',
       state,
     })
   }
   followActingNotice({
     active: () => props.session(),
-    panelOpen,
+    panelOpen: shell.open,
     open: (sessionId) => showPanel(undefined, sessionId),
   })
   const closePanel = (restoreFocus = true): Promise<void> => {
@@ -342,11 +323,12 @@ function RootChrome(props: {session: () => string | null}) {
     })
   }
   const openStoredOnLoad = createReaction(() => {
-    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedMatch()) void showPanel(SYSTEM_MOVE)
+    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && shell.screen() === 'closed')
+      void showPanel(SYSTEM_MOVE)
   })
   openStoredOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
-    if (!preferences.stored().closeOnOutsideClick || !panelOpen() || settings.surface === 'dock') return
+    if (!preferences.stored().closeOnOutsideClick || !shell.open() || settings.surface === 'dock') return
     const root = rootEl?.getRootNode()
     const widget = root instanceof ShadowRoot ? root.host : rootEl
     if (widget && !event.composedPath().includes(widget)) void closePanel(false)
@@ -367,14 +349,14 @@ function RootChrome(props: {session: () => string | null}) {
       return showPanel()
     },
     close: () => {
-      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}})
-      return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
+      if (shell.screen() === 'login') return router.navigate({to: '/', search: {open: undefined}})
+      return shell.open() ? closePanel() : Promise.resolve()
     },
-    toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
+    toggle: () => (revealDock() || !shell.open() ? showPanel() : closePanel()),
   }
 
   createEffect(() => {
-    panelOpen()
+    shell.open()
     connected()
     launcherShown()
     launcherPlace.boxes()
@@ -383,7 +365,7 @@ function RootChrome(props: {session: () => string | null}) {
     let frame = 0
     const tick = () => {
       const rect = mascotRect()
-      const key = panelOpen() ? 'open' : rect ? [rect.x, rect.y, rect.width, rect.height].join(':') : 'none'
+      const key = shell.open() ? 'open' : rect ? [rect.x, rect.y, rect.width, rect.height].join(':') : 'none'
       if (key === lastKey) {
         stableFrames += 1
       }
@@ -400,7 +382,8 @@ function RootChrome(props: {session: () => string | null}) {
 
   onMount(() => {
     const opensOnLoad = () =>
-      (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
+      (settings.surface === 'dock' && shell.screen() === 'panel' && !shell.open()) ||
+      (settings.defaultOpen && shell.screen() === 'closed')
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
     onCleanup(platform.panel.setTarget(panel))
@@ -419,7 +402,7 @@ function RootChrome(props: {session: () => string | null}) {
 
   const switchQuick = () => {
     const revealed = revealDock()
-    if (quickMatch()) {
+    if (shell.screen() === 'quick') {
       if (!revealed) leaveQuick()
       return
     }
@@ -452,17 +435,16 @@ function RootChrome(props: {session: () => string | null}) {
       data-chat-width={preferences.stored().chatWidth}
       ref={(el) => (rootEl = el)}
     >
-      <PanelChromeContext.Provider
-        value={{
-          close: () => void panel.close(),
-          frame: setPanelElement,
-          panel: panelElement,
-          widget: () => rootEl,
-          place,
-        }}
+      <PanelChromeProvider
+        shell={shell}
+        close={() => void panel.close()}
+        frame={setPanelElement}
+        panel={panelElement}
+        widget={() => rootEl}
+        place={place}
       >
         <Outlet />
-      </PanelChromeContext.Provider>
+      </PanelChromeProvider>
       <Show when={launcherShown()}>
         <ShellFab
           ref={(el) => {
@@ -472,11 +454,11 @@ function RootChrome(props: {session: () => string | null}) {
             el.focus()
           }}
           tabRef={(el) => (tabEl = el)}
-          open={panelOpen}
+          open={shell.open}
           working={working}
           avoid={digitObstacle}
           suppressed={() => (layers.anyHiding() ? '' : undefined)}
-          locked={() => locked() && !panelOpen()}
+          locked={() => locked() && !shell.open()}
           waiting={waiting}
           onToggle={() => void panel.toggle()}
           layout={layout}

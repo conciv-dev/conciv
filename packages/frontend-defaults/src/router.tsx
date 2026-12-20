@@ -18,6 +18,7 @@ import {useLogin, type Login} from './app/login-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
+import type {ShellScreen} from './app/panel-chrome.js'
 import {RouteError} from './shell/route-error.js'
 import {SessionNotFound} from './shell/session-not-found.js'
 
@@ -137,6 +138,7 @@ declare module '@tanstack/solid-router' {
     sessionMenuOpened?: true
   }
   interface StaticDataRouteOption {
+    shell?: ShellScreen
     settingsTab?: {label: string; icon: IconName; order: number; pinned?: true}
   }
 }

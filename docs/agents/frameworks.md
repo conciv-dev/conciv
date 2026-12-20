@@ -11,7 +11,13 @@ Plugin rules are in `packages/plugins/AGENTS.md`; harness rules in `packages/har
   `useSearch`/`useNavigate`/`useParams`/`useLoaderData` imports there are a lint error.
 - Shared cross-route components read params with `useSearch({strict: false})`. Never mine
   `useRouterState().matches` and never hand-parse `window.location`: ask the router
-  (`router.matchRoutes`).
+  (`router.matchRoutes`). A reader that must answer for a navigation still in flight asks the router about
+  `useLocation`, which is already the destination: `matchRoute({pending: true})` only swaps the resolved
+  location for the latest one, and the router keeps no destination matches. Each screen names itself in
+  `staticData`, because `router.matchRoutes` builds matches whose `context` a `beforeLoad` has not filled yet
+  (`frontend-defaults/src/app/panel-chrome.ts:createShellState`).
+- `loaderDeps` is the loader's cache key, nothing else: "built-in Stale-While-Revalidate caching keyed on the
+  route's parsed pathname + `loaderDeps`". Never add it to make something outside a loader recompute.
 - Declare a search param on the shallowest route whose layout reads it; inheritance is
   downward-only. Children contribute their own defaults through `search.middlewares`, and masked
   defaults are stripped with `stripSearchParams`.
