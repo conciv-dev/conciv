@@ -7,11 +7,11 @@ import {createFakeEngine} from '@internal/test-utils'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 
 describe('logging in', () => {
-  test('a user who opens the widget after a sign-in link already spent gets the code entry, which says so, a browser with no token logs in with the code the dev server prints, is told in the address bar when the engine revokes it, with the composer locked, and logging in again gives the composer its focus back', async () => {
+  test('a user who opens the widget after a sign-in link already spent gets the code entry, which says so, a browser with no token logs in with the code the dev server prints, is told in the address bar when the engine revokes it, with the composer locked, a close on the login screen hands focus back to the launcher, and logging in again gives the composer its focus back', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({loggedIn: false}))
     const history = createMemoryHistory({initialEntries: ['/']})
-    await mountShell({engine, history, loginCode: '123456'})
+    const widget = await mountShell({engine, history, loginCode: '123456'})
 
     await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
     const spent = await screen.findByRole('dialog', {name: 'Authorize conciv'})
@@ -24,8 +24,12 @@ describe('logging in', () => {
 
     const fab = await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'})
     await browserInput.pointer([{target: fab, keys: '[MouseLeft>]'}, {coords: {x: 20, y: 400}}, {keys: '[/MouseLeft]'}])
-    const lockedTab = await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'})
-    await user.click(lockedTab)
+    await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
+    expect(await screen.findByRole('dialog', {name: 'Authorize conciv'})).toBeVisible()
+    await widget.run('close')
+    await expect.element(page.getByRole('dialog', {name: 'Authorize conciv'})).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', {name: 'Unauthorized. Authorize conciv'})).toHaveFocus()
+    await user.click(screen.getByRole('button', {name: 'Unauthorized. Authorize conciv'}))
     const dialog = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(dialog).toBeVisible()
     expect(history.location.pathname).toBe('/login')
