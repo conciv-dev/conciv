@@ -15,7 +15,7 @@ import {useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
-import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
+import {makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {ConcivRouterContext} from '../router.js'
 import {reportPanelToHost, usePlatform} from '../app/platform.js'
@@ -141,7 +141,7 @@ function RootChrome(props: {session: () => string | null}) {
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const onKindChanged = (docked: boolean) => focusWhenShown(() => (docked ? tabShown() : launcherVisible()))
-  const placement = createPlacement({panel: panelElement, onKindChanged})
+  const placement = createPlacement({panel: panelElement, widget: () => rootEl, onKindChanged})
   const tabShown = createMemo(() => placement.boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => placement.boxes().launcher.shown)
   const focusWhenShown = createReaction(() => (tabShown() ? placement.tab() : fabEl)?.focus())
@@ -245,17 +245,6 @@ function RootChrome(props: {session: () => string | null}) {
     makeEventListener(window, 'resize', report)
     onCleanup(platform.panel.setTarget({open, close, toggle}))
   })
-
-  createEventListener(
-    () => rootEl,
-    'keydown',
-    (event) => {
-      if (event.key !== 'Escape' || !placement.size.resizing()) return
-      event.stopPropagation()
-      placement.size.cancelResize(event)
-    },
-    {capture: true},
-  )
 
   const switchQuick = () => {
     const revealed = settings.surface === 'dock' && revealDock()

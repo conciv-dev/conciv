@@ -16,6 +16,7 @@ import {isDrawerPull, type Drag} from './launcher/place/place.drag.js'
 import type {PlaceApi} from './launcher/place/place.types.js'
 import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
+import {createEventListener} from '@solid-primitives/event-listener'
 import {useRouter} from '@tanstack/solid-router'
 import {closePanelAddress, openPanelHere, usePanelOpen} from '../lib/panel-address.js'
 import {useRpc} from '../app/engine-provider.js'
@@ -85,6 +86,7 @@ function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | unde
 
 export function createPlacement(options: {
   panel: Accessor<HTMLElement | undefined>
+  widget: Accessor<HTMLElement | undefined>
   onKindChanged: (docked: boolean) => void
 }): Placement {
   const settings = useSettings()
@@ -258,6 +260,16 @@ export function createPlacement(options: {
     open: () => setAddress(true),
     close: () => setAddress(false),
   })
+  createEventListener(
+    options.widget,
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || !panelSize.resizing()) return
+      event.stopPropagation()
+      panelSize.cancelResize(event)
+    },
+    {capture: true},
+  )
   return {
     layout,
     dock,
