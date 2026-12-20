@@ -10,7 +10,7 @@ import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {AddressBar} from './address-bar.js'
 import {useCoreTitlebarItems} from './core-titlebar-items.js'
-import {TITLEBAR_BUTTON} from './title-bar/title-bar-classes.js'
+import {TITLEBAR_BAR_ICON, TITLEBAR_BUTTON} from './title-bar/title-bar-classes.js'
 import {TitlebarItem} from '@conciv/frontend-plugin-api'
 import type {SessionMeta} from '@conciv/protocol'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
@@ -19,7 +19,7 @@ import {useSettings} from '../app/preferences-provider.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
-import {ContextSummary} from '../pane/context-tracker.js'
+import {ContextSummary, hasContextUsage} from '../pane/context-tracker.js'
 import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices, useAnnounce} from './notice-context.js'
 import {usePopOut} from './pop-out.js'
@@ -37,6 +37,7 @@ const LIGHTS = 'flex items-center gap-2'
 const LIGHT =
   'relative before:content-empty before:absolute before:-inset-1 size-3.5 shrink-0 p-0 rounded-pill cursor-pointer focus-ring hover:opacity-80'
 const ROW_BUTTON = `focus-ring rounded-lg ${TITLEBAR_BUTTON}`
+const BAR_ACTION = `focus-ring rounded-lg ${TITLEBAR_BAR_ICON} shrink-0`
 const ROW_ICON = 'block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
 const POP_OUT_LIGHT = `${LIGHT} trans-press press-scale bg-warning`
@@ -57,16 +58,53 @@ const SESSIONS_HOLD = 'sessions'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 
-function SettingsRow(props: {sessionId: string}): JSX.Element {
+function useSettingsLink(sessionId: () => string) {
   const exit = useSettingsExitLink()
   const fromView = useSettingsReturnView()
-  const link = () =>
+  return () =>
     exit() ??
     linkOptions({
       to: '/panel/$sessionId/settings',
-      params: {sessionId: props.sessionId},
+      params: {sessionId: sessionId()},
       search: {from: fromView()},
     })
+}
+
+function SettingsButton(props: {sessionId: string}): JSX.Element {
+  const link = useSettingsLink(() => props.sessionId)
+  const open = useSettingsExitLink()
+  const titleBar = useTitleBar()
+  return (
+    <Show when={titleBar?.().roomy ?? false}>
+      <TitleBar.Fade
+        asChild={(fadeProps) => (
+          <Tooltip.Root>
+            <Tooltip.Trigger
+              {...fadeProps({class: `${BAR_ACTION} ${CURRENT}`})}
+              asChild={(triggerProps) => (
+                <Link
+                  {...link()}
+                  {...triggerProps({
+                    class: cn(buttonClass({variant: 'ghost', size: 'none'})),
+                    'aria-label': 'Settings',
+                    'aria-current': open() === undefined ? undefined : 'page',
+                  })}
+                >
+                  <SlidersHorizontal class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              )}
+            />
+            <Tooltip.Content>Settings</Tooltip.Content>
+          </Tooltip.Root>
+        )}
+      />
+    </Show>
+  )
+}
+
+function SettingsRow(props: {sessionId: string}): JSX.Element {
+  const exit = useSettingsExitLink()
+  const link = useSettingsLink(() => props.sessionId)
   return (
     <Popover.Context>
       {(popover) => (
@@ -254,8 +292,11 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
           status={[...coreItems(), ...pluginHost.items(TitlebarItem).map((item) => item.value)]}
           onReload={reload}
           onStop={() => void pane.chat().stop()}
+          actions={<SettingsButton sessionId={params().sessionId} />}
         >
-          <SettingsRow sessionId={params().sessionId} />
+          <SiteCard.Narrow>
+            <SettingsRow sessionId={params().sessionId} />
+          </SiteCard.Narrow>
           <Show when={panelChrome.place.positionable()}>
             <PositionRow place={panelChrome.place} />
           </Show>
@@ -338,15 +379,17 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
                 <div class="py-0.5">
                   <hr class={RAIL_MENU_SEPARATOR} />
                 </div>
-                <span class={RAIL_MENU_LABEL}>
-                  <span class="block text-cap-box">Context</span>
-                </span>
-                <Suspense fallback={<UsagePending />}>
-                  <ContextSummary usage={usage()} />
-                </Suspense>
-                <div class="py-0.5">
-                  <hr class={RAIL_MENU_SEPARATOR} />
-                </div>
+                <Show when={hasContextUsage(usage())}>
+                  <span class={RAIL_MENU_LABEL}>
+                    <span class="block text-cap-box">Context</span>
+                  </span>
+                  <Suspense fallback={<UsagePending />}>
+                    <ContextSummary usage={usage()} />
+                  </Suspense>
+                  <div class="py-0.5">
+                    <hr class={RAIL_MENU_SEPARATOR} />
+                  </div>
+                </Show>
                 <Show when={chatShown()}>
                   <Popover.CloseTrigger
                     asChild={(closeProps) => (

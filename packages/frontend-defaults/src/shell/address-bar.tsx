@@ -152,7 +152,7 @@ function SiteInfo(
       <Popover.Positioner>
         <Popover.Content aria-label="Connection" class={INFO}>
           {props.children}
-          <div class={INFO_SEPARATOR}>
+          <div class={`${INFO_SEPARATOR} first:hidden`}>
             <hr class={INFO_RULE} />
           </div>
           <div class={INFO_ROW}>
@@ -455,6 +455,7 @@ export function AddressBar(
     sources?: readonly AddressSource[]
     working: boolean
     status: readonly TitlebarItem[]
+    actions?: JSX.Element
     onReload: () => void
     onStop: () => void
   }>,
@@ -647,6 +648,7 @@ export function AddressBar(
             )}
           />
         </Show>
+        {props.actions}
       </Combobox.Control>
       <ItemList groups={collection().group()} query={query().trim()} />
     </Combobox.Root>

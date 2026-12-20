@@ -121,6 +121,10 @@ function billingTokens(usage: UsageSnapshot): number {
   return (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)
 }
 
+export function hasContextUsage(usage: UsageSnapshot | null): boolean {
+  return usage !== null && deriveContext(usage).hasData
+}
+
 function deriveContext(usage: UsageSnapshot | null) {
   const used = usage ? contextUsedTokens(usage) : undefined
   const maxTokens = usage?.contextWindow

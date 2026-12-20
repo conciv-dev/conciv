@@ -226,7 +226,7 @@ describe('docking on every edge and leaving the dock', () => {
 
     await user.click(await screen.findByRole('button', {name: 'Session options'}))
     const options = await screen.findByRole('dialog', {name: 'Session options'})
-    await dragTo(within(options).getByText('Context'), {x: 640, y: 300})
+    await dragTo(within(options).getByText('Session'), {x: 640, y: 300})
     await expect.poll(() => boxOn(drawer)).toEqual(docked)
     await user.keyboard('{Escape}')
     await expect.element(options).not.toBeVisible()
