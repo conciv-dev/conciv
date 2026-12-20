@@ -57,13 +57,13 @@ export type HintReading = {
   readonly region: Region
 }
 
-type Side = {readonly start: number; readonly size: number}
+export type Side = {readonly start: number; readonly size: number}
 
 type Amounted = {readonly amount: Amount} | {readonly escape: Escape}
 
 type Placed = {readonly node: FomNode; readonly dom: DomNode}
 
-const along = (box: Box, axis: Axis): Side =>
+export const along = (box: Box, axis: Axis): Side =>
   axis === 'row' ? {start: box.x, size: box.w} : {start: box.y, size: box.h}
 
 const hugs = (boxes: readonly Box[]): Box | null => {
@@ -85,7 +85,7 @@ const readInsets = (outer: Box, inner: Box): Insets => ({
 
 const NOTHING_ASKED = 0
 
-const readSmallestGap = (sides: readonly Side[]): number | null => {
+export const readSmallestGap = (sides: readonly Side[]): number | null => {
   const ordered = sides.toSorted((left, right) => left.start - right.start)
   const gaps = ordered.flatMap((side, at) => {
     const previous = ordered[at - 1]

@@ -1,12 +1,13 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {deltaMachine} from '../check/delta-machine.js'
+import {readAgreements} from '../check/stated-tree.js'
 import {designErrors} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Mapping} from '../model/mapping.js'
-import type {DomNode, Measured} from '../model/nodes.js'
+import type {FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
@@ -43,14 +44,23 @@ const NO_HINTS: readonly Hint[] = []
 const readDeltas = (input: {
   readonly mapping: Mapping
   readonly hints: readonly Hint[]
-  readonly page: Tree<DomNode> | null
+  readonly design: Tree<FomNode>
+  readonly page: Measured | null
   readonly observed: readonly Measured[]
   readonly region: Region
 }): readonly Delta[] => {
   if (input.page === null) return NO_DELTAS
-  const hash = `${input.page.root.key}:${input.region.key}:${input.mapping.revision}`
+  const hash = `${input.page.dom.root.key}:${input.region.key}:${input.mapping.revision}`
+  const agreements = readAgreements({design: input.design, page: input.page, mapping: input.mapping})
   return deltaMachine(
-    {hash, hints: input.hints, observed: input.observed, pairs: input.mapping.edges, region: input.region},
+    {
+      hash,
+      agreements,
+      hints: input.hints,
+      observed: input.observed,
+      pairs: input.mapping.edges,
+      region: input.region,
+    },
     null,
   ).deltas
 }
@@ -113,7 +123,14 @@ export const designCheckTool = (input: {
       const deltas =
         mapping === null
           ? NO_DELTAS
-          : readDeltas({mapping, hints, page: built, observed: measured.value, region: args.region})
+          : readDeltas({
+              mapping,
+              hints,
+              design: tree,
+              page: first ?? null,
+              observed: measured.value,
+              region: args.region,
+            })
       const output: CheckOutput = {
         region: args.region,
         verdict: mapping === null ? 'not-yet' : scorer.verdict(readScored({mapping, complete, deltas})),
