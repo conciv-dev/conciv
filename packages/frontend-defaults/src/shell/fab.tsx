@@ -1,6 +1,7 @@
 import {Show, Suspense, createMemo, createUniqueId, untrack, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMediaQuery} from '@solid-primitives/media'
+import {useMatchRoute, useRouterState, type RegisteredRouter, type UseMatchRouteOptions} from '@tanstack/solid-router'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip, cn} from '@conciv/ui-kit-system'
 import {Mascot, robotSkin, type EmitterRect} from '@conciv/mascot/solid'
@@ -104,19 +105,28 @@ function fabClass(options: {towardStart: boolean; footer: boolean}): string {
 export function ShellFab(props: {
   ref: (el: HTMLButtonElement) => void
   place: Placement
-  open: () => boolean
   working: () => boolean
   waiting: () => readonly AttentionNotice[]
   onToggle: () => void
 }): JSX.Element {
   const fabId = createUniqueId()
   const settings = useSettings()
+  const matchRoute = useMatchRoute()
+  const addressOpen = useRouterState({select: (state) => state.location.search.open === true})
+  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
+  const showing = (opts: UseMatchRouteOptions<RegisteredRouter, string, string>) => {
+    const pending = matchRoute({...opts, pending: true})
+    const settled = matchRoute(opts)
+    return () => Boolean(routerPending() ? pending() : settled())
+  }
+  const onPanel = showing({to: '/panel', fuzzy: true})
+  const panelOpen = () => onPanel() && addressOpen()
   const layers = useLayers()
   const suppressed = () => (layers.anyHiding() ? '' : undefined)
   const loginLocked = createLoginLocked()
-  const locked = () => loginLocked() && !props.open()
+  const locked = () => loginLocked() && !panelOpen()
   const avoid = createMemo((): EmitterRect | undefined => {
-    if (!props.open() || settings.surface === 'dock') return undefined
+    if (!panelOpen() || settings.surface === 'dock') return undefined
     const box = props.place.boxes().panel.box
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
@@ -164,19 +174,19 @@ export function ShellFab(props: {
               onBlur={() => setReveal('focusVisible', false)}
               inert={suppressed() !== undefined}
               aria-hidden={suppressed() === undefined ? undefined : true}
-              aria-label={fabLabel(props.open(), badge())}
+              aria-label={fabLabel(panelOpen(), badge())}
               aria-busy={props.working()}
               aria-haspopup={locked() ? 'dialog' : undefined}
-              aria-expanded={locked() ? undefined : props.open()}
+              aria-expanded={locked() ? undefined : panelOpen()}
               aria-controls={locked() ? undefined : 'conciv-chat-panel'}
             >
               <Suspense>
                 <Show when={attending()}>
-                  <span class={props.open() ? FAB_BUSY : `${FAB_BUSY} ${FAB_ATTN}`} aria-hidden="true" />
+                  <span class={panelOpen() ? FAB_BUSY : `${FAB_BUSY} ${FAB_ATTN}`} aria-hidden="true" />
                 </Show>
               </Suspense>
               <span class={FAB_ROBOT}>
-                <FabRobot open={props.open} working={props.working} avoid={avoid} />
+                <FabRobot open={panelOpen} working={props.working} avoid={avoid} />
                 <Show when={!locked() && props.waiting().length > 0}>
                   <span class={FAB_COUNT} aria-hidden="true">
                     <span class={COUNT_BADGE_DIGITS}>{props.waiting().length}</span>
@@ -209,7 +219,7 @@ export function ShellFab(props: {
                 )}
               </Show>
             </Tooltip.Trigger>
-            <Tooltip.Content>{fabLabel(props.open(), null)}</Tooltip.Content>
+            <Tooltip.Content>{fabLabel(panelOpen(), null)}</Tooltip.Content>
           </Tooltip.Root>
         )
       }}

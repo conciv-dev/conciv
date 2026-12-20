@@ -306,7 +306,6 @@ function RootChrome(props: {session: () => string | null}) {
             focus.focusPart()
           }}
           place={placement}
-          open={panelOpen}
           working={working}
           waiting={waiting}
           onToggle={() => void toggle()}
