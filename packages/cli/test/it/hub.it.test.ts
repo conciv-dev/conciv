@@ -1,9 +1,10 @@
-import {spawn} from 'node:child_process'
+import {spawn, type ChildProcess} from 'node:child_process'
 import {once} from 'node:events'
 import {realpathSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
 import {join} from 'node:path'
+import {createInterface} from 'node:readline'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
@@ -599,16 +600,50 @@ describe('the hub', () => {
       }
     }
 
-    test('exits when the agent that started it is killed outright, even though a sibling process still holds the write end of its stdin so no end of input ever arrives', async () => {
+    const OpeningReplySchema = z.object({jsonrpc: z.literal('2.0'), id: z.literal(1), result: z.unknown()})
+
+    const died = async (child: ChildProcess, what: string): Promise<never> => {
+      await once(child, 'exit')
+      throw new Error(`${what} exited with code ${String(child.exitCode)} before it was ready`)
+    }
+
+    const opening = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {protocolVersion: '2025-11-25', capabilities: {}, clientInfo: {name: 'orphan-check', version: '1'}},
+    }
+
+    test('exits when the agent can no longer read its answers, its stdin still open and its parent alive, and exits when the agent that started it is killed outright, even though a sibling process still holds the write end of its stdin so no end of input ever arrives', async () => {
       const home = tempDir('hub-orphan-')
       const bin = createRequire(import.meta.url).resolve('@conciv/cli/bin')
+      const unread = spawn(process.execPath, [bin, 'mcp', 'serve', '--agent', 'claude'], {
+        env: {CONCIV_HOME: home, HOME: home, PATH: process.env.PATH ?? ''},
+        stdio: ['pipe', 'pipe', 'inherit'],
+      })
+      try {
+        const lines = createInterface({input: unread.stdout})
+        unread.stdin.write(`${JSON.stringify(opening)}\n`)
+        const [answer] = await Promise.race([once(lines, 'line'), died(unread, 'the hub')])
+        OpeningReplySchema.parse(JSON.parse(z.string().parse(answer)))
+        lines.close()
+        unread.stdout.destroy()
+        unread.stdin.write(`${JSON.stringify({jsonrpc: '2.0', id: 2, method: 'ping', params: {}})}\n`)
+        await once(unread, 'exit')
+        expect(unread.exitCode).toBe(0)
+      } finally {
+        unread.kill('SIGKILL')
+      }
+
       const agent = spawn(process.execPath, [join(import.meta.dirname, '../fixtures/orphan-hub.js'), bin, home], {
         stdio: ['ignore', 'pipe', 'inherit'],
       })
       const announced = new Promise<string>((resolve) => {
         agent.stdout.setEncoding('utf8').once('data', resolve)
       })
-      const pids = PidsSchema.parse(JSON.parse(await announced))
+      const pids = PidsSchema.parse(
+        JSON.parse(await Promise.race([announced, died(agent, 'the agent that starts the hub')])),
+      )
       try {
         expect(running(pids.hub)).toBe(true)
         process.kill(z.number().parse(agent.pid), 'SIGKILL')
@@ -616,7 +651,7 @@ describe('the hub', () => {
         await expect.poll(() => running(pids.hub)).toBe(false)
       } finally {
         if (running(pids.hub)) process.kill(pids.hub, 'SIGKILL')
-        process.kill(pids.sibling, 'SIGKILL')
+        if (running(pids.sibling)) process.kill(pids.sibling, 'SIGKILL')
       }
     })
   })
