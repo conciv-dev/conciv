@@ -5,10 +5,14 @@ import type {AttentionNotice} from '../app/attention.js'
 import {useSettings} from '../app/preferences-provider.js'
 import type {FocusReturn} from './host-focus.js'
 
+export function usePanelShutterOpen(): () => boolean {
+  return useRouterState({select: (state) => state.location.search.open === true})
+}
+
 export function usePanelOpen(): () => boolean {
   const matchRoute = useMatchRoute()
   const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const shutterOpen = useRouterState({select: (state) => state.location.search.open === true})
+  const shutterOpen = usePanelShutterOpen()
   const panelPending = matchRoute({to: '/panel', fuzzy: true, pending: true})
   const panelSettled = matchRoute({to: '/panel', fuzzy: true})
   const closedPending = matchRoute({to: '/', pending: true})

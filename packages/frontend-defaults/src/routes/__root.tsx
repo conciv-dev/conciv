@@ -1,4 +1,11 @@
-import {Outlet, createRootRouteWithContext, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
+import {
+  Outlet,
+  createRootRouteWithContext,
+  retainSearchParams,
+  stripSearchParams,
+  useMatchRoute,
+  useRouterState,
+} from '@tanstack/solid-router'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {Show, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -16,7 +23,7 @@ import {ShellFab} from '../shell/fab.js'
 import {createPlacement} from '../shell/placement.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
 import {createFocusReturn} from '../lib/host-focus.js'
-import {usePanelCommands, usePanelOpen} from '../lib/panel-address.js'
+import {usePanelCommands, usePanelOpen, usePanelShutterOpen} from '../lib/panel-address.js'
 import {useRoutedSessions} from '../lib/routed-sessions.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
@@ -76,6 +83,12 @@ function RootChrome() {
   const routedSessions = useRoutedSessions()
   const preferences = usePreferences()
   const panelOpen = usePanelOpen()
+  const addressOpen = usePanelShutterOpen()
+  const matchRoute = useMatchRoute()
+  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
+  const closedPending = matchRoute({to: '/', pending: true})
+  const closedSettled = matchRoute({to: '/'})
+  const onClosed = () => Boolean(routerPending() ? closedPending() : closedSettled())
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const placement = createPlacement({
     panel: panelElement,
@@ -118,13 +131,12 @@ function RootChrome() {
     open: (sessionId) => openPanel(undefined, sessionId),
   })
   const openOnLoad = () => {
-    const docked = settings.surface === 'dock'
-    const hostOpens = settings.defaultOpen
-    const userOpens = !settings.fromHost.defaultOpen && preferences.openOnLoad()
-    if (!panelOpen() && (docked || hostOpens || userOpens)) void openPanel(SYSTEM_MOVE)
+    const opens = settings.fromHost.defaultOpen ? settings.defaultOpen : preferences.openOnLoad()
+    if (onClosed() && opens) void openPanel(SYSTEM_MOVE)
   }
   const armOpenOnLoad = createReaction(openOnLoad)
   onMount(() => {
+    if (settings.surface === 'dock' && !addressOpen()) void openPanel(SYSTEM_MOVE)
     if (preferences.status() === 'success') openOnLoad()
     else armOpenOnLoad(() => preferences.status() === 'success')
   })
