@@ -139,13 +139,12 @@ export type ComContext = {
   readonly page: string;
   readonly route: string;
 };
-export type ComNode = Hashed & {
+export type ComNode = Identified & {
   readonly project: string;
   readonly session: string;
   readonly page: string;
   readonly route: string;
   readonly site: string;
-  readonly instance: string;
   readonly fingerprint: Fingerprint;
 };
 export type ContainerContext = {
@@ -175,7 +174,7 @@ export type Coverage = {
   readonly missing: readonly Ref[];
   readonly extra: readonly Ref[];
 };
-export type CssomNode = Hashed & {
+export type CssomNode = Identified & {
   readonly declarations: readonly Declaration[];
   readonly properties: Readonly<Record<string, string>>;
   readonly container: ContainerContext | null;
@@ -235,7 +234,7 @@ export type Dialect = {
   readonly authored: (_: string) => AuthoredForm | null;
   readonly containerQueries: boolean;
 };
-export type DomNode = Hashed & {
+export type DomNode = Identified & {
   readonly tag: string;
   readonly box: Box;
   readonly text: string | null;
@@ -286,6 +285,7 @@ export type Fill = z.infer<typeof FillSchema>;
 export type Fingerprint = string & {
   readonly [fingerprint]: true;
 };
+export type Fingerprints = z.infer<typeof FingerprintsSchema>;
 export type Fitted = {
   readonly shift: Shift;
   readonly scale: number;
@@ -301,7 +301,7 @@ export type FomConstraints = {
 };
 export type FomGrowth = 'fixed' | 'hug' | 'fill';
 export type FomKind = 'frame' | 'group' | 'text' | 'vector' | 'image' | 'instance' | 'component';
-export type FomNode = Hashed & {
+export type FomNode = Identified & {
   readonly name: string;
   readonly kind: FomKind;
   readonly box: Box;
@@ -372,6 +372,10 @@ export type HintReading = {
   readonly region: Region;
 };
 export type IconStep = z.infer<typeof IconStepSchema>;
+export type Identified = {
+  readonly key: string;
+  readonly fingerprint: Fingerprint | null;
+};
 export type Insets = {
   readonly top: number;
   readonly right: number;
@@ -428,6 +432,7 @@ export type Mapping = {
   readonly standings: readonly StandingEntry[];
   readonly at: (_: Ref) => Standing | null;
   readonly revision: number;
+  readonly fingerprints: Fingerprints | null;
 };
 export type MappingStore = {
   readonly read: (_: MappingTarget) => Effect$1.Effect<Mapping | null, DesignError>;
@@ -506,6 +511,11 @@ export type Pair = (_: {
   readonly deadline: Deadline;
 }) => Effect$1.Effect<Answer<Mapping>, DesignError>;
 export type PairedPage = z.infer<typeof PairedPageSchema>;
+export type PairedSides = {
+  readonly mapping: Mapping;
+  readonly left: Tree<Identified>;
+  readonly right: Tree<Identified>;
+};
 export type Pairing = {
   readonly candidates: Candidates;
   readonly scorer: ScorerFactory;
@@ -705,7 +715,7 @@ export type SourceMap = {
 };
 export type SpacingTolerance = z.infer<typeof SpacingToleranceSchema>;
 export type Specificity = readonly [number, number, number];
-export type SrcNode = Hashed & {
+export type SrcNode = Identified & {
   readonly site: string;
   readonly component: string;
   readonly props: Props;
@@ -2054,6 +2064,7 @@ export declare const ColorToleranceSchema: z.ZodObject<{
   textAndEdgeDeltaE2000: z.ZodNumber;
   spatialFilter: z.ZodLiteral<"s-cielab">;
 }, z.core.$strict>;
+export declare const contentMoved: (sides: PairedSides) => boolean;
 export declare const ContestSchema: z.ZodObject<{
   pages: z.ZodReadonly<z.ZodArray<z.ZodObject<{
     page: z.ZodString;
@@ -3329,6 +3340,7 @@ export declare const FillSchema: z.ZodObject<{
     zero: "zero";
   }>;
 }, z.core.$strict>;
+export declare const FingerprintsSchema: z.ZodRecord<z.ZodString, z.ZodInt>;
 export declare const fitTerms: (input: {
   readonly left: readonly Sided[];
   readonly right: readonly Sided[];
@@ -5009,7 +5021,7 @@ export declare const PageScoreSchema: z.ZodObject<{
   flips: z.ZodNumber;
 }, z.core.$strict>;
 export declare const PageStampSchema: z.ZodObject<{
-  hash: z.ZodString;
+  node: z.ZodString;
   key: z.ZodString;
   site: z.ZodString;
   tag: z.ZodString;
@@ -5395,6 +5407,7 @@ export declare const readPageStamps: (ctx: Pages, input: {
   readonly page: PageRef;
   readonly deadline: Deadline;
 }) => Effect$1.Effect<readonly PageStamp[], DesignError>;
+export declare const readPairedFingerprints: (sides: PairedSides) => Fingerprints | null;
 export declare const readPins: (mapping: Mapping) => number;
 export declare const readPlacement: (node: AnyNode) => Placement | null;
 export declare const readProps: (node: JSXOpeningElement) => Props;
@@ -5593,7 +5606,13 @@ export declare const settleTarget: (input: SettleInput) => Effect$1.Effect<{
   design: Tree<FomNode>;
   page: Tree<DomNode>;
 } | {
-  value: Mapping;
+  value: {
+    edges: readonly Edge[];
+    standings: readonly StandingEntry[];
+    at: (node: Ref) => Standing | null;
+    revision: number;
+    fingerprints: Record<string, number> | null;
+  };
   complete: boolean;
   pending: {
     model: "com" | "cssom" | "dom" | "fom" | "src";
@@ -5685,7 +5704,7 @@ export declare const Stamper: Context.Service<Stamper, Stamper>;
 export declare const stamperLayer: Layer.Layer<Stamper, never, MappingStore | FileSystem.FileSystem>;
 export declare const StampingSchema: z.ZodObject<{
   stamps: z.ZodArray<z.ZodObject<{
-    hash: z.ZodString;
+    node: z.ZodString;
     key: z.ZodString;
     site: z.ZodString;
     tag: z.ZodString;
@@ -7167,6 +7186,7 @@ export declare const StoredMappingSchema: z.ZodObject<{
     }, z.core.$strict>], "state">;
   }, z.core.$strict>>>;
   revision: z.ZodNumber;
+  fingerprints: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodInt>>;
 }, z.core.$strict>;
 export declare const storeFailed: (cause: {
   readonly message: string;
@@ -7329,6 +7349,22 @@ export declare const targets: import("drizzle-orm/sqlite-core").SQLiteTableWithC
       isAutoincrement: false;
       hasRuntimeDefault: false;
       enumValues: [string, ...string[]];
+      baseColumn: never;
+      identity: undefined;
+      generated: undefined;
+    }, {}>;
+    fingerprints: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+      name: string;
+      tableName: "targets";
+      dataType: "object json";
+      data: Record<string, number>;
+      driverParam: string;
+      notNull: false;
+      hasDefault: false;
+      isPrimaryKey: false;
+      isAutoincrement: false;
+      hasRuntimeDefault: false;
+      enumValues: undefined;
       baseColumn: never;
       identity: undefined;
       generated: undefined;

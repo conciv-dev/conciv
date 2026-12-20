@@ -23,22 +23,22 @@ const pendingWidths = (widths: readonly number[]): readonly Ref[] =>
 const readDomTree = (root: DomNode): Tree<DomNode> => {
   const byKey: Record<string, DomNode> = {}
   const visit = (node: DomNode): void => {
-    byKey[node.hash] = node
+    byKey[node.key] = node
     for (const child of node.children) visit(child)
   }
   visit(root)
   return {root, byKey}
 }
 
-const readCssomTree = (nodes: readonly CssomNode[], rootHash: string): Tree<CssomNode> | null => {
-  const byKey: Record<string, CssomNode> = Object.fromEntries(nodes.map((node) => [node.hash, node]))
-  const root = byKey[rootHash]
+const readCssomTree = (nodes: readonly CssomNode[], rootKey: string): Tree<CssomNode> | null => {
+  const byKey: Record<string, CssomNode> = Object.fromEntries(nodes.map((node) => [node.key, node]))
+  const root = byKey[rootKey]
   return root === undefined ? null : {root, byKey}
 }
 
 const readMeasured = (reading: Measurement): readonly Measured[] | null => {
   const measured = reading.measured.map((one): Measured | null => {
-    const cssom = readCssomTree(one.cssom, one.dom.hash)
+    const cssom = readCssomTree(one.cssom, one.dom.key)
     return cssom === null ? null : {width: one.width, dom: readDomTree(one.dom), cssom}
   })
   return measured.includes(null) ? null : measured.filter((one) => one !== null)

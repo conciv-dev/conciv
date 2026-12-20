@@ -54,7 +54,7 @@ describe('the mapping the store keeps', () => {
     {node: ORPHAN, standing: {state: 'orphan', tried: [ballot('7', 0.2, false)]}},
   ]
 
-  const MAPPING: Mapping = reviveMapping({edges: [WIDE, THIN], standings, revision: 1})
+  const MAPPING: Mapping = reviveMapping({edges: [WIDE, THIN], standings, revision: 1, fingerprints: null})
 
   const moveThin = (mapping: Mapping): Mapping => {
     const moved = {...THIN, right: {model: 'dom' as const, key: '4'}, margin: 0.6}
@@ -65,6 +65,7 @@ describe('the mapping the store keeps', () => {
         {node: moved.left, standing: {state: 'matched', edge: moved, runs: 1}},
       ],
       revision: mapping.revision + 1,
+      fingerprints: null,
     })
   }
 
@@ -95,6 +96,7 @@ describe('the mapping the store keeps', () => {
           edges: [WIDE],
           standings: [{node: ORPHAN, standing: {state: 'matched', edge: WIDE, runs: 1}}],
           revision: 2,
+          fingerprints: null,
         })
         const refused = yield* Effect.exit(store.write({...TARGET, mapping: misplaced}))
         return {empty, kept: kept === null ? null : persistMapping(kept), failed: Exit.isFailure(refused)}
@@ -207,11 +209,15 @@ describe('the mapping the store keeps', () => {
         const orphanOnly = reviveMapping({
           edges: [],
           standings: [{node: ORPHAN, standing: {state: 'orphan', tried: []}}],
+          fingerprints: null,
           revision: 1,
         })
         const unnamed = yield* Effect.exit(store.write({...TARGET, mapping: orphanOnly}))
         const unstanding = yield* Effect.exit(
-          store.write({...TARGET, mapping: reviveMapping({edges: [WIDE], standings: [], revision: 1})}),
+          store.write({
+            ...TARGET,
+            mapping: reviveMapping({edges: [WIDE], standings: [], revision: 1, fingerprints: null}),
+          }),
         )
         yield* store.write({...TARGET, mapping: MAPPING})
         const target = (yield* db.select().from(edges).limit(1))[0]?.target ?? 0

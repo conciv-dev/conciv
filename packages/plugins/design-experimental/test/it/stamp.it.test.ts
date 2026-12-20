@@ -17,7 +17,7 @@ describe('the identity a stamped file mints and keeps', () => {
 
   const asPage = (code: string): readonly PageStamp[] =>
     [...code.matchAll(STAMPED)].map((match, index) => ({
-      hash: String(index),
+      node: String(index),
       key: match.groups?.key ?? '',
       site: match.groups?.site ?? '',
       tag: 'div',

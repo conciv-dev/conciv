@@ -1,9 +1,9 @@
 import type {Edge} from '../model/edge.js'
+import {mintFingerprint} from '../model/fingerprint.js'
 import type {ComNode, Props, SrcNode} from '../model/nodes.js'
 import type {KeyedFile, KeyedOpening} from '../model/opening.js'
-import {readFingerprint, type Tree} from '../model/tree.js'
+import type {Tree} from '../model/tree.js'
 import type {PageStamp} from '../page/stamps.js'
-import {digest} from './stamp-machine.js'
 
 export type ComContext = {
   readonly project: string
@@ -63,32 +63,28 @@ export const readComTree = (input: {
   const byKey: Record<string, ComNode> = {}
   const grow = (one: PlacedStamp): ComNode => {
     const {stamp} = one
-    const fingerprint = digest([stamp.site, stamp.tag, authored[stamp.key]?.text ?? stamp.tag])
-    const children = (byParent.get(stamp.hash) ?? []).map(grow)
+    for (const child of byParent.get(stamp.node) ?? []) grow(child)
     const node: ComNode = {
-      hash: digest([fingerprint, ...children.map((child) => child.hash)]),
+      key: one.instance,
+      fingerprint: mintFingerprint({site: stamp.site, tag: stamp.tag, text: authored[stamp.key]?.text ?? null}),
       project: input.context.project,
       session: input.context.session,
       page: input.context.page,
       route: input.context.route,
       site: stamp.site,
-      instance: one.instance,
-      fingerprint: readFingerprint(fingerprint),
     }
     byKey[one.instance] = node
     return node
   }
-  const tops = (byParent.get(null) ?? []).map(grow)
-  const fingerprint = digest([input.context.route, ...tops.map((top) => top.fingerprint)])
+  for (const top of byParent.get(null) ?? []) grow(top)
   const root: ComNode = {
-    hash: digest([fingerprint, ...tops.map((top) => top.hash)]),
+    key: input.context.page,
+    fingerprint: mintFingerprint({site: input.context.route, tag: DOCUMENT, text: null}),
     project: input.context.project,
     session: input.context.session,
     page: input.context.page,
     route: input.context.route,
     site: input.context.route,
-    instance: input.context.page,
-    fingerprint: readFingerprint(fingerprint),
   }
   byKey[input.context.page] = root
   return {root, byKey}
@@ -116,19 +112,18 @@ export const readSrcTree = (input: {
     if (first === undefined) return null
     const opening = authored[first.stamp.key]
     const under = new Set([...above, site])
-    const children = childSites(instances.flatMap((one) => [...(byParent.get(one.stamp.hash) ?? [])])).flatMap(
+    const children = childSites(instances.flatMap((one) => [...(byParent.get(one.stamp.node) ?? [])])).flatMap(
       (child) => {
         const grown = grow(child, under)
         return grown === null ? [] : [grown]
       },
     )
-    const node: SrcNode = {
-      hash: digest([site, opening?.tag ?? first.stamp.tag, ...children.map((child) => child.hash)]),
+    const content = {
       site,
       component: opening?.tag ?? first.stamp.tag,
       props: opening?.props ?? NO_PROPS,
-      children,
     }
+    const node: SrcNode = {key: site, fingerprint: mintFingerprint(content), ...content, children}
     byKey[site] = node
     return node
   }
@@ -136,13 +131,8 @@ export const readSrcTree = (input: {
     const grown = grow(site, new Set())
     return grown === null ? [] : [grown]
   })
-  const root: SrcNode = {
-    hash: digest([input.route, DOCUMENT, ...tops.map((top) => top.hash)]),
-    site: input.route,
-    component: DOCUMENT,
-    props: NO_PROPS,
-    children: tops,
-  }
+  const rootContent = {site: input.route, component: DOCUMENT, props: NO_PROPS}
+  const root: SrcNode = {key: input.route, fingerprint: mintFingerprint(rootContent), ...rootContent, children: tops}
   byKey[input.route] = root
   return {root, byKey}
 }
@@ -169,7 +159,7 @@ export const stampEdges = (stamps: readonly PageStamp[]): readonly Edge[] =>
     stamped({
       kind: 'com-dom',
       left: one.instance,
-      right: {model: 'dom', key: one.stamp.hash},
+      right: {model: 'dom', key: one.stamp.node},
       cardinality: 'one',
     }),
     stamped({

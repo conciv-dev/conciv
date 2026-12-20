@@ -1,10 +1,13 @@
 import {z} from 'zod'
+import {readFingerprint} from '../model/tree.js'
 
 export const MEASURE_OPERATION = 'design-experimental.measure'
 
 export const MeasureInputSchema = z.strictObject({widths: z.array(z.number().int().positive())})
 
 export type MeasureInput = z.infer<typeof MeasureInputSchema>
+
+const FingerprintSchema = z.nullable(z.string().min(1).transform(readFingerprint))
 
 const BoxSchema = z.strictObject({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
 
@@ -16,7 +19,8 @@ const MarkSchema = z.strictObject({
 })
 
 const DomNodeSchema = z.strictObject({
-  hash: z.string().min(1),
+  key: z.string().min(1),
+  fingerprint: FingerprintSchema,
   tag: z.string().min(1),
   box: BoxSchema,
   text: z.string().nullable(),
@@ -42,7 +46,8 @@ const ContainerSchema = z.strictObject({
 })
 
 const CssomNodeSchema = z.strictObject({
-  hash: z.string().min(1),
+  key: z.string().min(1),
+  fingerprint: FingerprintSchema,
   declarations: z.array(DeclarationSchema),
   properties: z.record(z.string(), z.string()),
   container: ContainerSchema.nullable(),

@@ -1,3 +1,4 @@
+import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box} from '../model/geometry.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
@@ -47,8 +48,7 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
   growth.tally.nodes += 1
   if (held === undefined) growth.tally.withoutStyles += 1
   if (shape.kind === 'text' && facts.text === null) growth.tally.textWithoutContent += 1
-  const built: FomNode = {
-    hash: shape.id,
+  const content = {
     name: shape.name,
     kind: shape.kind,
     box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
@@ -59,9 +59,14 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     constraints: null,
     variables: facts.variables,
     variants: readVariants(shape.name),
+  }
+  const built: FomNode = {
+    key: shape.id,
+    fingerprint: mintFingerprint(content),
+    ...content,
     children: shape.children.map((child) => grown(child, absolute, growth)),
   }
-  growth.byKey[built.hash] = built
+  growth.byKey[built.key] = built
   return built
 }
 

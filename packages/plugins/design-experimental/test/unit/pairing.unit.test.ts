@@ -70,8 +70,9 @@ describe('the pairing inputs', () => {
 
     const BOX = {x: 0, y: 0, w: 10, h: 10}
 
-    const dom = (hash: string, children: readonly DomNode[]): DomNode => ({
-      hash,
+    const dom = (key: string, children: readonly DomNode[]): DomNode => ({
+      key,
+      fingerprint: null,
       tag: 'div',
       box: BOX,
       text: null,
@@ -81,10 +82,17 @@ describe('the pairing inputs', () => {
       children,
     })
 
-    const cssom = (hash: string): CssomNode => ({hash, declarations: [], properties: {}, container: null})
+    const cssom = (key: string): CssomNode => ({
+      key,
+      fingerprint: null,
+      declarations: [],
+      properties: {},
+      container: null,
+    })
 
     const fom = (name: string, children: readonly FomNode[]): FomNode => ({
-      hash: name,
+      key: name,
+      fingerprint: null,
       name,
       kind: children.length === 0 ? 'text' : 'frame',
       box: BOX,
@@ -99,7 +107,8 @@ describe('the pairing inputs', () => {
     })
 
     const src = (component: string, children: readonly SrcNode[]): SrcNode => ({
-      hash: component,
+      key: component,
+      fingerprint: null,
       site: `app.tsx:1:${String(children.length)}`,
       component,
       props: [],

@@ -13,6 +13,8 @@ export function readFingerprint(value: string): string {
   return value
 }
 
+export type Identified = {readonly key: string; readonly fingerprint: Fingerprint | null}
+
 export type Deadline = {readonly ms: number}
 
 export type Answer<A> = {readonly value: A; readonly complete: boolean; readonly pending: readonly Ref[]}

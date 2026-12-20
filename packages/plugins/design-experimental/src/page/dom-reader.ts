@@ -1,7 +1,8 @@
+import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box} from '../model/geometry.js'
 import type {DomNode, Mark} from '../model/nodes.js'
 import type {DomReader} from '../services/measurer.js'
-import {nodeHash} from './node-hash.js'
+import {nodeKey} from './node-key.js'
 import {readChildren} from './walk.js'
 
 const NO_SCROLL = 0
@@ -53,20 +54,19 @@ export const readDom: DomReader = (input) => {
   const byKey: Record<string, DomNode> = {}
   const counter = {next: 0}
   const grow = (element: HTMLElement): DomNode => {
-    const hash = nodeHash(counter.next)
+    const key = nodeKey(counter.next)
     counter.next += 1
     const children = readChildren(element).map(grow)
-    const node: DomNode = {
-      hash,
+    const content = {
       tag: element.tagName.toLowerCase(),
       box: readBox(element),
       text: readText(element),
       marks: readMarks(element),
       role: element.getAttribute('role'),
       label: element.getAttribute('aria-label'),
-      children,
     }
-    byKey[hash] = node
+    const node: DomNode = {key, fingerprint: mintFingerprint(content), ...content, children}
+    byKey[key] = node
     return node
   }
   return {root: grow(input.root), byKey}

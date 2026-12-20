@@ -59,7 +59,12 @@ export const undecided = (input: PairInput, why: string): Effect.Effect<Answer<M
       leftNodes: left.length,
     })
     return {
-      value: reviveMapping({edges: [], standings: [], revision: input.previous?.revision ?? NO_REVISION}),
+      value: reviveMapping({
+        edges: [],
+        standings: [],
+        revision: input.previous?.revision ?? NO_REVISION,
+        fingerprints: null,
+      }),
       complete: false,
       pending: left.map((one) => one.ref),
     }

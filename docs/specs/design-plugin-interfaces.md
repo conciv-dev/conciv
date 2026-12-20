@@ -88,13 +88,13 @@ discovering a missing seam after three stages are written costs more than writin
 Each model is read by its own reader, keyed by its own native key, with no knowledge that the others
 exist. Each can be constructed, tested and replaced alone.
 
-| model                     | key                     | holds                                                                                    | read by       |
-| ------------------------- | ----------------------- | ---------------------------------------------------------------------------------------- | ------------- |
-| COM — Conciv Object Model | stamp key               | project id, session id, page id, route, call site, instance, fingerprint                 | `ComReader`   |
-| FOM — Figma Object Model  | Figma node id           | design tree: boxes, text, fills, auto-layout, variables, variants                        | `FomReader`   |
-| DOM                       | element path, per width | tag, box, text, children, image marks, role and label                                    | `DomReader`   |
-| CSSOM                     | declaration             | winning declarations, authored form, custom properties, cascade order, container context | `CssomReader` |
-| SRC                       | `file:line:column`      | call site, the component it instantiates, props shape                                    | `SrcReader`   |
+| model                     | key                   | holds                                                                                    | read by       |
+| ------------------------- | --------------------- | ---------------------------------------------------------------------------------------- | ------------- |
+| COM — Conciv Object Model | stamp key             | project id, session id, page id, route, call site, instance, fingerprint                 | `ComReader`   |
+| FOM — Figma Object Model  | Figma node id         | design tree: boxes, text, fills, auto-layout, variables, variants                        | `FomReader`   |
+| DOM                       | walk order, per width | tag, box, text, children, image marks, role and label                                    | `DomReader`   |
+| CSSOM                     | declaration           | winning declarations, authored form, custom properties, cascade order, container context | `CssomReader` |
+| SRC                       | `file:line:column`    | call site, the component it instantiates, props shape                                    | `SrcReader`   |
 
 No model is the spine. A spine is a projection, chosen per read.
 
@@ -107,18 +107,27 @@ that needs the catalog without SRC, it earns its own model then.
 ```ts
 type Tree<N> = {readonly root: N; readonly byKey: Readonly<Record<string, N>>}
 
-type Hashed = {readonly hash: string}
-
 type Fingerprint = string & {readonly brand: unique symbol}
+
+type Identified = {readonly key: string; readonly fingerprint: Fingerprint | null}
+
+type Hashed = {readonly hash: string}
 
 type Deadline = {readonly ms: number}
 
 type Partial<A> = {readonly value: A; readonly complete: boolean; readonly pending: readonly Ref[]}
 ```
 
-`hash` is a subtree hash carried on every node and on every machine's input and output. A machine
-compares the incoming hash with `previous` and returns `previous` when they are equal; the hash is
-data, never a separate parameter.
+Every node is `Identified`: it carries an identity and a fingerprint, and they are not the same
+field. `key` is the identity the tree is indexed by, minted by each reader from its own native key.
+`fingerprint` is a digest of exactly the content that reader can see at that node, and nothing below
+it, so it changes when the node changes and stays put when the node only moves. A reader that cannot
+see content says `null` rather than reusing the identity, and `null` is read as "cannot be shown to
+be fresh", never as "unchanged".
+
+`hash` belongs to machines, not to nodes: it is carried on every machine's input and output, and a
+machine compares the incoming hash with `previous` and returns `previous` when they are equal. The
+hash is data, never a separate parameter.
 
 ## Edges
 
@@ -718,6 +727,29 @@ Pairing is computed once and then repaired.
   page.
 - A key that is copied is duplicated, not shared. First occurrence keeps it, every later one is
   re-minted, and the duplication is recorded.
+
+**A settled target is invalidated by fingerprints, never by keys.** A mapping records the
+fingerprints of the nodes it stood on, counted, and is read back only while every one of them is
+still present, at least as many times, somewhere in the trees as they are read now. That is a
+containment test, not an equality one, and it is what makes the three cases come out right: a node
+whose content changed takes its fingerprint out of the page and the target is paired again; a node
+that only moved in document order carries the same fingerprint under a new key and is left alone; an
+inserted sibling adds a fingerprint without removing one, so its neighbours are not disturbed even
+where the reader keys by walk order and every key after the insertion shifts. Counting matters:
+without it, an edit to one of two identical siblings would hide behind the other.
+
+Identity still has its own work, which is to say which node is which when the pairing is repaired.
+It is not asked to say what changed, because a key that is a walk index answers that question wrong
+in both directions — silent on an edit, and loud on an insertion that changed nothing.
+
+The recorded fingerprints are the whole target's, so the unit that is paired again is still the
+target rather than the single node. A node that merely moved costs nothing because it invalidates
+nothing; narrowing the re-pair to the stale subtree is the next step, and it needs the fingerprints
+kept per node rather than per mapping.
+
+A fingerprint is a digest, so two different contents can collide. It is sized for a cache, not for a
+signature: a collision loses one re-pair, and nothing in the product trusts a fingerprint to prove
+that two nodes are the same thing — that is what an edge and its reason are for.
 
 ## Scoring and stability
 

@@ -38,9 +38,10 @@ describe('the check reads a built region against the design it came from', () =>
     order: 0,
   })
 
-  const slot = (hash: string, x: number, w: number): FomNode => ({
-    hash,
-    name: hash,
+  const slot = (key: string, x: number, w: number): FomNode => ({
+    key,
+    fingerprint: null,
+    name: key,
     kind: 'text',
     box: {x, y: 16, w, h: 40},
     text: null,
@@ -57,7 +58,8 @@ describe('the check reads a built region against the design it came from', () =>
   const second = slot('two', 316, 284)
 
   const card: FomNode = {
-    hash: 'card',
+    key: 'card',
+    fingerprint: null,
     name: 'Card',
     kind: 'frame',
     box: {x: 0, y: 0, w: 600, h: 72},
@@ -81,8 +83,9 @@ describe('the check reads a built region against the design it came from', () =>
 
   const design = {root: card, byKey: {'0:1': card, '0:2': first, '0:3': second}}
 
-  const element = (hash: string, x: number, w: number): DomNode => ({
-    hash,
+  const element = (key: string, x: number, w: number): DomNode => ({
+    key,
+    fingerprint: null,
     tag: 'div',
     box: {x, y: 16, w, h: 40},
     text: null,
@@ -96,7 +99,8 @@ describe('the check reads a built region against the design it came from', () =>
   const right = element('2', 380, 204)
 
   const root: DomNode = {
-    hash: '0',
+    key: '0',
+    fingerprint: null,
     tag: 'div',
     box: {x: 0, y: 0, w: 600, h: 72},
     text: null,
@@ -106,7 +110,7 @@ describe('the check reads a built region against the design it came from', () =>
     children: [left, right],
   }
 
-  const bare = (hash: string): CssomNode => ({hash, declarations: [], properties: {}, container: null})
+  const bare = (key: string): CssomNode => ({key, fingerprint: null, declarations: [], properties: {}, container: null})
 
   const measure = (style: CssomNode): Measured => ({
     width: 1280,
@@ -130,7 +134,7 @@ describe('the check reads a built region against the design it came from', () =>
 
   const check = (style: CssomNode) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 1})
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 1, fingerprints: null})
     const observed = [measure(style)]
     const hints = readHints({
       design,
@@ -146,7 +150,8 @@ describe('the check reads a built region against the design it came from', () =>
 
   it('asks for the gap as the token the project names rather than a pixel, reports the wider gap the page was built with as violated, and holds the agreeing flow honoured', () => {
     const built = check({
-      hash: '0',
+      key: '0',
+      fingerprint: null,
       declarations: [declared('display', 'flex'), declared('flex-direction', 'row'), declared('column-gap', '140px')],
       properties: {display: 'flex', 'flex-direction': 'row', 'column-gap': '140px'},
       container: null,

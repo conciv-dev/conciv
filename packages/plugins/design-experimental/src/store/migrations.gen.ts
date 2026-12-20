@@ -33,5 +33,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797760045000,
     "hash": "67cf8d821181369242b97912b2036b6400aacb8038c7464c186fa8790edbb12a",
     "name": "20261220094725_designs_cache"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `targets` ADD `fingerprints` text;"
+    ],
+    "bps": true,
+    "folderMillis": 1797764122000,
+    "hash": "438e0bb56a2493341c7d3d9355f6c23735c2bcefed33414c1d3a7e1fe3c3f16c",
+    "name": "20261220105522_target_fingerprints"
   }
 ]

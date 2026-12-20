@@ -30,6 +30,7 @@ describe('a persisted mapping', () => {
     const stored = StoredMappingSchema.parse({
       edges: [edge],
       standings: [{node, standing: {state: 'matched', edge, runs: 3}}],
+      fingerprints: {},
       revision: 7,
     })
     const mapping = reviveMapping(stored)

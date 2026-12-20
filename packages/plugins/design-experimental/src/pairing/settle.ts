@@ -1,7 +1,7 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
-import {reviveMapping, type Mapping} from '../model/mapping.js'
-import type {AnyNode, DomNode, FomNode} from '../model/nodes.js'
+import {contentMoved, readPairedFingerprints, reviveMapping, type Mapping} from '../model/mapping.js'
+import type {DomNode, FomNode} from '../model/nodes.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from './tolerances.js'
@@ -38,25 +38,7 @@ const NO_REVISION = 0
 const NOTHING_LEFT = 0
 
 const emptyMapping = (previous: Mapping | null): Mapping =>
-  reviveMapping({edges: [], standings: [], revision: previous?.revision ?? NO_REVISION})
-
-const inputsMoved = (input: {
-  readonly previous: Mapping
-  readonly left: Tree<FomNode>
-  readonly right: Tree<DomNode>
-}): boolean => {
-  const gone = (keys: readonly string[], tree: Tree<AnyNode>) => keys.some((key) => tree.byKey[key] === undefined)
-  return (
-    gone(
-      input.previous.standings.map((entry) => entry.node.key),
-      input.left,
-    ) ||
-    gone(
-      input.previous.edges.map((edge) => edge.right.key),
-      input.right,
-    )
-  )
-}
+  reviveMapping({edges: [], standings: [], revision: previous?.revision ?? NO_REVISION, fingerprints: null})
 
 const remainingMs = (deadline: Deadline, startedAt: number) =>
   Effect.map(Clock.currentTimeMillis, (now) => Math.max(NOTHING_LEFT, deadline.ms - (now - startedAt)))
@@ -99,7 +81,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       page: null,
     } satisfies SettleAnswer
   }
-  if (previous !== null && !inputsMoved({previous, left, right: first.dom})) {
+  if (previous !== null && !contentMoved({mapping: previous, left, right: first.dom})) {
     yield* Log.info('design read a settled target instead of pairing it', {
       route: input.page.route,
       design: input.design.file,
@@ -147,8 +129,12 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       page: first.dom,
     } satisfies SettleAnswer
   }
-  const settled = paired.value
-  yield* store.write({...target, mapping: settled.value})
+  const concluded = {
+    ...paired.value.value,
+    fingerprints: readPairedFingerprints({mapping: paired.value.value, left, right: first.dom}),
+  }
+  const settled = {...paired.value, value: concluded}
+  yield* store.write({...target, mapping: concluded})
   yield* Log.info('design paired a target and wrote what it concluded', {
     route: input.page.route,
     design: input.design.file,

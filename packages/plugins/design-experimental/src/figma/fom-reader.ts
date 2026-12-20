@@ -1,3 +1,4 @@
+import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box, Insets} from '../model/geometry.js'
 import type {AutoLayout, FomAnchor, FomConstraints, FomGrowth, FomKind, FomNode, FomSizing} from '../model/nodes.js'
 import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
@@ -195,8 +196,7 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
   if (!seen(node)) return []
   const bounds = node.absoluteBoundingBox
   if (bounds === undefined || bounds === null) return fomChildren(node, origin, byKey)
-  const built: FomNode = {
-    hash: node.id,
+  const content = {
     name: node.name,
     kind: readKind(node),
     box: boxIn(bounds, origin),
@@ -207,9 +207,14 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
     constraints: readConstraints(node),
     variables: UNNAMED,
     variants: readVariants(node),
+  }
+  const built: FomNode = {
+    key: node.id,
+    fingerprint: mintFingerprint(content),
+    ...content,
     children: fomChildren(node, origin, byKey),
   }
-  byKey[built.hash] = built
+  byKey[built.key] = built
   return [built]
 }
 
