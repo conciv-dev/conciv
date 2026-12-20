@@ -64,7 +64,7 @@ export type Measured = {
   readonly dependence: Dependence
 }
 
-export type Ablated = {
+type Ablated = {
   readonly strategy: TextStrategy
   readonly measured: readonly Measured[]
 }

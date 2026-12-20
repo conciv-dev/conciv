@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
@@ -387,7 +388,21 @@ export const CORPUS_PAGES: readonly {readonly page: string; readonly design: str
   {page: 'tag2-figma5-2-div', design: 'figma5-tagged-nodes'},
 ]
 
-export const corpusDirectory = fileURLToPath(new URL('../../test/fixtures/corpus/', import.meta.url))
+const CORPUS_UNDER = 'test/fixtures/corpus/'
+
+const UP = '../'
+
+const DEPTHS = [2, 1, 3]
+
+const corpusAt = (): string => {
+  for (const depth of DEPTHS) {
+    const held = fileURLToPath(new URL(UP.repeat(depth) + CORPUS_UNDER, import.meta.url))
+    if (existsSync(held)) return held
+  }
+  return fileURLToPath(new URL(UP.repeat(DEPTHS[0] ?? 2) + CORPUS_UNDER, import.meta.url))
+}
+
+export const corpusDirectory = corpusAt()
 
 const readJson = async (file: string): Promise<unknown> => JSON.parse(await readFile(corpusDirectory + file, 'utf8'))
 
