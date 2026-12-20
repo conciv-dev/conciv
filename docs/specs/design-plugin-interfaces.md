@@ -1298,3 +1298,370 @@ judgement: what the design has and the build is missing, what the build adds, an
 paired things are, each reported in its own channel. GOSPA is the model for that decomposition, though
 as the research notes it is an evaluation instrument first, so the harness uses it whole and the tool
 surface reports the parts the agent can act on.
+
+## A run records what it saw, in the store, or it did not happen
+
+The pairing half of this plugin already keeps its reasoning. `edges` holds a row per design node with
+the standing, the confidence, the margin and the reason; `ballots` holds a row per candidate the solve
+_considered_, with its score and its terms, won or lost. `design_query` reads both through CEL. That is
+the right instinct and it is already paid for: a pairing can be asked why afterwards, not only watched
+while it happens.
+
+The scoring half keeps nothing, and neither does the run. So a caller can ask why two nodes paired, and
+cannot ask why a difference was reported, or under which settings. The knobs make that worse rather
+than better: four strategy slots and a dozen tolerances mean a result is meaningless without the
+configuration that produced it, and a sweep that cannot be compared afterwards taught nobody anything.
+
+So a run is a row, in the same store, next to the rows it explains. It carries what it resolved rather
+than what it defaulted to: every strategy slot by name, every tolerance by value, the design and a hash
+of it, the page and the widths, what paired, what agreed and what differed per channel, what was
+reported, how long each stage took, and who drove it. The harness is then a reader of product data, not
+a second pipeline with its own private notebook — and the same query surface serves both the agent
+asking about one page and us asking which configuration was better across fifty.
+
+This is not instrumentation added afterwards for an experiment. A tool that cannot say what it did is
+one we have to re-run to learn anything from, and re-running is how we ended up tuning behaviour with
+no way to tell whether a change helped.
+
+The row does not copy the engine's log. The engine already records the sequence of a run, its stages as
+spans, and the plugin's own lines nested under the call that made them, all queryable. What it cannot
+answer is which strategy sat in each slot and which tolerance values were actually resolved, because
+nothing logs them. So the row carries those, the per-channel counts, a hash of the design it read — and
+the trace id, which is the seam. The run row joins to the edges and ballots it explains; the trace id
+reaches the same run's timeline in the engine's log.
+
+That is two queries rather than one join, deliberately. A plugin does not open the engine's database:
+the boundary here is the plugin API, and a real join across the two would want an engine-side surface
+that does not exist yet. Two hops cost a caller one extra question and cost the architecture nothing.
+
+## The page has no identity of its own, and the bundler already knows it
+
+A node in this plugin's five models is named by a key, and four of the five keys are real. A `fom` node
+takes the Figma node id. A `src` node takes its site. A `com` node takes the key the bundler minted for
+the JSX opening that rendered it. A `dom` node takes `String(index)` — the position of the element in
+the walk that measured it — and so does the `cssom` node projected from it.
+
+That is not a weak key, it is the absence of one. A `dom` tree is built fresh by every measurement and
+carries nothing the previous measurement could recognise, so a positional key is the only thing a reader
+can mint from the page alone. The research names this exact mistake: positional memo keys lose identity
+precisely when the list is edited (`identity-stability.md`, via `docs/research/shortlist.md`). Insert one
+element near the top of the document and every stored edge below it points at its neighbour, silently,
+with no error and a plausible-looking verdict.
+
+It is already load-bearing. `design_check` reads the stored pairing back and measures the page again, so
+the keys written by one call are matched against the keys minted by the next. They agree only while the
+document is byte-identical, which is exactly the condition the differential thesis test breaks on
+purpose.
+
+### Identity is borrowed from the stamp, not minted at measure time
+
+The page does not have to answer this question, because the bundler already answered it. The stamping
+runs as a bundler transform, on every module the dev server serves, so a changed file is re-stamped by
+the same HMR pass that reloads it; nothing globs the source and nothing watches it twice. Every host
+element in a module that still has JSX is stamped with `data-conciv-key` and `data-conciv-site`. A
+component opening is not stamped, because a component's props are not DOM attributes; the component's
+own module is compiled too, so the stamp lands on the host element at its root instead. The key is
+carried across an edit rather than recomputed: `carryKeys`
+aligns the file's previous openings against its new ones, by text and then by tag, hands each surviving
+opening the key it already had, and remints only where a key would be taken twice, which is a copy. The
+remint is reported, not silent.
+
+So:
+
+- a `dom` node whose element carries a stamp takes that stamp's instance as its key, where an instance
+  is told from its repeats by the list key the framework already requires to be stable
+- a `dom` node with no stamp takes a path under its nearest stamped ancestor, which `readStamps` already
+  records
+- a `cssom` node keeps taking its key from the `dom` node it projects
+- no reader mints a key from a counter
+
+An unstamped node is a text wrapper or the internal markup of a pre-compiled dependency, whose JSX was
+lowered to calls before we ever saw it, so there is no opening left to stamp. This project's own markup
+is covered at any depth, which is why the path fallback is a small residue rather than the common case.
+Two ways to shrink it further stay unbuilt until something needs them: stamping component openings and
+relying on the prop forwarding the kit components already do, which would reach a dependency's root
+element but not its inside, and assigning keys to the residue at measure time from the stamped ancestor.
+
+**The position is already stamped, and it is the current one.** `data-conciv-site` carries
+`file:line:column`, written by the same transform that writes the key, so the element on the page names
+the opening that rendered it and where that opening is now. The transform runs again on every edit, so
+the attribute is never stale; what it is not is _historical_ — it says where the opening is in the build
+being served, not where it was when a stored edge was written. The stored row is the right home for the
+position a past run saw, and the attribute is the right source for the position a caller should act on
+now. Both exist, and neither replaces the other.
+
+### What this makes true
+
+A stored edge survives an edit, by construction rather than by search. Where it does not survive — a
+remint — the plugin knows which opening, which key was copied, and which key was minted, because the
+transform that changed the file produced that record. This is the generation log the research calls the
+cheapest possible correspondence: where our own tooling produced the code, the match is a byproduct, and
+a matcher is needed only for the regions nothing logged.
+
+It also removes a piece of work this design would otherwise owe. A selector bundle with an ordered
+re-anchor cascade — structural path, subtree hash, text quote, nearest named ancestor — is the right
+answer when two unknown trees must be reconciled after the fact. We are not in that position on the code
+side: we author the identity and we observe every edit that touches it. The bundle stays unbuilt until
+something unlogged needs it, and the design side is where it will be needed first, since a Figma id does
+not survive a copy or a detach.
+
+## The answer ends at a file position, or the agent cannot act on it
+
+What the tools return today is a hint and a set of refs, and a ref is a model and a key. The hint is
+good: it is resolved through the project's own vocabulary, so it says `gap-8` and the token behind it,
+not a pixel count. It says what to write. It cannot say where.
+
+The chain to where is five edges long and four of its links are built and discarded:
+
+| step                         | edge      | what it adds                                    |
+| ---------------------------- | --------- | ----------------------------------------------- |
+| the design states a fact     | —         | the fact                                        |
+| to the rendered element      | `fom-dom` | which box on the page departs from it           |
+| to the authored opening      | `com-dom` | which JSX opening rendered that box             |
+| to the component             | `com-src` | which component it is, and what props it takes  |
+| design intent to a component | `fom-src` | which component to use where none is placed yet |
+
+Seven edge kinds are declared and one is persisted. `com-dom` and `com-src` are minted on every run by
+the identity trees and dropped; `fom-src` pairs a design node to a component by name and is dropped.
+`KeyedOpening` drops the `line` and `column` that `Opening` carries, so even a complete chain lands on a
+file rather than a position. And the output schemas have no field to put a position in.
+
+So the deltas a run reports carry where they land:
+
+- the file, line and column of the opening that rendered the element
+- the component, and the props it accepts
+- the authored form to write, which the vocabulary already resolves
+
+A caller that is handed `gap-8` and a design node id has to find the element itself, which is the work
+the plugin exists to have already done.
+
+## The store holds the tree it reasons about
+
+The store records conclusions about nodes it never stored. `edges.left_key` and `edges.right_key` are
+foreign keys to nothing; there is no table of nodes for any of the five models, and the only real
+relation in the file is `edges.target_id`. A run can be read back as long as the page it measured still
+exists in the exact shape it had, and not after.
+
+A node is a row, in the same store — but a node and a _sighting_ of a node are not the same row, and
+conflating them is what makes a stored edge perishable. A design node exists across builds; what it
+looked like at 1280 pixels in one build is one observation of it. So:
+
+| table          | key                                  | holds                                                                             |
+| -------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
+| `objects`      | `(target_id, model, key)`            | the conciv object id, the model, the natural key, when it was first and last seen |
+| `observations` | `(object_id, revision, observation)` | parent, tag or name, box, text, fingerprint, canonical unit; the rest as json     |
+| `runs`         | `(target_id, revision, observation)` | the resolved configuration, the per-stage timings and the trace id                |
+
+**A conciv object id is derived, not minted.** Each model already has a stable natural key — a Figma node
+id, a stamp instance, a site, a path under a stamp — and the object id is that key given an identity of
+its own, so it resolves without a lookup and means the same thing in every table. The natural key stays
+as a column beside it rather than only behind the join: this document promises that a person can read
+this database at a terminal with the same predicates the product uses, and `kind == "fom-dom" && margin <
+0.2` stays legible in a way an integer does not.
+
+**An edge joins objects, not sightings.** A pairing is therefore not rewritten on every revision: it
+persists, and its standing ages across runs, which is what the confirm-and-grace counting always wanted.
+Asking what moved between two builds is a query over two observations of one object, which is also the
+differential test the thesis is built on, and the drift watchdog re-scores persisted edges against stored
+observations without re-pairing anything.
+
+One table for all five models rather than five tables: they share almost no columns, five tables would
+mean five near-identical write paths and a union in every read, and the facts a predicate names are
+common to all of them. What is particular to a model stays in json, where nothing queries into it.
+
+A revision is the transform hash the identity machines already carry, not a counter, so a run records
+which build of the source it measured and a reader can ask whether two runs saw the same code before
+asking why they disagreed.
+
+### A standing belongs to an edge, not to a node
+
+`Cardinality` declares `one-to-many` and `painted-by`, and nothing emits either. The unique index on
+`edges` already permits several rights for one left, so the table is not what forbids it: a `Mapping`
+holds one standing per node, and a second partner for the same node has no standing to hold, which
+`rowsOfMapping` refuses. The standing moves onto the edge.
+
+This is not schema tidiness. One Figma frame is routinely a wrapper element and an inner element, and
+the change the agent has to make belongs to exactly one of the two. A tool that can only name one node
+per design fact points at the wrong element half the time, and that is the difference between an exact
+instruction and a hint. The research's answer to many-to-many is a minimum-weight edge cover over the
+pruned candidate graph, with one identity per level of the hierarchy so a consumer asks at its own
+granularity; both want an edge that can carry its own standing.
+
+## Approaches considered, for the page's identity and the tree in the store
+
+- **A stable key, and nothing stored.** Read the key from the stamp, persist all seven edge kinds, put
+  the position back in `KeyedOpening` and a place in the tool output. Fixes the wrong-element bug and
+  gives the agent a file position. Leaves a run unexplainable once the page has moved, nothing queryable
+  by node property, and the sweep harness keeping its own private records.
+- **A stable key, and the five models stored.** The above, plus `nodes` and `runs`, edges as real
+  foreign keys, standings per edge. A run is explainable afterwards, many-to-many becomes expressible,
+  and the sweep is a query over product data rather than a second pipeline. Costs a write path that
+  keeps the trees and the rows in step, and one migration. Roughly three hundred rows per revision on
+  the example page, which is nothing for SQLite; the cost is code, not storage.
+- **The selector bundle and a re-anchor cascade.** Each stored node carries a redundant bundle and each
+  run re-anchors the live page against the stored nodes through an ordered cascade, minting an explicit
+  orphan where nothing matches. The right answer for two unknown trees, and the wrong one here: we author
+  the identity and the transform reports every edit to it. Deferred until something unlogged needs it.
+
+**Chosen: the second.** The first leaves the thesis unanswerable, and the third pays for a search we do
+not have to run. The first is a prerequisite of the second rather than an alternative to it: a tree
+stored under a positional key is the present bug with more rows in it.
+
+## The correspondence is a model that is kept and repaired, not a result recomputed
+
+`wide-sweep.md` names the framing this plugin had been reaching for without a word for it. Triple graph
+grammars keep a first-class, persisted _correspondence model_ between two artefacts and define rules
+that repair it when either side changes, rather than recomputing a matching from scratch on every look.
+That is what the store is for, and it is why a node that the store reasons about has to be in it.
+
+Everything below follows from taking that seriously, and each piece is a requirement some algorithm in
+`docs/research/shortlist.md` cannot be implemented without. The point is not to implement them all now.
+It is that the tables must not be the reason one of them cannot be added later.
+
+### An edge carries a relation, a level and a fan-out
+
+- **A relation type, per iSTS.** `linguistics-alignment.md` calls SemEval-2016 Task 2 the best available
+  template for a gold standard: a many-to-many alignment where each link carries a relation
+  (equivalent, more-specific, related) and a score, with the scorer defined over that. An edge here gets
+  the same: `equivalent` when a design node and an element are the same thing, `contains` when the
+  element is a wrapper around the thing, `part-of` when it is one of several elements realising it,
+  `related` when they correspond without either claim. Cardinality says how many; the relation says what
+  the correspondence _is_, and that is what tells an agent which of a wrapper and its child to edit.
+- **A level, per hierarchical orthologous groups.** `biology.md`: nested groups give _"one identity per
+  ancestral level, so the right granularity exists for every query"_, and the transfer written beside it
+  is to maintain nested correspondences — section to `<section>`, card group to list, leaf text to text
+  node — and let a consumer query at its own level. `design-to-ui.md` makes it compulsory rather than
+  nice: GVT and GUIPilot both concluded independently that designer grouping and developer nesting
+  disagree systematically, so matching happens at leaf level with spatial constraints and containers are
+  scored from their matched descendants. Both kinds of pair are real, and both are stored; an edge names
+  the container edge it sits under, so a region query at one level does not have to re-derive the other.
+  This is also the cartographic MRDB reading in `wide-sweep.md`: persistent links between the same
+  terrain at different levels of detail, with updates propagated along them.
+- **A fan-out.** `identity-stability.md`, on origin analysis: identity across versions includes splitting
+  and merging, 1:N and N:1, so _"identity is not a function — needs fan-out"_. A standing therefore
+  belongs to an edge rather than to a node, which is also what Padó and Lapata's minimum-weight edge
+  cover produces: every node covered, a node free to take several partners.
+
+### Sure and possible are already the standings
+
+Och and Ney score a predicted alignment against human annotation over two link sets, sure and possible,
+and `stability-evaluation.md` keeps that distinction as the convention. `matched` and `tentative` are
+those two sets, so the evaluation the thesis needs is a query over standings and nothing new has to be
+recorded for it.
+
+### A canonical unit and its members are rows
+
+`biology.md`'s instruction is to fix a canonical normalization of each side first and only then pair,
+and `shortlist.md` §1.8 makes canonicalization the first move: an `svg` and its paths become one node,
+adjacent inline spans from one text layer become one run, a Figma group that paints nothing becomes
+transparent — _with the unit-to-member expansion recorded_. Recording it needs a correspondence inside
+one model, which `fom-fom` already provides for the design side and nothing provides for the page side.
+A node names the canonical unit it belongs to, in its own model, and the unit is a node in the same
+table; the page side gains the one kind it lacks. Pairing runs over units; a delta is reported
+against the member the agent has to edit.
+
+### An explained wrapper stays explained
+
+One wrapper element inserted around five children is one event, not five mismatches: Gotoh's affine gaps
+charge an open cost once and an extend cost per level. PRANK's lesson in `biology.md` is the one that
+touches storage — an insertion once explained must never be re-penalized, or every re-run drifts. So the
+wrapper explanation is a stored reason on the edge that carries it, and a later run reads it rather than
+charging for it again.
+
+### A `src` node says where its component comes from
+
+The plugin that this one replaced kept a `components` table with the file, the line range, the props, the
+package and the import specifier, and a `component_sites` table with a line per use. A `SrcNode` here
+carries the component's name and its props and not the specifier, so the plugin can say _use a card_ and
+not `from '@/components/ui/card'`. The specifier, the package and the version belong on the `src` node;
+they are what makes the answer something an agent can act on without a search.
+
+### Why all seven kinds are persisted, not one
+
+`wide-sweep.md`, on jointly aligning several versions of a piece of music: when three descriptions of the
+same thing are matched, joint consistency across the three beats two independent pairwise matches. This
+plugin has five descriptions. `fom-dom` alone cannot be checked against anything; `fom-dom` together
+with `fom-src`, `com-dom` and `com-src` closes a square whose two paths must agree, and a disagreement is
+a finding about the matcher rather than about the page. That is a query, once all four are rows.
+
+### What this does not add
+
+No selector bundle, no re-anchor cascade, no edit script. The identity question is answered by the
+transform that stamps the code, the correspondence is kept rather than rebuilt, and an edit script — the
+thing every AST differ produces — is meaningless here, because nothing is ever applied to transform one
+tree into the other.
+
+## What the review changed, and what the tables refuse to carry
+
+Two readings were taken of the sections above before any of it was built: one against this package's own
+code, one against the fourteen research notes the earlier sections had not drawn on. Both found real
+things, and both found this document claiming work that the code had already done.
+
+### Corrected against the code
+
+- **A rendered element already names its own source position.** The `fom-dom` → `com-dom` → `com-src`
+  chain this document described as the route to a file and a line is not the route a caller needs. The
+  stamp carries `file:line:column` and the measurement reads it, so what is missing is a field on the
+  tool output, not four persisted edge kinds. The chain still matters for the _stored_ answer, where the
+  position a past run saw has to come from a row.
+- **An instance is told from its repeats by counting document order.** A repeated opening becomes `K`,
+  `K#1`, `K#2` in walk order, which is the positional key this document set out to remove, at a smaller
+  scope. On the one page the thesis test uses, two mapped plans and six mapped features per plan make
+  this the common case rather than an edge case, so it lands with the key change or the key change is
+  not true. The framework already demands a stable list key for exactly this reason, and the transform
+  can emit it, so the instance takes it; order-counting stays only where no list key exists.
+- **The fast path serves stale keys before any check runs.** A target whose paired fingerprints all
+  still occur is returned from the store without re-pairing, so an inserted element leaves every old
+  positional key in place and `design_get` answers from them. The identity change has to reach the fast
+  path's guard, not only the readers.
+- **`fom-fom` already exists**, so same-model correspondence is not a new concept; the page side gains
+  the kind it is missing.
+
+### Cut, after review
+
+- **The level column.** A container pair is a property of the nodes, and once a node row carries its
+  parent, "which pair does this one sit under" is a join. Storing it would also order the write path —
+  the container's edge before its children's — for a fact that costs nothing to recompute.
+- **A relation and a cardinality as two columns.** They cannot disagree without one being wrong:
+  `part-of` is `many-to-one`. One enum carries the relation, and the count is a `group by` over the rows,
+  which cannot drift from them.
+- **Persisting the stamped edges.** `com-dom` and `com-src` are derived from the stamps alone, on every
+  measurement, with no design, no scoring and no solver. What cost something to compute is stored; what
+  the page states for free is read.
+
+### The two dimensions that go in now, and the ones that stay reachable
+
+The test for a dimension is whether adding it later changes what an already-stored row _means_.
+
+- **An observation.** A measurement is taken at a width, and a layout read at one width cannot tell a
+  constraint from a coincidence — the layout-inference work is explicit that more than one size is
+  needed, and this package already has a reflow vocabulary with a single width behind it. A node row
+  that later means "this node as observed under these conditions" makes every row written before it
+  ambiguous, so the observation is part of the key from the start. It is one named value, not a number,
+  so a width today and a width-with-theme-and-state tomorrow cost the same.
+- **A run.** A revision is a build of the source, and several runs share one. Anything a run resolves
+  rather than inherits — the strategy in each slot, the tolerance values, a dustbin price, a calibration
+  quantile, solver state — has nothing to attach to unless a run is a row with an identity. It is also
+  what the thesis asks for.
+
+Everything else the second reading asked for is additive and stays unbuilt: a fractional mass beside a
+candidate's score, belief-propagation messages, dual potentials, a ladder of lossier subtree hashes, a
+conformal prediction set per candidate. Each is a column or a table keyed by the run, added when the
+algorithm that writes it arrives. A column no code writes is not preparation; it is a claim that a
+feature exists. The one case between the two is a second-best solution — a rank would have to enter the
+edges' unique index, which is a table rebuild, though the rows keep their meaning. That is accepted.
+
+### A tolerance that cites the wrong paper
+
+`spatialFilter: 's-cielab'` is declared in the tolerances and read by nothing, and it cannot be honoured
+as written: S-CIELAB filters an image through opponent-channel contrast sensitivities before the metric
+is applied, and what this plugin compares is two declared colour values, which have no pixels to filter.
+The raised threshold for text and edges stands in for that missing filter, and the figure it was taken
+from predates CIEDE2000 by seven years, so it is a ΔE\*ab number wearing a ΔE00 label.
+
+What is defensible: one ΔE00 unit is the metric's own threshold, which is what the flat-area tolerance
+says, and no citation is needed for it. The text-and-edge tolerance is this project's calibration, to be
+set by the bench against the corpus and labelled as provisional until it is. The declared filter is
+removed rather than left as a field no code can honour. The reason it has not been calibrated already is
+the open defect behind it: the example page is written entirely in `oklch()`, which the colour reader
+returns as unstated, so fill scoring is blind on the one page the thesis measures.
