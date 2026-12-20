@@ -16,6 +16,7 @@ import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
 import type {Boxes} from '../shell/launcher/boxes.js'
+import type {LauncherChoice} from '../settings/preferences-schema.js'
 import {createSimpleContext} from './simple-context.js'
 
 export function hostEvents(host: Platform['host']): EventTarget {
@@ -29,9 +30,16 @@ export function reportPanelToHost(input: {
   connected: () => boolean
   launcherShown: () => boolean
   boxes: () => Boxes
-  mascotRect: () => {x: number; y: number; width: number; height: number} | null
+  fab: () => HTMLButtonElement | undefined
+  launcher: () => LauncherChoice
 }): {revealDock: () => boolean} {
   const events = hostEvents(input.host)
+  const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
+    const fab = input.fab()
+    if (input.launcher() !== 'mascot' || (fab && getComputedStyle(fab).visibility === 'hidden')) return null
+    const rect = fab?.getBoundingClientRect()
+    return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
+  }
   const report = () => {
     const open = input.open()
     events.dispatchEvent(
@@ -40,7 +48,7 @@ export function reportPanelToHost(input: {
           widget: input.id,
           open,
           connected: input.connected(),
-          mascotRect: open ? null : input.mascotRect(),
+          mascotRect: open ? null : mascotRect(),
         } satisfies WidgetPanelToggledDetail,
         bubbles: true,
         composed: true,
@@ -65,7 +73,7 @@ export function reportPanelToHost(input: {
     let stableFrames = 0
     let frame = 0
     const tick = () => {
-      const rect = input.mascotRect()
+      const rect = mascotRect()
       const key = input.open() ? 'open' : rect ? [rect.x, rect.y, rect.width, rect.height].join(':') : 'none'
       if (key === lastKey) {
         stableFrames += 1

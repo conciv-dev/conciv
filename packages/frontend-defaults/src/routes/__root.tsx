@@ -101,11 +101,6 @@ function RootChrome() {
     boxes: placement.boxes,
   })
 
-  const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
-    if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
-    const rect = fabEl?.getBoundingClientRect()
-    return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
-  }
   const {revealDock} = reportPanelToHost({
     host: platform.host,
     id: platform.id,
@@ -113,7 +108,8 @@ function RootChrome() {
     connected,
     launcherShown: placement.launcherShown,
     boxes: placement.boxes,
-    mascotRect,
+    fab: () => fabEl,
+    launcher: preferences.launcher,
   })
   const {openPanel, closePanel, verbs} = usePanelCommands({focus, revealDock, waiting})
   followActingNotice({
