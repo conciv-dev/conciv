@@ -84,6 +84,8 @@ export type PanelPlace = {
   sheet: Accessor<boolean>
   positionable: Accessor<boolean>
   movable: Accessor<boolean>
+  magnetic: Accessor<boolean>
+  toggleMagnetic: () => void
   reset: () => void
 }
 

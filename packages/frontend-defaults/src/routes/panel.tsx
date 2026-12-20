@@ -66,7 +66,7 @@ function PanelLayout(): JSX.Element {
   const layers = useLayers()
   const panelChrome = usePanelChrome()
   const place = panelChrome.place
-  const open = Route.useSearch({select: (search) => search.open ?? false})
+  const open = panelChrome.open
   const docked = useSettings().surface === 'dock'
   const look = (): PanelLook => {
     if (docked) return 'fill'
