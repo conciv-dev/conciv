@@ -9,6 +9,8 @@ import {
   getRouteApi,
   useRouter,
   type AnyRouter,
+  type RegisteredRouter,
+  type UseMatchRouteOptions,
 } from '@tanstack/solid-router'
 import {useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
@@ -166,18 +168,15 @@ function RootChrome(props: {session: () => string | null}) {
   const matchRoute = useMatchRoute()
   const addressOpen = useRouterState({select: (state) => state.location.search.open === true})
   const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const panelMatch = matchRoute({to: '/panel', fuzzy: true, pending: true})
-  const closedMatch = matchRoute({to: '/', pending: true})
-  const quickMatch = matchRoute({to: '/quick', pending: true})
-  const loginMatch = matchRoute({to: '/login', pending: true})
-  const panelSettled = matchRoute({to: '/panel', fuzzy: true})
-  const closedSettled = matchRoute({to: '/'})
-  const quickSettled = matchRoute({to: '/quick'})
-  const loginSettled = matchRoute({to: '/login'})
-  const onPanel = () => Boolean(routerPending() ? panelMatch() : panelSettled())
-  const onClosed = () => Boolean(routerPending() ? closedMatch() : closedSettled())
-  const onQuick = () => Boolean(routerPending() ? quickMatch() : quickSettled())
-  const onLogin = () => Boolean(routerPending() ? loginMatch() : loginSettled())
+  const showing = (opts: UseMatchRouteOptions<RegisteredRouter, string, string>) => {
+    const pending = matchRoute({...opts, pending: true})
+    const settled = matchRoute(opts)
+    return () => Boolean(routerPending() ? pending() : settled())
+  }
+  const onPanel = showing({to: '/panel', fuzzy: true})
+  const onClosed = showing({to: '/'})
+  const onQuick = showing({to: '/quick'})
+  const onLogin = showing({to: '/login'})
   const panelOpen = () => onPanel() && addressOpen()
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
