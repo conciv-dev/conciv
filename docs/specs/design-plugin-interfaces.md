@@ -1187,3 +1187,21 @@ the file open, which an agent on a server does not have.
 So it is a second `DesignSource` Layer, chosen when it is there, with REST as the fallback — the same
 shape as the two measurer backends. The first thing it should carry across is the variable names, since
 that is the half of the ladder we are missing and no amount of CSS harvesting can supply it.
+
+## The desktop server's three tools do not fail together
+
+Measured against the running Dev Mode server: `get_metadata` and `get_variable_defs` answer in under a
+second, every time. `get_design_context` answered once in 1.2 seconds and then stopped answering at all
+for the same node, on the same document, for minutes. It is the tool that generates code, and its
+behaviour depends on app state we neither see nor control.
+
+Today a design read asks for all three and fails the whole read when the third does not answer, falling
+back to the REST API — which spends the rate limit the desktop server exists to avoid. That is the wrong
+shape: it trades a certain cost for an uncertain one, and it throws away two answers that did arrive.
+
+A read should degrade instead. Structure, kinds, names and geometry come from `get_metadata`; the
+design's own token names come from `get_variable_defs`; and `get_design_context` supplies auto-layout,
+fills, text and typography. When the third does not answer, the first two still make a FOM tree whose
+layout facts are **absent rather than wrong** — the same rule the page readers follow — and the answer
+says which facts are missing and why. Falling back to REST stays available, but as a decision the caller
+can see, not as the automatic consequence of one slow tool.
