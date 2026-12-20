@@ -73,29 +73,32 @@ function useSettingsLink(sessionId: () => string) {
 function SettingsButton(props: {sessionId: string}): JSX.Element {
   const link = useSettingsLink(() => props.sessionId)
   const open = useSettingsExitLink()
+  const titleBar = useTitleBar()
   return (
-    <TitleBar.Fade
-      asChild={(fadeProps) => (
-        <Tooltip.Root>
-          <Tooltip.Trigger
-            {...fadeProps({class: `${BAR_ACTION} ${CURRENT}`})}
-            asChild={(triggerProps) => (
-              <Link
-                {...link()}
-                {...triggerProps({
-                  class: cn(buttonClass({variant: 'ghost', size: 'none'})),
-                  'aria-label': 'Settings',
-                  'aria-current': open() === undefined ? undefined : 'page',
-                })}
-              >
-                <SlidersHorizontal class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            )}
-          />
-          <Tooltip.Content>Settings</Tooltip.Content>
-        </Tooltip.Root>
-      )}
-    />
+    <Show when={titleBar?.().roomy ?? false}>
+      <TitleBar.Fade
+        asChild={(fadeProps) => (
+          <Tooltip.Root>
+            <Tooltip.Trigger
+              {...fadeProps({class: `${BAR_ACTION} ${CURRENT}`})}
+              asChild={(triggerProps) => (
+                <Link
+                  {...link()}
+                  {...triggerProps({
+                    class: cn(buttonClass({variant: 'ghost', size: 'none'})),
+                    'aria-label': 'Settings',
+                    'aria-current': open() === undefined ? undefined : 'page',
+                  })}
+                >
+                  <SlidersHorizontal class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              )}
+            />
+            <Tooltip.Content>Settings</Tooltip.Content>
+          </Tooltip.Root>
+        )}
+      />
+    </Show>
   )
 }
 
