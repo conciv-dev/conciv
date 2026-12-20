@@ -1,4 +1,4 @@
-import {createMemo, For, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {children, createMemo, For, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Pencil from 'lucide-solid/icons/pencil'
 import RotateCw from 'lucide-solid/icons/rotate-cw'
@@ -107,6 +107,11 @@ function readDotTone(online: boolean, working: boolean): StatusDotTone {
   return working ? 'working' : 'success'
 }
 
+function shown(resolved: ReturnType<ReturnType<typeof children>>): boolean {
+  const list = Array.isArray(resolved) ? resolved : [resolved]
+  return list.some((node) => node !== null && node !== undefined && node !== false)
+}
+
 function SiteInfo(
   props: ParentProps<{
     project: string
@@ -119,6 +124,7 @@ function SiteInfo(
 ): JSX.Element {
   const reachability = useEngineReachability()
   const titleBar = useTitleBar()
+  const rows = children(() => props.children)
   return (
     <Popover.Root
       positioning={{placement: 'bottom-start', gutter: 8}}
@@ -151,10 +157,12 @@ function SiteInfo(
       />
       <Popover.Positioner>
         <Popover.Content aria-label="Connection" class={INFO}>
-          {props.children}
-          <div class={INFO_SEPARATOR}>
-            <hr class={INFO_RULE} />
-          </div>
+          {rows()}
+          <Show when={shown(rows())}>
+            <div class={INFO_SEPARATOR}>
+              <hr class={INFO_RULE} />
+            </div>
+          </Show>
           <div class={INFO_ROW}>
             <span class={INFO_KEY}>Engine</span>
             <span class={INFO_VALUE}>{reachability.online() ? 'Connected' : 'Offline'}</span>
@@ -455,6 +463,7 @@ export function AddressBar(
     sources?: readonly AddressSource[]
     working: boolean
     status: readonly TitlebarItem[]
+    actions?: JSX.Element
     onReload: () => void
     onStop: () => void
   }>,
@@ -647,6 +656,7 @@ export function AddressBar(
             )}
           />
         </Show>
+        {props.actions}
       </Combobox.Control>
       <ItemList groups={collection().group()} query={query().trim()} />
     </Combobox.Root>
