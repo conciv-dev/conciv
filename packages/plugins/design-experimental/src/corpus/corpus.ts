@@ -20,7 +20,6 @@ import type {Tree} from '../model/tree.js'
 import type {TextRun} from '../model/typography.js'
 import type {GoldLink, LabelledPage} from '../services/bench.js'
 import {mintFingerprint} from '../model/fingerprint.js'
-import {nodeKey} from '../page/node-key.js'
 
 const BoxSchema = z.object({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
 
@@ -349,11 +348,13 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
     },
   })
 
+const rowKey = (row: DomRow): string => String(row.i)
+
 const domTree = (rows: readonly DomRow[]): Tree<DomNode> =>
   growTree<DomRow, DomNode>({
     rows,
-    readKey: (row) => nodeKey(row.i),
-    readParent: (row) => (row.parent === null ? null : nodeKey(row.parent)),
+    readKey: rowKey,
+    readParent: (row) => (row.parent === null ? null : String(row.parent)),
     build: (row, children) => {
       const content = {
         tag: row.tag,
@@ -363,7 +364,7 @@ const domTree = (rows: readonly DomRow[]): Tree<DomNode> =>
         role: null,
         label: null,
       }
-      return {key: nodeKey(row.i), fingerprint: mintFingerprint(content), ...content, children}
+      return {key: rowKey(row), fingerprint: mintFingerprint(content), ...content, children}
     },
   })
 
@@ -403,7 +404,7 @@ const readGold = (input: {readonly rows: readonly DomRow[]; readonly fom: readon
     for (const id of [...(row.truth === null ? [] : [row.truth]), ...(row.also ?? [])]) {
       if (claimed.has(id) || !placed.has(id)) continue
       claimed.add(id)
-      links.push({left: {model: 'fom', key: id}, right: {model: 'dom', key: nodeKey(row.i)}, claim: 'defended'})
+      links.push({left: {model: 'fom', key: id}, right: {model: 'dom', key: rowKey(row)}, claim: 'defended'})
     }
   return links
 }

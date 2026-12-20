@@ -1,6 +1,6 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
-import {contentMoved, readPairedFingerprints, reviveMapping, type Mapping} from '../model/mapping.js'
+import {contentMoved, keysKnown, readPairedFingerprints, reviveMapping, type Mapping} from '../model/mapping.js'
 import type {DomNode, FomNode} from '../model/nodes.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
@@ -74,7 +74,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     region: input.region,
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
   })
-  const previous = yield* store.read(target)
+  const stored = yield* store.read(target)
   const [first] = measured.value
   if (first === undefined) {
     yield* Log.warn('design settled nothing because the page measured empty', {
@@ -82,7 +82,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       design: input.design.file,
       widths: input.widths.length,
     })
-    const value = previous ?? emptyMapping(previous)
+    const value = stored ?? emptyMapping(stored)
     return {
       value,
       complete: false,
@@ -92,6 +92,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       page: null,
     } satisfies SettleAnswer
   }
+  const previous = stored !== null && keysKnown({mapping: stored, left, right: first.dom}) ? stored : null
   if (previous !== null && !contentMoved({mapping: previous, left, right: first.dom})) {
     yield* Log.info('design read a settled target instead of pairing it', {
       route: input.page.route,

@@ -2,8 +2,7 @@ import type {ContainerContext, Declaration, Specificity} from '../model/declarat
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {CssomReader} from '../services/measurer.js'
-import {nodeKey} from './node-key.js'
-import {readChildren} from './walk.js'
+import {readKeyedElements, type KeyedElement} from './keys.js'
 
 type View = Window & typeof globalThis
 
@@ -383,17 +382,16 @@ const containerAbove = (element: HTMLElement, view: View): ContainerContext | nu
 export const readCssom: CssomReader = (input) => {
   const view = input.element.ownerDocument.defaultView
   const byKey: Record<string, CssomNode> = {}
+  const keyed = readKeyedElements(input.element)
   if (view === null)
     return {
-      root: {key: nodeKey(0), fingerprint: null, declarations: [], properties: {}, container: null},
+      root: {key: keyed.key, fingerprint: null, declarations: [], properties: {}, container: null},
       byKey,
     }
   const rules = authorRules(input.element.ownerDocument, view)
   const index = indexRules(rules)
-  const counter = {next: 0}
-  const grow = (element: HTMLElement, inherited: ContainerContext | null): CssomNode => {
-    const key = nodeKey(counter.next)
-    counter.next += 1
+  const grow = (one: KeyedElement, inherited: ContainerContext | null): CssomNode => {
+    const {element} = one
     const computed = view.getComputedStyle(element)
     const container = ownContainer(computed) ?? inherited
     const content = {
@@ -401,10 +399,10 @@ export const readCssom: CssomReader = (input) => {
       properties: readProperties(computed),
       container,
     }
-    const node: CssomNode = {key, fingerprint: mintFingerprint(content), ...content}
-    byKey[key] = node
-    for (const child of readChildren(element)) grow(child, container)
+    const node: CssomNode = {key: one.key, fingerprint: mintFingerprint(content), ...content}
+    byKey[one.key] = node
+    for (const child of one.children) grow(child, container)
     return node
   }
-  return {root: grow(input.element, containerAbove(input.element, view)), byKey}
+  return {root: grow(keyed, containerAbove(input.element, view)), byKey}
 }
