@@ -38,6 +38,10 @@ export type FigmaStyle = z.infer<typeof FigmaStyleSchema>
 
 const FigmaAliasSchema = z.object({id: z.string()})
 
+const FigmaBoundSchema = z.union([FigmaAliasSchema, z.array(FigmaAliasSchema), z.record(z.string(), FigmaAliasSchema)])
+
+export type FigmaBound = z.infer<typeof FigmaBoundSchema>
+
 const FigmaNodeSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -60,8 +64,8 @@ const FigmaNodeSchema = z.object({
   layoutSizingVertical: z.string().optional(),
   layoutGrow: Finite.optional(),
   constraints: z.object({horizontal: z.string().optional(), vertical: z.string().optional()}).optional(),
-  componentProperties: z.record(z.string(), z.object({value: z.union([z.string(), z.boolean(), Finite])})).optional(),
-  boundVariables: z.record(z.string(), z.union([FigmaAliasSchema, z.array(FigmaAliasSchema)])).optional(),
+  componentProperties: z.record(z.string(), z.object({value: z.unknown()})).optional(),
+  boundVariables: z.record(z.string(), FigmaBoundSchema).optional(),
   get children() {
     return z.array(FigmaNodeSchema).optional()
   },

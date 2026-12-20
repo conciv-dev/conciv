@@ -3,7 +3,15 @@ import type {AutoLayout, FomAnchor, FomConstraints, FomGrowth, FomKind, FomNode,
 import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
 import type {Tree} from '../model/tree.js'
 import type {TextRun, Typography} from '../model/typography.js'
-import type {FigmaBounds, FigmaColor, FigmaNode, FigmaNodesDocument, FigmaPaint, FigmaStyle} from './figma-schema.js'
+import type {
+  FigmaBound,
+  FigmaBounds,
+  FigmaColor,
+  FigmaNode,
+  FigmaNodesDocument,
+  FigmaPaint,
+  FigmaStyle,
+} from './figma-schema.js'
 
 const UNMEASURED = 0
 const REGULAR_WEIGHT = 400
@@ -177,11 +185,18 @@ const readConstraints = (node: FigmaNode): FomConstraints | null => {
   return horizontal === undefined || vertical === undefined ? null : {horizontal, vertical}
 }
 
+const readBound = (bound: FigmaBound): string | null => {
+  if (Array.isArray(bound)) return bound[0]?.id ?? null
+  if ('id' in bound && typeof bound.id === 'string') return bound.id
+  const [side] = Object.values(bound)
+  return side?.id ?? null
+}
+
 const readVariables = (node: FigmaNode): Readonly<Record<string, string>> =>
   Object.fromEntries(
     Object.entries(node.boundVariables ?? {}).flatMap(([field, bound]) => {
-      const alias = Array.isArray(bound) ? bound[0] : bound
-      return alias === undefined ? [] : [[field, alias.id] as const]
+      const named = readBound(bound)
+      return named === null ? [] : [[field, named] as const]
     }),
   )
 
