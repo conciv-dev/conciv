@@ -7,7 +7,6 @@ import {
   useRouterState,
   useRouter,
 } from '@tanstack/solid-router'
-import {useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
@@ -16,16 +15,13 @@ import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {ConcivRouterContext} from '../router.js'
 import {reportPanelToHost, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
 import {useHostTheme, usePreferences, useSettings} from '../app/preferences-provider.js'
-import {makeLiveSessions} from '../app/live-sessions.js'
-import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
+import {LiveSessionsProvider, useLiveSessions} from '../app/live-sessions.js'
+import {useConnected, useEngine} from '../app/engine-provider.js'
 import {followActingNotice} from '../app/acting-notice.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {useRoutedSessions} from '../runtime/plugin/host-apis.js'
-import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import {createPlacement} from '../shell/placement.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {createFocusReturn} from '../lib/host-focus.js'
@@ -53,35 +49,14 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 })
 
 function AppRoot() {
-  const queryClient = useQueryClient()
-  const notices = useNotices()
-  const {engine, servers} = useEngine()
-  const {client: rpc} = useRpc()
-  const connection = () => engine()?.connection
+  const {servers} = useEngine()
   const platform = usePlatform()
   const rootNode = usePageHost().root
-  const timings = platform.timings ?? {}
-
-  const announce = useAnnounce()
-
   const layers = makeLayerStack()
-
-  const route = useRoutedSessions()
-  const liveSessions = makeLiveSessions({
-    active: () => route().routed,
-    rpc,
-    connection,
-    queryClient,
-    announce,
-    notify: notices.notify,
-    timings,
-  })
-
-  const value: AppContextValue = {liveSessions}
 
   return (
     <EnvironmentProvider value={() => rootNode}>
-      <AppContext.Provider value={value}>
+      <LiveSessionsProvider>
         <LayersContext.Provider value={layers}>
           <DialogProvider>
             <PluginRoot
@@ -91,18 +66,18 @@ function AppRoot() {
             >
               <PluginAttachment>
                 <PluginPanelKeys />
-                <RootChrome session={() => route().routed} />
+                <RootChrome />
                 <PluginOverlay />
               </PluginAttachment>
             </PluginRoot>
           </DialogProvider>
         </LayersContext.Provider>
-      </AppContext.Provider>
+      </LiveSessionsProvider>
     </EnvironmentProvider>
   )
 }
 
-function RootChrome(props: {session: () => string | undefined}) {
+function RootChrome() {
   const platform = usePlatform()
   const settings = useSettings()
   const theme = useHostTheme()
@@ -125,7 +100,7 @@ function RootChrome(props: {session: () => string | undefined}) {
   const launcherVisible = createMemo(() => placement.boxes().launcher.shown)
   const focusWhenShown = createReaction(() => (tabShown() ? placement.tab() : fabEl)?.focus())
 
-  const routed = () => routedSessions().routed ?? null
+  const routed = () => routedSessions().routed
   const working = () => liveSessions.activityIn(routed()) === 'running'
   const waiting = followCoreAttention({
     liveSessions,
@@ -154,7 +129,7 @@ function RootChrome(props: {session: () => string | undefined}) {
   })
   const {openPanel, closePanel, verbs} = usePanelCommands({focus, revealDock, waiting})
   followActingNotice({
-    active: () => props.session(),
+    active: routed,
     panelOpen,
     open: (sessionId) => openPanel(undefined, sessionId),
   })

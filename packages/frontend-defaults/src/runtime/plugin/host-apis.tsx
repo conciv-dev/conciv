@@ -43,10 +43,9 @@ import type {
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {useLiveSessions} from '../../app/context'
 import {useRoutedSessions} from '../../lib/routed-sessions.js'
 import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
-import {createSessionRun} from '../../app/live-sessions.js'
+import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
 import {createPrefersDark} from '@solid-primitives/media'
 import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
