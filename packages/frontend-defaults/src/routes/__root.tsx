@@ -285,7 +285,7 @@ function RootChrome(props: {session: () => string | null}) {
   let fabEl: HTMLButtonElement | undefined
   let tabEl: HTMLButtonElement | undefined
   let pendingFabFocus = false
-  let hostRestoreTarget: HTMLElement | null = null
+  let held: HTMLElement | null = null
 
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
     if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
@@ -308,7 +308,7 @@ function RootChrome(props: {session: () => string | null}) {
     )
   }
   const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
+    if (!panelOpen()) held = (rootEl && hostFocusTarget(rootEl)) ?? held
     return openPanelOn(router, {
       waitingOn: sessionId,
       onPanel: Boolean(panelMatch() || connectMatch()),
@@ -322,9 +322,10 @@ function RootChrome(props: {session: () => string | null}) {
   })
   const closePanel = (restoreFocus = true): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
-    const captured = hostRestoreTarget
-    hostRestoreTarget = null
     return setShutter(router, false).then(() => {
+      if (panelOpen()) return
+      const captured = held
+      held = null
       if (!restoreFocus) return
       if (captured?.isConnected) {
         captured.focus()
