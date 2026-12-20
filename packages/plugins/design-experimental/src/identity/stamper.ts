@@ -9,6 +9,7 @@ import {Stamper, type SourceMap} from '../services/stamper.js'
 import {carryKeys} from './key-machine.js'
 import {
   declaredKey,
+  declaredList,
   declaresSite,
   digest,
   hostElement,
@@ -73,6 +74,7 @@ const planStamps = (input: {
   readonly openings: readonly Opening[]
   readonly keys: Readonly<Record<number, string>>
   readonly file: string
+  readonly code: string
 }): readonly Stamp[] =>
   input.nodes.flatMap((node, index): readonly Stamp[] => {
     const opening = input.openings[index]
@@ -84,6 +86,7 @@ const planStamps = (input: {
         at: insertAt(node),
         key: declaredKey(node) === null ? key : null,
         site: `${input.file}:${String(opening.line)}:${String(opening.column)}`,
+        list: declaredList(node, input.code),
       },
     ]
   })
@@ -107,7 +110,7 @@ const stamper = Effect.gen(function* () {
           null,
         )
         yield* store.keep({file: named, keyed: keyedFile({file: named, openings, keys: carried.keys})})
-        const stamps = planStamps({nodes, openings, keys: carried.keys, file: named})
+        const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code})
         if (stamps.length === NOTHING) return null
         const map: SourceMap = {version: MAP_VERSION, mappings: lineMappings(input.code), names: [], sources: [file]}
         return {code: stampedCode(input.code, stamps), map}

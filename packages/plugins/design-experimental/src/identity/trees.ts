@@ -29,15 +29,17 @@ export const keyedOpenings = (files: readonly KeyedFile[]): Readonly<Record<stri
     files.flatMap((file) => Object.values(file.openings).map((opening) => [opening.key, opening] as const)),
   )
 
+const listedOpening = (stamp: PageStamp): string => JSON.stringify([stamp.key, stamp.list])
+
 export const placeInstances = (stamps: readonly PageStamp[]): Instanced => {
   const seen = new Map<string, number>()
   const duplicated: Duplicated[] = []
   const placed = stamps.map((stamp): PlacedStamp => {
-    const count = seen.get(stamp.key) ?? 0
-    seen.set(stamp.key, count + FIRST)
-    const instance = count === 0 ? stamp.key : `${stamp.key}#${String(count)}`
-    if (count !== 0) duplicated.push({key: stamp.key, instance, site: stamp.site})
-    return {stamp, instance}
+    const listed = listedOpening(stamp)
+    const count = seen.get(listed) ?? 0
+    seen.set(listed, count + FIRST)
+    if (count !== 0) duplicated.push({key: stamp.key, instance: stamp.node, site: stamp.site})
+    return {stamp, instance: stamp.node}
   })
   return {placed, duplicated}
 }

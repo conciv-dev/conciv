@@ -4,6 +4,8 @@ export const KEY_ATTRIBUTE = 'data-conciv-key'
 
 export const SITE_ATTRIBUTE = 'data-conciv-site'
 
+export const LIST_ATTRIBUTE = 'data-conciv-list'
+
 export const STAMPS_OPERATION = 'design-experimental.stamps'
 
 export const StampsInputSchema = z.strictObject({})
@@ -14,6 +16,7 @@ export const PageStampSchema = z.strictObject({
   node: z.string().min(1),
   key: z.string().min(1),
   site: z.string().min(1),
+  list: z.string().min(1).nullable(),
   tag: z.string().min(1),
   parent: z.string().min(1).nullable(),
 })

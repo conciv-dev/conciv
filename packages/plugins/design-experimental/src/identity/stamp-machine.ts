@@ -3,7 +3,7 @@ import {Visitor} from 'oxc-parser'
 import type {JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
 import type {PropShape, Props} from '../model/nodes.js'
 import type {Opening} from '../model/opening.js'
-import {KEY_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
+import {KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
 
 export const JSX_EXTENSIONS: readonly string[] = ['.jsx', '.tsx']
 
@@ -14,6 +14,10 @@ const FIRST_LINE = 1
 const FIRST_COLUMN = 1
 
 const NO_ARGUMENTS = 0
+
+const LIST_PROP = 'key'
+
+const BREAKS_LINE = /[\r\n]/u
 
 export const digest = (parts: readonly string[]): string =>
   createHash('shake256', {outputLength: DIGEST_BYTES}).update(JSON.stringify(parts)).digest('base64url')
@@ -48,6 +52,13 @@ const namedAttribute = (node: JSXOpeningElement, name: string): JSXAttribute | u
 export const declaredKey = (node: JSXOpeningElement): string | null => {
   const value = namedAttribute(node, KEY_ATTRIBUTE)?.value ?? null
   return value !== null && value.type === 'Literal' && value.value !== '' ? value.value : null
+}
+
+export const declaredList = (node: JSXOpeningElement, code: string): string | null => {
+  const value = namedAttribute(node, LIST_PROP)?.value ?? null
+  if (value === null) return null
+  const written = code.slice(value.start, value.end)
+  return BREAKS_LINE.test(written) ? null : written
 }
 
 export const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
@@ -99,11 +110,18 @@ export const readOpenings = (code: string, nodes: readonly JSXOpeningElement[]):
 export const insertAt = (node: JSXOpeningElement): number =>
   Math.max(node.name.end, node.typeArguments?.end ?? NO_ARGUMENTS, ...node.attributes.map((each) => each.end))
 
-export type Stamp = {readonly at: number; readonly key: string | null; readonly site: string}
+export type Stamp = {
+  readonly at: number
+  readonly key: string | null
+  readonly site: string
+  readonly list: string | null
+}
 
 const writeAttributes = (stamp: Stamp): string => {
+  const key = stamp.key === null ? '' : ` ${KEY_ATTRIBUTE}=${JSON.stringify(stamp.key)}`
   const site = ` ${SITE_ATTRIBUTE}=${JSON.stringify(stamp.site)}`
-  return stamp.key === null ? site : ` ${KEY_ATTRIBUTE}=${JSON.stringify(stamp.key)}${site}`
+  const list = stamp.list === null ? '' : ` ${LIST_ATTRIBUTE}=${stamp.list}`
+  return `${key}${site}${list}`
 }
 
 export const stampedCode = (code: string, stamps: readonly Stamp[]): string => {

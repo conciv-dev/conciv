@@ -1,21 +1,23 @@
-import {nodeKey} from './node-key.js'
-import {KEY_ATTRIBUTE, SITE_ATTRIBUTE, type PageStamp} from './stamps.js'
-import {readChildren} from './walk.js'
+import {readKeyedElements, type KeyedElement} from './keys.js'
+import type {PageStamp} from './stamps.js'
 
 export type StampReader = (input: {readonly root: HTMLElement}) => readonly PageStamp[]
 
+const collectStamps = (keyed: KeyedElement, into: PageStamp[]): void => {
+  if (keyed.stamp !== null)
+    into.push({
+      node: keyed.key,
+      key: keyed.stamp.opening,
+      site: keyed.stamp.site,
+      list: keyed.stamp.list,
+      tag: keyed.element.tagName.toLowerCase(),
+      parent: keyed.parent,
+    })
+  for (const child of keyed.children) collectStamps(child, into)
+}
+
 export const readStamps: StampReader = (input) => {
   const found: PageStamp[] = []
-  const counter = {next: 0}
-  const grow = (element: HTMLElement, parent: string | null): void => {
-    const node = nodeKey(counter.next)
-    counter.next += 1
-    const key = element.getAttribute(KEY_ATTRIBUTE)
-    const site = element.getAttribute(SITE_ATTRIBUTE)
-    const stamped = key !== null && key !== '' && site !== null && site !== ''
-    if (stamped) found.push({node, key, site, tag: element.tagName.toLowerCase(), parent})
-    for (const child of readChildren(element)) grow(child, stamped ? node : parent)
-  }
-  grow(input.root, null)
+  collectStamps(readKeyedElements(input.root), found)
   return found
 }

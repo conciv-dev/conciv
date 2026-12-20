@@ -94,6 +94,9 @@ export const readPairedFingerprints = (sides: PairedSides): Fingerprints | null 
   return prints.some((print) => print === null) ? null : counted(prints)
 }
 
+export const keysKnown = (sides: PairedSides): boolean =>
+  sides.mapping.edges.every((edge) => sides.right.byKey[edge.right.key] !== undefined)
+
 export const contentMoved = (sides: PairedSides): boolean => {
   const was = sides.mapping.fingerprints
   if (was === null) return true

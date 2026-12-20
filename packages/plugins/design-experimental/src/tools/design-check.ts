@@ -6,7 +6,7 @@ import {designErrors} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
-import type {Mapping} from '../model/mapping.js'
+import {keysKnown, type Mapping} from '../model/mapping.js'
 import type {FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
@@ -102,12 +102,13 @@ export const designCheckTool = (input: {
       })
       const stored = yield* store.read({route: page.route, design})
       const complete = measured.complete && measured.value.length > 0
-      const mapping = stored === null ? null : narrow(stored, readRegionKeys(tree, args.region))
+      const [first] = measured.value
+      const built = first?.dom ?? null
+      const stale = stored !== null && built !== null && !keysKnown({mapping: stored, left: tree, right: built})
+      const mapping = stored === null || stale ? null : narrow(stored, readRegionKeys(tree, args.region))
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spoken()
-      const [first] = measured.value
-      const built = first?.dom ?? null
       const hints =
         mapping === null || built === null
           ? NO_HINTS

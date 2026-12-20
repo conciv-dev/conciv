@@ -15,14 +15,21 @@ import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
 describe('the identity a stamped file mints and keeps', () => {
   const STAMPED = new RegExp(`${KEY_ATTRIBUTE}="(?<key>[^"]+)" ${SITE_ATTRIBUTE}="(?<site>[^"]+)"`, 'gu')
 
-  const asPage = (code: string): readonly PageStamp[] =>
-    [...code.matchAll(STAMPED)].map((match, index) => ({
-      node: String(index),
+  const asPage = (code: string): readonly PageStamp[] => {
+    const read = [...code.matchAll(STAMPED)].map((match) => ({
       key: match.groups?.key ?? '',
       site: match.groups?.site ?? '',
-      tag: 'div',
-      parent: index === 0 ? null : '0',
     }))
+    const [top] = read
+    return read.map((one, index) => ({
+      node: one.key,
+      key: one.key,
+      site: one.site,
+      list: null,
+      tag: 'div',
+      parent: index === 0 ? null : (top?.key ?? null),
+    }))
+  }
 
   const inProject = <Value>(
     use: (input: {
@@ -48,10 +55,15 @@ describe('the identity a stamped file mints and keeps', () => {
   }
 
   const CARD = [
-    'export function Card() {',
+    'export function Card({features}: {features: string[]}) {',
     '  return (',
     '    <section className="card">',
     '      <p>Spring sale</p>',
+    '      <ul>',
+    '        {features.map((feature) => (',
+    '          <li key={feature}>{feature}</li>',
+    '        ))}',
+    '      </ul>',
     '    </section>',
     '  )',
     '}',
@@ -74,14 +86,15 @@ describe('the identity a stamped file mints and keeps', () => {
     const edges = stampEdges(stamps)
     const [section, paragraph] = stamps
 
-    expect(stamps).toHaveLength(2)
+    expect(stamps).toHaveLength(4)
+    expect(code).toContain('data-conciv-list={feature}')
     expect(section?.site).toBe('src/card.tsx:3:5')
     expect(paragraph?.site).toBe('src/card.tsx:4:7')
     expect(src.byKey['src/card.tsx:3:5']).toMatchObject({
       component: 'section',
       props: [{name: 'className', kind: 'text', values: []}],
     })
-    expect(src.byKey['src/card.tsx:3:5']?.children).toMatchObject([{site: 'src/card.tsx:4:7', component: 'p'}])
+    expect(src.byKey['src/card.tsx:3:5']?.children.map((child) => child.component)).toEqual(['p', 'ul', 'li'])
     expect(edges).toContainEqual(
       expect.objectContaining({
         kind: 'com-src',
@@ -94,7 +107,7 @@ describe('the identity a stamped file mints and keeps', () => {
       expect.objectContaining({
         kind: 'com-dom',
         left: {model: 'com', key: section?.key},
-        right: {model: 'dom', key: '0'},
+        right: {model: 'dom', key: section?.key},
       }),
     )
   })
@@ -114,8 +127,8 @@ describe('the identity a stamped file mints and keeps', () => {
       }),
     )
 
-    expect(Object.keys(read.before?.openings ?? {})).toHaveLength(2)
-    expect(Object.keys(read.after?.openings ?? {})).toHaveLength(3)
+    expect(Object.keys(read.before?.openings ?? {})).toHaveLength(4)
+    expect(Object.keys(read.after?.openings ?? {})).toHaveLength(5)
     expect(read.after?.openings[0]?.key).toBe(read.before?.openings[0]?.key)
     expect(read.after?.openings[1]?.key).toBe(read.before?.openings[1]?.key)
     expect(read.after?.openings[2]?.tag).toBe('a')

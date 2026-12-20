@@ -27,6 +27,7 @@ export * from './identity/site-machine.js'
 export {stamperLayer} from './identity/stamper.js'
 export {
   declaredKey,
+  declaredList,
   declaresSite,
   digest,
   hostElement,
@@ -75,6 +76,7 @@ export * from './page/elements-machine.js'
 export {readStamps, type StampReader} from './page/stamp-reader.js'
 export {
   KEY_ATTRIBUTE,
+  LIST_ATTRIBUTE,
   PageStampSchema,
   SITE_ATTRIBUTE,
   STAMPS_OPERATION,
