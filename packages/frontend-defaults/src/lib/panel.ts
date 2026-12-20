@@ -144,8 +144,8 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const waiting = followCoreAttention({liveSessions, active: routed, panelOpen, working})
     let widget: HTMLElement | undefined
     let fab: HTMLButtonElement | undefined
-    let tab: HTMLButtonElement | undefined
-    const parts: PanelParts = {widget: () => widget, tab: () => tab ?? null, fab: () => fab}
+    let tab: (() => HTMLButtonElement | null) | undefined
+    const parts: PanelParts = {widget: () => widget, tab: () => tab?.() ?? null, fab: () => fab}
     const commands = usePanelCommands({parts, waiting})
     const settings = useSettings()
     const preferences = usePreferences()
@@ -190,8 +190,8 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
         fab = element
         commands.focusPart()
       },
-      holdTab: (element: HTMLButtonElement) => {
-        tab = element
+      holdTab: (lookup: () => HTMLButtonElement | null) => {
+        tab = lookup
       },
     }
   },

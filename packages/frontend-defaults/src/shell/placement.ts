@@ -165,6 +165,7 @@ function createPlacement(): Placement {
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
   const api = createMemo(() => place.connect(service, service.normalize))
+  panel.holdTab(() => dom.getTabEl(service.scope))
   const band = createBand()
   const [morph, {refetch: followMorph}] = createResource<boolean, Animation[]>((_, {refetching}) =>
     Array.isArray(refetching)
