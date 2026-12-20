@@ -2081,7 +2081,7 @@ export declare const DESIGN_NAMESPACE: string;
 export declare const DESIGN_NAMESPACE_DESCRIPTION: string;
 export declare const DESIGN_TOOL_OPTIONS: {
   namespace: string;
-  codemode: false;
+  codemode: true;
 };
 export declare const designCheckTool: (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>;
