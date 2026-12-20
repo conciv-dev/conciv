@@ -1,13 +1,15 @@
-import {Effect} from 'effect'
+import {Clock, Effect} from 'effect'
 import {linearSumAssignment} from 'linear-sum-assignment'
-import {edgeModels, EdgeKindSchema, type Ballot, type Edge, type EdgeKind} from '../model/edge.js'
+import {edgeModels, EdgeKindSchema, type Ballot, type Edge, type EdgeKind, type Score} from '../model/edge.js'
 import type {Model, Ref} from '../model/ref.js'
 import type {Answer} from '../model/tree.js'
-import type {CostMatrix, RefusalPrice, Solver} from '../services/solver.js'
+import type {CostMatrix, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
 
 const UNASSIGNED = -1
 
 const CERTAINTY = 1
+
+const NOTHING = 0
 
 export const readConfidence = (total: number): number => CERTAINTY - Math.exp(-Math.max(0, total))
 
@@ -19,88 +21,182 @@ export const readMargin = (input: {readonly best: number; readonly second: numbe
 export const readEdgeKind = (left: Model, right: Model): EdgeKind | null =>
   EdgeKindSchema.options.find((kind) => edgeModels(kind).join('-') === `${left}-${right}`) ?? null
 
-const readBallots = (input: {readonly costs: CostMatrix; readonly left: Ref; readonly chosen: Ref}): Ballot[] =>
-  input.costs.right.flatMap((candidate) => {
-    const score = input.costs.at(input.left, candidate)
-    if (score === null) return []
-    return [{candidate, score, won: candidate.key === input.chosen.key && candidate.model === input.chosen.model}]
-  })
+const address = (node: Ref) => `${node.model}:${node.key}`
+
+type Column = {readonly column: number; readonly node: Ref}
+
+type Candidate = Column & {readonly score: Score}
+
+type Seat = {readonly node: Ref; readonly candidates: readonly Candidate[]}
+
+type Block = {readonly seats: readonly Seat[]; readonly columns: readonly Column[]}
+
+const readSeats = (costs: CostMatrix): readonly Seat[] => {
+  const readColumn = new Map(costs.right.map((right, column) => [address(right), column]))
+  return costs.left.map((node) => ({
+    node,
+    candidates: costs.of(node).flatMap((right): readonly Candidate[] => {
+      const column = readColumn.get(address(right))
+      const score = column === undefined ? null : costs.at(node, right)
+      if (column === undefined || score === null) return []
+      return [{column, node: right, score}]
+    }),
+  }))
+}
+
+const readRoot = (parent: number[], of: number): number => {
+  let root = of
+  while (parent[root] !== root) root = parent[root] ?? root
+  return root
+}
+
+const joinSeats = (seats: readonly Seat[], width: number): number[] => {
+  const parent = Array.from({length: seats.length + width}, (unused, at) => at)
+  for (const [row, seat] of seats.entries())
+    for (const candidate of seat.candidates) {
+      const root = readRoot(parent, row)
+      const other = readRoot(parent, seats.length + candidate.column)
+      if (root !== other) parent[other] = root
+    }
+  return parent
+}
+
+const readBlocks = (seats: readonly Seat[], width: number): readonly Block[] => {
+  const parent = joinSeats(seats, width)
+  const grouped = new Map<number, {seats: Seat[]; columns: Column[]}>()
+  const groupAt = (root: number): {seats: Seat[]; columns: Column[]} => {
+    const found = grouped.get(root)
+    if (found !== undefined) return found
+    const made: {seats: Seat[]; columns: Column[]} = {seats: [], columns: []}
+    grouped.set(root, made)
+    return made
+  }
+  for (const [row, seat] of seats.entries()) groupAt(readRoot(parent, row)).seats.push(seat)
+  const taken = new Set<number>()
+  for (const seat of seats)
+    for (const candidate of seat.candidates)
+      if (!taken.has(candidate.column)) {
+        taken.add(candidate.column)
+        groupAt(readRoot(parent, seats.length + candidate.column)).columns.push(candidate)
+      }
+  return [...grouped.values()]
+}
+
+const readBallots = (candidates: readonly Candidate[], chosen: Ref | null): Ballot[] =>
+  candidates.map((candidate) => ({
+    candidate: candidate.node,
+    score: candidate.score,
+    won: chosen !== null && address(candidate.node) === address(chosen),
+  }))
 
 const buildMatrix = (input: {
-  readonly costs: CostMatrix
+  readonly block: Block
   readonly refuse: RefusalPrice
   readonly blocked: number
 }): Float64Array[] => {
-  const {costs, refuse, blocked} = input
-  const rows = costs.left.length
-  const columns = costs.right.length
+  const {block, refuse, blocked} = input
+  const rows = block.seats.length
+  const columns = block.columns.length
+  const localColumn = new Map(block.columns.map((taken, at) => [taken.column, at]))
   const matrix = Array.from({length: rows + columns}, () => new Float64Array(rows + columns).fill(blocked))
-  for (const [row, left] of costs.left.entries()) {
+  for (const [row, seat] of block.seats.entries()) {
     const cells = matrix[row]
     if (cells === undefined) continue
-    for (const [column, right] of costs.right.entries()) {
-      const score = costs.at(left, right)
-      if (score !== null) cells[column] = -score.total
+    for (const candidate of seat.candidates) {
+      const at = localColumn.get(candidate.column)
+      if (at !== undefined) cells[at] = -candidate.score.total
     }
-    cells[columns + row] = -refuse(left)
+    cells[columns + row] = -refuse(seat.node)
   }
-  for (const [column, right] of costs.right.entries()) {
+  for (const [column, taken] of block.columns.entries()) {
     const cells = matrix[rows + column]
     if (cells === undefined) continue
-    cells[column] = -refuse(right)
+    cells[column] = -refuse(taken.node)
     for (let row = 0; row < rows; row += 1) cells[columns + row] = 0
   }
   return matrix
 }
 
-const readBlocked = (input: {readonly costs: CostMatrix; readonly refuse: RefusalPrice}): number => {
+const readBlocked = (input: {
+  readonly costs: CostMatrix
+  readonly seats: readonly Seat[]
+  readonly refuse: RefusalPrice
+}): number => {
   const worst = [...input.costs.left, ...input.costs.right]
     .map(input.refuse)
-    .reduce((most, price) => Math.max(most, Math.abs(price)), 0)
-  const loudest = input.costs.left.reduce(
-    (most, left) =>
-      input.costs.right.reduce((inner, right) => {
-        const score = input.costs.at(left, right)
-        return score === null ? inner : Math.max(inner, Math.abs(score.total))
-      }, most),
-    0,
+    .reduce((most, price) => Math.max(most, Math.abs(price)), NOTHING)
+  const loudest = input.seats.reduce(
+    (most, seat) =>
+      seat.candidates.reduce((inner, candidate) => Math.max(inner, Math.abs(candidate.score.total)), most),
+    NOTHING,
   )
   return worst + worst + loudest + CERTAINTY
 }
 
+const readEdge = (input: {readonly seat: Seat; readonly chosen: Candidate; readonly kind: EdgeKind}): Edge => {
+  const ballots = readBallots(input.seat.candidates, input.chosen.node)
+  const [second = NOTHING] = ballots
+    .filter((ballot) => !ballot.won)
+    .map((ballot) => ballot.score.total)
+    .toSorted((first, next) => next - first)
+  return {
+    kind: input.kind,
+    left: input.seat.node,
+    right: input.chosen.node,
+    cardinality: 'one',
+    reason: {by: 'vote', ballots},
+    confidence: readConfidence(input.chosen.score.total),
+    margin: readMargin({best: input.chosen.score.total, second}),
+    pinned: false,
+    moved: null,
+  }
+}
+
+const solveBlock = (
+  input: {readonly block: Block; readonly refuse: RefusalPrice; readonly blocked: number} & {
+    readonly kind: EdgeKind
+  },
+): Pairings => {
+  const {block} = input
+  const assigned = linearSumAssignment(buildMatrix(input), {maximaze: false}).rowAssignments
+  const edges: Edge[] = []
+  const refused: Refusal[] = []
+  for (const [row, seat] of block.seats.entries()) {
+    const at = assigned[row] ?? UNASSIGNED
+    const taken = at >= NOTHING ? block.columns[at] : undefined
+    const chosen =
+      taken === undefined ? undefined : seat.candidates.find((candidate) => candidate.column === taken.column)
+    if (chosen === undefined) refused.push({node: seat.node, tried: readBallots(seat.candidates, null)})
+    else edges.push(readEdge({seat, chosen, kind: input.kind}))
+  }
+  return {edges, refused}
+}
+
 export const assignmentSolver: Solver = (input) =>
-  Effect.sync((): Answer<readonly Edge[]> => {
+  Effect.gen(function* solve() {
     const {costs} = input
     const [anyLeft] = costs.left
     const [anyRight] = costs.right
-    if (anyLeft === undefined || anyRight === undefined) return {value: [], complete: true, pending: []}
+    const nothing: Pairings = {edges: [], refused: []}
+    if (anyLeft === undefined || anyRight === undefined)
+      return {value: nothing, complete: true, pending: []} satisfies Answer<Pairings>
     const kind = readEdgeKind(anyLeft.model, anyRight.model)
-    if (kind === null) return {value: [], complete: true, pending: []}
-    const matrix = buildMatrix({costs, refuse: input.refuse, blocked: readBlocked({costs, refuse: input.refuse})})
-    const assigned = linearSumAssignment(matrix, {maximaze: false}).rowAssignments
-    const edges = costs.left.flatMap((left, row): readonly Edge[] => {
-      const column = assigned[row] ?? UNASSIGNED
-      const right = column >= 0 && column < costs.right.length ? costs.right[column] : undefined
-      const score = right === undefined ? null : costs.at(left, right)
-      if (right === undefined || score === null) return []
-      const ballots = readBallots({costs, left, chosen: right})
-      const [second = 0] = ballots
-        .filter((ballot) => !ballot.won)
-        .map((ballot) => ballot.score.total)
-        .toSorted((first, next) => next - first)
-      return [
-        {
-          kind,
-          left,
-          right,
-          cardinality: 'one',
-          reason: {by: 'vote', ballots},
-          confidence: readConfidence(score.total),
-          margin: readMargin({best: score.total, second}),
-          pinned: false,
-          moved: null,
-        },
-      ]
-    })
-    return {value: edges, complete: true, pending: []}
+    if (kind === null) return {value: nothing, complete: true, pending: []} satisfies Answer<Pairings>
+    const seats = readSeats(costs)
+    const blocked = readBlocked({costs, seats, refuse: input.refuse})
+    const startedAt = yield* Clock.currentTimeMillis
+    const edges: Edge[] = []
+    const refused: Refusal[] = []
+    const pending: Ref[] = []
+    for (const block of readBlocks(seats, costs.right.length)) {
+      const now = yield* Clock.currentTimeMillis
+      if (now - startedAt >= input.deadline.ms) {
+        pending.push(...block.seats.map((seat) => seat.node))
+        continue
+      }
+      const solved = solveBlock({block, refuse: input.refuse, blocked, kind})
+      edges.push(...solved.edges)
+      refused.push(...solved.refused)
+    }
+    return {value: {edges, refused}, complete: pending.length === NOTHING, pending} satisfies Answer<Pairings>
   })

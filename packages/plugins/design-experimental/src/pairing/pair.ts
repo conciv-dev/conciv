@@ -160,6 +160,7 @@ export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, Des
         costs: {
           left: leftRefs,
           right: rightRefs,
+          of: (node) => candidacy.of(node),
           at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above}),
         },
         cardinality: 'one',
@@ -167,15 +168,21 @@ export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, Des
         deadline: input.deadline,
       })
     const blind = yield* solve(NOTHING_SETTLED, new Map())
-    const settled = readSettled({...lineage, edges: blind.value})
-    yield* Log.debug('design pairing solved blind', {blindEdges: blind.value.length, blindComplete: blind.complete})
-    const grounded = yield* solve(settled, readAbove({parents: lineage.left.parents, edges: blind.value}))
+    const settled = readSettled({...lineage, edges: blind.value.edges})
+    yield* Log.debug('design pairing solved blind', {
+      blindEdges: blind.value.edges.length,
+      blindRefused: blind.value.refused.length,
+      blindComplete: blind.complete,
+    })
+    const grounded = yield* solve(settled, readAbove({parents: lineage.left.parents, edges: blind.value.edges}))
     yield* Log.debug('design pairing solved against what settled', {
-      groundedEdges: grounded.value.length,
+      groundedEdges: grounded.value.edges.length,
+      groundedRefused: grounded.value.refused.length,
       groundedComplete: grounded.complete,
     })
     const mapping = yield* input.pairing.stabiliser({
-      fresh: grounded.value,
+      fresh: grounded.value.edges,
+      refused: grounded.value.refused,
       previous: input.previous,
       band: input.band,
     })

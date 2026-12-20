@@ -53,9 +53,15 @@ export const bandStabiliser: Stabiliser = (input) =>
       if (was === null || missing > input.band.retire) return []
       return [{node: entry.node, standing: {state: 'lost', was, missing}}]
     })
+    const stood = new Set([...held, ...lost.map((entry) => address(entry.node))])
+    const orphans: StandingEntry[] = input.refused.flatMap((refusal) =>
+      stood.has(address(refusal.node))
+        ? []
+        : [{node: refusal.node, standing: {state: 'orphan', tried: [...refusal.tried]}}],
+    )
     return reviveMapping({
       edges,
-      standings: [...standings, ...lost],
+      standings: [...standings, ...lost, ...orphans],
       revision: (input.previous?.revision ?? 0) + FIRST_RUN,
     })
   })
