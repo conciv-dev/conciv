@@ -11,11 +11,13 @@ export function hostFocusTarget(widgetContainer: HTMLElement): HTMLElement | nul
   return active
 }
 
+export type FocusReturn = {capture: () => void; restore: () => void; focusPart: () => void}
+
 export function createFocusReturn(parts: {
   widget: () => HTMLElement | undefined
   tab: () => HTMLButtonElement | null
   fab: () => HTMLButtonElement | undefined
-}): {capture: () => void; restore: () => void; focusPart: () => void} {
+}): FocusReturn {
   let held: HTMLElement | null = null
   let pending = false
   const restore = () => {

@@ -1,5 +1,9 @@
-import {useMatchRoute, useRouterState, type AnyRouter} from '@tanstack/solid-router'
+import {useMatchRoute, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
 import type {SYSTEM_MOVE} from '@internal/storage-history'
+import type {PanelDefinition} from '@conciv/protocol/widget'
+import type {AttentionNotice} from '../app/attention.js'
+import {useSettings} from '../app/preferences-provider.js'
+import type {FocusReturn} from './host-focus.js'
 
 export function usePanelOpen(): () => boolean {
   const matchRoute = useMatchRoute()
@@ -14,10 +18,7 @@ export function usePanelOpen(): () => boolean {
   return () => shutterOpen() && (onPanel() || onClosed())
 }
 
-export function openPanelOnSession(
-  router: AnyRouter,
-  input: {sessionId: string; state?: typeof SYSTEM_MOVE},
-): Promise<void> {
+function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?: typeof SYSTEM_MOVE}): Promise<void> {
   return router.navigate({
     to: '/panel/$sessionId',
     params: {sessionId: input.sessionId},
@@ -42,4 +43,51 @@ export function closePanelAddress(router: AnyRouter): Promise<void> {
     search: (prev: Record<string, unknown>) => ({...prev, open: undefined}),
     replace: true,
   })
+}
+
+export function usePanelCommands(input: {
+  focus: FocusReturn
+  revealDock: () => boolean
+  waiting: () => readonly AttentionNotice[]
+}): {
+  openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
+  closePanel: (restoreFocus?: boolean) => Promise<void>
+  verbs: PanelDefinition
+} {
+  const router = useRouter()
+  const settings = useSettings()
+  const matchRoute = useMatchRoute()
+  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
+  const panelOpen = usePanelOpen()
+  const panelPending = matchRoute({to: '/panel', fuzzy: true, pending: true})
+  const panelSettled = matchRoute({to: '/panel', fuzzy: true})
+  const loginPending = matchRoute({to: '/login', pending: true})
+  const loginSettled = matchRoute({to: '/login'})
+  const onPanel = () => Boolean(routerPending() ? panelPending() : panelSettled())
+  const onLogin = () => Boolean(routerPending() ? loginPending() : loginSettled())
+  const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = input.waiting().at(-1)?.sessionId): Promise<void> => {
+    if (!panelOpen()) input.focus.capture()
+    if (sessionId !== undefined) return openPanelOnSession(router, {sessionId, state})
+    if (onPanel()) return openPanelHere(router, state)
+    return router.navigate({to: '/panel', search: {open: true}, state})
+  }
+  const closePanel = (restoreFocus = true): Promise<void> => {
+    if (settings.surface === 'dock') return Promise.resolve()
+    return closePanelAddress(router).then(() => {
+      if (restoreFocus) input.focus.restore()
+    })
+  }
+  const verbs: PanelDefinition = {
+    open: () => {
+      if (settings.surface === 'dock') input.revealDock()
+      return openPanel()
+    },
+    close: () => {
+      if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
+      if (!panelOpen() || settings.surface === 'dock') return Promise.resolve()
+      return closePanelAddress(router).then(() => input.focus.restore())
+    },
+    toggle: () => ((settings.surface === 'dock' && input.revealDock()) || !panelOpen() ? openPanel() : closePanel()),
+  }
+  return {openPanel, closePanel, verbs}
 }
