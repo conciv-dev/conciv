@@ -15,10 +15,19 @@ describe('the host page drives the widget through its handle', () => {
   const test = baseTest.extend<{
     element: HTMLElement
     otherElement: HTMLElement
+    hostButton: HTMLElement
     mounts: MountedConciv[]
     engine: FakeEngine
     scrolledHostPage: number
   }>({
+    hostButton: async ({task: _task}, use) => {
+      const button = document.createElement('button')
+      button.textContent = 'Host A'
+      button.style.cssText = 'position:fixed;top:0;left:0'
+      document.body.append(button)
+      await use(button)
+      button.remove()
+    },
     scrolledHostPage: async ({task: _task}, use) => {
       const tall = document.createElement('div')
       tall.style.height = '4000px'
@@ -52,9 +61,10 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('an invalid id throws at the call, a widget unmounted before it loads never renders, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, named like the first but for case and bound to no engine, stays closed, a remount in the same tab reopens its last screen, and the host page keeps its scroll and its scroll restoration through every mount', async ({
+  test('an invalid id throws at the call, a widget unmounted before it loads never renders, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, named like the first but for case and bound to no engine, stays closed, a remount in the same tab reopens its last screen, a close the widget answers once it is gone moves no focus on the host page, and the host page keeps its scroll and its scroll restoration through every mount', async ({
     element,
     otherElement,
+    hostButton,
     engine,
     mounts,
     scrolledHostPage,
@@ -97,11 +107,16 @@ describe('the host page drives the widget through its handle', () => {
     sendPanel(element, 'close')
     await expect.element(dialog).not.toBeVisible()
 
+    hostButton.focus({preventScroll: true})
     sendPanel(element, 'open')
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
 
+    sendPanel(element, 'close')
     mounted.unmount()
+    hostButton.blur()
     await expect.element(launcher).not.toBeInTheDocument()
+    await new Promise((frame) => requestAnimationFrame(frame))
+    expect(hostButton).not.toHaveFocus()
     const trustedInit = {
       id: 'host',
       engine: OpaqueEngine.createInstance('v1', {connect: (page) => engine.connect({page}), apiBase: engine.apiBase}),
