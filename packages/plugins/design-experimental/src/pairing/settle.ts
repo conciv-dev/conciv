@@ -40,6 +40,16 @@ const NOTHING_LEFT = 0
 const emptyMapping = (previous: Mapping | null): Mapping =>
   reviveMapping({edges: [], standings: [], revision: previous?.revision ?? NO_REVISION, fingerprints: null})
 
+const MIN_DESIGN_WIDTH = 240
+
+const MAX_DESIGN_WIDTH = 4000
+
+const designWidths = (design: Tree<FomNode>, asked: readonly number[]): readonly number[] => {
+  const width = Math.round(design.root.box.w)
+  if (width < MIN_DESIGN_WIDTH || width > MAX_DESIGN_WIDTH) return asked
+  return [width]
+}
+
 const remainingMs = (deadline: Deadline, startedAt: number) =>
   Effect.map(Clock.currentTimeMillis, (now) => Math.max(NOTHING_LEFT, deadline.ms - (now - startedAt)))
 
@@ -56,10 +66,11 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   }
   const target = {route: input.page.route, design: input.design}
   const left = yield* source.read(input.document === null ? {ref: input.design} : {pasted: input.document})
+  const widths = designWidths(left, input.widths)
   const measured = yield* measurer.read({
     session: input.session,
     page: input.page,
-    widths: input.widths,
+    widths,
     region: input.region,
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
   })

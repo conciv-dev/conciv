@@ -584,7 +584,8 @@
         "packages/react/**",
         "packages/preact/**",
         "packages/brand-react/**",
-        "apps/examples/tanstack-start/src/**"
+        "apps/examples/tanstack-start/src/**",
+        "apps/examples/shadcn-start/src/**"
       ],
       "rules": {
         "solid/jsx-no-duplicate-props": "off",
