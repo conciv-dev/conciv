@@ -179,7 +179,11 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           onSubmitted={props.onSubmitted}
         />
         <div class="shrink-0">
-          <ComposerActionsHost maxInlineAuto={MAX_INLINE_AUTO_ACTIONS} onOverflowDismissed={() => inputHandle?.focus()}>
+          <ComposerActionsHost
+            maxInlineAuto={MAX_INLINE_AUTO_ACTIONS}
+            onOverflowDismissed={() => inputHandle?.focus()}
+            boundary={props.menuBoundary}
+          >
             <ComposerActions.Trigger>
               <Ellipsis class="icon-lg block" aria-hidden="true" />
             </ComposerActions.Trigger>
