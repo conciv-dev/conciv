@@ -217,7 +217,7 @@ function RootChrome(props: {session: () => string | null}) {
         const prior = kept.place.value()
         kept.place.save(value)
         if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) {
-          focusWhenShown(() => (value.kind === 'docked' ? tabShown() : launcherVisible()))
+          whenPartShows(() => (value.kind === 'docked' ? tabShown() : launcherVisible()))
         }
       },
     },
@@ -240,7 +240,6 @@ function RootChrome(props: {session: () => string | null}) {
   })
   const tabShown = createMemo(() => launcherPlace.boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => launcherPlace.boxes().launcher.shown)
-  const focusWhenShown = createReaction(() => (tabShown() ? tabEl : fabEl)?.focus())
   const panelSize = createPanelSize({
     layout,
     boxes: launcherPlace.boxes,
@@ -284,8 +283,18 @@ function RootChrome(props: {session: () => string | null}) {
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined
   let tabEl: HTMLButtonElement | undefined
-  let pendingFabFocus = false
   let held: HTMLElement | null = null
+  const takeFocus = (el: HTMLElement | null | undefined): boolean => {
+    el?.focus()
+    return el?.matches(':focus') === true
+  }
+  const partShows = createMemo(() => launcherShown() && !layers.anyHiding() && (tabShown() || launcherVisible()))
+  const focusPart = (): void => {
+    if (panelOpen() || (rootEl && hostFocusTarget(rootEl))) return
+    if (takeFocus(tabEl) || takeFocus(fabEl)) return
+    whenPartShows(partShows)
+  }
+  const whenPartShows = createReaction(focusPart)
 
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
     if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
@@ -323,23 +332,10 @@ function RootChrome(props: {session: () => string | null}) {
   const closePanel = (restoreFocus = true): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
     return setShutter(router, false).then(() => {
-      if (panelOpen()) return
-      const captured = held
+      if (panelOpen() || !rootEl) return
+      const host = held
       held = null
-      if (!restoreFocus) return
-      if (captured?.isConnected) {
-        captured.focus()
-        return
-      }
-      if (tabEl?.isConnected) {
-        tabEl.focus()
-        return
-      }
-      if (fabEl?.isConnected) {
-        fabEl.focus()
-        return
-      }
-      pendingFabFocus = true
+      if (restoreFocus && !hostFocusTarget(rootEl) && !takeFocus(host)) focusPart()
     })
   }
   const openStoredOnLoad = createReaction(() => {
@@ -466,12 +462,7 @@ function RootChrome(props: {session: () => string | null}) {
       </PanelChromeContext.Provider>
       <Show when={launcherShown()}>
         <ShellFab
-          ref={(el) => {
-            fabEl = el
-            if (!pendingFabFocus) return
-            pendingFabFocus = false
-            el.focus()
-          }}
+          ref={(el) => (fabEl = el)}
           tabRef={(el) => (tabEl = el)}
           open={panelOpen}
           working={working}
