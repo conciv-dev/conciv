@@ -149,7 +149,8 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const platform = usePlatform()
     const liveSessions = useLiveSessions()
     const panelOpen = usePanelOpen()
-    const routed = () => useRoutedSessions()().routed
+    const routedSessions = useRoutedSessions()
+    const routed = () => routedSessions().routed
     const working = () => liveSessions.activityIn(routed()) === 'running'
     const waiting = followCoreAttention({liveSessions, active: routed, panelOpen, working})
     let widget: HTMLElement | undefined
