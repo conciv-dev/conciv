@@ -2,10 +2,12 @@ import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import getPort from 'get-port'
 import {z} from 'zod'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {readHostLogs, startHostLog} from './host-log.js'
+import {preludeSpecifiers} from './prelude.js'
 import {concivStateDir} from '@conciv/home/state-dir'
 import type * as Boot from './boot.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
@@ -17,7 +19,7 @@ const WIDGET_PORT_KEY = 'NEXT_PUBLIC_CONCIV_PORT'
 
 const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
-type TurbopackConfig = {resolveAlias?: Record<string, unknown>; [key: string]: unknown}
+type TurbopackConfig = {resolveAlias?: Record<string, unknown>; rules?: Record<string, unknown>; [key: string]: unknown}
 type WebpackEntry = () => Promise<Record<string, unknown>>
 type WebpackConfig = {entry?: WebpackEntry; resolve?: {alias?: Record<string, string | false>}}
 type WebpackContext = {nextRuntime?: string; dev?: boolean; dir?: string; config?: {pageExtensions?: string[]}}
@@ -40,6 +42,22 @@ type WithConcivResult<T> = Omit<T, 'env' | 'serverExternalPackages' | 'turbopack
 const ENGINE_EXTERNALS = ['@conciv/it', '@conciv/unplugin', '@conciv/backend', '@conciv/home', '@conciv/harness']
 const EDGE_REGISTER_ENTRIES = ['@conciv/it/plugin/nextjs', '@conciv/unplugin/nextjs']
 const BOOT_FILE = './core/boot.js'
+const PRELUDE_LOADER_FILE = './nextjs/prelude-loader.js'
+const PRELUDE_GLOBS = ['*.ts', '*.tsx', '*.jsx']
+
+async function preludeRules(
+  plugins: ConcivConfig['plugins'],
+  root: string,
+): Promise<Record<string, unknown> | undefined> {
+  const specifiers = await preludeSpecifiers(plugins, root)
+
+  if (specifiers.length === 0) return undefined
+
+  const loader = fileURLToPath(new URL(PRELUDE_LOADER_FILE, import.meta.url))
+  const use = specifiers.map((specifier) => ({loader, options: {specifier}}))
+
+  return Object.fromEntries(PRELUDE_GLOBS.map((glob) => [glob, use]))
+}
 
 function findInstrumentationFile(dir: string, pageExtensions: string[]): string | undefined {
   const hasRootRoutes = existsSync(join(dir, 'app')) || existsSync(join(dir, 'pages'))
@@ -118,6 +136,7 @@ export async function withConciv<T extends object>(
   for (const [key, value] of Object.entries(concivEnv)) {
     if (process.env[key] === undefined) process.env[key] = value
   }
+  const prelude = await preludeRules(options.plugins, process.cwd())
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}
@@ -132,7 +151,8 @@ export async function withConciv<T extends object>(
     ...nextConfig,
     env: {...userEnv, ...concivEnv},
     serverExternalPackages,
-    turbopack: {...base.turbopack},
+    turbopack:
+      prelude === undefined ? {...base.turbopack} : {...base.turbopack, rules: {...base.turbopack?.rules, ...prelude}},
     webpack,
   }
 }

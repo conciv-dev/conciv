@@ -1,0 +1,91 @@
+import {existsSync} from 'node:fs'
+import {copyFile, mkdir, writeFile} from 'node:fs/promises'
+import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {log} from 'evlog'
+import {resolvePackageJSON} from 'pkg-types'
+import type {ConcivConfig} from '@conciv/types/config-types'
+import {isScriptModule} from './plugin-bundlers.js'
+
+const EARLY_FILE = 'dist/runtime-entry.js'
+
+const EARLY_PACKAGE = 'conciv-early'
+
+const LEADING_DIRECTIVE = /^\s*(['"])use [a-z-]+\1;?[^\S\n]*\n/u
+
+const EARLY_MANIFEST = `${JSON.stringify(
+  {name: EARLY_PACKAGE, private: true, type: 'module', sideEffects: true, exports: {'./*': './*.js'}},
+  null,
+  2,
+)}\n`
+
+export {EARLY_PACKAGE}
+
+export function isAppModule(id: string, root: string): boolean {
+  if (id.startsWith('\0')) return false
+  const path = id.split(/[?#]/u)[0] ?? ''
+  if (!isScriptModule(path) || path.includes('node_modules')) return false
+  return !relative(root, path).startsWith('..')
+}
+
+export function withRuntimeImport(code: string, specifier: string): string {
+  const line = `import ${JSON.stringify(specifier)}\n`
+  if (code.startsWith(line)) return code
+  const directive = LEADING_DIRECTIVE.exec(code)?.[0]
+  if (directive === undefined) return `${line}${code}`
+  const body = code.slice(directive.length)
+  return body.startsWith(line) ? code : `${directive}${line}${body}`
+}
+
+function entryPath(entry: string, root: string): string {
+  if (entry.startsWith('file://')) return fileURLToPath(entry)
+  return entry.startsWith('.') || isAbsolute(entry) ? resolve(root, entry) : entry
+}
+
+async function earlyFile(entry: string, root: string): Promise<string | undefined> {
+  try {
+    const manifest = await resolvePackageJSON(entryPath(entry, root), {url: root})
+    const file = join(dirname(manifest), EARLY_FILE)
+
+    return existsSync(file) ? file : undefined
+  } catch (error) {
+    log.error({
+      message: 'a configured plugin could not be read, so no early half of its reaches the page',
+      action: 'unplugin',
+      entry,
+      error,
+    })
+
+    return undefined
+  }
+}
+
+async function staged(file: string, root: string): Promise<string | undefined> {
+  const name = basename(dirname(dirname(file)))
+  const directory = join(root, 'node_modules', EARLY_PACKAGE)
+
+  try {
+    await mkdir(directory, {recursive: true})
+    await writeFile(join(directory, 'package.json'), EARLY_MANIFEST)
+    await copyFile(file, join(directory, `${name}.js`))
+
+    return `${EARLY_PACKAGE}/${name}`
+  } catch (error) {
+    log.error({
+      message: 'a plugin early half could not be staged for the app, so it does not reach the page',
+      action: 'unplugin',
+      file,
+      error,
+    })
+
+    return undefined
+  }
+}
+
+export async function preludeSpecifiers(plugins: ConcivConfig['plugins'], root: string): Promise<readonly string[]> {
+  const entries = (plugins ?? []).map((plugin) => (typeof plugin === 'string' ? plugin : plugin[0]))
+  const files = await Promise.all(entries.map((entry) => earlyFile(entry, root)))
+  const specifiers = await Promise.all(files.map((file) => (file === undefined ? undefined : staged(file, root))))
+
+  return specifiers.filter((specifier) => specifier !== undefined)
+}

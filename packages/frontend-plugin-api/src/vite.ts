@@ -8,7 +8,6 @@ export interface ExperimentalOptions {
   readonly entry?: string
   readonly outFile?: string
   readonly id?: string
-  readonly appFile?: string
 }
 
 const provided: readonly string[] = [...pluginSharedModules, ...pluginWindowModules]
@@ -217,7 +216,7 @@ function splitEntry(file: string): string {
 export function experimental(options: ExperimentalOptions = {}): Plugin[] {
   const outFile = options.outFile ?? 'dist/plugin-experimental.cjs'
   const inClient = (environment: Pick<Environment, 'name'>): boolean => environment.name === 'client'
-  const appFile = options.appFile ?? DEFAULT_APP_FILE
+  const appFile = DEFAULT_APP_FILE
   const resolved = {entry: options.entry ?? DEFAULT_ENTRY, root: process.cwd(), source: ''}
 
   return [

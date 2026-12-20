@@ -10,6 +10,7 @@ import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import type {Engine} from '@conciv/backend'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
+import {EARLY_PACKAGE} from './prelude.js'
 import {installConcivBinShim} from './bin-shim.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
 import {
@@ -492,7 +493,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         root: projectRoot,
         warmupFiles: embedFiles,
       })
-      base.optimizeDeps.exclude.push('@conciv/app')
+      base.optimizeDeps.exclude.push('@conciv/app', EARLY_PACKAGE)
       managedExcludes = [...base.optimizeDeps.exclude]
       return {
         ...base,
