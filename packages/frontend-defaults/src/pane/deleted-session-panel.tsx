@@ -4,7 +4,7 @@ import {useMutation} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Button, Empty} from '@conciv/ui-kit-system'
 import {useAnnounce} from '../shell/notice-context.js'
-import {useLiveSessions} from '../app/context.js'
+import {useLiveSessions} from '../app/live-sessions.js'
 import {
   carryMovedDraft,
   clearMovedDraft,

@@ -9,7 +9,6 @@ import {
   useRouter,
   type AnyRouter,
 } from '@tanstack/solid-router'
-import {useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount, type Accessor} from 'solid-js'
@@ -25,9 +24,8 @@ import {
 import type {ConcivRouterContext} from '../router.js'
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
 import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
-import {makeLiveSessions} from '../app/live-sessions.js'
+import {LiveSessionsProvider, useLiveSessions} from '../app/live-sessions.js'
 import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
 import {followCoreAttention} from '../app/attention-sources.js'
@@ -35,7 +33,6 @@ import {followActingNotice} from '../app/acting-notice.js'
 import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
-import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout, type Size} from '../shell/launcher/layout.js'
 import {seedPlace, type Place} from '../shell/launcher/place.js'
@@ -101,35 +98,14 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 })
 
 function AppRoot() {
-  const queryClient = useQueryClient()
-  const notices = useNotices()
-  const {engine, servers} = useEngine()
-  const {client: rpc} = useRpc()
-  const connection = () => engine()?.connection
+  const {servers} = useEngine()
   const platform = usePlatform()
   const rootNode = usePageHost().root
-  const timings = platform.timings ?? {}
-
-  const announce = useAnnounce()
-
   const layers = makeLayerStack()
-
-  const route = useRoutedSessions()
-  const liveSessions = makeLiveSessions({
-    active: () => route().routed,
-    rpc,
-    connection,
-    queryClient,
-    announce,
-    notify: notices.notify,
-    timings,
-  })
-
-  const value: AppContextValue = {liveSessions}
 
   return (
     <EnvironmentProvider value={() => rootNode}>
-      <AppContext.Provider value={value}>
+      <LiveSessionsProvider>
         <LayersContext.Provider value={layers}>
           <DialogProvider>
             <PluginRoot
@@ -139,19 +115,20 @@ function AppRoot() {
             >
               <PluginAttachment>
                 <PluginPanelKeys />
-                <RootChrome session={() => route().routed} />
+                <RootChrome />
                 <PluginOverlay />
               </PluginAttachment>
             </PluginRoot>
           </DialogProvider>
         </LayersContext.Provider>
-      </AppContext.Provider>
+      </LiveSessionsProvider>
     </EnvironmentProvider>
   )
 }
 
-function RootChrome(props: {session: () => string | undefined}) {
+function RootChrome() {
   const platform = usePlatform()
+  const route = useRoutedSessions()
   const events = hostEvents(platform.host)
   const settings = useSettings()
   const theme = useHostTheme()
@@ -261,10 +238,10 @@ function RootChrome(props: {session: () => string | undefined}) {
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
-  const working = () => liveSessions.activityIn(props.session()) === 'running'
+  const working = () => liveSessions.activityIn(route().routed) === 'running'
   const waiting = followCoreAttention({
     liveSessions,
-    active: () => props.session(),
+    active: () => route().routed,
     panelOpen,
     working,
   })
@@ -304,7 +281,7 @@ function RootChrome(props: {session: () => string | undefined}) {
     })
   }
   followActingNotice({
-    active: () => props.session(),
+    active: () => route().routed,
     panelOpen,
     open: (sessionId) => showPanel(undefined, sessionId),
   })
