@@ -1,0 +1,26 @@
+import {Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
+import {PageOperation} from '@conciv/frontend-plugin-api/page'
+import pluginCss from './.generated/css.js'
+import {DESIGN_KEY_SETTINGS, DesignGetFailed, DesignKeySettings} from './key/key-settings.js'
+import {MEASURE_OPERATION, MeasureInputSchema} from './page/measurement.js'
+import {measurePage} from './page/runtime.js'
+
+const designExperimental: Plugin.Definition = Plugin.define({
+  setup(ctx) {
+    ctx.add(Style, pluginCss)
+    ctx.add(SettingsPage, {
+      id: DESIGN_KEY_SETTINGS,
+      title: 'Design',
+      icon: 'lock',
+      entries: [{id: 'figma-api-key', title: 'Figma API key', keywords: 'figma key token design'}],
+      render: () => <DesignKeySettings />,
+    })
+    ctx.add(ToolRegistry, {name: 'design_get', errorComponent: DesignGetFailed})
+    ctx.add(PageOperation, {
+      name: MEASURE_OPERATION,
+      run: async (input) => measurePage(MeasureInputSchema.parse(input)),
+    })
+  },
+})
+
+export default designExperimental

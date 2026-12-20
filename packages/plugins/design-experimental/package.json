@@ -22,7 +22,8 @@
     }
   },
   "scripts": {
-    "build": "tsdown && vite build",
+    "build": "pnpm run build:css && tsdown && vite build",
+    "build:css": "node scripts/build-css.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "gen-migrations": "node scripts/gen-migrations.ts"
@@ -41,9 +42,11 @@
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/backend-test-utils": "workspace:*",
+    "@conciv/client": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@effect/platform-node": "catalog:",
     "@internal/tsconfig": "workspace:*",
+    "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@solidjs/testing-library": "catalog:",
     "@types/node": "catalog:",
@@ -53,6 +56,8 @@
     "tsdown": "catalog:",
     "tsnapi": "catalog:",
     "typescript": "catalog:",
+    "unocss": "catalog:",
+    "unplugin-solid": "catalog:",
     "vite": "catalog:",
     "vite-plugin-solid": "catalog:",
     "vitest": "catalog:"
