@@ -329,9 +329,9 @@ function RootChrome(props: {session: () => string | null}) {
     panelOpen,
     open: (sessionId) => showPanel(undefined, sessionId),
   })
-  const closePanel = (restoreFocus = true): Promise<void> => {
+  const closePanel = (restoreFocus = true, go = (): Promise<void> => setShutter(router, false)): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
-    return setShutter(router, false).then(() => {
+    return go().then(() => {
       if (panelOpen() || !rootEl?.isConnected) return
       const host = held
       held = null
@@ -364,7 +364,7 @@ function RootChrome(props: {session: () => string | null}) {
       return showPanel()
     },
     close: () => {
-      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}})
+      if (loginMatch()) return closePanel(true, () => router.navigate({to: '/', search: {open: undefined}}))
       return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
