@@ -418,9 +418,23 @@ describe('the general settings change the panel', () => {
     await expect.element(page.getByRole('combobox', {name: 'Position'})).toHaveTextContent('Floating')
 
     render(() => <p>The host page</p>)
+    render(() => <input aria-label="A host field" />)
     await user.click(screen.getByText('The host page'))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+
+    const hostField = screen.getByRole('textbox', {name: 'A host field'})
+    hostField.focus()
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(panel).toBeVisible()
+    await user.click(screen.getByText('The host page'))
+    await expect.element(panel).not.toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(panel).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+    await expect.element(panel).not.toBeVisible()
+    expect(screen.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
+    expect(hostField).not.toHaveFocus()
 
     const closed = Promise.withResolvers<string>()
     const unsubscribe = history.subscribe(({location}) => {
@@ -440,13 +454,25 @@ describe('the general settings change the panel', () => {
     expect(await screen.findByRole('radio', {name: 'Wide'})).toBeChecked()
   })
 
-  test('a project that chose to open on page load shows the panel when the page loads', async () => {
+  test('a project that chose to open on page load shows the panel when the page loads, and leaves the quick terminal alone', async () => {
     await mountShell({
       engine: shellEngine(createFakeEngine({settings: {'project:conciv': {openOnLoad: true}}})),
       initialEntries: ['/'],
     })
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    cleanup()
+
+    const quickEngine = shellEngine()
+    const pane = await addSession(quickEngine, 'Quick')
+    await mountShell({
+      engine: quickEngine,
+      settings: {defaultOpen: true},
+      initialEntries: [`/quick?panes=${JSON.stringify([pane])}&focus=0`],
+    })
+
+    expect(await screen.findByRole('separator', {name: 'Resize quick terminal height'})).toBeVisible()
+    expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
   })
 
   test('a launcher and an open on load set by the page are shown locked in settings, and the page opens the panel even while the preferences never load', async () => {

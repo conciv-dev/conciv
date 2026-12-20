@@ -285,6 +285,9 @@ describe('docking on every edge and leaving the dock', () => {
     await reload()
     expect(await screen.findByRole('separator', {name: 'Resize chat height'})).toBeVisible()
 
+    await mountPlaced({'launcher-spot': DOCKED_LEFT}, ['/quick'])
+    await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+    expect(await screen.findByRole('dialog', PANEL)).toBeVisible()
     await mountPlaced({'launcher-spot': {...DOCKED_LEFT, tab: 100}}, ['/'])
     const lowTab = await screen.findByRole('button', {name: 'Show conciv launcher'})
     await expect.poll(() => boxOn(lowTab)).toEqual({left: 0, top: 748, width: 18, height: 44})
