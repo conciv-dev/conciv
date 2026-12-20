@@ -346,7 +346,7 @@ function RootChrome(props: {session: () => string | null}) {
   })
   openStoredOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
-    if (!preferences.stored().closeOnOutsideClick || !panelOpen() || settings.surface === 'dock') return
+    if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
     const root = rootEl?.getRootNode()
     const widget = root instanceof ShadowRoot ? root.host : rootEl
     if (widget && !event.composedPath().includes(widget)) void closePanel(false)
@@ -449,7 +449,7 @@ function RootChrome(props: {session: () => string | null}) {
     <div
       class={theme().scheme}
       data-theme={theme().skin}
-      data-chat-width={preferences.stored().chatWidth}
+      data-chat-width={preferences.read('chatWidth')}
       ref={(el) => (rootEl = el)}
     >
       <PanelChromeContext.Provider

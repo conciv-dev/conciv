@@ -331,7 +331,7 @@ export function createHostApis() {
       channel: import.meta.env.DEV ? 'dev' : 'prod',
       platform: 'web',
       packaged: false,
-      inspectable: () => preferences.stored().inspectable,
+      inspectable: () => preferences.read('inspectable'),
     }),
     appearance: () => ({
       font: () => 'var(--font-mono)',

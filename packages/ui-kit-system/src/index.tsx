@@ -80,4 +80,12 @@ export {VirtualList, type VirtualListProps} from './virtual-list.js'
 export {createResizable, type Grow} from './resize.js'
 export {readStorage, writeStorage} from './storage.js'
 export {prefersReducedMotion, springEasing, type Point} from './motion.js'
-export {DEFAULT_SKIN_NAME, SKIN_NAMES, SKINS, isSkinName, skinDefinition, type Skin, type SkinName} from './skins.js'
+export {
+  DEFAULT_SKIN_NAME,
+  SKIN_NAMES,
+  SKINS,
+  isSkinName,
+  skinDefinition,
+  type Skin,
+  type SkinName,
+} from '@conciv/types/skins'

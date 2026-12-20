@@ -1,15 +1,15 @@
 import {useQuery, type QueryUtils} from '@conciv/client'
 import {createMemo} from 'solid-js'
 import {isEqual, pickBy} from 'es-toolkit'
-import {type Settings, mergeSettings} from '@conciv/client'
-import {type SettingsScope} from '@conciv/protocol'
+import {type Settings, latest} from '@conciv/client'
+import {type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
+import {decodePreferences, foldCommandShortcuts} from '@conciv/types/preferences'
+import type {PreferenceKey, PreferenceValue, Preferences} from '@conciv/types/preferences'
 import type {ConcivSettings, Launcher} from '../data/settings.js'
 import {
-  PreferencesSchema,
   SHORTCUT_DEFAULTS,
   type LauncherChoice,
-  type Preferences,
   type PreferencesApi,
   type ShortcutCommand,
 } from './preferences-schema.js'
@@ -29,18 +29,28 @@ function createSettingsLayers(options: SettingsLayersOptions) {
         input: {scope, namespace: options.namespace},
       }),
       enabled: options.connected(),
+      select: (snapshot: SettingsSnapshot) => ({
+        stored: snapshot.value,
+        preferences: decodePreferences(snapshot.value),
+      }),
     }))
   const snapshots = {project: follow('project'), global: follow('global')}
   const layer = (scope: SettingsScope): Record<string, unknown> => {
     const snapshot = snapshots[scope]
-    return snapshot.isPending ? {} : (snapshot.data?.value ?? {})
+    return snapshot.isPending ? {} : (snapshot.data?.stored ?? {})
+  }
+  const decoded = (scope: SettingsScope): Preferences => {
+    const snapshot = snapshots[scope]
+    return snapshot.isPending ? {} : (snapshot.data?.preferences ?? {})
   }
   const has = (scope: SettingsScope, key: string, entry?: string) => {
     const value = layer(scope)[key]
     if (entry === undefined) return Object.hasOwn(layer(scope), key)
     return typeof value === 'object' && value !== null && Object.hasOwn(value, entry)
   }
-  const applied = createMemo(() => mergeSettings(layer('project'), layer('global')))
+  const allLayers = createMemo(() => [decoded('global'), decoded('project')])
+  const projectLayers = createMemo(() => [decoded('global'), decoded('project')])
+  const globalLayers = createMemo(() => [decoded('global')])
   return {
     status: (): 'pending' | 'error' | 'success' => {
       if (snapshots.project.isPending || snapshots.global.isPending) return 'pending'
@@ -50,9 +60,9 @@ function createSettingsLayers(options: SettingsLayersOptions) {
       void snapshots.project.refetch()
       void snapshots.global.refetch()
     },
-    applied,
-    shown: (scope: SettingsScope) => (scope === 'project' ? applied() : layer('global')),
-    fallthrough: (scope: SettingsScope) => (scope === 'project' ? layer('global') : {}),
+    all: allLayers,
+    scope: (scope: SettingsScope) => (scope === 'project' ? projectLayers() : globalLayers()),
+    below: (scope: SettingsScope): readonly Preferences[] => (scope === 'project' ? globalLayers() : []),
     note: (scope: SettingsScope, key: string, entry?: string): string | undefined => {
       if (scope === 'global') return has('project', key, entry) ? NOTES.global : undefined
       return !has('project', key, entry) && has('global', key, entry) ? NOTES.project : undefined
@@ -94,25 +104,15 @@ function envLock(key: LogKey, logs: EffectiveLogs | undefined): string | undefin
   return pinnedLogs(logs)[LOG_SIDE[key]] === undefined ? undefined : ENV_LOCK[key]
 }
 
-function configNote(key: LogKey, own: Preferences, logs: EffectiveLogs | undefined): string | undefined {
+function configNote(key: LogKey, logs: EffectiveLogs | undefined): string | undefined {
   const side = LOG_SIDE[key]
-  const fromConfig = own[key] === undefined && pinnedLogs(logs)[side] === undefined
-  return fromConfig && logs?.config[side] !== undefined ? CONFIG_NOTE[key] : undefined
+  const fromConfig = pinnedLogs(logs)[side] === undefined && logs?.config[side] !== undefined
+  return fromConfig ? CONFIG_NOTE[key] : undefined
 }
 
 function hostLock(key: 'launcher' | 'openOnLoad', host: ConcivSettings): string | undefined {
   const fromHost = key === 'launcher' ? host.fromHost.launcher : host.fromHost.defaultOpen
   return fromHost ? HOST_LOCK[key] : undefined
-}
-
-function withLogs(preferences: Preferences, logs: EffectiveLogs | undefined): Preferences {
-  const shown = effectiveLogs({
-    env: pinnedLogs(logs),
-    project: {logLevel: preferences.logLevel, logRedact: preferences.logRedact},
-    global: {},
-    config: logs?.config ?? {},
-  })
-  return {...preferences, logLevel: shown.level, logRedact: shown.redact}
 }
 
 type PreferencesOptions = {
@@ -134,35 +134,51 @@ export function createPreferences(options: PreferencesOptions): PreferencesApi {
     namespace: 'conciv',
   })
   const logs = useQuery(() => ({...options.utils.logs.level.liveOptions(), enabled: options.connected()}))
-  const stored = createMemo(() => PreferencesSchema.parse(layers.applied()))
-  const global = createMemo(() => PreferencesSchema.parse(layers.shown('global')))
-  const own = (scope: SettingsScope) => (scope === 'project' ? stored() : global())
-  const shown = (scope: SettingsScope) => withLogs(own(scope), logs.data)
+  const own = <Key extends PreferenceKey>(scope: SettingsScope, key: Key) => latest(layers.scope(scope), key)
+  const read = <Key extends PreferenceKey>(key: Key) => latest(layers.all(), key)
+  const effective = (scope: SettingsScope): Preferences => {
+    const shown = effectiveLogs({
+      env: pinnedLogs(logs.data),
+      project: {logLevel: own(scope, 'logLevel'), logRedact: own(scope, 'logRedact')},
+      global: {},
+      config: logs.data?.config ?? {},
+    })
+    return {logLevel: shown.level, logRedact: shown.redact}
+  }
+  const shortcuts = (scope: SettingsScope): Preferences => ({
+    commandShortcuts: foldCommandShortcuts(layers.scope(scope)),
+  })
+  const shown = <Key extends PreferenceKey>(scope: SettingsScope, key: Key) => {
+    if (isLogKey(key)) return latest([effective(scope)], key)
+    if (key === 'commandShortcuts') return latest([shortcuts(scope)], key)
+    return own(scope, key)
+  }
 
   const hostHotkeys = (command: ShortcutCommand): string[] | null =>
     command === 'quickTerminal' ? options.host.quickTerminal.hotkeys : null
   return {
-    stored,
+    read,
     shown,
     note: (scope, key, entry) =>
-      layers.note(scope, key, entry) ?? (isLogKey(key) ? configNote(key, own(scope), logs.data) : undefined),
+      layers.note(scope, key, entry) ??
+      (isLogKey(key) && own(scope, key) === undefined ? configNote(key, logs.data) : undefined),
     status: layers.status,
     retry: layers.retry,
-    launcher: () => (options.host.fromHost.launcher ? launcherChoice(options.host.launcher) : stored().launcher),
-    openOnLoad: () => (options.host.fromHost.defaultOpen ? options.host.defaultOpen : stored().openOnLoad),
+    launcher: () => (options.host.fromHost.launcher ? launcherChoice(options.host.launcher) : read('launcher')),
+    openOnLoad: () => (options.host.fromHost.defaultOpen ? options.host.defaultOpen : read('openOnLoad')),
     lock: (key) => (isLogKey(key) ? envLock(key, logs.data) : hostLock(key, options.host)),
     shortcut: (command, scope = 'project') =>
-      hostHotkeys(command) ?? shown(scope).commandShortcuts[command] ?? SHORTCUT_DEFAULTS[command],
+      hostHotkeys(command) ?? shown(scope, 'commandShortcuts')[command] ?? SHORTCUT_DEFAULTS[command],
     shortcutLock: (command) =>
       QUICK_COMMANDS.includes(command) ? shortcutLockReason(options.host, hostHotkeys(command)) : undefined,
     write: (scope, key, value) => {
       const store = options.settings[scope]
-      const below = PreferencesSchema.parse(layers.fallthrough(scope))
+      const below = layers.below(scope)
       if (key === 'commandShortcuts') {
-        const own = ownShortcuts(value, below.commandShortcuts)
-        return isEqual(own, {}) ? store.delete(key) : store.set(key, own)
+        const kept = ownShortcuts(value, foldCommandShortcuts(below))
+        return isEqual(kept, {}) ? store.delete(key) : store.set(key, kept)
       }
-      return isEqual(value, below[key]) ? store.delete(key) : store.set(key, value)
+      return isEqual(value, latest(below, key)) ? store.delete(key) : store.set(key, value)
     },
     reset: async (scope, keys) => {
       await Promise.all(keys.map((key) => options.settings[scope].delete(key)))
@@ -174,9 +190,9 @@ export function createPreferences(options: PreferencesOptions): PreferencesApi {
   }
 }
 
-function ownShortcuts(value: unknown, below: Preferences['commandShortcuts']): Preferences['commandShortcuts'] {
+function ownShortcuts(value: unknown, below: PreferenceValue<'commandShortcuts'>): PreferenceValue<'commandShortcuts'> {
   return pickBy(
-    PreferencesSchema.shape.commandShortcuts.parse(value),
+    latest([decodePreferences({commandShortcuts: value})], 'commandShortcuts'),
     (keys, command) => !isEqual(keys, below[command] ?? SHORTCUT_DEFAULTS[command]),
   )
 }

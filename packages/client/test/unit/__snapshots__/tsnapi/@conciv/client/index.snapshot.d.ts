@@ -289,6 +289,7 @@ export declare function engineTooOld(_: unknown): boolean;
 export declare function engineUnreachable(_: string): EngineUnreachable;
 export declare function isEngineUnreachable(_: unknown): value is EngineUnreachable;
 export declare function isReachabilityError(_: unknown): boolean;
+export declare function latest<Key extends PreferenceKey>(_: readonly Preferences[], _: Key): PreferenceValue<Key>;
 export declare function makeBrowserEngineConnection(_: string, _?: BrowserEngineConnectionOptions): BrowserEngineConnection;
 export declare function makeEngineRpcClient(_: () => EngineConnection | undefined, _?: {
   session?: SessionAccessor;

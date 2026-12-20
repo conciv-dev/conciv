@@ -72,7 +72,18 @@ function createPreferencesForm(scope: SettingsScope) {
     )
   }
   return useAppForm(() => ({
-    defaultValues: preferences.shown(scope),
+    defaultValues: {
+      colorScheme: preferences.shown(scope, 'colorScheme'),
+      skin: preferences.shown(scope, 'skin'),
+      chatWidth: preferences.shown(scope, 'chatWidth'),
+      launcher: preferences.shown(scope, 'launcher'),
+      openOnLoad: preferences.shown(scope, 'openOnLoad'),
+      closeOnOutsideClick: preferences.shown(scope, 'closeOnOutsideClick'),
+      inspectable: preferences.shown(scope, 'inspectable'),
+      commandShortcuts: preferences.shown(scope, 'commandShortcuts'),
+      logLevel: preferences.shown(scope, 'logLevel'),
+      logRedact: preferences.shown(scope, 'logRedact'),
+    },
     listeners: {onChange: ({fieldApi}) => persist(fieldApi)},
   }))
 }
