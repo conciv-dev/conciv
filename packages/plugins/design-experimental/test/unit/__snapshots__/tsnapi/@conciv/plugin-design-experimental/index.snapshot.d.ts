@@ -202,6 +202,7 @@ export type Delta = {
   readonly expectedByChance: number;
 };
 export type DeltaInput = Hashed & {
+  readonly agreements: Readonly<Record<string, Agreement>>;
   readonly hints: readonly Hint[];
   readonly observed: readonly Measured[];
   readonly pairs: readonly Edge[];
@@ -7615,6 +7616,7 @@ export default _default
 // #endregion
 
 // #region Referenced (internal)
+type Agreement = 'agrees' | 'differs' | 'unstated';
 type CallerSession = Tool.Context['sessionId'];
 declare const FigmaBrowser: Context.Service<FigmaBrowser, FigmaBrowser>;
 type Held = Aligned & {
