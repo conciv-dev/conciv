@@ -133,6 +133,12 @@ export type Color = {
   readonly token: string | null;
 };
 export type ColorTolerance = z.infer<typeof ColorToleranceSchema>;
+export type ComContext = {
+  readonly project: string;
+  readonly session: string;
+  readonly page: string;
+  readonly route: string;
+};
 export type ComNode = Hashed & {
   readonly project: string;
   readonly session: string;
@@ -249,6 +255,11 @@ export type Drifted = {
   readonly rescored: number;
   readonly propped: readonly Propped[];
 };
+export type Duplicated = {
+  readonly key: string;
+  readonly instance: string;
+  readonly site: string;
+};
 export type Edge = z.infer<typeof EdgeSchema>;
 export type EdgeFacts = z.infer<typeof EdgeFactsSchema>;
 export type EdgeKind = z.infer<typeof EdgeKindSchema>;
@@ -364,6 +375,10 @@ export type Insets = {
   readonly bottom: number;
   readonly left: number;
 };
+export type Instanced = {
+  readonly placed: readonly PlacedStamp[];
+  readonly duplicated: readonly Duplicated[];
+};
 export type IntrinsicValue = Relation | Ratio | Percent | Ch;
 export type KeyedFile = {
   readonly file: string;
@@ -373,8 +388,10 @@ export type KeyedOpening = {
   readonly key: string;
   readonly tag: string;
   readonly text: string;
+  readonly props: Props;
 };
 export type KeyInput = Hashed & {
+  readonly file: string;
   readonly before: KeyedFile | null;
   readonly after: readonly Opening[];
 };
@@ -457,6 +474,8 @@ export type Opening = {
   readonly text: string;
   readonly line: number;
   readonly column: number;
+  readonly declared: string | null;
+  readonly props: Props;
 };
 export type OpenTabId = Parameters<OpenTabs['byId']>[0];
 export type OpenTabs = Pick<BrowserTabDomain, 'byId'>;
@@ -469,6 +488,7 @@ export type Page<Row> = {
 };
 export type PageRef = z.infer<typeof PageRefSchema>;
 export type PageScore = z.infer<typeof PageScoreSchema>;
+export type PageStamp = z.infer<typeof PageStampSchema>;
 export type Paint = z.infer<typeof PaintSchema>;
 export type PaintedBy = z.infer<typeof PaintedBySchema>;
 export type PaintLayer = z.infer<typeof PaintLayerSchema>;
@@ -515,6 +535,10 @@ export type PinOutput = Hashed & {
 };
 export type Place = z.infer<typeof PlaceSchema>;
 export type Placed = z.infer<typeof PlacedSchema>;
+export type PlacedStamp = {
+  readonly stamp: PageStamp;
+  readonly instance: string;
+};
 export type Placement = {
   readonly box: Box;
   readonly text: string;
@@ -655,6 +679,8 @@ export type Solver = (_: {
 export type SourceMap = {
   readonly version: number;
   readonly mappings: string;
+  readonly names: string[];
+  readonly sources: string[];
 };
 export type SpacingTolerance = z.infer<typeof SpacingToleranceSchema>;
 export type Specificity = readonly [number, number, number];
@@ -669,6 +695,11 @@ export type Stabiliser = (_: {
   readonly previous: Mapping | null;
   readonly band: Band;
 }) => Effect$1.Effect<Mapping, DesignError>;
+export type Stamp = {
+  readonly at: number;
+  readonly key: string | null;
+  readonly site: string;
+};
 export type Stamper = {
   readonly transform: (_: {
     readonly code: string;
@@ -679,6 +710,11 @@ export type Stamper = {
     readonly map: SourceMap;
   } | null, DesignError>;
 };
+export type Stamping = z.infer<typeof StampingSchema>;
+export type StampReader = (_: {
+  readonly root: HTMLElement;
+}) => readonly PageStamp[];
+export type StampsInput = z.infer<typeof StampsInputSchema>;
 export type Standing = z.infer<typeof StandingSchema>;
 export type StandingEntry = z.infer<typeof StandingEntrySchema>;
 export type StandingState = z.infer<typeof StandingStateSchema>;
@@ -1100,7 +1136,9 @@ export declare const CardinalitySchema: z.ZodEnum<{
   "one-to-many": "one-to-many";
   "painted-by": "painted-by";
 }>;
+export declare const carriedKeys: (before: KeyedFile | null, after: readonly Opening[]) => Readonly<Record<number, string>>;
 export declare const Carrier: Context.Service<Carrier, Carrier>;
+export declare const carryKeys: KeyMachine;
 export declare const Catalog: Context.Service<Catalog, Catalog>;
 export declare const Cel: Context.Service<Cel, Cel>;
 export declare const celLayer: Layer.Layer<Cel, never, never>;
@@ -2075,6 +2113,8 @@ export declare const DecisionSchema: z.ZodObject<{
     person: "person";
   }>;
 }, z.core.$strip>;
+export declare const declaredKey: (node: JSXOpeningElement) => string | null;
+export declare const declaresSite: (node: JSXOpeningElement) => boolean;
 export declare const DEFAULT_LIMIT: number;
 export declare const deltaMachine: DeltaMachine;
 export declare const DESIGN_NAMESPACE: string;
@@ -2169,6 +2209,7 @@ export declare const DesignRefSchema: z.ZodObject<{
   node: z.ZodString;
 }, z.core.$strip>;
 export declare const DesignSource: Context.Service<DesignSource, DesignSource>;
+export declare const digest: (parts: readonly string[]) => string;
 export declare const DOCUMENT_NODE: string;
 export declare const Drift: Context.Service<Drift, Drift>;
 export declare const EdgeFactsSchema: z.ZodIntersection<z.ZodObject<{
@@ -4027,6 +4068,7 @@ export declare const GradientStopSchema: z.ZodObject<{
   }, z.core.$strict>;
   at: z.ZodString;
 }, z.core.$strict>;
+export declare const heldOpenings: (before: KeyedFile | null) => readonly Held[];
 export declare const HINT_KINDS: readonly Hint['kind'][];
 export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   kind: z.ZodLiteral<"flow">;
@@ -4639,6 +4681,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   px: z.ZodNumber;
   why: z.ZodString;
 }, z.core.$strict>], "kind">;
+export declare const hostElement: (name: JSXElementName) => boolean;
 export declare const IconStepSchema: z.ZodEnum<{
   "icon-lg": "icon-lg";
   "icon-md": "icon-md";
@@ -4646,10 +4689,16 @@ export declare const IconStepSchema: z.ZodEnum<{
   "icon-xl": "icon-xl";
   "icon-xs": "icon-xs";
 }>;
+export declare const insertAt: (node: JSXOpeningElement) => number;
+export declare const JSX_EXTENSIONS: readonly string[];
+export declare const KEY_ATTRIBUTE: string;
+export declare const keyedOpenings: (files: readonly KeyedFile[]) => Readonly<Record<string, KeyedOpening>>;
+export declare const lineMappings: (code: string) => string;
 export declare const LinesAtWidthSchema: z.ZodObject<{
   lines: z.ZodString;
   at: z.ZodString;
 }, z.core.$strict>;
+export declare const lineStarts: (code: string) => readonly number[];
 export declare const loadCorpus: () => Promise<readonly LabelledPage[]>;
 export declare const loadCorpusPage: (entry: {
   readonly page: string;
@@ -4709,6 +4758,11 @@ export declare const MediaSchema: z.ZodObject<{
   }>;
   decorative: z.ZodBoolean;
 }, z.core.$strict>;
+export declare const mintKey: (input: {
+  readonly file: string;
+  readonly index: number;
+  readonly text: string;
+}) => string;
 export declare const ModelSchema: z.ZodEnum<{
   com: "com";
   cssom: "cssom";
@@ -4716,6 +4770,7 @@ export declare const ModelSchema: z.ZodEnum<{
   fom: "fom";
   src: "src";
 }>;
+export declare const moduleFile: (id: string) => string | null;
 export declare const MovedSchema: z.ZodObject<{
   from: z.ZodObject<{
     model: z.ZodEnum<{
@@ -4919,6 +4974,13 @@ export declare const PageScoreSchema: z.ZodObject<{
   }, z.core.$strict>;
   flips: z.ZodNumber;
 }, z.core.$strict>;
+export declare const PageStampSchema: z.ZodObject<{
+  hash: z.ZodString;
+  key: z.ZodString;
+  site: z.ZodString;
+  tag: z.ZodString;
+  parent: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
 export declare const PaintedBySchema: z.ZodObject<{
   kind: z.ZodLiteral<"painted-by">;
   node: z.ZodObject<{
@@ -5063,15 +5125,21 @@ export declare const PairedPageSchema: z.ZodObject<{
     error: z.ZodNumber;
   }, z.core.$strict>;
 }, z.core.$strict>;
+export declare const parseOpenings: (program: Program) => readonly JSXOpeningElement[];
 export declare const PastedSchema: z.ZodUnknown;
 export declare const PercentSchema: z.ZodString;
 export declare const persistMapping: (mapping: Mapping) => StoredMapping;
+export declare const placeAt: (starts: readonly number[], offset: number) => {
+  readonly line: number;
+  readonly column: number;
+};
 export declare const PlacedSchema: z.ZodObject<{
   matched: z.ZodNumber;
   missed: z.ZodNumber;
   spurious: z.ZodNumber;
   error: z.ZodNumber;
 }, z.core.$strict>;
+export declare const placeInstances: (stamps: readonly PageStamp[]) => Instanced;
 export declare const PlaceSchema: z.ZodObject<{
   kind: z.ZodLiteral<"place">;
   target: z.ZodObject<{
@@ -5266,6 +5334,11 @@ export declare const QuerySchema: z.ZodObject<{
 }, z.core.$strip>;
 export declare const RatioSchema: z.ZodString;
 export declare const readChosen: (mapping: Mapping) => ReadonlyMap<string, string>;
+export declare const readComTree: (input: {
+  readonly stamps: readonly PageStamp[];
+  readonly openings: readonly KeyedFile[];
+  readonly context: ComContext;
+}) => Tree<ComNode>;
 export declare const readConfidence: (total: number) => number;
 export declare const readCorpusPage: (page: PageRef) => string | null;
 export declare const readDesignRef: (design: string) => DesignRef;
@@ -5277,13 +5350,19 @@ export declare const readMargin: (input: {
   readonly best: number;
   readonly second: number;
 }) => number;
+export declare const readOpenings: (code: string, nodes: readonly JSXOpeningElement[]) => readonly Opening[];
 export declare const readPageRef: (input: {
   readonly page: PageRef | null;
   readonly tabId: OpenTabId | null;
   readonly tabs: OpenTabs;
 }) => Effect$1.Effect<PageRef, DesignError>;
+export declare const readPageStamps: (ctx: Pages, input: {
+  readonly page: PageRef;
+  readonly deadline: Deadline;
+}) => Effect$1.Effect<readonly PageStamp[], DesignError>;
 export declare const readPins: (mapping: Mapping) => number;
 export declare const readPlacement: (node: AnyNode) => Placement | null;
+export declare const readProps: (node: JSXOpeningElement) => Props;
 export declare const readRevision: (db: StoreDatabase, target: number, revision: number) => Effect$1.Effect<Mapping, DesignError>;
 export declare const readScored: (input: {
   readonly mapping: Mapping;
@@ -5295,6 +5374,12 @@ export declare const readSettled: (input: {
   readonly right: Lineage;
   readonly edges: readonly Edge[];
 }) => Settled;
+export declare const readSrcTree: (input: {
+  readonly stamps: readonly PageStamp[];
+  readonly openings: readonly KeyedFile[];
+  readonly route: string;
+}) => Tree<SrcNode>;
+export declare const readStamps: StampReader;
 export declare const readStatedSpacings: (tree: Tree<FomNode>) => readonly number[];
 export declare const readUnpaired: (mapping: Mapping) => readonly Ref[];
 export declare const ReasonTagSchema: z.ZodEnum<{
@@ -5552,13 +5637,28 @@ export declare const SideSchema: z.ZodEnum<{
   left: "left";
   right: "right";
 }>;
+export declare const SITE_ATTRIBUTE: string;
 export declare const Solver: Context.Service<Solver, Solver>;
 export declare const SpacingToleranceSchema: z.ZodObject<{
   groupingWinsByRatio: z.ZodString;
   outrankedBy: z.ZodLiteral<"containment">;
 }, z.core.$strict>;
 export declare const Stabiliser: Context.Service<Stabiliser, Stabiliser>;
+export declare const stampedCode: (code: string, stamps: readonly Stamp[]) => string;
+export declare const stampEdges: (stamps: readonly PageStamp[]) => readonly Edge[];
 export declare const Stamper: Context.Service<Stamper, Stamper>;
+export declare const stamperLayer: Layer.Layer<Stamper, never, MappingStore | FileSystem.FileSystem>;
+export declare const StampingSchema: z.ZodObject<{
+  stamps: z.ZodArray<z.ZodObject<{
+    hash: z.ZodString;
+    key: z.ZodString;
+    site: z.ZodString;
+    tag: z.ZodString;
+    parent: z.ZodNullable<z.ZodString>;
+  }, z.core.$strict>>;
+}, z.core.$strict>;
+export declare const STAMPS_OPERATION: string;
+export declare const StampsInputSchema: z.ZodObject<{}, z.core.$strict>;
 export declare const StandingEntrySchema: z.ZodObject<{
   node: z.ZodObject<{
     model: z.ZodEnum<{
@@ -7274,10 +7374,14 @@ export default _default
 // #endregion
 
 // #region Referenced (internal)
+type Held = Aligned & {
+  readonly key: string;
+};
 type MappingTarget = {
   readonly route: string;
   readonly design: DesignRef;
 };
+type Pages = Pick<Context$1, 'rpc' | 'browserTabs'>;
 type SettleServices = Candidates | DesignSource | MappingStore | Measurer | ScorerFactory | Solver | Stabiliser;
 type Shift = {
   readonly x: number;

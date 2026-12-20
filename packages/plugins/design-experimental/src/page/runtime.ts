@@ -2,6 +2,8 @@ import type {CssomNode, DomNode} from '../model/nodes.js'
 import type {MeasureInput} from './measurement.js'
 import {readCssom} from './cssom-reader.js'
 import {readDom} from './dom-reader.js'
+import {readStamps} from './stamp-reader.js'
+import type {Stamping, StampsInput} from './stamps.js'
 
 export type PageMeasurement = {
   readonly measured: readonly {
@@ -22,3 +24,5 @@ export const measurePage = (input: MeasureInput): PageMeasurement => {
     missed: input.widths.filter((asked) => asked !== width),
   }
 }
+
+export const stampedPage = (_input: StampsInput): Stamping => ({stamps: [...readStamps({root: document.body})]})

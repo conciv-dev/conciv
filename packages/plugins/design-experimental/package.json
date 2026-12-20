@@ -32,10 +32,12 @@
     "@conciv/protocol": "workspace:^",
     "@effect/sql-sqlite-node": "catalog:",
     "@marcbachmann/cel-js": "catalog:",
+    "diff": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
     "linear-sum-assignment": "1.0.9",
+    "oxc-parser": "catalog:",
     "postcss": "catalog:",
     "zod": "catalog:"
   },

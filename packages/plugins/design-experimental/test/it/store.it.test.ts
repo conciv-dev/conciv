@@ -109,7 +109,7 @@ describe('the mapping the store keeps', () => {
     const read = await inTemporaryStore((store) =>
       Effect.gen(function* () {
         const absent = yield* store.openings('src/app.tsx')
-        const keyed = {file: 'src/app.tsx', openings: {12: {key: 'k1', tag: 'div', text: '<div>'}}}
+        const keyed = {file: 'src/app.tsx', openings: {12: {key: 'k1', tag: 'div', text: '<div>', props: []}}}
         yield* store.keep({file: keyed.file, keyed})
         const first = yield* store.openings('src/app.tsx')
         yield* store.keep({file: keyed.file, keyed: {file: keyed.file, openings: {}}})
@@ -117,7 +117,7 @@ describe('the mapping the store keeps', () => {
       }),
     )
     expect(read.absent).toBeNull()
-    expect(read.first).toEqual({file: 'src/app.tsx', openings: {12: {key: 'k1', tag: 'div', text: '<div>'}}})
+    expect(read.first).toEqual({file: 'src/app.tsx', openings: {12: {key: 'k1', tag: 'div', text: '<div>', props: []}}})
     expect(read.second).toEqual({file: 'src/app.tsx', openings: {}})
   })
 

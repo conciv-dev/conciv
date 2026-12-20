@@ -3,6 +3,7 @@ import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/p
 import {Context, Effect, FileSystem, Layer, Path} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
 import {figmaDesignSourceLayer} from './figma/design-source.js'
+import {stamperLayer} from './identity/stamper.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
 import {measuredScorer} from './pairing/scorer.js'
@@ -15,6 +16,7 @@ import {ScorerFactory} from './services/scorer.js'
 import {Resolver} from './services/resolver.js'
 import {Solver} from './services/solver.js'
 import {Stabiliser} from './services/stabiliser.js'
+import {Stamper} from './services/stamper.js'
 import {Vocabulary} from './services/vocabulary.js'
 import {celLayer} from './store/cel.js'
 import {mappingStoreLayer, storeDbLayer} from './store/mapping-store.js'
@@ -39,17 +41,26 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
-  const services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary> = yield* Layer.build(
-    Layer.mergeAll(
-      store,
-      pairingLayer,
-      figmaDesignSourceLayer(ctx),
-      browserMeasurerLayer(ctx),
-      checkScorerLayer,
-      ladderResolverLayer,
-      projectVocabularyLayer(ctx.location.project.directory),
+  const services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary | Stamper> = yield* Layer.build(
+    Layer.provideMerge(
+      stamperLayer,
+      Layer.mergeAll(
+        store,
+        pairingLayer,
+        figmaDesignSourceLayer(ctx),
+        browserMeasurerLayer(ctx),
+        checkScorerLayer,
+        ladderResolverLayer,
+        projectVocabularyLayer(ctx.location.project.directory),
+      ),
     ),
   ).pipe(Effect.provideContext(platform), Effect.orDie)
+  const stamper = Context.get(services, Stamper)
+  yield* ctx.bundler.transform((editor) => {
+    editor.add({
+      transform: (code, id) => stamper.transform({code, file: id, root: ctx.location.project.directory}),
+    })
+  })
   const targets = yield* makeTargets
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {

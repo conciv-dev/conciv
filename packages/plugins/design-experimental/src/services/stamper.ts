@@ -1,7 +1,12 @@
 import {Context, type Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 
-export type SourceMap = {readonly version: number; readonly mappings: string}
+export type SourceMap = {
+  readonly version: number
+  readonly mappings: string
+  readonly names: string[]
+  readonly sources: string[]
+}
 
 export type Stamper = {
   readonly transform: (input: {
