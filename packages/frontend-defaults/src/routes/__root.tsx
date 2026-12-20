@@ -5,7 +5,6 @@ import {
   stripSearchParams,
   useMatchRoute,
   useRouterState,
-  getRouteApi,
   useRouter,
 } from '@tanstack/solid-router'
 import {useQueryClient} from '@conciv/client'
@@ -31,6 +30,7 @@ import {createPlacement} from '../shell/placement.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {createFocusReturn} from '../lib/host-focus.js'
 import {usePanelCommands, usePanelOpen} from '../lib/panel-address.js'
+import {useRoutedSessions} from '../lib/routed-sessions.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
@@ -54,9 +54,6 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 
 function AppRoot() {
   const queryClient = useQueryClient()
-  const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
-  const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
-  const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
   const {engine, servers} = useEngine()
   const {client: rpc} = useRpc()
@@ -69,17 +66,9 @@ function AppRoot() {
 
   const layers = makeLayerStack()
 
-  const sessionFromRoute = (): string | null => {
-    const panel = panelParams()
-    if (panel) return panel.sessionId
-    const pip = pipParams()
-    if (pip) return pip.sessionId
-    const quick = quickSearch()
-    if (!quick) return null
-    return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
-  }
+  const route = useRoutedSessions()
   const liveSessions = makeLiveSessions({
-    active: sessionFromRoute,
+    active: () => route().routed,
     rpc,
     connection,
     queryClient,
@@ -102,7 +91,7 @@ function AppRoot() {
             >
               <PluginAttachment>
                 <PluginPanelKeys />
-                <RootChrome session={sessionFromRoute} />
+                <RootChrome session={() => route().routed} />
                 <PluginOverlay />
               </PluginAttachment>
             </PluginRoot>
@@ -113,7 +102,7 @@ function AppRoot() {
   )
 }
 
-function RootChrome(props: {session: () => string | null}) {
+function RootChrome(props: {session: () => string | undefined}) {
   const platform = usePlatform()
   const settings = useSettings()
   const theme = useHostTheme()
