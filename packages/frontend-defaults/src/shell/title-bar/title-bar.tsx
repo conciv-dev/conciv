@@ -29,7 +29,7 @@ const CENTER =
   'relative justify-self-center w-full max-w-[680px] h-[clamp(30px,9cqi,40px)] text-[length:clamp(12px,3.6cqi,14px)] [translate:0_calc(var(--fold,0)_*_-1_*_var(--titlebar-reach)_/_2)] bg-[color-mix(in_srgb,var(--chat-fill)_calc((1_-_var(--fold,0))_*_100%),transparent)] flex items-center min-w-0 rounded-xl'
 const END = 'flex items-center justify-start gap-x-inherit min-w-0'
 const CONTENT =
-  'col-start-1 row-start-1 min-h-0 pt-[var(--titlebar-height)] data-[overlay]:pt-0 [&[data-overlay]_[data-thread-viewport]]:pt-[calc(var(--titlebar-height)_+_var(--spacing)_*_3)] data-[overlay]:[mask-image:linear-gradient(to_bottom,transparent_var(--titlebar-edge),#000_calc(var(--titlebar-edge)_+_20px))] flex flex-col min-w-0'
+  'col-start-1 row-start-1 min-h-0 pt-[var(--titlebar-height)] data-[overlay]:pt-0 [&[data-overlay]_[data-thread-viewport]]:border-t-[length:var(--titlebar-edge)] [&[data-overlay]_[data-thread-viewport]]:border-t-transparent [&[data-overlay]_[data-thread-viewport]]:pt-[calc(var(--spacing)_*_3)] data-[overlay]:[mask-image:linear-gradient(to_bottom,transparent_var(--titlebar-edge),#000_calc(var(--titlebar-edge)_+_20px))] flex flex-col min-w-0'
 const FOLD_PROPS = ['scroll'] as const
 
 const TitleBarContext = createContext<Accessor<FoldApi>>()
