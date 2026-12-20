@@ -55,9 +55,10 @@ in a tool that does not.
 - Root `e2e/` suites load the prebuilt widget bundle: run `pnpm turbo run build --filter=@conciv/app` first.
 - If the commit hook aborts with a `next-index-*.lock.lock` error, run `pnpm format:fix`, then
   `git commit --no-verify`.
-- Stop a dev server by its port: `kill $(lsof -ti tcp:PORT -sTCP:LISTEN)`. Without `-sTCP:LISTEN`, `lsof` also
-  matches the user's connected browser and kills their tab. Never `pkill -f vite`: it matches every worktree's
-  server, so it stops the other lanes' work as well as your own, and they get no word of it.
+- Stop a dev server by its port: `lsof -ti tcp:PORT -sTCP:LISTEN | xargs -r kill`. Without `-sTCP:LISTEN`,
+  `lsof` also matches the user's connected browser and kills their tab. Never `pkill -f` a bundler name: broad
+  enough to match yours, it stops every other worktree's server too, and narrow enough to be safe, it matches
+  nothing and leaves the old server serving (`docs/agents/toolchain.md`).
 
 ## Rules
 
