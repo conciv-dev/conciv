@@ -1,8 +1,15 @@
 import {useMatchRoute, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
-import type {SYSTEM_MOVE} from '@internal/storage-history'
+import {SYSTEM_MOVE} from '@internal/storage-history'
+import {createReaction, onMount} from 'solid-js'
+import {makeEventListener} from '@solid-primitives/event-listener'
 import type {PanelDefinition} from '@conciv/protocol/widget'
 import type {AttentionNotice} from '../app/attention.js'
-import {useSettings} from '../app/preferences-provider.js'
+import {usePlatform, revealDock} from '../app/platform.js'
+import {useLiveSessions} from '../app/live-sessions.js'
+import {followCoreAttention} from '../app/attention-sources.js'
+import {createSimpleContext} from '../app/simple-context.js'
+import {useRoutedSessions} from './routed-sessions.js'
+import {usePreferences, useSettings} from '../app/preferences-provider.js'
 import {hostFocusTarget} from './host-focus.js'
 
 type PanelParts = {
@@ -18,7 +25,7 @@ type PanelCommands = {
   focusPart: () => void
 }
 
-export function usePanelShutterOpen(): () => boolean {
+function usePanelShutterOpen(): () => boolean {
   return useRouterState({select: (state) => state.location.search.open === true})
 }
 
@@ -62,11 +69,8 @@ function closePanelAddress(router: AnyRouter): Promise<void> {
   })
 }
 
-export function usePanelCommands(input: {
-  parts: PanelParts
-  revealDock: () => boolean
-  waiting: () => readonly AttentionNotice[]
-}): PanelCommands {
+function usePanelCommands(input: {parts: PanelParts; waiting: () => readonly AttentionNotice[]}): PanelCommands {
+  const platform = usePlatform()
   let held: HTMLElement | null = null
   let pending = false
   const capture = () => {
@@ -125,14 +129,75 @@ export function usePanelCommands(input: {
   }
   const verbs: PanelDefinition = {
     open: () => {
-      if (settings.surface === 'dock') input.revealDock()
+      if (settings.surface === 'dock') revealDock(platform)
       return openPanel()
     },
     close: () => {
       if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
       return panelOpen() ? closePanel() : Promise.resolve()
     },
-    toggle: () => ((settings.surface === 'dock' && input.revealDock()) || !panelOpen() ? openPanel() : closePanel()),
+    toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),
   }
   return {openPanel, closePanel, verbs, focusPart}
 }
+
+export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
+  name: 'Panel',
+  gate: false,
+  init: () => {
+    const liveSessions = useLiveSessions()
+    const panelOpen = usePanelOpen()
+    const routed = () => useRoutedSessions()().routed
+    const working = () => liveSessions.activityIn(routed()) === 'running'
+    const waiting = followCoreAttention({liveSessions, active: routed, panelOpen, working})
+    let widget: HTMLElement | undefined
+    let fab: HTMLButtonElement | undefined
+    let tab: HTMLButtonElement | undefined
+    const parts: PanelParts = {widget: () => widget, tab: () => tab ?? null, fab: () => fab}
+    const commands = usePanelCommands({parts, waiting})
+    const settings = useSettings()
+    const preferences = usePreferences()
+    const addressOpen = usePanelShutterOpen()
+    const matchRoute = useMatchRoute()
+    const routerPending = useRouterState({select: (state) => state.status === 'pending'})
+    const closedPending = matchRoute({to: '/', pending: true})
+    const closedSettled = matchRoute({to: '/'})
+    const onClosed = () => Boolean(routerPending() ? closedPending() : closedSettled())
+    const openOnLoad = () => {
+      if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) void commands.openPanel(SYSTEM_MOVE)
+    }
+    const armOpenOnLoad = createReaction(openOnLoad)
+    onMount(() => {
+      if (settings.surface === 'dock' && !addressOpen()) void commands.openPanel(SYSTEM_MOVE)
+      if (settings.fromHost.defaultOpen) {
+        if (onClosed() && settings.defaultOpen) void commands.openPanel(SYSTEM_MOVE)
+      }
+      if (preferences.status() === 'success') openOnLoad()
+      else armOpenOnLoad(() => preferences.status() === 'success')
+    })
+    makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
+      if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
+      const root = widget?.getRootNode()
+      const host = root instanceof ShadowRoot ? root.host : widget
+      if (host && !event.composedPath().includes(host)) void commands.closePanel(false)
+    })
+    return {
+      ...commands,
+      open: panelOpen,
+      routed,
+      working,
+      waiting,
+      fab: () => fab,
+      holdWidget: (element: HTMLElement) => {
+        widget = element
+      },
+      holdFab: (element: HTMLButtonElement) => {
+        fab = element
+        commands.focusPart()
+      },
+      holdTab: (element: HTMLButtonElement) => {
+        tab = element
+      },
+    }
+  },
+})

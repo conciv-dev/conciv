@@ -15,6 +15,7 @@ import {isSideEdge, type TriggerCorner, type TriggerEdge} from './geometry.js'
 import type {Box, Size} from './layout.js'
 import {bandFilter} from '../panel/band.js'
 import type {Placement} from '../placement.js'
+import {usePanel} from '../../lib/panel-address.js'
 
 function holds(active: Element): boolean {
   return active.closest('[data-holds]') !== null
@@ -90,6 +91,7 @@ export function DraggableLauncher(props: {
   waiting: () => number
   children: (launcher: {footer: Accessor<boolean>}) => JSX.Element
 }): JSX.Element {
+  const panel = usePanel()
   const footer = (): boolean => props.place.boxes().launcher.foot
   const tabState = (): EdgeTabState => ({locked: props.locked(), working: props.working(), waiting: props.waiting()})
   const tabId = untrack(() => props.place.api().getTabProps().id)
@@ -126,6 +128,7 @@ export function DraggableLauncher(props: {
               data-conciv-fab
               data-conciv-suppressed={props.suppressed()}
               inert={props.suppressed() !== undefined}
+              ref={panel.holdTab}
             >
               <EdgeTabFace
                 edge={tab().edge}

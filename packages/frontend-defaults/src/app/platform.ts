@@ -23,6 +23,17 @@ export function hostEvents(host: Platform['host']): EventTarget {
   return host.kind === 'element' ? host.el : window
 }
 
+export function revealDock(platform: Platform): boolean {
+  return !hostEvents(platform.host).dispatchEvent(
+    new CustomEvent(DOCK_REVEAL_EVENT, {
+      detail: {widget: platform.id} satisfies WidgetDockRevealDetail,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    }),
+  )
+}
+
 export function reportPanelToHost(input: {
   host: Platform['host']
   id: string
@@ -32,7 +43,7 @@ export function reportPanelToHost(input: {
   boxes: () => Boxes
   fab: () => HTMLButtonElement | undefined
   launcher: () => LauncherChoice
-}): {revealDock: () => boolean} {
+}): void {
   const events = hostEvents(input.host)
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
     const fab = input.fab()
@@ -55,15 +66,6 @@ export function reportPanelToHost(input: {
       }),
     )
   }
-  const revealDock = (): boolean =>
-    !events.dispatchEvent(
-      new CustomEvent(DOCK_REVEAL_EVENT, {
-        detail: {widget: input.id} satisfies WidgetDockRevealDetail,
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    )
   createEffect(() => {
     input.open()
     input.connected()
@@ -89,7 +91,6 @@ export function reportPanelToHost(input: {
     onCleanup(() => cancelAnimationFrame(frame))
   })
   makeEventListener(window, 'resize', report)
-  return {revealDock}
 }
 
 export type ConcivTimings = {

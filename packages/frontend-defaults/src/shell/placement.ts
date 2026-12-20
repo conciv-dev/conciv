@@ -17,7 +17,7 @@ import type {PlaceApi} from './launcher/place/place.types.js'
 import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
 import {createEventListener} from '@solid-primitives/event-listener'
-import {usePanelOpen} from '../lib/panel-address.js'
+import {usePanel, usePanelOpen} from '../lib/panel-address.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
@@ -86,9 +86,8 @@ function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | unde
 export function createPlacement(options: {
   panel: Accessor<HTMLElement | undefined>
   widget: Accessor<HTMLElement | undefined>
-  fab: Accessor<HTMLButtonElement | undefined>
-  setOpen: (open: boolean) => void
 }): Placement {
+  const panel = usePanel()
   const settings = useSettings()
   const preferences = usePreferences()
   const panelOpen = usePanelOpen()
@@ -160,7 +159,7 @@ export function createPlacement(options: {
         return {width: Math.max(min.width, width), height: Math.max(min.height, height)}
       },
       onValueChangeEnd: ({value}: {value: Place}) => stored.save(value),
-      onOpenChange: ({open}: {open: boolean}) => options.setOpen(open),
+      onOpenChange: ({open}: {open: boolean}) => void (open ? panel.verbs.open() : panel.verbs.close()),
     },
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
@@ -250,7 +249,7 @@ export function createPlacement(options: {
   )
   const tabShown = createMemo(() => boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => boxes().launcher.shown)
-  const focusWhenShown = createReaction(() => (tabShown() ? dom.getTabEl(service.scope) : options.fab())?.focus())
+  const focusWhenShown = createReaction(() => (tabShown() ? dom.getTabEl(service.scope) : panel.fab())?.focus())
   const whenPartShows = (docked: boolean) => focusWhenShown(docked ? tabShown : launcherVisible)
   const panelSize = createPanelSize({
     layout,
@@ -259,8 +258,8 @@ export function createPlacement(options: {
     dock,
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
     isOpen: panelOpen,
-    open: () => options.setOpen(true),
-    close: () => options.setOpen(false),
+    open: () => void panel.verbs.open(),
+    close: () => void panel.verbs.close(),
   })
   createEventListener(
     options.widget,

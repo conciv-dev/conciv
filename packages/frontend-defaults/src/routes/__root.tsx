@@ -1,29 +1,18 @@
-import {
-  Outlet,
-  createRootRouteWithContext,
-  retainSearchParams,
-  stripSearchParams,
-  useMatchRoute,
-  useRouterState,
-} from '@tanstack/solid-router'
+import {Outlet, createRootRouteWithContext, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {Show, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {SYSTEM_MOVE} from '@internal/storage-history'
+import {Show, createSignal, onCleanup, onMount} from 'solid-js'
 import type {ConcivRouterContext} from '../router.js'
 import {reportPanelToHost, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {useHostTheme, usePreferences, useSettings} from '../app/preferences-provider.js'
-import {LiveSessionsProvider, useLiveSessions} from '../app/live-sessions.js'
+import {useHostTheme, usePreferences} from '../app/preferences-provider.js'
+import {LiveSessionsProvider} from '../app/live-sessions.js'
 import {useConnected, useEngine} from '../app/engine-provider.js'
 import {followActingNotice} from '../app/acting-notice.js'
-import {followCoreAttention} from '../app/attention-sources.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {createPlacement} from '../shell/placement.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
-import {usePanelCommands, usePanelOpen, usePanelShutterOpen} from '../lib/panel-address.js'
-import {useRoutedSessions} from '../lib/routed-sessions.js'
+import {PanelProvider, usePanel, usePanelOpen} from '../lib/panel-address.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -62,7 +51,9 @@ function AppRoot() {
             >
               <PluginAttachment>
                 <PluginPanelKeys />
-                <RootChrome />
+                <PanelProvider>
+                  <RootChrome />
+                </PanelProvider>
                 <PluginOverlay />
               </PluginAttachment>
             </PluginRoot>
@@ -75,90 +66,47 @@ function AppRoot() {
 
 function RootChrome() {
   const platform = usePlatform()
-  const settings = useSettings()
   const theme = useHostTheme()
   const connected = useConnected()
-  const liveSessions = useLiveSessions()
-  const routedSessions = useRoutedSessions()
   const preferences = usePreferences()
+  const panel = usePanel()
   const panelOpen = usePanelOpen()
-  const addressOpen = usePanelShutterOpen()
-  const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const closedPending = matchRoute({to: '/', pending: true})
-  const closedSettled = matchRoute({to: '/'})
-  const onClosed = () => Boolean(routerPending() ? closedPending() : closedSettled())
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const placement = createPlacement({
-    panel: panelElement,
-    widget: () => rootEl,
-    fab: () => fabEl,
-    setOpen: (open) => void (open ? verbs.open() : verbs.close()),
-  })
-
-  const routed = () => routedSessions().routed
-  const working = () => liveSessions.activityIn(routed()) === 'running'
-  const waiting = followCoreAttention({
-    liveSessions,
-    active: routed,
-    panelOpen,
-    working,
-  })
+  const placement = createPlacement({panel: panelElement, widget: () => rootEl})
 
   let rootEl: HTMLDivElement | undefined
-  let fabEl: HTMLButtonElement | undefined
-  const {revealDock} = reportPanelToHost({
+  reportPanelToHost({
     host: platform.host,
     id: platform.id,
     open: panelOpen,
     connected,
     launcherShown: placement.launcherShown,
     boxes: placement.boxes,
-    fab: () => fabEl,
+    fab: panel.fab,
     launcher: preferences.launcher,
   })
-  const {openPanel, closePanel, verbs, focusPart} = usePanelCommands({
-    parts: {widget: () => rootEl, tab: placement.tab, fab: () => fabEl},
-    revealDock,
-    waiting,
-  })
   followActingNotice({
-    active: routed,
+    active: panel.routed,
     panelOpen,
-    open: (sessionId) => openPanel(undefined, sessionId),
+    open: (sessionId) => panel.openPanel(undefined, sessionId),
   })
-  const openOnLoad = () => {
-    if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) void openPanel(SYSTEM_MOVE)
-  }
-  const armOpenOnLoad = createReaction(openOnLoad)
-  onMount(() => {
-    if (settings.surface === 'dock' && !addressOpen()) void openPanel(SYSTEM_MOVE)
-    if (settings.fromHost.defaultOpen) {
-      if (onClosed() && settings.defaultOpen) void openPanel(SYSTEM_MOVE)
-    }
-    if (preferences.status() === 'success') openOnLoad()
-    else armOpenOnLoad(() => preferences.status() === 'success')
-  })
-  makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
-    if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
-    const root = rootEl?.getRootNode()
-    const widget = root instanceof ShadowRoot ? root.host : rootEl
-    if (widget && !event.composedPath().includes(widget)) void closePanel(false)
-  })
-  onMount(() => onCleanup(platform.panel.setTarget(verbs)))
+  onMount(() => onCleanup(platform.panel.setTarget(panel.verbs)))
 
-  createShellShortcuts({verbs, placement, revealDock})
+  createShellShortcuts({placement})
 
   return (
     <div
       class={theme().scheme}
       data-theme={theme().skin}
       data-chat-width={preferences.read('chatWidth')}
-      ref={(el) => (rootEl = el)}
+      ref={(el) => {
+        rootEl = el
+        panel.holdWidget(el)
+      }}
     >
       <PanelChromeContext.Provider
         value={{
-          close: () => void verbs.close(),
+          close: () => void panel.verbs.close(),
           frame: setPanelElement,
           panel: panelElement,
           widget: () => rootEl,
@@ -168,16 +116,7 @@ function RootChrome() {
         <Outlet />
       </PanelChromeContext.Provider>
       <Show when={placement.launcherShown()}>
-        <ShellFab
-          ref={(el) => {
-            fabEl = el
-            focusPart()
-          }}
-          place={placement}
-          working={working}
-          waiting={waiting}
-          onToggle={() => void verbs.toggle()}
-        />
+        <ShellFab place={placement} />
       </Show>
     </div>
   )
