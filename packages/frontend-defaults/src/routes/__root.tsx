@@ -9,7 +9,7 @@ import {
 } from '@tanstack/solid-router'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
+import {Show, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {ConcivRouterContext} from '../router.js'
@@ -94,11 +94,11 @@ function RootChrome() {
   const panelOpen = usePanelOpen()
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const onKindChanged = (docked: boolean) => focusWhenShown(() => (docked ? tabShown() : launcherVisible()))
-  const placement = createPlacement({panel: panelElement, widget: () => rootEl, onKindChanged})
-  const tabShown = createMemo(() => placement.boxes().tab?.shown === true)
-  const launcherVisible = createMemo(() => placement.boxes().launcher.shown)
-  const focusWhenShown = createReaction(() => (tabShown() ? placement.tab() : fabEl)?.focus())
+  const placement = createPlacement({
+    panel: panelElement,
+    widget: () => rootEl,
+    onKindChanged: (docked) => focus.whenPartShows(docked),
+  })
 
   const routed = () => routedSessions().routed
   const working = () => liveSessions.activityIn(routed()) === 'running'
@@ -111,7 +111,12 @@ function RootChrome() {
 
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined
-  const focus = createFocusReturn({widget: () => rootEl, tab: placement.tab, fab: () => fabEl})
+  const focus = createFocusReturn({
+    widget: () => rootEl,
+    tab: placement.tab,
+    fab: () => fabEl,
+    boxes: placement.boxes,
+  })
 
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
     if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
