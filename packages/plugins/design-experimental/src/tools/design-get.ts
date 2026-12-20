@@ -74,6 +74,7 @@ export const designGetTool = (input: {
         pins: readPins(settled.value),
         complete: settled.complete,
         pending: [...settled.pending],
+        unread: settled.design.unread ?? null,
       }
       return {output: GetOutputSchema.parse(output)}
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),

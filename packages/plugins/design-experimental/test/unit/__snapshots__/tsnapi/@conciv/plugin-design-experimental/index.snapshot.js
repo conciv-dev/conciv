@@ -221,6 +221,8 @@ export var TokenSchema /* const */
 export var TolerancesSchema /* const */
 export var toolFailure /* const */
 export var TypeSchema /* const */
+export var UnreadFactSchema /* const */
+export var UnreadSchema /* const */
 export var VerdictSchema /* const */
 export var Vocabulary /* const */
 export var WRAPPED /* const */

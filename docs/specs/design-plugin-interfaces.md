@@ -666,6 +666,7 @@ const GetOutput = z.object({
   pins: z.number().int(),
   complete: z.boolean(),
   pending: z.array(RefSchema),
+  unread: UnreadSchema.nullable(), // the facts the design read could not reach, and why
 })
 
 const CheckInput = z.object({
@@ -681,6 +682,7 @@ const CheckOutput = z.object({
   unpaired: z.array(RefSchema),
   complete: z.boolean(),
   pending: z.array(RefSchema),
+  unread: UnreadSchema.nullable(), // the facts the design read could not reach, and why
 })
 ```
 
@@ -1205,3 +1207,9 @@ fills, text and typography. When the third does not answer, the first two still 
 layout facts are **absent rather than wrong** — the same rule the page readers follow — and the answer
 says which facts are missing and why. Falling back to REST stays available, but as a decision the caller
 can see, not as the automatic consequence of one slow tool.
+
+The read carries that on the tree, as `Tree.unread`: the facts the code tool would have supplied
+(`text`, `fills`, `autoLayout`) and the reason they are absent. `design_get` and `design_check` pass it
+through as `unread`, so a caller tells a design with no auto-layout from a design we could not read it
+for. It is not folded into `complete` or `pending`, which speak for the pairing and the page
+measurement, not for the design read.

@@ -15,6 +15,7 @@ describe('the tool schemas', () => {
       unpaired: [],
       complete: false,
       pending: [{model: 'fom', key: '100-1114'}],
+      unread: null,
     }
     expect(CheckOutputSchema.safeParse(output).success).toBe(true)
     expect(CheckOutputSchema.safeParse({...output, verdict: 'done', complete: true}).success).toBe(false)

@@ -788,6 +788,7 @@ export type Tolerances = z.infer<typeof TolerancesSchema>;
 export type Tree<N> = {
   readonly root: N;
   readonly byKey: Readonly<Record<string, N>>;
+  readonly unread?: Unread;
 };
 export type TreeInput = Hashed & {
   readonly source: Pasted;
@@ -816,6 +817,8 @@ export type UnitDeclaration = {
   readonly name: string;
   readonly value: string;
 };
+export type Unread = z.infer<typeof UnreadSchema>;
+export type UnreadFact = z.infer<typeof UnreadFactSchema>;
 export type UtilityEntry = {
   readonly className: string;
   readonly property: string;
@@ -2053,6 +2056,14 @@ export declare const CheckOutputSchema: z.ZodObject<{
       src: "src";
     }>;
     key: z.ZodString;
+  }, z.core.$strip>>;
+  unread: z.ZodNullable<z.ZodObject<{
+    facts: z.ZodArray<z.ZodEnum<{
+      autoLayout: "autoLayout";
+      fills: "fills";
+      text: "text";
+    }>>;
+    reason: z.ZodString;
   }, z.core.$strip>>;
 }, z.core.$strip>;
 export declare const CheckScorer: Context.Service<CheckScorer, CheckScorer>;
@@ -4079,6 +4090,14 @@ export declare const GetOutputSchema: z.ZodObject<{
       src: "src";
     }>;
     key: z.ZodString;
+  }, z.core.$strip>>;
+  unread: z.ZodNullable<z.ZodObject<{
+    facts: z.ZodArray<z.ZodEnum<{
+      autoLayout: "autoLayout";
+      fills: "fills";
+      text: "text";
+    }>>;
+    reason: z.ZodString;
   }, z.core.$strip>>;
 }, z.core.$strip>;
 export declare const GoldLinkSchema: z.ZodObject<{
@@ -7428,6 +7447,19 @@ export declare const TypeSchema: z.ZodObject<{
     none: "none";
   }>>;
 }, z.core.$strict>;
+export declare const UnreadFactSchema: z.ZodEnum<{
+  autoLayout: "autoLayout";
+  fills: "fills";
+  text: "text";
+}>;
+export declare const UnreadSchema: z.ZodObject<{
+  facts: z.ZodArray<z.ZodEnum<{
+    autoLayout: "autoLayout";
+    fills: "fills";
+    text: "text";
+  }>>;
+  reason: z.ZodString;
+}, z.core.$strip>;
 export declare const VerdictSchema: z.ZodEnum<{
   broken: "broken";
   done: "done";
