@@ -22,7 +22,6 @@ import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/laye
 import {ShellFab} from '../shell/fab.js'
 import {createPlacement} from '../shell/placement.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
-import {createFocusReturn} from '../lib/host-focus.js'
 import {usePanelCommands, usePanelOpen, usePanelShutterOpen} from '../lib/panel-address.js'
 import {useRoutedSessions} from '../lib/routed-sessions.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
@@ -93,8 +92,8 @@ function RootChrome() {
   const placement = createPlacement({
     panel: panelElement,
     widget: () => rootEl,
+    fab: () => fabEl,
     setOpen: (open) => void (open ? verbs.open() : verbs.close()),
-    onKindChanged: (docked) => focus.whenPartShows(docked),
   })
 
   const routed = () => routedSessions().routed
@@ -108,13 +107,6 @@ function RootChrome() {
 
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined
-  const focus = createFocusReturn({
-    widget: () => rootEl,
-    tab: placement.tab,
-    fab: () => fabEl,
-    boxes: placement.boxes,
-  })
-
   const {revealDock} = reportPanelToHost({
     host: platform.host,
     id: platform.id,
@@ -125,7 +117,11 @@ function RootChrome() {
     fab: () => fabEl,
     launcher: preferences.launcher,
   })
-  const {openPanel, closePanel, verbs} = usePanelCommands({focus, revealDock, waiting})
+  const {openPanel, closePanel, verbs, focusPart} = usePanelCommands({
+    parts: {widget: () => rootEl, tab: placement.tab, fab: () => fabEl},
+    revealDock,
+    waiting,
+  })
   followActingNotice({
     active: routed,
     panelOpen,
@@ -175,7 +171,7 @@ function RootChrome() {
         <ShellFab
           ref={(el) => {
             fabEl = el
-            focus.focusPart()
+            focusPart()
           }}
           place={placement}
           working={working}

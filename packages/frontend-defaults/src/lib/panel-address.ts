@@ -3,7 +3,20 @@ import type {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
 import type {AttentionNotice} from '../app/attention.js'
 import {useSettings} from '../app/preferences-provider.js'
-import type {FocusReturn} from './host-focus.js'
+import {hostFocusTarget} from './host-focus.js'
+
+type PanelParts = {
+  widget: () => HTMLElement | undefined
+  tab: () => HTMLButtonElement | null
+  fab: () => HTMLButtonElement | undefined
+}
+
+type PanelCommands = {
+  openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
+  closePanel: (restoreFocus?: boolean) => Promise<void>
+  verbs: PanelDefinition
+  focusPart: () => void
+}
 
 export function usePanelShutterOpen(): () => boolean {
   return useRouterState({select: (state) => state.location.search.open === true})
@@ -50,14 +63,42 @@ function closePanelAddress(router: AnyRouter): Promise<void> {
 }
 
 export function usePanelCommands(input: {
-  focus: FocusReturn
+  parts: PanelParts
   revealDock: () => boolean
   waiting: () => readonly AttentionNotice[]
-}): {
-  openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
-  closePanel: (restoreFocus?: boolean) => Promise<void>
-  verbs: PanelDefinition
-} {
+}): PanelCommands {
+  let held: HTMLElement | null = null
+  let pending = false
+  const capture = () => {
+    const widget = input.parts.widget()
+    held = widget ? hostFocusTarget(widget) : null
+  }
+  const release = () => {
+    const captured = held
+    held = null
+    return () => {
+      if (captured?.isConnected) {
+        captured.focus()
+        return
+      }
+      const tab = input.parts.tab()
+      if (tab?.isConnected) {
+        tab.focus()
+        return
+      }
+      const fab = input.parts.fab()
+      if (fab?.isConnected) {
+        fab.focus()
+        return
+      }
+      pending = true
+    }
+  }
+  const focusPart = () => {
+    if (!pending) return
+    pending = false
+    input.parts.fab()?.focus()
+  }
   const router = useRouter()
   const settings = useSettings()
   const matchRoute = useMatchRoute()
@@ -70,14 +111,14 @@ export function usePanelCommands(input: {
   const onPanel = () => Boolean(routerPending() ? panelPending() : panelSettled())
   const onLogin = () => Boolean(routerPending() ? loginPending() : loginSettled())
   const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = input.waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!panelOpen()) input.focus.capture()
+    if (!panelOpen()) capture()
     if (sessionId !== undefined) return openPanelOnSession(router, {sessionId, state})
     if (onPanel()) return openPanelHere(router, state)
     return router.navigate({to: '/panel', search: {open: true}, state})
   }
   const closePanel = (restoreFocus = true): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
-    const restore = input.focus.release()
+    const restore = release()
     return closePanelAddress(router).then(() => {
       if (restoreFocus) restore()
     })
@@ -93,5 +134,5 @@ export function usePanelCommands(input: {
     },
     toggle: () => ((settings.surface === 'dock' && input.revealDock()) || !panelOpen() ? openPanel() : closePanel()),
   }
-  return {openPanel, closePanel, verbs}
+  return {openPanel, closePanel, verbs, focusPart}
 }

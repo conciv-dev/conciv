@@ -1,4 +1,4 @@
-import {createEffect, createMemo, createResource, on, type Accessor} from 'solid-js'
+import {createEffect, createMemo, createReaction, createResource, on, type Accessor} from 'solid-js'
 import {isEqual} from 'es-toolkit'
 import {useMachine} from '@conciv/ui-kit-system/agent'
 import {playMorphBetween, type MorphPart} from '../lib/morph.js'
@@ -86,8 +86,8 @@ function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | unde
 export function createPlacement(options: {
   panel: Accessor<HTMLElement | undefined>
   widget: Accessor<HTMLElement | undefined>
+  fab: Accessor<HTMLButtonElement | undefined>
   setOpen: (open: boolean) => void
-  onKindChanged: (docked: boolean) => void
 }): Placement {
   const settings = useSettings()
   const preferences = usePreferences()
@@ -113,7 +113,7 @@ export function createPlacement(options: {
     save: (value: Place) => {
       const prior = kept.place.value()
       kept.place.save(value)
-      if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) options.onKindChanged(value.kind === 'docked')
+      if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) whenPartShows(value.kind === 'docked')
     },
   }
   const sizes = () => ({
@@ -248,6 +248,10 @@ export function createPlacement(options: {
       return settled ? settle(painted, now, panel) : morphFromPainted(painted, now, panel)
     }),
   )
+  const tabShown = createMemo(() => boxes().tab?.shown === true)
+  const launcherVisible = createMemo(() => boxes().launcher.shown)
+  const focusWhenShown = createReaction(() => (tabShown() ? dom.getTabEl(service.scope) : options.fab())?.focus())
+  const whenPartShows = (docked: boolean) => focusWhenShown(docked ? tabShown : launcherVisible)
   const panelSize = createPanelSize({
     layout,
     boxes,
