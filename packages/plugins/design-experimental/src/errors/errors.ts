@@ -17,7 +17,7 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     status: 401,
     message: ({profile}: {profile: string}) => `Figma is not signed in in the browser profile at ${profile}`,
     why: 'The browser design source reads the editor, and the editor only opens for a signed-in session.',
-    fix: 'Sign in to Figma in the window conciv opened, then call the tool again.',
+    fix: 'Sign in to Figma in the window conciv left open, then call the tool again; the window is reused.',
   },
   UNPARSED: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,

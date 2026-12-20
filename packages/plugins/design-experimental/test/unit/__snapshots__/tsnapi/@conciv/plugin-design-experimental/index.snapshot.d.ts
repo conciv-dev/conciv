@@ -2228,7 +2228,7 @@ export declare const designErrors: import("evlog").ErrorCatalog<"design-experime
       profile: string;
     }) => string;
     readonly why: "The browser design source reads the editor, and the editor only opens for a signed-in session.";
-    readonly fix: "Sign in to Figma in the window conciv opened, then call the tool again.";
+    readonly fix: "Sign in to Figma in the window conciv left open, then call the tool again; the window is reused.";
   };
   readonly UNPARSED: {
     readonly message: ({ file, detail }: {
@@ -5764,7 +5764,7 @@ export declare const settleTarget: (input: SettleInput) => Effect$1.Effect<{
     profile: string;
   }) => string;
   readonly why: "The browser design source reads the editor, and the editor only opens for a signed-in session.";
-  readonly fix: "Sign in to Figma in the window conciv opened, then call the tool again.";
+  readonly fix: "Sign in to Figma in the window conciv left open, then call the tool again; the window is reused.";
 }> | import("evlog").CatalogError<"design-experimental.KEY_REFUSED", {
   readonly status: 401;
   readonly message: "the saved Figma key was refused";

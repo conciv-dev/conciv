@@ -1251,7 +1251,15 @@ open, so one context is held for the plugin's life in a `Scope` and reused acros
 paid for per design.
 
 Signing in belongs to the source, not to the person running it. The window the source opens is the
-window the sign-in happens in: when Figma asks for a session, the read says so, holds that window open
-and carries on the moment the session appears. Only when it never does is that a failure, and a named
-one — `FIGMA_SIGN_IN`, which says which profile is signed out and what to do — rather than the editor
-timing out with nothing to act on.
+window the sign-in happens in: a profile with no session is sent to Figma's sign-in page, because the
+editor renders a public file to an anonymous viewer without ever redirecting, and a read that waited for
+a redirect would wait for something that never comes. A session is read from the profile's
+`__Host-figma.authn` cookie, which is what distinguishes the two states; the page it happens to be
+showing is not.
+
+What the read does not do is wait there. A sign-in takes as long as a person takes, and a tool call has
+a budget that the page measurement has to come out of: holding the read open until someone signs in
+spends that budget and settles nothing, which is the same mistake as letting one slow Figma tool spend
+the whole read. So the window is opened on the sign-in page and left open, and the read fails at once
+with `FIGMA_SIGN_IN` — which names the profile and says to call again. The context is held for the
+plugin's life, so the next call reuses that same window, by then signed in, with a full budget.

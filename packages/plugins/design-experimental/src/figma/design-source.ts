@@ -66,13 +66,14 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
         ),
 })
 
-export const localFirst = (local: DesignSource, rest: DesignSource): DesignSource => ({
+export const localFirst = (local: DesignSource, rest: DesignSource, door: string): DesignSource => ({
   read: (input) =>
     'pasted' in input
       ? rest.read(input)
       : local.read(input).pipe(
           Effect.tapError((cause) =>
-            Log.warn('the Figma desktop server could not serve the design, the REST API answers instead', {
+            Log.warn('a local Figma door could not serve the design, the REST API answers instead', {
+              door,
               ref: refName(input.ref),
               cause,
             }),
@@ -104,7 +105,7 @@ const chosenDesignSource = (rest: DesignSource, options: unknown, browser: Figma
       yield* Log.info('the project asked for the Figma editor in a browser, it is the design source', {
         option: BROWSER_OPTION,
       })
-      return localFirst(browserDesignSource(browser), rest)
+      return localFirst(browserDesignSource(browser), rest, 'the Figma editor in a browser')
     }
     if (!asksForDesktopServer(options)) {
       yield* Log.info('the project did not ask for the Figma desktop server, the REST API is the design source', {
@@ -123,7 +124,7 @@ const chosenDesignSource = (rest: DesignSource, options: unknown, browser: Figma
     yield* Log.info('the Figma desktop server answered, it is the design source for the open document', {
       server: DEV_MODE_SERVER,
     })
-    return localFirst(mcpDesignSource(local.success), rest)
+    return localFirst(mcpDesignSource(local.success), rest, 'the Figma desktop server')
   })
 
 export const figmaDesignSourceLayer = (

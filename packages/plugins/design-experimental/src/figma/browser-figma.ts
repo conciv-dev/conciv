@@ -1,5 +1,5 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect, Layer} from 'effect'
+import {Effect, Layer, Ref} from 'effect'
 import type {BrowserContext, Page} from 'playwright'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {FigmaBrowser} from '../services/figma-browser.js'
@@ -10,11 +10,13 @@ import type {DesignRef} from '../tools/schemas.js'
 
 const EDITOR_TRIES = 90
 
-const SIGN_IN_TRIES = 300
-
 const EDITOR_POLL = '1 second'
 
-const LOGIN_PATH = '/login'
+const FIGMA_ORIGIN = 'https://www.figma.com'
+
+const SESSION_COOKIES: readonly string[] = ['__Host-figma.authn']
+
+const SIGN_IN_URL = 'https://www.figma.com/login'
 
 const VIEWPORT = {width: 1440, height: 900}
 
@@ -30,28 +32,23 @@ const apiReady = (page: Page): Promise<boolean> =>
     return typeof held?.getNodeById === 'function'
   })
 
-const askingToSignIn = (page: Page): Promise<boolean> =>
-  page.evaluate((path) => globalThis.location.pathname.startsWith(path), LOGIN_PATH)
+const anonymous = async (context: BrowserContext): Promise<boolean> => {
+  const cookies = await context.cookies(FIGMA_ORIGIN)
+  return !cookies.some((cookie) => SESSION_COOKIES.includes(cookie.name))
+}
 
-const signedIn = (page: Page, profile: string): Effect.Effect<void, DesignError> =>
+const signedIn = (context: BrowserContext, page: Page, profile: string): Effect.Effect<void, DesignError> =>
   Effect.gen(function* () {
     const asking = yield* Effect.tryPromise({
-      try: () => askingToSignIn(page),
+      try: () => anonymous(context),
       catch: () => designErrors.FIGMA_SIGN_IN({profile}),
     })
     if (!asking) return
-    yield* Log.warn('Figma is asking to sign in, conciv is holding the window open until it is', {profile})
-    for (let tries = 0; tries < SIGN_IN_TRIES; tries += 1) {
-      yield* Effect.sleep(EDITOR_POLL)
-      const still = yield* Effect.tryPromise({
-        try: () => askingToSignIn(page),
-        catch: () => designErrors.FIGMA_SIGN_IN({profile}),
-      })
-      if (!still) {
-        yield* Log.info('Figma signed in, the browser design source can read the editor', {profile})
-        return
-      }
-    }
+    yield* Effect.tryPromise({
+      try: () => page.goto(SIGN_IN_URL, {waitUntil: 'domcontentloaded'}),
+      catch: () => designErrors.FIGMA_SIGN_IN({profile}),
+    })
+    yield* Log.warn('Figma has no signed-in session, conciv opened its sign-in page and left it open', {profile})
     return yield* Effect.fail(designErrors.FIGMA_SIGN_IN({profile}))
   })
 
@@ -85,26 +82,41 @@ export type FigmaBrowserOptions = {
 export const figmaBrowserLayer = (options: FigmaBrowserOptions): Layer.Layer<FigmaBrowser, DesignError> =>
   Layer.effect(FigmaBrowser)(
     Effect.gen(function* () {
-      const held = yield* Effect.acquireRelease(
-        Effect.tryPromise({
+      const slot = yield* Ref.make<BrowserContext | null>(null)
+      yield* Effect.addFinalizer(() =>
+        Effect.gen(function* () {
+          const open = yield* Ref.get(slot)
+          if (open !== null) yield* Effect.promise(() => open.close())
+        }),
+      )
+      const opened = Effect.gen(function* () {
+        const open = yield* Ref.get(slot)
+        if (open !== null) return open
+        yield* Log.info('the browser design source is opening its window', {profile: options.profile})
+        const made = yield* Effect.tryPromise({
           try: () => options.launch(options.profile),
           catch: (cause) => designErrors.SOURCE_UNREACHABLE({ref: `the Figma browser: ${String(cause)}`}),
-        }),
-        (context) => Effect.promise(() => context.close()),
-      )
+        })
+        yield* Ref.set(slot, made)
+        return made
+      })
       return {
         read: (ref) =>
           Effect.gen(function* () {
+            const held = yield* opened
             const page = yield* Effect.tryPromise({
               try: async () => {
                 const open = held.pages()[0] ?? (await held.newPage())
                 await open.setViewportSize(VIEWPORT)
-                await open.goto(editorUrl(ref), {waitUntil: 'domcontentloaded'})
                 return open
               },
               catch: (cause) => unreachable(ref, String(cause)),
             })
-            yield* signedIn(page, options.profile)
+            yield* signedIn(held, page, options.profile)
+            yield* Effect.tryPromise({
+              try: () => page.goto(editorUrl(ref), {waitUntil: 'domcontentloaded'}),
+              catch: (cause) => unreachable(ref, String(cause)),
+            })
             yield* settledEditor(page, ref)
             const answered = yield* Effect.tryPromise({
               try: () => readInPage(page, ref),

@@ -110,7 +110,7 @@ describe('the Figma desktop server is a second design source', () => {
 
   it('does not reach for the REST API when only get_design_context is silent', async () => {
     const tree = await Effect.runPromise(
-      localFirst(mcpDesignSource(silentContextMcp()), restSource).read({ref: button}),
+      localFirst(mcpDesignSource(silentContextMcp()), restSource, 'the Figma desktop server').read({ref: button}),
     )
 
     expect(tree.root.name).not.toBe('read over REST')
@@ -118,7 +118,9 @@ describe('the Figma desktop server is a second design source', () => {
   })
 
   it('reads the design over the REST API when the desktop server cannot serve it', async () => {
-    const tree = await Effect.runPromise(localFirst(absentServer, restSource).read({ref: button}))
+    const tree = await Effect.runPromise(
+      localFirst(absentServer, restSource, 'the Figma desktop server').read({ref: button}),
+    )
 
     expect(tree.root.name).toBe('read over REST')
   })

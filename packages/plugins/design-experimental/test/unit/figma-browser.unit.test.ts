@@ -1,4 +1,4 @@
-import {Effect} from 'effect'
+import {Effect, Result} from 'effect'
 import {describe, expect, it} from 'vitest'
 import type {BrowserContext} from 'playwright'
 import {figmaBrowserLayer} from '../../src/figma/browser-figma.js'
@@ -14,8 +14,8 @@ describe('the browser design source', () => {
     children: [],
   }
 
-  const editor = (input: {readonly pathnames: readonly string[]}) => {
-    const seen = {visited: [] as string[], pathname: 0}
+  const editor = (input: {readonly sessions: readonly boolean[]}) => {
+    const seen = {visited: [] as string[], asked: 0}
     const page = {
       setViewportSize: async () => undefined,
       goto: async (url: string) => {
@@ -23,23 +23,22 @@ describe('the browser design source', () => {
         return null
       },
       evaluate: async (run: unknown, argument?: unknown) => {
-        const source = String(run)
-        if (source.includes('pathname')) {
-          const at = Math.min(seen.pathname, input.pathnames.length - 1)
-          seen.pathname += 1
-          return input.pathnames[at]?.startsWith('/login') ?? false
-        }
-        if (source.includes('getNodeById')) return true
+        if (String(run).includes('getNodeById')) return true
         void argument
         return {nodes: {'1:2': {document: frame}}}
       },
     }
-    const context = {pages: () => [page], newPage: async () => page, close: async () => undefined}
+    const cookies = async () => {
+      const at = Math.min(seen.asked, input.sessions.length - 1)
+      seen.asked += 1
+      return input.sessions[at] === true ? [{name: '__Host-figma.authn'}] : [{name: 'a-cookie'}]
+    }
+    const context = {pages: () => [page], newPage: async () => page, close: async () => undefined, cookies}
     return {context: context as unknown as BrowserContext, seen}
   }
 
-  const read = (pathnames: readonly string[]) => {
-    const made = editor({pathnames})
+  const read = (sessions: readonly boolean[]) => {
+    const made = editor({sessions})
     const layer = figmaBrowserLayer({profile: PROFILE, launch: async () => made.context})
     const answered = Effect.gen(function* () {
       const browser = yield* FigmaBrowser
@@ -49,16 +48,24 @@ describe('the browser design source', () => {
   }
 
   it('reads the editor once it is signed in, and opens the file it was asked for', async () => {
-    const {answered, seen} = read(['/design/FILE'])
+    const {answered, seen} = read([true])
     const document = await Effect.runPromise(answered)
     expect(document.nodes['1:2']?.document.name).toBe('Card')
     expect(seen.visited[0]).toContain('FILE')
     expect(seen.visited[0]).toContain('node-id=1-2')
   })
 
-  it('waits while Figma asks to sign in, then carries on', async () => {
-    const {answered} = read(['/login', '/login', '/design/FILE'])
+  it('opens the sign-in page and says so, rather than spending the caller budget waiting', async () => {
+    const {answered, seen} = read([false])
+    const failed = await Effect.runPromise(Effect.result(answered))
+    expect(Result.isFailure(failed)).toBe(true)
+    expect(seen.visited).toEqual([expect.stringContaining('/login')])
+  })
+
+  it('reads the file once a session is there, without opening the sign-in page', async () => {
+    const {answered, seen} = read([true])
     const document = await Effect.runPromise(answered)
     expect(document.nodes['1:2']?.document.name).toBe('Card')
+    expect(seen.visited.some((url) => url.includes('/login'))).toBe(false)
   })
 })

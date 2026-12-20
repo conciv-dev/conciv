@@ -6,7 +6,11 @@ const VIEWPORT = {width: 1440, height: 900}
 
 const launched = async (profile: string) => {
   const {chromium} = await import('playwright')
-  return chromium.launchPersistentContext(profile, {headless: false, viewport: VIEWPORT})
+  return chromium.launchPersistentContext(profile, {
+    headless: false,
+    viewport: VIEWPORT,
+    args: ['--hide-crash-restore-bubble', '--disable-blink-features=AutomationControlled'],
+  })
 }
 
 export const playwrightFigmaBrowser = (input: {readonly storage: string; readonly profile: string | null}) =>
