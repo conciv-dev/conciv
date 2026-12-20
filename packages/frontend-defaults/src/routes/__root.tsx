@@ -2,16 +2,17 @@ import {Outlet, createRootRouteWithContext, retainSearchParams, stripSearchParam
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {Show} from 'solid-js'
 import type {ConcivRouterContext} from '../router.js'
-import {reportPanelToHost, usePlatform} from '../app/platform.js'
+import {usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
 import {useHostTheme, usePreferences} from '../app/preferences-provider.js'
 import {LiveSessionsProvider} from '../app/live-sessions.js'
-import {useConnected, useEngine} from '../app/engine-provider.js'
+import {useEngine} from '../app/engine-provider.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {PlacementProvider, usePlacement} from '../shell/placement.js'
+import {HostReportProvider} from '../shell/host-report.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
-import {PanelProvider, usePanel, usePanelOpen} from '../lib/panel-address.js'
+import {PanelProvider, usePanel} from '../lib/panel-address.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -52,7 +53,9 @@ function AppRoot() {
                 <PluginPanelKeys />
                 <PanelProvider>
                   <PlacementProvider>
-                    <RootChrome />
+                    <HostReportProvider>
+                      <RootChrome />
+                    </HostReportProvider>
                   </PlacementProvider>
                 </PanelProvider>
                 <PluginOverlay />
@@ -66,23 +69,10 @@ function AppRoot() {
 }
 
 function RootChrome() {
-  const platform = usePlatform()
   const theme = useHostTheme()
-  const connected = useConnected()
   const preferences = usePreferences()
   const panel = usePanel()
   const placement = usePlacement()
-  const panelOpen = usePanelOpen()
-  reportPanelToHost({
-    host: platform.host,
-    id: platform.id,
-    open: panelOpen,
-    connected,
-    launcherShown: placement.launcherShown,
-    boxes: placement.boxes,
-    fab: panel.fab,
-    launcher: preferences.launcher,
-  })
   createShellShortcuts()
 
   return (
