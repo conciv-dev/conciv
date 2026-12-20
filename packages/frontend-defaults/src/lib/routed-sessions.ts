@@ -6,7 +6,10 @@ export function useRoutedSessions() {
   const terminal = useMatch({
     from: '/quick',
     shouldThrow: false,
-    select: (match): {panes: string[]; focus: number} => ({panes: match.context.panes, focus: match.search.focus}),
+    select: (match): {panes: string[]; focus: number} => ({
+      panes: match.context.panes ?? match.search.panes,
+      focus: match.search.focus,
+    }),
   })
 
   return createMemo(() => {
