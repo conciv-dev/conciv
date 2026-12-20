@@ -83,7 +83,10 @@
 :host,
 [data-theme] {
   --chat-fill: color-mix(in oklch, var(--chat-text) 6%, transparent);
-  --chat-fill-strong: color-mix(in oklch, var(--chat-text) 16%, transparent);
+  --chat-fill-strong: light-dark(
+    color-mix(in oklch, var(--chat-text) 11%, transparent),
+    color-mix(in oklch, var(--chat-text) 16%, transparent)
+  );
   --chat-border: light-dark(
     color-mix(in oklch, var(--chat-text) 23.5%, transparent),
     color-mix(in oklch, var(--chat-text) 26%, transparent)
