@@ -18,6 +18,7 @@ DOM and browser helpers, and the small `Badge` label: shadow root styling with f
 - `easing.ts`: GSAP's eases the title bar items use, as CSS: `POWER2_OUT`, `POWER3_OUT`, `POWER3_IN_OUT` (`cubic-bezier`), and `backOut(overshoot)`, GSAP's `back.out` sampled into a CSS `linear()` of 40 stops.
 - `modified-click.ts`: `opensElsewhere(event)`, a click the browser opens somewhere else (a modifier key or a button other than the primary).
 - `session-search-schemas.ts`, `quick-search-schemas.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`) and the quick terminal's (`panes`, `focus`, `from`).
+- `routed-sessions.ts`: `useRoutedSessions()`, the one reader of the session the route names: the `sessionId` param (the panel, a view, or the pop-out) with its `$view`, else the quick terminal's `panes` with the pane its `focus` names, clamped into the list. `shown` is every session on screen, `routed` the one the widget acts on, `undefined` when the route names none.
 - `quick-search.ts`: the search for a pane layout, and `quickExitOptions(from)`, the link out of the quick terminal (`{href: from}`, or `/` with the panel closed), and `latestQuickExitOptions(router)`, the same link with the `from` of the `/quick` match of the router's latest location, so closing a quick terminal that is still opening returns to where it was opened.
 - Media queries use `createMediaQuery` and `createPrefersDark` from `@solid-primitives/media`, for what the
   browser answers about itself (pointer, prefers-dark, print). A question about how big the widget is goes to
