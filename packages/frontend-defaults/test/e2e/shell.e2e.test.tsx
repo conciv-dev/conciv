@@ -905,16 +905,17 @@ describe('a plugin tab, its dialogs and its overlay', () => {
     },
   )
 
-  test('a plugin overlay hides the panel until the user closes it', async () => {
+  test('a plugin overlay hides the panel until the user closes it, and a close while it covers the page hands the launcher its focus once the cover is gone', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: boardEngine()})
+    const widget = await mountShell({engine: boardEngine()})
     await user.click(await screen.findByRole('tab', {name: 'Desk'}))
     const desk = await screen.findByRole('tabpanel', {name: 'Desk'})
-
     await user.click(within(desk).getByRole('button', {name: 'Cover the page'}))
-    const uncover = await screen.findByRole('button', {name: 'Uncover the page'})
     expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
-    await user.click(uncover)
+    await widget.run('close')
+    await user.click(await screen.findByRole('button', {name: 'Uncover the page'}))
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
+    await user.keyboard('{Enter}')
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })
 })
