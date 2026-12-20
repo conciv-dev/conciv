@@ -1,4 +1,4 @@
-export function hostFocusTarget(widgetContainer: HTMLElement): HTMLElement | null {
+export function hostFocusTarget(widgetContainer: Node): HTMLElement | null {
   let active: Element | null = document.activeElement
   while (active) {
     if (widgetContainer.contains(active)) return null

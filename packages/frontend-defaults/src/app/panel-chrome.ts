@@ -27,6 +27,7 @@ import {followActingNotice} from './acting-notice.js'
 import {followCoreAttention} from './attention-sources.js'
 import {useConnected, useRpc} from './engine-provider.js'
 import {useLiveSessions} from './live-sessions.js'
+import {usePageHost} from './page-host-provider.js'
 import {hostEvents, usePlatform} from './platform.js'
 import {useLocalPersistence, usePreferences, useSettings} from './preferences-provider.js'
 import {createSimpleContext} from './simple-context.js'
@@ -95,6 +96,7 @@ function createKeptPlace(seed: Place, box: Accessor<Size>) {
 
 function makePanelChrome(): PanelChrome {
   const platform = usePlatform()
+  const rootNode = usePageHost().root
   const route = useRoutedSessions()
   const events = hostEvents(platform.host)
   const settings = useSettings()
@@ -163,7 +165,7 @@ function makePanelChrome(): PanelChrome {
     return element?.matches(':focus') === true
   }
   const focusPart = (): void => {
-    if (opened() || !rootEl?.isConnected || hostFocusTarget(rootEl)) return
+    if (opened() || !rootEl?.isConnected || hostFocusTarget(rootNode)) return
     if (partShows() && (landed(launcherPlace.tab()) || landed(fabEl))) return
     whenPartShows(partShows)
   }
@@ -234,7 +236,7 @@ function makePanelChrome(): PanelChrome {
     )
   }
   const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!opened() && settings.surface !== 'dock') held = (rootEl && hostFocusTarget(rootEl)) ?? held
+    if (!opened() && settings.surface !== 'dock') held = hostFocusTarget(rootNode) ?? held
     return openPanelOn(router, {
       waitingOn: sessionId,
       onPanel: screen() === 'panel',
@@ -252,7 +254,7 @@ function makePanelChrome(): PanelChrome {
       if (opened() || !rootEl?.isConnected) return
       const host = held
       held = null
-      if (restoreFocus && !hostFocusTarget(rootEl) && !landed(host)) focusPart()
+      if (restoreFocus && !hostFocusTarget(rootNode) && !landed(host)) focusPart()
     })
   }
   atLoad(
