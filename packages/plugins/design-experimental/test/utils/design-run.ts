@@ -1,3 +1,18 @@
+import {join} from 'node:path'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {SessionId} from '@conciv/protocol/schema/session-id'
+import {eq} from 'drizzle-orm'
+import {Effect, Layer} from 'effect'
+import {applyEdit} from '../../src/bench/edits.js'
+import {coverageScorer} from '../../src/check/check-scorer.js'
+import {deltaMachine} from '../../src/check/delta-machine.js'
+import {readAgreements} from '../../src/check/stated-tree.js'
+import {corpusMeasurer} from '../../src/corpus/measurer.js'
+import {designErrors} from '../../src/errors/errors.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import type {Hint} from '../../src/hints/hint.js'
+import type {Counts, Delta} from '../../src/model/check.js'
+import type {Declaration} from '../../src/model/declaration.js'
 import type {Edge} from '../../src/model/edge.js'
 import {readComTree, stampEdges} from '../../src/identity/trees.js'
 import {
@@ -6,12 +21,27 @@ import {
   reviveMapping,
   seenAt,
   type Mapping,
+  type Revision,
   type Seen,
+  type Standing,
 } from '../../src/model/mapping.js'
+import type {AnyNode, CssomNode, DomNode, Measured} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
 import {readCssom} from '../../src/page/cssom-reader.js'
 import {readDom} from '../../src/page/dom-reader.js'
 import {readKeyedElements, type KeyedElement} from '../../src/page/keys.js'
 import {readStamps} from '../../src/page/stamp-reader.js'
+import {settleTarget} from '../../src/pairing/settle.js'
+import {GET_DEADLINE, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
+import type {Edit} from '../../src/services/bench.js'
+import {Measurer} from '../../src/services/measurer.js'
+import {storeDbLayer, StoreDb} from '../../src/store/mapping-store.js'
+import {runs} from '../../src/store/store-schema.js'
+import {RegionSchema, type DesignRef, type Region, type Verdict} from '../../src/tools/schemas.js'
+import {readScored} from '../../src/tools/standings.js'
+import {corpusSettleServices} from './corpus-settle.js'
 
 const CONTEXT = {project: 'p', session: 's', page: 'page', route: '/pricing'}
 
@@ -82,3 +112,333 @@ export const readElementKey = (host: HTMLElement, element: HTMLElement): string 
   const found = [...elementsByKey(host).entries()].find(([, kept]) => kept === element)
   return found?.[0] ?? ''
 }
+
+const CORPUS_TAB = 'tab_corpus'
+
+const NONE = 0
+
+const ONE = 1
+
+const BOTH_EDGES = 2
+
+const SPECIFICITY: Declaration['specificity'] = [0, 1, 0]
+
+const FIRST_IN_ORDER = 0
+
+export type RunBy = 'tool' | 'bench' | 'test'
+
+export type Finding = {
+  readonly design: string
+  readonly page: string
+  readonly kind: Hint['kind']
+  readonly verdict: Delta['honoured']
+  readonly observed: string | null
+}
+
+export type RunRow = typeof runs.$inferSelect
+
+export type RunRecord = {
+  readonly revision: Revision
+  readonly route: string
+  readonly design: DesignRef
+  readonly region: Region
+  readonly by: RunBy
+  readonly facts: RunRow
+  readonly paired: boolean
+  readonly complete: boolean
+  readonly matched: number
+  readonly tentative: number
+  readonly lost: number
+  readonly orphan: number
+  readonly unpairedLeft: number
+  readonly unpairedRight: number
+  readonly counts: Counts
+  readonly hints: Readonly<Record<string, number>>
+  readonly verdict: Verdict
+  readonly findings: readonly Finding[]
+  readonly gaps: readonly string[]
+}
+
+const RUN_GAPS: readonly string[] = [
+  'the design side is the recorded corpus, read through corpusDesignSource, so nothing here reaches Figma',
+  'the page side is the recorded corpus, whose cssom carries background-color and color and no declaration at all',
+  'a deviation is composed into the Measurer in test, because EditSchema states no declaration edit',
+  'stages: the timings are the ones settleTarget wrote, so measureMs times reading a recording, not a browser',
+  'unpairedRight: counted by the harness from the page tree, because no standing is kept for the page side',
+]
+
+export type Restyle = {
+  readonly key: string
+  readonly property: string
+  readonly value: string
+  readonly moves: 'inset' | 'spread' | 'none'
+  readonly by: number
+}
+
+export type Deviation = {readonly edit: Edit} | {readonly restyle: Restyle}
+
+const isDomNode = (node: AnyNode): node is DomNode => 'tag' in node
+
+const readDomTree = (tree: Tree<AnyNode>): Tree<DomNode> | null => {
+  const byKey: Record<string, DomNode> = {}
+  for (const [key, node] of Object.entries(tree.byKey)) {
+    if (!isDomNode(node)) return null
+    byKey[key] = node
+  }
+  const root = byKey[tree.root.key]
+  return root === undefined ? null : {root, byKey}
+}
+
+const edited = (measured: Measured, route: string, edit: Edit): Measured => {
+  const page = applyEdit(
+    {page: route, kind: 'fom-dom', left: measured.dom, right: measured.dom, styles: measured.cssom, gold: []},
+    edit,
+  )
+  const grown = page === null ? null : readDomTree(page.right)
+  return grown === null ? measured : {...measured, dom: grown}
+}
+
+const shifted = (node: DomNode, dx: number, dy: number, dw: number, dh: number): DomNode => ({
+  ...node,
+  box: {x: node.box.x + dx, y: node.box.y + dy, w: node.box.w + dw, h: node.box.h + dh},
+  children: node.children.map((child) => shifted(child, dx, dy, NONE, NONE)),
+})
+
+const movedChildren = (node: DomNode, restyle: Restyle): readonly DomNode[] => {
+  if (restyle.moves === 'inset')
+    return node.children.map((child) =>
+      shifted(child, restyle.by, restyle.by, -BOTH_EDGES * restyle.by, -BOTH_EDGES * restyle.by),
+    )
+  if (restyle.moves === 'spread')
+    return node.children.map((child, at) => shifted(child, at * restyle.by, NONE, NONE, NONE))
+  return node.children
+}
+
+const restyledDom = (tree: Tree<DomNode>, restyle: Restyle): Tree<DomNode> => {
+  const byKey: Record<string, DomNode> = {}
+  const grow = (node: DomNode): DomNode => {
+    const children = (node.key === restyle.key ? movedChildren(node, restyle) : node.children).map(grow)
+    const grown: DomNode = {...node, children}
+    byKey[node.key] = grown
+    return grown
+  }
+  return {root: grow(tree.root), byKey}
+}
+
+const restyledCssom = (tree: Tree<CssomNode>, restyle: Restyle): Tree<CssomNode> => {
+  const held = tree.byKey[restyle.key]
+  if (held === undefined) return tree
+  const grown: CssomNode = {
+    ...held,
+    declarations: [
+      ...held.declarations,
+      {
+        property: restyle.property,
+        value: restyle.value,
+        authored: restyle.value,
+        specificity: SPECIFICITY,
+        order: FIRST_IN_ORDER,
+      },
+    ],
+    properties: {...held.properties, [restyle.property]: restyle.value},
+  }
+  const byKey = {...tree.byKey, [restyle.key]: grown}
+  const root = byKey[tree.root.key]
+  return root === undefined ? tree : {root, byKey}
+}
+
+const restyled = (measured: Measured, restyle: Restyle): Measured => ({
+  ...measured,
+  dom: restyledDom(measured.dom, restyle),
+  cssom: restyledCssom(measured.cssom, restyle),
+})
+
+const deviated = (measured: Measured, route: string, deviation: Deviation | null): Measured => {
+  if (deviation === null) return measured
+  return 'edit' in deviation ? edited(measured, route, deviation.edit) : restyled(measured, deviation.restyle)
+}
+
+const deviatedMeasurer = (deviation: Deviation | null): Measurer => ({
+  read: (input) =>
+    Effect.map(corpusMeasurer.read(input), (reading) => ({
+      ...reading,
+      value: reading.value.map((one) => deviated(one, input.page.route, deviation)),
+    })),
+})
+
+const standing = (mapping: Mapping, state: Standing['state']): number =>
+  mapping.standings.filter((entry) => entry.standing.state === state).length
+
+const countHints = (hints: readonly Hint[]): Readonly<Record<string, number>> =>
+  hints.reduce<Record<string, number>>((held, hint) => ({...held, [hint.kind]: (held[hint.kind] ?? NONE) + ONE}), {})
+
+export type RunInput = {
+  readonly route: string
+  readonly design: DesignRef
+  readonly by: RunBy
+}
+
+const runDesign = (input: RunInput) =>
+  Effect.gen(function* () {
+    const db = yield* StoreDb
+    const settled = yield* settleTarget({
+      session: SessionId.make('ses_corpus'),
+      design: input.design,
+      document: null,
+      page: {route: input.route, tab: CORPUS_TAB},
+      region: null,
+      widths: PAGE_WIDTHS,
+      deadline: GET_DEADLINE,
+    })
+    const design = settled.design
+    if (design === null)
+      return yield* Effect.fail(
+        designErrors.SOURCE_UNREACHABLE({ref: `${input.design.file} ${input.design.node} at ${input.route}`}),
+      )
+    const region = RegionSchema.parse({model: 'fom', key: design.root.key})
+    const mapping = settled.value
+    const page = settled.page
+    const cssom = settled.cssom
+    const measured: readonly Measured[] =
+      page === null || cssom === null
+        ? []
+        : [{width: Math.round(page.root.box.w), dom: page, cssom, stamps: settled.stamps}]
+    const [first] = measured
+    const hints =
+      page === null
+        ? []
+        : readHints({
+            design,
+            page,
+            cssom,
+            mapping,
+            dialect: NO_DIALECT,
+            resolver: ladderResolver,
+            unit: fitUnit(readStatedSpacings(design)),
+            region,
+          })
+    const deltas =
+      first === undefined
+        ? []
+        : deltaMachine(
+            {
+              hash: `${first.dom.root.key}:${region.key}:${mapping.revision}`,
+              agreements: readAgreements({design, page: first, mapping}),
+              hints,
+              observed: measured,
+              pairs: mapping.edges,
+              region,
+            },
+            null,
+          ).deltas
+    const scored = readScored({mapping, complete: settled.complete, deltas})
+    const row = (yield* db
+      .select()
+      .from(runs)
+      .where(eq(runs.id, Number(mapping.revision))))[0]
+    if (row === undefined) return yield* Effect.fail(designErrors.STORE({detail: 'no run row names this revision'}))
+    const taken = new Set(mapping.edges.map((edge) => edge.right.key))
+    return {
+      revision: mapping.revision,
+      route: input.route,
+      design: input.design,
+      region,
+      by: input.by,
+      facts: row,
+      paired: settled.paired,
+      complete: settled.complete,
+      matched: standing(mapping, 'matched'),
+      tentative: standing(mapping, 'tentative'),
+      lost: standing(mapping, 'lost'),
+      orphan: standing(mapping, 'orphan'),
+      unpairedLeft: Object.keys(design.byKey).length - mapping.edges.length,
+      unpairedRight: page === null ? NONE : Object.keys(page.byKey).filter((key) => !taken.has(key)).length,
+      counts: scored.counts.current,
+      hints: countHints(hints),
+      verdict: coverageScorer.verdict(scored),
+      findings: deltas
+        .map((delta): Finding => ({
+          design: delta.pair.left.key,
+          page: delta.pair.right.key,
+          kind: delta.hint.kind,
+          verdict: delta.honoured,
+          observed: delta.observed,
+        }))
+        .toSorted((one, other) =>
+          `${one.design}|${one.page}|${one.kind}`.localeCompare(`${other.design}|${other.page}|${other.kind}`),
+        ),
+      gaps: RUN_GAPS,
+    } satisfies RunRecord
+  })
+
+export const sweepDesign = (input: {
+  readonly project: string
+  readonly directory: string
+  readonly run: RunInput
+  readonly deviations: readonly (Deviation | null)[]
+  readonly keep?: (record: RunRecord) => void
+}): Promise<readonly RunRecord[]> => {
+  const services = Layer.merge(
+    corpusSettleServices({project: input.project, directory: input.directory}),
+    storeDbLayer(join(input.directory, 'store')).pipe(Layer.provide(NodeFileSystem.layer)),
+  )
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const records: RunRecord[] = []
+      for (const deviation of input.deviations) {
+        const record = yield* runDesign(input.run).pipe(
+          Effect.provideService(Measurer, deviatedMeasurer(deviation)),
+          Effect.provide(services),
+          Effect.scoped,
+        )
+        input.keep?.(record)
+        records.push(record)
+      }
+      return records
+    }).pipe(Effect.orDie),
+  )
+}
+
+export type Move = {
+  readonly design: string
+  readonly page: string
+  readonly kind: Hint['kind']
+  readonly before: string | null
+  readonly after: string | null
+}
+
+const stated = (finding: Finding): string => `${finding.verdict}:${finding.observed ?? 'unstated'}`
+
+const byNode = (findings: readonly Finding[]): ReadonlyMap<string, Finding> =>
+  new Map(findings.map((finding) => [`${finding.design}|${finding.page}|${finding.kind}`, finding]))
+
+export const movedBetween = (baseline: RunRecord, against: RunRecord): readonly Move[] => {
+  const before = byNode(baseline.findings)
+  const after = byNode(against.findings)
+  return [...new Set([...before.keys(), ...after.keys()])].toSorted().flatMap((at): readonly Move[] => {
+    const one = before.get(at)
+    const other = after.get(at)
+    const said = one === undefined ? null : stated(one)
+    const says = other === undefined ? null : stated(other)
+    if (said === says) return []
+    const named = one ?? other
+    if (named === undefined) return []
+    return [{design: named.design, page: named.page, kind: named.kind, before: said, after: says}]
+  })
+}
+
+export const formatRun = (record: RunRecord): string =>
+  [
+    `${record.design.file} ${record.design.node} at ${record.route}, ${record.verdict}`,
+    `revision ${record.revision} by ${record.by}, paired ${String(record.paired)}`,
+    `slots nearness=${record.facts.nearness} assignment=${record.facts.assignment} text=${record.facts.textStrategy} structure=${record.facts.structure}`,
+    `alignmentPx=${record.facts.alignmentPx} lengthPx=${record.facts.lengthPx} flatAreaDeltaE2000=${record.facts.flatAreaDeltaE2000}`,
+    `design ${record.facts.designHash.slice(0, 12)} page ${record.facts.pageHash.slice(0, 12)}`,
+    `paired matched=${record.matched} tentative=${record.tentative} lost=${record.lost} orphan=${record.orphan} unpaired=${record.unpairedLeft}/${record.unpairedRight}`,
+    `scored much=${record.counts.much} noticeably=${record.counts.noticeably} pins=${record.counts.pins} other=${record.counts.other}`,
+    `hints ${Object.entries(record.hints)
+      .map(([kind, count]) => `${kind}=${count}`)
+      .join(' ')}`,
+    ...record.findings.map((finding) => `  ${finding.design}/${finding.page} ${finding.kind}: ${stated(finding)}`),
+    ...record.gaps.map((gap) => `  gap ${gap}`),
+  ].join('\n')
