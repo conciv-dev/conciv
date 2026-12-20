@@ -14,7 +14,7 @@ import {
 import {useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
+import {Show, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {ConcivRouterContext} from '../router.js'
@@ -164,11 +164,13 @@ function RootChrome(props: {session: () => string | null}) {
     const rect = fabEl?.getBoundingClientRect()
     return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
   }
-  const {report, revealDock} = reportPanelToHost({
+  const {revealDock} = reportPanelToHost({
     host: platform.host,
     id: platform.id,
     open: panelOpen,
     connected,
+    launcherShown: placement.launcherShown,
+    boxes: placement.boxes,
     mascotRect,
   })
   const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
@@ -216,35 +218,7 @@ function RootChrome(props: {session: () => string | null}) {
   }
   const toggle = () => ((settings.surface === 'dock' && revealDock()) || !panelOpen() ? openPanel() : closePanel())
 
-  createEffect(() => {
-    panelOpen()
-    connected()
-    placement.launcherShown()
-    placement.boxes()
-    let lastKey = ''
-    let stableFrames = 0
-    let frame = 0
-    const tick = () => {
-      const rect = mascotRect()
-      const key = panelOpen() ? 'open' : rect ? [rect.x, rect.y, rect.width, rect.height].join(':') : 'none'
-      if (key === lastKey) {
-        stableFrames += 1
-      }
-      if (key !== lastKey) {
-        lastKey = key
-        stableFrames = 0
-        report()
-      }
-      if (stableFrames < 6) frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    onCleanup(() => cancelAnimationFrame(frame))
-  })
-
-  onMount(() => {
-    makeEventListener(window, 'resize', report)
-    onCleanup(platform.panel.setTarget({open, close, toggle}))
-  })
+  onMount(() => onCleanup(platform.panel.setTarget({open, close, toggle})))
 
   const switchQuick = () => {
     const revealed = settings.surface === 'dock' && revealDock()

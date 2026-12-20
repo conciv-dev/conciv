@@ -1,9 +1,10 @@
-import {untrack, type Accessor} from 'solid-js'
+import {createEffect, onCleanup, untrack, type Accessor} from 'solid-js'
 import type {RouterHistory} from '@tanstack/solid-router'
 import type {BrowserEngineConnection, EngineConnectionTimings, PageSource} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PanelProxy} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import {makeEventListener} from '@solid-primitives/event-listener'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import {
   DOCK_REVEAL_EVENT,
@@ -14,6 +15,7 @@ import {
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
+import type {Boxes} from '../shell/launcher/boxes.js'
 import {createSimpleContext} from './simple-context.js'
 
 export function hostEvents(host: Platform['host']): EventTarget {
@@ -25,8 +27,10 @@ export function reportPanelToHost(input: {
   id: string
   open: () => boolean
   connected: () => boolean
+  launcherShown: () => boolean
+  boxes: () => Boxes
   mascotRect: () => {x: number; y: number; width: number; height: number} | null
-}): {report: () => void; revealDock: () => boolean} {
+}): {revealDock: () => boolean} {
   const events = hostEvents(input.host)
   const report = () => {
     const open = input.open()
@@ -52,7 +56,32 @@ export function reportPanelToHost(input: {
         cancelable: true,
       }),
     )
-  return {report, revealDock}
+  createEffect(() => {
+    input.open()
+    input.connected()
+    input.launcherShown()
+    input.boxes()
+    let lastKey = ''
+    let stableFrames = 0
+    let frame = 0
+    const tick = () => {
+      const rect = input.mascotRect()
+      const key = input.open() ? 'open' : rect ? [rect.x, rect.y, rect.width, rect.height].join(':') : 'none'
+      if (key === lastKey) {
+        stableFrames += 1
+      }
+      if (key !== lastKey) {
+        lastKey = key
+        stableFrames = 0
+        report()
+      }
+      if (stableFrames < 6) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    onCleanup(() => cancelAnimationFrame(frame))
+  })
+  makeEventListener(window, 'resize', report)
+  return {revealDock}
 }
 
 export type ConcivTimings = {
