@@ -16,6 +16,10 @@ export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-ru
     message: ({namespace, reason}: {namespace: string; reason: string}) =>
       `conciv: the settings namespace "${namespace}" is refused: ${reason}`,
   },
+  SETTINGS_FILE_UNREADABLE: {
+    message: ({key}: {key: string}) => `conciv: the settings file "${key}" could not be read`,
+    fix: 'Repair or delete the settings file; conciv reads it again on the next change.',
+  },
   NATIVE_ROW_VANISHED: {
     message: ({nativeId}: {nativeId: string}) =>
       `session row for native session "${nativeId}" vanished while claiming it`,

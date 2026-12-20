@@ -23,7 +23,10 @@ function createPreferencesScope() {
     connected: useConnected(),
     host: settings,
   })
-  const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, preferences.stored)
+  const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, () => ({
+    colorScheme: preferences.read('colorScheme'),
+    skin: preferences.read('skin'),
+  }))
   createEffect(() => {
     if (!(rootNode instanceof ShadowRoot)) return
     applySchemeClass(rootNode.host, theme().scheme)

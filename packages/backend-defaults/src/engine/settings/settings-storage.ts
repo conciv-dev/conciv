@@ -1,36 +1,69 @@
-import {EventEmitter, on} from 'node:events'
 import {mkdir, rename, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import {createStorage, type Driver, type Storage} from 'unstorage'
 import fsDriver from 'unstorage/drivers/fs'
-import {debounce} from 'devframe/utils/debounce'
-import {createSharedState} from 'devframe/utils/shared-state'
 import {z} from 'zod'
-import {Effect, Queue, Schema, Stream} from 'effect'
+import {Context, Effect, Layer, PubSub, Schedule, Schema, Scope, Semaphore, Stream} from 'effect'
+import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema'
 import {SettingsNamespaceSchema, type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
-import {mergeSettings, type SettingsState} from '@conciv/client'
+import {latest} from '@conciv/client'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
+import {decodePreferences, type Preferences} from '@conciv/types/preferences'
 import type {LogSources} from '@conciv/home/log-settings'
-import type {EngineRuntime} from '../lib/logging.js'
-import {engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {promiseInUnit} from '@internal/log/server'
 
-const WRITE_DEBOUNCE_MS = 100
+const WRITE_DEBOUNCE = '100 millis'
+
+const RELOAD_DEBOUNCE = '100 millis'
+
+const WRITE_RETRY_DELAY = '200 millis'
+
+const WRITE_RETRIES = 3
 
 const SavedSettingsSchema = z.record(z.string(), z.unknown())
 
-const InspectableSchema = z.boolean().catch(false)
+const CONCIV_KEY = 'conciv.json'
 
-export type SettingsStorages = Record<SettingsScope, Storage>
+export type SettingsLocation = {readonly storage: Storage; readonly directory: string}
 
-export function settingsOnDisk(folders: Record<SettingsScope, string>): SettingsStorages {
+export type SettingsLocations = Record<SettingsScope, SettingsLocation>
+
+export type SettingsFailure =
+  | ReturnType<typeof engineRuntimeErrors.SETTINGS_NAMESPACE_REFUSED>
+  | ReturnType<typeof engineRuntimeErrors.SETTINGS_FILE_UNREADABLE>
+  | ReturnType<typeof engineRuntimeErrors.ENGINE_STOPPED>
+
+export type SettingsFile = {
+  readonly read: Effect.Effect<SettingsSnapshot, SettingsFailure>
+  readonly set: (key: string, value: unknown) => Effect.Effect<SettingsSnapshot, SettingsFailure>
+  readonly delete: (key: string) => Effect.Effect<SettingsSnapshot, SettingsFailure>
+  readonly changes: Stream.Stream<SettingsSnapshot>
+  readonly current: () => SettingsSnapshot
+  readonly preferences: () => Preferences
+}
+
+export type Interface = {
+  readonly file: (scope: SettingsScope, namespace: string) => Effect.Effect<SettingsFile, SettingsFailure>
+  readonly inspectable: Effect.Effect<() => boolean>
+  readonly effectiveLogs: (sources: LogSources) => Effect.Effect<EffectiveLogs>
+  readonly logs: (sources: LogSources) => Stream.Stream<EffectiveLogs>
+}
+
+export const Service = Context.Service<Interface>('@conciv/Settings')
+
+export function settingsOnDisk(folders: Record<SettingsScope, string>): SettingsLocations {
   return {
-    global: createStorage({driver: atomicFsDriver(join(folders.global, 'settings'))}),
-    project: createStorage({driver: atomicFsDriver(join(folders.project, 'settings'))}),
+    global: locationAt(join(folders.global, 'settings')),
+    project: locationAt(join(folders.project, 'settings')),
   }
+}
+
+function locationAt(directory: string): SettingsLocation {
+  return {storage: createStorage({driver: atomicFsDriver(directory)}), directory}
 }
 
 function atomicFsDriver(base: string): Driver {
@@ -59,131 +92,212 @@ const SettingsGeneration = Schema.String.check(Schema.isStartingWith('gen_')).pi
   statics((schema) => ({create: (ids: Maker) => schema.make('gen_' + ids.ascending())})),
 )
 
-export function createSettingsStorage(storages: SettingsStorages, runtime: EngineRuntime, ids: Maker) {
-  const generation = SettingsGeneration.create(ids)
-  const files = new Map<string, Promise<SettingsFile>>()
-  const file = (scope: SettingsScope, namespace: string): Promise<SettingsFile> => {
-    const key = settingsKey(namespace)
-    const opened = files.get(`${scope}:${key}`) ?? openSettingsFile(storages[scope], key, generation, runtime)
-    files.set(`${scope}:${key}`, opened)
-    return opened
-  }
-  const effective = async (sources: LogSources): Promise<EffectiveLogs> => {
-    const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
-    return effectiveLogs({...sources, project: project.current().value, global: global.current().value})
-  }
-  return {
-    file,
-    inspectable: async (): Promise<() => boolean> => {
-      const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
-      return () => InspectableSchema.parse(mergeSettings(project.current().value, global.current().value).inspectable)
-    },
-    effectiveLogs: effective,
-    logs: (sources: LogSources): Stream.Stream<EffectiveLogs> =>
-      Stream.unwrap(
-        Effect.promise(() => Promise.all([file('project', 'conciv'), file('global', 'conciv')])).pipe(
-          Effect.map(([project, global]) =>
-            Stream.concat(Stream.succeed(undefined), Stream.merge(fileChanges(project), fileChanges(global))).pipe(
-              Stream.mapEffect(() => Effect.promise(() => effective(sources))),
-            ),
-          ),
-        ),
-      ),
-    close: async (): Promise<void> => {
-      await Promise.all([...files.values()].map(async (opened) => (await opened).flush()))
-    },
-  }
-}
+export const layer = (
+  locations: SettingsLocations,
+  ids: Maker,
+): Layer.Layer<Interface, SettingsFailure, Watcher.Interface> => Layer.effect(Service, make(locations, ids))
 
-function fileChanges(file: SettingsFile): Stream.Stream<void> {
-  return Stream.callback<void>((queue) =>
-    Effect.acquireRelease(
-      Effect.promise(() => file.subscribe(() => void Queue.offerUnsafe(queue, undefined))),
-      (stop) => Effect.sync(stop),
-    ),
+const make = Effect.fn('settings.open')(function* (locations: SettingsLocations, ids: Maker) {
+  const watcher = yield* Watcher.Service
+  const lifetime = yield* Effect.scope
+  const opened = new Map<string, SettingsFile>()
+  const openLock = Semaphore.makeUnsafe(1)
+  const admission = {closed: false}
+  const open = (scope: SettingsScope, key: string): Effect.Effect<SettingsFile, SettingsFailure> =>
+    openLock.withPermit(
+      Effect.suspend(() => {
+        const already = opened.get(`${scope}:${key}`)
+        if (already) return Effect.succeed(already)
+        if (admission.closed) return Effect.fail(engineRuntimeErrors.ENGINE_STOPPED())
+        return openSettingsFile(locations[scope], {key, ids, watcher}).pipe(
+          Scope.provide(lifetime),
+          Effect.tap((made) => Effect.sync(() => opened.set(`${scope}:${key}`, made))),
+        )
+      }),
+    )
+  const file = (scope: SettingsScope, namespace: string): Effect.Effect<SettingsFile, SettingsFailure> =>
+    settingsKey(namespace).pipe(Effect.flatMap((key) => open(scope, key)))
+  const conciv = {project: yield* open('project', CONCIV_KEY), global: yield* open('global', CONCIV_KEY)}
+  const effective = (sources: LogSources): Effect.Effect<EffectiveLogs> =>
+    Effect.sync(() =>
+      effectiveLogs({...sources, project: conciv.project.current().value, global: conciv.global.current().value}),
+    )
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      admission.closed = true
+    }),
   )
-}
+  return Service.of({
+    file,
+    inspectable: Effect.sync(
+      () => () => latest([conciv.global.preferences(), conciv.project.preferences()], 'inspectable'),
+    ),
+    effectiveLogs: effective,
+    logs: (sources) =>
+      Stream.merge(conciv.project.changes, conciv.global.changes).pipe(Stream.mapEffect(() => effective(sources))),
+  })
+})
 
-function settingsKey(namespace: string): string {
+function settingsKey(namespace: string): Effect.Effect<string, SettingsFailure> {
   const parsed = SettingsNamespaceSchema.safeParse(namespace)
   if (!parsed.success)
-    throw engineRuntimeErrors.SETTINGS_NAMESPACE_REFUSED({namespace, reason: z.prettifyError(parsed.error)})
-  return `${parsed.data}.json`
-}
-
-type SettingsFile = Awaited<ReturnType<typeof openSettingsFile>>
-
-async function openSettingsFile(storage: Storage, key: string, generation: string, runtime: EngineRuntime) {
-  const value = await readSaved(storage, key).catch((error: unknown) => {
-    runtime.logInUnit(
-      'settings.read',
-      Log.warn('[core] a settings file is unreadable, starting empty until the next change', {key, cause: error}),
+    return Effect.fail(
+      engineRuntimeErrors.SETTINGS_NAMESPACE_REFUSED({namespace, reason: z.prettifyError(parsed.error)}),
     )
-    return {}
-  })
-  const state = createSharedState<SettingsSnapshot>({initialValue: {generation, version: 0, value}})
-  const write = debounce(
-    (snapshot: SettingsSnapshot) =>
-      runtime.runOwnUnit(
-        'settings.write',
-        promiseInUnit(() => writeSaved(storage, key, snapshot.value, runtime)),
-      ),
-    WRITE_DEBOUNCE_MS,
+  return Effect.succeed(`${parsed.data}.json`)
+}
+
+type FileTarget = {readonly key: string; readonly ids: Maker; readonly watcher: Watcher.Interface}
+
+const openSettingsFile = Effect.fn('settings.file.open')(function* (location: SettingsLocation, target: FileTarget) {
+  yield* Effect.tryPromise(() => mkdir(location.directory, {recursive: true})).pipe(
+    Effect.catch((error) =>
+      Log.warn('[core] the settings folder could not be made, changes made outside conciv are not followed', {
+        directory: location.directory,
+        cause: error,
+      }),
+    ),
   )
-  state.on('updated', (snapshot) => write(snapshot))
-  const settings: SettingsState = {
-    read: async () => state.value(),
-    set: async (name, next) => {
-      state.mutate((draft) => {
-        if (Object.hasOwn(draft.value, name) && Object.is(draft.value[name], next)) return
-        draft.value[name] = next
-        draft.version += 1
-      })
-      return state.value()
-    },
-    delete: async (name) => {
-      state.mutate((draft) => {
-        if (!Object.hasOwn(draft.value, name)) return
-        Reflect.deleteProperty(draft.value, name)
-        draft.version += 1
-      })
-      return state.value()
-    },
-    subscribe: async (listener) => state.on('updated', (snapshot) => listener(snapshot)),
+  const generation = SettingsGeneration.create(target.ids)
+  const started = yield* readSaved(location.storage, target.key).pipe(
+    Effect.map((value): {value: Record<string, unknown>; failure: SettingsFailure | undefined} => ({
+      value,
+      failure: undefined,
+    })),
+    Effect.catch((failure) =>
+      Log.warn('[core] a settings file is unreadable, reading it as empty until it changes', {
+        key: target.key,
+        cause: failure,
+      }).pipe(Effect.as({value: {}, failure})),
+    ),
+  )
+  const held: {
+    snapshot: SettingsSnapshot
+    preferences: Preferences
+    pending: boolean
+    failure: SettingsFailure | undefined
+    closed: boolean
+  } = {
+    snapshot: {generation, version: 0, value: started.value},
+    preferences: decodePreferences(started.value),
+    pending: false,
+    failure: started.failure,
+    closed: false,
   }
+  const updates = yield* Effect.acquireRelease(PubSub.unbounded<SettingsSnapshot>(), (feed) => PubSub.shutdown(feed))
+  const writes = yield* Effect.acquireRelease(PubSub.sliding<void>(1), (feed) => PubSub.shutdown(feed))
+  const reloads = yield* Effect.acquireRelease(PubSub.sliding<void>(1), (feed) => PubSub.shutdown(feed))
+  const lock = Semaphore.makeUnsafe(1)
+  const applyLocal = (value: Record<string, unknown>): Effect.Effect<SettingsSnapshot> =>
+    Effect.gen(function* () {
+      held.snapshot = {generation, version: held.snapshot.version + 1, value}
+      held.preferences = decodePreferences(value)
+      held.pending = true
+      yield* PubSub.publish(updates, held.snapshot)
+      yield* PubSub.publish(writes, undefined)
+      return held.snapshot
+    })
+  const mutate = (
+    change: (value: Record<string, unknown>) => Record<string, unknown> | undefined,
+  ): Effect.Effect<SettingsSnapshot, SettingsFailure> =>
+    lock.withPermit(
+      Effect.suspend(() => {
+        if (held.closed) return Effect.fail(engineRuntimeErrors.ENGINE_STOPPED())
+        if (held.failure) return Effect.fail(held.failure)
+        const next = change(held.snapshot.value)
+        return next === undefined ? Effect.succeed(held.snapshot) : applyLocal(next)
+      }),
+    )
+  const writeNow = Effect.suspend(() => {
+    if (!held.pending) return Effect.void
+    const value = held.snapshot.value
+    return Effect.tryPromise(() => location.storage.setItem(target.key, `${JSON.stringify(value, null, 2)}\n`)).pipe(
+      Effect.retry({times: WRITE_RETRIES, schedule: Schedule.spaced(WRITE_RETRY_DELAY)}),
+      Effect.andThen(
+        Effect.sync(() => {
+          held.pending = held.snapshot.value !== value
+        }),
+      ),
+      Effect.catch((error) =>
+        Log.error('[core] writing a settings file failed, keeping the change to write again', {
+          key: target.key,
+          cause: error,
+        }),
+      ),
+    )
+  })
+  const reload = Effect.suspend(() => {
+    if (held.pending) return Effect.void
+    return readSaved(location.storage, target.key).pipe(
+      Effect.flatMap((next) => {
+        held.failure = undefined
+        if (isDeepStrictEqual(next, held.snapshot.value)) return Effect.void
+        held.snapshot = {generation, version: held.snapshot.version + 1, value: next}
+        held.preferences = decodePreferences(next)
+        return PubSub.publish(updates, held.snapshot).pipe(Effect.asVoid)
+      }),
+      Effect.catch((failure) => {
+        held.failure = failure
+        return Log.warn('[core] re-reading a changed settings file failed, keeping the last one', {
+          key: target.key,
+          cause: failure,
+        })
+      }),
+    )
+  })
+  yield* Stream.fromSubscription(yield* PubSub.subscribe(writes)).pipe(
+    Stream.debounce(WRITE_DEBOUNCE),
+    Stream.runForEach(() => lock.withPermit(writeNow)),
+    Effect.forkScoped({startImmediately: true}),
+  )
+  yield* Stream.fromSubscription(yield* PubSub.subscribe(reloads)).pipe(
+    Stream.debounce(RELOAD_DEBOUNCE),
+    Stream.runForEach(() => lock.withPermit(reload)),
+    Effect.forkScoped({startImmediately: true}),
+  )
+  const watched = yield* target.watcher.subscribe(
+    {path: location.directory, type: 'entries', names: [target.key]},
+    PubSub.publish(reloads, undefined).pipe(Effect.asVoid),
+  )
+  yield* watched.pipe(
+    Stream.runForEach(() => PubSub.publish(reloads, undefined)),
+    Effect.forkScoped({startImmediately: true}),
+  )
+  yield* Effect.addFinalizer(() => lock.withPermit(writeNow))
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      held.closed = true
+    }),
+  )
   return {
-    ...settings,
-    current: () => state.value(),
-    async *changes(signal: AbortSignal | undefined): AsyncGenerator<SettingsSnapshot, void, void> {
-      const relay = new EventEmitter()
-      const stop = state.on('updated', () => relay.emit('updated'))
-      try {
-        const later = on(relay, 'updated', {signal})
-        yield state.value()
-        for await (const _ of later) yield state.value()
-      } finally {
-        stop()
-      }
-    },
-    flush: async (): Promise<void> => {
-      await write.flush()
-    },
+    read: Effect.suspend(() => (held.failure ? Effect.fail(held.failure) : Effect.succeed(held.snapshot))),
+    set: (key: string, next: unknown) =>
+      mutate((value) =>
+        Object.hasOwn(value, key) && Object.is(value[key], next) ? undefined : {...value, [key]: next},
+      ),
+    delete: (key: string) =>
+      mutate((value) =>
+        Object.hasOwn(value, key)
+          ? Object.fromEntries(Object.entries(value).filter(([name]) => name !== key))
+          : undefined,
+      ),
+    changes: Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(updates)
+        return Stream.concat(
+          Stream.suspend(() => Stream.succeed(held.snapshot)),
+          Stream.fromSubscription(subscription),
+        )
+      }),
+    ),
+    current: () => held.snapshot,
+    preferences: () => held.preferences,
   }
-}
+})
 
-async function readSaved(storage: Storage, key: string): Promise<Record<string, unknown>> {
-  return SavedSettingsSchema.parse((await storage.getItem(key)) ?? {})
-}
-
-async function writeSaved(
-  storage: Storage,
-  key: string,
-  value: Record<string, unknown>,
-  runtime: EngineRuntime,
-): Promise<void> {
-  try {
-    await storage.setItem(key, `${JSON.stringify(value, null, 2)}\n`)
-  } catch (error) {
-    runtime.logInUnit('settings.write', Log.error('[core] writing a settings file failed', {key, cause: error}))
-  }
+function readSaved(storage: Storage, key: string): Effect.Effect<Record<string, unknown>, SettingsFailure> {
+  return Effect.tryPromise({
+    try: async () => SavedSettingsSchema.parse((await storage.getItem(key)) ?? {}),
+    catch: (thrown) => engineRuntimeErrors.SETTINGS_FILE_UNREADABLE({key, ...causeFrom(thrown)}),
+  })
 }

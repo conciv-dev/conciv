@@ -1,34 +1,7 @@
-import {z} from 'zod'
 import type {SettingsScope} from '@conciv/protocol'
-import {DEFAULT_SKIN_NAME, isSkinName, type SkinName} from '@conciv/ui-kit-system'
-import {LogSettingsSchema} from '@conciv/types/config-types'
+import type {LauncherChoice, PreferenceKey, PreferenceValue, ShortcutCommand} from '@conciv/types/preferences'
 
-const SkinSchema = z.custom<SkinName>((value) => typeof value === 'string' && isSkinName(value))
-
-const ShortcutCommandSchema = z.enum(['togglePanel', 'quickTerminal', 'quickNewPane', 'toggleMagnetic'])
-
-const LauncherChoiceSchema = z.enum(['mascot', 'native', 'hidden'])
-
-export const PreferencesSchema = z.object({
-  colorScheme: z.enum(['page', 'light', 'dark']).default('page').catch('page'),
-  skin: SkinSchema.default(DEFAULT_SKIN_NAME).catch(DEFAULT_SKIN_NAME),
-  chatWidth: z.enum(['full', 'wide', 'centered', 'focused']).default('full').catch('full'),
-  launcher: LauncherChoiceSchema.default('mascot').catch('mascot'),
-  openOnLoad: z.boolean().default(false).catch(false),
-  closeOnOutsideClick: z.boolean().default(false).catch(false),
-  inspectable: z.boolean().default(false).catch(false),
-  commandShortcuts: z.partialRecord(ShortcutCommandSchema, z.array(z.string())).default({}).catch({}),
-  logLevel: LogSettingsSchema.shape.logLevel,
-  logRedact: LogSettingsSchema.shape.logRedact,
-})
-
-export type Preferences = z.infer<typeof PreferencesSchema>
-
-export type PreferenceKey = keyof Preferences
-
-export type ShortcutCommand = z.infer<typeof ShortcutCommandSchema>
-
-export type LauncherChoice = z.infer<typeof LauncherChoiceSchema>
+export type {LauncherChoice, PreferenceKey, Preferences, ShortcutCommand} from '@conciv/types/preferences'
 
 type LockedKey = 'launcher' | 'openOnLoad' | 'logLevel' | 'logRedact'
 
@@ -40,8 +13,8 @@ export const SHORTCUT_DEFAULTS: Record<ShortcutCommand, string[]> = {
 }
 
 export type PreferencesApi = {
-  stored: () => Preferences
-  shown: (scope: SettingsScope) => Preferences
+  read: <Key extends PreferenceKey>(key: Key) => PreferenceValue<Key>
+  shown: <Key extends PreferenceKey>(scope: SettingsScope, key: Key) => PreferenceValue<Key>
   note: (scope: SettingsScope, key: string, entry?: string) => string | undefined
   status: () => 'pending' | 'error' | 'success'
   retry: () => void
@@ -55,4 +28,4 @@ export type PreferencesApi = {
   clear: (scope: SettingsScope) => Promise<void>
 }
 
-export const PreferenceKeySchema = PreferencesSchema.keyof()
+export {PreferenceKeySchema} from '@conciv/types/preferences'

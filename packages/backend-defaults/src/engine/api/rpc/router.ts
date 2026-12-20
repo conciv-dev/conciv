@@ -426,26 +426,27 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     settings: {
       all: os.settings.all.handler(
         handlerGen(function* ({input}) {
-          const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
-          return yield* Effect.promise(() => file.read())
+          const file = yield* deps.settings.file(input.scope, input.namespace)
+          return yield* file.read
         }),
       ),
       set: os.settings.set.handler(
         handlerGen(function* ({input}) {
-          const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
-          return yield* Effect.promise(() => file.set(input.key, input.value))
+          const file = yield* deps.settings.file(input.scope, input.namespace)
+          return yield* file.set(input.key, input.value)
         }),
       ),
       delete: os.settings.delete.handler(
         handlerGen(function* ({input}) {
-          const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
-          return yield* Effect.promise(() => file.delete(input.key))
+          const file = yield* deps.settings.file(input.scope, input.namespace)
+          return yield* file.delete(input.key)
         }),
       ),
       changes: os.settings.changes.handler(
         handlerGen(function* ({input, signal}) {
-          const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
-          return file.changes(signal)
+          const file = yield* deps.settings.file(input.scope, input.namespace)
+          const snapshots = yield* Stream.toAsyncIterableEffect(file.changes)
+          return relayEvents(snapshots[Symbol.asyncIterator](), signal)
         }),
       ),
     },
