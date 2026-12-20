@@ -296,10 +296,10 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
         >
           <SiteCard.Narrow>
             <SettingsRow sessionId={params().sessionId} />
-            <Show when={panelChrome.place.positionable()}>
-              <PositionRow place={panelChrome.place} />
-            </Show>
           </SiteCard.Narrow>
+          <Show when={panelChrome.place.positionable()}>
+            <PositionRow place={panelChrome.place} />
+          </Show>
         </AddressBar>
       </TitleBar.Center>
       <TitleBar.End>

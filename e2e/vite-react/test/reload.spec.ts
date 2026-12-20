@@ -95,9 +95,8 @@ test.describe('a reload', () => {
 
     await expectWidgetBoots(page, failures)
     await composer.fill('a draft that outlives the reload')
-    const connection = page.getByRole('dialog', {name: 'Connection', exact: true})
-    await page.getByRole('button', {name: 'Connection', exact: true}).click()
-    await connection.getByRole('link', {name: 'Settings', exact: true}).click()
+    const settings = page.getByRole('link', {name: 'Settings', exact: true})
+    await settings.click()
     await page.getByRole('tab', {name: 'Shortcuts'}).click()
     await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     await committed((href) => href.includes('/settings/shortcuts'))
@@ -108,9 +107,8 @@ test.describe('a reload', () => {
 
     await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
     await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-    await page.getByRole('button', {name: 'Connection', exact: true}).click()
-    await expect(connection.getByRole('link', {name: 'Settings', exact: true})).toHaveAttribute('aria-current', 'page')
-    await connection.getByRole('link', {name: 'Settings', exact: true}).click()
+    await expect(settings).toHaveAttribute('aria-current', 'page')
+    await settings.click()
     await expect(composer).toHaveText('a draft that outlives the reload')
     await composer.click()
     await expect(composer).toBeFocused()
