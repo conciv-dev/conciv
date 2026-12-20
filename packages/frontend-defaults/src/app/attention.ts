@@ -12,7 +12,7 @@ export type Attention = {
   readonly notices: Accessor<readonly AttentionNotice[]>
   notify(notice: AttentionNotice): void
   clear(id: string): void
-  seen(sessionId: string | null): void
+  seen(sessionId: string | undefined): void
 }
 
 function sameNotice(left: AttentionNotice, right: AttentionNotice): boolean {
@@ -24,7 +24,7 @@ function sameNotice(left: AttentionNotice, right: AttentionNotice): boolean {
   )
 }
 
-function seenOn(notice: AttentionNotice, sessionId: string | null): boolean {
+function seenOn(notice: AttentionNotice, sessionId: string | undefined): boolean {
   return notice.until === 'seen' && (notice.sessionId === undefined || notice.sessionId === sessionId)
 }
 

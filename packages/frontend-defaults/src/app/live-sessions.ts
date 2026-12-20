@@ -46,10 +46,10 @@ export function createSessionRun(
 export type PaneDraftSinks = {queue: DraftSink; steered: DraftSink}
 
 export type LiveSessions = {
-  activityIn: (sessionId: string | null) => PaneActivity
+  activityIn: (sessionId: string | undefined) => PaneActivity
   runLive: (sessionId: string) => boolean
   outsideLive: (sessionId: string) => boolean
-  asksIn: (sessionId: string | null) => readonly ApprovalAsk[]
+  asksIn: (sessionId: string | undefined) => readonly ApprovalAsk[]
   open: (sessionId: Accessor<string>) => Accessor<ChatSession>
   reopen: (sessionId: string) => void
   stop: (sessionId: string) => void
@@ -59,7 +59,7 @@ export type LiveSessions = {
 }
 
 type LiveSessionsDeps = {
-  active: Accessor<string | null>
+  active: Accessor<string | undefined>
   rpc: EngineClient
   connection: Accessor<EngineConnection | undefined>
   queryClient: QueryClient
@@ -107,7 +107,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   )
   const wanted = createMemo(() => {
     const active = deps.active()
-    return uniq([...opened(), ...watched(), ...(active === null ? [] : [active])])
+    return uniq([...opened(), ...watched(), ...(active === undefined ? [] : [active])])
   })
 
   const readRun = (sessionId: string): RunWatch => state.runs[sessionId] ?? IDLE_RUN
@@ -212,7 +212,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   onCleanup(() => {
     for (const entry of untrack(chats)) entry.dispose()
   })
-  const findChat = (sessionId: string | null) => chats().find((entry) => entry.sessionId === sessionId)
+  const findChat = (sessionId: string | undefined) => chats().find((entry) => entry.sessionId === sessionId)
 
   return {
     keepDraft,

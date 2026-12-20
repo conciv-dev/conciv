@@ -16,7 +16,7 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery, useQueryClient} from '@conciv/client'
 import {SessionId} from '@conciv/types/chat-types'
@@ -44,6 +44,7 @@ import type {
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
 import {useLiveSessions} from '../../app/context'
+import {useRoutedSessions} from '../../lib/routed-sessions.js'
 import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {createPrefersDark} from '@solid-primitives/media'
@@ -449,22 +450,6 @@ export function createHostApis() {
 export type HostApis = ReturnType<typeof createHostApis>
 
 export {PluginAttachmentProvider} from './attachment'
-
-function useRoutedSessions() {
-  const params = useParams({strict: false})
-  const search = useSearch({strict: false})
-
-  return createMemo(() => {
-    const id = params().sessionId
-
-    if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
-    const shown: string[] | undefined = search().panes
-
-    if (shown === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
-
-    return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
-  })
-}
 
 export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
