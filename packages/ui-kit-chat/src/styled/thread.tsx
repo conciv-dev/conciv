@@ -692,7 +692,7 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   )
 }
 
-const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative ${GLIDE_AREA} flex grow shrink-0 flex-col gap-[var(--chat-turn-gap)]`
+const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative ${GLIDE_AREA} flex grow shrink-0 min-w-0 flex-col gap-[var(--chat-turn-gap)]`
 
 const LATEST_STRIP =
   'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 [transition:transform_200ms_var(--ease-out),opacity_120ms_var(--ease-out)] motion-reduce:transition-none data-[shown]:opacity-100 data-[shown]:translate-y-0'
@@ -720,7 +720,7 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
     <div class="flex flex-1 flex-col min-h-0 relative">
       <ThreadPrimitive.Viewport
         ref={props.ref}
-        class="py-3 flex flex-1 flex-col min-h-0 items-center relative overflow-y-auto"
+        class="py-3 flex flex-1 flex-col min-h-0 items-center relative overflow-x-clip overflow-y-auto"
         role="log"
         tabindex="-1"
         aria-live="off"
