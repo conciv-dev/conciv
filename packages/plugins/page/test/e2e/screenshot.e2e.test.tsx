@@ -149,7 +149,8 @@ describe('the page plugin captures the page', () => {
       expect(drawnAt(panel)).toEqual(colour([0, 120, 220]))
       expect(drawnAt(effect)).not.toEqual(colour([240, 0, 0]))
       const sharp = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c11'))?.content))).result
-      expect([sharp.width, sharp.height, sharp.warnings]).toEqual([plain.width * 2, plain.height * 2, undefined])
+      expect([sharp.width, sharp.height]).toEqual([plain.width * 2, plain.height * 2])
+      expect(sharp.warnings).toEqual([expect.stringContaining('Let the agent inspect conciv')])
       await page.viewport(375, 800)
       expect([window.innerWidth, window.innerHeight]).toEqual([375, 800])
     })
