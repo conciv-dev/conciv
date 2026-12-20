@@ -1,18 +1,21 @@
-import {Show, Suspense, createMemo, createUniqueId, untrack, type Accessor, type JSX} from 'solid-js'
+import {Show, Suspense, createMemo, createUniqueId, untrack, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMediaQuery} from '@solid-primitives/media'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip, cn} from '@conciv/ui-kit-system'
 import {Mascot, robotSkin, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
+import {followCoreAttention} from '../app/attention-sources.js'
+import {useLiveSessions} from '../app/context.js'
+import {useLogin} from '../app/login-provider.js'
+import {useSettings} from '../app/preferences-provider.js'
+import {engineLock} from '../app/reachability.js'
+import {useRoutedSessions} from '../runtime/plugin/host-apis.js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
 import {LOCKED_LABEL} from './launcher/edge-tab.js'
-import type {LauncherLayout} from './launcher/layout.js'
-import type {Boxes} from './launcher/boxes.js'
-import type {Band} from './panel/band.js'
-import type {PlaceApi} from './launcher/place/place.types.js'
-import type {DockHost} from './panel/dock.js'
+import type {Placement} from './placement.js'
 
 const HALFWAY_TO_HEAD_CENTRE_PERCENT =
   ((0.5 - (robotSkin.headFractions.top + robotSkin.headFractions.bottom) / 2) / 2) * 100
@@ -103,47 +106,44 @@ function fabClass(options: {towardStart: boolean; footer: boolean}): string {
 
 export function ShellFab(props: {
   ref: (el: HTMLButtonElement) => void
-  tabRef: (el: HTMLButtonElement) => void
+  place: Placement
   open: () => boolean
-  working: () => boolean
-  avoid: () => EmitterRect | undefined
-  suppressed: () => '' | undefined
-  locked: () => boolean
-  waiting: () => readonly AttentionNotice[]
   onToggle: () => void
-  layout: LauncherLayout
-  api: Accessor<PlaceApi>
-  boxes: Accessor<Boxes>
-  band: Band
-  dock: DockHost
-  magnetic: Accessor<boolean>
 }): JSX.Element {
   const fabId = createUniqueId()
-  const waitingLabel = createMemo(() => waitingSummary(props.waiting()))
+  const settings = useSettings()
+  const layers = useLayers()
+  const liveSessions = useLiveSessions()
+  const suppressed = () => (layers.anyHiding() ? '' : undefined)
+  const loginLocked = createLoginLocked()
+  const locked = () => loginLocked() && !props.open()
+  const routed = () => useRoutedSessions()().routed ?? null
+  const working = () => liveSessions.activityIn(routed()) === 'running'
+  const waiting = followCoreAttention({liveSessions, active: routed, panelOpen: () => props.open(), working})
+  const avoid = createMemo((): EmitterRect | undefined => {
+    if (!props.open() || settings.surface === 'dock') return undefined
+    const box = props.place.boxes().panel.box
+    return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
+  })
+  const waitingLabel = createMemo(() => waitingSummary(waiting()))
   const heldWaiting = createMemo<string | null>(
-    (shown) => (props.layout.held() ? shown : waitingLabel()),
+    (shown) => (props.place.layout.held() ? shown : waitingLabel()),
     untrack(waitingLabel),
   )
-  const badge = (): string | null => (props.locked() ? UNAUTHORIZED_BADGE : heldWaiting())
-  const attending = () => props.working() || (!props.locked() && waitingLabel() !== null)
-  const rightHalf = () => props.boxes().launcher.labelLeft
+  const badge = (): string | null => (locked() ? UNAUTHORIZED_BADGE : heldWaiting())
+  const attending = () => working() || (!locked() && waitingLabel() !== null)
+  const rightHalf = () => props.place.boxes().launcher.labelLeft
   const mouse = createMediaQuery(MOUSE_QUERY)
   const touch = createMediaQuery(TOUCH_QUERY)
   const [reveal, setReveal] = createStore({hovered: false, focusVisible: false})
   const revealed = () => touch() || reveal.focusVisible || (mouse() && reveal.hovered)
   return (
     <DraggableLauncher
-      api={props.api}
-      boxes={props.boxes}
-      band={props.band}
-      dock={props.dock}
-      magnetic={props.magnetic}
-      layout={props.layout}
-      suppressed={props.suppressed}
-      locked={props.locked}
-      working={props.working}
-      waiting={() => props.waiting().length}
-      tabRef={props.tabRef}
+      place={props.place}
+      suppressed={suppressed}
+      locked={locked}
+      working={working}
+      waiting={() => waiting().length}
     >
       {(place) => {
         const towardStart = () => badge() !== null && rightHalf() && !place.footer()
@@ -161,19 +161,19 @@ export function ShellFab(props: {
               }}
               class={fabClass({towardStart: towardStart(), footer: place.footer()})}
               data-conciv-fab
-              data-conciv-suppressed={props.suppressed()}
+              data-conciv-suppressed={suppressed()}
               data-revealed={revealed() ? '' : undefined}
               onPointerEnter={() => setReveal('hovered', true)}
               onPointerLeave={() => setReveal('hovered', false)}
               onFocus={(event) => setReveal('focusVisible', event.currentTarget.matches(':focus-visible'))}
               onBlur={() => setReveal('focusVisible', false)}
-              inert={props.suppressed() !== undefined}
-              aria-hidden={props.suppressed() === undefined ? undefined : true}
+              inert={suppressed() !== undefined}
+              aria-hidden={suppressed() === undefined ? undefined : true}
               aria-label={fabLabel(props.open(), badge())}
-              aria-busy={props.working()}
-              aria-haspopup={props.locked() ? 'dialog' : undefined}
-              aria-expanded={props.locked() ? undefined : props.open()}
-              aria-controls={props.locked() ? undefined : 'conciv-chat-panel'}
+              aria-busy={working()}
+              aria-haspopup={locked() ? 'dialog' : undefined}
+              aria-expanded={locked() ? undefined : props.open()}
+              aria-controls={locked() ? undefined : 'conciv-chat-panel'}
             >
               <Suspense>
                 <Show when={attending()}>
@@ -181,10 +181,10 @@ export function ShellFab(props: {
                 </Show>
               </Suspense>
               <span class={FAB_ROBOT}>
-                <FabRobot open={props.open} working={props.working} avoid={props.avoid} />
-                <Show when={!props.locked() && props.waiting().length > 0}>
+                <FabRobot open={props.open} working={working} avoid={avoid} />
+                <Show when={!locked() && waiting().length > 0}>
                   <span class={FAB_COUNT} aria-hidden="true">
-                    <span class={COUNT_BADGE_DIGITS}>{props.waiting().length}</span>
+                    <span class={COUNT_BADGE_DIGITS}>{waiting().length}</span>
                   </span>
                 </Show>
               </span>
@@ -193,15 +193,15 @@ export function ShellFab(props: {
                   <>
                     <span class={FAB_UNAUTHORIZED_TRACK}>
                       <span class={FAB_UNAUTHORIZED}>
-                        <span class={`${FAB_LABEL_ROW} ${labelSpacing(props.locked(), towardStart())}`}>
-                          <Show when={props.locked()}>
+                        <span class={`${FAB_LABEL_ROW} ${labelSpacing(locked(), towardStart())}`}>
+                          <Show when={locked()}>
                             <TriangleAlert class={FAB_LABEL_ICON} aria-hidden="true" />
                           </Show>
                           <span class={`${FAB_LABEL} ${FAB_LABEL_FADE}`}>{text()}</span>
                         </span>
                       </span>
                     </span>
-                    <Show when={props.locked()}>
+                    <Show when={locked()}>
                       <span
                         class={`${FAB_LOCK} ${towardStart() ? FAB_LOCK_TOWARD_START : FAB_LOCK_TOWARD_END}`}
                         aria-hidden="true"
@@ -220,4 +220,9 @@ export function ShellFab(props: {
       }}
     </DraggableLauncher>
   )
+}
+
+function createLoginLocked(): () => boolean {
+  const login = useLogin()
+  return () => login !== undefined && engineLock(login.status()) !== null
 }

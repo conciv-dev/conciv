@@ -26,18 +26,14 @@ import {
 import type {ConcivRouterContext} from '../router.js'
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
+import {AppContext, type AppContextValue} from '../app/context.js'
 import {useHostTheme, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
 import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
-import {useLogin} from '../app/login-provider.js'
-import {followCoreAttention} from '../app/attention-sources.js'
 import {followActingNotice} from '../app/acting-notice.js'
-import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
+import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {engineLock} from '../app/reachability.js'
-import {useAnnounce, useNotices} from '../shell/notice-context.js'
-import type {EmitterRect} from '@conciv/mascot/solid'
+import {useAnnounce, useAttention, useNotices} from '../shell/notice-context.js'
 import {createPlacement} from '../shell/placement.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
@@ -160,9 +156,8 @@ function RootChrome(props: {session: () => string | null}) {
   const events = hostEvents(platform.host)
   const settings = useSettings()
   const theme = useHostTheme()
-  const layers = useLayers()
   const connected = useConnected()
-  const liveSessions = useLiveSessions()
+  const attention = useAttention()
   const preferences = usePreferences()
   const router = useRouter()
   const matchRoute = useMatchRoute()
@@ -173,8 +168,8 @@ function RootChrome(props: {session: () => string | null}) {
   const onLogin = () => Boolean(matchRoute({to: '/login', pending: true}))
   const panelOpen = () => onPanel() && addressOpen()
   const href = useLocation({select: (location) => location.href})
+  const waitingOn = (): string | undefined => (panelOpen() ? undefined : attention.notices().at(-1)?.sessionId)
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
-  const locked = createLoginLocked()
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const setOpen = (open: boolean) => void (open ? panel.open() : panel.close())
   const onKindChanged = (docked: boolean) => focusWhenShown(() => (docked ? tabShown() : launcherVisible()))
@@ -182,23 +177,9 @@ function RootChrome(props: {session: () => string | null}) {
   const tabShown = createMemo(() => placement.boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => placement.boxes().launcher.shown)
   const focusWhenShown = createReaction(() => (tabShown() ? placement.tab() : fabEl)?.focus())
-  const digitObstacle = createMemo((): EmitterRect | undefined => {
-    if (!panelOpen() || settings.surface === 'dock') return undefined
-    const box = placement.boxes().panel.box
-    return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
-  })
-
-  const working = () => liveSessions.activityIn(props.session()) === 'running'
-  const waiting = followCoreAttention({
-    liveSessions,
-    active: () => props.session(),
-    panelOpen,
-    working,
-  })
 
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined
-  let tabEl: HTMLButtonElement | undefined
   let pendingFabFocus = false
   let hostRestoreTarget: HTMLElement | null = null
 
@@ -222,7 +203,7 @@ function RootChrome(props: {session: () => string | null}) {
       }),
     )
   }
-  const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
+  const showPanel = (state?: MoveState, sessionId = waitingOn()): Promise<void> => {
     if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
     return openPanelOn(router, {
       waitingOn: sessionId,
@@ -245,8 +226,9 @@ function RootChrome(props: {session: () => string | null}) {
         captured.focus()
         return
       }
-      if (tabEl?.isConnected) {
-        tabEl.focus()
+      const tab = placement.tab()
+      if (tab?.isConnected) {
+        tab.focus()
         return
       }
       if (fabEl?.isConnected) {
@@ -382,27 +364,11 @@ function RootChrome(props: {session: () => string | null}) {
             pendingFabFocus = false
             el.focus()
           }}
-          tabRef={(el) => (tabEl = el)}
+          place={placement}
           open={panelOpen}
-          working={working}
-          avoid={digitObstacle}
-          suppressed={() => (layers.anyHiding() ? '' : undefined)}
-          locked={() => locked() && !panelOpen()}
-          waiting={waiting}
           onToggle={() => void panel.toggle()}
-          layout={placement.layout}
-          api={placement.api}
-          boxes={placement.boxes}
-          band={placement.band}
-          dock={placement.dock}
-          magnetic={placement.magnetic}
         />
       </Show>
     </div>
   )
-}
-
-function createLoginLocked(): () => boolean {
-  const login = useLogin()
-  return () => login !== undefined && engineLock(login.status()) !== null
 }
