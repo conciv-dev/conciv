@@ -16,13 +16,8 @@ import {isDrawerPull, type Drag} from './launcher/place/place.drag.js'
 import type {PlaceApi} from './launcher/place/place.types.js'
 import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
-import {
-  useMatchRoute,
-  useRouter,
-  useRouterState,
-  type RegisteredRouter,
-  type UseMatchRouteOptions,
-} from '@tanstack/solid-router'
+import {useRouter} from '@tanstack/solid-router'
+import {closePanelAddress, openPanelHere, usePanelOpen} from '../lib/panel-address.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
@@ -95,18 +90,8 @@ export function createPlacement(options: {
   const settings = useSettings()
   const preferences = usePreferences()
   const router = useRouter()
-  const matchRoute = useMatchRoute()
-  const addressOpen = useRouterState({select: (state) => state.location.search.open === true})
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const showing = (opts: UseMatchRouteOptions<RegisteredRouter, string, string>) => {
-    const pending = matchRoute({...opts, pending: true})
-    const settled = matchRoute(opts)
-    return () => Boolean(routerPending() ? pending() : settled())
-  }
-  const onPanel = showing({to: '/panel', fuzzy: true})
-  const panelOpen = () => onPanel() && addressOpen()
-  const setAddress = (open: true | undefined) =>
-    void router.navigate({to: '.', search: (prev) => ({...prev, open}), replace: true})
+  const panelOpen = usePanelOpen()
+  const setAddress = (open: boolean) => void (open ? openPanelHere(router) : closePanelAddress(router))
   const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
@@ -175,7 +160,7 @@ export function createPlacement(options: {
         return {width: Math.max(min.width, width), height: Math.max(min.height, height)}
       },
       onValueChangeEnd: ({value}: {value: Place}) => stored.save(value),
-      onOpenChange: ({open}: {open: boolean}) => setAddress(open ? true : undefined),
+      onOpenChange: ({open}: {open: boolean}) => setAddress(open),
     },
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
@@ -271,7 +256,7 @@ export function createPlacement(options: {
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
     isOpen: panelOpen,
     open: () => setAddress(true),
-    close: () => setAddress(undefined),
+    close: () => setAddress(false),
   })
   return {
     layout,

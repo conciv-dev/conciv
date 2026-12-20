@@ -33,6 +33,13 @@ import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import {createPlacement} from '../shell/placement.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {createFocusReturn} from '../lib/host-focus.js'
+import {
+  closePanelAddress,
+  openPanelHere,
+  openPanelOnSession,
+  usePanelOpen,
+  usePanelShutterOpen,
+} from '../lib/panel-address.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
@@ -126,7 +133,7 @@ function RootChrome(props: {session: () => string | null}) {
   const preferences = usePreferences()
   const router = useRouter()
   const matchRoute = useMatchRoute()
-  const addressOpen = useRouterState({select: (state) => state.location.search.open === true})
+  const addressOpen = usePanelShutterOpen()
   const routerPending = useRouterState({select: (state) => state.status === 'pending'})
   const showing = (opts: UseMatchRouteOptions<RegisteredRouter, string, string>) => {
     const pending = matchRoute({...opts, pending: true})
@@ -137,7 +144,7 @@ function RootChrome(props: {session: () => string | null}) {
   const onClosed = showing({to: '/'})
   const onQuick = showing({to: '/quick'})
   const onLogin = showing({to: '/login'})
-  const panelOpen = () => onPanel() && addressOpen()
+  const panelOpen = usePanelOpen()
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
@@ -174,9 +181,8 @@ function RootChrome(props: {session: () => string | null}) {
   })
   const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
     if (!panelOpen()) focus.capture()
-    if (sessionId !== undefined)
-      return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, state})
-    if (onPanel()) return router.navigate({to: '.', search: (prev) => ({...prev, open: true}), replace: true, state})
+    if (sessionId !== undefined) return openPanelOnSession(router, {sessionId, state})
+    if (onPanel()) return openPanelHere(router, state)
     return router.navigate({to: '/panel', search: {open: true}, state})
   }
   followActingNotice({
@@ -186,7 +192,7 @@ function RootChrome(props: {session: () => string | null}) {
   })
   const closePanel = (restoreFocus = true): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
-    return router.navigate({to: '.', search: (prev) => ({...prev, open: undefined}), replace: true}).then(() => {
+    return closePanelAddress(router).then(() => {
       if (restoreFocus) focus.restore()
     })
   }
@@ -207,9 +213,7 @@ function RootChrome(props: {session: () => string | null}) {
   const close = () => {
     if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
     if (!(panelOpen() || (onClosed() && addressOpen())) || settings.surface === 'dock') return Promise.resolve()
-    return router
-      .navigate({to: '.', search: (prev) => ({...prev, open: undefined}), replace: true})
-      .then(() => focus.restore())
+    return closePanelAddress(router).then(() => focus.restore())
   }
   const toggle = () => ((settings.surface === 'dock' && revealDock()) || !panelOpen() ? openPanel() : closePanel())
 

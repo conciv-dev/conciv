@@ -1,7 +1,7 @@
 import {Show, Suspense, createMemo, createUniqueId, untrack, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMediaQuery} from '@solid-primitives/media'
-import {useMatchRoute, useRouterState, type RegisteredRouter, type UseMatchRouteOptions} from '@tanstack/solid-router'
+import {usePanelOpen} from '../lib/panel-address.js'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip, cn} from '@conciv/ui-kit-system'
 import {Mascot, robotSkin, type EmitterRect} from '@conciv/mascot/solid'
@@ -111,16 +111,7 @@ export function ShellFab(props: {
 }): JSX.Element {
   const fabId = createUniqueId()
   const settings = useSettings()
-  const matchRoute = useMatchRoute()
-  const addressOpen = useRouterState({select: (state) => state.location.search.open === true})
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const showing = (opts: UseMatchRouteOptions<RegisteredRouter, string, string>) => {
-    const pending = matchRoute({...opts, pending: true})
-    const settled = matchRoute(opts)
-    return () => Boolean(routerPending() ? pending() : settled())
-  }
-  const onPanel = showing({to: '/panel', fuzzy: true})
-  const panelOpen = () => onPanel() && addressOpen()
+  const panelOpen = usePanelOpen()
   const layers = useLayers()
   const suppressed = () => (layers.anyHiding() ? '' : undefined)
   const loginLocked = createLoginLocked()
