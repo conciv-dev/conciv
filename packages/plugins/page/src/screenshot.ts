@@ -91,4 +91,20 @@ const keepOneLineText: SnapdomPlugin = {
   },
 }
 
-export const capturePlugins: SnapdomPlugin[] = [keepBodyMargins, keepOneLineText]
+const keepWhatTheEyeSees: SnapdomPlugin = {
+  name: 'keep-what-the-eye-sees',
+  afterClone: (context) => {
+    const sources = context.nodeMap
+    if (!(sources instanceof Map)) return
+    for (const [box, source] of sources) {
+      if (!isHtml(box) || !isElement(source)) continue
+      const shown = getComputedStyle(source)
+      box.style.setProperty('transition', 'none', 'important')
+      box.style.setProperty('animation', 'none', 'important')
+      box.style.setProperty('opacity', shown.opacity, 'important')
+      box.style.setProperty('visibility', shown.visibility, 'important')
+    }
+  },
+}
+
+export const capturePlugins: SnapdomPlugin[] = [keepBodyMargins, keepOneLineText, keepWhatTheEyeSees]
