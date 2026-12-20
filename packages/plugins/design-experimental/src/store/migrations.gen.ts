@@ -24,5 +24,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797715401000,
     "hash": "8df88508534153541fcd22617ffef469ed759b24ca4ca257ae0cdaf48badfdd8",
     "name": "20261219212321_moved_json"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `designs` (\n\t`file` text NOT NULL,\n\t`node` text NOT NULL,\n\t`version` text,\n\t`document` text NOT NULL,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `designs_pk` PRIMARY KEY(`file`, `node`)\n);\n"
+    ],
+    "bps": true,
+    "folderMillis": 1797760045000,
+    "hash": "67cf8d821181369242b97912b2036b6400aacb8038c7464c186fa8790edbb12a",
+    "name": "20261220094725_designs_cache"
   }
 ]

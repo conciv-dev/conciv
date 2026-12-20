@@ -50,7 +50,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       Layer.mergeAll(
         store,
         pairingLayer,
-        figmaDesignSourceLayer(ctx),
+        figmaDesignSourceLayer(ctx).pipe(Layer.provide(store)),
         browserMeasurerLayer(ctx),
         checkScorerLayer,
         ladderResolverLayer,

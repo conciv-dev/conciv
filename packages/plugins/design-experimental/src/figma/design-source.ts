@@ -10,6 +10,8 @@ import {FigmaApi, figmaApiLayer, readNodesDocument, refName} from './figma-api.j
 import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import type {FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, readFomTree} from './fom-reader.js'
+import {keepCachedDesign, readCachedDesign} from '../store/design-cache.js'
+import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
 
 const PASTED = 'the pasted design'
 
@@ -30,19 +32,35 @@ const grow = (
 
 const pastedRef: DesignRef = {file: PASTED, node: ''}
 
-const figmaDesignSource = (api: FigmaApi): DesignSource => ({
+const readFresh = (input: {readonly api: FigmaApi; readonly db: StoreDatabase; readonly ref: DesignRef}) =>
+  Effect.gen(function* () {
+    const {api, db, ref} = input
+    const version = yield* api.version(ref).pipe(Effect.orElseSucceed(() => null))
+    const held = yield* readCachedDesign(db, ref)
+    if (held !== null && version !== null && held.version === version) return held.document
+    const document = yield* api.nodes(ref)
+    yield* keepCachedDesign({db, ref, document, version})
+    return document
+  })
+
+const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
   read: (input) =>
     'pasted' in input
       ? Effect.flatMap(readNodesDocument(input.pasted, pastedRef), (document) => grow(document, pastedRef, PASTED))
-      : Effect.flatMap(api.nodes(input.ref), (document) => grow(document, input.ref, refName(input.ref))),
+      : Effect.flatMap(readFresh({api, db, ref: input.ref}), (document) =>
+          grow(document, input.ref, refName(input.ref)),
+        ),
 })
 
-export const figmaDesignSourceLayer = (ctx: Pick<PluginContext, 'integration'>): Layer.Layer<DesignSource> =>
+export const figmaDesignSourceLayer = (
+  ctx: Pick<PluginContext, 'integration'>,
+): Layer.Layer<DesignSource, never, StoreDatabase> =>
   Layer.effect(DesignSource)(
     Effect.gen(function* () {
       yield* Effect.orDie(declareFigmaKey(ctx))
       const api = yield* FigmaApi
-      return figmaDesignSource(api)
+      const db = yield* StoreDb
+      return figmaDesignSource(api, db)
     }),
   ).pipe(
     Layer.provide(

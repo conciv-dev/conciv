@@ -3,7 +3,12 @@ import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {FigmaKey} from './figma-key.js'
-import {FigmaFailureSchema, FigmaNodesDocumentSchema, type FigmaNodesDocument} from './figma-schema.js'
+import {
+  FigmaFailureSchema,
+  FigmaNodesDocumentSchema,
+  FigmaVersionSchema,
+  type FigmaNodesDocument,
+} from './figma-schema.js'
 
 const FIGMA_API = 'https://api.figma.com/v1'
 const TOKEN_HEADER = 'x-figma-token'
@@ -13,6 +18,7 @@ const REDIRECTED = 300
 
 export type FigmaApi = {
   readonly nodes: (ref: DesignRef) => Effect.Effect<FigmaNodesDocument, DesignError>
+  readonly version: (ref: DesignRef) => Effect.Effect<string | null, DesignError>
 }
 
 export const FigmaApi = Context.Service<FigmaApi>('@conciv/plugin-design-experimental/figma/FigmaApi')
@@ -64,6 +70,11 @@ const make = Effect.gen(function* () {
     })
 
   const service: FigmaApi = {
+    version: (ref) =>
+      Effect.map(
+        answered(`/files/${encodeURIComponent(ref.file)}?depth=1`, ref),
+        (body) => FigmaVersionSchema.safeParse(body).data?.version ?? null,
+      ),
     nodes: (ref) =>
       Effect.flatMap(
         answered(`/files/${encodeURIComponent(ref.file)}/nodes?ids=${encodeURIComponent(ref.node)}`, ref),

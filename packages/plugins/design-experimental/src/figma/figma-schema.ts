@@ -80,3 +80,5 @@ export const FigmaNodesDocumentSchema = z.object({
 export type FigmaNodesDocument = z.infer<typeof FigmaNodesDocumentSchema>
 
 export const FigmaFailureSchema = z.object({err: z.string().optional(), message: z.string().optional()})
+
+export const FigmaVersionSchema = z.object({version: z.string().optional()})

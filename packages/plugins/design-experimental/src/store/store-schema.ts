@@ -3,6 +3,7 @@ import {check, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from '
 import type {Cardinality, EdgeKind, EdgeReason, Score} from '../model/edge.js'
 import type {Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
+import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import type {Ref} from '../model/ref.js'
 
 export const targets = sqliteTable(
@@ -87,4 +88,16 @@ export const openings = sqliteTable(
     at: integer('at').notNull(),
   },
   (table) => [primaryKey({columns: [table.project, table.file]})],
+)
+
+export const designs = sqliteTable(
+  'designs',
+  {
+    file: text('file').notNull(),
+    node: text('node').notNull(),
+    version: text('version'),
+    document: text('document', {mode: 'json'}).$type<FigmaNodesDocument>().notNull(),
+    at: integer('at').notNull(),
+  },
+  (table) => [primaryKey({columns: [table.file, table.node]})],
 )
