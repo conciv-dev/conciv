@@ -80,6 +80,15 @@ function openPanelOn(
   return router.navigate({to: '/panel', search: {open: true}, state: input.state})
 }
 
+function atLoad(ready: () => boolean, run: () => void): void {
+  const arm = createReaction(() => (ready() ? run() : arm(ready)))
+  if (ready()) {
+    run()
+    return
+  }
+  arm(ready)
+}
+
 function createKeptPlace(seed: Place, box: Accessor<Size>) {
   return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed, box})
 }
@@ -98,6 +107,7 @@ function makePanelChrome(): PanelChrome {
     select: (matches) => matches.findLast((match) => match.context.shell)?.context.shell?.screen ?? 'closed',
   })
   const addressOpen = useRouterState({select: (state) => state.location.search.open === true})
+  const settled = useRouterState({select: (state) => state.status === 'idle'})
   const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
@@ -245,10 +255,13 @@ function makePanelChrome(): PanelChrome {
       if (restoreFocus && !hostFocusTarget(rootEl) && !landed(host)) focusPart()
     })
   }
-  const openStoredOnLoad = createReaction(() => {
-    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && screen() === 'closed') void showPanel(SYSTEM_MOVE)
-  })
-  openStoredOnLoad(() => preferences.status() === 'success')
+  atLoad(
+    () => settled() && preferences.status() === 'success',
+    () => {
+      if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && screen() === 'closed')
+        void showPanel(SYSTEM_MOVE)
+    },
+  )
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
     if (!preferences.stored().closeOnOutsideClick || !opened() || settings.surface === 'dock') return
     const root = rootEl?.getRootNode()
@@ -303,10 +316,12 @@ function makePanelChrome(): PanelChrome {
   })
 
   onMount(() => {
-    const opensOnLoad = () =>
-      (settings.surface === 'dock' && screen() === 'panel' && !addressOpen()) ||
-      (settings.defaultOpen && screen() === 'closed')
-    if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
+    atLoad(settled, () => {
+      const opensOnLoad =
+        (settings.surface === 'dock' && screen() === 'panel' && !addressOpen()) ||
+        (settings.defaultOpen && screen() === 'closed')
+      if (opensOnLoad) void showPanel(SYSTEM_MOVE)
+    })
     makeEventListener(window, 'resize', reportPanelState)
     onCleanup(platform.panel.setTarget(verbs))
   })
