@@ -223,6 +223,8 @@ export type DesignValue = {
 };
 export type Dialect = {
   readonly tokens: readonly TokenEntry[];
+  readonly utilities: readonly UtilityEntry[];
+  readonly scale: ScaleEntry | null;
   readonly authored: (_: string) => AuthoredForm | null;
   readonly containerQueries: boolean;
 };
@@ -563,6 +565,9 @@ export type Resolved = {
   readonly token: string;
   readonly authored: AuthoredForm;
 } | {
+  readonly tier: 'utility';
+  readonly className: string;
+} | {
   readonly tier: 'intrinsic';
   readonly value: IntrinsicValue;
 } | {
@@ -580,6 +585,11 @@ export type Resolver = {
     readonly dialect: Dialect;
     readonly unit: Unit | null;
   }) => Resolved;
+};
+export type ScaleEntry = {
+  readonly name: string;
+  readonly value: string;
+  readonly px: number;
 };
 export type Score = z.infer<typeof ScoreSchema>;
 export type ScoreContext = {
@@ -699,6 +709,8 @@ export type TokenEntry = {
   readonly name: string;
   readonly value: string;
   readonly scheme: TokenScheme;
+  readonly condition: string;
+  readonly roles: readonly TokenRole[];
   readonly source: string;
   readonly from: TokenSource;
 };
@@ -711,8 +723,9 @@ export type TokenMachine = Machine<TokenInput, TokenOutput>;
 export type TokenOutput = Hashed & {
   readonly resolved: Resolved;
 };
+export type TokenRole = 'spacing' | 'color';
 export type TokenScheme = 'light' | 'dark' | 'any';
-export type TokenSource = 'parsed' | 'cssom';
+export type TokenSource = 'parsed' | 'cssom' | 'bundler';
 export type Tolerances = z.infer<typeof TolerancesSchema>;
 export type Tree<N> = {
   readonly root: N;
@@ -744,6 +757,15 @@ export type Unit = {
 export type UnitDeclaration = {
   readonly name: string;
   readonly value: string;
+};
+export type UtilityEntry = {
+  readonly className: string;
+  readonly property: string;
+  readonly value: string;
+  readonly condition: string;
+  readonly roles: readonly TokenRole[];
+  readonly px: number | null;
+  readonly source: string;
 };
 export type Verdict = z.infer<typeof VerdictSchema>;
 export type VerdictInput = Hashed & Scored;

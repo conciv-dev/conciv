@@ -296,7 +296,7 @@ const readScale = (input: {
 export const readDialect = (harvest: CssHarvest): Dialect => {
   const roles = rolesByName(harvest.uses)
   const tokens = firstByKey(harvest.declared, (entry) => `${entry.name}|${entry.condition}|${entry.scheme}`).map(
-    (entry) => ({...entry, roles: roles.get(entry.name) ?? [], from: 'bundler'}) satisfies TokenEntry,
+    (entry) => ({...entry, roles: roles.get(entry.name) ?? []}) satisfies TokenEntry,
   )
   const pixelsOfToken = new Map<string, number>()
   for (const token of tokens) {
