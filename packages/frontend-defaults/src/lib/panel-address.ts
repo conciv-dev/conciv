@@ -9,9 +9,13 @@ export function usePanelOpen(): () => boolean {
   const matchRoute = useMatchRoute()
   const routerPending = useRouterState({select: (state) => state.status === 'pending'})
   const shutterOpen = usePanelShutterOpen()
-  const pending = matchRoute({to: '/panel', fuzzy: true, pending: true})
-  const settled = matchRoute({to: '/panel', fuzzy: true})
-  return () => Boolean(routerPending() ? pending() : settled()) && shutterOpen()
+  const panelPending = matchRoute({to: '/panel', fuzzy: true, pending: true})
+  const panelSettled = matchRoute({to: '/panel', fuzzy: true})
+  const closedPending = matchRoute({to: '/', pending: true})
+  const closedSettled = matchRoute({to: '/'})
+  const onPanel = () => Boolean(routerPending() ? panelPending() : panelSettled())
+  const onClosed = () => Boolean(routerPending() ? closedPending() : closedSettled())
+  return () => shutterOpen() && (onPanel() || onClosed())
 }
 
 export function openPanelOnSession(

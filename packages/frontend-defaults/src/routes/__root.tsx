@@ -212,7 +212,7 @@ function RootChrome(props: {session: () => string | null}) {
   }
   const close = () => {
     if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
-    if (!(panelOpen() || (onClosed() && addressOpen())) || settings.surface === 'dock') return Promise.resolve()
+    if (!panelOpen() || settings.surface === 'dock') return Promise.resolve()
     return closePanelAddress(router).then(() => focus.restore())
   }
   const toggle = () => ((settings.surface === 'dock' && revealDock()) || !panelOpen() ? openPanel() : closePanel())
