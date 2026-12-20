@@ -1,6 +1,9 @@
+import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {realpathSync} from 'node:fs'
 import {createServer} from 'node:http'
+import {createRequire} from 'node:module'
+import {join} from 'node:path'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
@@ -581,6 +584,40 @@ describe('the hub', () => {
       expect(afterFirst).toHaveLength(before.length + 1)
       expect(readText(await quiet.callTool('execute_typescript', ownScript))).toEqual(ownReply)
       expect((await listedSessions()).map((listed) => listed.id)).toEqual(afterFirst)
+    })
+  })
+
+  describe('a hub whose agent is gone', () => {
+    const PidsSchema = z.object({hub: z.number(), sibling: z.number()})
+
+    const running = (pid: number): boolean => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    test('exits when the agent that started it is killed outright, even though a sibling process still holds the write end of its stdin so no end of input ever arrives', async () => {
+      const home = tempDir('hub-orphan-')
+      const bin = createRequire(import.meta.url).resolve('@conciv/cli/bin')
+      const agent = spawn(process.execPath, [join(import.meta.dirname, '../fixtures/orphan-hub.js'), bin, home], {
+        stdio: ['ignore', 'pipe', 'inherit'],
+      })
+      const announced = new Promise<string>((resolve) => {
+        agent.stdout.setEncoding('utf8').once('data', resolve)
+      })
+      const pids = PidsSchema.parse(JSON.parse(await announced))
+      try {
+        process.kill(z.number().parse(agent.pid), 'SIGKILL')
+        await once(agent, 'exit')
+        expect(running(pids.hub)).toBe(true)
+        await expect.poll(() => running(pids.hub)).toBe(false)
+      } finally {
+        if (running(pids.hub)) process.kill(pids.hub, 'SIGKILL')
+        process.kill(pids.sibling, 'SIGKILL')
+      }
     })
   })
 })

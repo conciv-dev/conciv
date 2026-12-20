@@ -1,4 +1,3 @@
-import {once} from 'node:events'
 import {z} from 'zod'
 import {log, type EvlogError} from 'evlog'
 import type {MCPClient} from '@tanstack/ai-mcp'
@@ -30,6 +29,10 @@ import {
 import {cliErrors} from '@conciv/errors'
 
 const NO_TIMEOUT_MS = 2 ** 31 - 1
+
+const ORPHAN_POLL_MS = 1_000
+
+const SHUTDOWN_SIGNALS: readonly NodeJS.Signals[] = ['SIGTERM', 'SIGINT', 'SIGHUP']
 
 const TAB_INPUT = {
   type: 'string',
@@ -302,7 +305,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   }
 
   const served = serveStdio(hubServer, {onerror: reportOffWire})
-  await once(process.stdin, 'end')
+  await untilAgentGone()
   await served.close()
   return {report: 'none', code: 0}
 }
@@ -313,6 +316,22 @@ function openTabIds(tabs: readonly TabRow[]): string {
 
 function silently(entries: readonly Unreachable[]): string {
   return entries.map((entry) => `${entry.root} (${entry.error})`).join('; ')
+}
+
+function untilAgentGone(): Promise<void> {
+  const {promise, resolve} = Promise.withResolvers<void>()
+  const startedUnder = process.ppid
+  const polled = setInterval(() => {
+    if (process.ppid !== startedUnder) resolve()
+  }, ORPHAN_POLL_MS)
+  const stop = () => resolve()
+  process.stdin.once('end', stop)
+  for (const signal of SHUTDOWN_SIGNALS) process.once(signal, stop)
+  return promise.finally(() => {
+    clearInterval(polled)
+    process.stdin.off('end', stop)
+    for (const signal of SHUTDOWN_SIGNALS) process.off(signal, stop)
+  })
 }
 
 function reportOffWire(error: unknown): void {
