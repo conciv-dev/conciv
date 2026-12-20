@@ -1,6 +1,19 @@
+import {z} from 'zod'
 import type {Ref} from './ref.js'
 
-export type Tree<N> = {readonly root: N; readonly byKey: Readonly<Record<string, N>>}
+export const UnreadFactSchema = z.enum(['text', 'fills', 'autoLayout'])
+
+export type UnreadFact = z.infer<typeof UnreadFactSchema>
+
+export const UnreadSchema = z.object({facts: z.array(UnreadFactSchema).min(1), reason: z.string().min(1)})
+
+export type Unread = z.infer<typeof UnreadSchema>
+
+export type Tree<N> = {
+  readonly root: N
+  readonly byKey: Readonly<Record<string, N>>
+  readonly unread?: Unread
+}
 
 export type Hashed = {readonly hash: string}
 

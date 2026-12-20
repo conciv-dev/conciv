@@ -50,6 +50,15 @@ describe('the Figma desktop server is a second design source', () => {
     },
     byKey: {},
   }
+  const silentContextMcp = (): FigmaMcp => {
+    const answering = recordedMcp()
+    return {
+      call: (tool, node) =>
+        tool === 'get_design_context'
+          ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: 'get_design_context did not answer'}))
+          : answering.call(tool, node),
+    }
+  }
   const restSource: DesignSource = {read: () => Effect.succeed(restTree)}
   const absentServer: DesignSource = {
     read: () => Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: 'the Figma desktop server'})),
@@ -83,6 +92,29 @@ describe('the Figma desktop server is a second design source', () => {
     expect(label?.text?.content).toBe('Button CTA')
     expect(label?.text?.typography.size).toBe(14)
     expect(label?.variables).toMatchObject({fontSize: 'font/size/sm', lineHeight: 'font/lineheight/sm'})
+  })
+
+  it('keeps the structure and leaves the code tool facts absent when get_design_context is silent', async () => {
+    const tree = await Effect.runPromise(mcpDesignSource(silentContextMcp()).read({ref: button}))
+
+    expect(tree.root.key).toBe('2423:2754')
+    expect(tree.root.kind).toBe('component')
+    expect(tree.root.box).toEqual({x: 0, y: 0, w: 122, h: 48})
+    expect(tree.root.variants).toEqual({Style: 'Default', Size: 'Extra Large', State: 'Default', Shape: 'Round'})
+    expect(tree.root.autoLayout).toBeNull()
+    expect(tree.root.fills).toEqual([])
+    expect(tree.byKey['2423:2758']?.text).toBeNull()
+    expect(tree.unread?.facts).toEqual(['text', 'fills', 'autoLayout'])
+    expect(tree.unread?.reason).toContain('get_design_context')
+  })
+
+  it('does not reach for the REST API when only get_design_context is silent', async () => {
+    const tree = await Effect.runPromise(
+      localFirst(mcpDesignSource(silentContextMcp()), restSource).read({ref: button}),
+    )
+
+    expect(tree.root.name).not.toBe('read over REST')
+    expect(tree.root.key).toBe('2423:2754')
   })
 
   it('reads the design over the REST API when the desktop server cannot serve it', async () => {

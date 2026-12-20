@@ -123,6 +123,7 @@ export const designCheckTool = (input: {
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
         complete,
         pending: [...measured.pending],
+        unread: tree.unread ?? null,
       }
       return {output: CheckOutputSchema.parse(output)}
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),
