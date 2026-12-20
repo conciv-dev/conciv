@@ -466,9 +466,8 @@ async function expectReaderStill(
   canvasElement: HTMLElement,
   before: {text: string; top: number; line: number},
 ): Promise<void> {
-  const now = readFirstVisible(canvasElement)
-  await expect(now.text).toBe(before.text)
-  await expect(Math.abs(now.top - before.top)).toBeLessThanOrEqual(TOLERANCE)
+  const anchor = within(canvasElement).getByText(before.text)
+  await expect(Math.abs(anchor.getBoundingClientRect().top - before.top)).toBeLessThanOrEqual(TOLERANCE)
   await expectLine(canvasElement, before.line)
 }
 
