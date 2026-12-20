@@ -17,6 +17,7 @@ import {ScorerFactory} from './services/scorer.js'
 import {Resolver} from './services/resolver.js'
 import {Solver} from './services/solver.js'
 import {Stabiliser} from './services/stabiliser.js'
+import {MappingStore} from './services/mapping-store.js'
 import {Stamper} from './services/stamper.js'
 import {Vocabulary} from './services/vocabulary.js'
 import {celLayer} from './store/cel.js'
@@ -73,12 +74,12 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       transform: (code, id) => stamper.transform({code, file: id, root: ctx.location.project.directory}),
     })
   })
-  const targets = yield* makeTargets
+  const targets = yield* makeTargets(Context.get(services, MappingStore))
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
-    editor.add(designGetTool({services, tabs, targets, project: ctx.location.project.directory}))
-    editor.add(designCheckTool({services, tabs, targets, project: ctx.location.project.directory}))
+    editor.add(designGetTool({services, tabs, targets}))
+    editor.add(designCheckTool({services, tabs, targets}))
     editor.add(designQueryTool({services, targets}))
   })
 })

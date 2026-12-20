@@ -25,8 +25,10 @@ export type Gap = z.infer<typeof GapSchema>
 export const PadSchema = z.strictObject({
   kind: z.literal('pad'),
   target: RefSchema,
-  block: AmountSchema,
-  inline: AmountSchema,
+  top: AmountSchema.nullable(),
+  right: AmountSchema.nullable(),
+  bottom: AmountSchema.nullable(),
+  left: AmountSchema.nullable(),
 })
 
 export type Pad = z.infer<typeof PadSchema>

@@ -912,7 +912,7 @@ predicate reads the columns named above:
 
 ```
 kind == "fom-dom" && margin < 0.2
-reason == "vote" && confidence > 0.9 && has(moved_from)
+reason == "vote" && confidence > 0.9 && has(movedFrom)
 won == false && score > 0.8
 ```
 

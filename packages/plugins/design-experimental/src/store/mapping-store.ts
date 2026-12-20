@@ -26,6 +26,8 @@ export const storeFailed = (cause: {readonly message: string}) => designErrors.S
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
+const ONE_TARGET = 1
+
 export const storeDbLayer = (directory: string) =>
   Layer.effect(StoreDb)(
     Effect.gen(function* () {
@@ -258,6 +260,18 @@ export const mappingStoreLayer = (project: string) =>
           return revision === null ? null : yield* readRevision(db, target, revision)
         })
 
+      const designFor: MappingStore['designFor'] = (route) =>
+        db
+          .select({file: targets.designFile, node: targets.designNode})
+          .from(targets)
+          .where(and(eq(targets.project, project), eq(targets.route, route)))
+          .orderBy(desc(targets.id))
+          .limit(ONE_TARGET)
+          .pipe(
+            Effect.mapError((cause) => designErrors.STORE({detail: readDetail(cause)})),
+            Effect.map(([found]) => (found === undefined ? null : {file: found.file, node: found.node})),
+          )
+
       const write: MappingStore['write'] = (input) =>
         Effect.gen(function* () {
           const target = yield* keepTarget(db, project, input)
@@ -423,6 +437,7 @@ export const mappingStoreLayer = (project: string) =>
       return {
         read,
         write,
+        designFor,
         openings: readOpenings,
         keep,
         edgesWhere,

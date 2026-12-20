@@ -9,6 +9,7 @@ export type MappingTarget = {readonly route: string; readonly design: DesignRef}
 
 export type MappingStore = {
   readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>
+  readonly designFor: (route: string) => Effect.Effect<DesignRef | null, DesignError>
   readonly write: (input: MappingTarget & {readonly mapping: Mapping}) => Effect.Effect<void, DesignError>
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>

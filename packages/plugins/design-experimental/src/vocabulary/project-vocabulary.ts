@@ -1,6 +1,5 @@
 import {Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import type {Dialect} from '../model/dialect.js'
-import type {Fingerprint} from '../model/tree.js'
 import {NO_DIALECT} from '../pairing/tolerances.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {
@@ -62,6 +61,6 @@ export const projectVocabularyLayer = (input: {readonly root: string; readonly h
           const joined = joinHarvests([...bundled.values(), fromFiles])
           return isEmptyHarvest(joined) ? NO_DIALECT : readDialect(joined)
         })
-      return {at: (_unused: Fingerprint) => spoken()}
+      return {spoken}
     }),
   )

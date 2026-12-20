@@ -11,12 +11,18 @@ type Surgery<N> = {
   readonly withChildren: (node: N, children: readonly N[]) => N
   readonly rename: (node: N, to: string) => N
   readonly wrap: (node: N) => N
+  readonly retext: (node: N, to: string) => N
 }
 
 const FOM_SURGERY: Surgery<FomNode> = {
   children: (node) => node.children,
   withChildren: (node, children) => ({...node, children}),
   rename: (node, to) => ({...node, name: to, fingerprint: mintFingerprint({name: to, was: node.fingerprint})}),
+  retext: (node, to) => ({
+    ...node,
+    text: node.text === null ? null : {...node.text, content: to},
+    fingerprint: mintFingerprint({text: to, was: node.fingerprint}),
+  }),
   wrap: (node) => ({
     key: `${node.key}${WRAPPED}`,
     fingerprint: mintFingerprint({wrapped: node.key}),
@@ -38,6 +44,7 @@ const DOM_SURGERY: Surgery<DomNode> = {
   children: (node) => node.children,
   withChildren: (node, children) => ({...node, children}),
   rename: (node, to) => ({...node, tag: to, fingerprint: mintFingerprint({tag: to, was: node.fingerprint})}),
+  retext: (node, to) => ({...node, text: to, fingerprint: mintFingerprint({text: to, was: node.fingerprint})}),
   wrap: (node) => ({
     key: `${node.key}${WRAPPED}`,
     fingerprint: mintFingerprint({wrapped: node.key}),
@@ -78,15 +85,56 @@ const reindex = (root: AnyNode): Tree<AnyNode> => {
   return {root, byKey}
 }
 
+const findNode = <N extends {readonly key: string}>(surgery: Surgery<N>, node: N, key: string): N | null => {
+  if (node.key === key) return node
+  for (const child of surgery.children(node)) {
+    const found = findNode(surgery, child, key)
+    if (found !== null) return found
+  }
+  return null
+}
+
+const withoutNode = <N extends {readonly key: string}>(surgery: Surgery<N>, node: N, key: string): N | null =>
+  spliceAt({surgery, node, key, make: () => []})
+
+const movedUnder = <N extends {readonly key: string}>(input: {
+  readonly surgery: Surgery<N>
+  readonly root: N
+  readonly target: string
+  readonly under: string
+}): N | null => {
+  const {surgery, root, target, under} = input
+  if (target === under || root.key === target) return null
+  const moving = findNode(surgery, root, target)
+  if (moving === null) return null
+  if (findNode(surgery, moving, under) !== null) return null
+  const lifted = withoutNode(surgery, root, target)
+  if (lifted === null) return null
+  if (lifted.key === under) return surgery.withChildren(lifted, [...surgery.children(lifted), moving])
+  return spliceAt({
+    surgery,
+    node: lifted,
+    key: under,
+    make: (host) => [surgery.withChildren(host, [...surgery.children(host), moving])],
+  })
+}
+
 const editSide = <N extends AnyNode & {readonly key: string}>(input: {
   readonly surgery: Surgery<N>
   readonly root: N
   readonly edit: Edit
 }): Tree<AnyNode> | null => {
   const {surgery, root, edit} = input
-  if (edit.does !== 'rename' && edit.does !== 'wrap') return null
+  if (edit.does === 'move') {
+    const grown = movedUnder({surgery, root, target: edit.target.key, under: edit.under.key})
+    return grown === null ? null : reindex(grown)
+  }
   const make = (target: N): readonly N[] =>
-    edit.does === 'rename' ? [surgery.rename(target, edit.to)] : [surgery.wrap(target)]
+    edit.does === 'rename'
+      ? [surgery.rename(target, edit.to)]
+      : edit.does === 'retext'
+        ? [surgery.retext(target, edit.to)]
+        : [surgery.wrap(target)]
   if (root.key === edit.target.key) {
     const [grown] = make(root)
     return grown === undefined ? null : reindex(grown)

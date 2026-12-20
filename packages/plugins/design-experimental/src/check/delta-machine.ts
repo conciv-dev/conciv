@@ -94,7 +94,7 @@ const GAP_PROPERTIES: Readonly<Record<Gap['axis'], readonly string[]>> = {
   both: ['gap', 'row-gap', 'column-gap'],
 }
 
-const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-left']
+const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left']
 
 const judgeAsked = (input: {
   readonly style: CssomNode

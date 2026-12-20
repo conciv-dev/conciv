@@ -436,6 +436,7 @@ export type Mapping = {
 };
 export type MappingStore = {
   readonly read: (_: MappingTarget) => Effect$1.Effect<Mapping | null, DesignError>;
+  readonly designFor: (_: string) => Effect$1.Effect<DesignRef | null, DesignError>;
   readonly write: (_: MappingTarget & {
     readonly mapping: Mapping;
   }) => Effect$1.Effect<void, DesignError>;
@@ -839,7 +840,7 @@ export type View = (_: {
   readonly edges: readonly Edge[];
 }) => Tree<Attached>;
 export type Vocabulary = {
-  readonly at: (_: Fingerprint) => Effect$1.Effect<Dialect, DesignError>;
+  readonly spoken: () => Effect$1.Effect<Dialect, DesignError>;
 };
 export type WidthsInput = Hashed & {
   readonly tree: Tree<FomNode>;
@@ -1491,7 +1492,7 @@ export declare const CheckOutputSchema: z.ZodObject<{
       }>;
       key: z.ZodString;
     }, z.core.$strip>;
-    block: z.ZodUnion<readonly [z.ZodObject<{
+    top: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
     }, z.core.$strict>, z.ZodEnum<{
@@ -1501,8 +1502,8 @@ export declare const CheckOutputSchema: z.ZodObject<{
       "min-content": "min-content";
       parent: "parent";
       remaining: "remaining";
-    }>]>;
-    inline: z.ZodUnion<readonly [z.ZodObject<{
+    }>]>>;
+    right: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
     }, z.core.$strict>, z.ZodEnum<{
@@ -1512,7 +1513,29 @@ export declare const CheckOutputSchema: z.ZodObject<{
       "min-content": "min-content";
       parent: "parent";
       remaining: "remaining";
-    }>]>;
+    }>]>>;
+    bottom: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>>;
+    left: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>>;
   }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"fill">;
     target: z.ZodObject<{
@@ -2183,7 +2206,6 @@ export declare const designCheckTool: (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>;
   readonly tabs: OpenTabs;
   readonly targets: Targets;
-  readonly project: string;
 }) => Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema>;
 export declare const designErrors: import("evlog").ErrorCatalog<"design-experimental", {
   readonly SOURCE_UNREACHABLE: {
@@ -2254,7 +2276,6 @@ export declare const designGetTool: (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>;
   readonly tabs: OpenTabs;
   readonly targets: Targets;
-  readonly project: string;
 }) => Tool.Info<typeof GetInputSchema, typeof GetOutputSchema>;
 export declare const designQueryTool: (input: {
   readonly services: Context.Context<SettleServices | CheckScorer>;
@@ -3534,7 +3555,7 @@ export declare const GetOutputSchema: z.ZodObject<{
       }>;
       key: z.ZodString;
     }, z.core.$strip>;
-    block: z.ZodUnion<readonly [z.ZodObject<{
+    top: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
     }, z.core.$strict>, z.ZodEnum<{
@@ -3544,8 +3565,8 @@ export declare const GetOutputSchema: z.ZodObject<{
       "min-content": "min-content";
       parent: "parent";
       remaining: "remaining";
-    }>]>;
-    inline: z.ZodUnion<readonly [z.ZodObject<{
+    }>]>>;
+    right: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
       token: z.ZodString;
       as: z.ZodString;
     }, z.core.$strict>, z.ZodEnum<{
@@ -3555,7 +3576,29 @@ export declare const GetOutputSchema: z.ZodObject<{
       "min-content": "min-content";
       parent: "parent";
       remaining: "remaining";
-    }>]>;
+    }>]>>;
+    bottom: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>>;
+    left: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+      token: z.ZodString;
+      as: z.ZodString;
+    }, z.core.$strict>, z.ZodEnum<{
+      content: "content";
+      equal: "equal";
+      "fit-content": "fit-content";
+      "min-content": "min-content";
+      parent: "parent";
+      remaining: "remaining";
+    }>]>>;
   }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"fill">;
     target: z.ZodObject<{
@@ -4211,7 +4254,7 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>;
     key: z.ZodString;
   }, z.core.$strip>;
-  block: z.ZodUnion<readonly [z.ZodObject<{
+  top: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
   }, z.core.$strict>, z.ZodEnum<{
@@ -4221,8 +4264,8 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     "min-content": "min-content";
     parent: "parent";
     remaining: "remaining";
-  }>]>;
-  inline: z.ZodUnion<readonly [z.ZodObject<{
+  }>]>>;
+  right: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
   }, z.core.$strict>, z.ZodEnum<{
@@ -4232,7 +4275,29 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     "min-content": "min-content";
     parent: "parent";
     remaining: "remaining";
-  }>]>;
+  }>]>>;
+  bottom: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>>;
+  left: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>>;
 }, z.core.$strict>, z.ZodObject<{
   kind: z.ZodLiteral<"fill">;
   target: z.ZodObject<{
@@ -4771,7 +4836,7 @@ export declare const loadCorpusPage: (entry: {
 }) => Promise<LabelledPage>;
 export declare const loadDesignTree: (design: string) => Promise<Tree<FomNode>>;
 export declare const loadPageTree: (page: string) => Promise<Tree<DomNode>>;
-export declare const makeTargets: Effect$1.Effect<Targets>;
+export declare const makeTargets: (store: MappingStore) => Effect$1.Effect<Targets>;
 export declare const MappingStore: Context.Service<MappingStore, MappingStore>;
 export declare const mappingStoreLayer: (project: string) => Layer.Layer<MappingStore, never, Cel | (import("drizzle-orm/effect-sqlite-node").EffectSQLiteNodeDatabase<import("drizzle-orm").EmptyRelations> & {
   $client: SqliteClient.SqliteClient;
@@ -5000,7 +5065,7 @@ export declare const PadSchema: z.ZodObject<{
     }>;
     key: z.ZodString;
   }, z.core.$strip>;
-  block: z.ZodUnion<readonly [z.ZodObject<{
+  top: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
   }, z.core.$strict>, z.ZodEnum<{
@@ -5010,8 +5075,8 @@ export declare const PadSchema: z.ZodObject<{
     "min-content": "min-content";
     parent: "parent";
     remaining: "remaining";
-  }>]>;
-  inline: z.ZodUnion<readonly [z.ZodObject<{
+  }>]>>;
+  right: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
     token: z.ZodString;
     as: z.ZodString;
   }, z.core.$strict>, z.ZodEnum<{
@@ -5021,7 +5086,29 @@ export declare const PadSchema: z.ZodObject<{
     "min-content": "min-content";
     parent: "parent";
     remaining: "remaining";
-  }>]>;
+  }>]>>;
+  bottom: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>>;
+  left: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+    token: z.ZodString;
+    as: z.ZodString;
+  }, z.core.$strict>, z.ZodEnum<{
+    content: "content";
+    equal: "equal";
+    "fit-content": "fit-content";
+    "min-content": "min-content";
+    parent: "parent";
+    remaining: "remaining";
+  }>]>>;
 }, z.core.$strict>;
 export declare const PAGE_WIDTHS: readonly number[];
 export declare const paged: <Row>(results: readonly Row[], limit: number | undefined, cursor: string | undefined) => Page<Row>;

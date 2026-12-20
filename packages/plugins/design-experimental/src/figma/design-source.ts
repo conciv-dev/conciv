@@ -69,7 +69,7 @@ export const localFirst = (local: DesignSource, rest: DesignSource): DesignSourc
               cause,
             }),
           ),
-          Effect.catch(() => rest.read(input)),
+          Effect.catch((cause) => rest.read(input).pipe(Effect.catch(() => Effect.fail(cause)))),
         ),
 })
 

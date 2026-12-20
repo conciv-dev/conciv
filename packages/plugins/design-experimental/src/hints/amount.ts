@@ -1,6 +1,6 @@
 import {z} from 'zod'
 
-const RAW_LENGTH = /(^|[^a-z0-9.])\d+(\.\d+)?(px|pt|pc|in|cm|mm|q|rem|rlh)\b/i
+const RAW_LENGTH = /(^|[^a-z0-9.])(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?(px|pt|pc|in|cm|mm|q|rem|rlh)\b/i
 
 const carriesNoRawLength = (token: {as: string}) => !RAW_LENGTH.test(token.as)
 
@@ -22,7 +22,16 @@ export const PercentSchema = z.string().regex(/^-?\d+(\.\d+)?%$/, 'a percentage,
 
 export type Percent = z.infer<typeof PercentSchema>
 
-export const RatioSchema = z.string().regex(/^\d+(\.\d+)? ?\/ ?\d+(\.\d+)?$/, 'a ratio, such as 3 / 2')
+const RATIO = /^(\d+(\.\d+)?) ?\/ ?(\d+(\.\d+)?)$/
+
+const NO_PART = 0
+
+const divides = (value: string) => {
+  const read = RATIO.exec(value)
+  return read !== null && Number(read[3]) > NO_PART
+}
+
+export const RatioSchema = z.string().refine(divides, 'a ratio with a denominator above zero, such as 3 / 2')
 
 export type Ratio = z.infer<typeof RatioSchema>
 

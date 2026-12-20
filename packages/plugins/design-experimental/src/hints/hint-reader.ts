@@ -28,15 +28,16 @@ const PAIRED: readonly string[] = ['matched', 'tentative']
 
 const SHARE_BAND = Number.parseFloat(MEASURED_TOLERANCES.areaOverlapPercent) / PERCENT
 
-const {alignmentPx, lengthPx} = MEASURED_TOLERANCES
+const {lengthPx} = MEASURED_TOLERANCES
 
 const keysOfTree = (tree: Tree<FomNode>): ReadonlyMap<FomNode, string> =>
   new Map(Object.entries(tree.byKey).map(([key, node]): [FomNode, string] => [node, key]))
 
 export const readRegionKeys = (tree: Tree<FomNode>, region: Region): ReadonlySet<string> => {
   const keys = keysOfTree(tree)
-  const under = tree.byKey[region.key] ?? tree.root
+  const under = tree.byKey[region.key]
   const held = new Set<string>()
+  if (under === undefined) return held
   const walk = (node: FomNode) => {
     const key = keys.get(node)
     if (key !== undefined) held.add(key)
@@ -82,12 +83,7 @@ const readInsets = (outer: Box, inner: Box): Insets => ({
   left: inner.x - outer.x,
 })
 
-const readBlock = (insets: Insets) => (insets.top + insets.bottom) / EDGES
-
-const readInline = (insets: Insets) => (insets.left + insets.right) / EDGES
-
-const symmetric = (insets: Insets) =>
-  Math.abs(insets.top - insets.bottom) <= alignmentPx && Math.abs(insets.left - insets.right) <= alignmentPx
+const NOTHING_ASKED = 0
 
 const readSmallestGap = (sides: readonly Side[]): number | null => {
   const ordered = sides.toSorted((left, right) => left.start - right.start)
@@ -136,7 +132,7 @@ const countsTheUnit = (amount: Amount): boolean => typeof amount !== 'string' &&
 
 const countsFromTheUnit = (hint: Hint): boolean => {
   if (hint.kind === 'gap') return countsTheUnit(hint.amount)
-  if (hint.kind === 'pad') return countsTheUnit(hint.block) || countsTheUnit(hint.inline)
+  if (hint.kind === 'pad') return PAD_SIDES.some((side) => hint[side] !== null && countsTheUnit(hint[side]))
   return false
 }
 
@@ -192,6 +188,10 @@ const readGap = (input: {
   return [gap]
 }
 
+const PAD_SIDES = ['top', 'right', 'bottom', 'left'] as const
+
+type PadSide = (typeof PAD_SIDES)[number]
+
 const readPad = (input: {
   readonly reading: HintReading
   readonly target: Ref
@@ -201,14 +201,10 @@ const readPad = (input: {
   readonly children: readonly Placed[]
 }): readonly Hint[] => {
   const wanted = input.layout.padding
-  if (wanted === null || !symmetric(wanted)) return []
+  if (wanted === null) return []
   const inner = hugs(input.children.map((child) => child.dom.box))
-  const observed = inner === null ? null : readInsets(input.dom.box, inner)
-  const agrees =
-    observed !== null &&
-    Math.abs(readBlock(observed) - readBlock(wanted)) <= lengthPx &&
-    Math.abs(readInline(observed) - readInline(wanted)) <= lengthPx
-  if (agrees) return []
+  if (inner === null) return []
+  const observed = readInsets(input.dom.box, inner)
   const resolve = (property: string, px: number) =>
     readAmounted({
       resolved: input.reading.resolver.resolve({
@@ -219,11 +215,25 @@ const readPad = (input: {
       target: input.target,
       property,
     })
-  const block = resolve('padding-block', readBlock(wanted))
-  const inline = resolve('padding-inline', readInline(wanted))
-  if ('escape' in block || 'escape' in inline)
-    return [...('escape' in block ? [block.escape] : []), ...('escape' in inline ? [inline.escape] : [])]
-  const pad: Pad = {kind: 'pad', target: input.target, block: block.amount, inline: inline.amount}
+  const asked = PAD_SIDES.flatMap((side: PadSide) =>
+    Math.abs(observed[side] - wanted[side]) <= lengthPx
+      ? []
+      : [[side, resolve(`padding-${side}`, wanted[side])] as const],
+  )
+  if (asked.length === NOTHING_ASKED) return []
+  const escapes = asked.flatMap(([, amounted]) => ('escape' in amounted ? [amounted.escape] : []))
+  if (escapes.length > NOTHING_ASKED) return escapes
+  const sides = Object.fromEntries(
+    asked.flatMap(([side, amounted]) => ('escape' in amounted ? [] : [[side, amounted.amount] as const])),
+  ) as Partial<Record<PadSide, Pad['top']>>
+  const pad: Pad = {
+    kind: 'pad',
+    target: input.target,
+    top: sides.top ?? null,
+    right: sides.right ?? null,
+    bottom: sides.bottom ?? null,
+    left: sides.left ?? null,
+  }
   return [pad]
 }
 

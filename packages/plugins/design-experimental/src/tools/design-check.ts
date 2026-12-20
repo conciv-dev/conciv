@@ -8,7 +8,7 @@ import type {Delta} from '../model/check.js'
 import type {Mapping} from '../model/mapping.js'
 import type {DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import {readFingerprint, type Tree} from '../model/tree.js'
+import type {Tree} from '../model/tree.js'
 import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {DesignSource} from '../services/design-source.js'
@@ -68,7 +68,6 @@ export const designCheckTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
   readonly tabs: OpenTabs
   readonly targets: Targets
-  readonly project: string
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
   name: 'check',
   description: DESCRIPTION,
@@ -96,7 +95,7 @@ export const designCheckTool = (input: {
       const mapping = stored === null ? null : narrow(stored, readRegionKeys(tree, args.region))
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
-      const dialect = yield* (yield* Vocabulary).at(readFingerprint(input.project))
+      const dialect = yield* (yield* Vocabulary).spoken()
       const [first] = measured.value
       const built = first?.dom ?? null
       const hints =

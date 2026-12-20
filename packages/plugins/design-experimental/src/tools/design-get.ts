@@ -2,7 +2,6 @@ import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {readHints} from '../hints/hint-reader.js'
-import {readFingerprint} from '../model/tree.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {Resolver} from '../services/resolver.js'
@@ -23,7 +22,6 @@ export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
   readonly tabs: OpenTabs
   readonly targets: Targets
-  readonly project: string
 }): Tool.Info<typeof GetInputSchema, typeof GetOutputSchema> => ({
   name: 'get',
   description: DESCRIPTION,
@@ -46,7 +44,7 @@ export const designGetTool = (input: {
       yield* input.targets.remember({route: page.route, design})
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
-      const dialect = yield* (yield* Vocabulary).at(readFingerprint(input.project))
+      const dialect = yield* (yield* Vocabulary).spoken()
       const region = args.region ?? RegionSchema.parse({model: 'fom', key: design.node})
       const unit = fitUnit(readStatedSpacings(settled.design))
       const hints =
