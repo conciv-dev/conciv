@@ -138,13 +138,17 @@ const SHORT_HEX = 3
 const SHORT_HEX_WITH_ALPHA = 4
 const LONG_HEX = 6
 const LONG_HEX_WITH_ALPHA = 8
+const ALPHA_AT = 3
+const TRANSPARENT = 0
+const OPAQUE = 1
 
 const fromHex = (digits: string): Components | null => {
   const short = digits.length === SHORT_HEX || digits.length === SHORT_HEX_WITH_ALPHA
   const long = digits.length === LONG_HEX || digits.length === LONG_HEX_WITH_ALPHA
   const expanded = short ? [...digits].map((digit) => digit + digit) : long ? (digits.match(/../g) ?? []) : null
   if (expanded === null) return null
-  const [red, green, blue] = expanded.map((pair) => Number.parseInt(pair, HEX_RADIX) / BYTE_MAX)
+  const [red, green, blue, alpha] = expanded.map((pair) => Number.parseInt(pair, HEX_RADIX) / BYTE_MAX)
+  if (alpha === TRANSPARENT) return null
   return red === undefined || green === undefined || blue === undefined ? null : {r: red, g: green, b: blue}
 }
 
@@ -154,12 +158,17 @@ const fromFunctionalPart = (part: string): number | null => {
   return part.trim().endsWith('%') ? value / PERCENT_MAX : value / BYTE_MAX
 }
 
+const readAlpha = (part: string | undefined): number => {
+  if (part === undefined) return OPAQUE
+  const value = Number.parseFloat(part)
+  if (!Number.isFinite(value)) return OPAQUE
+  return part.trim().endsWith('%') ? value / PERCENT_MAX : value
+}
+
 const fromFunctional = (parts: string): Components | null => {
-  const [red, green, blue] = parts
-    .split(/[\s,/]+/)
-    .filter((part) => part.length > 0)
-    .slice(0, 3)
-    .map(fromFunctionalPart)
+  const spoken = parts.split(/[\s,/]+/).filter((part) => part.length > 0)
+  if (readAlpha(spoken[ALPHA_AT]) === TRANSPARENT) return null
+  const [red, green, blue] = spoken.slice(0, ALPHA_AT).map(fromFunctionalPart)
   return red === null ||
     red === undefined ||
     green === null ||
@@ -174,6 +183,7 @@ const inUnitRange = (channel: number): boolean => Number.isFinite(channel) && ch
 
 const parsed = (value: ColorValue): Components | null => {
   if (typeof value !== 'string') {
+    if (value.a === TRANSPARENT) return null
     return inUnitRange(value.r) && inUnitRange(value.g) && inUnitRange(value.b)
       ? {r: value.r, g: value.g, b: value.b}
       : null

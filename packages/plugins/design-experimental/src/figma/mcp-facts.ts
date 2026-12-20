@@ -1,7 +1,7 @@
 import type {Flow} from '../hints/flow.js'
 import type {Insets} from '../model/geometry.js'
 import type {AutoLayout} from '../model/nodes.js'
-import type {Color, FomPaint} from '../model/paint.js'
+import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
 import type {TextRun, Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
 
@@ -13,8 +13,6 @@ export type McpFacts = {
 }
 
 const UNMEASURED = 0
-
-const CHANNEL_MAX = 255
 
 const HEX = 16
 

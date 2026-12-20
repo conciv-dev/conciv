@@ -1,14 +1,13 @@
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box, Insets} from '../model/geometry.js'
 import type {AutoLayout, FomAnchor, FomConstraints, FomGrowth, FomKind, FomNode, FomSizing} from '../model/nodes.js'
-import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
+import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
 import type {Tree} from '../model/tree.js'
 import type {TextRun, Typography} from '../model/typography.js'
 import type {FigmaBounds, FigmaColor, FigmaNode, FigmaNodesDocument, FigmaPaint, FigmaStyle} from './figma-schema.js'
 
 const UNMEASURED = 0
 const REGULAR_WEIGHT = 400
-const CHANNEL_MAX = 255
 const PERCENT = 100
 const DEGREES = 180
 const PIXELS = 'PIXELS'

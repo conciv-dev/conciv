@@ -412,6 +412,7 @@ export type LabelledPage = {
   readonly kind: EdgeKind;
   readonly left: Tree<AnyNode>;
   readonly right: Tree<AnyNode>;
+  readonly styles: Tree<CssomNode>;
   readonly gold: readonly GoldLink[];
 };
 export type LayoutInput = Hashed & {
@@ -1390,6 +1391,7 @@ export declare const ChangeSchema: z.ZodObject<{
     at: z.ZodNumber;
   }, z.core.$strip>>>;
 }, z.core.$strip>;
+export declare const CHANNEL_MAX: number;
 export declare const ChannelOrderSchema: z.ZodTuple<[z.ZodLiteral<"position">, z.ZodLiteral<"length">, z.ZodLiteral<"angle">, z.ZodLiteral<"area">, z.ZodLiteral<"color">], null>;
 export declare const CHECK_DEADLINE: {
   ms: number;
@@ -5140,6 +5142,7 @@ export declare const PageScoreSchema: z.ZodObject<{
       }>;
       deltaE2000: z.ZodNumber;
     }, z.core.$strict>>>;
+    beyondProvisional: z.ZodNumber;
     designUnstated: z.ZodNumber;
     pageUnstated: z.ZodNumber;
   }, z.core.$strict>;
@@ -5633,6 +5636,7 @@ export declare const ReportSchema: z.ZodObject<{
       }>;
       deltaE2000: z.ZodNumber;
     }, z.core.$strict>>>;
+    beyondProvisional: z.ZodNumber;
     designUnstated: z.ZodNumber;
     pageUnstated: z.ZodNumber;
   }, z.core.$strict>;
@@ -5653,6 +5657,7 @@ export declare const ReportSchema: z.ZodObject<{
         }>;
         deltaE2000: z.ZodNumber;
       }, z.core.$strict>>>;
+      beyondProvisional: z.ZodNumber;
       designUnstated: z.ZodNumber;
       pageUnstated: z.ZodNumber;
     }, z.core.$strict>;

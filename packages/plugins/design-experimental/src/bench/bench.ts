@@ -54,15 +54,14 @@ const accountForFills = (input: {readonly page: LabelledPage; readonly mapping: 
   let pageUnstated = 0
   for (const edge of input.mapping.edges) {
     const left = input.page.left.byKey[edge.left.key]
-    const right = input.page.right.byKey[edge.right.key]
-    if (left === undefined || right === undefined) continue
+    if (left === undefined) continue
     const fill = readDesignFill(left)
     const design = fill === null ? null : readLab(fill.color)
     if (fill === null || design === null) {
       designUnstated += 1
       continue
     }
-    const stated = readPageFill(right, fill.surface)
+    const stated = readPageFill(input.page.styles.byKey[edge.right.key], fill.surface)
     const page = stated === null ? null : readLab(stated)
     if (page === null) {
       pageUnstated += 1
@@ -70,7 +69,12 @@ const accountForFills = (input: {readonly page: LabelledPage; readonly mapping: 
     }
     readings.push({surface: fill.surface, deltaE2000: deltaE2000(design, page)})
   }
-  return {readings, designUnstated, pageUnstated}
+  const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000} = MEASURED_TOLERANCES.color
+  const beyond = readings.filter(
+    (reading) =>
+      reading.deltaE2000 > (reading.surface === 'flat' ? flatAreaDeltaE2000 : provisionalTextAndEdgeDeltaE2000),
+  )
+  return {readings, beyondProvisional: beyond.length, designUnstated, pageUnstated}
 }
 
 const countFlips = (input: {
@@ -121,11 +125,12 @@ const NO_PLACEMENTS: Placed = {matched: 0, missed: 0, spurious: 0, error: 0}
 
 const addFilled = (totals: PageScore['filled'], next: PageScore['filled']): PageScore['filled'] => ({
   readings: [...totals.readings, ...next.readings],
+  beyondProvisional: totals.beyondProvisional + next.beyondProvisional,
   designUnstated: totals.designUnstated + next.designUnstated,
   pageUnstated: totals.pageUnstated + next.pageUnstated,
 })
 
-const NO_FILLS: PageScore['filled'] = {readings: [], designUnstated: 0, pageUnstated: 0}
+const NO_FILLS: PageScore['filled'] = {readings: [], beyondProvisional: 0, designUnstated: 0, pageUnstated: 0}
 
 export const corpusBench: Bench = {
   run: (input) =>

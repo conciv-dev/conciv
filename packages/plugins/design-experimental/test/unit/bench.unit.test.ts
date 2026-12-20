@@ -14,6 +14,7 @@ describe('the bench report', () => {
   const placed: Placed = {matched: 41, missed: 3, spurious: 2, error: 1.4}
   const filled = {
     readings: [{surface: 'text-or-edge', deltaE2000: 1.8}],
+    beyondProvisional: 0,
     designUnstated: 4,
     pageUnstated: 11,
   }
