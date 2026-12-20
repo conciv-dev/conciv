@@ -75,7 +75,13 @@ export function createPlace(options: {
     drawerHeight: number
     phone: boolean
   }>
-}): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>; band: Band; morphing: Accessor<boolean>} {
+}): {
+  api: Accessor<PlaceApi>
+  boxes: Accessor<Boxes>
+  band: Band
+  morphing: Accessor<boolean>
+  tab: () => HTMLButtonElement | null
+} {
   const rem = remToPx(1)
   const service = useMachine({
     machine: place,
@@ -196,5 +202,5 @@ export function createPlace(options: {
       return settled ? settle(painted, now, panel) : morphFromPainted(painted, now, panel)
     }),
   )
-  return {api, boxes, band, morphing: () => morph.loading}
+  return {api, boxes, band, morphing: () => morph.loading, tab: () => dom.getTabEl(service.scope)}
 }

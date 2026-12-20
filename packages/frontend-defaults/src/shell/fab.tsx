@@ -103,7 +103,6 @@ function fabClass(options: {towardStart: boolean; footer: boolean}): string {
 
 export function ShellFab(props: {
   ref: (el: HTMLButtonElement) => void
-  tabRef: (el: HTMLButtonElement) => void
   open: () => boolean
   working: () => boolean
   avoid: () => EmitterRect | undefined
@@ -143,7 +142,6 @@ export function ShellFab(props: {
       locked={props.locked}
       working={props.working}
       waiting={() => props.waiting().length}
-      tabRef={props.tabRef}
     >
       {(place) => {
         const towardStart = () => badge() !== null && rightHalf() && !place.footer()

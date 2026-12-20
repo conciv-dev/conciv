@@ -112,7 +112,6 @@ function RootChrome() {
       <Show when={chrome.shown()}>
         <ShellFab
           ref={chrome.fab}
-          tabRef={chrome.tab}
           open={chrome.open}
           working={chrome.working}
           avoid={chrome.avoid}

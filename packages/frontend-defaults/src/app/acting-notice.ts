@@ -13,7 +13,7 @@ import {useEngine, useRpc} from './engine-provider.js'
 
 type ActingInput = {
   readonly active: Accessor<string | undefined>
-  readonly panelOpen: Accessor<boolean>
+  readonly opened: Accessor<boolean>
   readonly open: (sessionId: string) => Promise<void>
 }
 
@@ -37,7 +37,7 @@ function showActing(input: ActingNotice, session: BrowserTabActing): void {
   const name = (harnessId ? input.agentName(harnessId) : undefined) ?? input.title(session.sessionId) ?? UNNAMED_AGENT
   const title = `${name} is acting on this page`
   createKeyed(
-    () => !(input.panelOpen() && input.active() === session.sessionId),
+    () => !(input.opened() && input.active() === session.sessionId),
     () => {
       input.notices.notify(title, {
         key,
@@ -58,7 +58,7 @@ function showActing(input: ActingNotice, session: BrowserTabActing): void {
     },
   )
   createKeyed(
-    () => !input.panelOpen(),
+    () => !input.opened(),
     () => {
       input.attention.notify({id: key, title, sessionId: session.sessionId, until: 'settled'})
       onCleanup(() => input.attention.clear(key))

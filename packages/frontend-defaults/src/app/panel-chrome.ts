@@ -2,6 +2,7 @@ import {createEffect, createMemo, createReaction, createSignal, onCleanup, onMou
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {useMatches, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import type {PanelDefinition} from '@conciv/protocol/widget'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {
@@ -40,7 +41,6 @@ type PanelChrome = {
   place: PanelPlace
   shell: (element: HTMLElement) => void
   fab: (element: HTMLButtonElement) => void
-  tab: (element: HTMLButtonElement) => void
   screen: Accessor<ShellScreen>
   open: Accessor<boolean>
   shown: Accessor<boolean>
@@ -89,6 +89,7 @@ function makePanelChrome(): PanelChrome {
   const route = useRoutedSessions()
   const events = hostEvents(platform.host)
   const settings = useSettings()
+  const layers = useLayers()
   const connected = useConnected()
   const liveSessions = useLiveSessions()
   const preferences = usePreferences()
@@ -96,13 +97,16 @@ function makePanelChrome(): PanelChrome {
   const screen = useMatches({
     select: (matches) => matches.findLast((match) => match.context.shell)?.context.shell?.screen ?? 'closed',
   })
-  const shutterOpen = useRouterState({select: (state) => state.location.search.open === true})
+  const addressOpen = useRouterState({select: (state) => state.location.search.open === true})
   const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
-  const panelOpen = () => screen() === 'panel' && shutterOpen()
+  const opened = () => screen() === 'panel' && addressOpen()
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
+  let rootEl: HTMLElement | undefined
+  let fabEl: HTMLButtonElement | undefined
+  let held: HTMLElement | null = null
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
   const kept = createKeptPlace(seed, layout.viewport)
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
@@ -121,13 +125,11 @@ function makePanelChrome(): PanelChrome {
       save: (value) => {
         const prior = kept.place.value()
         kept.place.save(value)
-        if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) {
-          focusWhenShown(() => (value.kind === 'docked' ? tabShown() : launcherVisible()))
-        }
+        if (!opened() && dockAllowed() && prior.kind !== value.kind) whenPartShows(partShows)
       },
     },
     seed,
-    open: panelOpen,
+    open: opened,
     sheet,
     launcherShown,
     dockAllowed,
@@ -145,14 +147,24 @@ function makePanelChrome(): PanelChrome {
   })
   const tabShown = createMemo(() => launcherPlace.boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => launcherPlace.boxes().launcher.shown)
-  const focusWhenShown = createReaction(() => (tabShown() ? tabEl : fabEl)?.focus())
+  const partShows = createMemo(() => launcherShown() && !layers.anyHiding() && (tabShown() || launcherVisible()))
+  const landed = (element: HTMLElement | null | undefined): boolean => {
+    element?.focus()
+    return element?.matches(':focus') === true
+  }
+  const focusPart = (): void => {
+    if (opened() || !rootEl?.isConnected || hostFocusTarget(rootEl)) return
+    if (partShows() && (landed(launcherPlace.tab()) || landed(fabEl))) return
+    whenPartShows(partShows)
+  }
+  const whenPartShows = createReaction(() => requestAnimationFrame(focusPart))
   const panelSize = createPanelSize({
     layout,
     boxes: launcherPlace.boxes,
     sheet,
     dock,
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
-    isOpen: panelOpen,
+    isOpen: opened,
     open: () => void verbs.open(),
     close: () => void verbs.close(),
   })
@@ -166,7 +178,7 @@ function makePanelChrome(): PanelChrome {
     morphing: launcherPlace.morphing,
     sheet,
     positionable: () => dockAllowed() && !phone(),
-    movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
+    movable: () => opened() && !phone() && settings.surface !== 'dock',
     magnetic: kept.magnetic.value,
     toggleMagnetic: () => {
       kept.magnetic.set(!kept.magnetic.value())
@@ -178,7 +190,7 @@ function makePanelChrome(): PanelChrome {
     },
   }
   const digitObstacle = createMemo((): EmitterRect | undefined => {
-    if (!panelOpen() || settings.surface === 'dock') return undefined
+    if (!opened() || settings.surface === 'dock') return undefined
     const box = launcherPlace.boxes().panel.box
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
@@ -187,15 +199,9 @@ function makePanelChrome(): PanelChrome {
   const waiting = followCoreAttention({
     liveSessions,
     active: () => route().routed,
-    panelOpen,
+    opened,
     working,
   })
-
-  let rootEl: HTMLElement | undefined
-  let fabEl: HTMLButtonElement | undefined
-  let tabEl: HTMLButtonElement | undefined
-  let pendingFabFocus = false
-  let hostRestoreTarget: HTMLElement | null = null
 
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
     if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
@@ -203,7 +209,7 @@ function makePanelChrome(): PanelChrome {
     return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
   }
   const reportPanelState = () => {
-    const open = panelOpen()
+    const open = opened()
     events.dispatchEvent(
       new CustomEvent(PANEL_TOGGLED_EVENT, {
         detail: {
@@ -218,7 +224,7 @@ function makePanelChrome(): PanelChrome {
     )
   }
   const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
+    if (!opened() && settings.surface !== 'dock') held = (rootEl && hostFocusTarget(rootEl)) ?? held
     return openPanelOn(router, {
       waitingOn: sessionId,
       onPanel: screen() === 'panel',
@@ -227,28 +233,16 @@ function makePanelChrome(): PanelChrome {
   }
   followActingNotice({
     active: () => route().routed,
-    panelOpen,
+    opened,
     open: (sessionId) => showPanel(undefined, sessionId),
   })
-  const closePanel = (restoreFocus = true): Promise<void> => {
+  const closePanel = (restoreFocus = true, go = (): Promise<void> => setShutter(router, false)): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
-    const captured = hostRestoreTarget
-    hostRestoreTarget = null
-    return setShutter(router, false).then(() => {
-      if (!restoreFocus) return
-      if (captured?.isConnected) {
-        captured.focus()
-        return
-      }
-      if (tabEl?.isConnected) {
-        tabEl.focus()
-        return
-      }
-      if (fabEl?.isConnected) {
-        fabEl.focus()
-        return
-      }
-      pendingFabFocus = true
+    return go().then(() => {
+      if (opened() || !rootEl?.isConnected) return
+      const host = held
+      held = null
+      if (restoreFocus && !hostFocusTarget(rootEl) && !landed(host)) focusPart()
     })
   }
   const openStoredOnLoad = createReaction(() => {
@@ -256,7 +250,7 @@ function makePanelChrome(): PanelChrome {
   })
   openStoredOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
-    if (!preferences.stored().closeOnOutsideClick || !panelOpen() || settings.surface === 'dock') return
+    if (!preferences.stored().closeOnOutsideClick || !opened() || settings.surface === 'dock') return
     const root = rootEl?.getRootNode()
     const widget = root instanceof ShadowRoot ? root.host : rootEl
     if (widget && !event.composedPath().includes(widget)) void closePanel(false)
@@ -277,14 +271,14 @@ function makePanelChrome(): PanelChrome {
       return showPanel()
     },
     close: () => {
-      if (screen() === 'login') return router.navigate({to: '/', search: {open: undefined}})
-      return panelOpen() || (screen() === 'closed' && shutterOpen()) ? closePanel() : Promise.resolve()
+      if (screen() === 'login') return closePanel(true, () => router.navigate({to: '/', search: {open: undefined}}))
+      return opened() || (screen() === 'closed' && addressOpen()) ? closePanel() : Promise.resolve()
     },
-    toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
+    toggle: () => (revealDock() || !opened() ? showPanel() : closePanel()),
   }
 
   createEffect(() => {
-    panelOpen()
+    opened()
     connected()
     launcherShown()
     launcherPlace.boxes()
@@ -293,7 +287,7 @@ function makePanelChrome(): PanelChrome {
     let frame = 0
     const tick = () => {
       const rect = mascotRect()
-      const key = panelOpen() ? 'open' : rect ? [rect.x, rect.y, rect.width, rect.height].join(':') : 'none'
+      const key = opened() ? 'open' : rect ? [rect.x, rect.y, rect.width, rect.height].join(':') : 'none'
       if (key === lastKey) {
         stableFrames += 1
       }
@@ -310,7 +304,7 @@ function makePanelChrome(): PanelChrome {
 
   onMount(() => {
     const opensOnLoad = () =>
-      (settings.surface === 'dock' && screen() === 'panel' && !shutterOpen()) ||
+      (settings.surface === 'dock' && screen() === 'panel' && !addressOpen()) ||
       (settings.defaultOpen && screen() === 'closed')
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
@@ -335,15 +329,9 @@ function makePanelChrome(): PanelChrome {
     widget: () => rootEl,
     place,
     shell: (element) => (rootEl = element),
-    fab: (element) => {
-      fabEl = element
-      if (!pendingFabFocus) return
-      pendingFabFocus = false
-      element.focus()
-    },
-    tab: (element) => (tabEl = element),
+    fab: (element) => (fabEl = element),
     screen,
-    open: panelOpen,
+    open: opened,
     shown: launcherShown,
     working,
     waiting,

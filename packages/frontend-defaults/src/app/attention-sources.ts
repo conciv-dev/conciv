@@ -8,7 +8,7 @@ import type {LiveSessions} from './live-sessions.js'
 type CoreAttention = {
   readonly liveSessions: LiveSessions
   readonly active: Accessor<string | undefined>
-  readonly panelOpen: Accessor<boolean>
+  readonly opened: Accessor<boolean>
   readonly working: Accessor<boolean>
 }
 
@@ -53,16 +53,16 @@ export function followCoreAttention(input: CoreAttention): Accessor<readonly Att
     () => (input.working() ? input.active() : undefined),
     (sessionId) =>
       onCleanup(() => {
-        if (untrack(input.panelOpen)) return
+        if (untrack(input.opened)) return
         attention.notify({id: `reply:${sessionId}`, title: REPLY_READY, sessionId, until: 'seen'})
       }),
   )
 
   createKeyed(
-    () => (input.panelOpen() ? {sessionId: input.active()} : undefined),
+    () => (input.opened() ? {sessionId: input.active()} : undefined),
     ({sessionId}) => attention.seen(sessionId),
     {equals: (previous, next) => previous.sessionId === next.sessionId},
   )
 
-  return createMemo(() => (input.panelOpen() ? [] : attention.notices()))
+  return createMemo(() => (input.opened() ? [] : attention.notices()))
 }

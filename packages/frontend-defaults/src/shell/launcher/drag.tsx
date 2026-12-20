@@ -94,7 +94,6 @@ export function DraggableLauncher(props: {
   locked: () => boolean
   working: () => boolean
   waiting: () => number
-  tabRef: (element: HTMLButtonElement) => void
   children: (launcher: {footer: Accessor<boolean>}) => JSX.Element
 }): JSX.Element {
   const footer = (): boolean => props.boxes().launcher.foot
@@ -133,7 +132,6 @@ export function DraggableLauncher(props: {
               data-conciv-fab
               data-conciv-suppressed={props.suppressed()}
               inert={props.suppressed() !== undefined}
-              ref={props.tabRef}
             >
               <EdgeTabFace
                 edge={tab().edge}

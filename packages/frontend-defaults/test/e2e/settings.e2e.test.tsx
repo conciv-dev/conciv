@@ -374,7 +374,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, a close racing an open leaves the composer the user focused alone, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
@@ -433,6 +433,20 @@ describe('the general settings change the panel', () => {
     unsubscribe()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+
+    await widget.run('open')
+    await user.click(await screen.findByRole('tab', {name: 'Chat'}))
+    render(() => <button type="button">The host page button</button>)
+    const hostButton = screen.getByRole('button', {name: 'The host page button'})
+    await user.click(hostButton)
+    await expect.element(panel).not.toBeVisible()
+    await widget.run('open')
+    const composer = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    expect(hostButton).toHaveFocus()
+    await user.click(composer)
+    await expect.element(composer).toHaveFocus()
+    await Promise.all([widget.run('close'), widget.run('open')])
+    await expect.element(composer).toHaveFocus()
     cleanup()
 
     await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel?open=true']})})
