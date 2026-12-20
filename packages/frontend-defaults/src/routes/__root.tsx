@@ -17,14 +17,8 @@ import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import {
-  DOCK_REVEAL_EVENT,
-  PANEL_TOGGLED_EVENT,
-  type WidgetDockRevealDetail,
-  type WidgetPanelToggledDetail,
-} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
-import {hostEvents, usePlatform} from '../app/platform.js'
+import {reportPanelToHost, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
 import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
 import {useHostTheme, usePreferences, useSettings} from '../app/preferences-provider.js'
@@ -124,7 +118,6 @@ function AppRoot() {
 
 function RootChrome(props: {session: () => string | null}) {
   const platform = usePlatform()
-  const events = hostEvents(platform.host)
   const settings = useSettings()
   const theme = useHostTheme()
   const connected = useConnected()
@@ -173,21 +166,13 @@ function RootChrome(props: {session: () => string | null}) {
     const rect = fabEl?.getBoundingClientRect()
     return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
   }
-  const reportPanelState = () => {
-    const open = panelOpen()
-    events.dispatchEvent(
-      new CustomEvent(PANEL_TOGGLED_EVENT, {
-        detail: {
-          widget: platform.id,
-          open,
-          connected: connected(),
-          mascotRect: open ? null : mascotRect(),
-        } satisfies WidgetPanelToggledDetail,
-        bubbles: true,
-        composed: true,
-      }),
-    )
-  }
+  const {report, revealDock} = reportPanelToHost({
+    host: platform.host,
+    id: platform.id,
+    open: panelOpen,
+    connected,
+    mascotRect,
+  })
   const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
     if (!panelOpen()) focus.capture()
     if (sessionId !== undefined)
@@ -216,25 +201,15 @@ function RootChrome(props: {session: () => string | null}) {
     const widget = root instanceof ShadowRoot ? root.host : rootEl
     if (widget && !event.composedPath().includes(widget)) void closePanel(false)
   })
-  const revealDock = (): boolean =>
-    settings.surface === 'dock' &&
-    !events.dispatchEvent(
-      new CustomEvent(DOCK_REVEAL_EVENT, {
-        detail: {widget: platform.id} satisfies WidgetDockRevealDetail,
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    )
   const open = () => {
-    revealDock()
+    if (settings.surface === 'dock') revealDock()
     return openPanel()
   }
   const close = () => {
     if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
     return panelOpen() || (onClosed() && addressOpen()) ? closePanel() : Promise.resolve()
   }
-  const toggle = () => (revealDock() || !panelOpen() ? openPanel() : closePanel())
+  const toggle = () => ((settings.surface === 'dock' && revealDock()) || !panelOpen() ? openPanel() : closePanel())
 
   createEffect(() => {
     panelOpen()
@@ -253,7 +228,7 @@ function RootChrome(props: {session: () => string | null}) {
       if (key !== lastKey) {
         lastKey = key
         stableFrames = 0
-        reportPanelState()
+        report()
       }
       if (stableFrames < 6) frame = requestAnimationFrame(tick)
     }
@@ -265,7 +240,7 @@ function RootChrome(props: {session: () => string | null}) {
     const opensOnLoad = () =>
       (settings.surface === 'dock' && onPanel() && !addressOpen()) || (settings.defaultOpen && onClosed())
     if (opensOnLoad()) void openPanel(SYSTEM_MOVE)
-    makeEventListener(window, 'resize', reportPanelState)
+    makeEventListener(window, 'resize', report)
     onCleanup(platform.panel.setTarget({open, close, toggle}))
   })
 
@@ -281,7 +256,7 @@ function RootChrome(props: {session: () => string | null}) {
   )
 
   const switchQuick = () => {
-    const revealed = revealDock()
+    const revealed = settings.surface === 'dock' && revealDock()
     if (onQuick()) {
       if (!revealed) leaveQuick()
       return

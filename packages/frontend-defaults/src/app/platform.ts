@@ -5,6 +5,12 @@ import type {GrabProvider} from '@conciv/grab'
 import type {PanelProxy} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
+import {
+  DOCK_REVEAL_EVENT,
+  PANEL_TOGGLED_EVENT,
+  type WidgetDockRevealDetail,
+  type WidgetPanelToggledDetail,
+} from '@conciv/types/event-bus'
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
@@ -12,6 +18,41 @@ import {createSimpleContext} from './simple-context.js'
 
 export function hostEvents(host: Platform['host']): EventTarget {
   return host.kind === 'element' ? host.el : window
+}
+
+export function reportPanelToHost(input: {
+  host: Platform['host']
+  id: string
+  open: () => boolean
+  connected: () => boolean
+  mascotRect: () => {x: number; y: number; width: number; height: number} | null
+}): {report: () => void; revealDock: () => boolean} {
+  const events = hostEvents(input.host)
+  const report = () => {
+    const open = input.open()
+    events.dispatchEvent(
+      new CustomEvent(PANEL_TOGGLED_EVENT, {
+        detail: {
+          widget: input.id,
+          open,
+          connected: input.connected(),
+          mascotRect: open ? null : input.mascotRect(),
+        } satisfies WidgetPanelToggledDetail,
+        bubbles: true,
+        composed: true,
+      }),
+    )
+  }
+  const revealDock = (): boolean =>
+    !events.dispatchEvent(
+      new CustomEvent(DOCK_REVEAL_EVENT, {
+        detail: {widget: input.id} satisfies WidgetDockRevealDetail,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    )
+  return {report, revealDock}
 }
 
 export type ConcivTimings = {
