@@ -13,14 +13,6 @@ export function paintedBackground(element: Element | null): string | undefined {
   return UNPAINTED.includes(color) ? paintedBackground(element.parentElement) : color
 }
 
-export const CONCIV_HIDDEN_WARNING =
-  'conciv\'s own panel was left out of this capture; turn on Settings > Advanced > "Let the agent inspect conciv" to include it'
-
-export function concivHiddenWarnings(page: Pick<Page, 'document'>, inspectable: boolean): string[] {
-  if (inspectable) return []
-  return page.document.querySelector(CONCIV_UI_SELECTOR) === null ? [] : [CONCIV_HIDDEN_WARNING]
-}
-
 export type PageScreenshot = {width: number; height: number; warnings?: string[]; data: Uint8Array<ArrayBuffer>}
 
 function readable(page: Page, selector: string): boolean {
@@ -39,12 +31,9 @@ export async function screenshot(
   inspectable: boolean,
 ): Promise<PageScreenshot> {
   const requested = input.exclude ?? []
-  const warnings = [
-    ...requested
-      .filter((selector) => !readable(page, selector))
-      .map((selector) => `ignored invalid selector: ${selector}`),
-    ...concivHiddenWarnings(page, inspectable),
-  ]
+  const warnings = requested
+    .filter((selector) => !readable(page, selector))
+    .map((selector) => `ignored invalid selector: ${selector}`)
   const shown = page.scope === page.document ? page.document.documentElement : page.body
   const capture = await snapdom(shown, {
     clip: 'viewport',
