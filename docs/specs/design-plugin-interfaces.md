@@ -1126,3 +1126,32 @@ generated its CSS. Observing `@import 'tailwindcss'` before Tailwind expands it 
 plugin API's `bundler.transform` states no ordering. The first thing to establish is what our hook
 actually receives for a Tailwind v4 and an UnoCSS project; if it is the unexpanded source, this source
 needs an ordering guarantee from the plugin API before it is worth building.
+
+## Figma has a second door, and it is the one Figma intends
+
+The REST API is not the only way in. The Figma desktop app runs a Dev Mode MCP server on
+`http://127.0.0.1:3845/mcp`, and it is a different proposition from the REST file endpoint in three ways
+that matter to us.
+
+It costs nothing. The REST file endpoints are rate limited per file and, under load, per account: an
+afternoon of ordinary development exhausted them, and both `/nodes` and the cheap `?depth=1` probe
+answered 429 for files that had never been read. The local server has no such limit and needs no
+personal access token, because it speaks to the document the user already has open.
+
+It names the design's own tokens. `get_variable_defs` answers with the vocabulary the designer wrote —
+`Padding/16px: 16`, `font/size/sm: 14`, `radius/radius-999: 999`, `shadow/xs` as a real effect. Our FOM
+carries `variables` as opaque alias ids and throws the names away, so today a design that says
+"Padding/16px" reaches the agent as the number 16. With both vocabularies in hand the ladder reads from
+both ends: the design calls this `Padding/16px`, the project writes it `gap-4`, and the hint can say so.
+
+It is the surface Figma supports for design-to-code, so it tracks what Figma means rather than what the
+file format happens to expose.
+
+It does not replace the REST source. `get_metadata` answers geometry and names as XML, not the node
+facts a FOM needs — no auto-layout, sizing, constraints, fills or typography — so a FOM built from it
+needs `get_design_context` and a reader of its own. It also requires the desktop app to be running with
+the file open, which an agent on a server does not have.
+
+So it is a second `DesignSource` Layer, chosen when it is there, with REST as the fallback — the same
+shape as the two measurer backends. The first thing it should carry across is the variable names, since
+that is the half of the ladder we are missing and no amount of CSS harvesting can supply it.
