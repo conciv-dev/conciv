@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readHints} from '../../src/hint/hints.js'
+import {readHints} from '../../src/hints/hint-reader.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'

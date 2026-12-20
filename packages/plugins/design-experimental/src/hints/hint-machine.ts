@@ -1,4 +1,4 @@
-import type {Hint} from '../hints/hint.js'
+import type {Hint} from './hint.js'
 import type {Machine} from '../model/machine.js'
 import type {Hashed, Tree} from '../model/tree.js'
 import type {Attached} from '../model/view.js'
