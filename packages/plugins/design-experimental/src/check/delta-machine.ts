@@ -8,8 +8,11 @@ import type {CssomNode, Measured} from '../model/nodes.js'
 import type {Hashed} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
+import {agreementAt} from './stated-tree.js'
+import type {Agreement} from './spacing-scorer.js'
 
 export type DeltaInput = Hashed & {
+  readonly agreements: Readonly<Record<string, Agreement>>
   readonly hints: readonly Hint[]
   readonly observed: readonly Measured[]
   readonly pairs: readonly Edge[]
@@ -29,6 +32,8 @@ const NO_DELTAS: readonly Delta[] = []
 const BOTH_EDGES = 2
 
 const AXES = 3
+
+const GROUPINGS = 2
 
 type Outcome = {readonly verdict: Delta['honoured']; readonly observed: string | null; readonly alternatives: number}
 
@@ -105,7 +110,28 @@ const unscored = (style: CssomNode, properties: readonly string[]): Outcome => (
   alternatives: ONE,
 })
 
-const score = (input: {readonly hint: Hint; readonly target: string; readonly measured: Measured}): Outcome | null => {
+const VERDICTS: Readonly<Record<Agreement, Delta['honoured']>> = {
+  agrees: 'honoured',
+  differs: 'violated',
+  unstated: 'advisory',
+}
+
+const grouping = (input: {
+  readonly agreement: Agreement
+  readonly style: CssomNode
+  readonly properties: readonly string[]
+}): Outcome => ({
+  verdict: VERDICTS[input.agreement],
+  observed: observedIn(input.style, input.properties),
+  alternatives: input.agreement === 'unstated' ? ONE : GROUPINGS,
+})
+
+const score = (input: {
+  readonly hint: Hint
+  readonly target: string
+  readonly measured: Measured
+  readonly agreement: Agreement
+}): Outcome | null => {
   const style = input.measured.cssom.byKey[input.target]
   const box = input.measured.dom.byKey[input.target]?.box
   if (style === undefined || box === undefined) return null
@@ -113,8 +139,8 @@ const score = (input: {readonly hint: Hint; readonly target: string; readonly me
   const extent = Math.max(box.w, box.h)
   if (hint.kind === 'flow') return scoreFlow(hint, style)
   if (hint.kind === 'escape') return scoreEscape(hint, style, extent)
-  if (hint.kind === 'gap') return unscored(style, GAP_PROPERTIES[hint.axis])
-  if (hint.kind === 'pad') return unscored(style, PAD_PROPERTIES)
+  if (hint.kind === 'gap') return grouping({agreement: input.agreement, style, properties: GAP_PROPERTIES[hint.axis]})
+  if (hint.kind === 'pad') return grouping({agreement: input.agreement, style, properties: PAD_PROPERTIES})
   if (hint.kind === 'fill' || hint.kind === 'align') return unscored(style, NO_PROPERTIES)
   return ABSENT
 }
@@ -135,8 +161,9 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const target = hint.target.key
     const pair = pairs.get(target)
     if (pair === undefined) return NO_DELTAS
+    const agreement = agreementAt({agreements: input.agreements, key: target})
     const scored = input.observed.flatMap((measured) => {
-      const outcome = score({hint, target, measured})
+      const outcome = score({hint, target, measured, agreement})
       return outcome === null ? [] : [outcome]
     })
     const outcome = worst(scored)

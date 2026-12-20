@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {deltaMachine} from '../../src/check/delta-machine.js'
+import {readAgreements} from '../../src/check/stated-tree.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
@@ -135,7 +136,9 @@ describe('the check reads a built region against the design it came from', () =>
   const check = (style: CssomNode) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 1, fingerprints: null})
-    const observed = [measure(style)]
+    const built = measure(style)
+    const observed = [built]
+    const agreements = readAgreements({design, page: built, mapping})
     const hints = readHints({
       design,
       page: {root, byKey: {'0': root, '1': left, '2': right}},
@@ -145,10 +148,13 @@ describe('the check reads a built region against the design it came from', () =>
       unit: null,
       region: REGION,
     })
-    return {hints, deltas: deltaMachine({hash: 'one', hints, observed, pairs: edges, region: REGION}, null).deltas}
+    return {
+      hints,
+      deltas: deltaMachine({hash: 'one', agreements, hints, observed, pairs: edges, region: REGION}, null).deltas,
+    }
   }
 
-  it('asks for the gap as the token the project names rather than a pixel, leaves the wider gap the page was built with unscored until the scorer reads grouping, and holds the agreeing flow honoured', () => {
+  it('asks for the gap as the token the project names rather than a pixel, keeps the gap of a region root advisory because no distance one level up competes with it, and holds the agreeing flow honoured', () => {
     const built = check({
       key: '0',
       fingerprint: null,
