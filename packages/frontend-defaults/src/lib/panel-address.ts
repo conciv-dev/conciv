@@ -1,14 +1,10 @@
 import {useMatchRoute, useRouterState, type AnyRouter} from '@tanstack/solid-router'
 import type {SYSTEM_MOVE} from '@internal/storage-history'
 
-export function usePanelShutterOpen(): () => boolean {
-  return useRouterState({select: (state) => state.location.search.open === true})
-}
-
 export function usePanelOpen(): () => boolean {
   const matchRoute = useMatchRoute()
   const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const shutterOpen = usePanelShutterOpen()
+  const shutterOpen = useRouterState({select: (state) => state.location.search.open === true})
   const panelPending = matchRoute({to: '/panel', fuzzy: true, pending: true})
   const panelSettled = matchRoute({to: '/panel', fuzzy: true})
   const closedPending = matchRoute({to: '/', pending: true})

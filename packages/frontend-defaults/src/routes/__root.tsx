@@ -33,13 +33,7 @@ import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import {createPlacement} from '../shell/placement.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {createFocusReturn} from '../lib/host-focus.js'
-import {
-  closePanelAddress,
-  openPanelHere,
-  openPanelOnSession,
-  usePanelOpen,
-  usePanelShutterOpen,
-} from '../lib/panel-address.js'
+import {closePanelAddress, openPanelHere, openPanelOnSession, usePanelOpen} from '../lib/panel-address.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
@@ -133,7 +127,6 @@ function RootChrome(props: {session: () => string | null}) {
   const preferences = usePreferences()
   const router = useRouter()
   const matchRoute = useMatchRoute()
-  const addressOpen = usePanelShutterOpen()
   const routerPending = useRouterState({select: (state) => state.status === 'pending'})
   const showing = (opts: UseMatchRouteOptions<RegisteredRouter, string, string>) => {
     const pending = matchRoute({...opts, pending: true})
@@ -141,7 +134,6 @@ function RootChrome(props: {session: () => string | null}) {
     return () => Boolean(routerPending() ? pending() : settled())
   }
   const onPanel = showing({to: '/panel', fuzzy: true})
-  const onClosed = showing({to: '/'})
   const onQuick = showing({to: '/quick'})
   const onLogin = showing({to: '/login'})
   const panelOpen = usePanelOpen()
@@ -196,10 +188,13 @@ function RootChrome(props: {session: () => string | null}) {
       if (restoreFocus) focus.restore()
     })
   }
-  const openStoredOnLoad = createReaction(() => {
-    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && onClosed()) void openPanel(SYSTEM_MOVE)
+  const openOnLoad = createReaction(() => {
+    const docked = settings.surface === 'dock'
+    const hostOpens = settings.defaultOpen
+    const userOpens = !settings.fromHost.defaultOpen && preferences.openOnLoad()
+    if (!panelOpen() && (docked || hostOpens || userOpens)) void openPanel(SYSTEM_MOVE)
   })
-  openStoredOnLoad(() => preferences.status() === 'success')
+  openOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
     if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
     const root = rootEl?.getRootNode()
@@ -243,9 +238,6 @@ function RootChrome(props: {session: () => string | null}) {
   })
 
   onMount(() => {
-    const opensOnLoad = () =>
-      (settings.surface === 'dock' && onPanel() && !addressOpen()) || (settings.defaultOpen && onClosed())
-    if (opensOnLoad()) void openPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', report)
     onCleanup(platform.panel.setTarget({open, close, toggle}))
   })
