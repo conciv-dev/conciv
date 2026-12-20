@@ -13,6 +13,12 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The personal access token is missing, expired or scoped away from this file.',
     fix: 'Ask the user to save a fresh Figma personal access token in the design settings, then call design_get again.',
   },
+  FIGMA_SIGN_IN: {
+    status: 401,
+    message: ({profile}: {profile: string}) => `Figma is not signed in in the browser profile at ${profile}`,
+    why: 'The browser design source reads the editor, and the editor only opens for a signed-in session.',
+    fix: 'Sign in to Figma in the window conciv opened, then call the tool again.',
+  },
   UNPARSED: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,
     why: 'The file is not valid JSX, or it uses syntax the stamper does not read.',

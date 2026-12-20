@@ -2222,6 +2222,14 @@ export declare const designErrors: import("evlog").ErrorCatalog<"design-experime
     readonly why: "The personal access token is missing, expired or scoped away from this file.";
     readonly fix: "Ask the user to save a fresh Figma personal access token in the design settings, then call design_get again.";
   };
+  readonly FIGMA_SIGN_IN: {
+    readonly status: 401;
+    readonly message: ({ profile }: {
+      profile: string;
+    }) => string;
+    readonly why: "The browser design source reads the editor, and the editor only opens for a signed-in session.";
+    readonly fix: "Sign in to Figma in the window conciv opened, then call the tool again.";
+  };
   readonly UNPARSED: {
     readonly message: ({ file, detail }: {
       file: string;
@@ -5750,6 +5758,13 @@ export declare const settleTarget: (input: SettleInput) => Effect$1.Effect<{
   }) => string;
   readonly why: "The page or the pairing search did not finish inside the deadline the call carried.";
   readonly fix: "Read the partial answer, then call again for what it lists as pending.";
+}> | import("evlog").CatalogError<"design-experimental.FIGMA_SIGN_IN", {
+  readonly status: 401;
+  readonly message: ({ profile }: {
+    profile: string;
+  }) => string;
+  readonly why: "The browser design source reads the editor, and the editor only opens for a signed-in session.";
+  readonly fix: "Sign in to Figma in the window conciv opened, then call the tool again.";
 }> | import("evlog").CatalogError<"design-experimental.KEY_REFUSED", {
   readonly status: 401;
   readonly message: "the saved Figma key was refused";

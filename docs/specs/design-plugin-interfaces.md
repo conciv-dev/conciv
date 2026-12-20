@@ -1249,3 +1249,9 @@ The document it answers is the shape the REST reader already parses, so nothing 
 FOM builder, the pairing and the hints do not learn that a third door exists. A browser is expensive to
 open, so one context is held for the plugin's life in a `Scope` and reused across reads, rather than
 paid for per design.
+
+Signing in belongs to the source, not to the person running it. The window the source opens is the
+window the sign-in happens in: when Figma asks for a session, the read says so, holds that window open
+and carries on the moment the session appears. Only when it never does is that a failure, and a named
+one — `FIGMA_SIGN_IN`, which says which profile is signed out and what to do — rather than the editor
+timing out with nothing to act on.

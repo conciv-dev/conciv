@@ -10,7 +10,11 @@ import type {DesignRef} from '../tools/schemas.js'
 
 const EDITOR_TRIES = 90
 
+const SIGN_IN_TRIES = 300
+
 const EDITOR_POLL = '1 second'
+
+const LOGIN_PATH = '/login'
 
 const VIEWPORT = {width: 1440, height: 900}
 
@@ -24,6 +28,31 @@ const apiReady = (page: Page): Promise<boolean> =>
   page.evaluate(() => {
     const held = (globalThis as {figma?: {getNodeById?: unknown}}).figma
     return typeof held?.getNodeById === 'function'
+  })
+
+const askingToSignIn = (page: Page): Promise<boolean> =>
+  page.evaluate((path) => globalThis.location.pathname.startsWith(path), LOGIN_PATH)
+
+const signedIn = (page: Page, profile: string): Effect.Effect<void, DesignError> =>
+  Effect.gen(function* () {
+    const asking = yield* Effect.tryPromise({
+      try: () => askingToSignIn(page),
+      catch: () => designErrors.FIGMA_SIGN_IN({profile}),
+    })
+    if (!asking) return
+    yield* Log.warn('Figma is asking to sign in, conciv is holding the window open until it is', {profile})
+    for (let tries = 0; tries < SIGN_IN_TRIES; tries += 1) {
+      yield* Effect.sleep(EDITOR_POLL)
+      const still = yield* Effect.tryPromise({
+        try: () => askingToSignIn(page),
+        catch: () => designErrors.FIGMA_SIGN_IN({profile}),
+      })
+      if (!still) {
+        yield* Log.info('Figma signed in, the browser design source can read the editor', {profile})
+        return
+      }
+    }
+    return yield* Effect.fail(designErrors.FIGMA_SIGN_IN({profile}))
   })
 
 const settledEditor = (page: Page, ref: DesignRef): Effect.Effect<void, DesignError> =>
@@ -75,6 +104,7 @@ export const figmaBrowserLayer = (options: FigmaBrowserOptions): Layer.Layer<Fig
               },
               catch: (cause) => unreachable(ref, String(cause)),
             })
+            yield* signedIn(page, options.profile)
             yield* settledEditor(page, ref)
             const answered = yield* Effect.tryPromise({
               try: () => readInPage(page, ref),
