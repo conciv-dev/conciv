@@ -55,7 +55,7 @@ A route file holds the route's config (search, `beforeLoad`, loader, `onEnter`).
 ## Side Effects
 
 - `panel._authed.index.tsx`, `quick.tsx`, `panel._authed.$sessionId.tsx`: `sessions.list`/`sessions.resolve` reads through the query cache in `beforeLoad`
-- `__root.tsx:RootChrome`: opens and closes the panel by navigating (`openPanel`, `closePanel`); the open state lives in the `open` search param, and `lib/panel-address.ts` is the one place that reads and writes it: the root, the placement and the launcher all call it instead of being handed the answer
+- `__root.tsx:RootChrome`: the themed element, the panel chrome's context value, the outlet and the launcher, and nothing else — the panel (`lib/panel-address.ts:PanelProvider`), the placement (`shell/placement.ts:PlacementProvider`) and the shortcuts (`shell/shortcuts.ts`) each read what they need where they stand. The open state lives in the `open` search param, and `lib/panel-address.ts` is the one place that reads and writes it
 - `quick.tsx`: `Mod+D` adds a pane; `window` `pointermove`/`pointerup` listeners during resize; navigation to `/pip/$sessionId`
 - `pip.$sessionId.tsx:PipSession`: opens a popup through `openPipWindow`
 - `panel.connect.tsx:ConnectRoute`: no mutation. Each new `servers.bound` (same `apiBase` and token is no change) calls `useEngine().bind(apiBase, token)` in servers mode when the bound engine has another `apiBase`; once the engine is connected the route navigates to `/panel` (replace, `open: true`)

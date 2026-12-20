@@ -7,7 +7,6 @@ import {usePageHost} from '../app/page-host-provider.js'
 import {useHostTheme, usePreferences} from '../app/preferences-provider.js'
 import {LiveSessionsProvider} from '../app/live-sessions.js'
 import {useConnected, useEngine} from '../app/engine-provider.js'
-import {followActingNotice} from '../app/acting-notice.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {PlacementProvider, usePlacement} from '../shell/placement.js'
@@ -83,11 +82,6 @@ function RootChrome() {
     boxes: placement.boxes,
     fab: panel.fab,
     launcher: preferences.launcher,
-  })
-  followActingNotice({
-    active: panel.routed,
-    panelOpen,
-    open: (sessionId) => panel.openPanel(undefined, sessionId),
   })
   onMount(() => onCleanup(platform.panel.setTarget(panel.verbs)))
 

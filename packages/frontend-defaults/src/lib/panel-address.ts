@@ -7,6 +7,7 @@ import type {AttentionNotice} from '../app/attention.js'
 import {usePlatform, revealDock} from '../app/platform.js'
 import {useLiveSessions} from '../app/live-sessions.js'
 import {followCoreAttention} from '../app/attention-sources.js'
+import {followActingNotice} from '../app/acting-notice.js'
 import {createSimpleContext} from '../app/simple-context.js'
 import {useRoutedSessions} from './routed-sessions.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
@@ -174,6 +175,11 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       }
       if (preferences.status() === 'success') openOnLoad()
       else armOpenOnLoad(() => preferences.status() === 'success')
+    })
+    followActingNotice({
+      active: routed,
+      panelOpen,
+      open: (sessionId) => commands.openPanel(undefined, sessionId),
     })
     makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
       if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
