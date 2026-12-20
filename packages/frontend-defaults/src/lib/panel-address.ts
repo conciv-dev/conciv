@@ -1,6 +1,6 @@
 import {useMatchRoute, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import {createReaction, onMount} from 'solid-js'
+import {createReaction, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {PanelDefinition} from '@conciv/protocol/widget'
 import type {AttentionNotice} from '../app/attention.js'
@@ -146,6 +146,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
   name: 'Panel',
   gate: false,
   init: () => {
+    const platform = usePlatform()
     const liveSessions = useLiveSessions()
     const panelOpen = usePanelOpen()
     const routed = () => useRoutedSessions()().routed
@@ -176,6 +177,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       if (preferences.status() === 'success') openOnLoad()
       else armOpenOnLoad(() => preferences.status() === 'success')
     })
+    onMount(() => onCleanup(platform.panel.setTarget(commands.verbs)))
     followActingNotice({
       active: routed,
       panelOpen,

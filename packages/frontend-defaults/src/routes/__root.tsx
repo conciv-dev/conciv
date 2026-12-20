@@ -1,6 +1,6 @@
 import {Outlet, createRootRouteWithContext, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {Show, onCleanup, onMount} from 'solid-js'
+import {Show} from 'solid-js'
 import type {ConcivRouterContext} from '../router.js'
 import {reportPanelToHost, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
@@ -83,8 +83,6 @@ function RootChrome() {
     fab: panel.fab,
     launcher: preferences.launcher,
   })
-  onMount(() => onCleanup(platform.panel.setTarget(panel.verbs)))
-
   createShellShortcuts()
 
   return (
