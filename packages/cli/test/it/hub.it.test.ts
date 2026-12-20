@@ -610,9 +610,9 @@ describe('the hub', () => {
       })
       const pids = PidsSchema.parse(JSON.parse(await announced))
       try {
+        expect(running(pids.hub)).toBe(true)
         process.kill(z.number().parse(agent.pid), 'SIGKILL')
         await once(agent, 'exit')
-        expect(running(pids.hub)).toBe(true)
         await expect.poll(() => running(pids.hub)).toBe(false)
       } finally {
         if (running(pids.hub)) process.kill(pids.hub, 'SIGKILL')
