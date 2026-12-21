@@ -67,6 +67,21 @@ describe('the check reports where the page departs from the design it was built 
       .filter((move) => move.page === page && move.verdict !== DEPARTS)
       .map((move) => `${move.kind} ${move.verdict ?? 'no verdict'}`)
 
+  const departuresIn = (record: RunRecord): readonly string[] =>
+    record.findings
+      .filter((finding) => finding.verdict === DEPARTS)
+      .map((finding) => `${finding.design}/${finding.page} ${finding.kind} ${finding.observed ?? 'nothing observed'}`)
+
+  const departsNowhere = (named: string, record: RunRecord): void => {
+    const departures = departuresIn(record)
+    expect
+      .soft(
+        departures,
+        `${named}: an undeviated page departs nowhere, and this one reports ${departures.join(' | ') || 'no departure'}`,
+      )
+      .toEqual([])
+  }
+
   it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size and a fill whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
     const baseline = await baselineDesign({
       project: PROJECT,
@@ -87,6 +102,8 @@ describe('the check reports where the page departs from the design it was built 
       'every channel has a design node that states the property it deviates',
     ).toEqual(CHANNELS)
 
+    departsNowhere('baseline', baseline)
+
     const pages = new Map<string, string>(baseline.targets.map((target) => [target.channel, target.page ?? '']))
     const scenarios: readonly Scenario[] = baseline.targets.map((target) => ({
       named: target.channel,
@@ -104,6 +121,7 @@ describe('the check reports where the page departs from the design it was built 
     for (const {named, baseline: held, deviated} of differentials) {
       const page = pages.get(named) ?? ''
       expect.soft(held.revision, `${named} did not settle its own baseline first`).toBe('1')
+      departsNowhere(`${named} baseline`, held)
       const recorded = deviated.touched?.page ?? null
       const wanted = page === '' ? null : page
       expect.soft(recorded, `${named}: recorded no touched subtree, so the scenario deviated nothing`).not.toBeNull()
