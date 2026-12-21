@@ -1,6 +1,7 @@
 import {pathToFileURL} from 'node:url'
 import {log} from 'evlog'
 import type {UnpluginOptions} from 'unplugin'
+import {isScriptModule} from './plugin-bundlers.js'
 
 type Transformed = string | {readonly code: string; readonly map?: unknown} | null | undefined | void
 
@@ -172,6 +173,8 @@ export function concivBundlerHooks(halves: Promise<readonly BundlerHalf[]>): Unp
 
   return {
     name: 'conciv:bundler-hooks',
+    transformInclude: isScriptModule,
+    loadInclude: isScriptModule,
     transform,
     resolveId,
     load,
