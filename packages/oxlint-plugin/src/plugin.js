@@ -15,6 +15,7 @@ import noModuleState from './no-module-state.js'
 import noNodeImport from './no-node-import.js'
 import noPredicateWaits from './no-predicate-waits.js'
 import noQueryExistenceAssert from './no-query-existence-assert.js'
+import noLoosePanelCommand from './no-loose-panel-command.js'
 import noSignalRef from './no-signal-ref.js'
 import noSuppressHydrationWarning from './no-suppress-hydration-warning.js'
 import noTeardownHooks from './no-teardown-hooks.js'
@@ -274,6 +275,7 @@ export default {
     'no-of-suffix': noOfSuffix,
     'no-predicate-waits': noPredicateWaits,
     'no-query-existence-assert': noQueryExistenceAssert,
+    'no-loose-panel-command': noLoosePanelCommand,
     'no-signal-ref': noSignalRef,
     'no-suppress-hydration-warning': noSuppressHydrationWarning,
     'no-teardown-hooks': noTeardownHooks,
