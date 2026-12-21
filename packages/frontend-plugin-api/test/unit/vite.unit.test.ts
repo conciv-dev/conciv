@@ -1,13 +1,35 @@
 // @vitest-environment node
+import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build} from 'vite'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
 import {experimental} from '../../src/vite.js'
 
 describe('building a plugin', () => {
+  const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/bundles/${name}`, import.meta.url))
+
+  const copied = (name: string) => {
+    const directory = tempDir(name)
+
+    cpSync(fixture(name), directory, {recursive: true})
+
+    return directory
+  }
+
+  const built = (root: string, entry?: string) =>
+    build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: experimental(entry === undefined ? {} : {entry}),
+      build: {write: false},
+    })
+
   it('the browser part builds to a CommonJS entry with its declarations and manifest, a chunk per lazy import, and Solid left to the app', async () => {
     const output = await build({
-      root: fileURLToPath(new URL('../fixtures/bundles/panel-plugin', import.meta.url)),
+      root: fixture('panel-plugin'),
       configFile: false,
       logLevel: 'silent',
       plugins: experimental(),
@@ -36,28 +58,13 @@ describe('building a plugin', () => {
   })
 
   it('a definition that declares hooks without an engine part to take its id from fails the build', async () => {
-    await expect(
-      build({
-        root: fileURLToPath(new URL('../fixtures/bundles/hooks-without-id', import.meta.url)),
-        configFile: false,
-        logLevel: 'silent',
-        plugins: experimental(),
-        build: {write: false},
-      }),
-    ).rejects.toThrow(
+    await expect(built(fixture('hooks-without-id'))).rejects.toThrow(
       /injects hooks into the host page, so dist\/runtime-entry\.js is keyed by the id the plugin's engine part declares, and no source beside it declares one/,
     )
   })
 
   it('a declaration the build cannot deliver fails the build, naming the import and the property', async () => {
-    const fails = (fixture: string, entry?: string) =>
-      build({
-        root: fileURLToPath(new URL(`../fixtures/bundles/${fixture}`, import.meta.url)),
-        configFile: false,
-        logLevel: 'silent',
-        plugins: experimental(entry === undefined ? {} : {entry}),
-        build: {write: false},
-      })
+    const fails = (name: string, entry?: string) => built(fixture(name), entry)
 
     await expect(fails('hooks-node-import')).rejects.toThrow(
       'node:fs cannot be part of dist/runtime-entry.js: what hooks injects runs in the host page, where no node: module exists',
@@ -65,18 +72,55 @@ describe('building a plugin', () => {
     await expect(fails('hooks-wrong-key', 'src/plugin-experimental.js')).rejects.toThrow(
       "defineBundlerHook declares a plugin's bundler side, which the build splits out of hooks, so it cannot be declared as bundler",
     )
+    await expect(fails('hooks-conditional', 'src/plugin-experimental.js')).rejects.toThrow(
+      'may only register its hooks, one call per statement (ctx.inject(...), ctx.transform(...), ctx.resolveId(...), ctx.load(...)), so the build can prove what runs on the page: it found `if (enabled) ctx.inject(() => void install())`',
+    )
+    await expect(fails('hooks-local-binding', 'src/plugin-experimental.js')).rejects.toThrow(
+      "so the build can prove what runs on the page: it found `const name = 'conciv-fixture'`",
+    )
+    await expect(fails('hooks-nested-inject', 'src/plugin-experimental.js')).rejects.toThrow(
+      "every ctx.inject of defineBundlerHook must stand as its own statement in the declaration body, so the build can prove it runs: it found `ctx.inject(() => void window.dispatchEvent(new Event('conciv-fixture')))`",
+    )
+    await expect(fails('hooks-made-function', 'src/plugin-experimental.js')).rejects.toThrow(
+      'ctx.inject must be handed a function written there, because the build lifts it into the page: it found `ctx.inject(makeHook())`',
+    )
+    await expect(fails('hooks-dynamic-enforce', 'src/plugin-experimental.js')).rejects.toThrow(
+      'the enforce of a definition that declares hooks must be written there as a string, because the page reads it out of the half the build emits: it found `order`',
+    )
+    await expect(fails('hooks-unread-id', 'src/plugin-experimental.js')).rejects.toThrow(
+      "src/plugin.js declares a plugin's engine part whose id the build cannot read, so write it there as a string literal",
+    )
+  })
+
+  it('the half the host page loads carries every module binding the injected function reaches', async () => {
+    const root = copied('hooks-module-scope')
+
+    await built(root, 'src/plugin-experimental.js')
+
+    const half = readFileSync(join(root, 'dist/runtime-entry.js'), 'utf8')
+
+    expect(half).toContain('fallback-event')
+    expect(half).toContain('computed-event')
+    expect(half).toContain('loop-event')
+    expect(half).toContain('param-default-event')
+    expect(half).toContain('install-ran')
+  })
+
+  it('a build that no longer declares hooks drops the halves it emitted before', async () => {
+    const root = copied('panel-plugin')
+
+    mkdirSync(join(root, 'dist'), {recursive: true})
+    writeFileSync(join(root, 'dist/runtime-entry.js'), 'export const definition = {}\n')
+    writeFileSync(join(root, 'dist/bundler-hooks.js'), 'export default () => {}\n')
+
+    await built(root)
+
+    expect(existsSync(join(root, 'dist/runtime-entry.js'))).toBe(false)
+    expect(existsSync(join(root, 'dist/bundler-hooks.js'))).toBe(false)
   })
 
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {
-    await expect(
-      build({
-        root: fileURLToPath(new URL('../fixtures/bundles/bundles-effect', import.meta.url)),
-        configFile: false,
-        logLevel: 'silent',
-        plugins: experimental(),
-        build: {write: false},
-      }),
-    ).rejects.toThrow(
+    await expect(built(fixture('bundles-effect'))).rejects.toThrow(
       'effect/Schema is not a module the conciv app provides to plugins: effect, @conciv/frontend-plugin-api, @conciv/protocol/schema/rpc, zod, @conciv/errors, solid-js, solid-js/web, solid-js/store, @conciv/client, @conciv/frontend-plugin-api/page, @conciv/frontend-plugin-api/grab',
     )
   })

@@ -1,4 +1,4 @@
-import {readdirSync, readFileSync} from 'node:fs'
+import {readdirSync, readFileSync, rmSync} from 'node:fs'
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
 import {build, type Environment, type Plugin} from 'vite'
@@ -55,13 +55,16 @@ function sourceFiles(directory: string): readonly string[] {
     .map((entry) => path.join(entry.parentPath, entry.name))
 }
 
-function engineIds(root: string, entry: string): readonly string[] {
+function engineIds(root: string, entry: string): {readonly ids: readonly string[]; readonly problem?: string} {
   const directory = path.dirname(entry)
   const found = sourceFiles(directory)
     .filter((file) => file !== entry)
-    .map((file) => declaredId(readFileSync(file, 'utf8'), langOf(file)))
+    .map((file) => ({file, declared: declaredId(readFileSync(file, 'utf8'), langOf(file))}))
+  const unread = found.find((one) => one.declared.problem !== undefined)
 
-  return [...new Set(found.filter((id) => id !== undefined))].sort()
+  if (unread !== undefined) return {ids: [], problem: `${named(root, unread.file)} ${unread.declared.problem ?? ''}`}
+
+  return {ids: [...new Set(found.map((one) => one.declared.id).filter((id) => id !== undefined))].toSorted()}
 }
 
 function fileOf(id: string): string {
@@ -151,9 +154,11 @@ export async function emitPageHooks(options: PageHooksOptions): Promise<void> {
   const problem = hooksProblem(code, lang)
 
   if (problem !== undefined) throw new Error(`${entry}: ${problem}`)
-  if (!injectsOnPage(code, lang)) return
+  if (!injectsOnPage(code, lang)) return void rmSync(hooksFile, {force: true})
 
-  const ids = engineIds(options.root, entry)
+  const {ids, problem: unread} = engineIds(options.root, entry)
+
+  if (unread !== undefined) throw new Error(unread)
 
   if (ids.length !== 1)
     throw new Error(
@@ -164,7 +169,9 @@ export async function emitPageHooks(options: PageHooksOptions): Promise<void> {
 
   const source = pageHooksSource(code, lang, ids[0] ?? '')
 
-  if (source !== undefined) await buildPageHooks(options.root, entry, hooksFile, source)
+  if (source === undefined) return void rmSync(hooksFile, {force: true})
+
+  await buildPageHooks(options.root, entry, hooksFile, source)
 }
 
 async function buildBundlerHooks(root: string, entry: string, hooksFile: string, source: string): Promise<void> {
@@ -222,7 +229,9 @@ function splitEntry(file: string): string {
  * injected functions guarded and records the call under `id` on the page, so the app reports what it caught and does
  * not call them a second time. The declaration itself is emitted a third time, as the half that runs inside the
  * bundler, where its `transform`, `resolveId` and `load` may read files. The author writes one file and declares
- * nothing for it; `id` is the plugin's engine id, which the browser definition does not carry.
+ * nothing for it; `id` is the plugin's engine id, read off the `Plugin.define` a source beside the entry imports from
+ * `@conciv/backend-plugin-api`, and a declaration whose shape the build cannot lift truthfully fails the build instead
+ * of emitting something untrue. A build that no longer declares `hooks` deletes both halves it wrote before.
  *
  * @param options - The entry and the bundle to write.
  * @returns The Vite plugins.
@@ -304,9 +313,17 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
       },
       async closeBundle() {
         const lang = langOf(resolved.entry)
-        const bundler = resolved.source === '' ? undefined : bundlerHooksSource(resolved.source, lang)
 
-        if (bundler === undefined) return
+        if (resolved.source === '') return
+
+        const bundler = bundlerHooksSource(resolved.source, lang)
+
+        if (bundler === undefined) {
+          rmSync(path.resolve(resolved.root, hooksFile), {force: true})
+          rmSync(path.resolve(resolved.root, bundlerFile), {force: true})
+
+          return
+        }
 
         await emitPageHooks({root: resolved.root, entry: resolved.entry, outFile: hooksFile})
 
