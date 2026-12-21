@@ -1,105 +1,132 @@
-import {iouNearness, measureNearness} from './geometry.js'
+import {iouNearness, measureNearness, modalOffset, votedOffset} from './geometry.js'
 import {greedySolver} from './greedy.js'
 import {measuredPairing} from './measured.js'
 import {assignmentSolver} from './solver.js'
-import {makeStrategies, type Strategies} from './strategies.js'
+import {makeStrategies, type Stage, type Strategies} from './strategies.js'
 import {treePairing} from './tree-match.js'
 
 const FLAT_ASSIGNMENT = 'flat-assignment'
 
 export const GUMTREE = 'gumtree'
 
+export const MODAL_OFFSET = 'modal-centre-offset'
+
+export const VOTED_OFFSET = 'voted-centre-offset'
+
+const HOUGH =
+  'Ballard, Generalizing the Hough transform to detect arbitrary shapes, Pattern Recognition 13(2):111-122 (1981); Zitova and Flusser, Image registration methods: a survey, Image and Vision Computing 21(11):977-1000 (2003)'
+
+const modalCentreOffset: Stage<'nearness'> = {
+  slot: 'nearness',
+  name: MODAL_OFFSET,
+  does: 'bins the centre offset of every candidate pair and shifts the frame by the mean of the fullest bin, however thin that bin is',
+  cites: HOUGH,
+  use: modalOffset,
+}
+
+const votedCentreOffset: Stage<'nearness'> = {
+  slot: 'nearness',
+  name: VOTED_OFFSET,
+  does: 'votes the same way and shifts only when the fullest bin holds enough pairs and beats the runner up, and otherwise leaves the frame where the page put it',
+  cites: `${HOUGH}; Lowe, Distinctive image features from scale-invariant keypoints, IJCV 60(2):91-110 (2004), section 7.1`,
+  use: votedOffset,
+}
+
 export const designStrategies = (): Strategies =>
   makeStrategies({
-    nearness: [
-      {
-        slot: 'nearness',
-        name: 'normalized-gaussian-wasserstein',
-        does: 'reads two boxes as Gaussians and scores their Wasserstein distance, so a miss on a small box costs what a miss on a large one does',
-        cites:
-          'Wang, Xu, Yang and Yu, A Normalized Gaussian Wasserstein Distance for Tiny Object Detection, arXiv:2110.13389 (2021)',
-        use: measureNearness,
-      },
-      {
-        slot: 'nearness',
-        name: 'intersection-over-union',
-        does: 'scores the shared area over the joined area, which says nothing at all once two boxes stop meeting',
-        cites:
-          'Jaccard, Étude comparative de la distribution florale (1901); Everingham, Van Gool, Williams, Winn and Zisserman, The PASCAL Visual Object Classes Challenge, IJCV 88(2):303-338 (2010)',
-        use: iouNearness,
-      },
-    ],
-    assignment: [
-      {
-        slot: 'assignment',
-        name: 'jonker-volgenant',
-        does: 'solves each connected block of the cost matrix to the optimal one-to-one assignment, refusals priced as their own columns',
-        cites:
-          'Jonker and Volgenant, A shortest augmenting path algorithm for dense and sparse linear assignment problems, Computing 38(4):325-340 (1987)',
-        use: assignmentSolver,
-      },
-      {
-        slot: 'assignment',
-        name: 'greedy-nearest-first',
-        does: 'takes the highest-scoring pair still free, over and over, which is the baseline an optimal solver has to beat',
-        cites: null,
-        use: greedySolver,
-      },
-    ],
-    text: [
-      {
-        slot: 'text',
-        name: 'blind',
-        does: 'drops the text and the label term both, so no content reaches the assignment cost',
-        cites: null,
-        use: 'blind',
-      },
-      {
-        slot: 'text',
-        name: 'dice',
-        does: 'scores the bigram overlap of the two strings and feeds it straight into the cost',
-        cites: 'Dice, Measures of the amount of ecologic association between species, Ecology 26(3):297-302 (1945)',
-        use: 'dice',
-      },
-      {
-        slot: 'text',
-        name: 'none',
-        does: 'takes the text term out and leaves the label term, so content reaches the cost through the layer name alone',
-        cites: null,
-        use: 'none',
-      },
-      {
-        slot: 'text',
-        name: 'levels',
-        does: 'three agreement levels, agree, disagree and missing, each weighted by what the page measures for it',
-        cites:
-          'Fellegi and Sunter, A Theory for Record Linkage, JASA 64(328):1183-1210 (1969); Winkler, Near Automatic Weight Computation in the Fellegi-Sunter Model (1989)',
-        use: 'levels',
-      },
-      {
-        slot: 'text',
-        name: 'frequency',
-        does: 'weights an agreement by how rare the agreeing string is on this page, scaled by the page typical weight',
-        cites:
-          'Winkler, Near Automatic Weight Computation in the Fellegi-Sunter Model of Record Linkage, eqs 3.1a and 3.1b (1989)',
-        use: 'frequency',
-      },
-    ],
-    structure: [
-      {
-        slot: 'structure',
-        name: FLAT_ASSIGNMENT,
-        does: 'scores every candidate pair on geometry, text and what settled below it, then solves the whole page as one assignment',
-        cites: null,
-        use: measuredPairing,
-      },
-      {
-        slot: 'structure',
-        name: GUMTREE,
-        does: 'descends the two trees top down for identical subtrees, then grows the rest bottom up by the dice of what already matched below',
-        cites:
-          'Falleri, Morandat, Blanc, Martinez and Monperrus, Fine-grained and accurate source code differencing, ASE 2014:313-324',
-        use: treePairing,
-      },
-    ],
+    staged: {nearness: [modalCentreOffset, votedCentreOffset], assignment: [], text: [], structure: []},
+    before: {nearness: [{how: 'before', stage: modalCentreOffset}], assignment: [], text: [], structure: []},
+    registered: {
+      nearness: [
+        {
+          slot: 'nearness',
+          name: 'normalized-gaussian-wasserstein',
+          does: 'reads two boxes as Gaussians and scores their Wasserstein distance, so a miss on a small box costs what a miss on a large one does',
+          cites:
+            'Wang, Xu, Yang and Yu, A Normalized Gaussian Wasserstein Distance for Tiny Object Detection, arXiv:2110.13389 (2021)',
+          use: measureNearness,
+        },
+        {
+          slot: 'nearness',
+          name: 'intersection-over-union',
+          does: 'scores the shared area over the joined area, which says nothing at all once two boxes stop meeting',
+          cites:
+            'Jaccard, Étude comparative de la distribution florale (1901); Everingham, Van Gool, Williams, Winn and Zisserman, The PASCAL Visual Object Classes Challenge, IJCV 88(2):303-338 (2010)',
+          use: iouNearness,
+        },
+      ],
+      assignment: [
+        {
+          slot: 'assignment',
+          name: 'jonker-volgenant',
+          does: 'solves each connected block of the cost matrix to the optimal one-to-one assignment, refusals priced as their own columns',
+          cites:
+            'Jonker and Volgenant, A shortest augmenting path algorithm for dense and sparse linear assignment problems, Computing 38(4):325-340 (1987)',
+          use: assignmentSolver,
+        },
+        {
+          slot: 'assignment',
+          name: 'greedy-nearest-first',
+          does: 'takes the highest-scoring pair still free, over and over, which is the baseline an optimal solver has to beat',
+          cites: null,
+          use: greedySolver,
+        },
+      ],
+      text: [
+        {
+          slot: 'text',
+          name: 'blind',
+          does: 'drops the text and the label term both, so no content reaches the assignment cost',
+          cites: null,
+          use: 'blind',
+        },
+        {
+          slot: 'text',
+          name: 'dice',
+          does: 'scores the bigram overlap of the two strings and feeds it straight into the cost',
+          cites: 'Dice, Measures of the amount of ecologic association between species, Ecology 26(3):297-302 (1945)',
+          use: 'dice',
+        },
+        {
+          slot: 'text',
+          name: 'none',
+          does: 'takes the text term out and leaves the label term, so content reaches the cost through the layer name alone',
+          cites: null,
+          use: 'none',
+        },
+        {
+          slot: 'text',
+          name: 'levels',
+          does: 'three agreement levels, agree, disagree and missing, each weighted by what the page measures for it',
+          cites:
+            'Fellegi and Sunter, A Theory for Record Linkage, JASA 64(328):1183-1210 (1969); Winkler, Near Automatic Weight Computation in the Fellegi-Sunter Model (1989)',
+          use: 'levels',
+        },
+        {
+          slot: 'text',
+          name: 'frequency',
+          does: 'weights an agreement by how rare the agreeing string is on this page, scaled by the page typical weight',
+          cites:
+            'Winkler, Near Automatic Weight Computation in the Fellegi-Sunter Model of Record Linkage, eqs 3.1a and 3.1b (1989)',
+          use: 'frequency',
+        },
+      ],
+      structure: [
+        {
+          slot: 'structure',
+          name: FLAT_ASSIGNMENT,
+          does: 'scores every candidate pair on geometry, text and what settled below it, then solves the whole page as one assignment',
+          cites: null,
+          use: measuredPairing,
+        },
+        {
+          slot: 'structure',
+          name: GUMTREE,
+          does: 'descends the two trees top down for identical subtrees, then grows the rest bottom up by the dice of what already matched below',
+          cites:
+            'Falleri, Morandat, Blanc, Martinez and Monperrus, Fine-grained and accurate source code differencing, ASE 2014:313-324',
+          use: treePairing,
+        },
+      ],
+    },
   })
