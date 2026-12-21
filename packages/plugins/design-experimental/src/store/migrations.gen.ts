@@ -136,5 +136,23 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797822300000,
     "hash": "a19ab065ba88e26b17e3853032672de5a8663e398737df75ff825683d218c3cd",
     "name": "20261221030500_run_outcome_counts"
+  },
+  {
+    "sql": [
+      "DROP TABLE `observations`;"
+    ],
+    "bps": true,
+    "folderMillis": 1797845784000,
+    "hash": "83c9a7eb283bbb70215a4456f93cfa5b489f98e5c2d7cf2de64b9dcba10cadef",
+    "name": "20261221093624_drop_observations"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `observations` (\n\t`object_id` text NOT NULL,\n\t`revision` text NOT NULL,\n\t`observation` text NOT NULL,\n\t`width` integer NOT NULL,\n\t`width_from` integer NOT NULL,\n\t`width_to` integer NOT NULL,\n\t`parent_key` text,\n\t`name` text,\n\t`box_x` real,\n\t`box_y` real,\n\t`box_w` real,\n\t`box_h` real,\n\t`text` text,\n\t`fingerprint` text,\n\t`unit_key` text,\n\t`facts` text,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `observations_pk` PRIMARY KEY(`object_id`, `revision`, `observation`),\n\tCONSTRAINT `fk_observations_object_id_objects_object_id_fk` FOREIGN KEY (`object_id`) REFERENCES `objects`(`object_id`)\n);\n"
+    ],
+    "bps": true,
+    "folderMillis": 1797845790000,
+    "hash": "5eee89eda749500a7250d5f5e4016103a15893ad63b8ad9eeaf2a2157d9f7639",
+    "name": "20261221093630_observations_by_interval"
   }
 ]
