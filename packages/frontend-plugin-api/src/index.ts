@@ -1,5 +1,18 @@
 export * from './core.js'
 
+export {
+  defineBundlerHook,
+  type BundlerHook,
+  type BundlerHookContext,
+  type BundlerLoad,
+  type BundlerResolveId,
+  type BundlerTransform,
+  type InjectedContext,
+  type Injected,
+  type PageLog,
+  type PageLogFields,
+} from './bundler.js'
+
 export * from './registries.js'
 
 export * from './host-apis.js'

@@ -5,6 +5,7 @@ import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
   createKeyed,
+  defineBundlerHook,
   Plugin,
   Slot,
   Style,
@@ -40,7 +41,7 @@ const PageOptionsSchema = z
 
 export default Plugin.define({
   enforce: 'pre',
-  beforeRegister: installReactBridge,
+  hooks: defineBundlerHook((ctx) => ctx.inject(() => installReactBridge())),
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const routed = () => ctx.sessions.current()

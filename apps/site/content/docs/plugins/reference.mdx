@@ -52,8 +52,9 @@ What the browser part's `Plugin.define` takes:
 
 - `stores`: values the widget keeps for the plugin. See [Add settings](/docs/plugins/guides/settings).
 - `icons`: SVG icons of your own, named for `ctx.ui.Icon`.
-- `beforeRegister`: runs once with the options, before any plugin's setup, for hooks the page needs early.
-- `enforce`: orders `beforeRegister` calls: every `pre`, then the rest, then every `post`.
+- `hooks`: your plugin's bundler side, from `defineBundlerHook`. Its `transform`, `resolveId` and `load` run inside
+  the bundler; the function it hands to `ctx.inject` runs in the page, before the app's own code.
+- `enforce`: orders the injected functions: every `pre`, then the rest, then every `post`.
 - `setup`: runs once when the widget loads the browser part. It has no `id`. It takes the engine part's.
 
 ## Engine ctx

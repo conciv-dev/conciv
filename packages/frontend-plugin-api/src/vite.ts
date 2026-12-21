@@ -3,7 +3,15 @@ import {isBuiltin} from 'node:module'
 import path from 'node:path'
 import {build, type Environment, type Plugin} from 'vite'
 import solid from 'vite-plugin-solid'
-import {declaredId, pageHooksSource, splitSetup, type Lang} from './split-hooks.js'
+import {
+  bundlerHooksSource,
+  declaredId,
+  hooksProblem,
+  injectsOnPage,
+  pageHooksSource,
+  splitSetup,
+  type Lang,
+} from './split-hooks.js'
 import {pluginSharedModules, pluginWindowModules} from './modules.js'
 
 export interface ExperimentalOptions {
@@ -23,7 +31,11 @@ const SPLIT_SETUP = '__splitSetup'
 
 const DEFAULT_HOOKS_FILE = 'dist/runtime-entry.js'
 
+const DEFAULT_BUNDLER_FILE = 'dist/bundler-hooks.js'
+
 const PAGE_HOOKS_ENTRY = '__conciv-page-hooks.tsx'
+
+const BUNDLER_HOOKS_ENTRY = '__conciv-bundler-hooks.tsx'
 
 const REFUSED_MODULES = /^(effect|solid-js|zod|@conciv)([/]|$)/u
 
@@ -90,11 +102,41 @@ async function buildPageHooks(root: string, entry: string, hooksFile: string, so
         resolveId(source: string) {
           if (source === id) return id
 
+          if (isBuiltin(source))
+            this.error(
+              `${source} cannot be part of ${path.basename(hooksFile)}: what hooks injects runs in the host page, where no node: module exists`,
+            )
+
           if (REFUSED_MODULES.test(source))
             this.error(
               `${source} cannot be part of ${path.basename(hooksFile)}: the host page loads it before conciv exists`,
             )
         },
+        load: (loaded: string) => (loaded === id ? source : undefined),
+      },
+    ],
+  })
+}
+
+async function buildBundlerHooks(root: string, entry: string, hooksFile: string, source: string): Promise<void> {
+  const id = path.join(path.dirname(entry), BUNDLER_HOOKS_ENTRY)
+
+  await build({
+    configFile: false,
+    root,
+    logLevel: 'warn',
+    build: {
+      outDir: path.dirname(hooksFile),
+      emptyOutDir: false,
+      ssr: id,
+      lib: {entry: id, formats: ['es'], fileName: () => path.basename(hooksFile)},
+      rolldownOptions: {output: {codeSplitting: false, entryFileNames: path.basename(hooksFile)}},
+    },
+    plugins: [
+      {
+        name: 'conciv-bundler-hooks',
+        enforce: 'pre',
+        resolveId: (asked: string) => (asked === id ? id : undefined),
         load: (loaded: string) => (loaded === id ? source : undefined),
       },
     ],
@@ -122,14 +164,16 @@ function splitEntry(file: string): string {
  * evaluates the bundle as a function body with no module URL, so `import.meta` is an empty object. It configures only
  * Vite's `client` environment, so a build that also has a server environment (the plugin's engine part) keeps it as is.
  *
- * A definition that declares `beforeRegister` is split: the entry keeps the declarations and exports `__splitSetup`,
- * which the app awaits to get the real `setup` out of its own chunk, so the declarations load without the setup's
- * code. The same source also emits the half the host page's own bundler serves, in a build of its own:
- * `enforce`, `beforeRegister` and only what that function reaches, bundled into one file with no import left in it,
- * because the engine serves it as the body of one virtual module and a chunk specifier the app cannot resolve takes
- * the whole page down. It calls `beforeRegister` guarded and records the call under `id` on the page, so the app
- * reports what it caught and does not call it a second time. The author writes one file and declares nothing for it;
- * `id` is the plugin's engine id, which the browser definition does not carry.
+ * A definition that declares `hooks` with `defineBundlerHook` is split: the entry keeps the declarations and exports
+ * `__splitSetup`, which the app awaits to get the real `setup` out of its own chunk, so the declarations load without
+ * the setup's code. The same source also emits the half the host page's own bundler serves, in a build of its own:
+ * `enforce`, every function the declaration hands to `ctx.inject` and only what those reach, bundled into one file
+ * with no import left in it, because the engine serves it as the body of one virtual module and a chunk specifier the
+ * app cannot resolve takes the whole page down. A `node:` module reaching that half fails the build. It calls the
+ * injected functions guarded and records the call under `id` on the page, so the app reports what it caught and does
+ * not call them a second time. The declaration itself is emitted a third time, as the half that runs inside the
+ * bundler, where its `transform`, `resolveId` and `load` may read files. The author writes one file and declares
+ * nothing for it; `id` is the plugin's engine id, which the browser definition does not carry.
  *
  * @param options - The entry and the bundle to write.
  * @returns The Vite plugins.
@@ -144,6 +188,7 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
   const outFile = options.outFile ?? 'dist/plugin-experimental.cjs'
   const inClient = (environment: Pick<Environment, 'name'>): boolean => environment.name === 'client'
   const hooksFile = DEFAULT_HOOKS_FILE
+  const bundlerFile = DEFAULT_BUNDLER_FILE
   const resolved = {entry: options.entry ?? DEFAULT_ENTRY, root: process.cwd(), source: ''}
 
   return [
@@ -191,6 +236,10 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
 
         if (query === SETUP_QUERY) return
 
+        const problem = hooksProblem(code, langOf(resolved.entry))
+
+        if (problem !== undefined) this.error(`${resolved.entry}: ${problem}`)
+
         const setup = splitSetup(code, langOf(resolved.entry))
 
         if (query !== HOOKS_QUERY) {
@@ -205,22 +254,28 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
         return {code: code.slice(0, setup.start) + code.slice(afterComma(code, setup.end)), map: null}
       },
       async closeBundle() {
-        if (resolved.source === '' || splitSetup(resolved.source, langOf(resolved.entry)) === undefined) return
+        const lang = langOf(resolved.entry)
+        const bundler = resolved.source === '' ? undefined : bundlerHooksSource(resolved.source, lang)
 
-        const ids = engineIds(resolved.root, resolved.entry)
+        if (bundler === undefined) return
 
-        if (ids.length !== 1)
-          this.error(
-            `${resolved.entry} declares beforeRegister, so ${hooksFile} is keyed by the id the plugin's engine part declares, and ${
-              ids.length === 0 ? 'no source beside it declares one' : `these declare one: ${ids.join(', ')}`
-            }`,
-          )
+        if (injectsOnPage(resolved.source, lang)) {
+          const ids = engineIds(resolved.root, resolved.entry)
 
-        const source = pageHooksSource(resolved.source, langOf(resolved.entry), ids[0] ?? '')
+          if (ids.length !== 1)
+            this.error(
+              `${resolved.entry} injects hooks into the host page, so ${hooksFile} is keyed by the id the plugin's engine part declares, and ${
+                ids.length === 0 ? 'no source beside it declares one' : `these declare one: ${ids.join(', ')}`
+              }`,
+            )
 
-        if (source === undefined) return
+          const source = pageHooksSource(resolved.source, lang, ids[0] ?? '')
 
-        await buildPageHooks(resolved.root, resolved.entry, path.resolve(resolved.root, hooksFile), source)
+          if (source !== undefined)
+            await buildPageHooks(resolved.root, resolved.entry, path.resolve(resolved.root, hooksFile), source)
+        }
+
+        await buildBundlerHooks(resolved.root, resolved.entry, path.resolve(resolved.root, bundlerFile), bundler)
       },
       resolveId(source) {
         if (provided.includes(source) || isBuiltin(source)) return {id: source, external: true}

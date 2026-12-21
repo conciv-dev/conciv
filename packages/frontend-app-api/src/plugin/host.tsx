@@ -21,7 +21,14 @@ import {
   type ParentProps,
 } from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {LifetimeContext, liveAccessor, PluginContext, useLog, type Entry} from '@conciv/frontend-plugin-api/host'
+import {
+  injectOnPage,
+  LifetimeContext,
+  liveAccessor,
+  PluginContext,
+  useLog,
+  type Entry,
+} from '@conciv/frontend-plugin-api/host'
 import {useIconRegistry, type IconRegistry} from '@conciv/ui-kit-chat'
 import {useDialog} from './dialog-stack'
 import {
@@ -35,6 +42,7 @@ import {
   type Link,
   type Links,
   type Live,
+  type PageLogFields,
   type Persisted,
   type PluginOptions,
   type Registry,
@@ -545,6 +553,17 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 
   const register = (effect: Extract<PluginHostEffect<Instance>, {type: 'register'}>) => {
     const ran = drainPageHooks(effect.id)
+    const pageLog = {
+      error: (fields: PageLogFields) => log.error({...fields, action: 'plugin', plugin: effect.id}),
+      warn: (fields: PageLogFields) => log.warn({...fields, action: 'plugin', plugin: effect.id}),
+      info: (fields: PageLogFields) => log.info({...fields, action: 'plugin', plugin: effect.id}),
+    }
+
+    for (const line of ran.logs) {
+      const write = line.level === 'error' ? pageLog.error : line.level === 'warn' ? pageLog.warn : pageLog.info
+
+      write({message: line.message, error: line.error})
+    }
 
     if (ran.error !== undefined)
       log.error({
@@ -556,7 +575,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 
     if (ran.ran) return
 
-    effect.definition.beforeRegister?.(input.plugin?.(effect.id)?.options ?? input.options?.(effect.id) ?? {})
+    injectOnPage(effect.definition.hooks, {id: effect.id, log: pageLog})
   }
 
   const start = (effect: Extract<PluginHostEffect<Instance>, {type: 'start'}>) => {

@@ -1,4 +1,4 @@
-import type {PluginOptions} from '@conciv/protocol/options'
+import type {BundlerHook} from './bundler.js'
 import type {StoreDeclaration} from './core.js'
 
 export type Stores = Readonly<Record<string, StoreDeclaration>>
@@ -31,16 +31,22 @@ export interface Declarations<S extends Stores = Stores, I extends Icons = Icons
    */
   readonly icons?: I
   /**
-   * Runs once, synchronously, with the plugin's options, before any plugin's window setup: as soon as the host knows
-   * the plugin, which for a built-in is the top of the app's mount. For page-wide hooks that must exist before the
-   * host page's own code reads them. `enforce` orders the calls as Vite orders plugins: every `pre`, then those
-   * without, then every `post`. Return nothing; a throw is logged and the plugin still loads.
+   * The plugin's bundler side, from `defineBundlerHook`. Its `transform`, `resolveId` and `load` run in Node, inside
+   * the bundler; the function it hands to `ctx.inject` runs in the host page's own module graph, before the app's
+   * code and before React, for page-wide hooks that must exist before the host page's own code reads them. The build
+   * splits the declaration on this import, so the runtime never calls the value. `enforce` orders the injected
+   * functions as Vite orders plugins: every `pre`, then those without, then every `post`. A throw is reported where
+   * the widget drains it and the plugin still loads.
    *
    * @example
    * ```ts
-   * export default Plugin.define({ enforce: "pre", beforeRegister: () => installHook(), setup(ctx) {} })
+   * export default Plugin.define({
+   *   enforce: "pre",
+   *   hooks: defineBundlerHook((ctx) => ctx.inject(() => installHook())),
+   *   setup(ctx) {},
+   * })
    * ```
    */
-  readonly beforeRegister?: (options: PluginOptions) => void
+  readonly hooks?: BundlerHook
   readonly enforce?: Enforce
 }

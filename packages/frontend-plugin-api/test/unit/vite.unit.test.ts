@@ -35,7 +35,7 @@ describe('building a plugin', () => {
     ])
   })
 
-  it('a definition that declares beforeRegister without an engine part to take its id from fails the build', async () => {
+  it('a definition that declares hooks without an engine part to take its id from fails the build', async () => {
     await expect(
       build({
         root: fileURLToPath(new URL('../fixtures/bundles/hooks-without-id', import.meta.url)),
@@ -45,7 +45,25 @@ describe('building a plugin', () => {
         build: {write: false},
       }),
     ).rejects.toThrow(
-      /declares beforeRegister, so dist\/runtime-entry\.js is keyed by the id the plugin's engine part declares, and no source beside it declares one/,
+      /injects hooks into the host page, so dist\/runtime-entry\.js is keyed by the id the plugin's engine part declares, and no source beside it declares one/,
+    )
+  })
+
+  it('a declaration the build cannot deliver fails the build, naming the import and the property', async () => {
+    const fails = (fixture: string, entry?: string) =>
+      build({
+        root: fileURLToPath(new URL(`../fixtures/bundles/${fixture}`, import.meta.url)),
+        configFile: false,
+        logLevel: 'silent',
+        plugins: experimental(entry === undefined ? {} : {entry}),
+        build: {write: false},
+      })
+
+    await expect(fails('hooks-node-import')).rejects.toThrow(
+      'node:fs cannot be part of runtime-entry.js: what hooks injects runs in the host page, where no node: module exists',
+    )
+    await expect(fails('hooks-wrong-key', 'src/plugin-experimental.js')).rejects.toThrow(
+      "defineBundlerHook declares a plugin's bundler side, which the build splits out of hooks, so it cannot be declared as bundler",
     )
   })
 

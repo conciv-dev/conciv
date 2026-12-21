@@ -1,7 +1,9 @@
-import {Plugin} from '@conciv/frontend-plugin-api'
+import {defineBundlerHook, Plugin, type BundlerHookContext} from '@conciv/frontend-plugin-api'
 
 export default Plugin.define({
   enforce: 'pre',
-  beforeRegister: () => void window.dispatchEvent(new Event('conciv-fixture')),
+  hooks: defineBundlerHook((ctx: BundlerHookContext) =>
+    ctx.inject(() => void window.dispatchEvent(new Event('conciv-fixture'))),
+  ),
   setup() {},
 })
