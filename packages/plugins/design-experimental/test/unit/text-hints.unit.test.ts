@@ -145,10 +145,17 @@ describe('the words a design states are read against the words the page renders'
     return {root, byKey: {'0': root, '1': link, '2': first, '3': second}}
   }
 
+  const styled = (key: string): CssomNode => ({
+    key,
+    fingerprint: null,
+    declarations: [],
+    properties: {},
+    container: null,
+  })
+
   const bare = () => {
-    const root: CssomNode = {key: '0', fingerprint: null, declarations: [], properties: {}, container: null}
-    const span: CssomNode = {key: '1', fingerprint: null, declarations: [], properties: {}, container: null}
-    return {root, byKey: {'0': root, '1': span}}
+    const root = styled('0')
+    return {root, byKey: {'0': root, '1': styled('1'), '2': styled('2'), '3': styled('3')}}
   }
 
   const NO_STAMPS: readonly PageStamp[] = []
