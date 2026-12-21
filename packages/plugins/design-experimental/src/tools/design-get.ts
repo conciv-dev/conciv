@@ -49,9 +49,8 @@ export const designGetTool = (input: {
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spoken()
       const region = args.region ?? RegionSchema.parse({model: 'fom', key: design.node})
-      const unit = fitUnit(readStatedSpacings(settled.design))
       const hints =
-        settled.page === null
+        settled.design === null || settled.page === null
           ? []
           : readHints({
               design: settled.design,
@@ -60,7 +59,7 @@ export const designGetTool = (input: {
               mapping: settled.value,
               dialect,
               resolver,
-              unit,
+              unit: fitUnit(readStatedSpacings(settled.design)),
               region,
             })
       const places = yield* readPlaces({
@@ -84,7 +83,8 @@ export const designGetTool = (input: {
         complete: settled.complete,
         pending: [...settled.pending],
         unserved: [...settled.unserved],
-        unread: settled.design.unread ?? null,
+        unreached: [...settled.unreached],
+        unread: settled.design?.unread ?? null,
       }
       return {output: GetOutputSchema.parse(output)}
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),

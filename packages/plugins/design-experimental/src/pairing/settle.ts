@@ -15,14 +15,14 @@ import {
 import type {CssomNode, DomNode, FomNode} from '../model/nodes.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
-import type {Answer, Deadline, Tree, Unserved} from '../model/tree.js'
+import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
 import {ChosenStrategies} from '../services/chosen.js'
-import {DesignSource} from '../services/design-source.js'
+import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {MappingStore} from '../services/mapping-store.js'
-import {Measurer} from '../services/measurer.js'
+import {Measurer, type Reading} from '../services/measurer.js'
 import {ScorerFactory} from '../services/scorer.js'
 import type {CallerSession} from '../services/session.js'
 import {Solver} from '../services/solver.js'
@@ -43,7 +43,8 @@ export type SettleInput = {
 export type SettleAnswer = Answer<Mapping> & {
   readonly paired: boolean
   readonly unserved: readonly Unserved[]
-  readonly design: Tree<FomNode>
+  readonly unreached: readonly Unreached[]
+  readonly design: Tree<FomNode> | null
   readonly page: Tree<DomNode> | null
   readonly cssom: Tree<CssomNode> | null
   readonly stamps: readonly PageStamp[]
@@ -79,14 +80,50 @@ const sayUnserved = (input: {readonly route: string; readonly design: string}, u
         instead: unserved.map((one) => one.instead),
       })
 
+const sayUnreached = (
+  target: {readonly route: string; readonly design: DesignRef},
+  left: Tree<FomNode> | null,
+  unreached: readonly Unreached[],
+) =>
+  left !== null
+    ? Effect.void
+    : Log.warn('design could not read the design, it measures the page and answers without it', {
+        route: target.route,
+        design: target.design.file,
+        unreached: unreached.map((one) => `${one.door}: ${one.reason}`),
+      })
+
 const emptyMapping = (previous: Mapping | null): Mapping =>
   reviveMapping({edges: [], standings: [], revision: previous?.revision ?? UNMEASURED, fingerprints: null})
+
+const keptMapping = (previous: Mapping | null): Mapping => previous ?? emptyMapping(previous)
+
+const answeredWithoutDesign = (input: {
+  readonly stored: Mapping | null
+  readonly measured: Reading
+  readonly unreached: readonly Unreached[]
+}): SettleAnswer => {
+  const [first] = input.measured.value
+  return {
+    value: keptMapping(input.stored),
+    complete: false,
+    pending: input.measured.pending,
+    paired: false,
+    unserved: input.measured.unserved,
+    unreached: input.unreached,
+    design: null,
+    page: first?.dom ?? null,
+    cssom: first?.cssom ?? null,
+    stamps: first?.stamps ?? NO_STAMPS,
+  }
+}
 
 const MIN_DESIGN_WIDTH = 240
 
 const MAX_DESIGN_WIDTH = 4000
 
-const designWidths = (design: Tree<FomNode>, asked: readonly number[]): readonly number[] => {
+const designWidths = (design: Tree<FomNode> | null, asked: readonly number[]): readonly number[] => {
+  if (design === null) return asked
   const width = Math.round(design.root.box.w)
   if (width < MIN_DESIGN_WIDTH || width > MAX_DESIGN_WIDTH) return asked
   return [width]
@@ -109,12 +146,17 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   }
   const target = {route: input.page.route, design: input.design}
   const designMs = Math.max(NOTHING_LEFT, input.deadline.ms - MEASURE_RESERVE.ms)
-  const left = yield* source.read(input.document === null ? {ref: input.design} : {pasted: input.document}).pipe(
-    Effect.timeoutOrElse({
-      duration: designMs,
-      orElse: () => Effect.fail(designErrors.DEADLINE_PASSED({ms: designMs})),
-    }),
+  const read = yield* readDesignTree(
+    source.read(input.document === null ? {ref: input.design} : {pasted: input.document}).pipe(
+      Effect.timeoutOrElse({
+        duration: designMs,
+        orElse: () => Effect.fail(designErrors.DEADLINE_PASSED({ms: designMs})),
+      }),
+    ),
   )
+  const left = read.tree
+  const unreached = read.unreached
+  yield* sayUnreached(target, left, unreached)
   const readAt = yield* Clock.currentTimeMillis
   const widths = designWidths(left, input.widths)
   const measured = yield* measurer.read({
@@ -128,19 +170,21 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   yield* sayUnserved({route: input.page.route, design: input.design.file}, measured.unserved)
   const stored = yield* store.read(target)
   const [first] = measured.value
+  if (left === null) return answeredWithoutDesign({stored, measured, unreached})
   if (first === undefined) {
     yield* Log.warn('design settled nothing because the page measured empty', {
       route: input.page.route,
       design: input.design.file,
       widths: input.widths.length,
     })
-    const value = stored ?? emptyMapping(stored)
+    const value = keptMapping(stored)
     return {
       value,
       complete: false,
       pending: measured.pending,
       paired: false,
       unserved: measured.unserved,
+      unreached,
       design: left,
       page: null,
       cssom: null,
@@ -168,6 +212,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       pending: measured.pending,
       paired: false,
       unserved: measured.unserved,
+      unreached,
       design: left,
       page: first.dom,
       cssom: first.cssom,
@@ -200,13 +245,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       design: input.design.file,
       deadlineMs: input.deadline.ms,
     })
-    const value = previous ?? emptyMapping(previous)
+    const value = keptMapping(previous)
     return {
       value,
       complete: false,
       pending: measured.pending,
       paired: false,
       unserved: measured.unserved,
+      unreached,
       design: left,
       page: first.dom,
       cssom: first.cssom,
@@ -259,6 +305,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     pending: [...settled.pending, ...measured.pending],
     paired: true,
     unserved: measured.unserved,
+    unreached,
     design: left,
     page: first.dom,
     cssom: first.cssom,

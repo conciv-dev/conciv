@@ -1,5 +1,5 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect, Layer, Ref} from 'effect'
+import {type Duration, Effect, Layer, Ref} from 'effect'
 import type {BrowserContext, Page} from 'playwright'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {FigmaBrowser} from '../services/figma-browser.js'
@@ -8,9 +8,17 @@ import {refName} from './figma-api.js'
 import {readWindowDocument} from './window-document.js'
 import type {DesignRef} from '../tools/schemas.js'
 
-const EDITOR_TRIES = 90
+const EDITOR_DEADLINE = '6 seconds'
 
-const EDITOR_POLL = '1 second'
+const EDITOR_POLL = '250 millis'
+
+const OPEN_DEADLINE = '5 seconds'
+
+const READ_DEADLINE = '5 seconds'
+
+const SESSION_DEADLINE = '2 seconds'
+
+const WINDOW_DEADLINE = '8 seconds'
 
 const FIGMA_ORIGIN = 'https://www.figma.com'
 
@@ -37,6 +45,14 @@ const anonymous = async (context: BrowserContext): Promise<boolean> => {
   return !cookies.some((cookie) => SESSION_COOKIES.includes(cookie.name))
 }
 
+const bounded = <A>(
+  work: Effect.Effect<A, DesignError>,
+  duration: Duration.Input,
+  ref: DesignRef,
+  waited: string,
+): Effect.Effect<A, DesignError> =>
+  work.pipe(Effect.timeoutOrElse({duration, orElse: () => Effect.fail(unreachable(ref, waited))}))
+
 const signedIn = (context: BrowserContext, page: Page, profile: string): Effect.Effect<void, DesignError> =>
   Effect.gen(function* () {
     const asking = yield* Effect.tryPromise({
@@ -52,18 +68,19 @@ const signedIn = (context: BrowserContext, page: Page, profile: string): Effect.
     return yield* Effect.fail(designErrors.FIGMA_SIGN_IN({profile}))
   })
 
-const settledEditor = (page: Page, ref: DesignRef): Effect.Effect<void, DesignError> =>
+const installedApi = (page: Page, ref: DesignRef): Effect.Effect<void, DesignError> =>
   Effect.gen(function* () {
-    for (let tries = 0; tries < EDITOR_TRIES; tries += 1) {
-      const ready = yield* Effect.tryPromise({
-        try: () => apiReady(page),
-        catch: (cause) => unreachable(ref, String(cause)),
-      })
-      if (ready) return
-      yield* Effect.sleep(EDITOR_POLL)
-    }
-    return yield* Effect.fail(unreachable(ref, 'the Figma editor never installed its plugin API'))
+    const ready = yield* Effect.tryPromise({
+      try: () => apiReady(page),
+      catch: (cause) => unreachable(ref, String(cause)),
+    })
+    if (ready) return
+    yield* Effect.sleep(EDITOR_POLL)
+    return yield* installedApi(page, ref)
   })
+
+const settledEditor = (page: Page, ref: DesignRef): Effect.Effect<void, DesignError> =>
+  bounded(installedApi(page, ref), EDITOR_DEADLINE, ref, 'the Figma editor never installed its plugin API in time')
 
 const readInPage = (page: Page, ref: DesignRef): Promise<unknown> =>
   page.evaluate(
@@ -96,7 +113,13 @@ export const figmaBrowserLayer = (options: FigmaBrowserOptions): Layer.Layer<Fig
         const made = yield* Effect.tryPromise({
           try: () => options.launch(options.profile),
           catch: (cause) => designErrors.SOURCE_UNREACHABLE({ref: `the Figma browser: ${String(cause)}`}),
-        })
+        }).pipe(
+          Effect.timeoutOrElse({
+            duration: WINDOW_DEADLINE,
+            orElse: () =>
+              Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: 'the Figma browser: its window never opened in time'})),
+          }),
+        )
         yield* Ref.set(slot, made)
         return made
       })
@@ -104,24 +127,44 @@ export const figmaBrowserLayer = (options: FigmaBrowserOptions): Layer.Layer<Fig
         read: (ref) =>
           Effect.gen(function* () {
             const held = yield* opened
-            const page = yield* Effect.tryPromise({
-              try: async () => {
-                const open = held.pages()[0] ?? (await held.newPage())
-                await open.setViewportSize(VIEWPORT)
-                return open
-              },
-              catch: (cause) => unreachable(ref, String(cause)),
-            })
-            yield* signedIn(held, page, options.profile)
-            yield* Effect.tryPromise({
-              try: () => page.goto(editorUrl(ref), {waitUntil: 'domcontentloaded'}),
-              catch: (cause) => unreachable(ref, String(cause)),
-            })
+            const page = yield* bounded(
+              Effect.tryPromise({
+                try: async () => {
+                  const open = held.pages()[0] ?? (await held.newPage())
+                  await open.setViewportSize(VIEWPORT)
+                  return open
+                },
+                catch: (cause) => unreachable(ref, String(cause)),
+              }),
+              OPEN_DEADLINE,
+              ref,
+              'the Figma browser never gave it a page in time',
+            )
+            yield* bounded(
+              signedIn(held, page, options.profile),
+              SESSION_DEADLINE,
+              ref,
+              'the Figma browser never answered whether it holds a session',
+            )
+            yield* bounded(
+              Effect.tryPromise({
+                try: () => page.goto(editorUrl(ref), {waitUntil: 'domcontentloaded'}),
+                catch: (cause) => unreachable(ref, String(cause)),
+              }),
+              OPEN_DEADLINE,
+              ref,
+              'the Figma editor never loaded in time',
+            )
             yield* settledEditor(page, ref)
-            const answered = yield* Effect.tryPromise({
-              try: () => readInPage(page, ref),
-              catch: (cause) => unreachable(ref, String(cause)),
-            })
+            const answered = yield* bounded(
+              Effect.tryPromise({
+                try: () => readInPage(page, ref),
+                catch: (cause) => unreachable(ref, String(cause)),
+              }),
+              READ_DEADLINE,
+              ref,
+              'the Figma editor never answered with the design in time',
+            )
             const parsed = FigmaNodesDocumentSchema.safeParse(answered)
             if (!parsed.success) return yield* Effect.fail(unreachable(ref, parsed.error.message))
             yield* Log.info('a design was read from the Figma editor in a browser', {ref: refName(ref)})
