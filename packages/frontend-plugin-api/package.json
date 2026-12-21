@@ -25,6 +25,7 @@
     "./grab": "./dist/grab.js",
     "./host": "./dist/host.js",
     "./page": "./dist/page.js",
+    "./page-hooks": "./dist/page-hooks.js",
     "./vite": "./dist/vite.js",
     "./package.json": "./package.json"
   },

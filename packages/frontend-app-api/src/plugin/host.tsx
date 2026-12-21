@@ -53,7 +53,7 @@ import {
   type PluginDialogEffect,
   type PluginDialogEvent,
 } from './dialog-machine'
-import {drainPageHooks} from './page-hooks'
+import {drainPageHooks} from '@conciv/frontend-plugin-api/page-hooks'
 import {PluginArea} from './plugin-area'
 import {PluginLoader} from './plugin-loader'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'

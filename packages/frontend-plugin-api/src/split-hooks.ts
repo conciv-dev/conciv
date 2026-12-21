@@ -1,4 +1,5 @@
 import {parseAst} from 'vite'
+import {PAGE_HOOKS_GLOBAL} from './page-hooks.js'
 
 export type Lang = 'js' | 'jsx' | 'ts' | 'tsx'
 
@@ -284,7 +285,7 @@ export function pageHooksSource(code: string, lang: Lang, id: string): string | 
     `export const definition = {${declared}beforeRegister: ${hooks}}`,
     '',
     `if (typeof document !== 'undefined') {`,
-    '  const hooks = (window.__concivHooks ??= {})',
+    `  const hooks = (window.${PAGE_HOOKS_GLOBAL} ??= {})`,
     '',
     '  try {',
     '    definition.beforeRegister({})',
