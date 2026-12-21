@@ -29,6 +29,7 @@ import {designShotsLayer} from './shots/design-shots.js'
 import {pageShotsLayer} from './shots/page-shots.js'
 import {Candidates} from './services/candidates.js'
 import {DesignShots} from './services/design-shots.js'
+import {ImageStore} from './services/images.js'
 import {PageShots} from './services/page-shots.js'
 import {ChosenStrategies} from './services/chosen.js'
 import {CheckScorer} from './services/check-scorer.js'
@@ -41,6 +42,7 @@ import {MappingStore} from './services/mapping-store.js'
 import {Stamper} from './services/stamper.js'
 import {Vocabulary} from './services/vocabulary.js'
 import {celLayer} from './store/cel.js'
+import {imageStoreLayer} from './store/images.js'
 import {mappingStoreLayer, storeDbLayer} from './store/mapping-store.js'
 import type {SettleServices} from './pairing/settle.js'
 import type {BundlerHarvest} from './vocabulary/css-harvest.js'
@@ -110,7 +112,15 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       Effect.orElseSucceed(() => null),
     )
   const services: Context.Context<
-    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | ProjectComponents | PageShots | DesignShots
+    | SettleServices
+    | CheckScorer
+    | Resolver
+    | Vocabulary
+    | Stamper
+    | ProjectComponents
+    | PageShots
+    | DesignShots
+    | ImageStore
   > = yield* Layer.build(
     Layer.provideMerge(
       stamperLayer({resolve}),
@@ -122,6 +132,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
         browserMeasurerLayer(ctx),
         pageShotsLayer(ctx),
         designShotsLayer.pipe(Layer.provide(figmaApiLayerFor(ctx))),
+        imageStoreLayer(path.join(ctx.storage.directory, 'store')).pipe(Layer.provide(store)),
         checkScorerLayer,
         ladderResolverLayer,
         projectVocabularyLayer({root: ctx.location.project.directory, harvest}),

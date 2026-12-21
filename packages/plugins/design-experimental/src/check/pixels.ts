@@ -1,0 +1,162 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {Effect, Result} from 'effect'
+import type {Edge} from '../model/edge.js'
+import type {DomNode, Tolerances} from '../model/nodes.js'
+import type {Ref} from '../model/ref.js'
+import type {Deadline, Tree} from '../model/tree.js'
+import {comparePixels} from '../raster/compare.js'
+import {decodeImage} from '../raster/decode.js'
+import {CHANNELS} from '../raster/raster.js'
+import {DesignShots} from '../services/design-shots.js'
+import {ImageStore} from '../services/images.js'
+import {PageShots} from '../services/page-shots.js'
+import type {CallerSession} from '../services/session.js'
+import type {DesignRef, Looked, LookedDifference, LookLevel, PageRef, Region} from '../tools/schemas.js'
+import {readImageLevels, readPairedFrames, type Look} from './image-levels.js'
+import type {Compare, Mask} from './renders.js'
+
+const SHOT: LookLevel = 'shot'
+
+const SHOT_SCALE = 1
+
+const NOTHING = 0
+
+const ONE = 1
+
+const ALPHA = 3
+
+const PAGE_DOOR = 'the page'
+
+const UNPAIRED = 'the region under check is not paired to a node this page renders'
+
+const UNRENDERED = 'the page no longer renders the node the region is paired to'
+
+const EMPTY_MASK: Mask = {width: NOTHING, height: NOTHING, differs: new Uint8Array(NOTHING)}
+
+export const maskedBy =
+  (deltaE2000: number): Compare =>
+  (page, design) => {
+    const compared = comparePixels({page, design, deltaE2000})
+    if (compared === null) return EMPTY_MASK
+    const {mask} = compared
+    const differs = new Uint8Array(mask.width * mask.height)
+    for (let at = NOTHING; at < differs.length; at += ONE)
+      differs[at] = mask.data[at * CHANNELS + ALPHA] === NOTHING ? NOTHING : ONE
+    return {width: mask.width, height: mask.height, differs}
+  }
+
+const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}): Looked => ({
+  page: null,
+  design: null,
+  differences: [],
+  unattributed: [],
+  unread: [{level: SHOT, at: input.at, reason: input.reason}],
+})
+
+const perLevel = (differences: readonly LookedDifference[]): readonly string[] => {
+  const counted = new Map<LookLevel, number>()
+  for (const one of differences) counted.set(one.level, (counted.get(one.level) ?? NOTHING) + ONE)
+  return [...counted].map(([level, count]) => `${level}:${String(count)}`)
+}
+
+const said = (
+  looked: Looked,
+  at: {readonly route: string; readonly design: string; readonly region: string},
+): Effect.Effect<Looked> =>
+  Effect.as(
+    Log.info('design compared the region under check with the design it was built from, pixel for pixel', {
+      route: at.route,
+      design: at.design,
+      region: at.region,
+      pageShot: looked.page,
+      designShot: looked.design,
+      differences: perLevel(looked.differences),
+      unattributed: looked.unattributed.length,
+      unread: looked.unread.map((one) => `${one.level}: ${one.reason}`),
+    }),
+    looked,
+  )
+
+export const readPixels = Effect.fn('design.pixels')(function* (input: {
+  readonly session: CallerSession
+  readonly page: PageRef
+  readonly design: DesignRef
+  readonly region: Region
+  readonly target: Ref | null
+  readonly dom: Tree<DomNode> | null
+  readonly pairs: readonly Edge[]
+  readonly tolerances: Tolerances
+  readonly deadline: Deadline
+}) {
+  const {dom, region, target} = input
+  const at = {route: input.page.route, design: input.design.file, region: region.key}
+  if (target === null || dom === null) return yield* said(nothingLooked({reason: UNPAIRED, at: region}), at)
+  const node = dom.byKey[target.key]
+  if (node === undefined) return yield* said(nothingLooked({reason: UNRENDERED, at: target}), at)
+  const shots = yield* PageShots
+  const exports = yield* DesignShots
+  const kept = yield* ImageStore
+  const taken = yield* Effect.result(
+    shots.read({
+      session: input.session,
+      page: input.page,
+      key: target.key,
+      scale: SHOT_SCALE,
+      deadline: input.deadline,
+    }),
+  )
+  if (Result.isFailure(taken))
+    return yield* said(nothingLooked({reason: `${PAGE_DOOR}: ${taken.failure.message}`, at: target}), at)
+  const exported = yield* exports.export({
+    ref: {file: input.design.file, node: region.key},
+    scale: SHOT_SCALE,
+    deadline: input.deadline,
+  })
+  if ('unreached' in exported)
+    return yield* said(
+      nothingLooked({reason: `${exported.unreached.door}: ${exported.unreached.reason}`, at: target}),
+      at,
+    )
+  const page = taken.success
+  const {shot} = exported
+  const decoded = yield* Effect.result(
+    Effect.all({
+      page: decodeImage({bytes: page.bytes, file: `the page region at ${target.key}`}),
+      design: decodeImage({bytes: shot.bytes, file: `the design node ${region.key}`}),
+    }),
+  )
+  if (Result.isFailure(decoded)) return yield* said(nothingLooked({reason: decoded.failure.message, at: target}), at)
+  const held = yield* Effect.result(
+    Effect.all({
+      page: kept.keep({bytes: page.bytes, width: page.width, height: page.height}),
+      design: kept.keep({bytes: shot.bytes, width: shot.width, height: shot.height}),
+    }),
+  )
+  if (Result.isFailure(held)) return yield* said(nothingLooked({reason: held.failure.message, at: target}), at)
+  const look: Look = {
+    level: SHOT,
+    at: target,
+    origin: {x: node.box.x, y: node.box.y},
+    frames: readPairedFrames({pairs: input.pairs, dom}),
+    taken: {
+      took: 'rendered',
+      page: {bitmap: decoded.success.page, scale: SHOT_SCALE},
+      design: {bitmap: decoded.success.design, scale: SHOT_SCALE},
+    },
+  }
+  const looking = readImageLevels({
+    looks: [look],
+    compare: maskedBy(input.tolerances.color.provisionalTextAndEdgeDeltaE2000),
+    tolerances: input.tolerances,
+  })
+  return yield* said(
+    {
+      page: held.success.page.digest,
+      design: held.success.design.digest,
+      differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
+      unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
+      unread: looking.unread.map((one) => ({...one})),
+    },
+    at,
+  )
+})

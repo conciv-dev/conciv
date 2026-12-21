@@ -2,6 +2,7 @@ import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {deltaMachine} from '../check/delta-machine.js'
+import {readPixels} from '../check/pixels.js'
 import {readStated, scoreAgreements} from '../check/stated-tree.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
@@ -13,9 +14,12 @@ import type {DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Tree} from '../model/tree.js'
-import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
+import {CHECK_DEADLINE, MEASURED_TOLERANCES, PAGE_WIDTHS, PIXELS_DEADLINE} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
+import {DesignShots} from '../services/design-shots.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
+import {ImageStore} from '../services/images.js'
+import {PageShots} from '../services/page-shots.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
@@ -60,6 +64,19 @@ const NO_HINTS: readonly Hint[] = []
 const NO_STAMPS: readonly PageStamp[] = []
 
 const NO_EDGES: readonly Edge[] = []
+
+const regionTarget = (mapping: Mapping, region: Region): Ref | null =>
+  mapping.edges.find((edge) => edge.kind === 'fom-dom' && edge.left.key === region.key)?.right ?? null
+
+const askPixels = (input: {
+  readonly held: {readonly mapping: Mapping; readonly built: Tree<DomNode>} | null
+  readonly region: Region
+}) => ({
+  region: input.region,
+  target: input.held === null ? null : regionTarget(input.held.mapping, input.region),
+  dom: input.held?.built ?? null,
+  pairs: input.held?.mapping.edges ?? NO_EDGES,
+})
 
 const readDeltas = (input: {
   readonly mapping: Mapping
@@ -115,7 +132,9 @@ const honouredRefs = (deltas: readonly Delta[]): readonly Ref[] => {
 }
 
 export const designCheckTool = (input: {
-  readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
+  readonly services: Context.Context<
+    SettleServices | CheckScorer | Resolver | Vocabulary | PageShots | DesignShots | ImageStore
+  >
   readonly tabs: OpenTabs
   readonly targets: Targets
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
@@ -204,6 +223,14 @@ export const designCheckTool = (input: {
         unevaluable: [...at.unevaluable],
         hints: [...violatedHints(at.deltas)],
       }))
+      const pixels = yield* readPixels({
+        session: context.sessionId,
+        page,
+        design,
+        tolerances: MEASURED_TOLERANCES,
+        deadline: PIXELS_DEADLINE,
+        ...askPixels({held, region: args.region}),
+      })
       const scored = yield* scoreRun({store, target: {route: page.route, design}, mapping, complete, deltas})
       const violated = unionOfIntervals(intervals)
       const places = yield* readPlaces({
@@ -220,6 +247,7 @@ export const designCheckTool = (input: {
         intervals: [...intervals],
         places: [...places],
         honoured: [...honouredRefs(deltas)],
+        pixels,
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
         complete,
         pending: [...measured.pending],
