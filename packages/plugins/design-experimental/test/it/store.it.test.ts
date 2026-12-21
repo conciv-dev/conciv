@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {eq} from 'drizzle-orm'
+import {count, eq} from 'drizzle-orm'
 import {Effect, Exit, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -159,6 +159,42 @@ describe('the mapping the store keeps', () => {
       ) as Effect.Effect<Value>,
     )
   }
+
+  it('keeps a stamped com-dom edge beside the pairs it was written with, and reads it back with its standing', async () => {
+    const placement: Edge = {
+      kind: 'com-dom',
+      left: {model: 'com', key: '/aBcD'},
+      right: {model: 'dom', key: '1'},
+      relation: 'equivalent',
+      reason: {by: 'stamp'},
+      confidence: 1,
+      margin: 1,
+      pinned: false,
+      moved: null,
+    }
+    const alongside = reviveMapping({
+      edges: [WIDE, placement],
+      standings: [held(WIDE, 3), held(placement, 1)],
+      revision: 'r1',
+      fingerprints: null,
+    })
+    const read = await inTemporaryStore((store, db) =>
+      Effect.gen(function* () {
+        yield* store.write(wrote(alongside, [...NODES, seenNode('com', '/aBcD', null)]))
+        const back = yield* store.read(TARGET)
+        const anchors = yield* db.select({model: objects.model, key: objects.key}).from(objects)
+        return {
+          stamped: back?.edges.filter((edge) => edge.kind === 'com-dom') ?? [],
+          standing: back?.at(edgeStanding(placement)) ?? null,
+          com: anchors.flatMap((one) => (one.model === 'com' ? [one.key] : [])),
+        }
+      }),
+    )
+
+    expect(read.stamped).toEqual([placement])
+    expect(read.standing).toEqual({state: 'matched', edge: placement, runs: 1})
+    expect(read.com).toEqual(['/aBcD'])
+  })
 
   it('gives back every standing it was written, and nothing before a write', async () => {
     const read = await inTemporaryStore((store) =>
@@ -724,6 +760,41 @@ describe('a corpus target settled twice', () => {
     })
 
   const services = (directory: string) => corpusSettleServices({project: PROJECT, directory})
+
+  const modelRows = () =>
+    Effect.gen(function* () {
+      const db = yield* StoreDb
+      const rows = yield* db
+        .select({model: objects.model, kept: count(objects.key)})
+        .from(objects)
+        .groupBy(objects.model)
+      return Object.fromEntries(rows.map((row) => [row.model, row.kept]))
+    })
+
+  it('writes an object for every model the run read', async () => {
+    const counted = await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* settle()
+        return yield* modelRows()
+      }).pipe(Effect.provide(services(tempDir('design-settle-'))), Effect.scoped, Effect.orDie),
+    )
+
+    expect(counted.fom).toBeGreaterThan(0)
+    expect(counted.dom).toBeGreaterThan(0)
+    expect(counted.cssom).toBeGreaterThan(0)
+  })
+
+  it('writes no object for a layer the run never read', async () => {
+    const counted = await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* settle()
+        return yield* modelRows()
+      }).pipe(Effect.provide(services(tempDir('design-settle-'))), Effect.scoped, Effect.orDie),
+    )
+
+    expect(counted.com).toBeUndefined()
+    expect(counted.src).toBeUndefined()
+  })
 
   it('hands back the revision the store minted and never writes over the revision it handed back before', async () => {
     const settled = await Effect.runPromise(

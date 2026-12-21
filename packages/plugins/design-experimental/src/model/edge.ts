@@ -27,6 +27,8 @@ const MODELS_OF_KIND: Readonly<Record<EdgeKind, readonly [Model, Model]>> = {
 
 export const edgeModels = (kind: EdgeKind): readonly [Model, Model] => MODELS_OF_KIND[kind]
 
+export const SOLVED_KIND: EdgeKind = 'fom-dom'
+
 export const EdgeRelationSchema = z.enum(['equivalent', 'contains', 'part-of', 'related'])
 
 export type EdgeRelation = z.infer<typeof EdgeRelationSchema>

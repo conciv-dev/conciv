@@ -1,4 +1,5 @@
-import type {DomNode, FomNode} from '../model/nodes.js'
+import type {PlacedStamp} from '../identity/trees.js'
+import type {CssomNode, DomNode, FomNode, SrcNode} from '../model/nodes.js'
 import type {Model} from '../model/ref.js'
 import type {Box} from '../model/geometry.js'
 import type {IntervalEdge} from '../page/intervals.js'
@@ -83,3 +84,28 @@ export const seenPage = (tree: Tree<DomNode>): readonly SeenNode[] => {
     facts: {role: node.role, label: node.label, marks: node.marks},
   }))
 }
+
+const anchor = (model: Model, key: string): SeenNode => ({
+  model,
+  key,
+  parentKey: null,
+  name: null,
+  box: null,
+  text: null,
+  fingerprint: null,
+  unitKey: null,
+  facts: null,
+})
+
+export const seenStyles = (tree: Tree<CssomNode>): readonly SeenNode[] =>
+  Object.keys(tree.byKey).map((key) => anchor('cssom', key))
+
+export const seenSource = (tree: Tree<SrcNode>): readonly SeenNode[] =>
+  Object.keys(tree.byKey).map((key) => anchor('src', key))
+
+export const seenComponents = (placed: readonly PlacedStamp[]): readonly SeenNode[] =>
+  placed.map((one): SeenNode => ({
+    ...anchor('com', one.instance),
+    parentKey: one.stamp.parent,
+    name: one.stamp.tag,
+  }))
