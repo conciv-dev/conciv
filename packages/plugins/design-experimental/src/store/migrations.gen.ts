@@ -91,5 +91,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797814338000,
     "hash": "c78bf295b468168148ac4930d4ef322d2526bf1d7c1870bd87bd3775d93815f4",
     "name": "20261221005218_runs_with_page_hash"
+  },
+  {
+    "sql": [
+      "DROP INDEX IF EXISTS `runs_at`;"
+    ],
+    "bps": true,
+    "folderMillis": 1797814628000,
+    "hash": "b6e8adfa2de7452e42329a22d7ae6783f866fb5f8c3b1c786c2e5890cefc07ee",
+    "name": "20261221005708_run_id_is_the_revision"
   }
 ]

@@ -2,7 +2,7 @@ import {Context, type Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {Mapping, Revision, Seen} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
-import type {RunFacts, Sighting} from '../model/run.js'
+import type {RunFacts} from '../model/run.js'
 import type {SeenNode} from '../store/seen.js'
 import type {BallotFacts, Banded, Change, EdgeFacts, Page, Query} from '../model/row.js'
 import type {DesignRef} from '../tools/schemas.js'
@@ -15,11 +15,11 @@ export type MappingStore = {
   readonly write: (
     input: MappingTarget & {
       readonly mapping: Mapping
-      readonly sighting: Sighting
+      readonly observation: string
       readonly nodes: readonly SeenNode[]
       readonly run: RunFacts
     },
-  ) => Effect.Effect<void, DesignError>
+  ) => Effect.Effect<Revision, DesignError>
   readonly seen: (input: MappingTarget) => Effect.Effect<Seen, DesignError>
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
