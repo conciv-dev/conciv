@@ -7,6 +7,36 @@ export type Sessions = {
   readonly issued: () => readonly string[]
 }
 
+export type Held = {
+  readonly holdNext: () => void
+  readonly reached: Promise<void>
+  readonly release: () => void
+  readonly waited: () => Promise<void>
+}
+
+export const makeHeld = (): Held => {
+  const gate: {holding: boolean; open: () => void; arrived: () => void} = {
+    holding: false,
+    open: () => undefined,
+    arrived: () => undefined,
+  }
+  const opened = new Promise<void>((resolve) => (gate.open = resolve))
+  const reached = new Promise<void>((resolve) => (gate.arrived = resolve))
+  return {
+    holdNext: () => {
+      gate.holding = true
+    },
+    reached,
+    release: () => gate.open(),
+    waited: () => {
+      if (!gate.holding) return Promise.resolve()
+      gate.holding = false
+      gate.arrived()
+      return opened
+    },
+  }
+}
+
 const ACCEPTED = 202
 
 const FOUND = 200
@@ -67,8 +97,13 @@ const reply = (id: unknown) => ({
 
 const NO_STREAM = 405
 
-const serve = (sessions: Sessions, request: IncomingMessage, response: ServerResponse): Promise<void> =>
-  readBody(request).then((raw) => {
+const serve = (
+  sessions: Sessions,
+  held: Held | null,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> =>
+  readBody(request).then(async (raw) => {
     if (request.method !== 'POST') {
       response.writeHead(NO_STREAM).end()
       return
@@ -80,12 +115,16 @@ const serve = (sessions: Sessions, request: IncomingMessage, response: ServerRes
       response.writeHead(ACCEPTED).end()
       return
     }
+    if (held !== null) await held.waited()
     return answered(response, FOUND, reply(message.id), null)
   })
 
-export const devModeServer = (sessions: Sessions): Promise<{readonly server: Server; readonly url: string}> =>
+export const devModeServer = (
+  sessions: Sessions,
+  held: Held | null = null,
+): Promise<{readonly server: Server; readonly url: string}> =>
   new Promise((resolve) => {
-    const server = createServer((request, response) => void serve(sessions, request, response))
+    const server = createServer((request, response) => void serve(sessions, held, request, response))
     server.listen(NO_PORT, '127.0.0.1', () => {
       const address = server.address()
       const port = address === null || typeof address === 'string' ? NO_PORT : address.port
