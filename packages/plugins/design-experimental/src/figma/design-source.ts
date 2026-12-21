@@ -80,6 +80,7 @@ export const localFirst = (local: DesignSource, rest: DesignSource, door: string
 
 const DesktopOptionsSchema = z.looseObject({
   figmaDesktopServer: z.boolean().optional(),
+  figmaDesktopServerUrl: z.url().optional(),
   figmaBrowser: z.boolean().optional(),
   figmaBrowserProfile: z.string().min(1).optional(),
 })
@@ -95,6 +96,9 @@ export const asksForBrowser = (options: unknown): boolean =>
 const asksForDesktopServer = (options: unknown): boolean =>
   DesktopOptionsSchema.safeParse(options ?? {}).data?.figmaDesktopServer === true
 
+const desktopServer = (options: unknown): string =>
+  DesktopOptionsSchema.safeParse(options ?? {}).data?.figmaDesktopServerUrl ?? DEV_MODE_SERVER
+
 const chosenDesignSource = (rest: DesignSource, options: unknown, browser: FigmaBrowser | null) =>
   Effect.gen(function* () {
     if (browser !== null && asksForBrowser(options)) {
@@ -109,16 +113,17 @@ const chosenDesignSource = (rest: DesignSource, options: unknown, browser: Figma
       })
       return rest
     }
-    const local = yield* Effect.result(connectDevMode)
+    const server = desktopServer(options)
+    const local = yield* Effect.result(connectDevMode(server))
     if (Result.isFailure(local)) {
       yield* Log.info('the Figma desktop server did not answer, the REST API is the design source', {
-        server: DEV_MODE_SERVER,
+        server,
         cause: local.failure,
       })
       return rest
     }
     yield* Log.info('the Figma desktop server answered, it is the design source for the open document', {
-      server: DEV_MODE_SERVER,
+      server,
     })
     return localFirst(mcpDesignSource(local.success), rest, 'the Figma desktop server')
   })
