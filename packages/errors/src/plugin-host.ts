@@ -7,6 +7,12 @@ export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host'
     why: 'The package has no server or ./plugin-experimental export.',
     fix: 'Check the plugin name in the config, and that the package exports a plugin entry.',
   },
+  TARGET_UNREADABLE: {
+    status: 404,
+    message: ({target}: {target: string}) => `The plugin target ${target} can't be read`,
+    why: 'Its path was missing or unreadable while the plugin loaded.',
+    fix: 'Check the plugin path in the config, and that the build that writes it finished.',
+  },
   EXPERIMENTAL_UNREADABLE: {
     message: ({entry}: {entry: string}) => `The ./plugin-experimental file ${entry} can't be read`,
   },
