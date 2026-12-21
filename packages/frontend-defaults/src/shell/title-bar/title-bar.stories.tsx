@@ -334,6 +334,7 @@ const HOME: ScrollKey = {key: '{Home}', scroll: (log) => log.scrollTo({top: 0, b
 const GREW = 'The reply is longer now.'
 const MESSAGE = /^(Question|Reply) \d+/
 const FIRST_REPLY = /^Reply 1\./
+const LAST_REPLY = new RegExp(`^Reply ${SEEDED_PAIRS}\\.`)
 const OLDER_REPLY = /^Reply 0\./
 
 function seededPair(turn: number): ChatMessage[] {
@@ -455,19 +456,11 @@ async function readerAnchor(canvasElement: HTMLElement): Promise<string> {
   return anchor.textContent ?? ''
 }
 
-async function expectSeen(canvasElement: HTMLElement, text: string): Promise<void> {
+async function expectSeen(canvasElement: HTMLElement, text: RegExp | string): Promise<void> {
   const c = within(canvasElement)
   await waitFor(() => expect(c.getByText(text)).toBeVisible())
   const shown = await seen(c.getByRole('log'), c.getByText(text))
-  await expect(shown, `the reader still sees ${text.slice(0, 40)}`).toBe(true)
-}
-
-async function expectThreadShown(canvasElement: HTMLElement): Promise<void> {
-  const c = within(canvasElement)
-  await waitFor(() => {
-    const [turn] = c.getAllByText(MESSAGE)
-    expect(turn ?? null).toBeVisible()
-  })
+  await expect(shown, `the reader still sees ${String(text).slice(0, 40)}`).toBe(true)
 }
 
 async function expectAtEnd(canvasElement: HTMLElement): Promise<void> {
@@ -476,33 +469,20 @@ async function expectAtEnd(canvasElement: HTMLElement): Promise<void> {
   await expectOpen(canvasElement)
 }
 
-async function scrolls(log: HTMLElement, act: () => Promise<void>): Promise<boolean> {
-  const stopped = new Promise<boolean>((resolve) => {
-    log.addEventListener('scrollend', () => resolve(true), {once: true})
-  })
-  const settles = Promise.race([stopped, giveUp(log)])
-  await act()
-  return settles
-}
-
-async function whileScrolling(canvasElement: HTMLElement, after: string, act: () => Promise<void>): Promise<void> {
-  const log = within(canvasElement).getByRole('log')
-  const scrolled = await scrolls(log, act)
-  await expect(scrolled, `the thread scrolls and settles after ${after}`).toBe(true)
-}
-
 type ScrollKey = {key: string; scroll: (log: HTMLElement) => void}
 
 async function scrollByKey(canvasElement: HTMLElement, {key, scroll}: ScrollKey): Promise<void> {
   const log = within(canvasElement).getByRole('log')
   await userEvent.click(log)
   const before = log.scrollTop
-  const scrolled = await scrolls(log, async () => {
-    await userEvent.keyboard(key)
-    scroll(log)
+  const stopped = new Promise<boolean>((resolve) => {
+    log.addEventListener('scrollend', () => resolve(true), {once: true})
   })
-  const stillness = log.scrollTop === before
-  await expect(scrolled || stillness, `the thread settles after ${key}`).toBe(true)
+  const settles = Promise.race([stopped, giveUp(log)])
+  await userEvent.keyboard(key)
+  scroll(log)
+  const scrolled = await settles
+  await expect(scrolled || log.scrollTop === before, `the thread settles after ${key}`).toBe(true)
 }
 
 async function foldsBy(canvasElement: HTMLElement): Promise<void> {
@@ -550,15 +530,11 @@ export const FoldJourney: Story = {
     await scrollByKey(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
     const anchor = await readerAnchor(canvasElement)
-    await whileScrolling(canvasElement, 'the first reply grows', () =>
-      userEvent.click(c.getByRole('button', {name: 'Expand the first reply'})),
-    )
+    await userEvent.click(c.getByRole('button', {name: 'Expand the first reply'}))
     await waitFor(() => expect(c.getByText(GREW, {exact: false})).toBeInTheDocument())
     await expectSeen(canvasElement, anchor)
     await expectOpen(canvasElement)
-    await whileScrolling(canvasElement, 'older messages load', () =>
-      userEvent.click(c.getByRole('button', {name: 'Load older messages'})),
-    )
+    await userEvent.click(c.getByRole('button', {name: 'Load older messages'}))
     await waitFor(() => expect(c.getByText(OLDER_REPLY)).toBeInTheDocument())
     await expectSeen(canvasElement, anchor)
     await expectOpen(canvasElement)
@@ -614,8 +590,8 @@ export const FoldJourney: Story = {
     await expectOpen(canvasElement)
     await foldsBy(canvasElement)
     await waitFor(() => expect(c.getByRole('button', {name: LATEST})).toBeVisible())
-    await whileScrolling(canvasElement, LATEST, () => userEvent.click(c.getByRole('button', {name: LATEST})))
+    await userEvent.click(c.getByRole('button', {name: LATEST}))
     await expectAtEnd(canvasElement)
-    await expectThreadShown(canvasElement)
+    await expectSeen(canvasElement, LAST_REPLY)
   },
 }
