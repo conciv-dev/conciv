@@ -2005,3 +2005,23 @@ one frame cannot distinguish a real constraint from a coincidence (Mockdown); tw
 three to four separate linear growth from a clamp, and k breakpoints need k+1 frames to straddle them. Every finding
 says which of the three it rested on, and a width no frame covers and no reflow statement reaches is unserved with
 its reason, never answered with a confident pixel.
+
+### The page is re-laid-out beside itself, not resized under the user
+
+Establishing an interval means reading the page at a width, and a boundary search means reading it at several. Moving
+the real viewport to do that is the wrong instrument: it is visible to whoever is watching, it serialises every read
+behind a settle, and it has to be put back afterwards or the session is left somewhere the user did not leave it.
+
+This was solved once already and the solution is taken rather than rebuilt. The previous plugin loaded the route into
+an offscreen iframe and resized that — `packages/extensions/design/src/client/mirror.ts` on `origin/design-catalog` —
+keeping one frame alive per route, so a new width costs one resize and one read instead of a reload. A width implies
+a height from a small table of screens rather than an invented number, because a page measured at a phone's width and
+a desktop's height is a page nobody has.
+
+A mirror is not the live page, and the ways it can differ are recorded rather than assumed away: fonts the host
+loaded and the frame did not, canvases whose content the frame will not reproduce, inline width and height styles the
+host set after load. Those are read alongside the measurement and ride with the observation, so an interval
+established in a mirror says it was, and a finding resting on one can be weighed against a live reading of the same
+width.
+
+The live viewport stays available for the width the user is actually at, which needs no mirror and no restoring.
