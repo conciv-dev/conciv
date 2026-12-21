@@ -1890,3 +1890,21 @@ already gives — and the words to put there.
 The dice coefficient the pairing already uses over words is a *matching* signal, for deciding which design
 node an element is. It is not this: two nodes can pair on 90% word overlap and still differ in exactly the
 10% that matters.
+
+### A hint says what is wanted; the delta says what was found
+
+The hint payloads for spacing are functions of the **wanted** value alone. A `pad` hint carries the
+design's padding and an `escape` carries the value the ladder refused, with a fixed reason — neither
+carries anything derived from what the page actually shows. The magnitude of a departure lives solely in
+`Delta.observed`.
+
+That is the right division, and it has a consequence worth stating because it cost a night to find: a
+differential over hints alone can see a channel switch **on or off, never by how much**. Two runs whose
+pages differ by 8 pixels emit byte-identical hints; only the delta distinguishes them. So anything that
+drops the observation — a reader that accepts a property family and then looks up one bare key, a scorer
+that answers `absent` where it meant `unread` — turns a precise finding into a silent one while leaving
+every hint in place and every test on hints green.
+
+Two rules follow. A scorer that accepts a family of property names reads the same family, never one
+member of it. And an observation that could not be read says so as unread, so that the difference between
+"the page agrees" and "we could not see the page" stays visible in the only field that carries it.
