@@ -65,6 +65,9 @@ const routeFile = (file: string): boolean => {
 const declaredKeys = (module: ModuleComponents): readonly string[] =>
   module.declared.map((each) => identityKey({name: identityName(each), pkg: null}))
 
+export const pageComponents = (modules: readonly ModuleComponents[]): ReadonlySet<string> =>
+  new Set(modules.filter((module) => routeFile(module.file)).flatMap((module) => [...declaredKeys(module)]))
+
 const renderedCounts = (module: ModuleComponents): ReadonlyMap<string, number> => {
   const held = new Map<string, number>()
   for (const used of module.used) {

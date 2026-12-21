@@ -22,6 +22,8 @@ describe('the settings a run points at', () => {
 
   const OBSERVATION = 'w1280'
 
+  const BEFORE_SETTINGS = migrations.findIndex((one) => one.name === '20261221124025_run_settings')
+
   const RUN: RunFacts = {
     strategies: {
       nearness: 'normalized-gaussian-wasserstein',
@@ -70,7 +72,7 @@ describe('the settings a run points at', () => {
         const directory = tempDir('design-run-settings-')
         const client = yield* Layer.build(SqliteClient.layer({filename: join(directory, 'mapping.db')}))
         const db = yield* makeWithDefaults().pipe(Effect.provide(client))
-        yield* migrate(migrations.slice(0, -1), db._.session)
+        yield* migrate(migrations.slice(0, BEFORE_SETTINGS), db._.session)
         yield* db.run(
           sql`insert into targets (project, route, design_file, design_node) values (${PROJECT}, ${TARGET.route}, ${TARGET.design.file}, ${TARGET.design.node})`,
         )
