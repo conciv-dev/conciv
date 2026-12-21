@@ -1,10 +1,13 @@
 import {Context, Effect, Layer, Redacted} from 'effect'
+import {z} from 'zod'
 import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {readPngSize, type Shot} from '../model/shot.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {FigmaKey} from './figma-key.js'
 import {
   FigmaFailureSchema,
+  FigmaImagesSchema,
   FigmaNodesDocumentSchema,
   FigmaVersionSchema,
   type FigmaNodesDocument,
@@ -15,10 +18,14 @@ const TOKEN_HEADER = 'x-figma-token'
 const UNAUTHORIZED = 401
 const OK = 200
 const REDIRECTED = 300
+const RENDER_DEADLINE = '10 seconds'
+const BYTES_DEADLINE = '10 seconds'
+const PNG = 'png'
 
 export type FigmaApi = {
   readonly nodes: (ref: DesignRef) => Effect.Effect<FigmaNodesDocument, DesignError>
   readonly version: (ref: DesignRef) => Effect.Effect<string | null, DesignError>
+  readonly image: (ref: DesignRef, scale: number) => Effect.Effect<Shot, DesignError>
 }
 
 export const FigmaApi = Context.Service<FigmaApi>('@conciv/plugin-design-experimental/figma/FigmaApi')
@@ -69,12 +76,61 @@ const make = Effect.gen(function* () {
       return yield* response.json.pipe(Effect.mapError(() => unreachable(ref, 'Figma sent no JSON')))
     })
 
+  const rendered = (ref: DesignRef, scale: number) =>
+    Effect.gen(function* () {
+      const body = yield* answered(
+        `/images/${encodeURIComponent(ref.file)}?ids=${encodeURIComponent(ref.node)}&format=${PNG}&scale=${scale}`,
+        ref,
+      ).pipe(
+        Effect.timeoutOrElse({
+          duration: RENDER_DEADLINE,
+          orElse: () => Effect.fail(unreachable(ref, 'Figma did not render it in time')),
+        }),
+      )
+      const parsed = FigmaImagesSchema.safeParse(body)
+      if (!parsed.success)
+        return yield* Effect.fail(
+          designErrors.UNPARSED({file: `the export of ${refName(ref)}`, detail: z.prettifyError(parsed.error)}),
+        )
+      const complaint = parsed.data.err ?? null
+      if (complaint !== null) return yield* Effect.fail(unreachable(ref, complaint))
+      const url = parsed.data.images[ref.node] ?? null
+      if (url === null) return yield* Effect.fail(unreachable(ref, 'Figma rendered no image for that node'))
+      return url
+    })
+
+  const bytesAt = (url: string, ref: DesignRef) =>
+    Effect.gen(function* () {
+      const response = yield* client
+        .get(url)
+        .pipe(Effect.mapError((cause) => unreachable(ref, `the rendered image could not be fetched: ${cause.message}`)))
+      if (response.status < OK || response.status >= REDIRECTED)
+        return yield* Effect.fail(unreachable(ref, `the rendered image answered ${response.status}`))
+      const buffer = yield* response.arrayBuffer.pipe(
+        Effect.mapError(() => unreachable(ref, 'the rendered image sent no bytes')),
+      )
+      return new Uint8Array(buffer)
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: BYTES_DEADLINE,
+        orElse: () => Effect.fail(unreachable(ref, 'the rendered image did not arrive in time')),
+      }),
+    )
+
   const service: FigmaApi = {
     version: (ref) =>
       Effect.map(
         answered(`/files/${encodeURIComponent(ref.file)}?depth=1`, ref),
         (body) => FigmaVersionSchema.safeParse(body).data?.version ?? null,
       ),
+    image: (ref, scale) =>
+      Effect.gen(function* () {
+        const url = yield* rendered(ref, scale)
+        const bytes = yield* bytesAt(url, ref)
+        const size = readPngSize(bytes)
+        if (size === null) return yield* Effect.fail(unreachable(ref, 'what Figma rendered is not a PNG'))
+        return {bytes, width: size.width, height: size.height, scale} satisfies Shot
+      }),
     nodes: (ref) =>
       Effect.flatMap(
         answered(`/files/${encodeURIComponent(ref.file)}/nodes?ids=${encodeURIComponent(ref.node)}`, ref),

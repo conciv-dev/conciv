@@ -123,6 +123,11 @@ const chosenDesignSource = (rest: DesignSource, options: unknown, browser: Figma
     return localFirst(mcpDesignSource(local.success), rest, 'the Figma desktop server')
   })
 
+export const figmaApiLayerFor = (ctx: Pick<PluginContext, 'integration'>): Layer.Layer<FigmaApi> =>
+  figmaApiLayer.pipe(
+    Layer.provide(Layer.merge(Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)}), FetchHttpClient.layer)),
+  )
+
 export const figmaDesignSourceLayer = (
   ctx: Pick<PluginContext, 'integration' | 'options'>,
   browser: FigmaBrowser | null = null,
@@ -134,10 +139,4 @@ export const figmaDesignSourceLayer = (
       const db = yield* StoreDb
       return yield* chosenDesignSource(figmaDesignSource(api, db), ctx.options, browser)
     }),
-  ).pipe(
-    Layer.provide(
-      figmaApiLayer.pipe(
-        Layer.provide(Layer.merge(Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)}), FetchHttpClient.layer)),
-      ),
-    ),
-  )
+  ).pipe(Layer.provide(figmaApiLayerFor(ctx)))

@@ -1,4 +1,4 @@
-const CONCIV_UI =
+export const CONCIV_UI =
   '[data-conciv-root], [data-conciv-overlay], [data-conciv-fonts], [data-conciv-properties], [data-conciv-toast]'
 
 const UNRENDERED: readonly string[] = ['script', 'style', 'link', 'meta', 'noscript', 'template', 'title', 'base']

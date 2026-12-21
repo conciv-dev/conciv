@@ -33,6 +33,7 @@
     "@effect/sql-sqlite-node": "catalog:",
     "@marcbachmann/cel-js": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
+    "@zumer/snapdom": "catalog:",
     "diff": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
@@ -70,6 +71,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 69
+    "testBudget": 73
   }
 }
