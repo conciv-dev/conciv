@@ -3,6 +3,7 @@ import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/p
 import {Context, Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
 import {componentsCatalogLayer} from './components/components-catalog.js'
+import {rankingOptions} from './components/ranking.js'
 import {figmaApiLayerFor, figmaDesignSourceLayer, asksForBrowser, browserProfile} from './figma/design-source.js'
 import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
 import {FigmaBrowser} from './services/figma-browser.js'
@@ -58,6 +59,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const path = yield* Path.Path
   const harvest = yield* Ref.make<BundlerHarvest>(new Map())
   const strategies = designStrategies()
+  const ranking = yield* Effect.orDie(rankingOptions(ctx.options))
   yield* Log.debug('design registered the strategies every slot can be swapped for', {
     strategies: strategies.listed.map((one) => `${one.slot}:${one.name}${one.byDefault ? ' (default)' : ''}`),
   })
@@ -71,14 +73,19 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
+  const resolve = (asked: {readonly specifier: string; readonly importer: string}) =>
+    ctx.bundler.resolve(asked.specifier, asked.importer).pipe(
+      Effect.map((resolved) => resolved.id),
+      Effect.orElseSucceed(() => null),
+    )
   const services: Context.Context<
     SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | ProjectComponents | PageShots | DesignShots
   > = yield* Layer.build(
     Layer.provideMerge(
-      stamperLayer,
+      stamperLayer({resolve}),
       Layer.mergeAll(
         store,
-        componentsCatalogLayer({storage: ctx.storage}),
+        componentsCatalogLayer({storage: ctx.storage, ranking}),
         pairingLayer(strategies),
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(store)),
         browserMeasurerLayer(ctx),
