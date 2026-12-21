@@ -44,6 +44,35 @@ describe('a page is re-laid-out beside itself rather than resized under the user
 
   const cardWidth = (root: HTMLElement): number | undefined => readDom({root}).root.children[0]?.box.w
 
+  const sheetsHolding = (doc: Document, needle: string): number =>
+    Array.from(doc.styleSheets).filter((sheet) => {
+      try {
+        return Array.from(sheet.cssRules, (rule) => rule.cssText)
+          .join('\n')
+          .includes(needle)
+      } catch {
+        return false
+      }
+    }).length
+
+  const linked = (href: string, rel: string): HTMLLinkElement => {
+    const link = document.createElement('link')
+    link.setAttribute('rel', rel)
+    link.setAttribute('href', href)
+    return link
+  }
+
+  const loaded = (link: HTMLLinkElement): Promise<void> =>
+    new Promise((resolve) => {
+      link.addEventListener('load', () => {
+        resolve()
+      })
+      link.addEventListener('error', () => {
+        resolve()
+      })
+      document.head.append(link)
+    })
+
   test('one offscreen frame serves a narrow width and then a wide one, the readers read it unchanged, the live viewport never moves, and the frame is never part of what it measures', async () => {
     const signal = new AbortController().signal
     const slot = createMirrorSlot()
@@ -93,22 +122,37 @@ describe('a page is re-laid-out beside itself rather than resized under the user
     }
   })
 
-  test('the page is laid out without being run, so the frame holds its markup and none of its scripts, and the reading says how many it did not run', async () => {
+  test('the page is laid out without being run, so the frame holds its markup and none of its scripts, keeps a stylesheet link it could not read as text while dropping every other link and applying each sheet once, and the reading says how many it did not run', async () => {
     const signal = new AbortController().signal
     const slot = createMirrorSlot()
     const mounted = mount()
+    const marker = `.mirror-marker-${Math.random().toString(36).slice(2)}`
+    const blob = URL.createObjectURL(new Blob([`${marker} { color: rgb(1, 2, 3) }`], {type: 'text/css'}))
+    const read = linked(blob, 'stylesheet')
+    const unresolved = linked('/mirror-case-no-such.css', 'stylesheet')
+    const preload = linked('/mirror-case-no-such.js', 'preload')
 
     try {
+      await loaded(read)
+      await loaded(unresolved)
+      await loaded(preload)
       const served = reading(await openMirror({slot, route: '/mirror-case', width: 390, height: 800, signal}))
       const doc = served.root.ownerDocument
 
       expect(mirroredCase(served, mounted.id).textContent).toBe('Spring sale')
-      expect(doc.querySelectorAll('script, link, iframe')).toHaveLength(0)
+      expect(doc.querySelectorAll('script, iframe')).toHaveLength(0)
+      expect(doc.querySelectorAll('link[rel="preload"]')).toHaveLength(0)
+      expect(doc.querySelectorAll(`link[href="${unresolved.getAttribute('href') ?? ''}"]`)).toHaveLength(1)
+      expect(sheetsHolding(doc, marker)).toBe(1)
       expect(served.limits.scripts).toBeGreaterThan(0)
       expect(served.limits.stylesheets).toBe(0)
     } finally {
       releaseMirror(slot)
       mounted.host.remove()
+      read.remove()
+      unresolved.remove()
+      preload.remove()
+      URL.revokeObjectURL(blob)
     }
   })
 
