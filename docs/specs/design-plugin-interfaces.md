@@ -1815,3 +1815,26 @@ compared node; a store that holds them stops being queryable and starts being a 
 - Deleting images is a separate concern from deleting rows, and nothing in this document requires them to
   be kept forever. A run whose images are gone is still a readable run; it is only no longer a reviewable
   one.
+
+### What "and nothing else" means, exactly
+
+The claim this plugin makes is that it reports where a page departs from its design **and nothing else**.
+The second half needs a boundary, because a change to one node moves others by construction: inset a
+node's padding and its children's boxes move with it. A finding on one of those children is a consequence
+of the change, not a false report, and a claim that forbids it would be false in a way that makes the
+plugin look broken when it is right.
+
+So the boundary is the subtree. A deviation touches a node and its descendants on the page side, and the
+claim is that **nothing moved outside that subtree**. Inside it, a moved finding is legitimate and is
+reported rather than suppressed.
+
+Two conditions keep that from becoming an excuse, and both are part of the claim rather than of any one
+test:
+
+- **What the boundary forgave is named.** A result says which findings fell inside the touched subtree and
+  which fell outside, by node and by kind. A weaker claim that cannot be audited is not a weaker claim, it
+  is an unmeasured one.
+- **Inside is reported, not dropped.** A padding change that moves a `fill` finding on a child may be
+  correct, or it may be a reader taking a parent's box through its children — which is a defect of that
+  reader. Suppressing the finding hides the difference between those two cases, which is the only thing
+  worth knowing.
