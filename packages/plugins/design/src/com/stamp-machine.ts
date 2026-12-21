@@ -114,11 +114,17 @@ type Walk = {
   readonly gaps: readonly Gap[]
 }
 
-type Stamp = {
+export type Stamp = {
   readonly index: number
   readonly node: JSXOpeningElement
   readonly key: string | null
   readonly site: boolean
+}
+
+export type Keys = {
+  readonly relativePath: string
+  readonly stamps: readonly Stamp[]
+  readonly keyed: KeyedFile | null
 }
 
 export function moduleFile(id: string): string | null {
@@ -327,6 +333,31 @@ export function functionRefs(react: string | null): boolean {
   return Number.isNaN(major) || major >= 19
 }
 
+export function readKeys(input: {
+  readonly before: KeyedFile | undefined
+  readonly root: string
+  readonly file: string
+  readonly code: string
+  readonly parsed: Parsed
+  readonly disk: Disk | null
+}): Keys {
+  const {root, file, code, parsed, disk} = input
+  const relativePath = inside(root, file) ? relative(root, file) : file
+  const now = disk === null ? [] : readOpenings(disk.text, disk.openings)
+  const stamps = readStamps({parsed, disk, carried: carriedKeys(input.before, now), relativePath, code})
+  const diskStarts = disk === null ? [] : lineStarts(disk.text)
+  const keyed: KeyedFile | null =
+    disk === null || stamps.length === 0
+      ? null
+      : {
+          relative: relativePath,
+          openings: now,
+          keys: now.map((_opening, index) => stamps.find((stamp) => stamp.index === index)?.key ?? null),
+          places: disk.openings.map((node) => placeAt(diskStarts, node.start)),
+        }
+  return {relativePath, stamps, keyed}
+}
+
 export function stampModule(input: {
   readonly before: KeyedFile | undefined
   readonly root: string
@@ -336,21 +367,10 @@ export function stampModule(input: {
   readonly disk: Disk | null
   readonly functionRefs: boolean
 }): Stamped {
-  const {root, file, code, parsed, disk} = input
-  const relativePath = inside(root, file) ? relative(root, file) : file
-  const now = disk === null ? [] : readOpenings(disk.text, disk.openings)
-  const stamps = readStamps({parsed, disk, carried: carriedKeys(input.before, now), relativePath, code})
+  const {file, code, parsed, disk} = input
+  const {relativePath, stamps, keyed} = readKeys(input)
   if (stamps.length === 0) return {output: null, keyed: null}
   const diskStarts = disk === null ? [] : lineStarts(disk.text)
-  const keyed: KeyedFile | null =
-    disk === null
-      ? null
-      : {
-          relative: relativePath,
-          openings: now,
-          keys: now.map((_opening, index) => stamps.find((stamp) => stamp.index === index)?.key ?? null),
-          places: disk.openings.map((node) => placeAt(diskStarts, node.start)),
-        }
   const minted = stamps.filter((stamp) => stamp.key !== null)
   if (minted.length === 0) return {output: null, keyed}
   const starts = lineStarts(code)
