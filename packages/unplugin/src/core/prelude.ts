@@ -7,7 +7,9 @@ import {resolvePackageJSON} from 'pkg-types'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {isScriptModule} from './plugin-bundlers.js'
 
-const EARLY_FILE = 'dist/runtime-entry.js'
+const EARLY_NAME = 'runtime-entry.js'
+
+const EARLY_DIR = 'dist'
 
 const EARLY_PACKAGE = 'conciv-early'
 
@@ -37,17 +39,30 @@ export function withRuntimeImport(code: string, specifier: string): string {
   return body.startsWith(line) ? code : `${directive}${line}${body}`
 }
 
+type Early = {readonly file: string; readonly name: string}
+
+function isPathEntry(entry: string): boolean {
+  return entry.startsWith('.') || entry.startsWith('file://') || isAbsolute(entry)
+}
+
 function entryPath(entry: string, root: string): string {
   if (entry.startsWith('file://')) return fileURLToPath(entry)
   return entry.startsWith('.') || isAbsolute(entry) ? resolve(root, entry) : entry
 }
 
-async function earlyFile(entry: string, root: string): Promise<string | undefined> {
-  try {
-    const manifest = await resolvePackageJSON(entryPath(entry, root), {url: root})
-    const file = join(dirname(manifest), EARLY_FILE)
+function earlyIn(directory: string): Early | undefined {
+  const file = join(directory, EARLY_DIR, EARLY_NAME)
 
-    return existsSync(file) ? file : undefined
+  return existsSync(file) ? {file, name: basename(directory)} : undefined
+}
+
+async function pluginDirectory(entry: string, root: string): Promise<string | undefined> {
+  const path = entryPath(entry, root)
+
+  if (isPathEntry(entry)) return path
+
+  try {
+    return dirname(await resolvePackageJSON(path, {url: root}))
   } catch (error) {
     log.error({
       message: 'a configured plugin could not be read, so no early half of its reaches the page',
@@ -60,8 +75,29 @@ async function earlyFile(entry: string, root: string): Promise<string | undefine
   }
 }
 
-async function staged(file: string, root: string): Promise<string | undefined> {
-  const name = basename(dirname(dirname(file)))
+async function pluginEarly(entry: string, root: string): Promise<Early | undefined> {
+  const directory = await pluginDirectory(entry, root)
+
+  return directory === undefined ? undefined : earlyIn(directory)
+}
+
+function builtinEarly(): Early | undefined {
+  try {
+    const mount = fileURLToPath(import.meta.resolve('@conciv/app'))
+
+    return earlyIn(dirname(dirname(mount)))
+  } catch (error) {
+    log.error({
+      message: 'the app the widget mounts could not be read, so no early half of a built-in reaches the page',
+      action: 'unplugin',
+      error,
+    })
+
+    return undefined
+  }
+}
+
+async function staged({file, name}: Early, root: string): Promise<string | undefined> {
   const directory = join(root, 'node_modules', EARLY_PACKAGE)
 
   try {
@@ -84,8 +120,8 @@ async function staged(file: string, root: string): Promise<string | undefined> {
 
 export async function preludeSpecifiers(plugins: ConcivConfig['plugins'], root: string): Promise<readonly string[]> {
   const entries = (plugins ?? []).map((plugin) => (typeof plugin === 'string' ? plugin : plugin[0]))
-  const files = await Promise.all(entries.map((entry) => earlyFile(entry, root)))
-  const specifiers = await Promise.all(files.map((file) => (file === undefined ? undefined : staged(file, root))))
+  const early = [builtinEarly(), ...(await Promise.all(entries.map((entry) => pluginEarly(entry, root))))]
+  const specifiers = await Promise.all(early.map((found) => (found === undefined ? undefined : staged(found, root))))
 
   return specifiers.filter((specifier) => specifier !== undefined)
 }
