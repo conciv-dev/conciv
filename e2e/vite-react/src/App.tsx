@@ -1,4 +1,5 @@
 import {useState, useSyncExternalStore} from 'react'
+import {readPhoneQuery, subscribeToPhoneQuery} from './viewport-probe'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import heroImg from './assets/hero.png'
@@ -18,10 +19,15 @@ function readKeysReceived() {
   return keysReceived
 }
 
+function Plant({name}: {name: string}) {
+  return <h2>Featured plant: {name}</h2>
+}
+
 function App() {
   const [count, setCount] = useState(0)
   const [query, setQuery] = useState('')
   const keys = useSyncExternalStore(subscribeToKeys, readKeysReceived)
+  const phone = useSyncExternalStore(subscribeToPhoneQuery, readPhoneQuery)
 
   return (
     <>
@@ -45,6 +51,8 @@ function App() {
         </label>
         <output name="query">{query === '' ? '' : `Searching for ${query}`}</output>
         <output name="keys">Keys the page received: {keys}</output>
+        <output name="phone">Page media query: {phone}</output>
+        <Plant name="Fern" />
       </section>
 
       <div className="ticks"></div>

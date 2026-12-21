@@ -11,8 +11,10 @@ export default defineConfig({
       devEndpointDir: e2eDevEndpointDir(import.meta.dirname),
       plugins: [
         './node_modules/@conciv/plugin-recorder',
+        './node_modules/@conciv/plugin-viewport',
         pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'live-line')).href,
         pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'host-controls')).href,
+        pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'early-boom')).href,
       ],
     }),
   ],

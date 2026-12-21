@@ -7,7 +7,7 @@ export default defineConfig(
   await e2eConfig('vite-react', {
     dir: import.meta.dirname,
     command: (port, coldStart) => `./node_modules/.bin/vite --port ${port} --strictPort ${coldStart}`,
-    pluginCopies: ['live-line', 'host-controls'],
+    pluginCopies: ['live-line', 'host-controls', 'early-boom'],
     browserSettings: ['storage-refused', 'pop-out-refused'],
     fakeClis: ['codex', 'gemini'],
   }),

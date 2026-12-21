@@ -1926,6 +1926,9 @@ importers:
       '@conciv/plugin-recorder':
         specifier: workspace:*
         version: link:../../packages/plugins/recorder
+      '@conciv/plugin-viewport':
+        specifier: workspace:*
+        version: link:../../packages/plugins/viewport
       react:
         specifier: 'catalog:'
         version: 19.3.1
