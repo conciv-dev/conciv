@@ -8,13 +8,15 @@ import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer} from './corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
-import {readHints} from '../../src/hints/hint-reader.js'
+import {readArrangement, readHints} from '../../src/hints/hint-reader.js'
+import type {Arrangement} from '../../src/hints/reflow.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Counts, Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
+import type {Dialect} from '../../src/model/dialect.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
 import {edgeStanding, type Mapping, type Revision, type Standing} from '../../src/model/mapping.js'
-import type {AnyNode, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
 import {GET_DEADLINE, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
@@ -50,12 +52,15 @@ export type Finding = {
   readonly observed: string | null
 }
 
-export const CHANNELS: readonly ['retext', 'padding', 'gap', 'font size', 'fill'] = [
+export const CHANNELS: readonly ['retext', 'padding', 'gap', 'font size', 'fill', 'flow', 'reflow', 'paint'] = [
   'retext',
   'padding',
   'gap',
   'font size',
   'fill',
+  'flow',
+  'reflow',
+  'paint',
 ]
 
 export type Channel = (typeof CHANNELS)[number]
@@ -131,19 +136,54 @@ const statedPaint = (node: FomNode): string | null => {
   return `states the solid paint rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
 }
 
-const STATES: Readonly<Record<Channel, (node: FomNode) => string | null>> = {
+const statedFlow = (node: FomNode): string | null => {
+  const layout = node.autoLayout
+  if (layout === null) return null
+  return `states a ${layout.axis} flow, ${layout.justify} along it and ${layout.align} across it`
+}
+
+const ARRANGES_AS: Readonly<Record<FomReflow['kind'], Arrangement>> = {stack: 'column', wrap: 'wrap', scroll: 'scroll'}
+
+const statedReflow = (node: FomNode, laid: Laid | null): string | null => {
+  const {reflow} = node
+  if (reflow === null || laid === null) return null
+  const arranges = readArrangement({dom: laid.dom, style: laid.style})
+  if (arranges === null || arranges === ARRANGES_AS[reflow.kind]) return null
+  const under = reflow.minChildWidth === null ? '' : ` once a child would go under ${String(reflow.minChildWidth)}px`
+  return `states a ${reflow.kind}${under}, and the page lays a ${arranges} out`
+}
+
+const statedTextPaint = (node: FomNode): string | null => {
+  if (node.text === null) return null
+  const [paint] = node.fills
+  if (paint === undefined || paint.layer !== 'solid') return null
+  const {color} = paint
+  return `states the text painted rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
+}
+
+type Laid = {readonly dom: DomNode; readonly style: CssomNode | null}
+
+const STATES: Readonly<Record<Channel, (node: FomNode, laid: Laid | null) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
   gap: statedGap,
   'font size': statedSize,
   fill: statedPaint,
+  flow: statedFlow,
+  reflow: statedReflow,
+  paint: statedTextPaint,
 }
 
 const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
 
 const inDesignOrder = (node: FomNode): readonly FomNode[] => [node, ...node.children.flatMap(inDesignOrder)]
 
-const readTargets = (input: {readonly design: Tree<FomNode>; readonly mapping: Mapping}): readonly Target[] => {
+const readTargets = (input: {
+  readonly design: Tree<FomNode>
+  readonly mapping: Mapping
+  readonly page: Tree<DomNode> | null
+  readonly cssom: Tree<CssomNode> | null
+}): readonly Target[] => {
   const paired = new Map(
     input.mapping.edges.flatMap((edge) => {
       if (edge.kind !== 'fom-dom') return []
@@ -153,10 +193,15 @@ const readTargets = (input: {readonly design: Tree<FomNode>; readonly mapping: M
     }),
   )
   const ordered = inDesignOrder(input.design.root)
+  const laidOut = (key: string): Laid | null => {
+    const at = paired.get(key)
+    const dom = at === undefined ? undefined : input.page?.byKey[at]
+    return dom === undefined ? null : {dom, style: input.cssom?.byKey[dom.key] ?? null}
+  }
   return CHANNELS.flatMap((channel): readonly Target[] => {
     const states = STATES[channel]
     const [first] = ordered.flatMap((node) => {
-      const fact = states(node)
+      const fact = states(node, laidOut(node.key))
       return fact === null ? [] : [{design: node.key, fact}]
     })
     if (first === undefined) return []
@@ -170,7 +215,13 @@ const RUN_GAPS: readonly string[] = [
   'a deviation is composed into the Measurer in test, because EditSchema states no declaration edit',
   'stages: the timings are the ones settleTarget wrote, so measureMs times reading a recording, not a browser',
   'unpairedRight: counted by the harness from the page tree, because no standing is kept for the page side',
-  'fill: the paint kind wants a colour token and this run carries no dialect, so a repaint reports through the escape tier and never as a paint hint',
+  'fill: the paint kind wants a colour token and no channel but paint carries a dialect, so a repaint of a flat surface reports through the escape tier and never as a paint hint',
+  'flow: the recorded page declares no display anywhere, so an undeviated page can only report advisory:unstated and the deviation declares display and flex-direction at the one node; a declaration-only deviation leaves the dom alone and readPageHash reads the dom alone, so the store reuses the run row the baseline wrote and files the deviated solve of 50 edges under the revision that already names the 54 the baseline settled',
+  'reflow: a stated reflow reaches violated only once the container is too narrow for its children to keep the stated minimum, so this deviation crowds the page node by 320px and declares nothing; the first design node stating a reflow is w:0:41, which the page already stacks, and crowding it re-pairs that design node to the page wrapper above it, so the channel names the first stated reflow the page lays out as a row and the two readers of a reflow, the one that emits it and the one that scores it, both read the same crowding',
+  'paint: the paint kind emits only once a colour token names the design colour, so this channel carries a dialect of one colour token in its baseline and in its deviation both; the verdict comes from the same painted scorer the fill channel reaches through the escape tier, and what this channel adds is that readPaint names the token rather than stating the hex',
+  'align: the align reader fires where a page does not push its last child to the end, and the delta machine scores align, like fill, as unscored with one alternative, so an align finding reads advisory whatever the page did and no channel can ask it for a departure',
+  'escape: every escape this corpus reaches is already deviated under another name, the gap channel taking column-gap, the font size channel font-size and the fill channel background-color; a pad escape wants a design stating a non-zero padding and figma3-tagged-nodes states 0/0/0/0 on each of its four auto-layout frames, and the unit escape wants three distinct stated spacings where this design states one, 24px',
+  'locality: the fill channel deviates the page root, whose subtree is 50 of 51 page nodes, so nothing moving outside it says almost nothing; gap covers 17 of 51 and reflow 10, flow and padding 9, and retext, font size and paint one each',
   'padding: a stated zero the page already agrees with is deliberately not emitted, so an undeviated page carries no pad hint by design and not by defect, and this run reaches the pad path only once a deviation creates one, observing nothing of the zero-area filter and nothing of the whole-inset rejection in readPad',
   'gap: the design states a 24px gap that resolves to an escape, so every gap finding here is scored by the escape tier, which compares lengths; a token amount and none are now compared by length too, and only a relation still reaches grouping, a path no run of this test takes, so a run observes nothing about whether gap reports a departure once its amount is a relation',
   'font size: the channel pairs to the page key 6, a marked-up fragment of the text run the design states, so a finding there reads the size that fragment inherits and not the size the whole run renders',
@@ -180,11 +231,12 @@ const RUN_GAPS: readonly string[] = [
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
 ]
 
+export type Styling = {readonly property: string; readonly value: string}
+
 export type Restyle = {
   readonly key: string
-  readonly property: string
-  readonly value: string
-  readonly moves: 'inset' | 'spread' | 'none'
+  readonly styles: readonly Styling[]
+  readonly moves: 'inset' | 'spread' | 'crowd' | 'none'
   readonly by: number
 }
 
@@ -254,11 +306,14 @@ const movedChildren = (node: DomNode, restyle: Restyle): readonly DomNode[] => {
   return node.children
 }
 
+const crowded = (node: DomNode, by: number): DomNode => reprinted({...node, box: {...node.box, w: node.box.w - by}})
+
 const restyledDom = (tree: Tree<DomNode>, restyle: Restyle): Tree<DomNode> => {
   const byKey: Record<string, DomNode> = {}
   const grow = (node: DomNode): DomNode => {
     const children = (node.key === restyle.key ? movedChildren(node, restyle) : node.children).map(grow)
-    const grown: DomNode = {...node, children}
+    const held: DomNode = {...node, children}
+    const grown = node.key === restyle.key && restyle.moves === 'crowd' ? crowded(held, restyle.by) : held
     byKey[node.key] = grown
     return grown
   }
@@ -269,11 +324,11 @@ const LONGHANDS_OF_SHORTHAND: Readonly<Record<string, readonly string[]>> = {
   padding: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
 }
 
-const computedProperties = (restyle: Restyle): Readonly<Record<string, string>> =>
+const computedProperties = (styling: Styling): Readonly<Record<string, string>> =>
   Object.fromEntries(
-    [restyle.property, ...(LONGHANDS_OF_SHORTHAND[restyle.property] ?? [])].map((property) => [
+    [styling.property, ...(LONGHANDS_OF_SHORTHAND[styling.property] ?? [])].map((property) => [
       property,
-      restyle.value,
+      styling.value,
     ]),
   )
 
@@ -284,15 +339,18 @@ const restyledCssom = (tree: Tree<CssomNode>, restyle: Restyle): Tree<CssomNode>
     ...held,
     declarations: [
       ...held.declarations,
-      {
-        property: restyle.property,
-        value: restyle.value,
-        authored: restyle.value,
+      ...restyle.styles.map((styling) => ({
+        property: styling.property,
+        value: styling.value,
+        authored: styling.value,
         specificity: SPECIFICITY,
         order: FIRST_IN_ORDER,
-      },
+      })),
     ],
-    properties: {...held.properties, ...computedProperties(restyle)},
+    properties: restyle.styles.reduce<Readonly<Record<string, string>>>(
+      (properties, styling) => ({...properties, ...computedProperties(styling)}),
+      held.properties,
+    ),
   }
   const byKey = {...tree.byKey, [restyle.key]: grown}
   const root = byKey[tree.root.key]
@@ -330,6 +388,8 @@ export type RunInput = {
   readonly by: RunBy
 }
 
+type Spoken = {readonly run: RunInput; readonly dialect: Dialect | null}
+
 const deltaInput = (input: {
   readonly design: Tree<FomNode>
   readonly page: Measured
@@ -350,9 +410,10 @@ const deltaInput = (input: {
   }
 }
 
-const runDesign = (input: RunInput) =>
+const runDesign = (spoken: Spoken) =>
   Effect.gen(function* () {
     const db = yield* StoreDb
+    const input = spoken.run
     const settled = yield* settleTarget({
       session: SessionId.make('ses_corpus'),
       design: input.design,
@@ -398,7 +459,7 @@ const runDesign = (input: RunInput) =>
             page,
             cssom,
             mapping,
-            dialect: NO_DIALECT,
+            dialect: spoken.dialect ?? NO_DIALECT,
             resolver: ladderResolver,
             unit: fitUnit(readStatedSpacings(design)),
             region,
@@ -446,7 +507,7 @@ const runDesign = (input: RunInput) =>
         .toSorted((one, other) =>
           `${one.design}|${one.page}|${one.kind}`.localeCompare(`${other.design}|${other.page}|${other.kind}`),
         ),
-      targets: readTargets({design, mapping}),
+      targets: readTargets({design, mapping, page, cssom}),
       parents: pageParents(page),
       touched: null,
       gaps: RUN_GAPS,
@@ -457,6 +518,7 @@ export type Scenario = {
   readonly named: string
   readonly deviation: Deviation
   readonly departs: Finding['verdict']
+  readonly dialect: Dialect | null
 }
 
 export type Differential = {
@@ -470,9 +532,10 @@ const runIn = (input: {
   readonly directory: string
   readonly run: RunInput
   readonly deviation: Deviation | null
+  readonly dialect: Dialect | null
 }) => {
   const services = corpusSettleServices({project: input.project, directory: input.directory})
-  return runDesign(input.run).pipe(
+  return runDesign({run: input.run, dialect: input.dialect}).pipe(
     Effect.provideService(Measurer, deviatedMeasurer(input.deviation)),
     Effect.provide(services),
     Effect.scoped,
@@ -483,7 +546,7 @@ export const baselineDesign = (input: {
   readonly project: string
   readonly directory: string
   readonly run: RunInput
-}): Promise<RunRecord> => Effect.runPromise(runIn({...input, deviation: null}).pipe(Effect.orDie))
+}): Promise<RunRecord> => Effect.runPromise(runIn({...input, deviation: null, dialect: null}).pipe(Effect.orDie))
 
 export const sweepDesign = (input: {
   readonly project: string
@@ -497,13 +560,20 @@ export const sweepDesign = (input: {
       const differentials: Differential[] = []
       for (const [at, scenario] of input.scenarios.entries()) {
         const directory = join(input.directory, `scenario-${String(at)}`)
-        const baseline = yield* runIn({project: input.project, directory, run: input.run, deviation: null})
+        const baseline = yield* runIn({
+          project: input.project,
+          directory,
+          run: input.run,
+          deviation: null,
+          dialect: scenario.dialect,
+        })
         input.keep?.(`${scenario.named} baseline`, baseline)
         const settled = yield* runIn({
           project: input.project,
           directory,
           run: input.run,
           deviation: scenario.deviation,
+          dialect: scenario.dialect,
         })
         const against: RunRecord = {
           ...settled,

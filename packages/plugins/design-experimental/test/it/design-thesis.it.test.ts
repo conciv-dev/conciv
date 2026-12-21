@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import type {Dialect} from '../../src/model/dialect.js'
 import type {DesignRef} from '../../src/tools/schemas.js'
 import {
   baselineDesign,
@@ -24,6 +25,8 @@ describe('the check reports where the page departs from the design it was built 
 
   const BEYOND_BASELINE = '2'
 
+  const REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE = '1'
+
   const DEPARTS: Finding['verdict'] = 'violated'
 
   const retext = (page: string): Deviation => ({
@@ -31,19 +34,39 @@ describe('the check reports where the page departs from the design it was built 
   })
 
   const padded = (page: string): Deviation => ({
-    restyle: {key: page, property: 'padding', value: '32px', moves: 'inset', by: 8},
+    restyle: {key: page, styles: [{property: 'padding', value: '32px'}], moves: 'inset', by: 8},
   })
 
   const spread = (page: string): Deviation => ({
-    restyle: {key: page, property: 'column-gap', value: '32px', moves: 'spread', by: 8},
+    restyle: {key: page, styles: [{property: 'column-gap', value: '32px'}], moves: 'spread', by: 8},
   })
 
   const smaller = (page: string): Deviation => ({
-    restyle: {key: page, property: 'font-size', value: '36px', moves: 'none', by: 0},
+    restyle: {key: page, styles: [{property: 'font-size', value: '36px'}], moves: 'none', by: 0},
   })
 
   const repainted = (page: string): Deviation => ({
-    restyle: {key: page, property: 'background-color', value: '#ededed', moves: 'none', by: 0},
+    restyle: {key: page, styles: [{property: 'background-color', value: '#ededed'}], moves: 'none', by: 0},
+  })
+
+  const turned = (page: string): Deviation => ({
+    restyle: {
+      key: page,
+      styles: [
+        {property: 'display', value: 'flex'},
+        {property: 'flex-direction', value: 'column'},
+      ],
+      moves: 'none',
+      by: 0,
+    },
+  })
+
+  const CROWDED_BY = 320
+
+  const crowded = (page: string): Deviation => ({restyle: {key: page, styles: [], moves: 'crowd', by: CROWDED_BY}})
+
+  const recoloured = (page: string): Deviation => ({
+    restyle: {key: page, styles: [{property: 'color', value: '#777777'}], moves: 'none', by: 0},
   })
 
   const deviations: Readonly<Record<Channel, (page: string) => Deviation>> = {
@@ -52,6 +75,38 @@ describe('the check reports where the page departs from the design it was built 
     gap: spread,
     'font size': smaller,
     fill: repainted,
+    flow: turned,
+    reflow: crowded,
+    paint: recoloured,
+  }
+
+  const INK: Dialect = {
+    tokens: [
+      {
+        name: '--ink',
+        value: '#000000',
+        scheme: 'any',
+        condition: '',
+        roles: ['color'],
+        source: 'the channel that proves the paint reader',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
+  const dialects: Readonly<Record<Channel, Dialect | null>> = {
+    retext: null,
+    padding: null,
+    gap: null,
+    'font size': null,
+    fill: null,
+    flow: null,
+    reflow: null,
+    paint: INK,
   }
 
   const readOutside = (record: RunRecord): readonly string[] =>
@@ -82,7 +137,7 @@ describe('the check reports where the page departs from the design it was built 
       .toEqual([])
   }
 
-  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size and a fill whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
+  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size, a fill, a flow, a reflow and a paint whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
     const baseline = await baselineDesign({
       project: PROJECT,
       directory: tempDir('design-thesis-baseline-'),
@@ -109,6 +164,7 @@ describe('the check reports where the page departs from the design it was built 
       named: target.channel,
       deviation: deviations[target.channel](target.page ?? ''),
       departs: DEPARTS,
+      dialect: dialects[target.channel],
     }))
     const differentials = await sweepDesign({
       project: PROJECT,
@@ -139,9 +195,20 @@ describe('the check reports where the page departs from the design it was built 
       expect.soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${page}`).toEqual([])
     }
 
+    const mints: Readonly<Record<Channel, string>> = {
+      retext: BEYOND_BASELINE,
+      padding: BEYOND_BASELINE,
+      gap: BEYOND_BASELINE,
+      'font size': BEYOND_BASELINE,
+      fill: BEYOND_BASELINE,
+      flow: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
+      reflow: BEYOND_BASELINE,
+      paint: BEYOND_BASELINE,
+    }
+
     expect(
       differentials.map(({named, deviated}) => `${named} ${deviated.revision}`),
-      'every deviation mints a revision beyond its own baseline',
-    ).toEqual(scenarios.map(({named}) => `${named} ${BEYOND_BASELINE}`))
+      'a deviation that reprints the page mints a revision beyond its own baseline, and one that only restyles it reuses the row the page hash already names',
+    ).toEqual(baseline.targets.map((target) => `${target.channel} ${mints[target.channel]}`))
   })
 })
