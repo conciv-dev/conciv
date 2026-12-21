@@ -69,6 +69,12 @@ describe('the check reports where the page departs from the design it was built 
     restyle: {key: page, styles: [{property: 'color', value: '#777777'}], moves: 'none', by: 0},
   })
 
+  const ABUTS_THE_ONE_BEFORE_IT = 0
+
+  const unpushed = (page: string): Deviation => ({
+    restyle: {key: page, styles: [], moves: 'pull', by: ABUTS_THE_ONE_BEFORE_IT},
+  })
+
   const untagged = (page: string): Deviation => ({
     edit: {does: 'rename', side: 'right', target: {model: 'dom', key: page}, to: 'div'},
   })
@@ -83,6 +89,7 @@ describe('the check reports where the page departs from the design it was built 
     flow: turned,
     reflow: crowded,
     paint: recoloured,
+    align: unpushed,
   }
 
   const INK: Dialect = {
@@ -113,6 +120,7 @@ describe('the check reports where the page departs from the design it was built 
     flow: null,
     reflow: null,
     paint: INK,
+    align: null,
   }
 
   const readOutside = (record: RunRecord): readonly string[] =>
@@ -143,7 +151,7 @@ describe('the check reports where the page departs from the design it was built 
       .toEqual([])
   }
 
-  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size, a fill, a control role, a flow, a reflow and a paint whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
+  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size, a fill, a control role, a flow, a reflow, a paint and an align whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
     const baseline = await baselineDesign({
       project: PROJECT,
       directory: tempDir('design-thesis-baseline-'),
@@ -211,6 +219,7 @@ describe('the check reports where the page departs from the design it was built 
       flow: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
       reflow: BEYOND_BASELINE,
       paint: BEYOND_BASELINE,
+      align: BEYOND_BASELINE,
     }
 
     expect(
