@@ -24,9 +24,10 @@
   "scripts": {
     "build": "pnpm run build:css && tsdown && vite build",
     "build:css": "node scripts/build-css.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "gen-api": "tsnapi . --update --allow-breaking --output-dir test/unit/__snapshots__/tsnapi/@conciv/plugin-design-experimental",
+    "gen-migrations": "node scripts/gen-migrations.ts",
     "test": "vitest run",
-    "gen-migrations": "node scripts/gen-migrations.ts"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@conciv/protocol": "workspace:^",

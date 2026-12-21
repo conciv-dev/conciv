@@ -7,6 +7,16 @@ model that is kept and repaired", "What the review changed".
 Branch: `feat/design-experimental-skeleton`. Lanes commit locally, never push, never open a PR. The
 orchestrator runs every test; a lane may run `tsc --noEmit`, `oxlint`, `oxfmt` only.
 
+Every lane reports by writing one markdown file into `~/.claude/inbox/design-store-tree/`, named for the
+lane, as its last act after committing. The orchestrator watches that directory and is woken by the file,
+so a lane never has to be scraped out of its pane.
+
+Two artefacts are generated, not written, and a lane may generate both because generating is not
+verifying: the migration (`pnpm exec drizzle-kit generate`, then `pnpm gen-migrations`) and the public-API
+snapshot (`pnpm gen-api`, which runs tsnapi's own CLI with `--allow-breaking` and writes where the api test
+reads). Vitest's `-u` cannot do the second: it refuses to auto-update a breaking API change, which is what
+every one of these tasks produces, so hand-writing that snapshot was costing a round trip per lane.
+
 House rules every brief repeats: functions not classes, no IIFEs, no code comments at all, no
 module-level state, the word "judge" appears nowhere, never raise `testBudget`, state is created by its
 owner and passed in, no test-only exports or branches, migrations are generated
