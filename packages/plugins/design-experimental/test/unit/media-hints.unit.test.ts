@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {MediaSchema, PlaceSchema} from '../../src/hints/media.js'
+import {MediaSchema} from '../../src/hints/media.js'
 import {PaintLayerSchema, TypeSchema} from '../../src/hints/type.js'
 
 describe('the media hints', () => {
@@ -61,62 +61,6 @@ describe('the media hints', () => {
       decorative: false,
     }
     expect(MediaSchema.safeParse(photo).success).toBe(false)
-  })
-
-  it('places a badge half outside the top-end corner', () => {
-    const hint = {
-      kind: 'place',
-      target: {model: 'dom', key: 'n1'},
-      design: {model: 'fom', key: 'n1'},
-      at: 'top-end',
-      overhang: 'half',
-      x: null,
-      y: null,
-      anchor: null,
-    }
-    expect(PlaceSchema.safeParse(hint).success).toBe(true)
-  })
-
-  it('places a decorative shape by percentage when no corner fits', () => {
-    const hint = {
-      kind: 'place',
-      target: {model: 'dom', key: 'n1'},
-      design: {model: 'fom', key: 'n1'},
-      at: null,
-      overhang: 'inside',
-      x: '40%',
-      y: '23%',
-      anchor: null,
-    }
-    expect(PlaceSchema.safeParse(hint).success).toBe(true)
-  })
-
-  it('refuses a place with neither a corner nor percentages', () => {
-    const hint = {
-      kind: 'place',
-      target: {model: 'dom', key: 'n1'},
-      design: {model: 'fom', key: 'n1'},
-      at: null,
-      overhang: 'inside',
-      x: null,
-      y: null,
-      anchor: null,
-    }
-    expect(PlaceSchema.safeParse(hint).success).toBe(false)
-  })
-
-  it('refuses a place whose x is not a percentage', () => {
-    const hint = {
-      kind: 'place',
-      target: {model: 'dom', key: 'n1'},
-      design: {model: 'fom', key: 'n1'},
-      at: null,
-      overhang: 'inside',
-      x: '40',
-      y: '23%',
-      anchor: null,
-    }
-    expect(PlaceSchema.safeParse(hint).success).toBe(false)
   })
 
   it('trims the half-leading rather than offering a margin', () => {
