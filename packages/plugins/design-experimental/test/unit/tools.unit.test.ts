@@ -20,8 +20,19 @@ describe('the tool schemas', () => {
       unserved: [],
       unreached: [],
       unread: null,
+      pixels: {
+        page: null,
+        design: null,
+        differences: [],
+        unattributed: [],
+        unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
+      },
     }
     expect(CheckOutputSchema.safeParse(output).success).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({...output, pixels: {...output.pixels, unread: []}}).success,
+      'a comparison that took no shot and gives no reason is refused',
+    ).toBe(false)
     expect(CheckOutputSchema.safeParse({...output, verdict: 'done', complete: true}).success).toBe(false)
     expect(CheckOutputSchema.safeParse({...output, intervals: undefined}).success).toBe(false)
     expect(

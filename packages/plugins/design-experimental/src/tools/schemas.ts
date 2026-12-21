@@ -134,13 +134,21 @@ export const LookedUnreadSchema = z.strictObject({
 
 export type LookedUnread = z.infer<typeof LookedUnreadSchema>
 
-export const LookedSchema = z.strictObject({
-  page: z.string().min(1).nullable(),
-  design: z.string().min(1).nullable(),
-  differences: z.array(LookedDifferenceSchema),
-  unattributed: z.array(LookedDifferenceSchema),
-  unread: z.array(LookedUnreadSchema),
-})
+const lookedThatTookNoShotSaysWhy = (looked: {
+  page: string | null
+  design: string | null
+  unread: readonly unknown[]
+}) => (looked.page !== null && looked.design !== null) || looked.unread.length > 0
+
+export const LookedSchema = z
+  .strictObject({
+    page: z.string().min(1).nullable(),
+    design: z.string().min(1).nullable(),
+    differences: z.array(LookedDifferenceSchema),
+    unattributed: z.array(LookedDifferenceSchema),
+    unread: z.array(LookedUnreadSchema),
+  })
+  .refine(lookedThatTookNoShotSaysWhy, 'a comparison that took no shot says why, rather than reporting no difference')
 
 export type Looked = z.infer<typeof LookedSchema>
 
