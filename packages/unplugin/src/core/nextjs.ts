@@ -56,9 +56,11 @@ const EDGE_REGISTER_ENTRIES = ['@conciv/it/plugin/nextjs', '@conciv/unplugin/nex
 const BOOT_FILE = './core/boot.js'
 const PRELUDE_LOADER_FILE = './nextjs/prelude-loader.js'
 const BUNDLER_LOADER_FILE = './nextjs/bundler-hooks-loader.js'
-const PRELUDE_GLOBS = ['*.ts', '*.tsx', '*.jsx']
+const PRELUDE_GLOBS = ['*.js', '*.jsx', '*.mjs', '*.cjs', '*.ts', '*.tsx', '*.mts', '*.cts']
 
-const PRELUDE_TEST = /\.(?:ts|tsx|jsx)$/u
+const PRELUDE_TEST = /\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/u
+
+const IN_DEPENDENCIES = /[\\/]node_modules[\\/]/u
 
 async function preludeLoaders(plugins: ConcivConfig['plugins'], root: string): Promise<readonly PreludeLoader[]> {
   const specifiers = await preludeSpecifiers(plugins, root)
@@ -74,19 +76,46 @@ async function bundlerLoaders(plugins: ConcivConfig['plugins'], root: string): P
   return halves.length === 0 ? [] : [{loader, options: {halves: halves.map(({file, name}) => ({file, name}))}}]
 }
 
+function escapedPath(path: string): string {
+  return path.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)
+}
+
+function alongside(existing: unknown, ours: Record<string, unknown>): unknown[] {
+  if (existing === undefined) return [ours]
+
+  return Array.isArray(existing) ? [ours, ...existing] : [ours, existing]
+}
+
 function preludeRules(
+  declared: Record<string, unknown> | undefined,
+  root: string,
   use: readonly PreludeLoader[],
   hooks: readonly BundlerLoader[],
 ): Record<string, unknown> | undefined {
-  const chain = [...hooks, ...use.toReversed()]
+  const loaders = [...hooks, ...use.toReversed()]
 
-  return chain.length === 0 ? undefined : Object.fromEntries(PRELUDE_GLOBS.map((glob) => [glob, [...chain]]))
+  if (loaders.length === 0) return undefined
+
+  const ours = {
+    loaders,
+    condition: {all: [{path: new RegExp(`^${escapedPath(root)}`, 'u')}, {not: {path: IN_DEPENDENCIES}}]},
+  }
+
+  return Object.fromEntries(PRELUDE_GLOBS.map((glob) => [glob, alongside(declared?.[glob], ours)]))
 }
 
-function addPreludeRule(config: WebpackConfig, use: readonly PreludeLoader[], hooks: readonly BundlerLoader[]): void {
+function addPreludeRule(
+  config: WebpackConfig,
+  root: string,
+  use: readonly PreludeLoader[],
+  hooks: readonly BundlerLoader[],
+): void {
   try {
     const module = config.module ?? {}
-    module.rules = [...(module.rules ?? []), {test: PRELUDE_TEST, use: [...use, ...hooks]}]
+    module.rules = [
+      ...(module.rules ?? []),
+      {test: PRELUDE_TEST, include: root, exclude: IN_DEPENDENCIES, use: [...use, ...hooks]},
+    ]
     config.module = module
   } catch (error) {
     log.error({
@@ -176,7 +205,7 @@ export async function withConciv<T extends object>(
   }
   const preludeUse = await preludeLoaders(options.plugins, process.cwd())
   const hooksUse = await bundlerLoaders(options.plugins, process.cwd())
-  const prelude = preludeRules(preludeUse, hooksUse)
+  const prelude = preludeRules(base.turbopack?.rules, process.cwd(), preludeUse, hooksUse)
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}
@@ -185,7 +214,7 @@ export async function withConciv<T extends object>(
     resolveConfig.alias = alias
     config.resolve = resolveConfig
     compileInstrumentationFirst(config, context)
-    if (preludeUse.length + hooksUse.length > 0) addPreludeRule(config, preludeUse, hooksUse)
+    if (preludeUse.length + hooksUse.length > 0) addPreludeRule(config, process.cwd(), preludeUse, hooksUse)
     return userWebpack ? userWebpack(config, context) : config
   }
   return {

@@ -11,13 +11,14 @@ import {test} from '../utils/unplugin-test.js'
 describe('withConciv', () => {
   const EngineOptionsSchema = z.object({port: z.number()})
 
-  const builtinRules = {
-    rules: {
-      '*.ts': [{loader: expect.stringContaining('prelude-loader'), options: {specifier: '@conciv/hooks/app'}}],
-      '*.tsx': [{loader: expect.stringContaining('prelude-loader'), options: {specifier: '@conciv/hooks/app'}}],
-      '*.jsx': [{loader: expect.stringContaining('prelude-loader'), options: {specifier: '@conciv/hooks/app'}}],
-    },
+  const SCRIPT_GLOBS = ['*.js', '*.jsx', '*.mjs', '*.cjs', '*.ts', '*.tsx', '*.mts', '*.cts']
+
+  const builtinRule = {
+    loaders: [{loader: expect.stringContaining('prelude-loader'), options: {specifier: '@conciv/hooks/app'}}],
+    condition: {all: [{path: expect.any(RegExp)}, {not: {path: expect.any(RegExp)}}]},
   }
+
+  const builtinRules = {rules: Object.fromEntries(SCRIPT_GLOBS.map((glob) => [glob, [builtinRule]]))}
 
   const enginePort = (config: {env: Record<string, string | undefined>}) =>
     EngineOptionsSchema.parse(JSON.parse(config.env['CONCIV_OPTIONS'] ?? '{}')).port
@@ -143,6 +144,26 @@ describe('withConciv', () => {
   ])('$name', async ({nextConfig, options, expected}) => {
     const config = await withConciv(nextConfig, options)
     expect(config).toEqual(expected(enginePort(config)))
+  })
+
+  test("a rule the app already declares for a script glob keeps its own loaders and conditions beside conciv's", async () => {
+    const ownRule = {loaders: ['svg-loader'], condition: {path: /icons/u}, as: '*.js'}
+    const config = await withConciv({turbopack: {rules: {'*.tsx': ownRule, '*.svg': ['svg-loader']}}}, {port: 3998})
+    const rules = config.turbopack?.rules ?? {}
+
+    expect(rules['*.tsx']).toEqual([builtinRule, ownRule])
+    expect(rules['*.svg']).toEqual(['svg-loader'])
+    expect(Object.keys(rules).toSorted()).toEqual([...SCRIPT_GLOBS, '*.svg'].toSorted())
+
+    const Condition = z.object({
+      all: z.tuple([z.object({path: z.instanceof(RegExp)}), z.object({not: z.object({path: z.instanceof(RegExp)})})]),
+    })
+    const ours = z.object({condition: Condition}).parse(z.array(z.unknown()).parse(rules['*.js'])[0])
+    const [underRoot, outsideDependencies] = ours.condition.all
+
+    expect(underRoot.path.test(join(process.cwd(), 'app', 'page.js'))).toBe(true)
+    expect(underRoot.path.test(join('/elsewhere', 'app', 'page.js'))).toBe(false)
+    expect(outsideDependencies.not.path.test(join(process.cwd(), 'node_modules', 'react', 'index.js'))).toBe(true)
   })
 
   test('enabled false adds only the engine packages kept on the server', async () => {
