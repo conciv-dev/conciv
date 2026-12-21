@@ -78,25 +78,33 @@ function fromRoot(root: string, file: string): string {
   return path.startsWith('.') ? path : `./${path}`
 }
 
-function hooksAliases(halves: readonly PageHalf[], root: string, inlined: readonly string[]): Record<string, string> {
-  return Object.fromEntries(
-    halves.map((half) => {
-      const path = fromRoot(root, half.file)
+type HooksAliases = {
+  readonly forTurbopack: Record<string, string>
+  readonly forWebpack: Record<string, string>
+}
 
-      if (path.startsWith('..') && !inlined.includes(inlineHalfPath(half.file))) {
-        log.warn({
-          message:
-            "a plugin's hooks resolve outside the app, so on Turbopack they run after the app's framework and may miss what they instrument",
-          action: 'unplugin',
-          plugin: half.name,
-          file: half.file,
-          path,
-        })
-      }
+function hooksAliases(halves: readonly PageHalf[], root: string, inlined: readonly string[]): HooksAliases {
+  const entries = halves.map((half) => {
+    const path = fromRoot(root, half.file)
 
-      return [hooksAliasId(half.name), path]
-    }),
-  )
+    if (path.startsWith('..') && !inlined.includes(inlineHalfPath(half.file))) {
+      log.warn({
+        message:
+          "a plugin's hooks resolve outside the app, so on Turbopack they run after the app's framework and may miss what they instrument",
+        action: 'unplugin',
+        plugin: half.name,
+        file: half.file,
+        path,
+      })
+    }
+
+    return {id: hooksAliasId(half.name), path, file: half.file}
+  })
+
+  return {
+    forTurbopack: Object.fromEntries(entries.map(({id, path}) => [id, path])),
+    forWebpack: Object.fromEntries(entries.map(({id, file}) => [id, file])),
+  }
 }
 
 const CLIENT_ENTRY = 'instrumentation-client'
@@ -274,7 +282,7 @@ export async function withConciv<T extends object>(
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}
-    const alias: Record<string, string | false> = {...resolveConfig.alias, ...aliases}
+    const alias: Record<string, string | false> = {...resolveConfig.alias, ...aliases.forWebpack}
     if (context.nextRuntime === 'edge') for (const entry of EDGE_REGISTER_ENTRIES) alias[entry] = false
     resolveConfig.alias = alias
     config.resolve = resolveConfig
@@ -288,7 +296,9 @@ export async function withConciv<T extends object>(
     serverExternalPackages,
     turbopack: {
       ...base.turbopack,
-      ...(Object.keys(aliases).length === 0 ? {} : {resolveAlias: {...base.turbopack?.resolveAlias, ...aliases}}),
+      ...(Object.keys(aliases.forTurbopack).length === 0
+        ? {}
+        : {resolveAlias: {...base.turbopack?.resolveAlias, ...aliases.forTurbopack}}),
       ...(prelude === undefined ? {} : {rules: {...base.turbopack?.rules, ...prelude}}),
     },
     webpack,

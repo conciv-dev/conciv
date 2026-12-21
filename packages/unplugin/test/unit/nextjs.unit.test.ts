@@ -25,6 +25,8 @@ describe('withConciv', () => {
 
   const hooksAlias = {'conciv-hooks/app': expect.stringMatching(/^\.\.?\/.*dist\/runtime-entry\.js$/u)}
 
+  const hooksAliasPath = {'conciv-hooks/app': expect.stringMatching(/^\/.*dist\/runtime-entry\.js$/u)}
+
   const builtinRules = {rules: Object.fromEntries(SCRIPT_GLOBS.map((glob) => [glob, [builtinRule]]))}
 
   const enginePort = (config: {env: Record<string, string | undefined>}) =>
@@ -192,7 +194,7 @@ describe('withConciv', () => {
     expect(edge?.resolve?.alias).toEqual({
       '@conciv/it/plugin/nextjs': false,
       '@conciv/unplugin/nextjs': false,
-      ...hooksAlias,
+      ...hooksAliasPath,
       user: 'kept',
     })
 
@@ -200,7 +202,7 @@ describe('withConciv', () => {
       {entry: async () => ({main: './main.js'})},
       {nextRuntime: 'nodejs', dev: true, dir: project, config: {pageExtensions: ['tsx', 'ts']}},
     )
-    expect(node?.resolve?.alias).toEqual({...hooksAlias, user: 'kept'})
+    expect(node?.resolve?.alias).toEqual({...hooksAliasPath, user: 'kept'})
     await expect(node?.entry?.()).resolves.toEqual({
       main: './main.js',
       instrumentation: {
