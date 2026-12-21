@@ -10,6 +10,7 @@ import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer} from './corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
 import {
+  along,
   bleedingSides,
   readArrangement,
   readHints,
@@ -28,7 +29,7 @@ import {edgeStanding, type Mapping, type Revision, type Standing} from '../../sr
 import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
-import {GET_DEADLINE, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
+import {GET_DEADLINE, MEASURED_TOLERANCES, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
 import type {Edit} from './bench/service.js'
@@ -71,9 +72,10 @@ export const CHANNELS: readonly [
   'flow',
   'reflow',
   'paint',
+  'align',
   'media',
   'bleed',
-] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint', 'media', 'bleed']
+] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint', 'align', 'media', 'bleed']
 
 export type Channel = (typeof CHANNELS)[number]
 
@@ -122,25 +124,36 @@ export type RunRecord = {
   readonly gaps: readonly string[]
 }
 
-const statedText = (node: FomNode): string | null =>
+type Laid = {readonly dom: DomNode; readonly style: CssomNode | null}
+
+type Placed = {readonly node: FomNode; readonly laid: Laid | null}
+
+type Stated = {
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly siblings: readonly Placed[]
+  readonly laid: Laid | null
+}
+
+const statedText = ({node}: Stated): string | null =>
   node.text === null ? null : `states the text ${JSON.stringify(node.text.content)}`
 
-const statedSize = (node: FomNode): string | null =>
+const statedSize = ({node}: Stated): string | null =>
   node.text === null ? null : `states font-size ${String(node.text.typography.size)}px`
 
-const statedPadding = (node: FomNode): string | null => {
+const statedPadding = ({node}: Stated): string | null => {
   const padding = node.autoLayout?.padding ?? null
   if (padding === null) return null
   return `states padding ${[padding.top, padding.right, padding.bottom, padding.left].map(String).join('/')} px`
 }
 
-const statedGap = (node: FomNode): string | null => {
+const statedGap = ({node}: Stated): string | null => {
   const layout = node.autoLayout
   if (layout === null || layout.gap === null) return null
   return `states a ${String(layout.gap)}px gap along the ${layout.axis}`
 }
 
-const statedPaint = (node: FomNode): string | null => {
+const statedPaint = ({node}: Stated): string | null => {
   const [paint] = node.fills
   if (paint === undefined) return null
   if (paint.layer !== 'solid') return `states a ${paint.layer} paint`
@@ -148,12 +161,12 @@ const statedPaint = (node: FomNode): string | null => {
   return `states the solid paint rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
 }
 
-const statedRole = (node: FomNode): string | null => {
+const statedRole = ({node}: Stated): string | null => {
   const role = readDesignRole(node)
   return role === null ? null : `states the ${role} control ${JSON.stringify(node.name)}`
 }
 
-const statedFlow = (node: FomNode): string | null => {
+const statedFlow = ({node}: Stated): string | null => {
   const layout = node.autoLayout
   if (layout === null) return null
   return `states a ${layout.axis} flow, ${layout.justify} along it and ${layout.align} across it`
@@ -161,9 +174,8 @@ const statedFlow = (node: FomNode): string | null => {
 
 const ARRANGES_AS: Readonly<Record<FomReflow['kind'], Arrangement>> = {stack: 'column', wrap: 'wrap', scroll: 'scroll'}
 
-const statedReflow = (node: FomNode, at: At): string | null => {
+const statedReflow = ({node, laid}: Stated): string | null => {
   const {reflow} = node
-  const {laid} = at
   if (reflow === null || laid === null) return null
   const arranges = readArrangement({dom: laid.dom, style: laid.style})
   if (arranges === null || arranges === ARRANGES_AS[reflow.kind]) return null
@@ -171,7 +183,7 @@ const statedReflow = (node: FomNode, at: At): string | null => {
   return `states a ${reflow.kind}${under}, and the page lays a ${arranges} out`
 }
 
-const statedTextPaint = (node: FomNode): string | null => {
+const statedTextPaint = ({node}: Stated): string | null => {
   if (node.text === null) return null
   const [paint] = node.fills
   if (paint === undefined || paint.layer !== 'solid') return null
@@ -179,26 +191,37 @@ const statedTextPaint = (node: FomNode): string | null => {
   return `states the text painted rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
 }
 
-type Laid = {readonly dom: DomNode; readonly style: CssomNode | null}
+const statedPush = ({node, parent, siblings, laid}: Stated): string | null => {
+  const layout = parent?.autoLayout ?? null
+  if (layout === null || laid === null) return null
+  const placed = siblings.filter((sibling) => sibling.laid !== null)
+  const ordered = placed.toSorted(
+    (left, right) => along(left.node.box, layout.axis).start - along(right.node.box, layout.axis).start,
+  )
+  const at = ordered.findIndex((sibling) => sibling.node === node)
+  const previous = ordered[at - ONE]
+  if (at !== ordered.length - ONE || previous === undefined) return null
+  const before = along(previous.node.box, layout.axis)
+  const slack = along(node.box, layout.axis).start - (before.start + before.size)
+  if (slack <= (layout.gap ?? NONE) + MEASURED_TOLERANCES.lengthPx) return null
+  return `states the last child along the ${layout.axis}, pushed ${String(Math.round(slack))}px past ${JSON.stringify(previous.node.name)} to the end`
+}
 
-const statedMedia = (node: FomNode): string | null => {
+const statedMedia = ({node}: Stated): string | null => {
   if (!statesMedia(node)) return null
   const paint = readImagePaint(node)
   const box = `${String(node.box.w)} by ${String(node.box.h)}`
   return `states a ${box} image box with ${paint === null ? 'no fit' : paint.fit}`
 }
 
-const statedBleed = (node: FomNode, at: At): string | null => {
-  const {parent} = at
+const statedBleed = ({node, parent}: Stated): string | null => {
   if (parent === null) return null
   const insets = readInsets(parent.box, node.box)
   const sides = bleedingSides(insets)
   return sides.length === NONE ? null : `runs ${spokenBleed(insets, sides)} of the frame it sits in`
 }
 
-type At = {readonly parent: FomNode | null; readonly laid: Laid | null}
-
-const STATES: Readonly<Record<Channel, (node: FomNode, at: At) => string | null>> = {
+const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
   gap: statedGap,
@@ -208,6 +231,7 @@ const STATES: Readonly<Record<Channel, (node: FomNode, at: At) => string | null>
   flow: statedFlow,
   reflow: statedReflow,
   paint: statedTextPaint,
+  align: statedPush,
   media: statedMedia,
   bleed: statedBleed,
 }
@@ -241,10 +265,16 @@ const readTargets = (input: {
     const dom = at === undefined ? undefined : input.page?.byKey[at]
     return dom === undefined ? null : {dom, style: input.cssom?.byKey[dom.key] ?? null}
   }
+  const placed = (node: FomNode): Placed => ({node, laid: laidOut(node.key)})
   return CHANNELS.flatMap((channel): readonly Target[] => {
     const states = STATES[channel]
     const [first] = ordered.flatMap((descended) => {
-      const fact = states(descended.node, {parent: descended.parent, laid: laidOut(descended.node.key)})
+      const fact = states({
+        node: descended.node,
+        parent: descended.parent,
+        siblings: (descended.parent?.children ?? []).map(placed),
+        laid: laidOut(descended.node.key),
+      })
       return fact === null ? [] : [{design: descended.node.key, fact}]
     })
     if (first === undefined) return []
@@ -262,7 +292,7 @@ const RUN_GAPS: readonly string[] = [
   'flow: the recorded page declares no display anywhere, so an undeviated page can only report advisory:unstated and the deviation declares display and flex-direction at the one node; a declaration-only deviation leaves the dom alone and readPageHash reads the dom alone, so the store reuses the run row the baseline wrote and files the deviated solve of 50 edges under the revision that already names the 54 the baseline settled',
   'reflow: a stated reflow reaches violated only once the container is too narrow for its children to keep the stated minimum, so this deviation crowds the page node by 320px and declares nothing; the first design node stating a reflow is w:0:41, which the page already stacks, and crowding it re-pairs that design node to the page wrapper above it, so the channel names the first stated reflow the page lays out as a row and the two readers of a reflow, the one that emits it and the one that scores it, both read the same crowding',
   'paint: the paint kind emits only once a colour token names the design colour, so this channel carries a dialect of one colour token in its baseline and in its deviation both; the verdict comes from the same painted scorer the fill channel reaches through the escape tier, and what this channel adds is that readPaint names the token rather than stating the hex',
-  'align: the align reader fires where a page does not push its last child to the end, and the delta machine scores align, like fill, as unscored with one alternative, so an align finding reads advisory whatever the page did and no channel can ask it for a departure',
+  'align: the align reader needs a node in its place, so the align channel is the one STATES answers from a parent and the siblings beside it rather than from the node alone, and the page is deviated by pulling the last child back against the one before it rather than by a declaration, because readAlign reads the boxes and no margin the page declares',
   'escape: every escape this corpus reaches is already deviated under another name, the gap channel taking column-gap, the font size channel font-size and the fill channel background-color; a pad escape wants a design stating a non-zero padding and figma3-tagged-nodes states 0/0/0/0 on each of its four auto-layout frames, and the unit escape wants three distinct stated spacings where this design states one, 24px',
   'locality: the fill channel deviates the page root, whose subtree is 50 of 51 page nodes, so nothing moving outside it says almost nothing; gap covers 17 of 51 and reflow 10, flow and padding 9, and retext, font size and paint one each',
   'padding: a stated zero the page already agrees with is deliberately not emitted, so an undeviated page carries no pad hint by design and not by defect, and this run reaches the pad path only once a deviation creates one, observing nothing of the zero-area filter and nothing of the whole-inset rejection in readPad',
@@ -271,8 +301,6 @@ const RUN_GAPS: readonly string[] = [
   'line breaks: a container holding its own words alongside a child that holds more is read from the whole string the page reports, and that string drops the break between them, while the letter count guarding the reading counts only non-whitespace, so a reading with every letter and one space missing passes it; counting whitespace would refuse readings whose spacing the page merely collapsed differently, and where the break sat is not recoverable from what the harvest records, so this run observes nothing of a space lost that way',
   'a departure reported for an undeviated baseline is either a real departure in the recorded page or a defect in a reader, and nothing the harness measures separates the two, only a reader of this record can; the prior leans to a reader defect, because the page was recorded from a build of this design and the corpus claims no disagreement anywhere, its matched, error and spurious columns rating the pairing and never the page against the design',
   'corpus fixture chal1-figma-div-dom.json holds two dom rows with no all field, which the row schema now requires, and no test in this suite loads that fixture, so the suite gates green over a fixture a reader of it would find invalid',
-  'media: the fit is the only media fact this corpus can compare, because its cssom carries no width, height or aspect-ratio and its dom rows carry no natural size, so a run observes nothing of the ratio, the size or the mark the hint also states',
-  'bleed: a departure is read from boxes alone on both sides, so a page that runs past its frame by a transform the boxes already carry reads as the same overflow, and a run observes nothing of how the page got there',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
 ]
 
@@ -281,7 +309,7 @@ export type Styling = {readonly property: string; readonly value: string}
 export type Restyle = {
   readonly key: string
   readonly styles: readonly Styling[]
-  readonly moves: 'inset' | 'spread' | 'crowd' | 'tuck' | 'none'
+  readonly moves: 'inset' | 'spread' | 'crowd' | 'pull' | 'tuck' | 'none'
   readonly by: number
 }
 
@@ -351,6 +379,26 @@ const movedChildren = (node: DomNode, restyle: Restyle): readonly DomNode[] => {
   return node.children
 }
 
+const reaching = (node: DomNode, back: number, axis: 'x' | 'y'): DomNode =>
+  reprinted({
+    ...node,
+    box:
+      axis === 'x'
+        ? {...node.box, x: node.box.x - back, w: node.box.w + back}
+        : {...node.box, y: node.box.y - back, h: node.box.h + back},
+  })
+
+const pulledBack = (children: readonly DomNode[], restyle: Restyle): readonly DomNode[] => {
+  const at = children.findIndex((child) => child.key === restyle.key)
+  const child = children[at]
+  const previous = children[at - ONE]
+  if (child === undefined || previous === undefined) return children
+  const acrossX = child.box.x - (previous.box.x + previous.box.w)
+  const acrossY = child.box.y - (previous.box.y + previous.box.h)
+  const across = acrossX >= acrossY ? acrossX : acrossY
+  return children.with(at, reaching(child, across - restyle.by, acrossX >= acrossY ? 'x' : 'y'))
+}
+
 const crowded = (node: DomNode, by: number): DomNode => reprinted({...node, box: {...node.box, w: node.box.w - by}})
 
 const tucked = (node: DomNode, restyle: Restyle): DomNode =>
@@ -361,10 +409,11 @@ const tucked = (node: DomNode, restyle: Restyle): DomNode =>
 const restyledDom = (tree: Tree<DomNode>, restyle: Restyle): Tree<DomNode> => {
   const byKey: Record<string, DomNode> = {}
   const grow = (node: DomNode): DomNode => {
-    const children = (node.key === restyle.key ? movedChildren(node, restyle) : node.children).map(grow)
+    const moved = node.key === restyle.key ? movedChildren(node, restyle) : node.children
+    const children = (restyle.moves === 'pull' ? pulledBack(moved, restyle) : moved).map(grow)
     const held: DomNode = {...node, children}
     const crowdedOrNot = node.key === restyle.key && restyle.moves === 'crowd' ? crowded(held, restyle.by) : held
-    const grown: DomNode = tucked(crowdedOrNot, restyle)
+    const grown = tucked(crowdedOrNot, restyle)
     byKey[node.key] = grown
     return grown
   }
