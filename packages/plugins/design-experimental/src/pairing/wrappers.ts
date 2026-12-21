@@ -30,7 +30,7 @@ export type Nesting = {
   readonly wraps: ReadonlySet<string>
 }
 
-export type Wrapped = {readonly keys: readonly string[]; readonly covers: number}
+type Wrapped = {readonly keys: readonly string[]; readonly covers: number}
 
 const carriesNothingOfItsOwn = (one: Sided) =>
   one.placement.family === 'container' && one.placement.text === '' && !one.placement.marked

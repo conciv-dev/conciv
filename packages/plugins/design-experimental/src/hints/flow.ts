@@ -63,5 +63,3 @@ export const BleedSchema = z.strictObject({
   to: z.enum(['container', 'viewport']),
   why: z.string().trim().min(1),
 })
-
-export type Bleed = z.infer<typeof BleedSchema>

@@ -12,7 +12,7 @@ export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
 export type Region = z.infer<typeof RegionSchema>
 
-export const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'stalled', 'done'])
+const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'stalled', 'done'])
 
 export type Verdict = z.infer<typeof VerdictSchema>
 
@@ -24,7 +24,7 @@ export const PageRefSchema = z.object({tab: z.string().trim().min(1), route: z.s
 
 export type PageRef = z.infer<typeof PageRefSchema>
 
-export const SourcePlaceSchema = z.strictObject({
+const SourcePlaceSchema = z.strictObject({
   file: z.string().trim().min(1),
   line: z.number().int().positive(),
   column: z.number().int().nonnegative(),
@@ -34,7 +34,7 @@ export const SourcePlaceSchema = z.strictObject({
 
 export type SourcePlace = z.infer<typeof SourcePlaceSchema>
 
-export const PlacedComponentSchema = z.discriminatedUnion('state', [
+const PlacedComponentSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('named'),
     name: z.string().trim().min(1),
@@ -64,11 +64,11 @@ export const SourcedTargetSchema = z.strictObject({
 
 export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
 
-export const PastedSchema = z.unknown()
+const PastedSchema = z.unknown()
 
 export type Pasted = z.infer<typeof PastedSchema>
 
-export const IntervalFindingsSchema = z.strictObject({
+const IntervalFindingsSchema = z.strictObject({
   interval: WidthRunSchema,
   width: z.number().int().nonnegative(),
   hints: z.array(HintSchema),
@@ -88,8 +88,6 @@ export const GetInputSchema = z.object({
   region: RegionSchema.nullable(),
   document: PastedSchema.nullable(),
 })
-
-export type GetInput = z.infer<typeof GetInputSchema>
 
 export const GetOutputSchema = z
   .object({
@@ -111,8 +109,6 @@ export const GetOutputSchema = z
 export type GetOutput = z.infer<typeof GetOutputSchema>
 
 export const CheckInputSchema = z.object({region: RegionSchema, page: PageRefSchema.nullable()})
-
-export type CheckInput = z.infer<typeof CheckInputSchema>
 
 export const CheckOutputSchema = z
   .object({

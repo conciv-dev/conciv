@@ -6,8 +6,6 @@ import type {Box} from '../model/geometry.js'
 import type {IntervalEdge} from '../page/intervals.js'
 import type {Tree} from '../model/tree.js'
 
-export const PAGE_OBSERVATION = 'w1280'
-
 export const observationOfWidth = (width: number): string => `w${String(Math.round(width))}`
 
 export type WidthInterval = {

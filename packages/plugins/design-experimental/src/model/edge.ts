@@ -33,12 +33,12 @@ export const EdgeRelationSchema = z.enum(['equivalent', 'contains', 'part-of', '
 
 export type EdgeRelation = z.infer<typeof EdgeRelationSchema>
 
-export const CoverSchema = z.strictObject({
+const CoverSchema = z.strictObject({
   id: z.string().min(1),
   level: z.number().int().nonnegative(),
 })
 
-export type Cover = z.infer<typeof CoverSchema>
+type Cover = z.infer<typeof CoverSchema>
 
 export const COVER_ANCHOR = 0
 
@@ -63,7 +63,7 @@ export const EdgeReasonSchema = z.discriminatedUnion('by', [
 
 export type EdgeReason = z.infer<typeof EdgeReasonSchema>
 
-export const MovedSchema = z.object({from: RefSchema, why: EdgeReasonSchema})
+const MovedSchema = z.object({from: RefSchema, why: EdgeReasonSchema})
 
 export type Moved = z.infer<typeof MovedSchema>
 

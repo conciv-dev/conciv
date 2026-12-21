@@ -2,16 +2,12 @@ import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 import {ChSchema, PercentSchema, TokenSchema} from './amount.js'
 
-export const AngleSchema = z.string().regex(/^-?\d+(\.\d+)?deg$/, 'an angle in degrees, such as 135deg')
+const AngleSchema = z.string().regex(/^-?\d+(\.\d+)?deg$/, 'an angle in degrees, such as 135deg')
 
-export type Angle = z.infer<typeof AngleSchema>
-
-export const LinesAtWidthSchema = z.strictObject({
+const LinesAtWidthSchema = z.strictObject({
   lines: z.string().regex(/^[1-9]\d*$/, 'a line count, such as 2'),
   at: ChSchema,
 })
-
-export type LinesAtWidth = z.infer<typeof LinesAtWidthSchema>
 
 export const TypeSchema = z.strictObject({
   kind: z.literal('type'),
@@ -25,9 +21,7 @@ export const TypeSchema = z.strictObject({
 
 export type Type = z.infer<typeof TypeSchema>
 
-export const GradientStopSchema = z.strictObject({color: TokenSchema, at: PercentSchema})
-
-export type GradientStop = z.infer<typeof GradientStopSchema>
+const GradientStopSchema = z.strictObject({color: TokenSchema, at: PercentSchema})
 
 export const PaintLayerSchema = z.discriminatedUnion('layer', [
   z.strictObject({layer: z.literal('solid'), color: TokenSchema}),
@@ -40,8 +34,6 @@ export const PaintLayerSchema = z.discriminatedUnion('layer', [
   }),
   z.strictObject({layer: z.literal('shadow'), token: TokenSchema, color: TokenSchema, inset: z.boolean()}),
 ])
-
-export type PaintLayer = z.infer<typeof PaintLayerSchema>
 
 export const PaintSchema = z.strictObject({
   kind: z.literal('paint'),

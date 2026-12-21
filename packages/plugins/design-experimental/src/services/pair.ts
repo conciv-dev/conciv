@@ -19,17 +19,6 @@ export type Pairing = {
   readonly stabiliser: Stabiliser
 }
 
-export type Pair = (input: {
-  readonly kind: EdgeKind
-  readonly left: Tree<AnyNode>
-  readonly right: Tree<AnyNode>
-  readonly seeds: readonly Seed[]
-  readonly previous: Mapping | null
-  readonly pairing: Pairing
-  readonly deadline: Deadline
-  readonly revision: Revision
-}) => Effect.Effect<Answer<Mapping>, DesignError>
-
 export type PairInput = {
   readonly kind: EdgeKind
   readonly left: Tree<AnyNode>

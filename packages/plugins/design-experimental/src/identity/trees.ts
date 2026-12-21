@@ -6,7 +6,7 @@ import type {KeyedFile, KeyedOpening} from '../model/opening.js'
 import type {Tree} from '../model/tree.js'
 import type {PageStamp} from '../page/stamps.js'
 
-export type ComContext = {
+type ComContext = {
   readonly project: string
   readonly session: string
   readonly page: string
@@ -25,7 +25,7 @@ const FIRST = 1
 
 const NO_PROPS: Props = []
 
-export const keyedOpenings = (files: readonly KeyedFile[]): Readonly<Record<string, KeyedOpening>> =>
+const keyedOpenings = (files: readonly KeyedFile[]): Readonly<Record<string, KeyedOpening>> =>
   Object.fromEntries(
     files.flatMap((file) => Object.values(file.openings).map((opening) => [opening.key, opening] as const)),
   )

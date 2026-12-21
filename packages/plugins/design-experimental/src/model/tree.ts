@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import type {Ref} from './ref.js'
 
-export const UnreadFactSchema = z.enum(['text', 'fills', 'autoLayout'])
+const UnreadFactSchema = z.enum(['text', 'fills', 'autoLayout'])
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>
 

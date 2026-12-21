@@ -1,6 +1,6 @@
 import {DesignRefSchema, type DesignRef} from './schemas.js'
 
-export const DOCUMENT_NODE = '0:0'
+const DOCUMENT_NODE = '0:0'
 
 const NODE_ID = 'node-id'
 
