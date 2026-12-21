@@ -4,10 +4,7 @@ import {HINT_KINDS, type Hint} from '../../src/hints/hint.js'
 
 describe('a hint kind nothing emits', () => {
   it('is named on the list of kinds not emitted yet, with a reason, and the list names no kind that is emitted', async () => {
-    const notEmittedYet: Partial<Record<Hint['kind'], string>> = {
-      bleed: 'no reader compares a design edge that runs past its frame to the page, so bleed never reports',
-      media: 'no reader compares an image or video box to its design, so media never reports',
-    }
+    const notEmittedYet: Partial<Record<Hint['kind'], string>> = {}
     const directory = new URL('../../src/', import.meta.url)
     const entries = await readdir(directory, {recursive: true})
     const files = entries.filter((entry) => entry.endsWith('.ts') || entry.endsWith('.tsx'))

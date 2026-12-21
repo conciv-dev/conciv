@@ -1,23 +1,32 @@
 import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
 import {readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
 import type {Escape} from '../hints/escape.js'
-import type {Flow, Gap, Pad} from '../hints/flow.js'
-import {fitsEveryChild, FONT_SIZE, readArrangement} from '../hints/hint-reader.js'
+import type {Bleed, Flow, Gap, Pad} from '../hints/flow.js'
+import {
+  bleedingSides,
+  fitsEveryChild,
+  FONT_SIZE,
+  readArrangement,
+  readBleedEdge,
+  readInsets,
+  spokenBleed,
+} from '../hints/hint-reader.js'
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
+import type {Media} from '../hints/media.js'
 import type {Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
 import {INSET_SIDES} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
-import type {Hashed} from '../model/tree.js'
+import type {Hashed, Tree} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
 import {scoreLength} from './spacing-scorer.js'
 import {agreementAt, GAP_PROPERTY, lengthAt, padProperty, type Agreements, type Lengths} from './stated-tree.js'
-import {TEXT_PROPERTY} from './text-scorer.js'
+import {readDomParents, TEXT_PROPERTY} from './text-scorer.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = Hashed & {
@@ -129,8 +138,42 @@ const scorePaintedBy = (hint: PaintedBy, style: CssomNode): Outcome => {
     alternatives: PAINTS_ITSELF_OR_NOT,
   }
 }
+const OBJECT_FIT = 'object-fit'
+
+const OBJECT_FITS = 3
+
+const MEDIA_PROPERTIES: readonly string[] = [OBJECT_FIT]
+
+const scoreMedia = (hint: Media, style: CssomNode): Outcome => {
+  if (hint.fit === null || !declares(style, MEDIA_PROPERTIES)) return ABSENT
+  const observed = style.properties[OBJECT_FIT]
+  if (observed === undefined) return ABSENT
+  return {verdict: observed === hint.fit ? 'honoured' : 'violated', observed, alternatives: OBJECT_FITS}
+}
+
+const runsPastTheSameAxis = (stated: Bleed['edge'], observed: Bleed['edge']): boolean =>
+  stated === 'both' || observed === 'both' || stated === observed
 
 const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
+
+const scoreBleed = (input: {
+  readonly hint: Bleed
+  readonly dom: DomNode
+  readonly tree: Tree<DomNode>
+  readonly extent: number
+}): Outcome => {
+  const parent = readDomParents(input.tree).get(input.dom.key)
+  if (parent === undefined) return ABSENT
+  const insets = readInsets(parent.box, input.dom.box)
+  const sides = bleedingSides(insets)
+  const alternatives = bandsAcross(input.extent)
+  if (sides.length === NOTHING) return {verdict: 'violated', observed: 'inside the box it is laid out in', alternatives}
+  return {
+    verdict: runsPastTheSameAxis(input.hint.edge, readBleedEdge(sides)) ? 'honoured' : 'violated',
+    observed: spokenBleed(insets, sides),
+    alternatives,
+  }
+}
 
 const readFamilyPixels = (style: CssomNode, properties: readonly string[]): number | null =>
   properties.reduce<number | null>((held, property) => readPixels(style.properties[property]) ?? held, null)
@@ -357,6 +400,8 @@ const score = (input: {
   if (hint.kind === 'flow') return scoreFlow(hint, style)
   if (hint.kind === 'control') return scoreControl(hint, dom)
   if (hint.kind === 'painted-by') return scorePaintedBy(hint, style)
+  if (hint.kind === 'media') return scoreMedia(hint, style)
+  if (hint.kind === 'bleed') return scoreBleed({hint, dom, tree: input.measured.dom, extent})
   if (hint.kind === 'reflow') return scoreReflow({hint, dom, style})
   if (hint.kind === 'escape')
     return PAINT_PROPERTIES.includes(hint.property)

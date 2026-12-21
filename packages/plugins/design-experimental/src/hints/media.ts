@@ -8,9 +8,9 @@ const mediaFields = z.strictObject({
   design: RefSchema,
   as: z.enum(['icon', 'art', 'photo', 'logo', 'background']),
   ratio: RatioSchema.nullable(),
-  size: z.union([EmSchema, IconStepSchema, PercentSchema, TokenSchema]),
-  fit: z.enum(['cover', 'contain', 'none']),
-  decorative: z.boolean(),
+  size: z.union([EmSchema, IconStepSchema, PercentSchema, TokenSchema]).nullable(),
+  fit: z.enum(['cover', 'contain', 'none']).nullable(),
+  decorative: z.boolean().nullable(),
 })
 
 type MediaFields = z.infer<typeof mediaFields>
@@ -27,5 +27,7 @@ const sizedByWhatItIs = (media: MediaFields) => SIZE_FITS_WHAT_IT_IS[media.as](m
 
 export const MediaSchema = mediaFields.refine(
   sizedByWhatItIs,
-  'an icon is 1em beside text or a named step in a control, art is a ratio and a percentage, a photo is a ratio and an object-fit, a logo is a ratio and a height in em',
+  'an icon is 1em beside text or a named step in a control, art is a ratio and a percentage, a photo is a ratio and, where the design states one, an object-fit that is not none, a logo is a ratio and a height in em',
 )
+
+export type Media = z.infer<typeof MediaSchema>

@@ -107,6 +107,7 @@ const FomRowSchema = z.object({
   effects: z.array(EffectRowSchema).optional(),
   opacity: z.number().optional(),
   image: z.boolean().optional(),
+  crop: z.boolean().optional(),
   text: z.string().optional(),
   font: FontSchema.optional(),
   layout: LayoutSchema.optional(),
@@ -275,6 +276,10 @@ const readEffect = (effect: z.infer<typeof EffectRowSchema>): readonly FomEffect
 }
 
 const readEffects = (row: FomRow): readonly FomEffect[] => (row.effects ?? []).flatMap(readEffect)
+const CROPPED_FIT = 'cover'
+
+const readImagePaint = (row: FomRow): readonly FomPaint[] =>
+  row.image === true && row.crop === true ? [{layer: 'image', source: '', fit: CROPPED_FIT, repeat: false}] : []
 
 const AXES: Readonly<Record<string, AutoLayout['axis']>> = {HORIZONTAL: 'row', VERTICAL: 'column'}
 
@@ -421,7 +426,7 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
         kind: readFomKind(row),
         box: row.box,
         text: readTextRun(row),
-        fills: (row.fills ?? []).flatMap(readPaint),
+        fills: [...(row.fills ?? []).flatMap(readPaint), ...readImagePaint(row)],
         stroke: readStroke(row),
         effects: readEffects(row),
         opacity: row.opacity ?? null,
