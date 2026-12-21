@@ -34,18 +34,113 @@ const LAB_YELLOW_BLUE_SCALE = 200
 const curved = (ratio: number): number =>
   ratio > LAB_LINEAR_LIMIT ? Math.cbrt(ratio) : ratio / LAB_LINEAR_SLOPE + LAB_LINEAR_OFFSET
 
-export const toLab = (components: Components): Lab => {
-  const red = linearized(components.r)
-  const green = linearized(components.g)
-  const blue = linearized(components.b)
-  const x = curved((0.412_456_4 * red + 0.357_576_1 * green + 0.180_437_5 * blue) / D65_WHITE.x)
-  const y = curved((0.212_672_9 * red + 0.715_152_2 * green + 0.072_175 * blue) / D65_WHITE.y)
-  const z = curved((0.019_333_9 * red + 0.119_192 * green + 0.950_304_1 * blue) / D65_WHITE.z)
+const cubed = (value: number): number => value * value * value
+
+const uncurved = (ratio: number): number =>
+  cubed(ratio) > LAB_LINEAR_LIMIT ? cubed(ratio) : (ratio - LAB_LINEAR_OFFSET) * LAB_LINEAR_SLOPE
+
+type Xyz = {readonly x: number; readonly y: number; readonly z: number}
+
+type Channels = {readonly red: number; readonly green: number; readonly blue: number}
+
+type Cones = {readonly long: number; readonly medium: number; readonly short: number}
+
+const SRGB_TO_XYZ_D65 = {
+  x: {red: 0.412_456_4, green: 0.357_576_1, blue: 0.180_437_5},
+  y: {red: 0.212_672_9, green: 0.715_152_2, blue: 0.072_175},
+  z: {red: 0.019_333_9, green: 0.119_192, blue: 0.950_304_1},
+}
+
+const DISPLAY_P3_TO_XYZ_D65 = {
+  x: {red: 0.486_570_948_648_216_2, green: 0.265_667_693_169_093_1, blue: 0.198_217_285_234_362_5},
+  y: {red: 0.228_974_564_069_748_8, green: 0.691_738_521_836_506_4, blue: 0.079_286_914_093_745},
+  z: {red: 0, green: 0.045_113_381_858_902_6, blue: 1.043_944_368_900_976},
+}
+
+const throughChannels = (row: Channels, linear: Channels): number =>
+  row.red * linear.red + row.green * linear.green + row.blue * linear.blue
+
+const xyzFromLinear = (
+  matrix: {readonly x: Channels; readonly y: Channels; readonly z: Channels},
+  linear: Channels,
+): Xyz => ({
+  x: throughChannels(matrix.x, linear),
+  y: throughChannels(matrix.y, linear),
+  z: throughChannels(matrix.z, linear),
+})
+
+const labFromXyzD65 = (xyz: Xyz): Lab => {
+  const x = curved(xyz.x / D65_WHITE.x)
+  const y = curved(xyz.y / D65_WHITE.y)
+  const z = curved(xyz.z / D65_WHITE.z)
   return {
     lightness: LAB_LIGHTNESS_SCALE * y - LAB_LIGHTNESS_OFFSET,
     a: LAB_RED_GREEN_SCALE * (x - y),
     b: LAB_YELLOW_BLUE_SCALE * (y - z),
   }
+}
+
+const linearChannels = (components: Components): Channels => ({
+  red: linearized(components.r),
+  green: linearized(components.g),
+  blue: linearized(components.b),
+})
+
+export const toLab = (components: Components): Lab =>
+  labFromXyzD65(xyzFromLinear(SRGB_TO_XYZ_D65, linearChannels(components)))
+
+const OKLAB_AXES_TO_CONES = {
+  long: {a: 0.396_337_777_4, b: 0.215_803_757_3},
+  medium: {a: -0.105_561_345_8, b: -0.063_854_172_8},
+  short: {a: -0.089_484_177_5, b: -1.291_485_548},
+}
+
+const CONES_TO_XYZ_D65 = {
+  x: {long: 1.226_879_875_845_924_3, medium: -0.557_814_994_460_217_1, short: 0.281_391_045_665_964_7},
+  y: {long: -0.040_575_745_214_800_8, medium: 1.112_286_803_280_317, short: -0.071_711_058_065_516_4},
+  z: {long: -0.076_372_936_674_660_1, medium: -0.421_493_332_402_243_2, short: 1.586_924_019_836_781_6},
+}
+
+const throughCones = (row: Cones, cones: Cones): number =>
+  row.long * cones.long + row.medium * cones.medium + row.short * cones.short
+
+const labFromOklab = (lightness: number, a: number, b: number): Lab => {
+  const cones = {
+    long: cubed(lightness + OKLAB_AXES_TO_CONES.long.a * a + OKLAB_AXES_TO_CONES.long.b * b),
+    medium: cubed(lightness + OKLAB_AXES_TO_CONES.medium.a * a + OKLAB_AXES_TO_CONES.medium.b * b),
+    short: cubed(lightness + OKLAB_AXES_TO_CONES.short.a * a + OKLAB_AXES_TO_CONES.short.b * b),
+  }
+  return labFromXyzD65({
+    x: throughCones(CONES_TO_XYZ_D65.x, cones),
+    y: throughCones(CONES_TO_XYZ_D65.y, cones),
+    z: throughCones(CONES_TO_XYZ_D65.z, cones),
+  })
+}
+
+const D50_WHITE = {x: 0.964_295_676_429_567_7, y: 1, z: 0.825_104_602_510_460_2}
+
+const D50_TO_D65 = {
+  x: {x: 0.955_473_452_704_218_2, y: -0.023_098_536_874_261_4, z: 0.063_259_308_661_021_7},
+  y: {x: -0.028_369_706_963_208_1, y: 1.009_995_458_005_822_6, z: 0.021_041_398_966_943},
+  z: {x: 0.012_314_001_688_319_9, y: -0.020_507_696_433_477_9, z: 1.330_365_936_608_075_3},
+}
+
+const throughAxes = (row: Xyz, xyz: Xyz): number => row.x * xyz.x + row.y * xyz.y + row.z * xyz.z
+
+const labFromCieLab = (lightness: number, a: number, b: number): Lab => {
+  const yRatio = (lightness + LAB_LIGHTNESS_OFFSET) / LAB_LIGHTNESS_SCALE
+  const xRatio = yRatio + a / LAB_RED_GREEN_SCALE
+  const zRatio = yRatio - b / LAB_YELLOW_BLUE_SCALE
+  const inD50 = {
+    x: uncurved(xRatio) * D50_WHITE.x,
+    y: uncurved(yRatio) * D50_WHITE.y,
+    z: uncurved(zRatio) * D50_WHITE.z,
+  }
+  return labFromXyzD65({
+    x: throughAxes(D50_TO_D65.x, inD50),
+    y: throughAxes(D50_TO_D65.y, inD50),
+    z: throughAxes(D50_TO_D65.z, inD50),
+  })
 }
 
 const FULL_TURN = 360
@@ -181,6 +276,187 @@ const fromFunctional = (parts: string): Components | null => {
 
 const inUnitRange = (channel: number): boolean => Number.isFinite(channel) && channel >= 0 && channel <= 1
 
+const COLOR_FUNCTION = /^(?<name>oklch|oklab|lch|lab|hsla?|hwb|color)\((?<parts>[^)]*)\)$/i
+const PART_SEPARATOR = /[\s,/]+/
+
+const PERCENT_REFERENCE = {
+  oklabLightness: 1,
+  oklabAxis: 0.4,
+  oklchChroma: 0.4,
+  cieLightness: 100,
+  cieAxis: 125,
+  cieChroma: 150,
+  gamutChannel: 1,
+}
+
+const GRADIANS_PER_TURN = 400
+
+const scaledPart = (part: string | undefined, percentReference: number): number | null => {
+  if (part === undefined) return null
+  const value = Number.parseFloat(part)
+  if (!Number.isFinite(value)) return null
+  return part.trim().endsWith('%') ? (value / PERCENT_MAX) * percentReference : value
+}
+
+const fractionPart = (part: string | undefined): number | null => {
+  if (part === undefined) return null
+  const value = Number.parseFloat(part)
+  return Number.isFinite(value) ? value / PERCENT_MAX : null
+}
+
+const huePart = (part: string | undefined): number | null => {
+  if (part === undefined) return null
+  const value = Number.parseFloat(part)
+  if (!Number.isFinite(value)) return null
+  const written = part.trim().toLowerCase()
+  if (written.endsWith('turn')) return value * FULL_TURN
+  if (written.endsWith('grad')) return (value * FULL_TURN) / GRADIANS_PER_TURN
+  if (written.endsWith('rad')) return value / RADIANS_PER_DEGREE
+  return value
+}
+
+const rectangular = (chromaValue: number, hue: number): {readonly a: number; readonly b: number} => ({
+  a: chromaValue * Math.cos(radians(hue)),
+  b: chromaValue * Math.sin(radians(hue)),
+})
+
+const HSL_SECTOR_DEGREES = 30
+const HSL_SECTORS = 12
+const HSL_FALLING_EDGE = 3
+const HSL_RISING_EDGE = 9
+const RED_SECTOR = 0
+const GREEN_SECTOR = 8
+const BLUE_SECTOR = 4
+const PURE_SATURATION = 1
+const MID_LIGHTNESS = 0.5
+
+const channelFromHsl = (sectorOffset: number, hue: number, saturation: number, lightness: number): number => {
+  const amplitude = saturation * Math.min(lightness, 1 - lightness)
+  const sector = (sectorOffset + hue / HSL_SECTOR_DEGREES) % HSL_SECTORS
+  return lightness - amplitude * Math.max(-1, Math.min(sector - HSL_FALLING_EDGE, HSL_RISING_EDGE - sector, 1))
+}
+
+const componentsFromHsl = (hue: number, saturation: number, lightness: number): Components => ({
+  r: channelFromHsl(RED_SECTOR, hue, saturation, lightness),
+  g: channelFromHsl(GREEN_SECTOR, hue, saturation, lightness),
+  b: channelFromHsl(BLUE_SECTOR, hue, saturation, lightness),
+})
+
+const componentsFromHwb = (hue: number, whiteness: number, blackness: number): Components => {
+  const covered = whiteness + blackness
+  if (covered >= 1) {
+    const grey = whiteness / covered
+    return {r: grey, g: grey, b: grey}
+  }
+  const pure = componentsFromHsl(hue, PURE_SATURATION, MID_LIGHTNESS)
+  const span = 1 - covered
+  return {r: pure.r * span + whiteness, g: pure.g * span + whiteness, b: pure.b * span + whiteness}
+}
+
+const clamped = (components: Components): Components | null =>
+  inUnitRange(components.r) && inUnitRange(components.g) && inUnitRange(components.b) ? components : null
+
+const labFromComponents = (components: Components): Lab | null => {
+  const inGamut = clamped(components)
+  return inGamut === null ? null : toLab(inGamut)
+}
+
+const readOklab = (spoken: readonly string[]): Lab | null => {
+  const [lightnessWritten, aWritten, bWritten] = spoken
+  const lightness = scaledPart(lightnessWritten, PERCENT_REFERENCE.oklabLightness)
+  const a = scaledPart(aWritten, PERCENT_REFERENCE.oklabAxis)
+  const b = scaledPart(bWritten, PERCENT_REFERENCE.oklabAxis)
+  return lightness === null || a === null || b === null ? null : labFromOklab(lightness, a, b)
+}
+
+const readOklch = (spoken: readonly string[]): Lab | null => {
+  const [lightnessWritten, chromaWritten, hueWritten] = spoken
+  const lightness = scaledPart(lightnessWritten, PERCENT_REFERENCE.oklabLightness)
+  const chromaValue = scaledPart(chromaWritten, PERCENT_REFERENCE.oklchChroma)
+  const hue = huePart(hueWritten)
+  if (lightness === null || chromaValue === null || hue === null) return null
+  const axes = rectangular(chromaValue, hue)
+  return labFromOklab(lightness, axes.a, axes.b)
+}
+
+const readCieLab = (spoken: readonly string[]): Lab | null => {
+  const [lightnessWritten, aWritten, bWritten] = spoken
+  const lightness = scaledPart(lightnessWritten, PERCENT_REFERENCE.cieLightness)
+  const a = scaledPart(aWritten, PERCENT_REFERENCE.cieAxis)
+  const b = scaledPart(bWritten, PERCENT_REFERENCE.cieAxis)
+  return lightness === null || a === null || b === null ? null : labFromCieLab(lightness, a, b)
+}
+
+const readCieLch = (spoken: readonly string[]): Lab | null => {
+  const [lightnessWritten, chromaWritten, hueWritten] = spoken
+  const lightness = scaledPart(lightnessWritten, PERCENT_REFERENCE.cieLightness)
+  const chromaValue = scaledPart(chromaWritten, PERCENT_REFERENCE.cieChroma)
+  const hue = huePart(hueWritten)
+  if (lightness === null || chromaValue === null || hue === null) return null
+  const axes = rectangular(chromaValue, hue)
+  return labFromCieLab(lightness, axes.a, axes.b)
+}
+
+const readHsl = (spoken: readonly string[]): Lab | null => {
+  const [hueWritten, saturationWritten, lightnessWritten] = spoken
+  const hue = huePart(hueWritten)
+  const saturation = fractionPart(saturationWritten)
+  const lightness = fractionPart(lightnessWritten)
+  return hue === null || saturation === null || lightness === null
+    ? null
+    : labFromComponents(componentsFromHsl(hue, saturation, lightness))
+}
+
+const readHwb = (spoken: readonly string[]): Lab | null => {
+  const [hueWritten, whitenessWritten, blacknessWritten] = spoken
+  const hue = huePart(hueWritten)
+  const whiteness = fractionPart(whitenessWritten)
+  const blackness = fractionPart(blacknessWritten)
+  return hue === null || whiteness === null || blackness === null
+    ? null
+    : labFromComponents(componentsFromHwb(hue, whiteness, blackness))
+}
+
+const SRGB_SPACE = 'srgb'
+const DISPLAY_P3_SPACE = 'display-p3'
+
+const readColorSpace = (spoken: readonly string[]): Lab | null => {
+  const [spaceWritten, redWritten, greenWritten, blueWritten] = spoken
+  const space = spaceWritten?.toLowerCase()
+  const red = scaledPart(redWritten, PERCENT_REFERENCE.gamutChannel)
+  const green = scaledPart(greenWritten, PERCENT_REFERENCE.gamutChannel)
+  const blue = scaledPart(blueWritten, PERCENT_REFERENCE.gamutChannel)
+  if (red === null || green === null || blue === null) return null
+  const components = clamped({r: red, g: green, b: blue})
+  if (components === null) return null
+  if (space === SRGB_SPACE) return toLab(components)
+  if (space === DISPLAY_P3_SPACE) return labFromXyzD65(xyzFromLinear(DISPLAY_P3_TO_XYZ_D65, linearChannels(components)))
+  return null
+}
+
+const COLOR_FUNCTION_READERS: Readonly<Record<string, (spoken: readonly string[]) => Lab | null>> = {
+  oklab: readOklab,
+  oklch: readOklch,
+  lab: readCieLab,
+  lch: readCieLch,
+  hsl: readHsl,
+  hsla: readHsl,
+  hwb: readHwb,
+  color: readColorSpace,
+}
+
+const COLOR_SPACE_FUNCTION = 'color'
+const COLOR_SPACE_ALPHA_AT = 4
+
+const labFromColorFunction = (name: string, parts: string): Lab | null => {
+  const reader = COLOR_FUNCTION_READERS[name]
+  if (reader === undefined) return null
+  const spoken = parts.split(PART_SEPARATOR).filter((part) => part.length > 0)
+  const alphaAt = name === COLOR_SPACE_FUNCTION ? COLOR_SPACE_ALPHA_AT : ALPHA_AT
+  if (readAlpha(spoken[alphaAt]) === TRANSPARENT) return null
+  return reader(spoken)
+}
+
 const parsed = (value: ColorValue): Components | null => {
   if (typeof value !== 'string') {
     if (value.a === TRANSPARENT) return null
@@ -202,6 +478,12 @@ const parsed = (value: ColorValue): Components | null => {
 }
 
 export const readLab = (value: ColorValue): Lab | null => {
+  if (typeof value === 'string') {
+    const written = COLOR_FUNCTION.exec(value.trim())
+    const name = written?.groups?.name
+    const parts = written?.groups?.parts
+    if (name !== undefined && parts !== undefined) return labFromColorFunction(name.toLowerCase(), parts)
+  }
   const components = parsed(value)
   return components === null ? null : toLab(components)
 }
