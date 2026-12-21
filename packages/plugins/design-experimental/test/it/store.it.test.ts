@@ -14,7 +14,7 @@ import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
 import {objectId} from '../../src/store/objects.js'
 import {observationOfWidth, type SeenNode, type WidthInterval} from '../../src/store/seen.js'
-import {ballots, edges, objects, observations, runs} from '../../src/store/store-schema.js'
+import {ballots, edges, objects, observations, runs, settings} from '../../src/store/store-schema.js'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {settleTarget} from '../../src/pairing/settle.js'
@@ -286,7 +286,8 @@ describe('the mapping the store keeps', () => {
         const second = yield* db.select().from(objects).where(eq(objects.key, 'a'))
         const rows = yield* db.select().from(edges).where(eq(edges.leftKey, 'a')).orderBy(edges.seq)
         const runRows = yield* db.select().from(runs).orderBy(runs.id)
-        return {once, again, first, second, rows, runRows}
+        const settingsRows = yield* db.select().from(settings)
+        return {once, again, first, second, rows, runRows, settingsRows}
       }),
     )
 
@@ -298,9 +299,10 @@ describe('the mapping the store keeps', () => {
       [twice.once, twice.first[0]?.id, twice.rows[0]?.rightObject],
       [twice.again, twice.first[0]?.id, twice.rows[0]?.rightObject],
     ])
-    expect(twice.runRows.map((row) => [String(row.id), row.nearness, row.traceId, row.totalMs])).toEqual([
-      [twice.once, RUN.strategies.nearness, 'trace', 6],
-      [twice.again, RUN.strategies.nearness, 'trace', 6],
+    expect(twice.settingsRows.map((row) => row.nearness)).toEqual([RUN.strategies.nearness])
+    expect(twice.runRows.map((row) => [String(row.id), row.settings, row.traceId, row.totalMs])).toEqual([
+      [twice.once, twice.settingsRows[0]?.id, 'trace', 6],
+      [twice.again, twice.settingsRows[0]?.id, 'trace', 6],
     ])
   })
 
