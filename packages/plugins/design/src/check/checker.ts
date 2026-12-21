@@ -1,7 +1,7 @@
-import {Cache, Clock, Context, Duration, Effect, Layer, Ref, Schema, Semaphore, SubscriptionRef} from 'effect'
+import {Cache, Clock, Context, Duration, Effect, Layer, Schema, Semaphore, SubscriptionRef} from 'effect'
 import type {EvlogError} from 'evlog'
 import type * as Session from '@conciv/protocol/schema/session'
-import {StampMachine} from '../com/stamp-machine.js'
+import type {StampSourcesShape} from '../com/stamp.js'
 import {designErrors} from '../errors/errors.js'
 import type {MachineDriver} from '../machine-driver.js'
 import {DesignCache} from '../read/design-cache.js'
@@ -43,7 +43,7 @@ type CompileDriver = MachineDriver<CompileMachine.CompileState, CompileMachine.C
 export const checkerLayer = (input: {
   readonly session: Driver
   readonly compile: CompileDriver
-  readonly keys: Ref.Ref<StampMachine.KeyFiles>
+  readonly sources: StampSourcesShape
   readonly catalogSettings: CatalogRoundMachine.CatalogSettings
   readonly rules: Tolerances
 }) =>
@@ -113,7 +113,7 @@ export const checkerLayer = (input: {
             )
           : Effect.succeed(CatalogRoundMachine.NO_CATALOG)
 
-      const sources = Effect.map(Ref.get(input.keys), StampMachine.keySources)
+      const sources = input.sources.read
 
       const decodeOptional = (shot: string | null) =>
         shot === null
