@@ -5,7 +5,7 @@ import {isAbsolute, join, relative, sep} from 'node:path'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {KeyedFile, KeyedOpening, Opening} from '../model/opening.js'
-import {readModuleComponents} from '../components/read-module.js'
+import {readModuleComponents, type ResolvedFiles} from '../components/read-module.js'
 import {ProjectComponents} from '../services/components.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Stamper, type SourceMap} from '../services/stamper.js'
@@ -73,6 +73,13 @@ const MANIFEST = 'package.json'
 
 const MODULES = 'node_modules'
 
+const QUERY_MARK = '?'
+
+export type ModuleResolve = (input: {
+  readonly specifier: string
+  readonly importer: string
+}) => Effect.Effect<string | null>
+
 const ManifestSchema = z.object({version: z.string().min(1).optional()})
 
 const learnVersions = (input: {
@@ -98,6 +105,27 @@ const learnVersions = (input: {
       ),
     )
   })
+
+const projectFile = (input: {readonly root: string; readonly id: string}): string | null => {
+  const file = input.id.split(QUERY_MARK)[0] ?? input.id
+  const path = relative(input.root, file)
+  if (path === '' || isAbsolute(path) || path.startsWith('..')) return null
+  return path.split(sep).includes(MODULES) ? null : path.split(sep).join('/')
+}
+
+const learnFiles = (input: {
+  readonly resolve: ModuleResolve
+  readonly imports: Imports
+  readonly importer: string
+  readonly root: string
+}): Effect.Effect<ResolvedFiles> =>
+  Effect.forEach(
+    [...new Set(Object.values(input.imports).filter((specifier) => packageName(specifier) === null))],
+    (specifier) =>
+      input
+        .resolve({specifier, importer: input.importer})
+        .pipe(Effect.map((id) => [specifier, id === null ? null : projectFile({root: input.root, id})] as const)),
+  ).pipe(Effect.map((read) => new Map(read)))
 
 const insideRoot = (root: string, file: string): boolean => {
   const path = relative(root, file)
@@ -142,46 +170,55 @@ const planStamps = (input: {
     ]
   })
 
-const stamper = Effect.gen(function* () {
-  const store = yield* MappingStore
-  const components = yield* ProjectComponents
-  const fs = yield* FileSystem.FileSystem
-  const versions = new Map<string, string | null>()
-  return {
-    transform: (input) =>
-      Effect.gen(function* () {
-        const file = moduleFile(input.file)
-        if (file === null) return null
-        const program = yield* parseModule(file, input.code).pipe(Effect.orElseSucceed(() => null))
-        if (program === null) return null
-        const given = readModule(input.code, program)
-        const {nodes} = given
-        if (nodes.length === NOTHING) return null
-        const named = insideRoot(input.root, file) ? relative(input.root, file) : file
-        const read = (yield* readAuthored(file, nodes.length)) ?? given
-        yield* learnVersions({root: input.root, imports: read.imports, known: versions})
-        const openings = readOpenings({
-          code: read.text,
-          nodes: read.nodes,
-          imports: read.imports,
-          version: (pkg) => versions.get(pkg) ?? null,
-        })
-        yield* components.record(
-          readModuleComponents({file: named, program: read.program, nodes: read.nodes, openings}),
-        )
-        const before = yield* store.openings(named)
-        const carried = carryKeys(
-          {hash: digest(openings.map((opening) => opening.text)), file: named, before, after: openings},
-          null,
-        )
-        yield* store.keep({file: named, keyed: keyedFile({file: named, openings, keys: carried.keys})})
-        const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code})
-        if (stamps.length === NOTHING) return null
-        const map: SourceMap = {version: MAP_VERSION, mappings: lineMappings(input.code), names: [], sources: [file]}
-        return {code: stampedCode(input.code, stamps), map}
-      }).pipe(Effect.provideService(FileSystem.FileSystem, fs)),
-  } satisfies Stamper
-})
+const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
+  Effect.gen(function* () {
+    const store = yield* MappingStore
+    const components = yield* ProjectComponents
+    const fs = yield* FileSystem.FileSystem
+    const versions = new Map<string, string | null>()
+    return {
+      transform: (input) =>
+        Effect.gen(function* () {
+          const file = moduleFile(input.file)
+          if (file === null) return null
+          const program = yield* parseModule(file, input.code).pipe(Effect.orElseSucceed(() => null))
+          if (program === null) return null
+          const given = readModule(input.code, program)
+          const {nodes} = given
+          if (nodes.length === NOTHING) return null
+          const named = insideRoot(input.root, file) ? relative(input.root, file) : file
+          const read = (yield* readAuthored(file, nodes.length)) ?? given
+          yield* learnVersions({root: input.root, imports: read.imports, known: versions})
+          const files = yield* learnFiles({
+            resolve: bundler.resolve,
+            imports: read.imports,
+            importer: file,
+            root: input.root,
+          })
+          const openings = readOpenings({
+            code: read.text,
+            nodes: read.nodes,
+            imports: read.imports,
+            version: (pkg) => versions.get(pkg) ?? null,
+          })
+          yield* components.record(
+            readModuleComponents({file: named, program: read.program, nodes: read.nodes, openings, files}),
+          )
+          const before = yield* store.openings(named)
+          const carried = carryKeys(
+            {hash: digest(openings.map((opening) => opening.text)), file: named, before, after: openings},
+            null,
+          )
+          yield* store.keep({file: named, keyed: keyedFile({file: named, openings, keys: carried.keys})})
+          const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code})
+          if (stamps.length === NOTHING) return null
+          const map: SourceMap = {version: MAP_VERSION, mappings: lineMappings(input.code), names: [], sources: [file]}
+          return {code: stampedCode(input.code, stamps), map}
+        }).pipe(Effect.provideService(FileSystem.FileSystem, fs)),
+    } satisfies Stamper
+  })
 
-export const stamperLayer: Layer.Layer<Stamper, never, MappingStore | ProjectComponents | FileSystem.FileSystem> =
-  Layer.effect(Stamper)(stamper)
+export const stamperLayer = (given: {
+  readonly resolve: ModuleResolve
+}): Layer.Layer<Stamper, never, MappingStore | ProjectComponents | FileSystem.FileSystem> =>
+  Layer.effect(Stamper)(stamper(given))

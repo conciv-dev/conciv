@@ -1,5 +1,14 @@
-import type {Component, ComponentCatalog, ComponentMark, ComponentProp, ComponentTier} from '../model/component.js'
+import type {
+  Component,
+  ComponentCatalog,
+  ComponentMark,
+  ComponentProp,
+  ComponentRank,
+  ComponentTier,
+  Ranking,
+} from '../model/component.js'
 import type {PropShape} from '../model/nodes.js'
+import {identityKey, identityName, rankComponents} from './ranking.js'
 import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
 
 const MAX_LISTED_PROPS = 6
@@ -8,11 +17,11 @@ const NONE = 0
 
 const ONE = 1
 
-const KEY_MARK = '#'
-
 const RELATIVE_MARK = '.'
 
-const TIER_ORDER: readonly ComponentTier[] = ['kit', 'app', 'other']
+const TIER_ORDER: readonly ComponentTier[] = ['kit', 'app']
+
+const UNPLACED = TIER_ORDER.length
 
 const MARK_ORDER: readonly (ComponentMark | null)[] = ['prefer', null, 'do-not-use']
 
@@ -29,12 +38,6 @@ type Accrued = {
   renders: number
   props: Map<string, {kind: PropShape['kind']; uses: number}>
 }
-
-const identityName = (each: {readonly name: string; readonly exported: string}): string =>
-  each.exported === DEFAULT_EXPORT ? each.name : each.exported
-
-const identityKey = (input: {readonly name: string; readonly pkg: string | null}): string =>
-  `${input.pkg ?? ''}${KEY_MARK}${input.name}`
 
 const accrue = (held: Map<string, Accrued>, key: string, name: string, pkg: string | null): Accrued => {
   const found = held.get(key)
@@ -68,6 +71,7 @@ const accrueModule = (held: Map<string, Accrued>, module: ModuleComponents): voi
     const name = identityName(imported)
     const one = accrue(held, identityKey({name, pkg: imported.pkg}), name, imported.pkg)
     one.importers.add(module.file)
+    one.file = one.file ?? imported.file
     one.exported = imported.exported === DEFAULT_EXPORT ? one.exported : imported.exported
     countSpecifier(one, imported.specifier)
   }
@@ -75,6 +79,7 @@ const accrueModule = (held: Map<string, Accrued>, module: ModuleComponents): voi
     const name = identityName(used)
     const one = accrue(held, identityKey({name, pkg: used.pkg}), name, used.pkg)
     one.renders += ONE
+    one.file = one.file ?? used.file
     one.version = one.version ?? used.version
     countSpecifier(one, used.specifier)
     for (const prop of used.props) {
@@ -91,14 +96,17 @@ const mostWritten = (specifiers: ReadonlyMap<string, number>): readonly string[]
 const specifierFor = (one: Accrued): string => {
   const written = mostWritten(one.specifiers)
   if (one.pkg !== null) return written[NONE] ?? one.pkg
+  if (one.file !== null) return one.file
   const portable = written.find((specifier) => !specifier.startsWith(RELATIVE_MARK))
-  return portable ?? one.file ?? written[NONE] ?? one.name
+  return portable ?? written[NONE] ?? one.name
 }
 
-const tierFor = (one: Accrued): ComponentTier => {
+const tierFor = (one: Accrued): ComponentTier | null => {
   if (one.pkg !== null) return 'kit'
-  return one.file === null ? 'other' : 'app'
+  return one.file === null ? null : 'app'
 }
+
+const tierPlace = (tier: ComponentTier | null): number => (tier === null ? UNPLACED : TIER_ORDER.indexOf(tier))
 
 const importLineFor = (input: {
   readonly name: string
@@ -115,21 +123,28 @@ const propsFor = (one: Accrued): readonly ComponentProp[] =>
     .map(([name, prop]): ComponentProp => ({name, kind: prop.kind, uses: prop.uses}))
     .toSorted((first, second) => second.uses - first.uses || first.name.localeCompare(second.name))
 
-const componentFrom = (input: {readonly one: Accrued; readonly mark: ComponentMark | null}): Component => {
+const componentFrom = (input: {
+  readonly one: Accrued
+  readonly mark: ComponentMark | null
+  readonly rank: ComponentRank
+}): Component => {
   const {one} = input
   const specifier = specifierFor(one)
+  const tier = tierFor(one)
   return {
     name: one.name,
-    tier: tierFor(one),
+    tier,
     specifier,
     pkg: one.pkg,
     version: one.version,
     file: one.file,
     exported: one.exported,
+    unresolved: tier === null ? specifier : null,
     importLine: importLineFor({name: one.name, exported: one.exported, specifier}),
     props: [...propsFor(one)],
     imports: one.importers.size,
     renders: one.renders,
+    rank: input.rank,
     mark: input.mark,
   }
 }
@@ -138,7 +153,8 @@ const ranked = (components: readonly Component[]): readonly Component[] =>
   [...components].toSorted(
     (first, second) =>
       MARK_ORDER.indexOf(first.mark) - MARK_ORDER.indexOf(second.mark) ||
-      TIER_ORDER.indexOf(first.tier) - TIER_ORDER.indexOf(second.tier) ||
+      tierPlace(first.tier) - tierPlace(second.tier) ||
+      second.rank.score - first.rank.score ||
       second.renders - first.renders ||
       second.imports - first.imports ||
       first.name.localeCompare(second.name),
@@ -149,28 +165,43 @@ const shortened = (component: Component): Component => ({
   props: component.props.slice(NONE, MAX_LISTED_PROPS),
 })
 
+const NO_RANK: ComponentRank = {score: NONE, usedBy: NONE, routes: NONE}
+
 export const readCatalog = (input: {
   readonly modules: readonly ModuleComponents[]
   readonly marks: ComponentMarks
+  readonly ranking: Ranking
 }): readonly Component[] => {
   const held = new Map<string, Accrued>()
   for (const module of input.modules) accrueModule(held, module)
-  return ranked([...held.values()].map((one) => componentFrom({one, mark: input.marks[one.name] ?? null})))
+  const ranks = rankComponents({modules: input.modules, ranking: input.ranking, nodes: [...held.keys()]})
+  return ranked(
+    [...held.entries()].map(([key, one]) =>
+      componentFrom({one, mark: input.marks[one.name] ?? null, rank: ranks.get(key) ?? NO_RANK}),
+    ),
+  )
 }
 
 export const listedCatalog = (input: {
   readonly modules: readonly ModuleComponents[]
   readonly marks: ComponentMarks
+  readonly ranking: Ranking
   readonly limit: number
 }): ComponentCatalog => {
   const all = readCatalog(input)
-  const components = all.filter((component) => component.tier !== 'other').slice(NONE, input.limit)
-  return {components: components.map(shortened), rest: all.length - components.length, total: all.length}
+  const components = all.slice(NONE, input.limit)
+  return {
+    components: components.map(shortened),
+    rest: all.length - components.length,
+    total: all.length,
+    ranking: input.ranking,
+  }
 }
 
 export const shownComponent = (input: {
   readonly modules: readonly ModuleComponents[]
   readonly marks: ComponentMarks
+  readonly ranking: Ranking
   readonly name: string
 }): ComponentCatalog => {
   const all = readCatalog(input)
@@ -179,5 +210,5 @@ export const shownComponent = (input: {
     all.find((component) => component.name === input.name) ??
     all.find((component) => component.name.toLowerCase() === wanted)
   const components = found === undefined ? [] : [found]
-  return {components, rest: all.length - components.length, total: all.length}
+  return {components, rest: all.length - components.length, total: all.length, ranking: input.ranking}
 }

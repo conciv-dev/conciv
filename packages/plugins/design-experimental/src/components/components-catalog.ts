@@ -1,6 +1,6 @@
 import {Effect, Layer, Ref, type Schema} from 'effect'
 import {z} from 'zod'
-import {ComponentMarkSchema, type ComponentMark} from '../model/component.js'
+import {ComponentMarkSchema, type ComponentMark, type Ranking} from '../model/component.js'
 import {ProjectComponents} from '../services/components.js'
 import {listedCatalog, shownComponent, type ComponentMarks} from './rank.js'
 import type {ModuleComponents} from './read-module.js'
@@ -37,7 +37,10 @@ const writeMark = (input: {
     yield* input.storage.set(MARKS_KEY, marks)
   })
 
-export const componentsCatalogLayer = (input: {readonly storage: ComponentStorage}): Layer.Layer<ProjectComponents> =>
+export const componentsCatalogLayer = (input: {
+  readonly storage: ComponentStorage
+  readonly ranking: Ranking
+}): Layer.Layer<ProjectComponents> =>
   Layer.effect(ProjectComponents)(
     Effect.gen(function* () {
       const walked = yield* Ref.make<ReadonlyMap<string, ModuleComponents>>(new Map())
@@ -47,11 +50,13 @@ export const componentsCatalogLayer = (input: {readonly storage: ComponentStorag
         record: (module) => Ref.update(walked, (held) => new Map(held).set(module.file, module)),
         listed: (asked) =>
           Effect.all([modules(), readMarks(input.storage)]).pipe(
-            Effect.map(([read, marks]) => listedCatalog({modules: read, marks, limit: asked.limit})),
+            Effect.map(([read, marks]) =>
+              listedCatalog({modules: read, marks, ranking: input.ranking, limit: asked.limit}),
+            ),
           ),
         shown: (name) =>
           Effect.all([modules(), readMarks(input.storage)]).pipe(
-            Effect.map(([read, marks]) => shownComponent({modules: read, marks, name})),
+            Effect.map(([read, marks]) => shownComponent({modules: read, marks, ranking: input.ranking, name})),
           ),
         mark: (asked) => writeMark({storage: input.storage, name: asked.name, mark: asked.mark}),
       } satisfies ProjectComponents

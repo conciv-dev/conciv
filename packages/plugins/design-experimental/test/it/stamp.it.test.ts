@@ -5,6 +5,7 @@ import {Effect, Layer, type Schema} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {componentsCatalogLayer, type ComponentStorage} from '../../src/components/components-catalog.js'
+import {readRanking} from '../../src/components/ranking.js'
 import {stamperLayer} from '../../src/identity/stamper.js'
 import {readSrcTree, stampEdges} from '../../src/identity/trees.js'
 import {KEY_ATTRIBUTE, SITE_ATTRIBUTE, type PageStamp} from '../../src/page/stamps.js'
@@ -16,6 +17,8 @@ import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
 
 describe('the identity a stamped file mints and keeps', () => {
   const LISTED = 10
+
+  const ALIAS = '@/'
 
   const STAMPED = new RegExp(`${KEY_ATTRIBUTE}="(?<key>[^"]+)" ${SITE_ATTRIBUTE}="(?<site>[^"]+)"`, 'gu')
 
@@ -35,6 +38,11 @@ describe('the identity a stamped file mints and keeps', () => {
     }))
   }
 
+  const aliasResolve = (root: string) => (asked: {readonly specifier: string}) =>
+    Effect.succeed(
+      asked.specifier.startsWith(ALIAS) ? `${join(root, 'src', asked.specifier.slice(ALIAS.length))}.tsx` : null,
+    )
+
   const heldStorage = (): ComponentStorage => {
     const held = new Map<string, Schema.Json>()
     return {
@@ -52,8 +60,13 @@ describe('the identity a stamped file mints and keeps', () => {
     }) => Effect.Effect<Value, unknown>,
   ) => {
     const root = tempDir('design-stamp-')
-    const layer = stamperLayer.pipe(
-      Layer.provideMerge(Layer.merge(mappingStoreLayer(root), componentsCatalogLayer({storage: heldStorage()}))),
+    const layer = stamperLayer({resolve: aliasResolve(root)}).pipe(
+      Layer.provideMerge(
+        Layer.merge(
+          mappingStoreLayer(root),
+          componentsCatalogLayer({storage: heldStorage(), ranking: readRanking({})}),
+        ),
+      ),
       Layer.provideMerge(Layer.merge(storeDbLayer(join(root, 'store')), celLayer)),
       Layer.provide(NodeFileSystem.layer),
     )
@@ -192,9 +205,10 @@ describe('the identity a stamped file mints and keeps', () => {
       }),
     )
 
-    expect(read.before).toEqual({components: [], rest: 0, total: 0})
-    expect(read.listed.components.map((one) => one.name)).toEqual(['Badge', 'Card'])
-    expect(read.listed).toMatchObject({rest: 1, total: 3})
+    expect(read.before).toMatchObject({components: [], rest: 0, total: 0})
+    expect(read.before.ranking).toEqual(readRanking({}))
+    expect(read.listed.components.map((one) => one.name)).toEqual(['Badge', 'Card', 'Price'])
+    expect(read.listed).toMatchObject({rest: 0, total: 3})
     expect(read.listed.components[0]).toMatchObject({
       tier: 'kit',
       pkg: '@acme/ui',
@@ -213,12 +227,58 @@ describe('the identity a stamped file mints and keeps', () => {
       file: 'src/card.tsx',
       exported: 'Card',
       importLine: "import {Card} from 'src/card.tsx'",
+      unresolved: null,
       renders: 0,
+    })
+    expect(read.listed.components[2]).toMatchObject({
+      tier: null,
+      pkg: null,
+      file: null,
+      unresolved: './price.js',
+      importLine: "import {Price} from './price.js'",
+      renders: 1,
     })
     expect(read.shown.components.map((one) => one.name)).toEqual(['Badge'])
     expect(read.shown).toMatchObject({rest: 2, total: 3})
-    expect(read.preferred.components.map((one) => one.name)).toEqual(['Card', 'Badge'])
+    expect(read.preferred.components.map((one) => one.name)).toEqual(['Card', 'Badge', 'Price'])
     expect(read.preferred.components[0]?.mark).toBe('prefer')
-    expect(read.cleared.components.map((one) => one.name)).toEqual(['Badge', 'Card'])
+    expect(read.cleared.components.map((one) => one.name)).toEqual(['Badge', 'Card', 'Price'])
+  })
+
+  it('counts a component imported through a project alias as a project component and carries the file it comes from', async () => {
+    const page = [
+      "import {Card} from '@/components/ui/card'",
+      '',
+      'export default function Home() {',
+      '  return (',
+      '    <main>',
+      '      <Card title="Spring" />',
+      '    </main>',
+      '  )',
+      '}',
+      '',
+    ].join('\n')
+    const read = await inProject(({stamper, components, root}) =>
+      Effect.gen(function* () {
+        const file = join(root, 'src', 'routes', 'home.tsx')
+        mkdirSync(join(root, 'src', 'routes'), {recursive: true})
+        writeFileSync(file, page)
+        yield* stamper.transform({code: page, file, root})
+        return yield* components.listed({limit: LISTED})
+      }),
+    )
+
+    expect(read.components.map((one) => one.name)).toEqual(['Card', 'Home'])
+    expect(read).toMatchObject({rest: 0, total: 2})
+    expect(read.components[0]).toMatchObject({
+      tier: 'app',
+      pkg: null,
+      file: 'src/components/ui/card.tsx',
+      specifier: 'src/components/ui/card.tsx',
+      importLine: "import {Card} from 'src/components/ui/card.tsx'",
+      renders: 1,
+      rank: {usedBy: 1, routes: 1},
+    })
+    expect(read.components[1]).toMatchObject({tier: 'app', file: 'src/routes/home.tsx', rank: {routes: 1}})
   })
 })
