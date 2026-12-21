@@ -1,5 +1,6 @@
 import {paintProperty, readDesignFill, readPageFill} from './color-scorer.js'
 import {scoreStated} from './spacing-scorer.js'
+import {readWords, TEXT_PROPERTY} from './text-scorer.js'
 import {along, FONT_SIZE, readSmallestGap} from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
@@ -142,6 +143,7 @@ const statedType = (input: {
       size: {design: stated, page: built},
       separation: null,
       paint: null,
+      words: null,
     },
   ]
 }
@@ -167,6 +169,31 @@ const statedPaint = (input: {
       size: null,
       separation: null,
       paint: {design: fill.color, page: built, surface: fill.surface},
+      words: null,
+    },
+  ]
+}
+
+const statedWords = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+}): readonly Stated[] => {
+  const words = readWords({node: input.node, dom: input.dom})
+  if (words === null) return []
+  return [
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'text',
+      property: TEXT_PROPERTY,
+      spacing: null,
+      inset: null,
+      size: null,
+      separation: null,
+      paint: null,
+      words,
     },
   ]
 }
@@ -187,6 +214,7 @@ const statedInsets = (compared: Compared): readonly Stated[] =>
         size: null,
         separation: null,
         paint: null,
+        words: null,
       },
     ]
   })
@@ -205,6 +233,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
     const typed = [
       ...statedType({design: edge.left, page: edge.right, node, style}),
       ...statedPaint({design: edge.left, page: edge.right, node, style}),
+      ...statedWords({design: edge.left, page: edge.right, node, dom}),
     ]
     const axis = node.autoLayout?.axis
     const designParent = designParents.get(edge.left.key)
@@ -224,6 +253,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
       size: null,
       separation: null,
       paint: null,
+      words: null,
     }
     return [...typed, gap, ...statedInsets({design: edge.left, page: edge.right, node, dom, style, axis})]
   })

@@ -12,6 +12,7 @@ import type {Hashed} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
 import {agreementAt, GAP_PROPERTY, padProperty, type Agreements} from './stated-tree.js'
+import {TEXT_PROPERTY} from './text-scorer.js'
 import type {Agreement} from '../model/stated.js'
 
 export type DeltaInput = Hashed & {
@@ -115,6 +116,8 @@ const PAINT_PROPERTIES: readonly string[] = [BACKGROUND_COLOR, TEXT_COLOR]
 
 const WITHIN_OR_BEYOND_TOLERANCE = 2
 
+const SAME_WORDS_OR_NOT = 2
+
 const observedIn = (style: CssomNode, properties: readonly string[]): string | null =>
   properties.map((property) => style.properties[property]).find((value) => value !== undefined) ?? null
 
@@ -167,6 +170,12 @@ const painted = (input: {
   }
 }
 
+const said = (input: {readonly agreement: Agreement; readonly renders: string | null}): Outcome => ({
+  verdict: VERDICTS[input.agreement],
+  observed: input.renders,
+  alternatives: input.agreement === 'unstated' ? ONE : SAME_WORDS_OR_NOT,
+})
+
 const AGREEMENT_RANK: Readonly<Record<Agreement, number>> = {unstated: 0, agrees: 1, differs: 2}
 
 const worstAgreement = (held: readonly Agreement[]): Agreement =>
@@ -215,6 +224,11 @@ const score = (input: {
       agreement: agreementAt({agreements: input.agreements, key: input.target, property: FONT_SIZE}),
       style,
       extent,
+    })
+  if (hint.kind === 'text')
+    return said({
+      agreement: agreementAt({agreements: input.agreements, key: input.target, property: TEXT_PROPERTY}),
+      renders: hint.renders,
     })
   if (hint.kind === 'paint') return painted({agreements: input.agreements, target: input.target, style})
   if (hint.kind === 'fill' || hint.kind === 'align') return unscored(style, NO_PROPERTIES)

@@ -17,7 +17,7 @@ import type {
 import type {Insets} from '../model/geometry.js'
 import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
 import type {Tree} from '../model/tree.js'
-import type {TextRun} from '../model/typography.js'
+import {readTextCase, type TextRun} from '../model/typography.js'
 import type {GoldLink, LabelledPage} from '../services/bench.js'
 import {mintFingerprint} from '../model/fingerprint.js'
 
@@ -58,6 +58,7 @@ const FontSchema = z.object({
   style: z.string().optional(),
   lineHeight: z.object({unit: z.string(), value: z.number().optional()}).optional(),
   letterSpacing: z.object({unit: z.string(), value: z.number().optional()}).optional(),
+  case: z.string().optional(),
 })
 
 const LayoutSchema = z.object({
@@ -139,6 +140,7 @@ const readTextRun = (row: FomRow): TextRun | null => {
   const letterSpacing = font.letterSpacing
   return {
     content: row.text,
+    case: readTextCase(font.case),
     typography: {
       family: font.family,
       weight: readWeight(font.style),

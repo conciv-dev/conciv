@@ -6,6 +6,7 @@ import {AlignSchema, BleedSchema, FillSchema, FlowSchema, GapSchema, PadSchema} 
 import {MediaSchema, PlaceSchema} from './media.js'
 import {ReflowSchema} from './reflow.js'
 import {StrokeSchema} from './stroke.js'
+import {TextSchema} from './text.js'
 import {PaintSchema, TypeSchema} from './type.js'
 
 export const HintSchema = z.discriminatedUnion('kind', [
@@ -19,6 +20,7 @@ export const HintSchema = z.discriminatedUnion('kind', [
   PlaceSchema,
   MediaSchema,
   TypeSchema,
+  TextSchema,
   PaintSchema,
   StrokeSchema,
   EffectSchema,

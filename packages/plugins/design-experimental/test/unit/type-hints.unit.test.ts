@@ -49,6 +49,7 @@ describe('a typography the design states is read against the type the page rende
       box: {x: 16, y: 16, w: 200, h: 40},
       text: {
         content: 'Starter',
+        case: 'original',
         typography: {
           family: 'Inter',
           weight: 400,

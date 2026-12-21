@@ -3,7 +3,7 @@ import type {Box, Insets} from '../model/geometry.js'
 import type {AutoLayout, FomAnchor, FomConstraints, FomGrowth, FomKind, FomNode, FomSizing} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
 import type {Tree} from '../model/tree.js'
-import type {TextRun, Typography} from '../model/typography.js'
+import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
 import type {FigmaBounds, FigmaColor, FigmaNode, FigmaNodesDocument, FigmaPaint, FigmaStyle} from './figma-schema.js'
 
 const UNMEASURED = 0
@@ -141,7 +141,11 @@ const readTypography = (style: FigmaStyle, size: number): Typography => ({
 const readTextRun = (node: FigmaNode): TextRun | null => {
   const style = node.style
   if (node.type !== 'TEXT' || style?.fontSize === undefined) return null
-  return {content: node.characters ?? '', typography: readTypography(style, style.fontSize)}
+  return {
+    content: node.characters ?? '',
+    case: readTextCase(style.textCase),
+    typography: readTypography(style, style.fontSize),
+  }
 }
 
 const readPadding = (node: FigmaNode): Insets => ({
