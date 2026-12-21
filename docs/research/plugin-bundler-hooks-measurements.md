@@ -520,6 +520,65 @@ zero either way.
 **Not measured.** Whether attaching the unplugin's own webpack adapter inside `withConciv` would fix it; that is an
 implementation, not a reading.
 
+### Q11 follow-up — closed, and not the way this note proposed
+
+The fix this section named was tried first and the app refused it. Importing `createUnplugin` in `core/nextjs.ts`
+puts `unplugin` in the instrumentation bundle, because `instrumentation.ts` imports `@conciv/it/plugin/nextjs`, and
+webpack then reports a critical dependency and the hook dies before the server listens:
+
+```
+Critical dependency: Accessing import.meta directly is unsupported (only property access or destructuring is supported)
+Import trace for requested module:
+  ../../../packages/unplugin/dist/prelude-DySj0zMw.js
+  ../../../packages/unplugin/dist/nextjs.js
+  ../../../packages/it/dist/plugin/nextjs.js
+TypeError: An error occurred while loading instrumentation hook: The "paths[0]" argument must be of type string.
+  code: 'ERR_INVALID_ARG_TYPE'
+```
+
+What shipped instead attaches the **same loader the Turbopack path already ships** as a webpack `module.rules` entry,
+from one `preludeLoaders` call, so there is still one injection mechanism and no bundler factory in the server's own
+graph.
+
+The two bundlers compose a loader chain in opposite directions, which the first working build exposed. With the
+specifier list in its natural order, webpack produced:
+
+```
+order in the client chunk: conciv-early/app, conciv-early/plugin-viewport
+window.__concivEarly:      ["conciv.page", "viewport"]
+```
+
+while Turbopack, measured in the same app on the same commit, produced the reverse, which is also what the Vite fold
+gives:
+
+```
+window.__concivEarly:      ["viewport", "conciv.page"]     reactRenderers: 3
+```
+
+So the webpack `use` array is reversed. After that, with `next dev --webpack`:
+
+```
+cold (.next removed), http 200 in 6.90s
+  order in .next/dev/static/chunks/main-app.js: conciv-early/plugin-viewport, conciv-early/app
+  window.__concivEarly: ["viewport", "conciv.page"]   errors: none
+  window.__concivViewport: present     reactRenderers: 2     pageErrors: []
+  files carrying the specifier: 6, including .next/dev/server/app/page.js,
+    .next/dev/server/instrumentation.js, .next/dev/server/edge-instrumentation.js,
+    .next/dev/server/vendor-chunks/conciv-early.js and .next/dev/static/chunks/main-app.js
+
+warm (.next kept), http 200 in 3.47s
+  window.__concivEarly: ["viewport", "conciv.page"]   errors: none
+  window.__concivViewport: present     reactRenderers: 2     pageErrors: []
+```
+
+**Conclusion.** The webpack path now injects the same specifiers in the same order as Turbopack, cold and warm, with
+both the built-in's half and the configured plugin's half recording themselves and React registering with the bridge.
+Unlike Turbopack, webpack resolves and bundles the early halves into a vendor chunk, so the early code is in the
+output rather than merely imported.
+
+**Still not measured.** `next build` on either bundler, and whether the webpack rule's `test` covers every extension
+Next compiles (it mirrors the Turbopack globs, `*.ts`, `*.tsx`, `*.jsx`, and so inherits whatever those miss).
+
 ## Q12 — rspack, rollup and esbuild
 
 A one-file app at `/tmp/q12` (`src/app.ts`, `export const appModule = 'q12'`) built programmatically with each
