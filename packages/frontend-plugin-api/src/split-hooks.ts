@@ -15,6 +15,8 @@ const FUNCTIONS: readonly string[] = ['ArrowFunctionExpression', 'FunctionDeclar
 
 const DECLARATIONS: readonly string[] = ['FunctionDeclaration', 'ClassDeclaration']
 
+const LOOPS: readonly string[] = ['ForStatement', 'ForInStatement', 'ForOfStatement']
+
 const UNREFERENCED: readonly string[] = [
   'start',
   'end',
@@ -78,6 +80,7 @@ function declaredNames(statement: AstNode, into: Scope): void {
       if (isAstNode(declarator)) patternNames(declarator.id, into)
 
   if (DECLARATIONS.includes(declared.type)) patternNames(declared.id, into)
+  if (declared.type !== 'ImportDeclaration') return
 
   for (const specifier of asArray(declared.specifiers)) if (isAstNode(specifier)) patternNames(specifier.local, into)
 }
@@ -93,25 +96,75 @@ function unreferenced(parent: AstNode, key: string): boolean {
   return parent.computed !== true
 }
 
-function nestedScope(node: AstNode): Scope | undefined {
-  if (node.type === 'BlockStatement') {
-    const block: Scope = new Set()
+function patternReferences(node: unknown, scopes: readonly Scope[], found: Set<string>): void {
+  if (!isAstNode(node) || node.type === 'Identifier') return
 
-    blockBindings(node.body, block)
+  if (node.type === 'AssignmentPattern') {
+    patternReferences(node.left, scopes, found)
 
-    return block
+    return references(node.right, scopes, found)
   }
 
-  if (!FUNCTIONS.includes(node.type) && node.type !== 'CatchClause') return undefined
+  if (node.type === 'RestElement') return patternReferences(node.argument, scopes, found)
 
-  const scope: Scope = new Set()
+  if (node.type === 'Property') {
+    if (node.computed === true) references(node.key, scopes, found)
 
-  for (const param of asArray(node.params)) patternNames(param, scope)
-  patternNames(node.param, scope)
-  patternNames(node.id, scope)
-  if (isAstNode(node.body) && node.body.type === 'BlockStatement') blockBindings(node.body.body, scope)
+    return patternReferences(node.value, scopes, found)
+  }
 
-  return scope
+  if (node.type === 'ObjectPattern' || node.type === 'ArrayPattern') {
+    for (const child of [...asArray(node.properties), ...asArray(node.elements)])
+      patternReferences(child, scopes, found)
+
+    return
+  }
+
+  references(node, scopes, found)
+}
+
+function blockReferences(body: unknown, scopes: readonly Scope[], found: Set<string>): void {
+  const block: Scope = new Set()
+
+  blockBindings(body, block)
+
+  const inner = [...scopes, block]
+
+  for (const statement of asArray(body)) references(statement, inner, found)
+}
+
+function functionReferences(node: AstNode, scopes: readonly Scope[], found: Set<string>): void {
+  const params: Scope = new Set()
+
+  for (const param of asArray(node.params)) patternNames(param, params)
+  patternNames(node.id, params)
+
+  const inner = [...scopes, params]
+
+  for (const param of asArray(node.params)) patternReferences(param, inner, found)
+  if (!isAstNode(node.body)) return
+  if (node.body.type !== 'BlockStatement') return references(node.body, inner, found)
+
+  blockReferences(node.body.body, inner, found)
+}
+
+function clauseReferences(node: AstNode, scopes: readonly Scope[], found: Set<string>): void {
+  const caught: Scope = new Set()
+
+  patternNames(node.param, caught)
+
+  const inner = [...scopes, caught]
+
+  patternReferences(node.param, inner, found)
+  if (isAstNode(node.body)) blockReferences(node.body.body, inner, found)
+}
+
+function loopReferences(node: AstNode, scopes: readonly Scope[], found: Set<string>): void {
+  const loop: Scope = new Set()
+
+  for (const declared of [node.init, node.left]) if (isAstNode(declared)) declaredNames(declared, loop)
+
+  descend(node, [...scopes, loop], found)
 }
 
 function references(node: unknown, scopes: readonly Scope[], found: Set<string>): void {
@@ -131,12 +184,14 @@ function references(node: unknown, scopes: readonly Scope[], found: Set<string>)
     return
   }
 
-  const scope = nestedScope(node)
-
-  if (scope !== undefined) return descend(node, [...scopes, scope], found)
+  if (FUNCTIONS.includes(node.type)) return functionReferences(node, scopes, found)
+  if (node.type === 'CatchClause') return clauseReferences(node, scopes, found)
+  if (node.type === 'BlockStatement') return blockReferences(node.body, scopes, found)
+  if (LOOPS.includes(node.type)) return loopReferences(node, scopes, found)
 
   if (node.type === 'VariableDeclarator') {
     patternNames(node.id, scopes[scopes.length - 1] ?? new Set())
+    patternReferences(node.id, scopes, found)
 
     return references(node.init, scopes, found)
   }
@@ -205,8 +260,9 @@ function keptSource(code: string, kept: ReadonlySet<string>, bindings: ReadonlyM
 
 function parsedDefinition(code: string, lang: Lang) {
   const program = parseAst(code, {lang}, `definition.${lang}`)
+  const named = (callee: Callee) => calleeName(callee) === 'define'
 
-  return {program, defined: program.body.map(definedObject).find((object) => object)}
+  return {program, defined: program.body.map((statement) => definedObject(statement, named)).find((object) => object)}
 }
 
 type Statement = ReturnType<typeof parseAst>['body'][number]
@@ -222,12 +278,12 @@ function calleeName(callee: Callee): string {
   return ''
 }
 
-function definedObject(statement: Statement) {
+function definedObject(statement: Statement, isDefine: (callee: Callee) => boolean) {
   const declared: readonly (Declared | null | undefined)[] =
     statement.type === 'VariableDeclaration'
       ? statement.declarations.map((declarator) => declarator.init)
       : [statement.type === 'ExportDefaultDeclaration' ? statement.declaration : undefined]
-  const call = declared.find((init) => init?.type === 'CallExpression' && calleeName(init.callee) === 'define')
+  const call = declared.find((init) => init?.type === 'CallExpression' && isDefine(init.callee))
   const defined = call?.type === 'CallExpression' ? call.arguments[0] : undefined
 
   return defined?.type === 'ObjectExpression' ? defined : undefined
@@ -243,18 +299,91 @@ function propertyNamed(defined: Defined, name: string) {
   return property?.type === 'Property' ? property : undefined
 }
 
-export function declaredId(code: string, lang: Lang): string | undefined {
-  const {defined} = parsedDefinition(code, lang)
-  const property = defined === undefined ? undefined : propertyNamed(defined, 'id')
+const ENGINE_PACKAGE = /^@conciv\/backend-plugin-api([/]|$)/u
 
-  return property?.value.type === 'Literal' && typeof property.value.value === 'string'
-    ? property.value.value
-    : undefined
+const ENGINE_NAMESPACE = 'Plugin'
+
+const DEFINE = 'define'
+
+type Defines = {readonly direct: ReadonlySet<string>; readonly namespaces: ReadonlySet<string>}
+
+export type EngineId = {readonly id?: string; readonly problem?: string}
+
+function fromEngine(statement: AstNode): boolean {
+  if (statement.type !== 'ImportDeclaration') return false
+
+  const source = isAstNode(statement.source) ? statement.source.value : undefined
+
+  return typeof source === 'string' && ENGINE_PACKAGE.test(source)
+}
+
+function definedBy(specifier: unknown): {readonly local: string; readonly namespace: boolean} | undefined {
+  if (!isAstNode(specifier)) return undefined
+
+  const local = nameOf(specifier.local)
+
+  if (local === undefined) return undefined
+  if (specifier.type === 'ImportNamespaceSpecifier') return {local, namespace: true}
+  if (specifier.type !== 'ImportSpecifier') return undefined
+
+  const imported = nameOf(specifier.imported)
+
+  if (imported === ENGINE_NAMESPACE) return {local, namespace: true}
+
+  return imported === DEFINE ? {local, namespace: false} : undefined
+}
+
+function importedDefines(body: unknown): Defines {
+  const direct = new Set<string>()
+  const namespaces = new Set<string>()
+
+  for (const statement of asArray(body)) {
+    if (!isAstNode(statement) || !fromEngine(statement)) continue
+
+    for (const specifier of asArray(statement.specifiers)) {
+      const defined = definedBy(specifier)
+
+      if (defined !== undefined) (defined.namespace ? namespaces : direct).add(defined.local)
+    }
+  }
+
+  return {direct, namespaces}
+}
+
+function isEngineDefine(callee: Callee, defines: Defines): boolean {
+  if (callee.type === 'Identifier') return defines.direct.has(callee.name)
+  if (callee.type !== 'MemberExpression' || callee.computed) return false
+  if (callee.property.type !== 'Identifier' || callee.property.name !== DEFINE) return false
+
+  return callee.object.type === 'Identifier' && defines.namespaces.has(callee.object.name)
+}
+
+export function declaredId(code: string, lang: Lang): EngineId {
+  const program = parseAst(code, {lang}, `definition.${lang}`)
+  const defines = importedDefines(program.body)
+
+  if (defines.direct.size === 0 && defines.namespaces.size === 0) return {}
+
+  const defined = program.body
+    .map((statement) => definedObject(statement, (callee) => isEngineDefine(callee, defines)))
+    .find((object) => object)
+
+  if (defined === undefined) return {}
+
+  const property = propertyNamed(defined, 'id')
+
+  if (property?.value.type === 'Literal' && typeof property.value.value === 'string') return {id: property.value.value}
+
+  return {
+    problem: `declares a plugin's engine part whose id the build cannot read, so write it there as a string literal`,
+  }
 }
 
 const MARKER = 'defineBundlerHook'
 
 const HOOKS_KEY = 'hooks'
+
+const REGISTRATIONS: readonly string[] = ['inject', 'transform', 'resolveId', 'load']
 
 type Hooks = {readonly declaration: AstNode; readonly injected: readonly AstNode[]}
 
@@ -292,59 +421,143 @@ function sourceOf(code: string, node: AstNode): string | undefined {
   return range === undefined ? undefined : code.slice(range.start, range.end)
 }
 
-function injectedIn(declaration: AstNode): Read {
+function excerpt(code: string, node: AstNode): string {
+  const source = (sourceOf(code, node) ?? '').split('\n')[0]?.trim() ?? ''
+
+  return source.length > 80 ? `${source.slice(0, 80)}…` : source
+}
+
+function registeredOn(node: unknown, named: string): string | undefined {
+  if (!isAstNode(node) || node.type !== 'CallExpression') return undefined
+
+  const callee = node.callee
+
+  if (!isAstNode(callee) || callee.type !== 'MemberExpression' || callee.computed === true) return undefined
+  if (nameOf(callee.object) !== named) return undefined
+
+  const method = nameOf(callee.property)
+
+  return method !== undefined && REGISTRATIONS.includes(method) ? method : undefined
+}
+
+function registeredCalls(code: string, body: AstNode, named: string): readonly AstNode[] | string {
+  if (body.type !== 'BlockStatement')
+    return registeredOn(body, named) === undefined ? unregistered(code, body, named) : [body]
+
+  const calls: AstNode[] = []
+
+  for (const statement of asArray(body.body)) {
+    if (!isAstNode(statement)) continue
+
+    const call = statement.type === 'ExpressionStatement' ? statement.expression : undefined
+
+    if (!isAstNode(call) || registeredOn(call, named) === undefined) return unregistered(code, statement, named)
+
+    calls.push(call)
+  }
+
+  return calls
+}
+
+function unregistered(code: string, node: AstNode, named: string): string {
+  return `the function handed to ${MARKER} may only register its hooks, one call per statement (${REGISTRATIONS.map(
+    (method) => `${named}.${method}(...)`,
+  ).join(', ')}), so the build can prove what runs on the page: it found \`${excerpt(code, node)}\``
+}
+
+function strayInject(code: string, body: AstNode, named: string, calls: readonly AstNode[]): string | undefined {
+  const registered = new Set(calls)
+  let stray: AstNode | undefined
+
+  walk(body, (node) => {
+    if (registeredOn(node, named) !== 'inject' || registered.has(node)) return
+
+    stray ??= node
+  })
+
+  return stray === undefined
+    ? undefined
+    : `every ${named}.inject of ${MARKER} must stand as its own statement in the declaration body, so the build can prove it runs: it found \`${excerpt(code, stray)}\``
+}
+
+function injectedIn(code: string, declaration: AstNode): Read {
   const param = asArray(declaration.params)[0]
   const named = isAstNode(param) && param.type === 'Identifier' ? nameOf(param) : undefined
+  const body = declaration.body
 
   if (named === undefined)
     return {problem: `the function handed to ${MARKER} must take its context as one named parameter`}
+  if (!isAstNode(body)) return {problem: `the function handed to ${MARKER} must be written there with a body`}
+
+  const calls = registeredCalls(code, body, named)
+
+  if (typeof calls === 'string') return {problem: calls}
+
+  const stray = strayInject(code, body, named, calls)
+
+  if (stray !== undefined) return {problem: stray}
 
   const injected: AstNode[] = []
 
-  walk(declaration.body, (node) => {
-    const callee = node.callee
+  for (const call of calls) {
+    if (registeredOn(call, named) !== 'inject') continue
 
-    if (node.type !== 'CallExpression' || !isAstNode(callee)) return
-    if (callee.type !== 'MemberExpression' || callee.computed === true) return
-    if (nameOf(callee.object) !== named || nameOf(callee.property) !== 'inject') return
+    const argument = asArray(call.arguments)[0]
 
-    const argument = asArray(node.arguments)[0]
+    if (!isAstNode(argument) || !FUNCTIONS.includes(argument.type))
+      return {
+        problem: `${named}.inject must be handed a function written there, because the build lifts it into the page: it found \`${excerpt(code, call)}\``,
+      }
 
-    if (isAstNode(argument)) injected.push(argument)
-  })
+    injected.push(argument)
+  }
 
   return {hooks: {declaration, injected}}
 }
 
-function readHooks(code: string, lang: Lang): Read {
-  const {program, defined} = parsedDefinition(code, lang)
-  const marker = markerName(program.body)
-
-  if (defined === undefined || marker === undefined) return {}
-
+function markedProperty(defined: Defined, marker: string): AstNode | undefined {
   for (const property of asArray(defined.properties)) {
     if (!isAstNode(property) || property.type !== 'Property') continue
 
     const call = property.value
 
-    if (!isAstNode(call) || call.type !== 'CallExpression' || nameOf(call.callee) !== marker) continue
-
-    const key = nameOf(property.key) ?? 'a key the build cannot read'
-
-    if (key !== HOOKS_KEY)
-      return {
-        problem: `${MARKER} declares a plugin's bundler side, which the build splits out of ${HOOKS_KEY}, so it cannot be declared as ${key}`,
-      }
-
-    const declaration = asArray(call.arguments)[0]
-
-    if (!isAstNode(declaration) || !FUNCTIONS.includes(declaration.type))
-      return {problem: `the hooks handed to ${MARKER} must be written there as a function`}
-
-    return injectedIn(declaration)
+    if (isAstNode(call) && call.type === 'CallExpression' && nameOf(call.callee) === marker) return property
   }
 
-  return {}
+  return undefined
+}
+
+function enforceProblem(code: string, defined: Defined): string | undefined {
+  const enforce = propertyNamed(defined, 'enforce')
+
+  if (enforce === undefined) return undefined
+  if (enforce.value.type === 'Literal' && typeof enforce.value.value === 'string') return undefined
+
+  return `the enforce of a definition that declares ${HOOKS_KEY} must be written there as a string, because the page reads it out of the half the build emits: it found \`${code.slice(enforce.value.start, enforce.value.end)}\``
+}
+
+function readHooks(code: string, lang: Lang): Read {
+  const {program, defined} = parsedDefinition(code, lang)
+  const marker = markerName(program.body)
+  const property = defined === undefined || marker === undefined ? undefined : markedProperty(defined, marker)
+
+  if (defined === undefined || property === undefined) return {}
+
+  const key = nameOf(property.key) ?? 'a key the build cannot read'
+
+  if (key !== HOOKS_KEY)
+    return {
+      problem: `${MARKER} declares a plugin's bundler side, which the build splits out of ${HOOKS_KEY}, so it cannot be declared as ${key}`,
+    }
+
+  const declaration = isAstNode(property.value) ? asArray(property.value.arguments)[0] : undefined
+
+  if (!isAstNode(declaration) || !FUNCTIONS.includes(declaration.type))
+    return {problem: `the hooks handed to ${MARKER} must be written there as a function`}
+
+  const enforce = enforceProblem(code, defined)
+
+  return enforce === undefined ? injectedIn(code, declaration) : {problem: enforce}
 }
 
 function keptFor(code: string, body: unknown, nodes: readonly AstNode[]): string[] {

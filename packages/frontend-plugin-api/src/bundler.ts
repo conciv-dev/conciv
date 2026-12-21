@@ -44,6 +44,12 @@ export type BundlerHookDeclaration = (ctx: BundlerHookContext) => void
  * build anchors on this import and splits the declaration into the half the bundler runs and the half the host page
  * loads, so renaming the property cannot silently disable the feature.
  *
+ * Because the build lifts what is registered here into a bundle of its own, the declaration says what it registers and
+ * nothing else: its body is registration calls on the context, one per statement, and `inject` takes a function written
+ * there. A conditional, a loop, a binding of its own or a call that makes the function fails the build, rather than
+ * emitting a half that runs what the author guarded, or that reaches a binding the half does not carry. `enforce` is
+ * read out of the emitted half by the host page's bundler, so it is written as a string there.
+ *
  * @param declare - Registers the plugin's bundler hooks and its injected function.
  * @returns The marker the build reads.
  *

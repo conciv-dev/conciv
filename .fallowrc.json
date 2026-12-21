@@ -21,6 +21,7 @@
     "e2e/vite-vanilla/**",
     "**/vitest.config.ts",
     "**/*.stories.tsx",
+    "**/test/fixtures/**",
     "**/*.fixtures.ts",
     "**/*.fixtures.tsx"
   ],
