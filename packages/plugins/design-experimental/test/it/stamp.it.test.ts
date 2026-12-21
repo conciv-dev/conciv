@@ -268,7 +268,10 @@ describe('the identity a stamped file mints and keeps', () => {
       }),
     )
 
-    expect(read.components.map((one) => one.name)).toEqual(['Card', 'Home'])
+    expect(read.components.map((one) => [one.name, one.role])).toEqual([
+      ['Card', 'part'],
+      ['Home', 'page'],
+    ])
     expect(read).toMatchObject({rest: 0, total: 2})
     expect(read.components[0]).toMatchObject({
       tier: 'app',
@@ -279,6 +282,11 @@ describe('the identity a stamped file mints and keeps', () => {
       renders: 1,
       rank: {usedBy: 1, routes: 1},
     })
-    expect(read.components[1]).toMatchObject({tier: 'app', file: 'src/routes/home.tsx', rank: {routes: 1}})
+    expect(read.components[1]).toMatchObject({
+      tier: 'app',
+      role: 'page',
+      file: 'src/routes/home.tsx',
+      rank: {routes: 1},
+    })
   })
 })

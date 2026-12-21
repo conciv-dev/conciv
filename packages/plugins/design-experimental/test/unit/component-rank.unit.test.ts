@@ -76,7 +76,13 @@ describe('the order the component catalog answers in', () => {
     const button = listed.components.find((one) => one.name === 'Button')
     const legacy = listed.components.find((one) => one.name === 'Legacy')
 
-    expect(listed.components.map((one) => one.name)).toEqual(['Button', 'Legacy', 'Home', 'Card', 'Panel'])
+    expect(listed.components.map((one) => [one.name, one.role])).toEqual([
+      ['Button', 'part'],
+      ['Legacy', 'part'],
+      ['Card', 'part'],
+      ['Panel', 'part'],
+      ['Home', 'page'],
+    ])
     expect(button?.rank).toEqual({score: expect.any(Number), usedBy: 1, routes: 1})
     expect(button?.renders).toBe(1)
     expect(legacy?.renders).toBe(5)
@@ -119,9 +125,12 @@ describe('the order the component catalog answers in', () => {
       }),
     ])
 
-    expect(listed.components.map((one) => one.name)).toEqual(['Home', 'Ghost'])
+    expect(listed.components.map((one) => [one.name, one.role])).toEqual([
+      ['Ghost', 'part'],
+      ['Home', 'page'],
+    ])
     expect(listed).toMatchObject({rest: 0, total: 2})
-    expect(listed.components[1]).toMatchObject({
+    expect(listed.components[0]).toMatchObject({
       tier: null,
       file: null,
       pkg: null,

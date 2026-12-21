@@ -2128,3 +2128,29 @@ intent we are trying to read.
 
 So the mechanism never changes with the number of frames. The design is evaluated; the frames say how much of the
 evaluation is measured rather than assumed, and every finding says which of the two it rested on.
+
+## A capability is connected by construction, or it is not there
+
+Four times on this branch a capability was built and never reached: stamped correspondence with no caller, three of
+five models never written, a design evaluator behind no consumer, Figma-to-code edges nobody reads. Each lane did
+exactly what it was asked. The seam between them was nobody's task, and nothing failed, because nothing that fails
+is what an unused capability does.
+
+There are two kinds, and they want different answers.
+
+**A producer nothing invokes.** A strategy registered in a slot that no default selects is inert, and so is a
+reader with no call site. The answer is composition rather than replacement: a slot holds an ordered pipeline, and
+a stage is either in it or it is not. New work then runs by default, and the failure mode changes from silence to
+noise — a bench that moves and has to be justified, rather than an algorithm that quietly never executed. That is
+the argument for composing over swapping, and it matters more than the elegance of it.
+
+**A producer that runs, whose output nobody reads.** Composition does not help here: the pipeline is correct and
+the value is still dropped. What helps is requiring it. Where a value is the whole point of a producer, the
+consumer's type asks for it rather than accepting its absence — every optional field is a place where a producer
+can be ignored without anything noticing. A finding that must name the component it sits in cannot be built from a
+pairing that never read the component edges.
+
+What catches the rest is the dead-code gate the repository already runs on every commit. It is blind here for one
+reason: the package barrel re-exports almost everything, so each internal looks consumed. A barrel that exports
+what the plugin host and the tests actually import turns an unconsumed producer into a failed commit, which is the
+only kind of reminder that does not depend on somebody remembering.
