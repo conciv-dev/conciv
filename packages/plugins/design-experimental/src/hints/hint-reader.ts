@@ -3,7 +3,7 @@ import type {Escape} from './escape.js'
 import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
-import type {Axis, Box, Insets} from '../model/geometry.js'
+import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
@@ -149,7 +149,7 @@ const countsTheUnit = (amount: Amount): boolean => typeof amount !== 'string' &&
 
 const countsFromTheUnit = (hint: Hint): boolean => {
   if (hint.kind === 'gap') return countsTheUnit(hint.amount)
-  if (hint.kind === 'pad') return PAD_SIDES.some((side) => hint[side] !== null && countsTheUnit(hint[side]))
+  if (hint.kind === 'pad') return INSET_SIDES.some((side) => hint[side] !== null && countsTheUnit(hint[side]))
   return false
 }
 
@@ -210,11 +210,7 @@ const readGap = (input: {
   return [gap]
 }
 
-const PAD_SIDES = ['top', 'right', 'bottom', 'left'] as const
-
-type PadSide = (typeof PAD_SIDES)[number]
-
-type Ends = {readonly leading: PadSide; readonly trailing: PadSide}
+type Ends = {readonly leading: InsetSide; readonly trailing: InsetSide}
 
 const SIDES_OF_AXIS: Readonly<Record<Axis, Ends>> = {
   row: {leading: 'left', trailing: 'right'},
@@ -251,12 +247,12 @@ const packedAlongTheAxis = (input: {readonly layout: AutoLayout; readonly childr
 const sidesTheBoxesCanTell = (input: {
   readonly layout: AutoLayout
   readonly children: readonly Placed[]
-}): ReadonlySet<PadSide> => {
+}): ReadonlySet<InsetSide> => {
   const main = SIDES_OF_AXIS[input.layout.axis]
   const cross = SIDES_OF_AXIS[CROSS_AXIS[input.layout.axis]]
   const lengthwise = packedAlongTheAxis(input)
   const crosswise = input.layout.wrap ? PACKED_AT_NEITHER_END : PACKED_BY_ALIGN[input.layout.align]
-  return new Set<PadSide>([
+  return new Set<InsetSide>([
     ...(lengthwise.leading ? [main.leading] : []),
     ...(lengthwise.trailing ? [main.trailing] : []),
     ...(crosswise.leading ? [cross.leading] : []),
@@ -264,16 +260,16 @@ const sidesTheBoxesCanTell = (input: {
   ])
 }
 
-const statedPad = (style: CssomNode | null, side: PadSide): number | null => {
+const statedPad = (style: CssomNode | null, side: InsetSide): number | null => {
   const value = style?.properties[`padding-${side}`]
   return value === undefined ? null : readLengthPx(value)
 }
 
 const observedPad = (input: {
   readonly style: CssomNode | null
-  readonly side: PadSide
+  readonly side: InsetSide
   readonly insets: Insets | null
-  readonly tellable: ReadonlySet<PadSide>
+  readonly tellable: ReadonlySet<InsetSide>
 }): number | null => {
   const stated = statedPad(input.style, input.side)
   if (stated !== null) return stated
@@ -306,7 +302,7 @@ const readPad = (input: {
       design: input.design,
       property,
     })
-  const asked = PAD_SIDES.flatMap((side: PadSide) => {
+  const asked = INSET_SIDES.flatMap((side: InsetSide) => {
     const observed = observedPad({style: input.style, side, insets, tellable})
     if (observed === null || Math.abs(observed - wanted[side]) <= lengthPx) return []
     return [[side, resolve(`padding-${side}`, wanted[side])] as const]
@@ -316,7 +312,7 @@ const readPad = (input: {
   if (refused.length > NOTHING_ASKED) return refused
   const sides = Object.fromEntries(
     asked.flatMap(([side, amounted]) => ('escape' in amounted ? [] : [[side, amounted.amount] as const])),
-  ) as Partial<Record<PadSide, Pad['top']>>
+  ) as Partial<Record<InsetSide, Pad['top']>>
   const pad: Pad = {
     kind: 'pad',
     target: input.target,

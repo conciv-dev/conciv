@@ -146,7 +146,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
 
   it('reads the gap inside a card against the gap one level up, calls the page a different grouping when the inside gap outgrows it, lets a painted card outrank what is inside it, and leaves the region root unstated', () => {
     const bare = readStated({design: designTree([]), page: measure([]), mapping: pairs()})
-    const card = bare.byPage['card']
+    const card = bare.byPage['card']?.['gap']
 
     expect(card?.spacing).toEqual({
       design: {inside: 16, around: 48, contained: false},
@@ -159,7 +159,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
       page: measure([declared('background-color', 'white')]),
       mapping: pairs(),
     })
-    const walled = painted.byPage['card']
+    const walled = painted.byPage['card']?.['gap']
 
     expect(walled?.spacing?.design.contained).toBe(true)
     expect(walled?.spacing?.page.contained).toBe(true)
@@ -167,8 +167,46 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
 
     const agreements = readAgreements({design: designTree([]), page: measure([]), mapping: pairs()})
 
-    expect(agreementAt({agreements, key: 'card'})).toBe('differs')
-    expect(agreementAt({agreements, key: 'root'})).toBe('unstated')
-    expect(agreementAt({agreements, key: 'left'})).toBe('unstated')
+    expect(agreementAt({agreements, key: 'card', property: 'gap'})).toBe('differs')
+    expect(agreementAt({agreements, key: 'root', property: 'gap'})).toBe('unstated')
+    expect(agreementAt({agreements, key: 'left', property: 'gap'})).toBe('unstated')
+  })
+
+  const PADDED: AutoLayout = {...ROW, padding: {top: 16, right: 16, bottom: 16, left: 16}}
+
+  const paddedTree = () => {
+    const one = slot('one', 16, 284)
+    const two = slot('two', 316, 284)
+    const card = frame({key: 'card', x: 0, w: 600, layout: PADDED, fills: [], children: [one, two]})
+    const aside = frame({key: 'aside', x: 648, w: 600, layout: ROW, fills: [], children: []})
+    const page = frame({key: 'page', x: 0, w: 1248, layout: {...ROW, gap: 48}, fills: [], children: [card, aside]})
+    return {root: page, byKey: {'0:1': page, '0:2': card, '0:3': aside, '0:4': one, '0:5': two}}
+  }
+
+  it('states an agreement for every property it could compare, so a card whose padding keeps its grouping while its gap flips answers agrees for each padding side and differs for the gap, and answers nothing at all for a side the page never declared rather than lending it the gap verdict', () => {
+    const sides = ['padding-top', 'padding-right', 'padding-bottom', 'padding-left']
+    const everySide = readAgreements({
+      design: paddedTree(),
+      page: measure(sides.map((property) => declared(property, '24px'))),
+      mapping: pairs(),
+    })
+
+    expect(everySide['card']).toEqual({
+      gap: 'differs',
+      'padding-top': 'agrees',
+      'padding-right': 'agrees',
+      'padding-bottom': 'agrees',
+      'padding-left': 'agrees',
+    })
+
+    const oneSide = readAgreements({
+      design: paddedTree(),
+      page: measure([declared('padding-top', '24px')]),
+      mapping: pairs(),
+    })
+
+    expect(oneSide['card']).toEqual({gap: 'differs', 'padding-top': 'agrees'})
+    expect(agreementAt({agreements: oneSide, key: 'card', property: 'padding-left'})).toBe('unstated')
+    expect(agreementAt({agreements: oneSide, key: 'card', property: 'padding-top'})).toBe('agrees')
   })
 })
