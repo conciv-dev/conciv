@@ -1,6 +1,6 @@
 import {describe, expect, onTestFinished, test, vi} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {render, screen, within} from '@solidjs/testing-library'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
@@ -665,6 +665,18 @@ describe('quick terminal', () => {
     const chat = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(within(chat).getByRole('button', {name: 'Back'}))
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    cleanup()
+
+    const stale = createMemoryHistory({
+      initialEntries: [`/quick?panes=${JSON.stringify(['ses_stale'])}&focus=0&open=true`, '/panel?open=true'],
+      initialIndex: 1,
+    })
+    await mountShell({engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_stale'}]})), history: stale})
+
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    stale.back()
+    expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
 

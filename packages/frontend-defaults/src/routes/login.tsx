@@ -10,6 +10,8 @@ export const Route = createFileRoute('/login')({
   staticData: {shell: 'login'},
   search: {middlewares: [stripSearchParams(['open'])]},
   beforeLoad: async ({context, search}) => {
+    if (search.open === true)
+      throw redirect({state: SYSTEM_MOVE, replace: true, to: '/login', search: {...search, open: undefined}})
     if (await loggedIn(context)) throw redirect({state: SYSTEM_MOVE, href: search.redirect ?? '/panel?open=true'})
   },
   component: LoginRoute,

@@ -10,6 +10,8 @@ export const Route = createFileRoute('/quick')({
   staticData: {shell: 'quick'},
   search: {middlewares: [retainSearchParams(['from']), stripSearchParams(['open'])]},
   beforeLoad: async (input) => {
+    if (input.search.open === true)
+      throw redirect({state: SYSTEM_MOVE, replace: true, to: '/quick', search: {...input.search, open: undefined}})
     if (!input.context.conciv.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})
     await ensureLoggedIn(input)
     const panes = input.search.panes.filter((id) => !input.context.conciv.sessions.deleted(id))
