@@ -60,7 +60,7 @@ export type SettleInput = {
   readonly deadline: Deadline
 }
 
-export type SettleAnswer = Answer<Mapping> & {
+type SettleAnswer = Answer<Mapping> & {
   readonly paired: boolean
   readonly unserved: readonly Unserved[]
   readonly unreached: readonly Unreached[]

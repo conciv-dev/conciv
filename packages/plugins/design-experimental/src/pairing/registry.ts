@@ -33,8 +33,6 @@ const votedCentreOffset: Stage<'nearness'> = {
   use: votedOffset,
 }
 
-export const EDGE_COVER = edgeCoverStage.name
-
 const edgeCover: Completion<'assignment'> = {slot: 'assignment', ...edgeCoverStage}
 
 export const designStrategies = (): Strategies =>

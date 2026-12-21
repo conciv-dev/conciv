@@ -19,13 +19,9 @@ export const PaintedBySchema = z.strictObject({
   layer: z.number().int(),
 })
 
-export type PaintedBy = z.infer<typeof PaintedBySchema>
-
 export const SetupSchema = z.strictObject({
   kind: z.literal('setup'),
   need: z.enum(['vocabulary', 'page', 'key']),
   run: z.string().trim().min(1),
   why: z.string().trim().min(1),
 })
-
-export type Setup = z.infer<typeof SetupSchema>

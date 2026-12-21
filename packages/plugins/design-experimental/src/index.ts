@@ -26,13 +26,7 @@ export * from './identity/key-machine.js'
 export {readPageHash, readTreeHash} from './identity/hashes.js'
 export {stamperLayer, type ModuleResolve} from './identity/stamper.js'
 export {componentsCatalogLayer, type ComponentStorage} from './components/components-catalog.js'
-export {
-  listedCatalog,
-  readCatalog,
-  shownComponent,
-  type CatalogReading,
-  type ComponentMarks,
-} from './components/rank.js'
+export {listedCatalog, shownComponent, type CatalogReading, type ComponentMarks} from './components/rank.js'
 export {
   catalogSeeds,
   seededRoutes,
@@ -67,12 +61,10 @@ export {
 } from './identity/stamp-machine.js'
 export {
   heldStampings,
-  keyedOpenings,
   placeInstances,
   readComTree,
   readSrcTree,
   stampEdges,
-  type ComContext,
   type Duplicated,
   type Instanced,
   type PlacedStamp,
@@ -101,35 +93,25 @@ export {
   PageStampSchema,
   SITE_ATTRIBUTE,
   STAMPS_OPERATION,
-  StampingSchema,
   StampsInputSchema,
   type PageStamp,
   type Stamping,
   type StampsInput,
 } from './page/stamps.js'
 export {countsWhole, fitUnit, readStatedSpacings, type Unit} from './resolve/unit-fit.js'
-export {settleTarget, type SettleAnswer, type SettleInput} from './pairing/settle.js'
+export {settleTarget, type SettleInput} from './pairing/settle.js'
 export {celLayer, Cel, matchesRow, type CelPart, type CelProgram} from './store/cel.js'
-export {
-  mappingStoreLayer,
-  newestRevision,
-  readRevision,
-  storeDbLayer,
-  StoreDb,
-  storeFailed,
-  type StoreDatabase,
-} from './store/mapping-store.js'
+export {mappingStoreLayer, storeDbLayer, StoreDb, storeFailed, type StoreDatabase} from './store/mapping-store.js'
 export * from './model/row.js'
 export {ballots, edges, images, objects, observations, openings, runs, targets} from './store/store-schema.js'
 export {keepImage, readImage, type ImageRead, type ImageRef} from './store/images.js'
 export {comparePixels, perceptualThreshold, type Difference} from './raster/compare.js'
 export {decodeImage, loadPhoton, sniffedFormat, type Photon} from './raster/decode.js'
 export {createRaster, readPng, writePng, type Pixels, type Raster, type Rgb} from './raster/raster.js'
-export {CHECKOUT_SCOPED, objectId, sourceObjectId, type ObjectTarget} from './store/objects.js'
+export {CHECKOUT_SCOPED, objectId, type ObjectTarget} from './store/objects.js'
 export {
   intervalOfObservation,
   observationOfWidth,
-  PAGE_OBSERVATION,
   seenComponents,
   seenDesign,
   seenPage,
@@ -141,27 +123,15 @@ export {
 } from './store/seen.js'
 export type {Candidacy} from './services/candidates.js'
 export type {CssomReader, DomReader} from './services/measurer.js'
-export type {Pair, Pairing} from './services/pair.js'
+export type {Pairing} from './services/pair.js'
 export type {ScoreContext, Scorer, Settled} from './services/scorer.js'
 export type {CostMatrix, Pairings, Refusal, RefusalPrice} from './services/solver.js'
 export type {SourceMap} from './services/stamper.js'
 export {designCheckTool} from './tools/design-check.js'
-export {
-  designComponentsTool,
-  ComponentsInputSchema,
-  ComponentsOutputSchema,
-  type ComponentsInput,
-  type ComponentsOutput,
-} from './tools/design-components.js'
+export {designComponentsTool, ComponentsInputSchema} from './tools/design-components.js'
 export {designGetTool} from './tools/design-get.js'
-export {DOCUMENT_NODE, readDesignRef} from './tools/design-link.js'
-export {
-  designQueryTool,
-  QueryInputSchema,
-  QueryOutputSchema,
-  type QueryInput,
-  type QueryOutput,
-} from './tools/design-query.js'
+export {readDesignRef} from './tools/design-link.js'
+export {designQueryTool, QueryInputSchema, QueryOutputSchema} from './tools/design-query.js'
 export {readPageRef, type OpenTabId, type OpenTabs} from './tools/page.js'
 export * from './tools/schemas.js'
 export {readPlaces, readSourcePlaces} from './tools/source-place.js'

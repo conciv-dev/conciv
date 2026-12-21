@@ -3,7 +3,7 @@ import {RefSchema} from '../model/ref.js'
 
 export const ARRANGEMENTS = ['row', 'column', 'wrap', 'scroll'] as const
 
-export const ArrangementSchema = z.enum(ARRANGEMENTS)
+const ArrangementSchema = z.enum(ARRANGEMENTS)
 
 export type Arrangement = z.infer<typeof ArrangementSchema>
 

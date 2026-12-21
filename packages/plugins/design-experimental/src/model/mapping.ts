@@ -25,7 +25,7 @@ export const StandingSchema = z.discriminatedUnion('state', [
 
 export type Standing = z.infer<typeof StandingSchema>
 
-export const StandingAtSchema = z.strictObject({
+const StandingAtSchema = z.strictObject({
   kind: EdgeKindSchema,
   left: RefSchema,
   right: RefSchema.nullable(),
@@ -33,11 +33,11 @@ export const StandingAtSchema = z.strictObject({
 
 export type StandingAt = z.infer<typeof StandingAtSchema>
 
-export const StandingEntrySchema = z.strictObject({at: StandingAtSchema, standing: StandingSchema})
+const StandingEntrySchema = z.strictObject({at: StandingAtSchema, standing: StandingSchema})
 
 export type StandingEntry = z.infer<typeof StandingEntrySchema>
 
-export const FingerprintsSchema = z.record(z.string().min(1), z.int().positive())
+const FingerprintsSchema = z.record(z.string().min(1), z.int().positive())
 
 export type Fingerprints = z.infer<typeof FingerprintsSchema>
 

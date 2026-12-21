@@ -13,9 +13,7 @@ type StrokeSideFields = z.infer<typeof strokeSideFields>
 
 const draws = (side: StrokeSideFields) => typeof side.weight === 'string' || !AUTHORED_ZERO.test(side.weight.as)
 
-export const StrokeSideSchema = strokeSideFields.refine(draws, 'a side that does not draw is absent, not zero')
-
-export type StrokeSide = z.infer<typeof StrokeSideSchema>
+const StrokeSideSchema = strokeSideFields.refine(draws, 'a side that does not draw is absent, not zero')
 
 export const StrokeSchema = z.strictObject({
   kind: z.literal('stroke'),
@@ -26,5 +24,3 @@ export const StrokeSchema = z.strictObject({
   color: TokenSchema,
   sides: z.array(StrokeSideSchema),
 })
-
-export type Stroke = z.infer<typeof StrokeSchema>

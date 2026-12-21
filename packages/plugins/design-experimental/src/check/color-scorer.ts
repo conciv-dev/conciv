@@ -84,8 +84,7 @@ const linearChannels = (components: Components): Channels => ({
   blue: linearized(components.b),
 })
 
-export const toLab = (components: Components): Lab =>
-  labFromXyzD65(xyzFromLinear(SRGB_TO_XYZ_D65, linearChannels(components)))
+const toLab = (components: Components): Lab => labFromXyzD65(xyzFromLinear(SRGB_TO_XYZ_D65, linearChannels(components)))
 
 const OKLAB_AXES_TO_CONES = {
   long: {a: 0.396_337_777_4, b: 0.215_803_757_3},

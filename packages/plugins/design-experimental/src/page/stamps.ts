@@ -23,6 +23,6 @@ export const PageStampSchema = z.strictObject({
 
 export type PageStamp = z.infer<typeof PageStampSchema>
 
-export const StampingSchema = z.strictObject({stamps: z.array(PageStampSchema)})
+const StampingSchema = z.strictObject({stamps: z.array(PageStampSchema)})
 
 export type Stamping = z.infer<typeof StampingSchema>

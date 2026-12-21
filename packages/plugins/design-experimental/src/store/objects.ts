@@ -6,7 +6,7 @@ export type ObjectTarget = {readonly project: string} & MappingTarget
 
 export const CHECKOUT_SCOPED: readonly Model[] = ['src']
 
-export const sourceObjectId = (input: {readonly project: string; readonly key: string}): string =>
+const sourceObjectId = (input: {readonly project: string; readonly key: string}): string =>
   digest([input.project, 'src', input.key])
 
 export const objectId = (input: {readonly target: ObjectTarget; readonly model: Model; readonly key: string}): string =>

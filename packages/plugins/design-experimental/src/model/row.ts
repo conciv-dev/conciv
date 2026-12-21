@@ -4,13 +4,9 @@ import {RevisionSchema} from './mapping.js'
 import {RefSchema} from './ref.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
 
-export const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
+const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
 
-export type ReasonTag = z.infer<typeof ReasonTagSchema>
-
-export const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
-
-export type StandingState = z.infer<typeof StandingStateSchema>
+const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 
 const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin', 'pinned', 'reason'] as const
 
@@ -56,7 +52,7 @@ export const EdgeRowSchema = z
 
 export type EdgeRow = z.infer<typeof EdgeRowSchema>
 
-export const BallotRowSchema = z.object({
+const BallotRowSchema = z.object({
   kind: EdgeKindSchema,
   leftKey: z.string().min(1),
   candidateKey: z.string().min(1),
@@ -162,7 +158,7 @@ export const OrderSchema = z.object({field: z.string().min(1), dir: z.enum(['asc
 
 export type Order = z.infer<typeof OrderSchema>
 
-export const QuerySchema = z.object({
+const QuerySchema = z.object({
   where: z.string().optional(),
   grep: z.string().optional(),
   since: z.number().int().optional(),
@@ -178,7 +174,7 @@ export type Query = z.infer<typeof QuerySchema>
 
 export type Page<Row> = {readonly results: readonly Row[]; readonly total: number; readonly next: string | null}
 
-export const BandedSchema = z.object({
+const BandedSchema = z.object({
   from: z.number().nullable(),
   to: z.number().nullable(),
   pairs: z.number().int().nonnegative(),
@@ -189,7 +185,7 @@ export const BandedSchema = z.object({
 
 export type Banded = z.infer<typeof BandedSchema>
 
-export const ChangeSchema = z.object({
+const ChangeSchema = z.object({
   node: RefSchema,
   was: EdgeFactsSchema.nullable(),
   now: EdgeFactsSchema.nullable(),
@@ -197,7 +193,7 @@ export const ChangeSchema = z.object({
 
 export type Change = z.infer<typeof ChangeSchema>
 
-export const DEFAULT_LIMIT = 100
+const DEFAULT_LIMIT = 100
 
 const sortable = (value: unknown): string | number => {
   if (typeof value === 'number') return value

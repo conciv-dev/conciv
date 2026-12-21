@@ -125,28 +125,24 @@ export type AnyNode = ComNode | FomNode | DomNode | CssomNode | SrcNode
 const faultsCostDifferently = (asymmetry: {missingCost: number; extraCost: number}) =>
   asymmetry.missingCost !== asymmetry.extraCost
 
-export const AsymmetrySchema = z
+const AsymmetrySchema = z
   .strictObject({missingCost: z.number().positive(), extraCost: z.number().positive()})
   .refine(faultsCostDifferently, 'missing from the build and extra in the build are different faults')
-
-export type Asymmetry = z.infer<typeof AsymmetrySchema>
 
 const nestingCostsLessThanWrapping = (wrapper: {openCost: number; extendCost: number}) =>
   wrapper.extendCost < wrapper.openCost
 
-export const WrapperCostSchema = z
+const WrapperCostSchema = z
   .strictObject({openCost: z.number().positive(), extendCost: z.number().positive()})
   .refine(
     nestingCostsLessThanWrapping,
     'an inserted wrapper is one authoring decision and a deeper level is a part of it',
   )
 
-export type WrapperCost = z.infer<typeof WrapperCostSchema>
-
 const positionIsTighterThanLength = (tolerances: {alignmentPx: number; lengthPx: number}) =>
   tolerances.alignmentPx <= tolerances.lengthPx
 
-export const ChannelOrderSchema = z.tuple([
+const ChannelOrderSchema = z.tuple([
   z.literal('position'),
   z.literal('length'),
   z.literal('angle'),
@@ -154,21 +150,15 @@ export const ChannelOrderSchema = z.tuple([
   z.literal('color'),
 ])
 
-export type ChannelOrder = z.infer<typeof ChannelOrderSchema>
-
-export const ColorToleranceSchema = z.strictObject({
+const ColorToleranceSchema = z.strictObject({
   flatAreaDeltaE2000: z.number().positive(),
   provisionalTextAndEdgeDeltaE2000: z.number().positive(),
 })
 
-export type ColorTolerance = z.infer<typeof ColorToleranceSchema>
-
-export const SpacingToleranceSchema = z.strictObject({
+const SpacingToleranceSchema = z.strictObject({
   groupingWinsByRatio: RatioSchema,
   outrankedBy: z.literal('containment'),
 })
-
-export type SpacingTolerance = z.infer<typeof SpacingToleranceSchema>
 
 export const TolerancesSchema = z
   .strictObject({

@@ -202,12 +202,12 @@ export type CatalogReading = {
   readonly reading: RouteReading
 }
 
-export type ReadCatalog = {
+type ReadCatalog = {
   readonly components: readonly Component[]
   readonly seeds: ComponentCatalog['seeds']
 }
 
-export const readCatalog = (input: CatalogReading): ReadCatalog => {
+const readCatalog = (input: CatalogReading): ReadCatalog => {
   const held = new Map<string, Accrued>()
   for (const module of input.modules) accrueModule(held, module)
   const seeded = seededRoutes({modules: input.modules, reading: input.reading})

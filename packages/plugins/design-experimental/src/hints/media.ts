@@ -30,8 +30,6 @@ export const MediaSchema = mediaFields.refine(
   'an icon is 1em beside text or a named step in a control, art is a ratio and a percentage, a photo is a ratio and an object-fit, a logo is a ratio and a height in em',
 )
 
-export type Media = z.infer<typeof MediaSchema>
-
 const placedSomewhere = (place: {at: string | null; x: string | null; y: string | null}) =>
   place.at !== null || (place.x !== null && place.y !== null)
 
@@ -49,5 +47,3 @@ export const PlaceSchema = z
     anchor: RefSchema.nullable(),
   })
   .refine(placedSomewhere, 'a place names a spot, or both percentages')
-
-export type Place = z.infer<typeof PlaceSchema>

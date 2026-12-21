@@ -5,15 +5,15 @@ export const ComponentMarkSchema = z.enum(['prefer', 'do-not-use'])
 
 export type ComponentMark = z.infer<typeof ComponentMarkSchema>
 
-export const ComponentTierSchema = z.enum(['kit', 'app'])
+const ComponentTierSchema = z.enum(['kit', 'app'])
 
 export type ComponentTier = z.infer<typeof ComponentTierSchema>
 
-export const ComponentRoleSchema = z.enum(['part', 'page'])
+const ComponentRoleSchema = z.enum(['part', 'page'])
 
 export type ComponentRole = z.infer<typeof ComponentRoleSchema>
 
-export const ComponentPropSchema = z.strictObject({
+const ComponentPropSchema = z.strictObject({
   name: PropShapeSchema.shape.name,
   kind: PropShapeSchema.shape.kind,
   uses: z.number().int().nonnegative(),
@@ -40,7 +40,7 @@ export const ComponentRankSchema = z.strictObject({
 
 export type ComponentRank = z.infer<typeof ComponentRankSchema>
 
-export const ComponentSchema = z.strictObject({
+const ComponentSchema = z.strictObject({
   name: z.string().min(1),
   role: ComponentRoleSchema.nullable(),
   tier: ComponentTierSchema.nullable(),
@@ -60,7 +60,7 @@ export const ComponentSchema = z.strictObject({
 
 export type Component = z.infer<typeof ComponentSchema>
 
-export const UnresolvedSchema = z.strictObject({
+const UnresolvedSchema = z.strictObject({
   specifier: z.string().min(1),
   file: z.string().min(1),
   reason: z.string().min(1),
@@ -68,15 +68,13 @@ export const UnresolvedSchema = z.strictObject({
 
 export type Unresolved = z.infer<typeof UnresolvedSchema>
 
-export const SeedModeSchema = z.enum(['uniform', 'personalized'])
+const SeedModeSchema = z.enum(['uniform', 'personalized'])
 
-export type SeedMode = z.infer<typeof SeedModeSchema>
-
-export const SeedSourceSchema = z.enum(['declared', 'observed'])
+const SeedSourceSchema = z.enum(['declared', 'observed'])
 
 export type SeedSource = z.infer<typeof SeedSourceSchema>
 
-export const CatalogSeedsSchema = z.strictObject({
+const CatalogSeedsSchema = z.strictObject({
   mode: SeedModeSchema,
   source: SeedSourceSchema.nullable(),
   routes: z.array(z.string().min(1)),

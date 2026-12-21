@@ -124,7 +124,7 @@ const keepTarget = (db: StoreDatabase, project: string, target: MappingTarget): 
     return id
   })
 
-export const newestRevision = (db: StoreDatabase, target: number): Effect.Effect<Revision | null, DesignError> =>
+const newestRevision = (db: StoreDatabase, target: number): Effect.Effect<Revision | null, DesignError> =>
   db
     .select({revision: runs.id})
     .from(runs)
@@ -166,11 +166,7 @@ const readPrints = (
       Effect.mapError(storeFailed),
     )
 
-export const readRevision = (
-  db: StoreDatabase,
-  target: number,
-  revision: Revision,
-): Effect.Effect<Mapping, DesignError> =>
+const readRevision = (db: StoreDatabase, target: number, revision: Revision): Effect.Effect<Mapping, DesignError> =>
   Effect.gen(function* () {
     const edgeRows = yield* selectEdges(db, and(eq(edges.target, target), eq(edges.revision, namedRun(revision)))).pipe(
       Effect.map((rows) => rows.map(edgeFacts)),

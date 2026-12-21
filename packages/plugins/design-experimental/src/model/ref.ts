@@ -1,6 +1,6 @@
 import {z} from 'zod'
 
-export const ModelSchema = z.enum(['com', 'fom', 'dom', 'cssom', 'src'])
+const ModelSchema = z.enum(['com', 'fom', 'dom', 'cssom', 'src'])
 
 export type Model = z.infer<typeof ModelSchema>
 

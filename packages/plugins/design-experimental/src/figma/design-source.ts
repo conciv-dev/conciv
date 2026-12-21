@@ -37,7 +37,7 @@ const grow = (
   })
 }
 
-export const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
+const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
   read: (input) =>
     'pasted' in input
       ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: PASTED}))
