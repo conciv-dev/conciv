@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
 import {AmountSchema, PercentSchema} from '../../src/hints/amount.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
@@ -94,6 +96,56 @@ describe('an amount', () => {
       tier: 'unit',
       multiple: 6,
       declaration: {name: '--spacing', value: '0.25rem'},
+    })
+
+    const sheet = fileURLToPath(new URL('../fixtures/vocabulary/tailwind-v4.css', import.meta.url))
+    const shipped = readDialect(
+      harvestCss({source: 'src/styles.css', css: readFileSync(sheet, 'utf8'), from: 'bundler'}),
+    )
+    const shippedRoles = (name: string) => shipped.tokens.find((token) => token.name === name)?.roles
+    expect(shipped.tokens.map((token) => token.name)).toEqual([
+      '--font-sans',
+      '--spacing',
+      '--radius-lg',
+      '--text-sm',
+      '--text-sm--line-height',
+      '--tracking-normal',
+      '--default-font-family',
+      '--radius',
+      '--background',
+      '--card',
+      '--border',
+    ])
+    expect(shippedRoles('--spacing')).toEqual(['spacing'])
+    expect(shippedRoles('--card')).toEqual(['color'])
+    expect(shippedRoles('--radius-lg')).toEqual([])
+    expect(shippedRoles('--tracking-normal')).toEqual([])
+    expect(shippedRoles('--border')).toEqual([])
+    expect(shipped.tokens.filter((token) => token.name === '--card').map((token) => token.value)).toEqual([
+      'oklch(1 0 0)',
+    ])
+    expect(shipped.scale).toEqual({name: '--spacing', value: '0.25rem', px: 4})
+    expect(
+      shipped.utilities.map((utility) => [utility.className, utility.property, utility.px, utility.condition]),
+    ).toEqual([
+      ['flex', 'display', null, ''],
+      ['gap-4', 'gap', 16, ''],
+      ['gap-x-6', 'column-gap', 24, ''],
+      ['p-6', 'padding', 24, ''],
+      ['-mt-2', 'margin-top', -8, ''],
+      ['gap-[3px]', 'gap', 3, ''],
+      ['rounded-lg', 'border-radius', 8, ''],
+      ['bg-card', 'background-color', null, ''],
+      ['md:gap-8', 'gap', 32, '@media (min-width: 48rem)'],
+    ])
+    expect(ladderResolver.resolve({value: {property: 'gap', px: 16}, dialect: shipped, unit: null})).toEqual({
+      tier: 'utility',
+      className: 'gap-4',
+    })
+    expect(ladderResolver.resolve({value: {property: 'gap', px: 4}, dialect: shipped, unit: null})).toEqual({
+      tier: 'token',
+      token: '--spacing',
+      authored: 'var(--spacing)',
     })
 
     expect(ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT, unit: null})).toEqual({
