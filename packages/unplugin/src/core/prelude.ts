@@ -18,6 +18,8 @@ const HOOKS_PACKAGE = '@conciv/hooks'
 
 const LEADING_DIRECTIVE = /^\s*(['"])use [a-z-]+\1;?[^\S\n]*\n/u
 
+const DECLARED_ENFORCE = /\benforce\s*:\s*(['"])(pre|post)\1/u
+
 const HOOKS_MANIFEST = `${JSON.stringify(
   {name: HOOKS_PACKAGE, private: true, type: 'module', sideEffects: true, exports: {'./*': './*.js'}},
   null,
@@ -42,7 +44,13 @@ export function withRuntimeImport(code: string, specifier: string): string {
   return body.startsWith(line) ? code : `${directive}${line}${body}`
 }
 
-type Hooks = {readonly file: string; readonly name: string}
+export function addPrelude(code: string, specifiers: readonly string[]): string {
+  return specifiers.toReversed().reduce(withRuntimeImport, code)
+}
+
+type Enforce = 'pre' | 'post'
+
+type Hooks = {readonly file: string; readonly name: string; readonly enforce: Enforce | undefined}
 
 type Unreadable = {readonly declared: string}
 
@@ -76,11 +84,31 @@ function declaredHooks(directory: string): string | undefined {
   }
 }
 
+function halfSource(file: string): string {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+function declaredEnforce(file: string): Enforce | undefined {
+  const declared = DECLARED_ENFORCE.exec(halfSource(file))?.[2]
+
+  return declared === 'pre' || declared === 'post' ? declared : undefined
+}
+
+function evaluatedAfter(enforce: Enforce | undefined): number {
+  if (enforce === 'pre') return 0
+
+  return enforce === 'post' ? 2 : 1
+}
+
 function hooksIn(directory: string): Hooks | Unreadable | undefined {
   const declared = declaredHooks(directory)
   const file = declared ?? join(directory, HOOKS_DIR, HOOKS_NAME)
 
-  if (existsSync(file)) return {file, name: basename(directory)}
+  if (existsSync(file)) return {file, name: basename(directory), enforce: declaredEnforce(file)}
 
   return declared === undefined ? undefined : {declared: file}
 }
@@ -181,8 +209,11 @@ async function staged({file, name}: Hooks, root: string): Promise<string | undef
 
 export async function preludeSpecifiers(plugins: ConcivConfig['plugins'], root: string): Promise<readonly string[]> {
   const entries = (plugins ?? []).map((plugin) => (typeof plugin === 'string' ? plugin : plugin[0]))
-  const halves = [builtinHooks(), ...(await Promise.all(entries.map((entry) => pluginHooks(entry, root))))]
-  const specifiers = await Promise.all(halves.map((found) => (found === undefined ? undefined : staged(found, root))))
+  const found = [builtinHooks(), ...(await Promise.all(entries.map((entry) => pluginHooks(entry, root))))]
+  const halves = found
+    .filter((half) => half !== undefined)
+    .toSorted((one, other) => evaluatedAfter(one.enforce) - evaluatedAfter(other.enforce))
+  const specifiers = await Promise.all(halves.map((half) => staged(half, root)))
   const kept = specifiers.filter((specifier) => specifier !== undefined)
 
   await dropStale(
@@ -213,7 +244,7 @@ export function concivPrelude(plugins: ConcivConfig['plugins'], root: string): U
   }
   const transform = async (code: string, id: string) => {
     if (!claims(id)) return null
-    const injected = (await specifiers).filter(live).reduce(withRuntimeImport, code)
+    const injected = addPrelude(code, (await specifiers).filter(live))
 
     return injected === code ? null : injected
   }
