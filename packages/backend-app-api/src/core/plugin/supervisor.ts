@@ -63,7 +63,8 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
       continue
     }
 
-    const plugin = yield* modules.load(operation, {install}).pipe(
+    const retained = packages.get(operation.target) ?? running.get(operation.target)
+    const plugin = yield* modules.load(operation, {install, running: retained !== undefined}).pipe(
       Effect.catchCause((cause) => {
         const ref = `err_${crypto.randomUUID().slice(0, 8)}`
         const error = Cause.squash(cause)
@@ -89,7 +90,6 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
         state: {status: 'failed', error: plugin.error, ref: plugin.ref},
         features: {server: true},
       })
-      const retained = packages.get(operation.target) ?? running.get(operation.target)
       if (!retained) continue
       packages.set(operation.target, retained)
       enabled.add(retained.id)
