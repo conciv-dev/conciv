@@ -130,8 +130,6 @@ export const LookedUnreadSchema = z.strictObject({
   reason: z.string().min(1),
 })
 
-export type LookedUnread = z.infer<typeof LookedUnreadSchema>
-
 const lookedThatTookNoShotSaysWhy = (looked: {
   page: string | null
   design: string | null

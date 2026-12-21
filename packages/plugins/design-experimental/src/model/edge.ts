@@ -65,7 +65,7 @@ export type EdgeReason = z.infer<typeof EdgeReasonSchema>
 
 const MovedSchema = z.object({from: RefSchema, why: EdgeReasonSchema})
 
-export type Moved = z.infer<typeof MovedSchema>
+type Moved = z.infer<typeof MovedSchema>
 
 const sidesFitKind = (edge: {kind: EdgeKind; left: {model: Model}; right: {model: Model}}) => {
   const [left, right] = edgeModels(edge.kind)

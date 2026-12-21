@@ -2,7 +2,7 @@ import {Effect} from 'effect'
 import {designErrors} from '../errors/errors.js'
 import type {Pixels} from './raster.js'
 
-export type Photon = typeof import('@silvia-odwyer/photon-node')
+type Photon = typeof import('@silvia-odwyer/photon-node')
 
 type PhotonImage = InstanceType<Photon['PhotonImage']>
 
