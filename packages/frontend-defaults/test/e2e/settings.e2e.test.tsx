@@ -500,12 +500,18 @@ describe('the general settings change the panel', () => {
     cleanup()
 
     await mountShell({
-      engine: shellEngine(createFakeEngine({handlers: {settings: {all: () => new Promise<never>(() => {})}}})),
+      engine: shellEngine(createFakeEngine({handlers: {settings: {changes: () => new Promise<never>(() => {})}}})),
       settings: {launcher: 'native', defaultOpen: true},
       initialEntries: ['/'],
     })
 
-    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    const openedWithoutPreferences = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await pressSettings(user)
+    expect(await within(openedWithoutPreferences).findByRole('progressbar')).toBeVisible()
+    expect(screen.queryByRole('combobox', {name: 'Launcher'})).not.toBeInTheDocument()
+    expect(openedWithoutPreferences).toBeVisible()
+    expect(screen.queryByRole('combobox', {name: 'Launcher'})).not.toBeInTheDocument()
+    expect(openedWithoutPreferences).toBeVisible()
   })
 })
 
