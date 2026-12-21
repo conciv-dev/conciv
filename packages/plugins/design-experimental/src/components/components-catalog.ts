@@ -4,6 +4,7 @@ import {ComponentMarkSchema, type ComponentMark, type Ranking} from '../model/co
 import {ProjectComponents} from '../services/components.js'
 import {listedCatalog, shownComponent, type ComponentMarks} from './rank.js'
 import type {ModuleComponents} from './read-module.js'
+import type {RouteReader} from './route-sources.js'
 
 const MARKS_KEY = 'components/marks'
 
@@ -40,6 +41,7 @@ const writeMark = (input: {
 export const componentsCatalogLayer = (input: {
   readonly storage: ComponentStorage
   readonly ranking: Ranking
+  readonly routes: RouteReader
 }): Layer.Layer<ProjectComponents> =>
   Layer.effect(ProjectComponents)(
     Effect.gen(function* () {
@@ -49,14 +51,16 @@ export const componentsCatalogLayer = (input: {
       return {
         record: (module) => Ref.update(walked, (held) => new Map(held).set(module.file, module)),
         listed: (asked) =>
-          Effect.all([modules(), readMarks(input.storage)]).pipe(
-            Effect.map(([read, marks]) =>
-              listedCatalog({modules: read, marks, ranking: input.ranking, limit: asked.limit}),
+          Effect.all([modules(), readMarks(input.storage), input.routes()]).pipe(
+            Effect.map(([read, marks, reading]) =>
+              listedCatalog({modules: read, marks, ranking: input.ranking, reading, limit: asked.limit}),
             ),
           ),
         shown: (name) =>
-          Effect.all([modules(), readMarks(input.storage)]).pipe(
-            Effect.map(([read, marks]) => shownComponent({modules: read, marks, ranking: input.ranking, name})),
+          Effect.all([modules(), readMarks(input.storage), input.routes()]).pipe(
+            Effect.map(([read, marks, reading]) =>
+              shownComponent({modules: read, marks, ranking: input.ranking, reading, name}),
+            ),
           ),
         mark: (asked) => writeMark({storage: input.storage, name: asked.name, mark: asked.mark}),
       } satisfies ProjectComponents

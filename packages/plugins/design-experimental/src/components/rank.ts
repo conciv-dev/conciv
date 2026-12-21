@@ -8,6 +8,7 @@ import type {
   ComponentTier,
   Ranking,
 } from '../model/component.js'
+import {catalogSeeds, seededRoutes, type RouteReading} from './route-seeds.js'
 import type {PropShape} from '../model/nodes.js'
 import {identityKey, identityName, pageComponents, rankComponents} from './ranking.js'
 import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
@@ -25,6 +26,8 @@ const TIER_ORDER: readonly ComponentTier[] = ['kit', 'app']
 const UNPLACED = TIER_ORDER.length
 
 const ROLE_ORDER: readonly ComponentRole[] = ['part', 'page']
+
+const UNSPLIT = ROLE_ORDER.indexOf('part')
 
 const MARK_ORDER: readonly (ComponentMark | null)[] = ['prefer', null, 'do-not-use']
 
@@ -130,7 +133,7 @@ const componentFrom = (input: {
   readonly one: Accrued
   readonly mark: ComponentMark | null
   readonly rank: ComponentRank
-  readonly role: ComponentRole
+  readonly role: ComponentRole | null
 }): Component => {
   const {one} = input
   const specifier = specifierFor(one)
@@ -154,11 +157,13 @@ const componentFrom = (input: {
   }
 }
 
+const rolePlace = (role: ComponentRole | null): number => (role === null ? UNSPLIT : ROLE_ORDER.indexOf(role))
+
 const ranked = (components: readonly Component[]): readonly Component[] =>
   [...components].toSorted(
     (first, second) =>
       MARK_ORDER.indexOf(first.mark) - MARK_ORDER.indexOf(second.mark) ||
-      ROLE_ORDER.indexOf(first.role) - ROLE_ORDER.indexOf(second.role) ||
+      rolePlace(first.role) - rolePlace(second.role) ||
       tierPlace(first.tier) - tierPlace(second.tier) ||
       second.rank.score - first.rank.score ||
       second.renders - first.renders ||
@@ -171,56 +176,65 @@ const shortened = (component: Component): Component => ({
   props: component.props.slice(NONE, MAX_LISTED_PROPS),
 })
 
-const NO_RANK: ComponentRank = {score: NONE, usedBy: NONE, routes: NONE}
+const noRank = (routes: boolean): ComponentRank => ({score: NONE, usedBy: NONE, routes: routes ? NONE : null})
 
-export const readCatalog = (input: {
+export type CatalogReading = {
   readonly modules: readonly ModuleComponents[]
   readonly marks: ComponentMarks
   readonly ranking: Ranking
-}): readonly Component[] => {
-  const held = new Map<string, Accrued>()
-  for (const module of input.modules) accrueModule(held, module)
-  const ranks = rankComponents({modules: input.modules, ranking: input.ranking, nodes: [...held.keys()]})
-  const pages = pageComponents(input.modules)
-  return ranked(
-    [...held.entries()].map(([key, one]) =>
-      componentFrom({
-        one,
-        mark: input.marks[one.name] ?? null,
-        rank: ranks.get(key) ?? NO_RANK,
-        role: pages.has(key) ? 'page' : 'part',
-      }),
-    ),
-  )
+  readonly reading: RouteReading
 }
 
-export const listedCatalog = (input: {
-  readonly modules: readonly ModuleComponents[]
-  readonly marks: ComponentMarks
-  readonly ranking: Ranking
-  readonly limit: number
-}): ComponentCatalog => {
-  const all = readCatalog(input)
+export type ReadCatalog = {
+  readonly components: readonly Component[]
+  readonly seeds: ComponentCatalog['seeds']
+}
+
+export const readCatalog = (input: CatalogReading): ReadCatalog => {
+  const held = new Map<string, Accrued>()
+  for (const module of input.modules) accrueModule(held, module)
+  const seeded = seededRoutes({modules: input.modules, reading: input.reading})
+  const ranks = rankComponents({
+    modules: input.modules,
+    ranking: input.ranking,
+    nodes: [...held.keys()],
+    routes: seeded.routes,
+  })
+  const pages = pageComponents(seeded.routes)
+  const split = seeded.routes.length > NONE
+  return {
+    components: ranked(
+      [...held.entries()].map(([key, one]) =>
+        componentFrom({
+          one,
+          mark: input.marks[one.name] ?? null,
+          rank: ranks.get(key) ?? noRank(split),
+          role: split ? (pages.has(key) ? 'page' : 'part') : null,
+        }),
+      ),
+    ),
+    seeds: catalogSeeds(seeded),
+  }
+}
+
+export const listedCatalog = (input: CatalogReading & {readonly limit: number}): ComponentCatalog => {
+  const {components: all, seeds} = readCatalog(input)
   const components = all.slice(NONE, input.limit)
   return {
     components: components.map(shortened),
     rest: all.length - components.length,
     total: all.length,
     ranking: input.ranking,
+    seeds,
   }
 }
 
-export const shownComponent = (input: {
-  readonly modules: readonly ModuleComponents[]
-  readonly marks: ComponentMarks
-  readonly ranking: Ranking
-  readonly name: string
-}): ComponentCatalog => {
-  const all = readCatalog(input)
+export const shownComponent = (input: CatalogReading & {readonly name: string}): ComponentCatalog => {
+  const {components: all, seeds} = readCatalog(input)
   const wanted = input.name.toLowerCase()
   const found =
     all.find((component) => component.name === input.name) ??
     all.find((component) => component.name.toLowerCase() === wanted)
   const components = found === undefined ? [] : [found]
-  return {components, rest: all.length - components.length, total: all.length, ranking: input.ranking}
+  return {components, rest: all.length - components.length, total: all.length, ranking: input.ranking, seeds}
 }

@@ -3,6 +3,7 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Effect, Layer, type Schema} from 'effect'
 import {componentsCatalogLayer, type ComponentStorage} from '../../src/components/components-catalog.js'
 import {readRanking} from '../../src/components/ranking.js'
+import {unseededRoutes} from '../../src/components/route-sources.js'
 import {corpusDesignSourceLayer} from '../../src/corpus/design-source.js'
 import {corpusMeasurerLayer} from '../../src/corpus/measurer.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
@@ -33,7 +34,7 @@ export const corpusSettleServices = (input: {readonly project: string; readonly 
     ),
     corpusDesignSourceLayer,
     corpusMeasurerLayer,
-    componentsCatalogLayer({storage: heldStorage(), ranking: readRanking({})}),
+    componentsCatalogLayer({storage: heldStorage(), ranking: readRanking({}), routes: unseededRoutes}),
     Layer.succeed(Candidates)(nearestCandidates),
     Layer.succeed(ScorerFactory)(measuredScorer),
     Layer.succeed(Solver)(assignmentSolver),

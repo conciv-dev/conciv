@@ -3,6 +3,7 @@ import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {RankingSchema, type ComponentRank, type Ranking} from '../model/component.js'
 import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
+import type {RouteSeed} from './route-seeds.js'
 
 const NONE = 0
 
@@ -10,15 +11,7 @@ const ONE = 1
 
 const KEY_MARK = '#'
 
-const PATH_MARK = '/'
-
-const EXTENSION_MARK = '.'
-
 const ROUNDING = 1000000
-
-const ROUTE_DIRECTORIES: readonly string[] = ['routes', 'pages']
-
-const ROUTE_FILES: readonly string[] = ['page']
 
 const RankingOptionsSchema = z.looseObject({ranking: RankingSchema.optional()})
 
@@ -49,24 +42,11 @@ export const identityName = (each: {readonly name: string; readonly exported: st
 export const identityKey = (input: {readonly name: string; readonly pkg: string | null}): string =>
   `${input.pkg ?? ''}${KEY_MARK}${input.name}`
 
-const baseName = (file: string): string => {
-  const last = file.split(PATH_MARK).at(-ONE) ?? file
-  return last.split(EXTENSION_MARK)[NONE] ?? last
-}
-
-const routeFile = (file: string): boolean => {
-  const segments = file.split(PATH_MARK)
-  return (
-    segments.slice(NONE, -ONE).some((segment) => ROUTE_DIRECTORIES.includes(segment)) ||
-    ROUTE_FILES.includes(baseName(file))
-  )
-}
-
 const declaredKeys = (module: ModuleComponents): readonly string[] =>
   module.declared.map((each) => identityKey({name: identityName(each), pkg: null}))
 
-export const pageComponents = (modules: readonly ModuleComponents[]): ReadonlySet<string> =>
-  new Set(modules.filter((module) => routeFile(module.file)).flatMap((module) => [...declaredKeys(module)]))
+export const pageComponents = (routes: readonly RouteSeed[]): ReadonlySet<string> =>
+  new Set(routes.flatMap((route) => route.components.map((name) => identityKey({name, pkg: null}))))
 
 const renderedCounts = (module: ModuleComponents): ReadonlyMap<string, number> => {
   const held = new Map<string, number>()
@@ -122,6 +102,7 @@ const graphFrom = (input: {
   readonly modules: readonly ModuleComponents[]
   readonly ranking: Ranking
   readonly nodes: readonly string[]
+  readonly routes: readonly RouteSeed[]
 }): Graph => {
   const known = new Set(input.nodes)
   const out = new Map<string, Map<string, number>>()
@@ -129,10 +110,13 @@ const graphFrom = (input: {
   const entries = new Map<string, readonly string[]>()
   for (const module of [...input.modules].toSorted((one, other) => byName(one.file, other.file))) {
     const {declared, targets} = sourcesAndTargets({module, ranking: input.ranking, known})
-    const reachedFirst = declared.length > NONE ? declared : targets.map(([key]) => key)
-    if (routeFile(module.file)) entries.set(module.file, reachedFirst)
     for (const source of declared) addEdges({out, callers, source, targets})
   }
+  for (const route of [...input.routes].toSorted((one, other) => byName(one.route, other.route)))
+    entries.set(
+      route.route,
+      route.components.map((name) => identityKey({name, pkg: null})).filter((key) => known.has(key)),
+    )
   return {
     nodes: [...input.nodes].toSorted(byName),
     out,
@@ -238,17 +222,19 @@ export const rankComponents = (input: {
   readonly modules: readonly ModuleComponents[]
   readonly ranking: Ranking
   readonly nodes: readonly string[]
+  readonly routes: readonly RouteSeed[]
 }): ReadonlyMap<string, ComponentRank> => {
   const graph = graphFrom(input)
   const scores = pageRank({graph, seed: seedVector(graph), ranking: input.ranking})
-  const routes = routeReach(graph)
+  const known = input.routes.length > NONE
+  const reach = routeReach(graph)
   return new Map(
     graph.nodes.map((node) => [
       node,
       {
         score: Math.round(readScore(scores, node) * ROUNDING) / ROUNDING,
         usedBy: graph.usedBy.get(node) ?? NONE,
-        routes: routes.get(node) ?? NONE,
+        routes: known ? (reach.get(node) ?? NONE) : null,
       },
     ]),
   )
