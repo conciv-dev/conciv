@@ -15,7 +15,8 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/operations.js"
+    "./dist/operations.js",
+    "./dist/runtime-entry.js"
   ],
   "exports": {
     ".": {
@@ -34,11 +35,12 @@
       "types": "./dist/test-utils.d.ts",
       "import": "./dist/test-utils.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./runtime-entry": "./dist/runtime-entry.js"
   },
   "scripts": {
     "build:css": "node scripts/build-css.ts",
-    "build": "pnpm run build:css && tsdown",
+    "build": "pnpm run build:css && tsdown && node scripts/build-page-hooks.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
