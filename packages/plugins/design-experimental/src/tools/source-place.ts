@@ -1,17 +1,27 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
+import {codeComponentKey} from '../components/fom-com.js'
+import {CATALOGUED} from '../components/rank.js'
 import type {DesignError} from '../errors/errors.js'
 import type {Hint} from '../hints/hint.js'
 import {readSrcTree} from '../identity/trees.js'
+import type {Component} from '../model/component.js'
+import type {Edge} from '../model/edge.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {PropShape} from '../model/nodes.js'
 import type {PageStamp} from '../page/stamps.js'
-import type {SourcePlace, SourcedTarget} from './schemas.js'
+import {ProjectComponents} from '../services/components.js'
+import type {PlacedComponent, SourcePlace, SourcedTarget} from './schemas.js'
 
 const NOTHING = 0
 
 const SITE = /^(?<file>.+):(?<line>\d+):(?<column>\d+)$/u
 
 const NO_PLACES: readonly SourcedTarget[] = []
+
+const NO_COMPONENTS: readonly Component[] = []
+
+const SAID_STALE = 5
 
 type SitePosition = {readonly file: string; readonly line: number; readonly column: number}
 
@@ -26,24 +36,68 @@ const readSitePosition = (site: string): SitePosition | null => {
 const shaped = (shapes: readonly PropShape[]): SourcePlace['props'] =>
   shapes.map((shape) => ({name: shape.name, kind: shape.kind, values: [...shape.values]}))
 
+const stands = (one: Edge, other: Edge): boolean =>
+  other.confidence > one.confidence || (other.confidence === one.confidence && other.margin > one.margin)
+
+const namedByDesign = (correspondence: readonly Edge[]): ReadonlyMap<string, Edge> => {
+  const held = new Map<string, Edge>()
+  for (const edge of correspondence) {
+    if (edge.kind !== 'fom-com') continue
+    const standing = held.get(edge.left.key)
+    if (standing === undefined || stands(standing, edge)) held.set(edge.left.key, edge)
+  }
+  return held
+}
+
+const placedComponent = (input: {
+  readonly edge: Edge
+  readonly components: ReadonlyMap<string, Component>
+}): PlacedComponent => {
+  const found = input.components.get(input.edge.right.key)
+  if (found === undefined)
+    return {
+      state: 'stale',
+      key: input.edge.right.key,
+      relation: input.edge.relation,
+      confidence: input.edge.confidence,
+    }
+  return {
+    state: 'named',
+    name: found.name,
+    importLine: found.importLine,
+    specifier: found.specifier,
+    exported: found.exported,
+    relation: input.edge.relation,
+    confidence: input.edge.confidence,
+    rank: found.rank,
+    renders: found.renders,
+  }
+}
+
 export const readSourcePlaces = (input: {
   readonly hints: readonly Hint[]
   readonly stamps: readonly PageStamp[]
   readonly openings: readonly KeyedFile[]
   readonly route: string
+  readonly correspondence: readonly Edge[]
+  readonly components: readonly Component[]
 }): readonly SourcedTarget[] => {
   const byNode = new Map(input.stamps.map((stamp) => [stamp.node, stamp] as const))
   const src = readSrcTree({stamps: input.stamps, openings: input.openings, route: input.route})
-  const targets = new Map(
-    input.hints.flatMap((hint) => ('target' in hint ? [[hint.target.key, hint.target] as const] : [])),
-  )
-  return [...targets.values()].map((target): SourcedTarget => {
+  const named = namedByDesign(input.correspondence)
+  const catalogued = new Map(input.components.map((component) => [codeComponentKey(component), component] as const))
+  const targets = new Map(input.hints.flatMap((hint) => ('target' in hint ? [[hint.target.key, hint] as const] : [])))
+  return [...targets.values()].map((hint): SourcedTarget => {
+    const target = hint.target
+    const edge = named.get(hint.design.key)
+    const component = edge === undefined ? null : placedComponent({edge, components: catalogued})
     const stamp = byNode.get(target.key)
     const at = stamp === undefined ? null : readSitePosition(stamp.site)
-    if (stamp === undefined || at === null) return {target, source: null}
+    if (stamp === undefined || at === null) return {target, source: null, component}
     const authored = src.byKey[stamp.site]
     return {
       target,
+      component,
       source: {
         file: at.file,
         line: at.line,
@@ -55,12 +109,23 @@ export const readSourcePlaces = (input: {
   })
 }
 
+const sayStale = (places: readonly SourcedTarget[], route: string): Effect.Effect<void> => {
+  const stale = places.flatMap((place) => (place.component?.state === 'stale' ? [place.component.key] : []))
+  return stale.length === NOTHING
+    ? Effect.void
+    : Log.warn(
+        'design related a design node to a component the catalog no longer exports under that name, so the place says the relation is stale instead of naming a component',
+        {route, stale: stale.length, keys: stale.slice(NOTHING, SAID_STALE)},
+      )
+}
+
 export const readPlaces = (input: {
   readonly hints: readonly Hint[]
   readonly stamps: readonly PageStamp[]
   readonly route: string
+  readonly correspondence: readonly Edge[]
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
-}): Effect.Effect<readonly SourcedTarget[], DesignError> =>
+}): Effect.Effect<readonly SourcedTarget[], DesignError, ProjectComponents> =>
   Effect.gen(function* () {
     if (input.hints.length === NOTHING) return NO_PLACES
     const files = [
@@ -72,10 +137,16 @@ export const readPlaces = (input: {
       ),
     ]
     const read = yield* Effect.forEach(files, input.openings)
-    return readSourcePlaces({
+    const related = input.correspondence.some((edge) => edge.kind === 'fom-com')
+    const catalogue = related ? yield* (yield* ProjectComponents).listed({limit: CATALOGUED}) : null
+    const places = readSourcePlaces({
       hints: input.hints,
       stamps: input.stamps,
       openings: read.filter((file) => file !== null),
       route: input.route,
+      correspondence: input.correspondence,
+      components: catalogue?.components ?? NO_COMPONENTS,
     })
+    yield* sayStale(places, input.route)
+    return places
   })

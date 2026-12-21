@@ -220,10 +220,18 @@ describe('the check reads a built region against the design it came from', () =>
     ])
 
     expect(
-      readSourcePlaces({hints: built.hints, stamps: built.measured.stamps, openings: AUTHORED, route: '/'}),
+      readSourcePlaces({
+        hints: built.hints,
+        stamps: built.measured.stamps,
+        openings: AUTHORED,
+        route: '/',
+        correspondence: [],
+        components: [],
+      }),
     ).toEqual([
       {
         target: {model: 'dom', key: '0'},
+        component: null,
         source: {
           file: 'app/card.tsx',
           line: 12,
@@ -233,9 +241,9 @@ describe('the check reads a built region against the design it came from', () =>
         },
       },
     ])
-    expect(readSourcePlaces({hints: built.hints, stamps: [], openings: [], route: '/'})).toEqual([
-      {target: {model: 'dom', key: '0'}, source: null},
-    ])
+    expect(
+      readSourcePlaces({hints: built.hints, stamps: [], openings: [], route: '/', correspondence: [], components: []}),
+    ).toEqual([{target: {model: 'dom', key: '0'}, source: null, component: null}])
   })
 
   const framed = (layout: AutoLayout, children: readonly FomNode[]): Tree<FomNode> => {

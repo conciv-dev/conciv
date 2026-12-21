@@ -1,6 +1,8 @@
 import {z} from 'zod'
 import {UnevaluableSchema} from '../figma/fom-at-width.js'
 import {HintSchema} from '../hints/hint.js'
+import {ComponentRankSchema} from '../model/component.js'
+import {EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
@@ -32,7 +34,33 @@ export const SourcePlaceSchema = z.strictObject({
 
 export type SourcePlace = z.infer<typeof SourcePlaceSchema>
 
-export const SourcedTargetSchema = z.strictObject({target: RefSchema, source: SourcePlaceSchema.nullable()})
+export const PlacedComponentSchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('named'),
+    name: z.string().trim().min(1),
+    importLine: z.string().trim().min(1),
+    specifier: z.string().trim().min(1),
+    exported: z.string().trim().min(1),
+    relation: EdgeRelationSchema,
+    confidence: z.number(),
+    rank: ComponentRankSchema,
+    renders: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    state: z.literal('stale'),
+    key: z.string().min(1),
+    relation: EdgeRelationSchema,
+    confidence: z.number(),
+  }),
+])
+
+export type PlacedComponent = z.infer<typeof PlacedComponentSchema>
+
+export const SourcedTargetSchema = z.strictObject({
+  target: RefSchema,
+  source: SourcePlaceSchema.nullable(),
+  component: PlacedComponentSchema.nullable(),
+})
 
 export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
 

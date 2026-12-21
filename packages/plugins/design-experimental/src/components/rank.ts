@@ -13,6 +13,8 @@ import type {PropShape} from '../model/nodes.js'
 import {identityKey, identityName, pageComponents, rankComponents} from './ranking.js'
 import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
 
+export const CATALOGUED = 200
+
 const MAX_LISTED_PROPS = 6
 
 const MAX_LISTED_UNRESOLVED = 20
