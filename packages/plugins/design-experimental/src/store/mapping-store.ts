@@ -9,13 +9,22 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 import {edgeModels} from '../model/edge.js'
 import {reviveMapping, type Fingerprints, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
-import {ordered, paged, type BallotFacts, type Banded, type Change, type EdgeFacts, type Query} from '../model/row.js'
-import type {RunFacts} from '../model/run.js'
+import {
+  ordered,
+  paged,
+  type BallotFacts,
+  type Banded,
+  type Change,
+  type EdgeFacts,
+  type Query,
+  type StoredRun,
+} from '../model/row.js'
+import type {RunFacts, RunPairs} from '../model/run.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
 import {objectId, type ObjectTarget} from './objects.js'
-import {mappingOfRows, rowsOfMapping} from './rows.js'
+import {mappingOfRows, rowsOfMapping, type EdgeWrite} from './rows.js'
 import type {SeenNode} from './seen.js'
 import {ballots, edges, objects, observations, openings, runs, targets} from './store-schema.js'
 
@@ -193,6 +202,77 @@ const ballotFacts = (row: StoredBallot): BallotFacts => ({
   won: row.won,
 })
 
+type StoredRunRow = typeof runs.$inferSelect
+
+const runFacts = (row: StoredRunRow): StoredRun => ({
+  id: row.id,
+  revision: String(row.id),
+  at: row.at,
+  observation: row.observation,
+  route: row.route,
+  designFile: row.designFile,
+  designNode: row.designNode,
+  designHash: row.designHash,
+  pageHash: row.pageHash,
+  strategyNearness: row.nearness,
+  strategyAssignment: row.assignment,
+  strategyText: row.textStrategy,
+  strategyStructure: row.structure,
+  channelOrder: row.channelOrder,
+  alignmentPx: row.alignmentPx,
+  placementPercentOfSeparation: row.placementPercentOfSeparation,
+  lengthPx: row.lengthPx,
+  angleDegrees: row.angleDegrees,
+  areaOverlapPercent: row.areaOverlapPercent,
+  flatAreaDeltaE2000: row.flatAreaDeltaE2000,
+  provisionalTextAndEdgeDeltaE2000: row.provisionalTextAndEdgeDeltaE2000,
+  groupingWinsByRatio: row.groupingWinsByRatio,
+  outrankedBy: row.outrankedBy,
+  pairingNearestRatio: row.pairingNearestRatio,
+  missingCost: row.missingCost,
+  extraCost: row.extraCost,
+  reportWhenExpectedByChanceBelow: row.reportWhenExpectedByChanceBelow,
+  bandIncumbent: row.bandIncumbent,
+  bandMargin: row.bandMargin,
+  bandMint: row.bandMint,
+  bandRetire: row.bandRetire,
+  pairsMatched: row.pairsMatched,
+  pairsTentative: row.pairsTentative,
+  pairsLost: row.pairsLost,
+  pairsOrphaned: row.pairsOrphaned,
+  deltasReported: row.deltasReported,
+  deltasHonoured: row.deltasHonoured,
+  deltasViolated: row.deltasViolated,
+  deltasAdvisory: row.deltasAdvisory,
+  scoredPins: row.scoredPins,
+  scoredUnpaired: row.scoredUnpaired,
+  designMs: row.designMs,
+  measureMs: row.measureMs,
+  pairMs: row.pairMs,
+  totalMs: row.totalMs,
+  traceId: row.traceId,
+})
+
+const NO_RUN = 0
+
+const namedRun = (revision: string): number => {
+  const named = Number.parseInt(revision, 10)
+  return Number.isInteger(named) ? named : NO_RUN
+}
+
+const runWindow = (input: Query) => [
+  input.since === undefined ? undefined : gte(runs.at, input.since),
+  input.until === undefined ? undefined : lte(runs.at, input.until),
+  input.revision === undefined ? undefined : eq(runs.id, namedRun(input.revision)),
+]
+
+const pairsOfRows = (rows: readonly EdgeWrite[]): RunPairs => ({
+  matched: rows.filter((row) => row.state === 'matched').length,
+  tentative: rows.filter((row) => row.state === 'tentative').length,
+  lost: rows.filter((row) => row.state === 'lost').length,
+  orphaned: rows.filter((row) => row.state === 'orphan').length,
+})
+
 const bandExpression = (bounds: readonly number[]) =>
   sql.join(
     [
@@ -290,6 +370,7 @@ const runValues = (input: {
   readonly design: MappingTarget['design']
   readonly observation: string
   readonly run: RunFacts
+  readonly pairs: RunPairs
   readonly at: number
 }) => ({
   target: input.target,
@@ -321,6 +402,10 @@ const runValues = (input: {
   bandMargin: input.run.band.margin,
   bandMint: input.run.band.mint,
   bandRetire: input.run.band.retire,
+  pairsMatched: input.pairs.matched,
+  pairsTentative: input.pairs.tentative,
+  pairsLost: input.pairs.lost,
+  pairsOrphaned: input.pairs.orphaned,
   designMs: input.run.timings.designMs,
   measureMs: input.run.timings.measureMs,
   pairMs: input.run.timings.pairMs,
@@ -406,6 +491,7 @@ export const mappingStoreLayer = (project: string) =>
                       design: input.design,
                       observation,
                       run: input.run,
+                      pairs: pairsOfRows(rows),
                       at: stamped,
                     }),
                   )
@@ -544,6 +630,36 @@ export const mappingStoreLayer = (project: string) =>
           return yield* selected(rows.map(ballotFacts), found.program, input)
         })
 
+      const runsWhere: MappingStore['runsWhere'] = (input) =>
+        Effect.gen(function* () {
+          const found = yield* scope(input)
+          if (found === null) return {results: [], total: 0, next: null}
+          const rows = yield* db
+            .select()
+            .from(runs)
+            .where(and(eq(runs.target, found.target), ...runWindow(input)))
+            .pipe(Effect.mapError(storeFailed))
+          return yield* selected(rows.map(runFacts), found.program, input)
+        })
+
+      const scored: MappingStore['scored'] = (input) =>
+        Effect.gen(function* () {
+          const target = yield* findTarget(db, project, input)
+          if (target === null) return
+          yield* db
+            .update(runs)
+            .set({
+              deltasReported: input.scored.deltasReported,
+              deltasHonoured: input.scored.deltasHonoured,
+              deltasViolated: input.scored.deltasViolated,
+              deltasAdvisory: input.scored.deltasAdvisory,
+              scoredPins: input.scored.pins,
+              scoredUnpaired: input.scored.unpaired,
+            })
+            .where(and(eq(runs.target, target), eq(runs.id, namedRun(input.revision))))
+            .pipe(Effect.asVoid, Effect.mapError(storeFailed))
+        })
+
       const calibration: MappingStore['calibration'] = (input) =>
         Effect.gen(function* () {
           const target = yield* findTarget(db, project, input)
@@ -592,6 +708,8 @@ export const mappingStoreLayer = (project: string) =>
         keep,
         edgesWhere,
         ballotsWhere,
+        runsWhere,
+        scored,
         calibration,
         moved,
       } satisfies MappingStore

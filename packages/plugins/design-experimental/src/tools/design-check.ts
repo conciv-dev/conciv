@@ -2,10 +2,10 @@ import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {deltaMachine} from '../check/delta-machine.js'
 import {readAgreements} from '../check/stated-tree.js'
-import {designErrors} from '../errors/errors.js'
+import {designErrors, type DesignError} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
-import type {Delta} from '../model/check.js'
+import type {Delta, Scored} from '../model/check.js'
 import {keysKnown, type Mapping} from '../model/mapping.js'
 import type {DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
@@ -15,7 +15,7 @@ import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {CheckScorer} from '../services/check-scorer.js'
-import {MappingStore} from '../services/mapping-store.js'
+import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
@@ -23,7 +23,7 @@ import type {SettleServices} from '../pairing/settle.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type Region} from './schemas.js'
 import {readPlaces} from './source-place.js'
-import {readScored, readUnpaired} from './standings.js'
+import {readRunScored, readScored, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
@@ -79,6 +79,21 @@ const readDeltas = (input: {
     },
     null,
   ).deltas
+}
+
+const scoreRun = (input: {
+  readonly store: MappingStore
+  readonly target: MappingTarget
+  readonly mapping: Mapping | null
+  readonly complete: boolean
+  readonly deltas: readonly Delta[]
+}): Effect.Effect<Scored | null, DesignError> => {
+  if (input.mapping === null) return Effect.succeed(null)
+  const scored = readScored({mapping: input.mapping, complete: input.complete, deltas: input.deltas})
+  return Effect.as(
+    input.store.scored({...input.target, revision: input.mapping.revision, scored: readRunScored(scored)}),
+    scored,
+  )
 }
 
 const violatedHints = (deltas: readonly Delta[]): readonly Hint[] =>
@@ -150,6 +165,7 @@ export const designCheckTool = (input: {
               observed: measured.value,
               region: args.region,
             })
+      const scored = yield* scoreRun({store, target: {route: page.route, design}, mapping, complete, deltas})
       const violated = violatedHints(deltas)
       const places = yield* readPlaces({
         hints: violated,
@@ -159,7 +175,7 @@ export const designCheckTool = (input: {
       })
       const output: CheckOutput = {
         region: args.region,
-        verdict: mapping === null ? 'not-yet' : scorer.verdict(readScored({mapping, complete, deltas})),
+        verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
         hints: [...violated],
         places: [...places],
         honoured: [...honouredRefs(deltas)],

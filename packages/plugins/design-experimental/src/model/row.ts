@@ -70,6 +70,57 @@ export const BallotFactsSchema = BallotRowSchema.extend(StampedSchema.shape)
 
 export type BallotFacts = z.infer<typeof BallotFactsSchema>
 
+export const StoredRunSchema = z.object({
+  id: z.number().int(),
+  revision: RevisionSchema,
+  at: z.number().int(),
+  observation: z.string().min(1),
+  route: z.string().min(1),
+  designFile: z.string().min(1),
+  designNode: z.string().min(1),
+  designHash: z.string().min(1),
+  pageHash: z.string().min(1),
+  strategyNearness: z.string().min(1),
+  strategyAssignment: z.string().min(1),
+  strategyText: z.string().min(1),
+  strategyStructure: z.string().min(1),
+  channelOrder: z.string().min(1),
+  alignmentPx: z.number(),
+  placementPercentOfSeparation: z.string().min(1),
+  lengthPx: z.number(),
+  angleDegrees: z.number(),
+  areaOverlapPercent: z.string().min(1),
+  flatAreaDeltaE2000: z.number(),
+  provisionalTextAndEdgeDeltaE2000: z.number(),
+  groupingWinsByRatio: z.string().min(1),
+  outrankedBy: z.string().min(1),
+  pairingNearestRatio: z.number(),
+  missingCost: z.number(),
+  extraCost: z.number(),
+  reportWhenExpectedByChanceBelow: z.number(),
+  bandIncumbent: z.number(),
+  bandMargin: z.number(),
+  bandMint: z.number().int(),
+  bandRetire: z.number().int(),
+  pairsMatched: z.number().int().nonnegative(),
+  pairsTentative: z.number().int().nonnegative(),
+  pairsLost: z.number().int().nonnegative(),
+  pairsOrphaned: z.number().int().nonnegative(),
+  deltasReported: z.number().int().nonnegative().nullable(),
+  deltasHonoured: z.number().int().nonnegative().nullable(),
+  deltasViolated: z.number().int().nonnegative().nullable(),
+  deltasAdvisory: z.number().int().nonnegative().nullable(),
+  scoredPins: z.number().int().nonnegative().nullable(),
+  scoredUnpaired: z.number().int().nonnegative().nullable(),
+  designMs: z.number().int(),
+  measureMs: z.number().int(),
+  pairMs: z.number().int(),
+  totalMs: z.number().int(),
+  traceId: z.string().min(1).nullable(),
+})
+
+export type StoredRun = z.infer<typeof StoredRunSchema>
+
 export const OrderSchema = z.object({field: z.string().min(1), dir: z.enum(['asc', 'desc'])})
 
 export type Order = z.infer<typeof OrderSchema>
