@@ -1838,3 +1838,55 @@ test:
   correct, or it may be a reader taking a parent's box through its children — which is a defect of that
   reader. Suppressing the finding hides the difference between those two cases, which is the only thing
   worth knowing.
+
+## Nothing in the vocabulary says the words are different
+
+Seventeen hint kinds describe how a page is laid out, typed, painted, bounded and escaped. None of them
+carries what it *says*. A design node states the text `"JULIA HUANG"`, the page renders `"Nothing like what
+it said"`, every box agrees, every token agrees — and the plugin reports nothing, because there is no kind
+in which that sentence can be written.
+
+The differential proved this rather than a reading of the code suggesting it: a retext deviation, aimed at
+a node whose design states the text, mints a run, re-pairs, and produces no finding.
+
+### Why text is not just another property
+
+It is tempting to make it a field on an existing kind, and that is wrong twice over.
+
+Text is **what the page is for**. A wrong colour is a defect in how something looks; wrong words are a
+defect in what it says, and the two do not belong to one verdict. A caller reading "this heading departs
+from the design" wants to know which of those it is without opening anything.
+
+And text is **not a value with a tolerance**. Every other channel compares a quantity against a measured
+threshold: a length against pixels, a colour against ΔE00, a spacing against the grouping it competes in.
+Two strings are either the same or they are not, and the interesting cases in between are not numeric —
+a placeholder left in, a truncation with an ellipsis, a translation, a casing transform the design applied
+and the page did not, whitespace that differs invisibly.
+
+### What the kind says
+
+A `text` hint states what the design says, against what the page renders, for a node that paired. It
+carries the design's string and the page's string, and it names which kind of difference it is rather than
+scoring a distance:
+
+- **the same**, after the normalisation the design itself states — a design whose text case is `UPPER` and
+  a page rendering lower case through a CSS transform agree, and a `text` hint is not emitted;
+- **different words**, the plain case, where the two strings are not the same thing;
+- **truncated**, where the page's text is the design's cut short, with or without an ellipsis — common
+  enough, and actionable in a different way, that collapsing it into "different" loses the point;
+- **a placeholder**, where the page renders what a developer left behind — "Lorem ipsum", "TODO", an empty
+  string where the design states words.
+
+Where either side has no text to read, the hint is **unread** and says so, never a difference. A node whose
+design states no text is not a node whose text is wrong.
+
+### What it does not do
+
+It does not compare text the design does not state. It does not reach into an image to read words. And it
+does not carry an authored form the way a length or a colour does: there is no token for a sentence, and
+the escape ladder has nothing to say about it. A `text` hint names a file and a line — which the stamp
+already gives — and the words to put there.
+
+The dice coefficient the pairing already uses over words is a *matching* signal, for deciding which design
+node an element is. It is not this: two nodes can pair on 90% word overlap and still differ in exactly the
+10% that matters.
