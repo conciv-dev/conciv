@@ -1,4 +1,4 @@
-import {createFileRoute, linkOptions, redirect} from '@tanstack/solid-router'
+import {createFileRoute, linkOptions, redirect, stripSearchParams} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {Show, type JSX} from 'solid-js'
 import {LoginDialog} from '../app/login-dialog.js'
@@ -8,6 +8,7 @@ import {loginSearchSchema} from '../lib/login-search-schemas.js'
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearchSchema,
   staticData: {shell: 'login'},
+  search: {middlewares: [stripSearchParams(['open'])]},
   beforeLoad: async ({context, search}) => {
     if (await loggedIn(context)) throw redirect({state: SYSTEM_MOVE, href: search.redirect ?? '/panel?open=true'})
   },

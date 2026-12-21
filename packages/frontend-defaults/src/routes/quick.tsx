@@ -1,4 +1,4 @@
-import {createFileRoute, redirect, retainSearchParams} from '@tanstack/solid-router'
+import {createFileRoute, redirect, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {quickSearchSchema} from '../lib/quick-search-schemas.js'
 import {ensureLoggedIn} from '../app/login-provider.js'
@@ -8,7 +8,7 @@ import {ORPCError} from '@orpc/client'
 export const Route = createFileRoute('/quick')({
   validateSearch: quickSearchSchema,
   staticData: {shell: 'quick'},
-  search: {middlewares: [retainSearchParams(['from'])]},
+  search: {middlewares: [retainSearchParams(['from']), stripSearchParams(['open'])]},
   beforeLoad: async (input) => {
     if (!input.context.conciv.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})
     await ensureLoggedIn(input)

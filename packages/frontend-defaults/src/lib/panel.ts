@@ -26,18 +26,12 @@ type PanelCommands = {
   focusPart: () => void
 }
 
-function useSearchOpen(): () => boolean {
-  return useRouterState({select: (state) => state.location.search.open === true})
-}
-
 export function useShellRoute(shell: 'panel' | 'quick' | 'login' | 'closed'): () => boolean {
   return useMatches({select: (matches) => matches.some((match) => match.staticData?.shell === shell)})
 }
 
 export function usePanelOpen(): () => boolean {
-  const searchOpen = useSearchOpen()
-  const onPanel = useShellRoute('panel')
-  return () => searchOpen() && onPanel()
+  return useRouterState({select: (state) => state.location.search.open === true})
 }
 
 function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?: typeof SYSTEM_MOVE}): Promise<void> {
@@ -154,7 +148,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const commands = usePanelCommands({parts, waiting})
     const settings = useSettings()
     const preferences = usePreferences()
-    const addressOpen = useSearchOpen()
+    const addressOpen = usePanelOpen()
     const onPanel = useShellRoute('panel')
     const onClosed = useShellRoute('closed')
     const settled = useRouterState({select: (state) => state.status === 'idle'})
