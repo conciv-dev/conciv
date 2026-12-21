@@ -206,5 +206,5 @@ export const designs = sqliteTable(
     document: text('document', {mode: 'json'}).$type<FigmaNodesDocument>().notNull(),
     at: integer('at').notNull(),
   },
-  (table) => [primaryKey({columns: [table.file, table.node]})],
+  (table) => [primaryKey({columns: [table.file, table.node, table.version]})],
 )
