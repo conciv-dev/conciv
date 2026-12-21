@@ -1,5 +1,4 @@
-import {Cause, Context, Effect, Layer, Option, Queue, Schema, Stream} from 'effect'
-import path from 'path'
+import {Cause, Context, Effect, Layer, Option, Path, Queue, Schema, Stream} from 'effect'
 import {EvlogError} from 'evlog'
 import * as PluginSchema from '@conciv/protocol/schema/plugin'
 import * as ConfigPluginSource from '../config/plugin/source.js'
@@ -151,6 +150,7 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
+    const path = yield* Path.Path
     const registry = yield* Plugin.Service
     const logSettings = yield* LogSettings.Service
     const sdk = yield* SdkPlugins.Service
