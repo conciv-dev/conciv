@@ -93,7 +93,7 @@ describe('every edge kind the pipeline declares is produced by a run and answere
     const socials = Object.entries(design?.byKey ?? {}).find(([, node]) => node.name === NAMED)?.[0] ?? 'none'
 
     expect(run.defined.map((row) => `${row.leftKey} -> ${row.rightKey}`)).toEqual([`${socials} -> ${SITE}`])
-    expect(run.defined.map((row) => row.reason)).toEqual(['name'])
+    expect(run.defined.map((row) => row.reason)).toEqual(['vote'])
 
     const unopened = await settleWith({directory: tempDir('design-edges-unopened-'), openings: null})
 

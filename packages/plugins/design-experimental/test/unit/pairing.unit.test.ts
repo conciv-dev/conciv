@@ -7,7 +7,7 @@ import {SeedSchema} from '../../src/model/seed.js'
 import type {CssomNode, DomNode, FomNode, SrcNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
-import {CANDIDATES_KEPT, CARRIED_SEEDS, EXACT_LABEL, IDENTICAL_KEYS, runPairing} from '../../src/pairing/pair.js'
+import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
@@ -23,7 +23,7 @@ describe('the pairing inputs', () => {
     expect(SeedSchema.safeParse({...seed, weight: -4}).success).toBe(false)
     expect(SeedSchema.safeParse({...seed, weight: Number.POSITIVE_INFINITY}).success).toBe(false)
 
-    const band = {incumbent: 0.05, margin: 0.1, retire: 3}
+    const band = {incumbent: 0.05, margin: 0.1, confidence: 0.5, retire: 3}
     expect(BandSchema.safeParse({...band, mint: 2}).success).toBe(true)
     expect(BandSchema.safeParse({...band, mint: 1.5}).success).toBe(false)
     expect(BandSchema.safeParse({...band, mint: -1}).success).toBe(false)
@@ -170,6 +170,7 @@ describe('the pairing inputs', () => {
       'assignment:jonker-volgenant',
       'text:blind',
       'structure:flat-assignment',
+      'naming:scored-label',
     ])
     expect(strategies.of('nearness').map((one) => one.name)).toEqual([
       'normalized-gaussian-wasserstein',
@@ -205,7 +206,7 @@ describe('the pairing inputs', () => {
     ).toEqual([
       `fom-com:${CARRIED_SEEDS}`,
       `fom-dom:${FLAT_ASSIGNMENT}`,
-      `fom-src:${EXACT_LABEL}`,
+      `fom-src:${SCORED_LABEL}`,
       `fom-fom:${GUMTREE}`,
       `dom-dom:${CARRIED_SEEDS}`,
       `com-dom:${CARRIED_SEEDS}`,
@@ -219,8 +220,10 @@ describe('the pairing inputs', () => {
     const [byName] = named.value.edges
 
     expect(named.value.edges).toHaveLength(1)
-    expect(byName?.reason).toEqual({by: 'name', term: 'button'})
+    expect(byName?.reason.by).toBe('vote')
     expect(byName?.right).toEqual({model: 'src', key: 'Button'})
+    expect(byName?.confidence).toBeLessThan(1)
+    expect(byName?.margin).toBe(1)
 
     const revised = await settleWith({kind: 'fom-fom', left: designTree(), right: designTree()})
 

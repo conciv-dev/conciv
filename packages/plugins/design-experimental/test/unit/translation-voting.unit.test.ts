@@ -170,6 +170,7 @@ describe('the offset a page and a design share', () => {
       assignment: 'jonker-volgenant>minimum-weight-edge-cover',
       text: 'blind',
       structure: 'flat-assignment',
+      naming: 'scored-label',
     })
     expect(readChosen(voted).nearness).toBe(
       `${VOTED_OFFSET}>0.75*normalized-gaussian-wasserstein+0.25*intersection-over-union`,

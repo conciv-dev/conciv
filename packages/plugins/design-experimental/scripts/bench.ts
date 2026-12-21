@@ -69,6 +69,7 @@ const pairingFrom = (input: {
       matchers: kindMatchers({
         structure: {named: compositions.structure[0].strategy.name, use: compositions.structure[0].strategy.use},
         tree: tree === null ? null : {named: tree.name, use: tree.use},
+        naming: {named: compositions.naming[0].strategy.name, use: compositions.naming[0].strategy.use},
       }),
       candidates: nearestCandidates,
       scorer: chosenScorer({

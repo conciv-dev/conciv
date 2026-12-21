@@ -25,6 +25,7 @@ const PairingSchema = z.strictObject({
   assignment: SlotSchema.optional(),
   text: SlotSchema.optional(),
   structure: SlotSchema.optional(),
+  naming: SlotSchema.optional(),
 })
 
 const PairingOptionsSchema = z.looseObject({pairing: PairingSchema.optional()})
@@ -148,5 +149,6 @@ export const compositionsFrom = (input: {
       }),
       text: yield* readSingle({slot: 'text', strategies, steps: configured.text, kept: kept.text}),
       structure: yield* readSingle({slot: 'structure', strategies, steps: configured.structure, kept: kept.structure}),
+      naming: yield* readSingle({slot: 'naming', strategies, steps: configured.naming, kept: kept.naming}),
     }
   })

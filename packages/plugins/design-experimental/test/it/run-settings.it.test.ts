@@ -30,6 +30,7 @@ describe('the settings a run points at', () => {
       assignment: 'jonker-volgenant',
       text: 'blind',
       structure: 'flat-assignment',
+      naming: 'scored-label',
     },
     tolerances: MEASURED_TOLERANCES,
     band: MEASURED_BAND,
@@ -95,16 +96,24 @@ describe('the settings a run points at', () => {
       }).pipe(Effect.scoped, Effect.orDie),
     )
 
-    expect(carried.settingsRows).toHaveLength(1)
+    expect(carried.settingsRows).toHaveLength(2)
     expect(carried.settingsRows[0]?.id).toBe('carried:1')
     expect([carried.settingsRows[0]?.nearness, carried.settingsRows[0]?.alignmentPx]).toEqual([
       RUN.strategies.nearness,
       MEASURED_TOLERANCES.alignmentPx,
     ])
+    expect(
+      [carried.settingsRows[0]?.naming, carried.settingsRows[0]?.bandConfidence],
+      'a run written before the naming slot existed states none, and refused nothing for want of confidence',
+    ).toEqual(['unstated', 0])
+    expect(
+      [carried.settingsRows[1]?.naming, carried.settingsRows[1]?.bandConfidence],
+      'a run that names a naming strategy is a different configuration, not the same row',
+    ).toEqual([RUN.strategies.naming, MEASURED_BAND.confidence])
     expect(carried.runRows.map((row) => [row.id, row.settings, row.pageHash, row.at])).toEqual([
       [1, 'carried:1', 'page-one', 100],
       [2, 'carried:1', 'page-two', 200],
-      [3, 'carried:1', RUN.pageHash, carried.runRows[2]?.at],
+      [3, carried.settingsRows[1]?.id, RUN.pageHash, carried.runRows[2]?.at],
     ])
     expect(carried.minted).toBe('3')
     expect(carried.read.results.map((row) => [row.revision, row.alignmentPx, row.bandMargin, row.route])).toEqual([

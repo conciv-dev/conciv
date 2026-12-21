@@ -331,5 +331,17 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797880701000,
     "hash": "db5390a75b8d11d422fcecc390d5d2ee7a261e642edd4bca54841cd5e82b4d69",
     "name": "20261221191821_assets_name_their_runs"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `settings` ADD `strategy_naming` text DEFAULT 'unstated' NOT NULL;",
+      "\nALTER TABLE `settings` ADD `band_confidence` real DEFAULT 0 NOT NULL;",
+      "\nDROP INDEX `settings_content`;",
+      "\nCREATE UNIQUE INDEX `settings_content` ON `settings` (`strategy_nearness`,`strategy_assignment`,`strategy_text`,`strategy_structure`,`strategy_naming`,`channel_order`,`alignment_px`,`placement_percent_of_separation`,`length_px`,`angle_degrees`,`area_overlap_percent`,`flat_area_delta_e2000`,`provisional_text_and_edge_delta_e2000`,`grouping_wins_by_ratio`,`outranked_by`,`pairing_nearest_ratio`,`missing_cost`,`extra_cost`,`wrapper_open_cost`,`wrapper_extend_cost`,`report_when_expected_by_chance_below`,`band_incumbent`,`band_margin`,`band_confidence`,`band_mint`,`band_retire`);\n"
+    ],
+    "bps": true,
+    "folderMillis": 1797896848000,
+    "hash": "bb8a776fb1a6af00558a8a96289ba033b19b62e9720bc22d1ce5c78edf67151c",
+    "name": "20261221234728_naming_slot_and_confidence_floor"
   }
 ]

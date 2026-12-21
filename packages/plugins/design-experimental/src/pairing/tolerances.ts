@@ -16,7 +16,13 @@ export const MEASURED_TOLERANCES: Tolerances = {
   reportWhenExpectedByChanceBelow: 1,
 }
 
-export const MEASURED_BAND = {incumbent: 0.05, margin: 1 - MEASURED_TOLERANCES.pairingNearestRatio, mint: 1, retire: 2}
+export const MEASURED_BAND = {
+  incumbent: 0.05,
+  margin: 1 - MEASURED_TOLERANCES.pairingNearestRatio,
+  confidence: 0.4,
+  mint: 1,
+  retire: 2,
+}
 
 export const NO_DIALECT: Dialect = {
   tokens: [],

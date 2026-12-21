@@ -51,6 +51,7 @@ describe('the mapping the store keeps', () => {
       assignment: 'jonker-volgenant',
       text: 'blind',
       structure: 'flat-assignment',
+      naming: 'scored-label',
     },
     tolerances: MEASURED_TOLERANCES,
     band: MEASURED_BAND,
