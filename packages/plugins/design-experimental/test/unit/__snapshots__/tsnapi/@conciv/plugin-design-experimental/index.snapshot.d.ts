@@ -4849,7 +4849,10 @@ export declare const loadCorpusPage: (entry: {
   readonly design: string;
 }) => Promise<LabelledPage>;
 export declare const loadDesignTree: (design: string) => Promise<Tree<FomNode>>;
-export declare const loadPageTree: (page: string) => Promise<Tree<DomNode>>;
+export declare const loadPageSides: (page: string) => Promise<{
+  readonly dom: Tree<DomNode>;
+  readonly styles: Tree<CssomNode>;
+}>;
 export declare const makeTargets: (store: MappingStore) => Effect$1.Effect<Targets>;
 export declare const MappingStore: Context.Service<MappingStore, MappingStore>;
 export declare const mappingStoreLayer: (project: string) => Layer.Layer<MappingStore, never, Cel | (import("drizzle-orm/effect-sqlite-node").EffectSQLiteNodeDatabase<import("drizzle-orm").EmptyRelations> & {
