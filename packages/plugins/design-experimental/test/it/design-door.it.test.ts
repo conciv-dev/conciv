@@ -56,6 +56,8 @@ describe('a design the store already holds, on a token the Figma API has rate li
 
   const ONE_READ = 1
 
+  const RENDER = 'r1'
+
   const DOCUMENT = {
     nodes: {
       '1:2': {
@@ -81,7 +83,9 @@ describe('a design the store already holds, on a token the Figma API has rate li
       nodes: () =>
         Effect.suspend(() => {
           spent.nodes += ONE_READ
-          return spent.nodes > ONE_READ ? Effect.fail(rateLimited()) : Effect.succeed(DOCUMENT)
+          return spent.nodes > ONE_READ
+            ? Effect.fail(rateLimited())
+            : Effect.succeed({document: DOCUMENT, render: RENDER})
         }),
     }
   }

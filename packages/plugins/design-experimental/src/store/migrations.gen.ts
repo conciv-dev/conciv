@@ -307,5 +307,15 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797872812000,
     "hash": "d186de9bdd06f444d2e3476570178792b6e2e8485ccbfd97cc8b3e64cb450247",
     "name": "20261221170652_derivable_columns"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `shots` (\n\t`file` text NOT NULL,\n\t`node` text NOT NULL,\n\t`render` text NOT NULL,\n\t`scale` real NOT NULL,\n\t`digest` text NOT NULL,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `shots_pk` PRIMARY KEY(`file`, `node`, `render`, `scale`),\n\tCONSTRAINT `fk_shots_digest_images_digest_fk` FOREIGN KEY (`digest`) REFERENCES `images`(`digest`)\n);\n",
+      "\nALTER TABLE `designs` ADD `render` text;"
+    ],
+    "bps": true,
+    "folderMillis": 1797878740000,
+    "hash": "4fd478b7c823fa2650e0b6466b6de6afdac19240831f93d85e22488265995fe7",
+    "name": "20261221184540_shot_cache_by_render_key"
   }
 ]

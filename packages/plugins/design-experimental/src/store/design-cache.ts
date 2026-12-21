@@ -57,10 +57,11 @@ const keepCachedDesign = (input: {
   readonly ref: DesignKey
   readonly document: FigmaNodesDocument
   readonly version: string | null
+  readonly render: string | null
 }): Effect.Effect<void> =>
   Effect.gen(function* () {
     const at = yield* Clock.currentTimeMillis
-    const {db, ref, document, version} = input
+    const {db, ref, document, render, version} = input
     const sameDesign = and(
       eq(designs.file, ref.file),
       eq(designs.node, ref.node),
@@ -72,7 +73,7 @@ const keepCachedDesign = (input: {
       .pipe(Effect.orElseSucceed(() => undefined))
     yield* db
       .insert(designs)
-      .values({file: ref.file, node: ref.node, version, document, at})
+      .values({file: ref.file, node: ref.node, version, render, document, at})
       .pipe(Effect.orElseSucceed(() => undefined))
   })
 
@@ -96,9 +97,9 @@ export const readDesignThroughStore = (input: {
       })
       return {document: held.document, unreached: [{door: VERSION_DOOR, reason: UNVERSIONED}]}
     }
-    const document = yield* api.nodes(ref)
-    yield* keepCachedDesign({db, ref, document, version})
-    return {document, unreached: NOTHING_UNREACHED}
+    const read = yield* api.nodes(ref)
+    yield* keepCachedDesign({db, ref, document: read.document, render: read.render, version})
+    return {document: read.document, unreached: NOTHING_UNREACHED}
   })
 
 export const readFilledDesign = (input: {

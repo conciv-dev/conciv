@@ -1,8 +1,12 @@
-import {Context, Effect, Layer, Redacted} from 'effect'
+import {Cache, Context, Data, Effect, FileSystem, Layer, Redacted} from 'effect'
 import {z} from 'zod'
 import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {digest} from '../identity/stamp-machine.js'
 import {readPngSize, type Shot} from '../model/shot.js'
+import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
+import {keepShot, readRenderKey, readShot} from '../store/shot-cache.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {FigmaKey} from './figma-key.js'
 import {
@@ -22,8 +26,10 @@ const RENDER_DEADLINE = '10 seconds'
 const BYTES_DEADLINE = '10 seconds'
 const PNG = 'png'
 
+export type ReadNodes = {readonly document: FigmaNodesDocument; readonly render: string | null}
+
 export type FigmaApi = {
-  readonly nodes: (ref: DesignRef) => Effect.Effect<FigmaNodesDocument, DesignError>
+  readonly nodes: (ref: DesignRef) => Effect.Effect<ReadNodes, DesignError>
   readonly version: (ref: DesignRef) => Effect.Effect<string | null, DesignError>
   readonly image: (ref: DesignRef, scale: number) => Effect.Effect<Shot, DesignError>
 }
@@ -134,11 +140,30 @@ const make = Effect.gen(function* () {
     nodes: (ref) =>
       Effect.flatMap(
         answered(`/files/${encodeURIComponent(ref.file)}/nodes?ids=${encodeURIComponent(ref.node)}`, ref),
-        (body) => readNodesDocument(body, ref),
+        (body) => Effect.map(readNodesDocument(body, ref), (document) => ({document, render: mintRender(body, ref)})),
       ),
   }
   return service
 })
+
+const RawNodesSchema = z.object({
+  nodes: z.record(z.string(), z.object({document: z.unknown()}).nullable()),
+})
+
+const sortedKeys = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sortedKeys)
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(
+    Object.keys(value)
+      .toSorted()
+      .map((key) => [key, sortedKeys(Reflect.get(value, key))]),
+  )
+}
+
+export const mintRender = (body: unknown, ref: DesignRef): string | null => {
+  const raw = RawNodesSchema.safeParse(body).data?.nodes[ref.node]?.document
+  return raw === undefined ? null : digest([JSON.stringify(sortedKeys(raw))])
+}
 
 export const readNodesDocument = (body: unknown, ref: DesignRef): Effect.Effect<FigmaNodesDocument, DesignError> => {
   const parsed = FigmaNodesDocumentSchema.safeParse(body)
@@ -147,4 +172,76 @@ export const readNodesDocument = (body: unknown, ref: DesignRef): Effect.Effect<
     : Effect.fail(designErrors.UNPARSED({file: `the design at ${refName(ref)}`, detail: parsed.error.message}))
 }
 
-export const figmaApiLayer = Layer.effect(FigmaApi)(make)
+const MEMORY_PICTURES = 64
+
+const MEMORY_LIFE = '1 hour'
+
+class Picture extends Data.Class<{
+  readonly file: string
+  readonly node: string
+  readonly render: string
+  readonly scale: number
+}> {}
+
+export const cachedFigmaApi = (input: {
+  readonly api: FigmaApi
+  readonly db: StoreDatabase
+  readonly directory: string
+}): Effect.Effect<FigmaApi, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const {api, db, directory} = input
+    const fs = yield* FileSystem.FileSystem
+    const onDisk = <Value, Error>(work: Effect.Effect<Value, Error, FileSystem.FileSystem>) =>
+      Effect.provideService(work, FileSystem.FileSystem, fs)
+    const fetched = (picture: Picture) =>
+      Effect.gen(function* () {
+        const shot = yield* api.image({file: picture.file, node: picture.node}, picture.scale)
+        const kept = yield* onDisk(keepShot({db, directory, ...picture, shot})).pipe(Effect.orElseSucceed(() => null))
+        yield* Log.info('design asked Figma to render a design node, no store held that picture', {
+          ...picture,
+          image: kept,
+        })
+        return shot
+      })
+    const cache = yield* Cache.make({
+      capacity: MEMORY_PICTURES,
+      timeToLive: MEMORY_LIFE,
+      lookup: (picture: Picture): Effect.Effect<Shot, DesignError> =>
+        Effect.gen(function* () {
+          const held = yield* onDisk(readShot({db, directory, ...picture})).pipe(Effect.orElseSucceed(() => null))
+          if (held === null) return yield* fetched(picture)
+          yield* Log.info('design served a design node picture the store already held', {
+            ...picture,
+            image: held.digest,
+          })
+          return held.shot
+        }),
+    })
+    const pictured = (ref: DesignRef, scale: number): Effect.Effect<Shot, DesignError> =>
+      Effect.gen(function* () {
+        const render = yield* readRenderKey({db, ref})
+        if (render === null) return yield* api.image(ref, scale)
+        const picture = new Picture({file: ref.file, node: ref.node, render, scale})
+        const already = yield* Cache.has(cache, picture)
+        return yield* Cache.get(cache, picture).pipe(
+          Effect.tap(() =>
+            already
+              ? Log.info('design served a design node picture this process already held', {...picture})
+              : Effect.void,
+          ),
+          Effect.tapError(() => Cache.invalidate(cache, picture)),
+          Effect.withSpan('design.picture', {attributes: {...picture}}),
+        )
+      })
+    const straightThrough: Pick<FigmaApi, 'version' | 'nodes'> = {version: api.version, nodes: api.nodes}
+    return {...straightThrough, image: pictured}
+  })
+
+export const cachedFigmaApiLayer = (directory: string) =>
+  Layer.effect(FigmaApi)(
+    Effect.gen(function* () {
+      const api = yield* make
+      const db = yield* StoreDb
+      return yield* cachedFigmaApi({api, db, directory})
+    }),
+  )

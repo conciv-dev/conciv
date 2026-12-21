@@ -60,7 +60,7 @@ describe('the design read comes back without the facts the code tool would have 
 
   const storing: FigmaApi = {
     version: () => Effect.succeed('v1'),
-    nodes: () => Effect.succeed(STORED),
+    nodes: () => Effect.succeed({document: STORED, render: 'r1'}),
     image: (ref) => Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: `${ref.file}/${ref.node}: no image`})),
   }
 

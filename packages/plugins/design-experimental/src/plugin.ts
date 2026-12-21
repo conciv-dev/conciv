@@ -105,6 +105,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     ),
   ).pipe(Effect.provideContext(platform), Effect.orDie)
   const store = Layer.succeedContext(stored)
+  const figmaApi = figmaApiLayerFor(ctx).pipe(Layer.provide(store))
   const routes = routeReader({rpc: ctx.rpc, store: Context.get(stored, MappingStore)})
   const resolve = (asked: {readonly specifier: string; readonly importer: string}) =>
     ctx.bundler.resolve(asked.specifier, asked.importer).pipe(
@@ -128,10 +129,10 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
         store,
         componentsCatalogLayer({storage: ctx.storage, ranking, routes}),
         pairingLayer(compositions),
-        figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(store)),
+        figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(Layer.merge(store, figmaApi))),
         browserMeasurerLayer(ctx),
         pageShotsLayer(ctx),
-        designShotsLayer.pipe(Layer.provide(figmaApiLayerFor(ctx))),
+        designShotsLayer.pipe(Layer.provide(figmaApi)),
         imageStoreLayer(path.join(ctx.storage.directory, 'store')).pipe(Layer.provide(store)),
         checkScorerLayer,
         ladderResolverLayer,
