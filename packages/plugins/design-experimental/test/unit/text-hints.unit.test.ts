@@ -193,6 +193,58 @@ describe('the words a design states are read against the words the page renders'
     return {root, byKey: {'0': root, '1': line, '2': inner}}
   }
 
+  const renderedBroken = (said: {readonly own: string; readonly whole: string}) => {
+    const broken: DomNode = {
+      key: '3',
+      fingerprint: null,
+      tag: 'br',
+      box: {x: 16, y: 36, w: 0, h: 0},
+      text: '',
+      rendered: '',
+      marks: [],
+      role: null,
+      label: null,
+      children: [],
+    }
+    const line: DomNode = {
+      key: '2',
+      fingerprint: null,
+      tag: 'p',
+      box: {x: 16, y: 16, w: 200, h: 40},
+      text: said.own,
+      rendered: said.whole,
+      marks: [],
+      role: null,
+      label: null,
+      children: [broken],
+    }
+    const wrap: DomNode = {
+      key: '1',
+      fingerprint: null,
+      tag: 'div',
+      box: {x: 16, y: 16, w: 200, h: 40},
+      text: null,
+      rendered: said.whole,
+      marks: [],
+      role: null,
+      label: null,
+      children: [line],
+    }
+    const root: DomNode = {
+      key: '0',
+      fingerprint: null,
+      tag: 'div',
+      box: {x: 0, y: 0, w: 600, h: 72},
+      text: null,
+      rendered: said.whole,
+      marks: [],
+      role: null,
+      label: null,
+      children: [wrap],
+    }
+    return {root, byKey: {'0': root, '1': wrap, '2': line, '3': broken}}
+  }
+
   const styled = (key: string): CssomNode => ({
     key,
     fingerprint: null,
@@ -275,6 +327,13 @@ describe('the words a design states are read against the words the page renders'
     readonly second: string
     readonly at: string
   }) => scored({says: input.says, case: input.case, page: renderedAcross(input), at: input.at})
+
+  const readBroken = (input: {
+    readonly says: string
+    readonly own: string
+    readonly whole: string
+    readonly at: string
+  }) => scored({says: input.says, case: 'original', page: renderedBroken(input), at: input.at})
 
   const readMixed = (input: {
     readonly says: string
@@ -365,6 +424,30 @@ describe('the words a design states are read against the words the page renders'
       own: 'Artist Redefining with AI-Driven Design',
       inner: 'Architecture',
       whole: 'Artist Redefining Architecture with AI-Driven Design',
+    })
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('reads the element against its own text where its only child renders no words of its own', () => {
+    const built = readBroken({
+      says: 'Have some questions?',
+      own: 'Have some questions?',
+      whole: 'Have somequestions?',
+      at: '2',
+    })
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('joins the readings of the children where a container states nothing of its own', () => {
+    const built = readBroken({
+      says: 'Have some questions?',
+      own: 'Have some questions?',
+      whole: 'Have somequestions?',
+      at: '1',
     })
 
     expect(built.hints).toEqual([])
