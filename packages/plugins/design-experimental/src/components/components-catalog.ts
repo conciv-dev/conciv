@@ -1,7 +1,7 @@
 import {Effect, Layer, Ref, type Schema} from 'effect'
 import {z} from 'zod'
 import {ComponentMarkSchema, type ComponentMark} from '../model/component.js'
-import {Components} from '../services/components.js'
+import {ProjectComponents} from '../services/components.js'
 import {listedCatalog, shownComponent, type ComponentMarks} from './rank.js'
 import type {ModuleComponents} from './read-module.js'
 
@@ -37,8 +37,8 @@ const writeMark = (input: {
     yield* input.storage.set(MARKS_KEY, marks)
   })
 
-export const componentsCatalogLayer = (input: {readonly storage: ComponentStorage}): Layer.Layer<Components> =>
-  Layer.effect(Components)(
+export const componentsCatalogLayer = (input: {readonly storage: ComponentStorage}): Layer.Layer<ProjectComponents> =>
+  Layer.effect(ProjectComponents)(
     Effect.gen(function* () {
       const walked = yield* Ref.make<ReadonlyMap<string, ModuleComponents>>(new Map())
       const modules = (): Effect.Effect<readonly ModuleComponents[]> =>
@@ -54,6 +54,6 @@ export const componentsCatalogLayer = (input: {readonly storage: ComponentStorag
             Effect.map(([read, marks]) => shownComponent({modules: read, marks, name})),
           ),
         mark: (asked) => writeMark({storage: input.storage, name: asked.name, mark: asked.mark}),
-      } satisfies Components
+      } satisfies ProjectComponents
     }),
   )

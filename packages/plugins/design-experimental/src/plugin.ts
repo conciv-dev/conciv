@@ -21,7 +21,7 @@ import {DesignShots} from './services/design-shots.js'
 import {PageShots} from './services/page-shots.js'
 import {ChosenStrategies} from './services/chosen.js'
 import {CheckScorer} from './services/check-scorer.js'
-import {Components} from './services/components.js'
+import {ProjectComponents} from './services/components.js'
 import {ScorerFactory} from './services/scorer.js'
 import {Resolver} from './services/resolver.js'
 import {Solver} from './services/solver.js'
@@ -72,7 +72,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
   const services: Context.Context<
-    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | Components | PageShots | DesignShots
+    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | ProjectComponents | PageShots | DesignShots
   > = yield* Layer.build(
     Layer.provideMerge(
       stamperLayer,

@@ -1,7 +1,7 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {z} from 'zod'
-import {Components} from '../services/components.js'
+import {ProjectComponents} from '../services/components.js'
 import {ComponentCatalogSchema} from '../model/component.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
@@ -30,7 +30,7 @@ const DESCRIPTION =
 const asked = (value: string | null | undefined): string | null => value ?? null
 
 export const designComponentsTool = (input: {
-  readonly services: Context.Context<Components>
+  readonly services: Context.Context<ProjectComponents>
 }): Tool.Info<typeof ComponentsInputSchema, typeof ComponentsOutputSchema> => ({
   name: 'components',
   description: DESCRIPTION,
@@ -39,7 +39,7 @@ export const designComponentsTool = (input: {
   output: ComponentsOutputSchema,
   execute: (args) =>
     Effect.gen(function* () {
-      const components = yield* Components
+      const components = yield* ProjectComponents
       const prefer = asked(args.prefer)
       const doNotUse = asked(args.doNotUse)
       const clear = asked(args.clear)

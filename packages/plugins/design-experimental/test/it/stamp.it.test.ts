@@ -8,7 +8,7 @@ import {componentsCatalogLayer, type ComponentStorage} from '../../src/component
 import {stamperLayer} from '../../src/identity/stamper.js'
 import {readSrcTree, stampEdges} from '../../src/identity/trees.js'
 import {KEY_ATTRIBUTE, SITE_ATTRIBUTE, type PageStamp} from '../../src/page/stamps.js'
-import {Components} from '../../src/services/components.js'
+import {ProjectComponents} from '../../src/services/components.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import {Stamper} from '../../src/services/stamper.js'
 import {celLayer} from '../../src/store/cel.js'
@@ -47,7 +47,7 @@ describe('the identity a stamped file mints and keeps', () => {
     use: (input: {
       readonly stamper: Stamper
       readonly store: MappingStore
-      readonly components: Components
+      readonly components: ProjectComponents
       readonly root: string
     }) => Effect.Effect<Value, unknown>,
   ) => {
@@ -59,7 +59,7 @@ describe('the identity a stamped file mints and keeps', () => {
     )
     mkdirSync(join(root, 'src'))
     return Effect.runPromise(
-      Effect.all([Stamper, MappingStore, Components]).pipe(
+      Effect.all([Stamper, MappingStore, ProjectComponents]).pipe(
         Effect.flatMap(([stamper, store, components]) => use({stamper, store, components, root})),
         Effect.provide(layer),
         Effect.scoped,
