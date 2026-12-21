@@ -40,7 +40,9 @@ export const observations = sqliteTable(
     object: text('object_id')
       .notNull()
       .references(() => objects.id),
-    revision: text('revision').notNull(),
+    revision: integer('revision')
+      .notNull()
+      .references(() => runs.id),
     observation: text('observation').notNull(),
     width: integer('width').notNull(),
     widthFrom: integer('width_from').notNull(),
@@ -121,7 +123,9 @@ export const edges = sqliteTable(
     target: integer('target_id')
       .notNull()
       .references(() => targets.id),
-    revision: text('revision').notNull(),
+    revision: integer('revision')
+      .notNull()
+      .references(() => runs.id),
     at: integer('at').notNull(),
     kind: text('kind').$type<EdgeKind>().notNull(),
     leftObject: text('left_object')
@@ -164,7 +168,9 @@ export const ballots = sqliteTable(
     target: integer('target_id')
       .notNull()
       .references(() => targets.id),
-    revision: text('revision').notNull(),
+    revision: integer('revision')
+      .notNull()
+      .references(() => runs.id),
     at: integer('at').notNull(),
     kind: text('kind').$type<EdgeKind>().notNull(),
     leftKey: text('left_key').notNull(),

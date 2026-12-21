@@ -40,6 +40,15 @@ export const storeFailed = (cause: {readonly message: string}) => designErrors.S
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
+const NO_RUN = 0
+
+const namedRun = (revision: Revision): number => {
+  const named = Number.parseInt(revision, 10)
+  return Number.isInteger(named) ? named : NO_RUN
+}
+
+const nameRun = (run: number): Revision => String(run)
+
 const ONE_TARGET = 1
 
 const ROWS_PER_STATEMENT = 64
@@ -114,7 +123,7 @@ export const newestRevision = (db: StoreDatabase, target: number): Effect.Effect
     .pipe(
       Effect.map((found) => {
         const newest = found[0]?.revision
-        return newest === undefined ? null : String(newest)
+        return newest === undefined ? null : nameRun(newest)
       }),
       Effect.mapError(storeFailed),
     )
@@ -139,13 +148,13 @@ export const readRevision = (
     const edgeRows = yield* db
       .select()
       .from(edges)
-      .where(and(eq(edges.target, target), eq(edges.revision, revision)))
+      .where(and(eq(edges.target, target), eq(edges.revision, namedRun(revision))))
       .orderBy(edges.seq)
       .pipe(Effect.mapError(storeFailed))
     const ballotRows = yield* db
       .select()
       .from(ballots)
-      .where(and(eq(ballots.target, target), eq(ballots.revision, revision)))
+      .where(and(eq(ballots.target, target), eq(ballots.revision, namedRun(revision))))
       .orderBy(ballots.seq)
       .pipe(Effect.mapError(storeFailed))
     const fingerprints = yield* readFingerprints(db, target)
@@ -163,7 +172,7 @@ const window = (
 ) => [
   input.since === undefined ? undefined : gte(at, input.since),
   input.until === undefined ? undefined : lte(at, input.until),
-  input.revision === undefined ? undefined : eq(revision, input.revision),
+  input.revision === undefined ? undefined : eq(revision, namedRun(input.revision)),
 ]
 
 type StoredEdge = typeof edges.$inferSelect
@@ -172,7 +181,7 @@ type StoredBallot = typeof ballots.$inferSelect
 
 const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   seq: row.seq,
-  revision: row.revision,
+  revision: nameRun(row.revision),
   at: row.at,
   kind: row.kind,
   leftObject: row.leftObject,
@@ -194,7 +203,7 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
 
 const ballotFacts = (row: StoredBallot): BallotFacts => ({
   seq: row.seq,
-  revision: row.revision,
+  revision: nameRun(row.revision),
   at: row.at,
   kind: row.kind,
   leftKey: row.leftKey,
@@ -208,7 +217,7 @@ type StoredObservation = typeof observations.$inferSelect
 
 const observationFacts = (row: StoredObservation): ObservationFacts => ({
   object: row.object,
-  revision: row.revision,
+  revision: nameRun(row.revision),
   observation: row.observation,
   width: row.width,
   widthFrom: row.widthFrom,
@@ -230,9 +239,9 @@ const observationFacts = (row: StoredObservation): ObservationFacts => ({
 
 const covering = (width: number) => and(lte(observations.widthFrom, width), gte(observations.widthTo, width))
 
-const byRevisionDescending = desc(sql`cast(${observations.revision} as integer)`)
+const byRevisionDescending = desc(observations.revision)
 
-const newestCovering = (db: StoreDatabase, target: number, width: number): Effect.Effect<string | null, DesignError> =>
+const newestCovering = (db: StoreDatabase, target: number, width: number): Effect.Effect<number | null, DesignError> =>
   db
     .select({revision: observations.revision})
     .from(observations)
@@ -249,7 +258,7 @@ type StoredRunRow = typeof runs.$inferSelect
 
 const runFacts = (row: StoredRunRow): StoredRun => ({
   id: row.id,
-  revision: String(row.id),
+  revision: nameRun(row.id),
   at: row.at,
   observation: row.observation,
   route: row.route,
@@ -296,13 +305,6 @@ const runFacts = (row: StoredRunRow): StoredRun => ({
   totalMs: row.totalMs,
   traceId: row.traceId,
 })
-
-const NO_RUN = 0
-
-const namedRun = (revision: string): number => {
-  const named = Number.parseInt(revision, 10)
-  return Number.isInteger(named) ? named : NO_RUN
-}
 
 const runWindow = (input: Query) => [
   input.since === undefined ? undefined : gte(runs.at, input.since),
@@ -358,7 +360,7 @@ const factsAt = (
   db
     .select()
     .from(edges)
-    .where(and(eq(edges.target, target), eq(edges.revision, revision)))
+    .where(and(eq(edges.target, target), eq(edges.revision, namedRun(revision))))
     .orderBy(edges.seq)
     .pipe(
       Effect.map((rows) => rows.map(edgeFacts)),
@@ -497,7 +499,11 @@ export const mappingStoreLayer = (project: string) =>
             .from(observations)
             .innerJoin(objects, eq(observations.object, objects.id))
             .where(
-              and(eq(objects.target, target), eq(observations.revision, revision), isNotNull(observations.fingerprint)),
+              and(
+                eq(objects.target, target),
+                eq(observations.revision, namedRun(revision)),
+                isNotNull(observations.fingerprint),
+              ),
             )
             .pipe(Effect.mapError(storeFailed))
           return Object.fromEntries(
@@ -552,10 +558,10 @@ export const mappingStoreLayer = (project: string) =>
                 const minted = made[0]?.id
                 if (minted === undefined)
                   return yield* Effect.fail(designErrors.STORE({detail: 'the run row was not written'}))
-                const named = String(minted)
+                const named = nameRun(minted)
                 const sightings = input.nodes.map((node) => ({
                   object: objectId({target: objectScope, model: node.model, key: node.key}),
-                  revision: named,
+                  revision: minted,
                   observation,
                   width: interval.width,
                   widthFrom: interval.from,
@@ -578,11 +584,11 @@ export const mappingStoreLayer = (project: string) =>
                 for (const batch of chunked(rows))
                   yield* tx
                     .insert(edges)
-                    .values(batch.map(({ballots: _cast, ...row}) => ({...row, target, revision: named, at: stamped})))
+                    .values(batch.map(({ballots: _cast, ...row}) => ({...row, target, revision: minted, at: stamped})))
                 const cast = rows.flatMap((row) =>
                   row.ballots.map((ballot) => ({
                     target,
-                    revision: named,
+                    revision: minted,
                     at: stamped,
                     kind: row.kind,
                     leftKey: row.leftKey,
@@ -734,7 +740,9 @@ export const mappingStoreLayer = (project: string) =>
           const written = yield* db
             .select({pairs: count(edges.seq)})
             .from(edges)
-            .where(and(eq(edges.target, target), eq(edges.revision, input.revision), eq(edges.kind, SOLVED_KIND)))
+            .where(
+              and(eq(edges.target, target), eq(edges.revision, namedRun(input.revision)), eq(edges.kind, SOLVED_KIND)),
+            )
             .pipe(Effect.mapError(storeFailed))
           if ((written[0]?.pairs ?? 0) !== input.pairs) return
           yield* db
@@ -778,7 +786,7 @@ export const mappingStoreLayer = (project: string) =>
             .where(
               and(
                 eq(edges.target, target),
-                eq(edges.revision, revision),
+                eq(edges.revision, namedRun(revision)),
                 eq(edges.kind, SOLVED_KIND),
                 isNotNull(edges.margin),
               ),

@@ -29,6 +29,8 @@ describe('the mapping the store keeps', () => {
 
   const OBSERVATION = 'w1280'
 
+  const RUN_NEVER_WRITTEN = 9999
+
   const RUN: RunFacts = {
     strategies: {
       nearness: 'normalized-gaussian-wasserstein',
@@ -292,7 +294,7 @@ describe('the mapping the store keeps', () => {
     expect(twice.second).toHaveLength(1)
     expect(twice.second[0]?.id).toBe(twice.first[0]?.id)
     expect(twice.second[0]?.firstSeen).toBe(twice.first[0]?.firstSeen)
-    expect(twice.rows.map((row) => [row.revision, row.leftObject, row.rightObject])).toEqual([
+    expect(twice.rows.map((row) => [String(row.revision), row.leftObject, row.rightObject])).toEqual([
       [twice.once, twice.first[0]?.id, twice.rows[0]?.rightObject],
       [twice.again, twice.first[0]?.id, twice.rows[0]?.rightObject],
     ])
@@ -589,7 +591,7 @@ describe('the mapping the store keeps', () => {
           after,
           revision: newest?.revision ?? null,
           first: first.results.map((row) => `${row.leftKey}:${row.rightKey ?? 'none'}`),
-          sighted: sighted.map((row) => [row.revision, row.boxW, row.fingerprint]),
+          sighted: sighted.map((row) => [String(row.revision), row.boxW, row.fingerprint]),
           runs: runRows.map((row) => [String(row.id), row.pageHash]),
           moved: yield* store.moved({...TARGET, from: baseline, to: after}),
         }
@@ -631,7 +633,11 @@ describe('the mapping the store keeps', () => {
         yield* store.write(wrote(MAPPING))
         const again = yield* store.edgesWhere({...TARGET, revision: baseline})
         const rewritten = yield* store.calibration({...TARGET, revision: baseline, bands: [0.1, 0.5]})
-        const row = (yield* db.select().from(edges).where(eq(edges.revision, baseline)).limit(1))[0]
+        const row = (yield* db
+          .select()
+          .from(edges)
+          .where(eq(edges.revision, Number(baseline)))
+          .limit(1))[0]
         const repeated = yield* Effect.exit(
           db.insert(edges).values({...row, seq: undefined} as typeof edges.$inferInsert),
         )
@@ -731,7 +737,7 @@ describe('the mapping the store keeps', () => {
     expect(revisions(asked.newest)).toEqual([asked.again])
   })
 
-  it('refuses a row the model could not read back, whatever the column it is missing', async () => {
+  it('refuses a row the model could not read back, whatever the column it is missing, and a row naming a run it never wrote', async () => {
     const refused = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
         const unstanding = yield* Effect.exit(
@@ -739,14 +745,17 @@ describe('the mapping the store keeps', () => {
         )
         yield* store.write(wrote(MAPPING))
         const row = (yield* db.select().from(edges).limit(1))[0]
+        const anchored = {
+          target: row?.target ?? 0,
+          revision: row?.revision ?? 0,
+          leftObject: row?.leftObject ?? '',
+          rightObject: row?.rightObject ?? '',
+        }
         const halfEdge = yield* Effect.exit(
           db.insert(edges).values({
-            target: row?.target ?? 0,
-            revision: 'r9',
+            ...anchored,
             at: 0,
             kind: 'fom-dom',
-            leftObject: row?.leftObject ?? '',
-            rightObject: row?.rightObject ?? '',
             leftKey: 'z',
             rightKey: '9',
             state: 'matched',
@@ -759,10 +768,32 @@ describe('the mapping the store keeps', () => {
             reason: 'vote',
           }),
         )
-        return {unstanding: Exit.isFailure(unstanding), halfEdge: Exit.isFailure(halfEdge)}
+        const unknownRun = yield* Effect.exit(
+          db.insert(edges).values({
+            ...anchored,
+            revision: RUN_NEVER_WRITTEN,
+            at: 0,
+            kind: 'fom-dom',
+            leftKey: 'y',
+            rightKey: '8',
+            state: 'matched',
+            runs: 1,
+            missing: 0,
+            relation: 'equivalent',
+            confidence: 0.5,
+            margin: 0.5,
+            pinned: false,
+            reason: 'vote',
+          }),
+        )
+        return {
+          unstanding: Exit.isFailure(unstanding),
+          halfEdge: Exit.isFailure(halfEdge),
+          unknownRun: Exit.isFailure(unknownRun),
+        }
       }),
     )
-    expect(refused).toEqual({unstanding: true, halfEdge: true})
+    expect(refused).toEqual({unstanding: true, halfEdge: true, unknownRun: true})
   })
 
   it('opens a second store on the same file beside the first and reads through it while the first writes', async () => {
