@@ -564,7 +564,7 @@
       "depth": 0,
       "box": {"x": 992, "y": 183, "w": 399, "h": 30.49000000000001},
       "implied": true,
-      "layout": {"mode": "HORIZONTAL", "gap": "space between"}
+      "layout": {"mode": "HORIZONTAL", "gap": "space-between"}
     }
   ],
   "impliedFields": "nodes with implied: true are groups the design file does not have but its layout implies (a row or column of the siblings inside); build them as containers with their layout, and put their id in data-figma like any other node.",
