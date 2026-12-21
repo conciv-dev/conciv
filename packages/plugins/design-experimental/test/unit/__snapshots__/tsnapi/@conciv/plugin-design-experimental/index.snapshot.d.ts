@@ -5537,11 +5537,11 @@ export declare const readMargin: (input: {
   readonly best: number;
   readonly second: number;
 }) => number;
-export declare const readOpenings: (_: {
+export declare const readOpenings: (input: {
   readonly code: string;
   readonly nodes: readonly JSXOpeningElement[];
-  readonly imports: Readonly<Record<string, string>>;
-  readonly version: (_: string) => string | null;
+  readonly imports: Imports;
+  readonly version: (pkg: string) => string | null;
 }) => readonly Opening[];
 export declare const readPageRef: (input: {
   readonly page: PageRef | null;
@@ -7641,6 +7641,7 @@ declare const FigmaBrowser: Context.Service<FigmaBrowser, FigmaBrowser>;
 type Held = Aligned & {
   readonly key: string;
 };
+type Imports = Readonly<Record<string, string>>;
 type MappingTarget = {
   readonly route: string;
   readonly design: DesignRef;
