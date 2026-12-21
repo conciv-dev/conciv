@@ -317,5 +317,19 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797878740000,
     "hash": "4fd478b7c823fa2650e0b6466b6de6afdac19240831f93d85e22488265995fe7",
     "name": "20261221184540_shot_cache_by_render_key"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `assets` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`digest` text NOT NULL,\n\t`role` text NOT NULL,\n\t`run` integer,\n\t`region` text,\n\t`file` text,\n\t`node` text,\n\t`render` text,\n\t`scale` real,\n\t`reclaimed` integer,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `fk_assets_digest_images_digest_fk` FOREIGN KEY (`digest`) REFERENCES `images`(`digest`),\n\tCONSTRAINT `fk_assets_run_runs_run_id_fk` FOREIGN KEY (`run`) REFERENCES `runs`(`run_id`),\n\tCONSTRAINT \"assets_of_a_run\" CHECK((\"run\" is null) = (\"region\" is null)),\n\tCONSTRAINT \"assets_of_an_export\" CHECK((\"file\" is null) = (\"node\" is null) and (\"file\" is null) = (\"render\" is null) and (\"file\" is null) = (\"scale\" is null)),\n\tCONSTRAINT \"assets_named\" CHECK(\"run\" is not null or \"file\" is not null)\n);\n",
+      "\nALTER TABLE `images` ADD `reclaimed` integer;",
+      "\nCREATE UNIQUE INDEX `assets_of_run` ON `assets` (`run`,`region`,`role`);",
+      "\nCREATE UNIQUE INDEX `assets_exported` ON `assets` (`file`,`node`,`render`,`scale`);",
+      "\nCREATE INDEX `assets_digest` ON `assets` (`digest`);",
+      "\nDROP TABLE `shots`;"
+    ],
+    "bps": true,
+    "folderMillis": 1797880701000,
+    "hash": "db5390a75b8d11d422fcecc390d5d2ee7a261e642edd4bca54841cd5e82b4d69",
+    "name": "20261221191821_assets_name_their_runs"
   }
 ]

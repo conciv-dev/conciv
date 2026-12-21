@@ -154,6 +154,29 @@ export const ObservationFactsSchema = z.object({
 
 export type ObservationFacts = z.infer<typeof ObservationFactsSchema>
 
+const AssetRoleSchema = z.enum(['page', 'design', 'difference'])
+
+export type AssetRole = z.infer<typeof AssetRoleSchema>
+
+export const AssetFactsSchema = z.object({
+  seq: z.number().int(),
+  digest: z.string().min(1),
+  role: AssetRoleSchema,
+  revision: RevisionSchema.nullable(),
+  region: z.string().min(1).nullable(),
+  file: z.string().min(1).nullable(),
+  node: z.string().min(1).nullable(),
+  render: z.string().min(1).nullable(),
+  scale: z.number().nullable(),
+  width: z.number().int().nonnegative(),
+  height: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  reclaimed: z.number().int().nullable(),
+  at: z.number().int(),
+})
+
+export type AssetFacts = z.infer<typeof AssetFactsSchema>
+
 export const OrderSchema = z.object({field: z.string().min(1), dir: z.enum(['asc', 'desc'])})
 
 export type Order = z.infer<typeof OrderSchema>

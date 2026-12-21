@@ -73,6 +73,7 @@ const askPixels = (input: {
   readonly region: Region
 }) => ({
   region: input.region,
+  revision: input.held?.mapping.revision ?? null,
   target: input.held === null ? null : regionTarget(input.held.mapping, input.region),
   dom: input.held?.built ?? null,
   pairs: input.held?.mapping.edges ?? NO_EDGES,

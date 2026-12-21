@@ -1,6 +1,6 @@
 import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import {Context, Effect, FileSystem, Layer, Path, Ref} from 'effect'
+import {Context, Effect, FileSystem, Layer, Path, Ref, Result} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
 import {componentsCatalogLayer} from './components/components-catalog.js'
 import {rankingOptions} from './components/ranking.js'
@@ -147,6 +147,11 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       transform: (code, id) => stamper.transform({code, file: id, root: ctx.location.project.directory}),
     })
   })
+  const swept = yield* Effect.result(Context.get(services, ImageStore).sweep({plan: false}))
+  if (Result.isFailure(swept))
+    yield* Log.warn('design could not sweep its assets as it started, it starts anyway', {
+      cause: swept.failure.message,
+    })
   const targets = yield* makeTargets(Context.get(stored, MappingStore))
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {

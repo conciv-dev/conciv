@@ -1,12 +1,15 @@
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
-import {eq} from 'drizzle-orm'
-import {Clock, Effect, FileSystem, Layer} from 'effect'
+import {eq, inArray, isNull, sql} from 'drizzle-orm'
+import {Clock, Effect, FileSystem, Layer, Option, Semaphore} from 'effect'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import type {DesignError} from '../errors/errors.js'
-import {ImageStore} from '../services/images.js'
+import {MEASURED_RETENTION, type Retention} from '../pairing/retention.js'
+import {ImageStore, type AssetName, type Swept} from '../services/images.js'
 import {readPng, type Pixels} from '../raster/raster.js'
 import {StoreDb, storeFailed, type StoreDatabase} from './mapping-store.js'
-import {images} from './store-schema.js'
+import {sweepMachine, type SweptAsset} from './sweep-machine.js'
+import {assets, images} from './store-schema.js'
 
 export type ImageRef = {
   readonly digest: string
@@ -31,9 +34,22 @@ const WRONG_BYTES = 'the file under the storage directory does not hash to the d
 
 const NOT_A_PNG = 'the file the row names is not a readable png'
 
+const RECLAIMED = 'the bytes this digest names were reclaimed by the sweep at'
+
+const ONE_ROW = 1
+
+const NOTHING = 0
+
+const ALREADY_SWEEPING = 'a sweep was already running'
+
 const digested = (bytes: Uint8Array): string => createHash(DIGEST).update(bytes).digest('hex')
 
 const imageFile = (directory: string, digest: string): string => join(directory, IMAGES_FOLDER, `${digest}.png`)
+
+const named = (input: AssetName) =>
+  input.of === 'run'
+    ? {role: input.role, run: Number.parseInt(input.run, 10), region: input.region}
+    : {role: input.role, file: input.file, node: input.node, render: input.render, scale: input.scale}
 
 export const keepImage = (input: {
   readonly db: StoreDatabase
@@ -41,6 +57,7 @@ export const keepImage = (input: {
   readonly bytes: Uint8Array
   readonly width: number
   readonly height: number
+  readonly name: AssetName
 }): Effect.Effect<ImageRef, DesignError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -53,8 +70,17 @@ export const keepImage = (input: {
     const at = yield* Clock.currentTimeMillis
     yield* input.db
       .insert(images)
-      .values({...ref, at})
-      .onConflictDoNothing()
+      .values({...ref, at, reclaimed: null})
+      .onConflictDoUpdate({target: images.digest, set: {reclaimed: null}})
+      .pipe(Effect.mapError(storeFailed))
+    const naming =
+      input.name.of === 'run'
+        ? [assets.run, assets.region, assets.role]
+        : [assets.file, assets.node, assets.render, assets.scale]
+    yield* input.db
+      .insert(assets)
+      .values({...named(input.name), digest, at, reclaimed: null})
+      .onConflictDoUpdate({target: naming, set: {digest, at, reclaimed: null}})
       .pipe(Effect.mapError(storeFailed))
     return ref
   })
@@ -68,13 +94,21 @@ export const readImage = (input: {
     const fs = yield* FileSystem.FileSystem
     const {digest} = input
     const found = yield* input.db
-      .select({digest: images.digest, bytes: images.bytes, width: images.width, height: images.height})
+      .select({
+        digest: images.digest,
+        bytes: images.bytes,
+        width: images.width,
+        height: images.height,
+        reclaimed: images.reclaimed,
+      })
       .from(images)
       .where(eq(images.digest, digest))
-      .limit(1)
+      .limit(ONE_ROW)
       .pipe(Effect.mapError(storeFailed))
-    const ref = found[0]
-    if (ref === undefined) return {state: 'unread', digest, why: NO_ROW}
+    const row = found[0]
+    if (row === undefined) return {state: 'unread', digest, why: NO_ROW}
+    if (row.reclaimed !== null) return {state: 'unread', digest, why: `${RECLAIMED} ${String(row.reclaimed)}`}
+    const ref: ImageRef = {digest: row.digest, bytes: row.bytes, width: row.width, height: row.height}
     const file = imageFile(input.directory, digest)
     const there = yield* fs.exists(file).pipe(Effect.mapError(storeFailed))
     if (!there) return {state: 'unread', digest, why: NO_FILE}
@@ -85,13 +119,101 @@ export const readImage = (input: {
     return {state: 'read', ref, pixels, bytes}
   })
 
+const REACHABLE = sql<number>`exists (
+  select 1 from assets a
+  where a.digest = ${images.digest} and a.reclaimed is null
+    and ((a.run is not null and exists (select 1 from runs where runs.run_id = a.run))
+      or (a.file is not null and exists (select 1 from designs where designs.file = a.file and designs.render = a.render)))
+)`
+
+const heldAssets = (db: StoreDatabase): Effect.Effect<readonly SweptAsset[], DesignError> =>
+  db
+    .select({digest: images.digest, bytes: images.bytes, at: images.at, reachable: REACHABLE.mapWith(Number)})
+    .from(images)
+    .where(isNull(images.reclaimed))
+    .pipe(
+      Effect.map((rows) => rows.map((row) => ({...row, reachable: row.reachable !== NOTHING}))),
+      Effect.mapError(storeFailed),
+    )
+
+const reclaim = (input: {
+  readonly db: StoreDatabase
+  readonly directory: string
+  readonly take: readonly string[]
+  readonly at: number
+}): Effect.Effect<void, DesignError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const {db, take, at} = input
+    if (take.length === NOTHING) return
+    for (const digest of take)
+      yield* fs.remove(imageFile(input.directory, digest), {force: true}).pipe(Effect.mapError(storeFailed))
+    yield* db
+      .update(images)
+      .set({reclaimed: at})
+      .where(inArray(images.digest, [...take]))
+      .pipe(Effect.mapError(storeFailed))
+    yield* db
+      .update(assets)
+      .set({reclaimed: at})
+      .where(inArray(assets.digest, [...take]))
+      .pipe(Effect.mapError(storeFailed))
+  }).pipe(Effect.uninterruptible)
+
+export const sweepImages = Effect.fn('design.sweep')(function* (input: {
+  readonly db: StoreDatabase
+  readonly directory: string
+  readonly retention: Retention
+  readonly plan: boolean
+}) {
+  const held = yield* heldAssets(input.db)
+  const now = yield* Clock.currentTimeMillis
+  const decided = sweepMachine(
+    {hash: `${String(now)}:${String(held.length)}`, assets: held, now, retention: input.retention},
+    null,
+  )
+  if (!input.plan) yield* reclaim({db: input.db, directory: input.directory, take: decided.take, at: now})
+  const swept: Swept = {
+    took: decided.take,
+    bytes: decided.bytes,
+    held: decided.held,
+    kept: held.length - decided.take.length,
+    stopped: decided.stopped,
+    plan: input.plan,
+  }
+  yield* Log.info(
+    input.plan
+      ? 'design read what an asset sweep would take and took nothing'
+      : 'design swept the assets no kept run still names',
+    {...swept, took: swept.took.length, ceilingBytes: input.retention.ceilingBytes},
+  )
+  return swept
+})
+
 export const imageStoreLayer = (directory: string) =>
   Layer.effect(ImageStore)(
     Effect.gen(function* () {
       const db = yield* StoreDb
       const fs = yield* FileSystem.FileSystem
+      const sweeping = yield* Semaphore.make(ONE_ROW)
+      const onDisk = <Value>(work: Effect.Effect<Value, DesignError, FileSystem.FileSystem>) =>
+        Effect.provideService(work, FileSystem.FileSystem, fs)
       return {
-        keep: (input) => keepImage({db, directory, ...input}).pipe(Effect.provideService(FileSystem.FileSystem, fs)),
+        keep: (input) => onDisk(keepImage({db, directory, ...input})),
+        sweep: (input) =>
+          Effect.map(
+            sweeping.withPermitsIfAvailable(ONE_ROW)(
+              onDisk(sweepImages({db, directory, retention: MEASURED_RETENTION, plan: input.plan})),
+            ),
+            Option.getOrElse((): Swept => ({
+              took: [],
+              bytes: NOTHING,
+              held: NOTHING,
+              kept: NOTHING,
+              stopped: ALREADY_SWEEPING,
+              plan: input.plan,
+            })),
+          ),
       } satisfies ImageStore
     }),
   )
