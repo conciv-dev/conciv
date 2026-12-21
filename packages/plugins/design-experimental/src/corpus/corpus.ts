@@ -447,7 +447,12 @@ export const readFomDocument = (document: unknown): Tree<FomNode> => fomTree(Fom
 
 export const loadDesignTree = async (design: string): Promise<Tree<FomNode>> => fomTree(await readFomRows(design))
 
-export const loadPageTree = async (page: string): Promise<Tree<DomNode>> => domTree(await readDomRows(page))
+export const loadPageSides = async (
+  page: string,
+): Promise<{readonly dom: Tree<DomNode>; readonly styles: Tree<CssomNode>}> => {
+  const rows = await readDomRows(page)
+  return {dom: domTree(rows), styles: cssomTree(rows)}
+}
 
 export const loadCorpusPage = async (entry: {
   readonly page: string

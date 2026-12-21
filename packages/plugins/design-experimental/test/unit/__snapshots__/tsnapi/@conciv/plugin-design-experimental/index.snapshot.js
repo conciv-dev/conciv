@@ -117,7 +117,7 @@ export var LIST_ATTRIBUTE /* const */
 export var loadCorpus /* const */
 export var loadCorpusPage /* const */
 export var loadDesignTree /* const */
-export var loadPageTree /* const */
+export var loadPageSides /* const */
 export var makeTargets /* const */
 export var MappingStore /* const */
 export var mappingStoreLayer /* const */

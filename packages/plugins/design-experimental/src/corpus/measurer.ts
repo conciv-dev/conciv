@@ -1,10 +1,10 @@
 import {Effect, Layer, Option} from 'effect'
 import {designErrors} from '../errors/errors.js'
-import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
-import type {Answer, Tree} from '../model/tree.js'
+import type {Measured} from '../model/nodes.js'
+import type {Answer} from '../model/tree.js'
 import {Measurer} from '../services/measurer.js'
 import type {PageRef} from '../tools/schemas.js'
-import {CORPUS_PAGES, loadPageTree} from './corpus.js'
+import {CORPUS_PAGES, loadPageSides} from './corpus.js'
 
 const UNMEASURED = 0
 
@@ -15,11 +15,6 @@ export const readCorpusPage = (page: PageRef): string | null => {
   return CORPUS_PAGES.some((entry) => entry.page === route) ? route : null
 }
 
-const undeclared = (dom: Tree<DomNode>): Tree<CssomNode> => ({
-  root: {key: dom.root.key, fingerprint: null, declarations: [], properties: {}, container: null},
-  byKey: {},
-})
-
 export const corpusMeasurer: Measurer = {
   read: (input) =>
     Effect.gen(function* () {
@@ -27,13 +22,13 @@ export const corpusMeasurer: Measurer = {
       if (page === null) return yield* Effect.fail(designErrors.PAGE_GONE({page: input.page.route}))
       const [width = UNMEASURED] = input.widths
       const read = yield* Effect.tryPromise({
-        try: () => loadPageTree(page),
+        try: () => loadPageSides(page),
         catch: (cause) => designErrors.PAGE_GONE({page: `${input.page.route}: ${readDetail(cause)}`}),
       }).pipe(Effect.timeoutOption(input.deadline.ms))
       return Option.match(read, {
         onNone: (): Answer<readonly Measured[]> => ({value: [], complete: false, pending: []}),
-        onSome: (dom) => ({
-          value: [{width, dom, cssom: undeclared(dom)}],
+        onSome: (sides) => ({
+          value: [{width, dom: sides.dom, cssom: sides.styles}],
           complete: input.widths.length <= 1,
           pending: [],
         }),

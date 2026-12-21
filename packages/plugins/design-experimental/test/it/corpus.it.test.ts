@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {loadCorpus} from '../../src/corpus/corpus.js'
+import {loadCorpus, loadPageSides} from '../../src/corpus/corpus.js'
 
 describe('the labelled corpus', () => {
   it('loads nine pages as two trees and the gold links the reference scored', async () => {
@@ -32,5 +32,12 @@ describe('the labelled corpus', () => {
     const main = row && 'tag' in row ? row : null
     expect(main?.tag).toBe('main')
     expect(main?.children).toHaveLength(6)
+
+    const sides = await loadPageSides('chal1-figma')
+    expect(Object.keys(sides.dom.byKey)).toHaveLength(162)
+    expect(sides.styles.byKey['1']?.properties).toEqual({
+      'background-color': 'rgb(0, 0, 0)',
+      color: 'rgb(255, 255, 255)',
+    })
   })
 })
