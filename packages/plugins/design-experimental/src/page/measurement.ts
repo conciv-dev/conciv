@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {readFingerprint} from '../model/tree.js'
+import {readFingerprint, UnservedSchema} from '../model/tree.js'
 import {PageStampSchema} from './stamps.js'
 
 export const MEASURE_OPERATION = 'design-experimental.measure'
@@ -63,7 +63,7 @@ export const MeasurementSchema = z.strictObject({
       stamps: z.array(PageStampSchema),
     }),
   ),
-  missed: z.array(z.number()),
+  unserved: z.array(UnservedSchema),
 })
 
 export type Measurement = z.infer<typeof MeasurementSchema>

@@ -15,20 +15,10 @@ import {objectId} from '../../src/store/objects.js'
 import type {SeenNode} from '../../src/store/seen.js'
 import {edges, objects, observations, runs} from '../../src/store/store-schema.js'
 import {SessionId} from '@conciv/protocol/schema/session-id'
-import {corpusDesignSourceLayer} from '../../src/corpus/design-source.js'
-import {corpusMeasurerLayer} from '../../src/corpus/measurer.js'
-import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
-import {measuredScorer} from '../../src/pairing/scorer.js'
 import {settleTarget} from '../../src/pairing/settle.js'
-import {assignmentSolver} from '../../src/pairing/solver.js'
-import {bandStabiliser} from '../../src/pairing/stabiliser.js'
-import {Candidates} from '../../src/services/candidates.js'
-import {ChosenStrategies} from '../../src/services/chosen.js'
+import {corpusSettleServices} from '../utils/corpus-settle.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
-import {ScorerFactory} from '../../src/services/scorer.js'
-import {Solver} from '../../src/services/solver.js'
-import {Stabiliser} from '../../src/services/stabiliser.js'
 
 describe('the mapping the store keeps', () => {
   const PROJECT = '/repo'
@@ -468,25 +458,7 @@ describe('a corpus target settled twice', () => {
       deadline: GET_DEADLINE,
     })
 
-  const services = (directory: string) =>
-    Layer.mergeAll(
-      mappingStoreLayer(PROJECT).pipe(
-        Layer.provide(Layer.merge(storeDbLayer(join(directory, 'store')), celLayer)),
-        Layer.provide(NodeFileSystem.layer),
-      ),
-      corpusDesignSourceLayer,
-      corpusMeasurerLayer,
-      Layer.succeed(Candidates)(nearestCandidates),
-      Layer.succeed(ScorerFactory)(measuredScorer),
-      Layer.succeed(Solver)(assignmentSolver),
-      Layer.succeed(Stabiliser)(bandStabiliser),
-      Layer.succeed(ChosenStrategies)({
-        nearness: 'normalized-gaussian-wasserstein',
-        assignment: 'jonker-volgenant',
-        text: 'blind',
-        structure: 'flat-assignment',
-      }),
-    )
+  const services = (directory: string) => corpusSettleServices({project: PROJECT, directory})
 
   it('hands back the revision the store minted and never writes over the revision it handed back before', async () => {
     const settled = await Effect.runPromise(

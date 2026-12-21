@@ -153,6 +153,7 @@ export const designCheckTool = (input: {
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
         complete,
         pending: [...measured.pending],
+        unserved: [...measured.unserved],
         unread: tree.unread ?? null,
       }
       return {output: CheckOutputSchema.parse(output)}

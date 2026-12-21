@@ -16,6 +16,7 @@ describe('the tool schemas', () => {
       unpaired: [],
       complete: false,
       pending: [{model: 'fom', key: '100-1114'}],
+      unserved: [],
       unread: null,
     }
     expect(CheckOutputSchema.safeParse(output).success).toBe(true)

@@ -1,13 +1,15 @@
 import {Context, type Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
-import type {Answer, Deadline, Tree} from '../model/tree.js'
+import type {Answer, Deadline, Tree, Unserved} from '../model/tree.js'
 import type {PageRef, Region} from '../tools/schemas.js'
 import type {CallerSession} from './session.js'
 
 export type DomReader = (input: {readonly root: HTMLElement}) => Tree<DomNode>
 
 export type CssomReader = (input: {readonly element: HTMLElement}) => Tree<CssomNode>
+
+export type Reading = Answer<readonly Measured[]> & {readonly unserved: readonly Unserved[]}
 
 export type Measurer = {
   readonly read: (input: {
@@ -16,7 +18,7 @@ export type Measurer = {
     readonly widths: readonly number[]
     readonly region: Region | null
     readonly deadline: Deadline
-  }) => Effect.Effect<Answer<readonly Measured[]>, DesignError>
+  }) => Effect.Effect<Reading, DesignError>
 }
 
 export const Measurer = Context.Service<Measurer>('@conciv/plugin-design-experimental/services/Measurer')

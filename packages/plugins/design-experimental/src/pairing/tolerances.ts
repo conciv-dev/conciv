@@ -30,3 +30,5 @@ export const PAGE_WIDTHS: readonly number[] = [1280]
 export const GET_DEADLINE = {ms: 30_000}
 
 export const CHECK_DEADLINE = {ms: 15_000}
+
+export const MEASURE_RESERVE = {ms: 10_000}

@@ -1,12 +1,13 @@
 import {Effect, Layer, Option} from 'effect'
 import {designErrors} from '../errors/errors.js'
-import type {Measured} from '../model/nodes.js'
-import type {Answer} from '../model/tree.js'
-import {Measurer} from '../services/measurer.js'
+import type {Unserved} from '../model/tree.js'
+import {Measurer, type Reading} from '../services/measurer.js'
 import type {PageRef} from '../tools/schemas.js'
 import {CORPUS_PAGES, loadPageSides} from './corpus.js'
 
-const UNMEASURED = 0
+const NOTHING_UNSERVED = 0
+
+const RECORDED = 'the corpus holds one recording of this page, taken at the width it was captured at'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
@@ -20,18 +21,24 @@ export const corpusMeasurer: Measurer = {
     Effect.gen(function* () {
       const page = readCorpusPage(input.page)
       if (page === null) return yield* Effect.fail(designErrors.PAGE_GONE({page: input.page.route}))
-      const [width = UNMEASURED] = input.widths
       const read = yield* Effect.tryPromise({
         try: () => loadPageSides(page),
         catch: (cause) => designErrors.PAGE_GONE({page: `${input.page.route}: ${readDetail(cause)}`}),
       }).pipe(Effect.timeoutOption(input.deadline.ms))
       return Option.match(read, {
-        onNone: (): Answer<readonly Measured[]> => ({value: [], complete: false, pending: []}),
-        onSome: (sides) => ({
-          value: [{width, dom: sides.dom, cssom: sides.styles, stamps: []}],
-          complete: input.widths.length <= 1,
-          pending: [],
-        }),
+        onNone: (): Reading => ({value: [], complete: false, pending: [], unserved: []}),
+        onSome: (sides): Reading => {
+          const recorded = Math.round(sides.dom.root.box.w)
+          const unserved: readonly Unserved[] = input.widths
+            .filter((width) => width !== recorded)
+            .map((width) => ({width, instead: recorded, reason: RECORDED}))
+          return {
+            value: [{width: recorded, dom: sides.dom, cssom: sides.styles, stamps: []}],
+            complete: unserved.length === NOTHING_UNSERVED,
+            pending: [],
+            unserved,
+          }
+        },
       })
     }),
 }
