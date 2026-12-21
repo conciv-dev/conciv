@@ -2,6 +2,7 @@ import {describe, expect, test} from 'vitest'
 import type {Declaration} from '../../src/model/declaration.js'
 import {readCssom} from '../../src/page/cssom-reader.js'
 import {readDom} from '../../src/page/dom-reader.js'
+import {createMirrorSlot} from '../../src/page/mirror.js'
 import {measurePage} from '../../src/page/runtime.js'
 
 describe('the readers tell a declared zero from a property the page never declares', () => {
@@ -38,17 +39,18 @@ describe('the readers tell a declared zero from a property the page never declar
   })
 })
 
-describe('a width the page cannot be shown at is reported, never guessed', () => {
-  test('with no viewport plugin to show it, a phone width comes back unserved with the reason it could not be served, and the page is still measured at the width it already has', async () => {
-    const asked = 390
+describe('the width the user is at is read from the live page itself', () => {
+  test('asking for the width the page already has measures it live, says the reading was taken live, leaves nothing unserved, and never moves the viewport', async () => {
     const before = document.documentElement.clientWidth
 
-    const measurement = await measurePage({widths: [asked]}, {operations: [], signal: new AbortController().signal})
+    const measurement = await measurePage(
+      {widths: [before]},
+      {mirror: createMirrorSlot(), signal: new AbortController().signal},
+    )
 
-    expect(measurement.unserved).toMatchObject([
-      {width: asked, instead: before, reason: expect.stringContaining('no viewport operation')},
-    ])
+    expect(measurement.unserved).toEqual([])
     expect(measurement.measured.map((one) => one.width)).toEqual([before])
+    expect(measurement.measured.map((one) => one.taken)).toEqual([{how: 'live'}])
     expect(document.documentElement.clientWidth).toBe(before)
   })
 })

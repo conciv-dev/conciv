@@ -55,6 +55,21 @@ const CssomNodeSchema = z.strictObject({
   container: ContainerSchema.nullable(),
 })
 
+const MirrorLimitsSchema = z.strictObject({
+  fonts: z.array(z.string()),
+  canvases: z.number().int().nonnegative(),
+  inlineSizes: z.number().int().nonnegative(),
+})
+
+export type MirrorLimits = z.infer<typeof MirrorLimitsSchema>
+
+const TakenSchema = z.discriminatedUnion('how', [
+  z.strictObject({how: z.literal('live')}),
+  z.strictObject({how: z.literal('mirrored'), limits: MirrorLimitsSchema}),
+])
+
+export type Taken = z.infer<typeof TakenSchema>
+
 export const MeasurementSchema = z.strictObject({
   measured: z.array(
     z.strictObject({
@@ -62,6 +77,7 @@ export const MeasurementSchema = z.strictObject({
       dom: DomNodeSchema,
       cssom: z.array(CssomNodeSchema),
       stamps: z.array(PageStampSchema),
+      taken: TakenSchema,
     }),
   ),
   unserved: z.array(UnservedSchema),
