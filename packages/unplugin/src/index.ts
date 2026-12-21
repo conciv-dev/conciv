@@ -6,7 +6,7 @@ import {makeEngineBooter, type Builtins} from './core/boot.js'
 import {CONCIV_DEFAULT_PORT, WIDGET_START_SPECIFIER, chooseEnginePort} from './core/nextjs.js'
 import {makeViteHook} from './core/vite.js'
 import {isScriptModule, makePluginBundlerHooks} from './core/plugin-bundlers.js'
-import {isAppModule, preludeSpecifiers, withRuntimeImport} from './core/prelude.js'
+import {concivPrelude} from './core/prelude.js'
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {concivStateDir} from '@conciv/home/state-dir'
@@ -167,14 +167,6 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
 
     const [vite, serverGate] = makeViteHook(options, builtins)
     const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
-    const prelude = options.enabled === false ? [] : preludeSpecifiers(options.plugins, process.cwd())
-    const claimsPrelude = (id: string) => isAppModule(id, process.cwd())
-    const addPrelude = async (code: string, id: string) => {
-      if (!claimsPrelude(id)) return null
-      const injected = (await prelude).reduce(withRuntimeImport, code)
-
-      return injected === code ? null : injected
-    }
 
     return [
       {
@@ -193,12 +185,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
         vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
       },
-      {
-        name: 'conciv:prelude',
-        transformInclude: claimsPrelude,
-        transform: addPrelude,
-        vite: {apply: 'serve', enforce: 'pre', transform: addPrelude},
-      },
+      concivPrelude(options.enabled === false ? [] : options.plugins, process.cwd()),
       {name: 'conciv:server-gate', vite: serverGate},
     ]
   })

@@ -3,6 +3,7 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {log} from 'evlog'
 import getPort from 'get-port'
 import {z} from 'zod'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
@@ -21,7 +22,13 @@ const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
 type TurbopackConfig = {resolveAlias?: Record<string, unknown>; rules?: Record<string, unknown>; [key: string]: unknown}
 type WebpackEntry = () => Promise<Record<string, unknown>>
-type WebpackConfig = {entry?: WebpackEntry; resolve?: {alias?: Record<string, string | false>}}
+type PreludeLoader = {readonly loader: string; readonly options: {readonly specifier: string}}
+
+type WebpackConfig = {
+  entry?: WebpackEntry
+  resolve?: {alias?: Record<string, string | false>}
+  module?: {rules?: unknown[]}
+}
 type WebpackContext = {nextRuntime?: string; dev?: boolean; dir?: string; config?: {pageExtensions?: string[]}}
 type WebpackHook = (config: WebpackConfig, context: WebpackContext) => WebpackConfig
 
@@ -45,18 +52,31 @@ const BOOT_FILE = './core/boot.js'
 const PRELUDE_LOADER_FILE = './nextjs/prelude-loader.js'
 const PRELUDE_GLOBS = ['*.ts', '*.tsx', '*.jsx']
 
-async function preludeRules(
-  plugins: ConcivConfig['plugins'],
-  root: string,
-): Promise<Record<string, unknown> | undefined> {
+const PRELUDE_TEST = /\.(?:ts|tsx|jsx)$/u
+
+async function preludeLoaders(plugins: ConcivConfig['plugins'], root: string): Promise<readonly PreludeLoader[]> {
   const specifiers = await preludeSpecifiers(plugins, root)
-
-  if (specifiers.length === 0) return undefined
-
   const loader = fileURLToPath(new URL(PRELUDE_LOADER_FILE, import.meta.url))
-  const use = specifiers.map((specifier) => ({loader, options: {specifier}}))
 
-  return Object.fromEntries(PRELUDE_GLOBS.map((glob) => [glob, use]))
+  return specifiers.map((specifier) => ({loader, options: {specifier}}))
+}
+
+function preludeRules(use: readonly PreludeLoader[]): Record<string, unknown> | undefined {
+  return use.length === 0 ? undefined : Object.fromEntries(PRELUDE_GLOBS.map((glob) => [glob, [...use]]))
+}
+
+function addPreludeRule(config: WebpackConfig, use: readonly PreludeLoader[]): void {
+  try {
+    const module = config.module ?? {}
+    module.rules = [...(module.rules ?? []), {test: PRELUDE_TEST, use: [...use].reverse()}]
+    config.module = module
+  } catch (error) {
+    log.error({
+      message: 'the early half of a plugin could not be added to the webpack build, so no early code reaches the page',
+      action: 'unplugin',
+      error,
+    })
+  }
 }
 
 function findInstrumentationFile(dir: string, pageExtensions: string[]): string | undefined {
@@ -136,7 +156,8 @@ export async function withConciv<T extends object>(
   for (const [key, value] of Object.entries(concivEnv)) {
     if (process.env[key] === undefined) process.env[key] = value
   }
-  const prelude = await preludeRules(options.plugins, process.cwd())
+  const preludeUse = await preludeLoaders(options.plugins, process.cwd())
+  const prelude = preludeRules(preludeUse)
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}
@@ -145,6 +166,7 @@ export async function withConciv<T extends object>(
     resolveConfig.alias = alias
     config.resolve = resolveConfig
     compileInstrumentationFirst(config, context)
+    if (preludeUse.length > 0) addPreludeRule(config, preludeUse)
     return userWebpack ? userWebpack(config, context) : config
   }
   return {

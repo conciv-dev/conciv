@@ -4,6 +4,7 @@ import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
 import {resolvePackageJSON} from 'pkg-types'
+import type {UnpluginOptions} from 'unplugin'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {isScriptModule} from './plugin-bundlers.js'
 
@@ -23,7 +24,7 @@ const EARLY_MANIFEST = `${JSON.stringify(
 
 export {EARLY_PACKAGE}
 
-export function isAppModule(id: string, root: string): boolean {
+function isAppModule(id: string, root: string): boolean {
   if (id.startsWith('\0')) return false
   const path = id.split(/[?#]/u)[0] ?? ''
   if (!isScriptModule(path) || path.includes('node_modules')) return false
@@ -124,4 +125,22 @@ export async function preludeSpecifiers(plugins: ConcivConfig['plugins'], root: 
   const specifiers = await Promise.all(early.map((found) => (found === undefined ? undefined : staged(found, root))))
 
   return specifiers.filter((specifier) => specifier !== undefined)
+}
+
+export function concivPrelude(plugins: ConcivConfig['plugins'], root: string): UnpluginOptions {
+  const specifiers = preludeSpecifiers(plugins, root)
+  const claims = (id: string) => isAppModule(id, root)
+  const transform = async (code: string, id: string) => {
+    if (!claims(id)) return null
+    const injected = (await specifiers).reduce(withRuntimeImport, code)
+
+    return injected === code ? null : injected
+  }
+
+  return {
+    name: 'conciv:prelude',
+    transformInclude: claims,
+    transform,
+    vite: {apply: 'serve', enforce: 'pre', transform},
+  }
 }
