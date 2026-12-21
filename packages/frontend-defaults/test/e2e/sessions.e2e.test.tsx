@@ -19,6 +19,7 @@ import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.j
 import {centreOn, edgesOn, expectOpticalLabel, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
 import {returningUser} from '../utils/returning-user.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
+import {startNewSessionInPopOut} from '../utils/pop-out.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
 
 describe('find and switch sessions', () => {
@@ -874,7 +875,7 @@ describe('an address no route matches', () => {
 })
 
 describe('pop out', () => {
-  test('the user is told the pop-out window could not be reopened, and after Back to another session whose pop-out was refused, Pop out again pops out the session on screen', async () => {
+  test('the user is told the pop-out window could not be reopened, and after Back to another session whose pop-out was refused, Pop out again pops out the session on screen, and starting a new session from the popped-out window brings the panel back showing', async () => {
     const history = createMemoryHistory({
       initialEntries: ['/panel/ses_earlier?open=true&popOut=lost', '/panel/ses_popout?open=true&popOut=lost'],
       initialIndex: 1,
@@ -896,5 +897,10 @@ describe('pop out', () => {
     await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await user.click(screen.getByText('The host page'))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+
+    await startNewSessionInPopOut(user)
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(history.location.pathname).toMatch(/^\/panel\//)
   })
 })

@@ -59,6 +59,9 @@ describe('a plugin works the layout', () => {
     await user.click(screen.getByRole('button', {name: 'Hide ledger'}))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.getByText('Ledger: closed')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    expect(await screen.findByRole('tab', {name: 'Chat', selected: true})).toBeVisible()
+    expect(await screen.findByText('Ledger: open')).toBeVisible()
 
     await user.click(screen.getByRole('button', {name: 'Open the ledger settings'}))
     expect(await screen.findByText('The ledger settings page')).toBeVisible()
