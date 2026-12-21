@@ -18,4 +18,7 @@ The design this package implements is `docs/specs/design-plugin-interfaces.md`.
 - `figmaDesktopServer` (boolean, default `false`): read designs from the Figma desktop app's Dev Mode MCP server on
   `http://127.0.0.1:3845/mcp` instead of the REST API, for the document the user has open. The server is only used
   when the handshake identifies Figma's own Dev Mode server, and the REST API answers whenever it cannot; both the
-  choice and every fallback are log lines.
+  choice and every fallback are log lines. When the server drops the session it issued — Figma restarting is the
+  ordinary cause — the next call opens another session and runs again, once, and says so in a log line.
+- `figmaDesktopServerUrl` (string, default `http://127.0.0.1:3845/mcp`): where that server listens, for a Figma
+  listening on another port or reached through a forward.

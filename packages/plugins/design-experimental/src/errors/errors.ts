@@ -19,6 +19,12 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The browser design source reads the editor, and the editor only opens for a signed-in session.',
     fix: 'Sign in to Figma in the window conciv left open, then call the tool again; the window is reused.',
   },
+  FIGMA_SESSION_LOST: {
+    status: 503,
+    message: 'the Figma desktop server no longer holds the session conciv opened',
+    why: 'Figma restarted, or its Dev Mode server dropped the session, so the session id conciv holds is unknown to it.',
+    fix: 'conciv opens a new session and calls again by itself; if it keeps happening, check Figma is open with the file in Dev Mode.',
+  },
   UNPARSED: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,
     why: 'The file is not valid JSX, or it uses syntax the stamper does not read.',
