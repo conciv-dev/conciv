@@ -1551,6 +1551,9 @@ importers:
       '@conciv/it':
         specifier: workspace:*
         version: file:packages/it(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(vite@8.3.5)
+      '@conciv/plugin-viewport':
+        specifier: workspace:*
+        version: link:../../packages/plugins/viewport
       '@modelcontextprotocol/sdk':
         specifier: 'catalog:'
         version: 1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7)

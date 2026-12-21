@@ -1,26 +1,11 @@
-import {spawn} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {text} from 'node:stream/consumers'
+import {readTabId, runConciv} from '@internal/e2e-utils/cli'
 import {e2eConfigDir, e2eServerLog} from '@internal/e2e-utils/config'
 import {expect, test} from '@internal/e2e-utils/fixtures'
 import {collectFailures, loginWidget} from '@internal/e2e-utils/widget'
-import type {Page} from '@playwright/test'
 
-function runConciv(args: readonly string[]): Promise<string> {
-  const project = join(import.meta.dirname, '..')
-  const conciv = join(project, '.conciv', 'bin', 'conciv')
-  const env = {PATH: process.env.PATH, HOME: process.env.HOME, CONCIV_HOME: process.env.CONCIV_HOME}
-  return text(spawn(process.execPath, [conciv, ...args], {cwd: project, env}).stdout)
-}
-
-async function tabOf(page: Page): Promise<string> {
-  await expect
-    .poll(async () => JSON.parse(await runConciv(['tools', 'tabs'])))
-    .toMatchObject({data: {tabs: expect.arrayContaining([expect.objectContaining({href: page.url()})])}})
-  const listed = await runConciv(['tools', 'tabs'])
-  return new RegExp(`"(?:tab|id)":"(tab_[^"]+)"[^{}]*"href":"${page.url()}"`).exec(listed)?.[1] ?? ''
-}
+const project = join(import.meta.dirname, '..')
 
 test.describe('the viewport plugin showing the vite react host page at a phone size', () => {
   test('a media query the page took at module scope matches and fires once when the user picks Phone', async ({
@@ -41,9 +26,9 @@ test.describe('the viewport plugin showing the vite react host page at a phone s
 test.describe('overriding a prop of a live React component of the vite react host page', () => {
   test('the agent overrides the prop and the page shows the new value', async ({page}) => {
     await expect(page.getByRole('heading', {name: 'Featured plant: Fern'})).toBeVisible()
-    const tab = await tabOf(page)
+    const tab = await readTabId(project, page)
 
-    const overridden = await runConciv([
+    const overridden = await runConciv(project, [
       'tools',
       'page',
       'override',

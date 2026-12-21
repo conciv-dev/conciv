@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import styles from './page.module.css'
 import {HydrationMark} from './hydration-mark'
+import {Probes} from './probes'
 
 export default function Home() {
   return (
@@ -10,6 +11,7 @@ export default function Home() {
         <div className={styles.intro}>
           <h1>To get started, edit the page.tsx file.</h1>
           <HydrationMark />
+          <Probes />
           <p>
             Looking for a starting point or more instructions? Head over to{' '}
             <a
