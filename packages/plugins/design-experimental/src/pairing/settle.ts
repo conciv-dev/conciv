@@ -1,12 +1,13 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
 import {heldCorrespondence, type Correspondence} from '../components/fom-com.js'
-import {designErrors} from '../errors/errors.js'
+import {designErrors, type DesignError} from '../errors/errors.js'
 import type {ComponentCatalog} from '../model/component.js'
-import {SOLVED_KIND} from '../model/edge.js'
+import {SOLVED_KIND, type Edge, type EdgeKind} from '../model/edge.js'
 import {readAppearance} from '../model/appearance.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
 import {heldStampings, placeInstances, readSrcTree} from '../identity/trees.js'
+import {readSitePosition} from '../page/stamps.js'
 import {
   contentMoved,
   keysKnown,
@@ -18,9 +19,9 @@ import {
   seenAt,
   type Mapping,
   type Revision,
+  type StandingEntry,
 } from '../model/mapping.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
-import type {KeyedFile} from '../model/opening.js'
+import type {AnyNode, CssomNode, DomNode, FomNode, Measured, SrcNode} from '../model/nodes.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js'
@@ -29,12 +30,14 @@ import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {wrapperKind} from './wrappers.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
+import {KindMatchers} from '../services/matchers.js'
 import {ChosenStrategies} from '../services/chosen.js'
 import {ProjectComponents} from '../services/components.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer, type Reading} from '../services/measurer.js'
 import {ScorerFactory} from '../services/scorer.js'
+import type {Pairing} from '../services/pair.js'
 import type {CallerSession} from '../services/session.js'
 import {Covers, Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
@@ -72,6 +75,7 @@ type SettleAnswer = Answer<Mapping> & {
 }
 
 export type SettleServices =
+  | KindMatchers
   | Candidates
   | ChosenStrategies
   | DesignSource
@@ -92,25 +96,97 @@ const readRecordedWrappers = (recorded: Mapping | null): Mapping | null =>
 
 const NO_STAMPS: readonly PageStamp[] = []
 
-const NO_OPENINGS: readonly KeyedFile[] = []
-
 const NO_SEEN: readonly SeenNode[] = []
 
 const NOTHING_STAMPED = 0
 
-const seenStamped = (input: {readonly stamps: readonly PageStamp[]; readonly route: string}): readonly SeenNode[] =>
+const seenStamped = (input: {
+  readonly stamps: readonly PageStamp[]
+  readonly src: Tree<SrcNode>
+}): readonly SeenNode[] =>
   input.stamps.length === NOTHING_STAMPED
     ? NO_SEEN
-    : [
-        ...seenComponents(placeInstances(input.stamps).placed),
-        ...seenSource(readSrcTree({stamps: input.stamps, openings: NO_OPENINGS, route: input.route})),
-      ]
+    : [...seenComponents(placeInstances(input.stamps).placed), ...seenSource(input.src)]
+
+const authoredStamps = (input: {
+  readonly stamps: readonly PageStamp[]
+  readonly openings: MappingStore['openings']
+  readonly route: string
+}): Effect.Effect<Tree<SrcNode>, DesignError> =>
+  Effect.gen(function* () {
+    const files = [
+      ...new Set(
+        input.stamps.flatMap((stamp) => {
+          const at = readSitePosition(stamp.site)
+          return at === null ? [] : [at.file]
+        }),
+      ),
+    ]
+    const read = yield* Effect.forEach(files, input.openings)
+    return readSrcTree({
+      stamps: input.stamps,
+      openings: read.filter((file) => file !== null),
+      route: input.route,
+    })
+  })
 
 const UNMEASURED: Revision = 'unmeasured'
 
 const UNWRITTEN: Revision = 'unwritten'
 
 const NOTHING_LEFT = 0
+
+const ASKED_KINDS: readonly EdgeKind[] = [SOLVED_KIND, 'dom-cssom', 'fom-src']
+
+export const STYLE_DOOR = 'the style attribution'
+
+export const SOURCE_DOOR = 'the source pairing'
+
+const SPENT = 'the run spent its budget on the page solve and paired nothing of this kind'
+
+const UNREAD = 'the page read nothing of this model beyond its root, so there was nothing to pair'
+
+const ONLY_ROOT = 1
+
+type Joined = {
+  readonly edges: readonly Edge[]
+  readonly standings: readonly StandingEntry[]
+  readonly unreached: readonly Unreached[]
+}
+
+const NOTHING_JOINED: Joined = {edges: [], standings: [], unreached: []}
+
+const alsoPaired = (input: {
+  readonly kind: EdgeKind
+  readonly left: Tree<AnyNode>
+  readonly right: Tree<AnyNode>
+  readonly door: string
+  readonly recorded: Mapping | null
+  readonly pairing: Pairing
+  readonly ms: number
+}): Effect.Effect<Joined, DesignError> =>
+  Effect.gen(function* () {
+    if (input.ms === NOTHING_LEFT) return {...NOTHING_JOINED, unreached: [{door: input.door, reason: SPENT}]}
+    if (Object.keys(input.right.byKey).length <= ONLY_ROOT)
+      return {...NOTHING_JOINED, unreached: [{door: input.door, reason: UNREAD}]}
+    const answer = yield* runPairing({
+      kind: input.kind,
+      left: input.left,
+      right: input.right,
+      seeds: [],
+      previous: mappingOfKind(input.recorded, input.kind),
+      explained: null,
+      pairing: input.pairing,
+      deadline: {ms: input.ms},
+      rules: MEASURED_TOLERANCES,
+      dialect: NO_DIALECT,
+      band: MEASURED_BAND,
+      keep: CANDIDATES_KEPT,
+      revision: UNWRITTEN,
+    }).pipe(Effect.timeoutOption(input.ms))
+    if (Option.isNone(answer)) return {...NOTHING_JOINED, unreached: [{door: input.door, reason: SPENT}]}
+    return {edges: answer.value.value.edges, standings: answer.value.value.standings, unreached: []}
+  })
 
 const sayUnreached = (
   target: {readonly route: string; readonly design: DesignRef},
@@ -195,7 +271,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const store = yield* MappingStore
   const components = yield* ProjectComponents
   const strategies = yield* ChosenStrategies
-  const pairing = {
+  const pairing: Pairing = {
+    matchers: yield* KindMatchers,
     candidates: yield* Candidates,
     scorer: yield* ScorerFactory,
     solver: yield* Solver,
@@ -354,11 +431,31 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     design: absorbedUnits('fom-fom', absorbed.design),
     page: absorbedUnits('dom-dom', absorbed.page),
   }
+  const src = yield* authoredStamps({stamps: first.stamps, openings: store.openings, route: input.page.route})
+  const painted = yield* alsoPaired({
+    kind: 'dom-cssom',
+    left: first.dom,
+    right: first.cssom,
+    door: STYLE_DOOR,
+    recorded,
+    pairing,
+    ms: yield* remainingMs(input.deadline, startedAt),
+  })
+  const defined = yield* alsoPaired({
+    kind: 'fom-src',
+    left,
+    right: src,
+    door: SOURCE_DOOR,
+    recorded,
+    pairing,
+    ms: yield* remainingMs(input.deadline, startedAt),
+  })
+  const doors = [...unreached, ...painted.unreached, ...defined.unreached]
   const nodes = [
     ...seenDesign(left, unitKeys(absorbed.design)),
     ...seenPage(first.dom, readAppearance(first.cssom), unitKeys(absorbed.page)),
     ...seenStyles(first.cssom),
-    ...seenStamped({stamps: first.stamps, route: input.page.route}),
+    ...seenStamped({stamps: first.stamps, src}),
   ]
   const anchored = new Set(nodes.map((node) => seenAt(node)))
   const stampings = heldStampings({stamps: first.stamps, anchored})
@@ -381,6 +478,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
         ...related.edges,
         ...canonical.design.edges,
         ...canonical.page.edges,
+        ...painted.edges,
+        ...defined.edges,
       ],
       standings: [
         ...concluded.standings,
@@ -388,6 +487,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
         ...related.standings,
         ...canonical.design.standings,
         ...canonical.page.standings,
+        ...painted.standings,
+        ...defined.standings,
       ],
     }),
     observation,
@@ -411,6 +512,9 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     edges: settled.value.edges.length,
     designUnitsAbsorbed: absorbed.design.length,
     pageUnitsAbsorbed: absorbed.page.length,
+    decidedBy: ASKED_KINDS.map((kind) => `${kind}:${pairing.matchers.of(kind).named}`),
+    painted: painted.edges.length,
+    defined: defined.edges.length,
     complete: settled.complete && measured.complete,
     paired: true,
   })
@@ -420,7 +524,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     pending: [...settled.pending, ...measured.pending],
     paired: true,
     unserved: measured.unserved,
-    unreached,
+    unreached: doors,
     design: left,
     page: first.dom,
     cssom: first.cssom,

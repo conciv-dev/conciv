@@ -9,6 +9,7 @@ import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import type {Edit} from '../utils/bench/service.js'
 import {loadCorpusPage} from '../utils/corpus/corpus.js'
+import {testMatchers} from '../utils/matchers.js'
 
 describe('the bench', () => {
   it('counts every outcome apart, repeats itself, and flips only where a rename or a wrap moved a pair', async () => {
@@ -16,6 +17,7 @@ describe('the bench', () => {
     const nothingMoved = 0
     const page = await loadCorpusPage({page: 'chal1-figma', design: 'figma-tagged-nodes'})
     const pairing = {
+      matchers: testMatchers(),
       candidates: nearestCandidates,
       scorer: measuredScorer,
       solver: assignmentSolver,

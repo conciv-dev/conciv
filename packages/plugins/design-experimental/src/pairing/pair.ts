@@ -1,23 +1,44 @@
 import type {Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
+import type {EdgeKind} from '../model/edge.js'
 import type {Mapping} from '../model/mapping.js'
 import type {Answer} from '../model/tree.js'
+import type {KindMatchers, NamedMatcher} from '../services/matchers.js'
 import type {PairInput} from '../services/pair.js'
 import {carriedPairing, joinPairing, namePairing, undecided} from './joins.js'
-import {designStrategies, GUMTREE} from './registry.js'
 
 export const CANDIDATES_KEPT = 8
 
+export const IDENTICAL_KEYS = 'identical-keys'
+
+export const EXACT_LABEL = 'exact-label'
+
+export const CARRIED_SEEDS = 'carried-seeds'
+
+const NO_MATCHER = 'none'
+
 export type {PairInput}
 
-export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, DesignError> => {
-  const strategies = designStrategies()
-  if (input.kind === 'fom-dom') return strategies.byDefault('structure').use(input)
-  if (input.kind === 'fom-fom') {
-    const tree = strategies.named('structure', GUMTREE)
-    return tree === null ? undecided(input, 'no tree matcher is registered under the structure slot') : tree.use(input)
+const NO_TREE = 'no tree matcher is registered under the structure slot'
+
+const nothing = (why: string): NamedMatcher => ({named: NO_MATCHER, use: (input) => undecided(input, why)})
+
+export const kindMatchers = (input: {
+  readonly structure: NamedMatcher
+  readonly tree: NamedMatcher | null
+}): KindMatchers => {
+  const byKind: Readonly<Record<EdgeKind, NamedMatcher>> = {
+    'fom-dom': input.structure,
+    'fom-fom': input.tree ?? nothing(NO_TREE),
+    'dom-cssom': {named: IDENTICAL_KEYS, use: joinPairing},
+    'fom-src': {named: EXACT_LABEL, use: namePairing},
+    'fom-com': {named: CARRIED_SEEDS, use: carriedPairing},
+    'com-dom': {named: CARRIED_SEEDS, use: carriedPairing},
+    'com-src': {named: CARRIED_SEEDS, use: carriedPairing},
+    'dom-dom': {named: CARRIED_SEEDS, use: carriedPairing},
   }
-  if (input.kind === 'dom-cssom') return joinPairing(input)
-  if (input.kind === 'fom-src') return namePairing(input)
-  return carriedPairing(input)
+  return {of: (kind) => byKind[kind]}
 }
+
+export const runPairing = (input: PairInput): Effect.Effect<Answer<Mapping>, DesignError> =>
+  input.pairing.matchers.of(input.kind).use(input)
