@@ -146,7 +146,7 @@ function builtinHooks(): Hooks | undefined {
   }
 }
 
-export function stagedPath(root: string, specifier: string): string {
+function stagedPath(root: string, specifier: string): string {
   return join(root, 'node_modules', `${specifier}.js`)
 }
 
