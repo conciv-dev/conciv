@@ -262,6 +262,7 @@ const RUN_GAPS: readonly string[] = [
   'font size: the channel pairs to the page key 6, a marked-up fragment of the text run the design states, so a finding there reads the size that fragment inherits and not the size the whole run renders',
   'mixed content: readText in dom-reader joins the text nodes an element holds itself before readPageText appends the text of its children, so Hello <b>world</b> again reconstructs as Hello again world and a mixed run still reports a difference; carrying document order through the harvest is the fix and is out of scope',
   'a departure reported for an undeviated baseline is either a real departure in the recorded page or a defect in a reader, and nothing the harness measures separates the two, only a reader of this record can; the prior leans to a reader defect, because the page was recorded from a build of this design and the corpus claims no disagreement anywhere, its matched, error and spurious columns rating the pairing and never the page against the design',
+  'corpus fixture chal1-figma-div-dom.json holds two dom rows with no all field, which the row schema now requires, and no test in this suite loads that fixture, so the suite gates green over a fixture a reader of it would find invalid',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
 ]
 
@@ -315,6 +316,7 @@ const reprinted = (node: DomNode): DomNode => ({
     tag: node.tag,
     box: node.box,
     text: node.text,
+    rendered: node.rendered,
     marks: node.marks,
     role: node.role,
     label: node.label,
