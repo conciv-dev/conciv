@@ -196,7 +196,7 @@ describe('a padding is read from what the page states, side by side', () => {
     ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: {token: '--space-4'}}])
   })
 
-  it('reports a design that states no padding at all against a page that has one', () => {
+  it('reports a design that states no padding at all against a page that has one, saying the absence out loud rather than naming the zero token the project happens to carry', () => {
     expect(
       read({
         padding: NONE,
@@ -206,7 +206,7 @@ describe('a padding is read from what the page states, side by side', () => {
         ],
         properties: {'padding-left': '16px'},
       }),
-    ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: {token: '--space-0'}}])
+    ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: 'none'}])
   })
 
   it('asks nothing of a node whose design children paired below its own, because the inset of a grandchild is not a padding', () => {

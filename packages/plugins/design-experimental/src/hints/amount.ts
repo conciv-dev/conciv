@@ -18,6 +18,14 @@ export const AmountSchema = z.union([TokenSchema, RelationSchema])
 
 export type Amount = z.infer<typeof AmountSchema>
 
+export const AbsentSchema = z.literal('none')
+
+export type Absent = z.infer<typeof AbsentSchema>
+
+export const SpacedSchema = z.union([TokenSchema, RelationSchema, AbsentSchema])
+
+export type Spaced = z.infer<typeof SpacedSchema>
+
 export const PercentSchema = z.string().regex(/^-?\d+(\.\d+)?%$/, 'a percentage, such as 40% or -12.5%')
 
 export type Percent = z.infer<typeof PercentSchema>
