@@ -1,5 +1,7 @@
 import {z} from 'zod'
+import {readAppearance} from './appearance.js'
 import {BallotSchema, EdgeKindSchema, EdgeSchema, type Edge, type EdgeKind} from './edge.js'
+import type {CssomNode} from './nodes.js'
 import {RefSchema, type Ref} from './ref.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
 
@@ -95,6 +97,8 @@ export type PairedSides = {
   readonly right: Tree<Identified>
 }
 
+export type PaintedSides = PairedSides & {readonly styles: Tree<CssomNode>}
+
 const counted = (prints: readonly (Fingerprint | null)[]): Fingerprints => {
   const times: Record<string, number> = {}
   for (const print of prints) if (print !== null) times[print] = (times[print] ?? NONE) + ONCE
@@ -106,20 +110,29 @@ const printsPaired = (sides: PairedSides): readonly (Fingerprint | null)[] => [
   ...sides.mapping.edges.map((edge) => sides.right.byKey[edge.right.key]?.fingerprint ?? null),
 ]
 
-export const readPairedFingerprints = (sides: PairedSides): Fingerprints | null => {
+const printsPainted = (sides: PaintedSides): readonly Fingerprint[] => {
+  const painted = readAppearance(sides.styles)
+  return sides.mapping.edges.flatMap((edge) => {
+    const print = painted[edge.right.key]
+    return print === undefined ? [] : [print]
+  })
+}
+
+export const readPairedFingerprints = (sides: PaintedSides): Fingerprints | null => {
   const prints = printsPaired(sides)
-  return prints.some((print) => print === null) ? null : counted(prints)
+  return prints.some((print) => print === null) ? null : counted([...prints, ...printsPainted(sides)])
 }
 
 export const keysKnown = (sides: PairedSides): boolean =>
   sides.mapping.edges.every((edge) => sides.right.byKey[edge.right.key] !== undefined)
 
-export const contentMoved = (sides: PairedSides): boolean => {
+export const contentMoved = (sides: PaintedSides): boolean => {
   const was = sides.mapping.fingerprints
   if (was === null) return true
-  const now = counted(
-    [...Object.values(sides.left.byKey), ...Object.values(sides.right.byKey)].map((node) => node.fingerprint),
-  )
+  const now = counted([
+    ...[...Object.values(sides.left.byKey), ...Object.values(sides.right.byKey)].map((node) => node.fingerprint),
+    ...Object.values(readAppearance(sides.styles)),
+  ])
   return Object.entries(was).some(([print, times]) => (now[print] ?? NONE) < times)
 }
 
