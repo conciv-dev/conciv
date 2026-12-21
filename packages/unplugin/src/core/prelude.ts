@@ -1,5 +1,4 @@
 import {existsSync, readFileSync} from 'node:fs'
-import {mkdir, readdir, rm, writeFile} from 'node:fs/promises'
 import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
@@ -18,7 +17,11 @@ const BUNDLER_EXPORT = './bundler-hooks'
 
 const HOOKS_DIR = 'dist'
 
-const HOOKS_PACKAGE = '@conciv/hooks'
+const HOOKS_PREFIX = 'conciv-hooks/'
+
+const VIRTUAL_PREFIX = `virtual:${HOOKS_PREFIX}`
+
+const RESOLVED_PREFIX = `\0${VIRTUAL_PREFIX}`
 
 const HASHBANG = /^#![^\n]*\n?/u
 
@@ -32,16 +35,12 @@ const DIRECTIVE = /^(['"])[^'"\n]*\1[^\S\n]*(?:;|(?=\n)|$)/u
 
 const DECLARED_ENFORCE = /\benforce\s*:\s*(['"])(pre|post)\1/u
 
-const HOOKS_MANIFEST = `${JSON.stringify(
-  {name: HOOKS_PACKAGE, private: true, type: 'module', sideEffects: true, exports: {'./*': './*.js'}},
-  null,
-  2,
-)}\n`
-
-export {HOOKS_PACKAGE}
+export function hooksAliasId(name: string): string {
+  return `${HOOKS_PREFIX}${name}`
+}
 
 export function isAppModule(id: string, root: string): boolean {
-  if (id.startsWith('\0')) return false
+  if (id.startsWith('\0') || id.startsWith(VIRTUAL_PREFIX)) return false
   const path = id.split(/[?#]/u)[0] ?? ''
   if (!isScriptModule(path) || path.includes('node_modules')) return false
   return !relative(root, path).startsWith('..')
@@ -243,103 +242,73 @@ function byEnforce(halves: readonly (Hooks | undefined)[]): readonly Hooks[] {
     .toSorted((one, other) => evaluatedAfter(one.enforce) - evaluatedAfter(other.enforce))
 }
 
-function stagedPath(root: string, specifier: string): string {
-  return join(root, 'node_modules', `${specifier}.js`)
-}
+function withUniqueNames(halves: readonly Hooks[]): readonly Hooks[] {
+  const taken = new Map<string, number>()
 
-async function dropStale(directory: string, kept: readonly string[]): Promise<void> {
-  const staged = await readdir(directory).catch(() => [])
+  return halves.map((half) => {
+    const used = taken.get(half.name) ?? 0
+    taken.set(half.name, used + 1)
 
-  for (const file of staged)
-    if (file.endsWith('.js') && !kept.includes(basename(file, '.js')))
-      await rm(join(directory, file)).catch(() => undefined)
-}
-
-async function written(path: string, content: Buffer | string): Promise<void> {
-  const already = existsSync(path) ? readFileSync(path) : undefined
-
-  if (already !== undefined && already.equals(Buffer.from(content))) return
-
-  await writeFile(path, content)
-}
-
-async function staged({file, name}: Hooks, root: string): Promise<string | undefined> {
-  const directory = join(root, 'node_modules', HOOKS_PACKAGE)
-
-  try {
-    await mkdir(directory, {recursive: true})
-    await written(join(directory, 'package.json'), HOOKS_MANIFEST)
-    await written(join(directory, `${name}.js`), readFileSync(file))
-
-    return `${HOOKS_PACKAGE}/${name}`
-  } catch (error) {
-    log.error({
-      message: "a plugin's hooks could not be staged for the app, so they do not reach the page",
-      action: 'unplugin',
-      file,
-      error,
-    })
-
-    return undefined
-  }
+    return used === 0 ? half : {...half, name: `${half.name}-${used + 1}`}
+  })
 }
 
 export async function bundlerHalves(plugins: ConcivConfig['plugins'], root: string): Promise<readonly Hooks[]> {
   return byEnforce((await resolvedHalves(plugins, root)).map((halves) => halves.bundler))
 }
 
-export async function preludeSpecifiers(plugins: ConcivConfig['plugins'], root: string): Promise<readonly string[]> {
-  const halves = byEnforce((await resolvedHalves(plugins, root)).map((half) => half.page))
-  const specifiers = await Promise.all(halves.map((half) => staged(half, root)))
-  const kept = specifiers.filter((specifier) => specifier !== undefined)
+export async function pageHalves(plugins: ConcivConfig['plugins'], root: string): Promise<readonly Hooks[]> {
+  return withUniqueNames(byEnforce((await resolvedHalves(plugins, root)).map((halves) => halves.page)))
+}
 
-  await dropStale(
-    join(root, 'node_modules', HOOKS_PACKAGE),
-    kept.map((specifier) => basename(specifier)),
-  )
+function servedSource(file: string): string {
+  const source = halfSource(file)
 
-  return kept
+  if (source === '') {
+    log.error({
+      message: "a plugin's hooks could not be read when the page asked for them, so they do not reach it",
+      action: 'unplugin',
+      file,
+    })
+  }
+
+  return source
 }
 
 export function concivPrelude(plugins: ConcivConfig['plugins'], root: string): UnpluginOptions {
-  const specifiers = preludeSpecifiers(plugins, root)
-  const pruned = new Set<string>()
+  const halves = pageHalves(plugins, root)
   const claims = (id: string) => isAppModule(id, root)
-  const live = (specifier: string) => {
-    if (existsSync(stagedPath(root, specifier))) return true
-    if (!pruned.has(specifier)) {
-      pruned.add(specifier)
-      log.error({
-        message: "a plugin's staged hooks are gone from node_modules, so they stop reaching the page",
-        action: 'unplugin',
-        specifier,
-        file: stagedPath(root, specifier),
-      })
-    }
+  const named = async (id: string, prefix: string) => {
+    if (!id.startsWith(prefix)) return undefined
 
-    return false
+    const name = id.slice(prefix.length)
+
+    return (await halves).find((half) => half.name === name)
   }
   const transform = async (code: string, id: string) => {
     if (!claims(id)) return null
-    const injected = addPrelude(code, (await specifiers).filter(live))
+    const injected = addPrelude(
+      code,
+      (await halves).map((half) => `${VIRTUAL_PREFIX}${half.name}`),
+    )
 
     return injected === code ? null : injected
   }
+  const resolveId = async (id: string) =>
+    (await named(id, VIRTUAL_PREFIX)) === undefined ? null : `${RESOLVED_PREFIX}${id.slice(VIRTUAL_PREFIX.length)}`
+  const load = async (id: string) => {
+    const half = await named(id, RESOLVED_PREFIX)
 
-  const unwatched = join(root, 'node_modules', HOOKS_PACKAGE, '**')
+    return half === undefined ? null : servedSource(half.file)
+  }
 
   return {
     name: 'conciv:prelude',
     transformInclude: claims,
+    loadInclude: (id: string) => id.startsWith(RESOLVED_PREFIX),
     transform,
-    vite: {
-      apply: 'serve',
-      enforce: 'pre',
-      transform,
-      config: async () => ({
-        optimizeDeps: {exclude: [...(await specifiers)]},
-        server: {watch: {ignored: [unwatched]}},
-      }),
-    },
+    resolveId,
+    load,
+    vite: {apply: 'serve', enforce: 'pre', transform, resolveId, load},
   }
 }

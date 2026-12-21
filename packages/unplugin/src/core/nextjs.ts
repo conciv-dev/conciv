@@ -1,14 +1,14 @@
 import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
-import {join, resolve} from 'node:path'
+import {join, relative, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
 import getPort from 'get-port'
 import {z} from 'zod'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {readHostLogs, startHostLog} from './host-log.js'
-import {bundlerHalves, preludeSpecifiers} from './prelude.js'
+import {bundlerHalves, hooksAliasId, pageHalves} from './prelude.js'
 import {concivStateDir} from '@conciv/home/state-dir'
 import type * as Boot from './boot.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
@@ -22,7 +22,12 @@ const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
 type TurbopackConfig = {resolveAlias?: Record<string, unknown>; rules?: Record<string, unknown>; [key: string]: unknown}
 type WebpackEntry = () => Promise<Record<string, unknown>>
-type PreludeLoader = {readonly loader: string; readonly options: {readonly specifier: string; readonly root: string}}
+type PageHalf = {readonly file: string; readonly name: string}
+
+type PreludeLoader = {
+  readonly loader: string
+  readonly options: {readonly specifiers: readonly string[]; readonly root: string}
+}
 
 type BundlerLoader = {
   readonly loader: string
@@ -62,11 +67,23 @@ const PRELUDE_TEST = /\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/u
 
 const IN_DEPENDENCIES = /(?:^|[\\/])node_modules[\\/]/u
 
-async function preludeLoaders(plugins: ConcivConfig['plugins'], root: string): Promise<readonly PreludeLoader[]> {
-  const specifiers = await preludeSpecifiers(plugins, root)
-  const loader = fileURLToPath(new URL(PRELUDE_LOADER_FILE, import.meta.url))
+function fromRoot(root: string, file: string): string {
+  const path = relative(root, file).split(sep).join('/')
 
-  return specifiers.map((specifier) => ({loader, options: {specifier, root}}))
+  return path.startsWith('.') ? path : `./${path}`
+}
+
+function hooksAliases(halves: readonly PageHalf[], root: string): Record<string, string> {
+  return Object.fromEntries(halves.map((half) => [hooksAliasId(half.name), fromRoot(root, half.file)]))
+}
+
+function preludeLoaders(halves: readonly PageHalf[], root: string): readonly PreludeLoader[] {
+  if (halves.length === 0) return []
+
+  const loader = fileURLToPath(new URL(PRELUDE_LOADER_FILE, import.meta.url))
+  const specifiers = halves.map((half) => hooksAliasId(half.name))
+
+  return [{loader, options: {specifiers, root}}]
 }
 
 async function bundlerLoaders(plugins: ConcivConfig['plugins'], root: string): Promise<readonly BundlerLoader[]> {
@@ -196,13 +213,15 @@ export async function withConciv<T extends object>(
   for (const [key, value] of Object.entries(concivEnv)) {
     if (process.env[key] === undefined) process.env[key] = value
   }
-  const preludeUse = await preludeLoaders(options.plugins, process.cwd())
+  const halves = await pageHalves(options.plugins, process.cwd())
+  const preludeUse = preludeLoaders(halves, process.cwd())
   const hooksUse = await bundlerLoaders(options.plugins, process.cwd())
   const prelude = preludeRules(base.turbopack?.rules, process.cwd(), preludeUse, hooksUse)
+  const aliases = hooksAliases(halves, process.cwd())
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}
-    const alias: Record<string, string | false> = {...resolveConfig.alias}
+    const alias: Record<string, string | false> = {...resolveConfig.alias, ...aliases}
     if (context.nextRuntime === 'edge') for (const entry of EDGE_REGISTER_ENTRIES) alias[entry] = false
     resolveConfig.alias = alias
     config.resolve = resolveConfig
@@ -214,8 +233,11 @@ export async function withConciv<T extends object>(
     ...nextConfig,
     env: {...userEnv, ...concivEnv},
     serverExternalPackages,
-    turbopack:
-      prelude === undefined ? {...base.turbopack} : {...base.turbopack, rules: {...base.turbopack?.rules, ...prelude}},
+    turbopack: {
+      ...base.turbopack,
+      ...(Object.keys(aliases).length === 0 ? {} : {resolveAlias: {...base.turbopack?.resolveAlias, ...aliases}}),
+      ...(prelude === undefined ? {} : {rules: {...base.turbopack?.rules, ...prelude}}),
+    },
     webpack,
   }
 }

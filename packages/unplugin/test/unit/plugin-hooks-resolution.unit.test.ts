@@ -2,31 +2,46 @@ import {mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
-import {preludeSpecifiers} from '../../src/core/prelude.js'
+import {pageHalves} from '../../src/core/prelude.js'
 
 describe('finding the half of a plugin that the page loads', () => {
-  it('takes the file its manifest exports, falls back to the built path, stages the widget app beside them, and skips a plugin that declares no hooks', async () => {
+  it('takes the file its manifest exports, falls back to the built path, lists the widget app beside them, skips a plugin that declares no hooks, and keeps two plugins of the same basename apart', async () => {
     const root = tempDir('hooks-')
-    const plugin = (name: string, manifest: object, half?: string): string => {
-      const directory = join(root, name)
+    const plugin = (path: string, manifest: object, half?: string): string => {
+      const directory = join(root, path)
       mkdirSync(join(directory, 'dist'), {recursive: true})
-      writeFileSync(join(directory, 'package.json'), JSON.stringify({name, version: '0.0.0', ...manifest}))
+      writeFileSync(join(directory, 'package.json'), JSON.stringify({name: path, version: '0.0.0', ...manifest}))
       if (half !== undefined) writeFileSync(join(directory, 'dist', 'runtime-entry.js'), half)
       return directory
     }
     const declared = {exports: {'./runtime-entry': './dist/runtime-entry.js'}}
     const plain = {exports: {'.': './dist/index.js'}}
 
-    const specifiers = await preludeSpecifiers(
+    const halves = await pageHalves(
       [
         plugin('exported-hooks', declared, 'export {}\n'),
         plugin('built-hooks', plain, 'export {}\n'),
         plugin('no-hooks', plain),
         plugin('unreadable-hooks', declared),
+        plugin('nested/shared-name', plain, 'export {}\n'),
+        plugin('shared-name', plain, 'export {}\n'),
       ],
       root,
     )
 
-    expect(specifiers).toEqual(['@conciv/hooks/app', '@conciv/hooks/exported-hooks', '@conciv/hooks/built-hooks'])
+    expect(halves.map((half) => half.name)).toEqual([
+      'app',
+      'exported-hooks',
+      'built-hooks',
+      'shared-name',
+      'shared-name-2',
+    ])
+
+    expect(halves.slice(1).map((half) => half.file)).toEqual([
+      join(root, 'exported-hooks', 'dist', 'runtime-entry.js'),
+      join(root, 'built-hooks', 'dist', 'runtime-entry.js'),
+      join(root, 'nested', 'shared-name', 'dist', 'runtime-entry.js'),
+      join(root, 'shared-name', 'dist', 'runtime-entry.js'),
+    ])
   })
 })

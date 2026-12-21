@@ -1,9 +1,10 @@
 import {execFileSync} from 'node:child_process'
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
-import {addPrelude, preludeSpecifiers} from '../../src/core/prelude.js'
+import {addPrelude, pageHalves} from '../../src/core/prelude.js'
 
 describe('the order a plugin\u2019s hooks run in on the page', () => {
   type Declared = {readonly name: string; readonly enforce: 'pre' | 'post' | undefined}
@@ -36,7 +37,14 @@ describe('the order a plugin\u2019s hooks run in on the page', () => {
     })
 
     const page = join(root, 'page.mjs')
-    writeFileSync(page, addPrelude("export const page = 'ran'\n", await preludeSpecifiers(entries, root)))
+    const halves = await pageHalves(entries, root)
+    writeFileSync(
+      page,
+      addPrelude(
+        "export const page = 'ran'\n",
+        halves.map((found) => pathToFileURL(found.file).href),
+      ),
+    )
     execFileSync(process.execPath, [page], {cwd: root, stdio: 'pipe'})
 
     return readFileSync(record, 'utf8').split('\n').filter(Boolean)

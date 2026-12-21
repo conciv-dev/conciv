@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {addPrelude, withRuntimeImport} from '../../src/core/prelude.js'
 
 describe('prepending a plugin half to a module the app loads', () => {
-  const HOOKS = '@conciv/hooks/app'
+  const HOOKS = 'virtual:conciv-hooks/app'
   const injected = `import ${JSON.stringify(HOOKS)}\n`
 
   it('lands after the whole directive prologue, keeps a hashbang first, and prepends once', () => {

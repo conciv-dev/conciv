@@ -17,11 +17,13 @@ describe('withConciv', () => {
     loaders: [
       {
         loader: expect.stringContaining('prelude-loader'),
-        options: {specifier: '@conciv/hooks/app', root: process.cwd()},
+        options: {specifiers: ['conciv-hooks/app'], root: process.cwd()},
       },
     ],
     condition: {not: {path: expect.any(RegExp)}},
   }
+
+  const hooksAlias = {'conciv-hooks/app': expect.stringContaining('/dist/runtime-entry.js')}
 
   const builtinRules = {rules: Object.fromEntries(SCRIPT_GLOBS.map((glob) => [glob, [builtinRule]]))}
 
@@ -98,7 +100,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {...builtinRules},
+        turbopack: {resolveAlias: {...hooksAlias}, ...builtinRules},
         webpack: expect.any(Function),
       }),
     },
@@ -125,7 +127,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {resolveAlias: {lodash: 'lodash-es'}, ...builtinRules},
+        turbopack: {resolveAlias: {lodash: 'lodash-es', ...hooksAlias}, ...builtinRules},
         webpack: expect.any(Function),
       }),
     },
@@ -142,7 +144,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {...builtinRules},
+        turbopack: {resolveAlias: {...hooksAlias}, ...builtinRules},
         webpack: expect.any(Function),
       }),
     },
@@ -190,6 +192,7 @@ describe('withConciv', () => {
     expect(edge?.resolve?.alias).toEqual({
       '@conciv/it/plugin/nextjs': false,
       '@conciv/unplugin/nextjs': false,
+      ...hooksAlias,
       user: 'kept',
     })
 
@@ -197,7 +200,7 @@ describe('withConciv', () => {
       {entry: async () => ({main: './main.js'})},
       {nextRuntime: 'nodejs', dev: true, dir: project, config: {pageExtensions: ['tsx', 'ts']}},
     )
-    expect(node?.resolve?.alias).toEqual({user: 'kept'})
+    expect(node?.resolve?.alias).toEqual({...hooksAlias, user: 'kept'})
     await expect(node?.entry?.()).resolves.toEqual({
       main: './main.js',
       instrumentation: {
