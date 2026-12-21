@@ -11,11 +11,15 @@ Every lane reports by writing one markdown file into `~/.claude/inbox/design-sto
 lane, as its last act after committing. The orchestrator watches that directory and is woken by the file,
 so a lane never has to be scraped out of its pane.
 
-Two artefacts are generated, not written, and a lane may generate both because generating is not
-verifying: the migration (`pnpm exec drizzle-kit generate`, then `pnpm gen-migrations`) and the public-API
-snapshot (`pnpm gen-api`, which runs tsnapi's own CLI with `--allow-breaking` and writes where the api test
-reads). Vitest's `-u` cannot do the second: it refuses to auto-update a breaking API change, which is what
-every one of these tasks produces, so hand-writing that snapshot was costing a round trip per lane.
+**There is no public-API snapshot on this package any more.** It was a private, unpublished package whose
+API this work changes on every task, so the snapshot caught nothing and cost a round trip per lane: the
+runner refuses to auto-update across a breaking change, tsnapi's CLI needs a built `dist` that a lane may
+not build, and three lanes hand-wrote it before the orchestrator corrected it by hand. The test, its 236K
+of snapshots and the generating script are deleted, and they come back when the package is published and
+its API is worth defending.
+
+The migration is still generated, never written, and a lane may generate it because generating is not
+verifying: `pnpm exec drizzle-kit generate`, then `pnpm gen-migrations`.
 
 House rules every brief repeats: functions not classes, no IIFEs, no code comments at all, no
 module-level state, the word "judge" appears nowhere, never raise `testBudget`, state is created by its

@@ -4427,9 +4427,6 @@ importers:
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
-      tsnapi:
-        specifier: 'catalog:'
-        version: 1.6.1(@devframes/agentic@1.2.6(crossws@0.4.17(srvx@1.0.8))(devframe@1.2.6)(ocache@0.3.2))(ocache@0.3.2)(srvx@1.0.8)(vitest@5.1.0)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

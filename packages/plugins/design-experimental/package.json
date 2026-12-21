@@ -24,7 +24,6 @@
   "scripts": {
     "build": "pnpm run build:css && tsdown && vite build",
     "build:css": "node scripts/build-css.ts",
-    "gen-api": "tsnapi . --update --allow-breaking --output-dir test/unit/__snapshots__/tsnapi/@conciv/plugin-design-experimental",
     "gen-migrations": "node scripts/gen-migrations.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
@@ -59,7 +58,6 @@
     "drizzle-kit": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
-    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
     "unplugin-solid": "catalog:",
