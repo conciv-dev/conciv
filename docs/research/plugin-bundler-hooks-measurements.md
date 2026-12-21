@@ -241,3 +241,116 @@ once per prelude on the Turbopack side. Idempotence is a requirement of the shap
 **Not measured.** A hook that needs the _post_-transform code (both paths gave it the raw source), a hook returning a
 promise of its own, the webpack and rspack adapters of the same part, and whether Turbopack's loader order is stable
 when several loaders are attached by different rules.
+
+## Q6 — can a Turbopack loader reach the engine over its rpc socket?
+
+Q1 concluded the engine was unreachable from a loader, but it only tried three routes and never tried the address.
+This one does. **Measured in** `apps/examples/nextjs-app` with the built loader patched to read
+`process.env.CONCIV_OPTIONS`, take the port out of it, and `fetch` the engine's own unauthenticated health route
+(`/health`, `packages/backend-defaults/src/engine/app.ts:397`, defined before any auth middleware), from an **async**
+loader function. Every readout below is from that patched loader; it was restored and the package rebuilt afterwards.
+
+### 1. Is `CONCIV_OPTIONS` there, and what port does it name?
+
+```json
+{
+  "optionsPresent": true,
+  "optionsLength": 195,
+  "port": 25017,
+  "parseError": null,
+  "optionsVerbatim": "{\"plugins\":[\"./node_modules/@conciv/plugin-test-runner\",\"./node_modules/@conciv/plugin-tanstack\",\"./node_modules/@conciv/plugin-viewport\",\"./node_modules/@conciv/plugin-whiteboard\"],\"port\":25017}"
+}
+```
+
+Yes — the loader worker inherits the config's environment whole, and the port is in it, read exactly as
+`loadedEnginePort()` reads it.
+
+### 2. Does a fetch from inside the loader get an answer?
+
+```
+5 layout.tsx                | spec: conciv-early/app             | ok: True | status: 200 | ms: 6
+6 layout.tsx                | spec: conciv-early/plugin-viewport | ok: True | status: 200 | ms: 1
+7 page.tsx                  | spec: conciv-early/app             | ok: True | status: 200 | ms: 1
+8 page.tsx                  | spec: conciv-early/plugin-viewport | ok: True | status: 200 | ms: 0
+9 instrumentation-client.ts | spec: conciv-early/app             | ok: True | status: 200 | ms: 2
+10 instrumentation-client.ts| spec: conciv-early/plugin-viewport | ok: True | status: 200 | ms: 2
+
+body: {"ok":true,"harness":"claude","id":"eng_29628aa0b0014kHFK7mwYaa944"}
+```
+
+Confirmed from the shell against the same port while that server ran:
+
+```sh
+$ lsof -ti tcp:25017 -sTCP:LISTEN
+17847                                   # the next-server process itself
+$ curl -s http://127.0.0.1:25017/health
+{"ok":true,"harness":"claude","id":"eng_29628aa0b0014kHFK7mwYaa944"}
+```
+
+**Yes.** A loader reaches the running engine over loopback in 0–6 ms and gets the engine's own answer, including its
+id. The engine has no handle in that process, but it has an address, and the address answers.
+
+### 3. Cold start versus warm
+
+Cold (`.next` removed): 10 loader calls for one page load — five modules, each compiled once per configured prelude —
+of which the first four (all `instrumentation.ts`) were refused and the last six answered 200.
+
+Warm restart with `.next` kept, **loader file changed** since the cold run: 6 calls, and the very first one answered in
+16 ms, because `instrumentation.ts` came from cache and the engine was already up.
+
+Warm restart with `.next` kept and the **loader file untouched**: the page served `http 200` and the report file was
+never created — `wc: /tmp/q6-loader.ndjson: open: No such file or directory`. **Zero loader calls.**
+
+That last pair refines Q4: Turbopack's loader cache keys on the loader's own content. An unchanged loader on a warm
+start does not run at all, which is why Q4's file was never rewritten; a changed loader invalidates the cache and runs
+again. So "the loader can call the engine" is true only of the runs where the loader runs, and whether it runs is not
+something the hook controls.
+
+### 4. The window before the engine is up
+
+The engine boots from Next's instrumentation, so the modules compiled to get there run first. With absolute
+timestamps per call and a shell watcher polling `lsof -ti tcp:25017 -sTCP:LISTEN` every 100 ms:
+
+```
+2026-12-21T01:16:17.862Z  call 1  instrumentation.ts  ECONNREFUSED  (13 ms)
+2026-12-21T01:16:17.877Z  call 2  instrumentation.ts  ECONNREFUSED  (1 ms)
+2026-12-21T01:16:18.050Z  call 3  instrumentation.ts  ECONNREFUSED  (1 ms)
+2026-12-21T01:16:18.053Z  call 4  instrumentation.ts  ECONNREFUSED  (1 ms)
+2026-12-21T01:16:18.660Z  engine starts listening on 25017            ← port watcher
+…
+2026-12-21T01:16:53.059Z  call 5  layout.tsx          200  (5 ms)
+2026-12-21T01:16:53.172Z  call 10 instrumentation-client.ts  200  (2 ms)
+```
+
+The window is the compilation of `instrumentation.ts` itself plus a few hundred milliseconds — about **800 ms** here,
+from the first loader call to the engine's listener. Inside it the call fails **instantly** with `ECONNREFUSED`
+(0–13 ms), not a hang, so an unguarded call costs nothing but an error.
+
+Waiting it out from the loader, however, deadlocks the thing you are waiting for. An earlier version of this probe
+polled `/health` for 20 s on its first call, which was a call on `instrumentation.ts` — the module whose compilation
+boots the engine. All 80 attempts were refused (`firstOkAfterMs: null`), because the engine could not start until the
+module finished compiling, and the module could not finish until the poll gave up.
+
+### 5. Is an async loader honoured for a fetch?
+
+Every readout in this section comes from a loader function declared `async` that awaits `fetch` before returning, and
+every page load returned `http 200`. Part 8's finding holds for I/O as well as for `import()`: the loader function may
+await; only the loader module's top level may not.
+
+### Cost, since the answer is yes
+
+A cold page load of this three-file app invoked the loader **10 times** (5 modules × 2 configured preludes), 14 times
+across the two starts Next requires. A naive publish-per-module would therefore make one engine call per module per
+configured plugin — ten for a page with three source files, growing with both — and in this app six of those ten
+answer, four cannot.
+
+**Conclusion.** Yes: a Turbopack loader can reach the engine over its own rpc socket and get an answer, because
+`CONCIV_OPTIONS` carries the port into the worker. It is usable for a read, with three conditions a design has to
+respect: calls made while `instrumentation.ts` compiles are refused for about 800 ms and must be tolerated rather than
+awaited, the loader may not run at all on a warm start so no exchange can be required for correctness, and the call
+count is per module per plugin, so anything chatty needs a cache in the worker.
+
+**Not measured.** An authenticated rpc procedure (only the unauthenticated `/health` was called, so nothing proves a
+loader can call a procedure needing the engine token, which is not in `CONCIV_OPTIONS`); a write that changes engine
+state; the webpack (non-Turbopack) Next path; and whether the port in `CONCIV_OPTIONS` can go stale when the engine
+picks a different port than the config recorded.
