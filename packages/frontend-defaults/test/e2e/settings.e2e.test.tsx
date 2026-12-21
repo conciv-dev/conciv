@@ -473,6 +473,18 @@ describe('the general settings change the panel', () => {
 
     expect(await screen.findByRole('separator', {name: 'Resize quick terminal height'})).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    cleanup()
+
+    const docked = shellEngine()
+    const dockedPane = await addSession(docked, 'Docked')
+    const dockedHistory = createMemoryHistory({
+      initialEntries: [`/quick?panes=${JSON.stringify([dockedPane])}&focus=0`],
+    })
+    await mountShell({engine: docked, settings: {surface: 'dock'}, history: dockedHistory})
+
+    expect(await screen.findByRole('separator', {name: 'Resize quick terminal height'})).toBeVisible()
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(dockedHistory.location.pathname).toBe('/quick')
   })
 
   test('a launcher and an open on load set by the page are shown locked in settings, and the page opens the panel even while the preferences never load', async () => {

@@ -32,10 +32,10 @@ function useSearchOpen(): () => boolean {
 }
 
 export function usePanelOpen(): () => boolean {
-  const shutterOpen = useSearchOpen()
+  const searchOpen = useSearchOpen()
   const onPanel = latestMatch({to: '/panel', fuzzy: true})
   const onClosed = latestMatch({to: '/'})
-  return () => shutterOpen() && (onPanel() || onClosed())
+  return () => searchOpen() && (onPanel() || onClosed())
 }
 
 function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?: typeof SYSTEM_MOVE}): Promise<void> {
@@ -150,13 +150,14 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const settings = useSettings()
     const preferences = usePreferences()
     const addressOpen = useSearchOpen()
+    const onPanel = latestMatch({to: '/panel', fuzzy: true})
     const onClosed = latestMatch({to: '/'})
     const openOnLoad = () => {
       if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) void commands.openPanel(SYSTEM_MOVE)
     }
     const armOpenOnLoad = createReaction(openOnLoad)
     onMount(() => {
-      if (settings.surface === 'dock' && !addressOpen()) void commands.openPanel(SYSTEM_MOVE)
+      if (settings.surface === 'dock' && onPanel() && !addressOpen()) void commands.openPanel(SYSTEM_MOVE)
       if (settings.fromHost.defaultOpen) {
         if (onClosed() && settings.defaultOpen) void commands.openPanel(SYSTEM_MOVE)
       }
