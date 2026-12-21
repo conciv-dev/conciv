@@ -86,7 +86,6 @@ describe('a design frame is related to the component the code renders', () => {
         fingerprint: null,
         appearance: null,
         unitKey: null,
-        facts: null,
       },
     ])
   })

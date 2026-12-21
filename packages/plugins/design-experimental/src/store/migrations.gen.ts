@@ -284,5 +284,28 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797871342000,
     "hash": "3a273df23ee7e42eac51df286766551bef353dcbfe3c2ab4726a23dc894580ee",
     "name": "20261221164222_wrapper_costs"
+  },
+  {
+    "sql": [
+      "PRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_observations` (\n\t`object_id` text NOT NULL,\n\t`revision` integer NOT NULL,\n\t`width` integer NOT NULL,\n\t`width_from` integer NOT NULL,\n\t`width_to` integer NOT NULL,\n\t`width_from_edge` text DEFAULT 'range' NOT NULL,\n\t`width_to_edge` text DEFAULT 'range' NOT NULL,\n\t`parent_key` text,\n\t`name` text,\n\t`box_x` real,\n\t`box_y` real,\n\t`box_w` real,\n\t`box_h` real,\n\t`text` text,\n\t`fingerprint` text,\n\t`appearance` text,\n\t`unit_key` text,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `observations_pk` PRIMARY KEY(`object_id`, `revision`),\n\tCONSTRAINT `fk_observations_object_id_objects_object_id_fk` FOREIGN KEY (`object_id`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT `fk_observations_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`)\n);\n",
+      "\nINSERT INTO `__new_observations`(`object_id`, `revision`, `width`, `width_from`, `width_to`, `width_from_edge`, `width_to_edge`, `parent_key`, `name`, `box_x`, `box_y`, `box_w`, `box_h`, `text`, `fingerprint`, `appearance`, `unit_key`, `at`) SELECT `object_id`, `revision`, `width`, `width_from`, `width_to`, `width_from_edge`, `width_to_edge`, `parent_key`, `name`, `box_x`, `box_y`, `box_w`, `box_h`, `text`, `fingerprint`, `appearance`, `unit_key`, `at` FROM `observations`;",
+      "\nDROP TABLE `observations`;",
+      "\nALTER TABLE `__new_observations` RENAME TO `observations`;",
+      "\nPRAGMA foreign_keys=ON;",
+      "\nPRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_edges` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` integer NOT NULL,\n\t`at` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`left_object` text NOT NULL,\n\t`right_object` text,\n\t`state` text NOT NULL,\n\t`runs` integer NOT NULL,\n\t`missing` integer NOT NULL,\n\t`relation` text,\n\t`confidence` real,\n\t`margin` real,\n\t`pinned` integer,\n\t`reason` text,\n\t`reason_detail` text,\n\t`moved_from` text,\n\t`moved_why` text,\n\t`cover_id` text,\n\t`cover_level` integer,\n\tCONSTRAINT `fk_edges_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),\n\tCONSTRAINT `fk_edges_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`),\n\tCONSTRAINT `fk_edges_left_object_objects_object_id_fk` FOREIGN KEY (`left_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT `fk_edges_right_object_objects_object_id_fk` FOREIGN KEY (`right_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT \"edges_cover\" CHECK((\"cover_id\" is null) = (\"cover_level\" is null)),\n\tCONSTRAINT \"edges_shape\" CHECK((\"state\" = 'orphan' and \"right_object\" is null and \"relation\" is null and \"confidence\" is null and \"margin\" is null and \"pinned\" is null and \"reason\" is null) or (\"state\" <> 'orphan' and \"right_object\" is not null and \"relation\" is not null and \"confidence\" is not null and \"margin\" is not null and \"pinned\" is not null and \"reason\" is not null))\n);\n",
+      "\nINSERT INTO `__new_edges`(`seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `pinned`, `reason`, `reason_detail`, `moved_from`, `moved_why`, `cover_id`, `cover_level`) SELECT `seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `pinned`, `reason`, `reason_detail`, `moved_from`, `moved_why`, `cover_id`, `cover_level` FROM `edges`;",
+      "\nDROP TABLE `edges`;",
+      "\nALTER TABLE `__new_edges` RENAME TO `edges`;",
+      "\nPRAGMA foreign_keys=ON;",
+      "\nCREATE INDEX `observations_width` ON `observations` (`object_id`,`width_from`,`width_to`,`revision`);",
+      "\nCREATE UNIQUE INDEX `edges_pair` ON `edges` (`target_id`,`revision`,`kind`,`left_object`,coalesce(\"right_object\", ''));",
+      "\nCREATE INDEX `runs_target` ON `runs` (`target_id`);"
+    ],
+    "bps": true,
+    "folderMillis": 1797872812000,
+    "hash": "d186de9bdd06f444d2e3476570178792b6e2e8485ccbfd97cc8b3e64cb450247",
+    "name": "20261221170652_derivable_columns"
   }
 ]

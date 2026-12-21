@@ -37,7 +37,6 @@ export type SeenNode = {
   readonly fingerprint: string | null
   readonly appearance: string | null
   readonly unitKey: string | null
-  readonly facts: Readonly<Record<string, unknown>> | null
 }
 
 type Parented<N> = {readonly children: readonly N[]}
@@ -63,15 +62,6 @@ export const seenDesign = (tree: Tree<FomNode>, units: Units): readonly SeenNode
     fingerprint: node.fingerprint,
     appearance: null,
     unitKey: units.get(key) ?? null,
-    facts: {
-      kind: node.kind,
-      fills: node.fills,
-      autoLayout: node.autoLayout,
-      sizing: node.sizing,
-      constraints: node.constraints,
-      variables: node.variables,
-      variants: node.variants,
-    },
   }))
 }
 
@@ -87,7 +77,6 @@ export const seenPage = (tree: Tree<DomNode>, appearance: Appearance, units: Uni
     fingerprint: node.fingerprint,
     appearance: appearance[key] ?? null,
     unitKey: units.get(key) ?? null,
-    facts: {role: node.role, label: node.label, marks: node.marks},
   }))
 }
 
@@ -101,7 +90,6 @@ const anchor = (model: Model, key: string): SeenNode => ({
   fingerprint: null,
   appearance: null,
   unitKey: null,
-  facts: null,
 })
 
 export const seenStyles = (tree: Tree<CssomNode>): readonly SeenNode[] =>

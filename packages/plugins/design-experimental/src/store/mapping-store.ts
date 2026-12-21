@@ -1,6 +1,7 @@
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
 import {and, count, countDistinct, desc, eq, gte, isNotNull, isNull, lte, sql} from 'drizzle-orm'
+import {alias} from 'drizzle-orm/sqlite-core'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Log} from '@conciv/backend-plugin-api/effect'
@@ -29,7 +30,7 @@ import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
 import {CHECKOUT_SCOPED, objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
-import {intervalOfObservation, type SeenNode} from './seen.js'
+import {intervalOfObservation, observationOfWidth, type SeenNode} from './seen.js'
 import {ballots, edges, objects, observations, openings, runs, settings, targets} from './store-schema.js'
 
 const makeStoreDb = makeWithDefaults()
@@ -163,12 +164,10 @@ export const readRevision = (
   revision: Revision,
 ): Effect.Effect<Mapping, DesignError> =>
   Effect.gen(function* () {
-    const edgeRows = yield* db
-      .select()
-      .from(edges)
-      .where(and(eq(edges.target, target), eq(edges.revision, namedRun(revision))))
-      .orderBy(edges.seq)
-      .pipe(Effect.mapError(storeFailed))
+    const edgeRows = yield* selectEdges(db, and(eq(edges.target, target), eq(edges.revision, namedRun(revision)))).pipe(
+      Effect.map((rows) => rows.map(edgeFacts)),
+      Effect.mapError(storeFailed),
+    )
     const ballotRows = yield* db
       .select()
       .from(ballots)
@@ -194,32 +193,49 @@ const window = (
   input.revision === undefined ? undefined : eq(revision, namedRun(input.revision)),
 ]
 
-type StoredEdge = typeof edges.$inferSelect
+const leftObjects = alias(objects, 'left_objects')
+
+const rightObjects = alias(objects, 'right_objects')
+
+type StoredEdge = {
+  readonly edge: typeof edges.$inferSelect
+  readonly leftKey: string
+  readonly rightKey: string | null
+}
 
 type StoredBallot = typeof ballots.$inferSelect
 
+const selectEdges = (db: StoreDatabase, where: ReturnType<typeof and>) =>
+  db
+    .select({edge: edges, leftKey: leftObjects.key, rightKey: rightObjects.key})
+    .from(edges)
+    .innerJoin(leftObjects, eq(edges.leftObject, leftObjects.id))
+    .leftJoin(rightObjects, eq(edges.rightObject, rightObjects.id))
+    .where(where)
+    .orderBy(edges.seq)
+
 const edgeFacts = (row: StoredEdge): EdgeFacts => ({
-  seq: row.seq,
-  revision: nameRun(row.revision),
-  at: row.at,
-  kind: row.kind,
-  leftObject: row.leftObject,
-  rightObject: row.rightObject,
+  seq: row.edge.seq,
+  revision: nameRun(row.edge.revision),
+  at: row.edge.at,
+  kind: row.edge.kind,
+  leftObject: row.edge.leftObject,
+  rightObject: row.edge.rightObject,
   leftKey: row.leftKey,
   rightKey: row.rightKey,
-  state: row.state,
-  runs: row.runs,
-  missing: row.missing,
-  relation: row.relation,
-  confidence: row.confidence,
-  margin: row.margin,
-  pinned: row.pinned,
-  reason: row.reason,
-  reasonDetail: row.reasonDetail,
-  movedFrom: row.movedFrom,
-  movedWhy: row.movedWhy,
-  coverId: row.coverId,
-  coverLevel: row.coverLevel,
+  state: row.edge.state,
+  runs: row.edge.runs,
+  missing: row.edge.missing,
+  relation: row.edge.relation,
+  confidence: row.edge.confidence,
+  margin: row.edge.margin,
+  pinned: row.edge.pinned,
+  reason: row.edge.reason,
+  reasonDetail: row.edge.reasonDetail,
+  movedFrom: row.edge.movedFrom,
+  movedWhy: row.edge.movedWhy,
+  coverId: row.edge.coverId,
+  coverLevel: row.edge.coverLevel,
 })
 
 const ballotFacts = (row: StoredBallot): BallotFacts => ({
@@ -239,7 +255,7 @@ type StoredObservation = typeof observations.$inferSelect
 const observationFacts = (row: StoredObservation): ObservationFacts => ({
   object: row.object,
   revision: nameRun(row.revision),
-  observation: row.observation,
+  observation: observationOfWidth(row.width),
   width: row.width,
   widthFrom: row.widthFrom,
   widthTo: row.widthTo,
@@ -254,7 +270,6 @@ const observationFacts = (row: StoredObservation): ObservationFacts => ({
   text: row.text,
   fingerprint: row.fingerprint,
   unitKey: row.unitKey,
-  facts: row.facts,
   at: row.at,
 })
 
@@ -386,15 +401,10 @@ const factsAt = (
   target: number,
   revision: Revision,
 ): Effect.Effect<readonly EdgeFacts[], DesignError> =>
-  db
-    .select()
-    .from(edges)
-    .where(and(eq(edges.target, target), eq(edges.revision, namedRun(revision))))
-    .orderBy(edges.seq)
-    .pipe(
-      Effect.map((rows) => rows.map(edgeFacts)),
-      Effect.mapError(storeFailed),
-    )
+  selectEdges(db, and(eq(edges.target, target), eq(edges.revision, namedRun(revision)))).pipe(
+    Effect.map((rows) => rows.map(edgeFacts)),
+    Effect.mapError(storeFailed),
+  )
 
 const readNode = (facts: EdgeFacts) => `${facts.kind}|${facts.leftKey}|${facts.rightKey ?? ''}`
 
@@ -653,7 +663,6 @@ export const mappingStoreLayer = (project: string) =>
                 const sightings = input.nodes.map((node) => ({
                   object: objectId({target: objectScope, model: node.model, key: node.key}),
                   revision: minted,
-                  observation,
                   width: interval.width,
                   widthFrom: interval.from,
                   widthTo: interval.to,
@@ -669,14 +678,18 @@ export const mappingStoreLayer = (project: string) =>
                   fingerprint: node.fingerprint,
                   appearance: node.appearance,
                   unitKey: node.unitKey,
-                  facts: node.facts,
                   at: stamped,
                 }))
                 for (const batch of chunked(sightings)) yield* tx.insert(observations).values(batch)
                 for (const batch of chunked(rows))
-                  yield* tx
-                    .insert(edges)
-                    .values(batch.map(({ballots: _cast, ...row}) => ({...row, target, revision: minted, at: stamped})))
+                  yield* tx.insert(edges).values(
+                    batch.map(({ballots: _cast, leftKey: _left, rightKey: _right, ...row}) => ({
+                      ...row,
+                      target,
+                      revision: minted,
+                      at: stamped,
+                    })),
+                  )
                 const cast = rows.flatMap((row) =>
                   row.ballots.map((ballot) => ({
                     target,
@@ -765,11 +778,10 @@ export const mappingStoreLayer = (project: string) =>
         Effect.gen(function* () {
           const found = yield* scope(input)
           if (found === null) return {results: [], total: 0, next: null}
-          const rows = yield* db
-            .select()
-            .from(edges)
-            .where(and(eq(edges.target, found.target), ...window(input, edges.at, edges.revision)))
-            .pipe(Effect.mapError(storeFailed))
+          const rows = yield* selectEdges(
+            db,
+            and(eq(edges.target, found.target), ...window(input, edges.at, edges.revision)),
+          ).pipe(Effect.mapError(storeFailed))
           return yield* selected(rows.map(edgeFacts), found.program, input)
         })
 
@@ -866,17 +878,18 @@ export const mappingStoreLayer = (project: string) =>
             .select({
               band: band.mapWith(Number),
               state: edges.state,
-              pairs: countDistinct(edges.leftKey),
+              pairs: countDistinct(edges.leftObject),
               ballots: count(ballots.seq),
             })
             .from(edges)
+            .innerJoin(leftObjects, eq(edges.leftObject, leftObjects.id))
             .leftJoin(
               ballots,
               and(
                 eq(edges.target, ballots.target),
                 eq(edges.revision, ballots.revision),
                 eq(edges.kind, ballots.kind),
-                eq(edges.leftKey, ballots.leftKey),
+                eq(leftObjects.key, ballots.leftKey),
               ),
             )
             .where(

@@ -153,7 +153,6 @@ export const ObservationFactsSchema = z.object({
   text: z.string().nullable(),
   fingerprint: z.string().min(1).nullable(),
   unitKey: z.string().min(1).nullable(),
-  facts: z.record(z.string().min(1), z.unknown()).nullable(),
   at: z.number().int(),
 })
 

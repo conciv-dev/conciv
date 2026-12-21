@@ -1,5 +1,5 @@
 import {sql} from 'drizzle-orm'
-import {check, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
+import {check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
 import type {Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
@@ -42,7 +42,6 @@ export const observations = sqliteTable(
     revision: integer('revision')
       .notNull()
       .references(() => runs.id),
-    observation: text('observation').notNull(),
     width: integer('width').notNull(),
     widthFrom: integer('width_from').notNull(),
     widthTo: integer('width_to').notNull(),
@@ -58,10 +57,12 @@ export const observations = sqliteTable(
     fingerprint: text('fingerprint'),
     appearance: text('appearance'),
     unitKey: text('unit_key'),
-    facts: text('facts', {mode: 'json'}).$type<Readonly<Record<string, unknown>>>(),
     at: integer('at').notNull(),
   },
-  (table) => [primaryKey({columns: [table.object, table.revision, table.observation]})],
+  (table) => [
+    primaryKey({columns: [table.object, table.revision]}),
+    index('observations_width').on(table.object, table.widthFrom, table.widthTo, table.revision),
+  ],
 )
 
 export const settings = sqliteTable(
@@ -123,35 +124,39 @@ export const settings = sqliteTable(
   ],
 )
 
-export const runs = sqliteTable('runs', {
-  id: integer('run_id').primaryKey({autoIncrement: true}),
-  target: integer('target_id')
-    .notNull()
-    .references(() => targets.id),
-  settings: text('settings_id')
-    .notNull()
-    .references(() => settings.id),
-  observation: text('observation').notNull(),
-  designHash: text('design_hash').notNull(),
-  pageHash: text('page_hash').notNull(),
-  pairsMatched: integer('pairs_matched').notNull().default(0),
-  pairsTentative: integer('pairs_tentative').notNull().default(0),
-  pairsLost: integer('pairs_lost').notNull().default(0),
-  pairsOrphaned: integer('pairs_orphaned').notNull().default(0),
-  deltasReported: integer('deltas_reported'),
-  deltasHonoured: integer('deltas_honoured'),
-  deltasViolated: integer('deltas_violated'),
-  deltasAdvisory: integer('deltas_advisory'),
-  scoredPins: integer('scored_pins'),
-  scoredUnpaired: integer('scored_unpaired'),
-  designMs: integer('design_ms').notNull(),
-  measureMs: integer('measure_ms').notNull(),
-  pairMs: integer('pair_ms').notNull(),
-  totalMs: integer('total_ms').notNull(),
-  traceId: text('trace_id'),
-  widthProbes: integer('width_probes'),
-  at: integer('at').notNull(),
-})
+export const runs = sqliteTable(
+  'runs',
+  {
+    id: integer('run_id').primaryKey({autoIncrement: true}),
+    target: integer('target_id')
+      .notNull()
+      .references(() => targets.id),
+    settings: text('settings_id')
+      .notNull()
+      .references(() => settings.id),
+    observation: text('observation').notNull(),
+    designHash: text('design_hash').notNull(),
+    pageHash: text('page_hash').notNull(),
+    pairsMatched: integer('pairs_matched').notNull().default(0),
+    pairsTentative: integer('pairs_tentative').notNull().default(0),
+    pairsLost: integer('pairs_lost').notNull().default(0),
+    pairsOrphaned: integer('pairs_orphaned').notNull().default(0),
+    deltasReported: integer('deltas_reported'),
+    deltasHonoured: integer('deltas_honoured'),
+    deltasViolated: integer('deltas_violated'),
+    deltasAdvisory: integer('deltas_advisory'),
+    scoredPins: integer('scored_pins'),
+    scoredUnpaired: integer('scored_unpaired'),
+    designMs: integer('design_ms').notNull(),
+    measureMs: integer('measure_ms').notNull(),
+    pairMs: integer('pair_ms').notNull(),
+    totalMs: integer('total_ms').notNull(),
+    traceId: text('trace_id'),
+    widthProbes: integer('width_probes'),
+    at: integer('at').notNull(),
+  },
+  (table) => [index('runs_target').on(table.target)],
+)
 
 export const edges = sqliteTable(
   'edges',
@@ -169,8 +174,6 @@ export const edges = sqliteTable(
       .notNull()
       .references(() => objects.id),
     rightObject: text('right_object').references(() => objects.id),
-    leftKey: text('left_key').notNull(),
-    rightKey: text('right_key'),
     state: text('state').$type<Standing['state']>().notNull(),
     runs: integer('runs').notNull(),
     missing: integer('missing').notNull(),
@@ -190,13 +193,13 @@ export const edges = sqliteTable(
       table.target,
       table.revision,
       table.kind,
-      table.leftKey,
-      sql`coalesce(${table.rightKey}, '')`,
+      table.leftObject,
+      sql`coalesce(${table.rightObject}, '')`,
     ),
     check('edges_cover', sql`(${table.coverId} is null) = (${table.coverLevel} is null)`),
     check(
       'edges_shape',
-      sql`(${table.state} = 'orphan' and ${table.rightKey} is null and ${table.rightObject} is null and ${table.relation} is null and ${table.confidence} is null and ${table.margin} is null and ${table.pinned} is null and ${table.reason} is null) or (${table.state} <> 'orphan' and ${table.rightKey} is not null and ${table.rightObject} is not null and ${table.relation} is not null and ${table.confidence} is not null and ${table.margin} is not null and ${table.pinned} is not null and ${table.reason} is not null)`,
+      sql`(${table.state} = 'orphan' and ${table.rightObject} is null and ${table.relation} is null and ${table.confidence} is null and ${table.margin} is null and ${table.pinned} is null and ${table.reason} is null) or (${table.state} <> 'orphan' and ${table.rightObject} is not null and ${table.relation} is not null and ${table.confidence} is not null and ${table.margin} is not null and ${table.pinned} is not null and ${table.reason} is not null)`,
     ),
   ],
 )
