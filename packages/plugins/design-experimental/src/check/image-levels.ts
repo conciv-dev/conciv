@@ -1,0 +1,290 @@
+import type {Edge} from '../model/edge.js'
+import type {Box} from '../model/geometry.js'
+import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
+import type {Ref} from '../model/ref.js'
+import type {Tree} from '../model/tree.js'
+import type {Compare, Mask, Render} from './renders.js'
+
+export type Level = 'asset' | 'shot' | 'screen'
+
+export type Point = {readonly x: number; readonly y: number}
+
+export type Framed = {readonly target: Ref; readonly design: Ref; readonly box: Box}
+
+export type Taken =
+  | {readonly took: 'rendered'; readonly page: Render; readonly design: Render}
+  | {readonly took: 'unread'; readonly reason: string}
+
+export type Look = {
+  readonly level: Level
+  readonly at: Ref | null
+  readonly origin: Point
+  readonly frames: readonly Framed[]
+  readonly taken: Taken
+}
+
+export type Difference = {
+  readonly level: Level
+  readonly target: Ref | null
+  readonly design: Ref | null
+  readonly box: Box
+  readonly expectedByChance: number
+}
+
+export type UnreadLevel = {readonly level: Level; readonly at: Ref | null; readonly reason: string}
+
+export type Looking = {readonly differences: readonly Difference[]; readonly unread: readonly UnreadLevel[]}
+
+export type AssetCandidate = {readonly frame: Framed; readonly stated: string; readonly loaded: string}
+
+type Claim = {
+  readonly target: Ref | null
+  readonly design: Ref | null
+  readonly box: Box
+  readonly pixels: number
+  readonly differing: number
+}
+
+const NOTHING = 0
+
+const STEP = 1
+
+const CERTAIN = 1
+
+const UNCLAIMED = -1
+
+const PAINTED_MARKS: readonly string[] = ['image', 'svg']
+
+const NOTHING_LOOKED: Looking = {differences: [], unread: []}
+
+const NEIGHBOURS: readonly (readonly [number, number])[] = [
+  [-STEP, NOTHING],
+  [STEP, NOTHING],
+  [NOTHING, -STEP],
+  [NOTHING, STEP],
+]
+
+const entropyAgainstChance = (observed: number, chance: number): number => {
+  const agreeing = CERTAIN - observed
+  const expectedAgreeing = CERTAIN - chance
+  const differingTerm = observed === NOTHING ? NOTHING : observed * Math.log(observed / chance)
+  const agreeingTerm = agreeing === NOTHING ? NOTHING : agreeing * Math.log(agreeing / expectedAgreeing)
+  return differingTerm + agreeingTerm
+}
+
+const readExpectedByChance = (input: {
+  readonly tests: number
+  readonly pixels: number
+  readonly differing: number
+  readonly rate: number
+}): number => {
+  if (input.pixels === NOTHING || input.rate >= CERTAIN) return CERTAIN
+  const observed = input.differing / input.pixels
+  if (observed <= input.rate) return CERTAIN
+  const falseAlarms = input.tests * Math.exp(-input.pixels * entropyAgainstChance(observed, input.rate))
+  return Math.min(CERTAIN, falseAlarms)
+}
+
+const readArea = (box: Box): number => box.w * box.h
+
+const clipToMask = (box: Box, mask: Mask): Box => {
+  const left = Math.max(NOTHING, Math.floor(box.x))
+  const top = Math.max(NOTHING, Math.floor(box.y))
+  const right = Math.min(mask.width, Math.ceil(box.x + box.w))
+  const bottom = Math.min(mask.height, Math.ceil(box.y + box.h))
+  return {x: left, y: top, w: Math.max(NOTHING, right - left), h: Math.max(NOTHING, bottom - top)}
+}
+
+const assignOwners = (mask: Mask, boxes: readonly Box[]): Int32Array => {
+  const owners = new Int32Array(mask.width * mask.height).fill(UNCLAIMED)
+  const smallestFirst = boxes
+    .map((box, at) => ({box, at}))
+    .filter(({box}) => readArea(box) > NOTHING)
+    .toSorted((one, other) => readArea(one.box) - readArea(other.box))
+  for (const {box, at} of smallestFirst) {
+    for (let y = box.y; y < box.y + box.h; y += STEP) {
+      for (let x = box.x; x < box.x + box.w; x += STEP) {
+        const index = y * mask.width + x
+        if (owners[index] === UNCLAIMED) owners[index] = at
+      }
+    }
+  }
+  return owners
+}
+
+const growBlob = (input: {
+  readonly mask: Mask
+  readonly owners: Int32Array
+  readonly taken: Uint8Array
+  readonly from: number
+}): Claim => {
+  const {mask, owners, taken, from} = input
+  const stack = [from]
+  taken[from] = STEP
+  let differing = NOTHING
+  let left = mask.width
+  let top = mask.height
+  let right = NOTHING
+  let bottom = NOTHING
+  while (stack.length > NOTHING) {
+    const index = stack.pop() ?? NOTHING
+    const x = index % mask.width
+    const y = Math.floor(index / mask.width)
+    differing += STEP
+    left = Math.min(left, x)
+    top = Math.min(top, y)
+    right = Math.max(right, x + STEP)
+    bottom = Math.max(bottom, y + STEP)
+    for (const [dx, dy] of NEIGHBOURS) {
+      const nextX = x + dx
+      const nextY = y + dy
+      if (nextX < NOTHING || nextY < NOTHING || nextX >= mask.width || nextY >= mask.height) continue
+      const next = nextY * mask.width + nextX
+      if (taken[next] === STEP || mask.differs[next] === NOTHING || owners[next] !== UNCLAIMED) continue
+      taken[next] = STEP
+      stack.push(next)
+    }
+  }
+  const box = {x: left, y: top, w: right - left, h: bottom - top}
+  return {target: null, design: null, box, pixels: readArea(box), differing}
+}
+
+const readUnattributed = (mask: Mask, owners: Int32Array): readonly Claim[] => {
+  const taken = new Uint8Array(mask.width * mask.height)
+  const blobs: Claim[] = []
+  for (let index = NOTHING; index < owners.length; index += STEP) {
+    if (mask.differs[index] === NOTHING || owners[index] !== UNCLAIMED || taken[index] === STEP) continue
+    blobs.push(growBlob({mask, owners, taken, from: index}))
+  }
+  return blobs
+}
+
+const claimDifferences = (input: {readonly mask: Mask; readonly frames: readonly Framed[]}): readonly Claim[] => {
+  const {mask} = input
+  const boxes = input.frames.map((frame) => clipToMask(frame.box, mask))
+  const owners = assignOwners(mask, boxes)
+  const held = input.frames.map(() => ({pixels: NOTHING, differing: NOTHING}))
+  for (let index = NOTHING; index < owners.length; index += STEP) {
+    const tally = held[owners[index] ?? UNCLAIMED]
+    if (tally === undefined) continue
+    tally.pixels += STEP
+    if (mask.differs[index] !== NOTHING) tally.differing += STEP
+  }
+  const attributed = input.frames.flatMap((frame, at): readonly Claim[] => {
+    const tally = held[at]
+    const box = boxes[at]
+    if (tally === undefined || box === undefined || tally.differing === NOTHING) return []
+    return [{target: frame.target, design: frame.design, box, pixels: tally.pixels, differing: tally.differing}]
+  })
+  return [...attributed, ...readUnattributed(mask, owners)]
+}
+
+const countDiffering = (mask: Mask): number =>
+  mask.differs.reduce((total, pixel) => (pixel === NOTHING ? total : total + STEP), NOTHING)
+
+const scaleBox = (box: Box, origin: Point, scale: number): Box => ({
+  x: (box.x - origin.x) * scale,
+  y: (box.y - origin.y) * scale,
+  w: box.w * scale,
+  h: box.h * scale,
+})
+
+const unscaleBox = (box: Box, origin: Point, scale: number): Box => ({
+  x: box.x / scale + origin.x,
+  y: box.y / scale + origin.y,
+  w: box.w / scale,
+  h: box.h / scale,
+})
+
+const unreadAt = (look: Look, reason: string): Looking => ({
+  differences: [],
+  unread: [{level: look.level, at: look.at, reason}],
+})
+
+const readScaled = (look: Look): {readonly page: Render; readonly design: Render} | Looking => {
+  if (look.taken.took === 'unread') return unreadAt(look, look.taken.reason)
+  const {page, design} = look.taken
+  if (page.scale !== design.scale)
+    return unreadAt(look, `the page is at ${page.scale}x and the design at ${design.scale}x`)
+  if (page.bitmap.width !== design.bitmap.width || page.bitmap.height !== design.bitmap.height)
+    return unreadAt(
+      look,
+      `the page is ${page.bitmap.width} by ${page.bitmap.height} pixels and the design ${design.bitmap.width} by ${design.bitmap.height}`,
+    )
+  if (page.bitmap.width === NOTHING || page.bitmap.height === NOTHING)
+    return unreadAt(look, 'neither side rendered any pixels')
+  return {page, design}
+}
+
+const readLook = (input: {
+  readonly look: Look
+  readonly compare: Compare
+  readonly tolerances: Tolerances
+}): Looking => {
+  const {look} = input
+  const scaled = readScaled(look)
+  if ('unread' in scaled) return scaled
+  const mask = input.compare(scaled.page.bitmap, scaled.design.bitmap)
+  const pixels = mask.width * mask.height
+  if (pixels === NOTHING) return unreadAt(look, 'the comparison covered no pixels')
+  const {scale} = scaled.page
+  const framed = look.frames.map((frame) => ({...frame, box: scaleBox(frame.box, look.origin, scale)}))
+  const rate = countDiffering(mask) / pixels
+  const tests = look.frames.length + pixels
+  const differences = claimDifferences({mask, frames: framed}).flatMap((claim): readonly Difference[] => {
+    const expectedByChance = readExpectedByChance({tests, pixels: claim.pixels, differing: claim.differing, rate})
+    if (expectedByChance >= input.tolerances.reportWhenExpectedByChanceBelow) return []
+    return [
+      {
+        level: look.level,
+        target: claim.target,
+        design: claim.design,
+        box: unscaleBox(claim.box, look.origin, scale),
+        expectedByChance,
+      },
+    ]
+  })
+  return {differences, unread: []}
+}
+
+export const readImageLevels = (input: {
+  readonly looks: readonly Look[]
+  readonly compare: Compare
+  readonly tolerances: Tolerances
+}): Looking =>
+  input.looks.reduce((held, look) => {
+    const looked = readLook({look, compare: input.compare, tolerances: input.tolerances})
+    return {
+      differences: [...held.differences, ...looked.differences],
+      unread: [...held.unread, ...looked.unread],
+    }
+  }, NOTHING_LOOKED)
+
+const pairedFrames = (input: {
+  readonly pairs: readonly Edge[]
+  readonly dom: Tree<DomNode>
+}): readonly {readonly frame: Framed; readonly page: DomNode}[] =>
+  input.pairs.flatMap((pair) => {
+    if (pair.kind !== 'fom-dom') return []
+    const page = input.dom.byKey[pair.right.key]
+    if (page === undefined) return []
+    return [{frame: {target: pair.right, design: pair.left, box: page.box}, page}]
+  })
+
+export const readPairedFrames = (input: {
+  readonly pairs: readonly Edge[]
+  readonly dom: Tree<DomNode>
+}): readonly Framed[] => pairedFrames(input).map(({frame}) => frame)
+
+export const readAssetCandidates = (input: {
+  readonly pairs: readonly Edge[]
+  readonly dom: Tree<DomNode>
+  readonly fom: Tree<FomNode>
+}): readonly AssetCandidate[] =>
+  pairedFrames(input).flatMap(({frame, page}): readonly AssetCandidate[] => {
+    const design = input.fom.byKey[frame.design.key]
+    const stated = design?.fills.find((fill) => fill.layer === 'image')
+    const loaded = page.marks.find((mark) => PAINTED_MARKS.includes(mark.kind))
+    if (stated === undefined || loaded === undefined || loaded.source === stated.source) return []
+    return [{frame, stated: stated.source, loaded: loaded.source}]
+  })
