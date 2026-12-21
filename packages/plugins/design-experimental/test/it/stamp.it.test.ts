@@ -55,9 +55,14 @@ describe('the identity a stamped file mints and keeps', () => {
   }
 
   const CARD = [
+    "import {Badge} from '@acme/ui'",
+    "import {Price} from './price.js'",
+    '',
     'export function Card({features}: {features: string[]}) {',
     '  return (',
     '    <section className="card">',
+    '      <Badge tone="sale" />',
+    '      <Price />',
     '      <p>Spring sale</p>',
     '      <ul>',
     '        {features.map((feature) => (',
@@ -69,11 +74,18 @@ describe('the identity a stamped file mints and keeps', () => {
     '}',
     '',
   ].join('\n')
+
+  const installPackage = (root: string, pkg: string, version: string): void => {
+    const directory = join(root, 'node_modules', pkg)
+    mkdirSync(directory, {recursive: true})
+    writeFileSync(join(directory, 'package.json'), JSON.stringify({name: pkg, version}))
+  }
   it('stamps every host opening with a key and a site, and the site the element carries is the SRC node it joins to', async () => {
     const read = await inProject(({stamper, store, root}) =>
       Effect.gen(function* () {
         const file = join(root, 'src', 'card.tsx')
         writeFileSync(file, CARD)
+        installPackage(root, '@acme/ui', '2.1.0')
         const stamped = yield* stamper.transform({code: CARD, file, root})
         const kept = yield* store.openings('src/card.tsx')
         return {stamped, kept}
@@ -88,18 +100,28 @@ describe('the identity a stamped file mints and keeps', () => {
 
     expect(stamps).toHaveLength(4)
     expect(code).toContain('data-conciv-list={feature}')
-    expect(section?.site).toBe('src/card.tsx:3:5')
-    expect(paragraph?.site).toBe('src/card.tsx:4:7')
-    expect(src.byKey['src/card.tsx:3:5']).toMatchObject({
+    expect(section?.site).toBe('src/card.tsx:6:5')
+    expect(paragraph?.site).toBe('src/card.tsx:9:7')
+    expect(src.byKey['src/card.tsx:6:5']).toMatchObject({
       component: 'section',
       props: [{name: 'className', kind: 'text', values: []}],
+      source: null,
     })
-    expect(src.byKey['src/card.tsx:3:5']?.children.map((child) => child.component)).toEqual(['p', 'ul', 'li'])
+    expect(src.byKey['src/card.tsx:6:5']?.children.map((child) => child.component)).toEqual(['p', 'ul', 'li'])
+    expect(read.kept?.openings[1]).toMatchObject({
+      tag: 'Badge',
+      source: {specifier: '@acme/ui', pkg: '@acme/ui', version: '2.1.0'},
+    })
+    expect(read.kept?.openings[2]).toMatchObject({
+      tag: 'Price',
+      source: {specifier: './price.js', pkg: null, version: null},
+    })
+    expect(read.kept?.openings[0]).toMatchObject({tag: 'section', source: null})
     expect(edges).toContainEqual(
       expect.objectContaining({
         kind: 'com-src',
         left: {model: 'com', key: section?.key},
-        right: {model: 'src', key: 'src/card.tsx:3:5'},
+        right: {model: 'src', key: 'src/card.tsx:6:5'},
         reason: {by: 'stamp'},
       }),
     )
@@ -127,11 +149,11 @@ describe('the identity a stamped file mints and keeps', () => {
       }),
     )
 
-    expect(Object.keys(read.before?.openings ?? {})).toHaveLength(4)
-    expect(Object.keys(read.after?.openings ?? {})).toHaveLength(5)
+    expect(Object.keys(read.before?.openings ?? {})).toHaveLength(6)
+    expect(Object.keys(read.after?.openings ?? {})).toHaveLength(7)
     expect(read.after?.openings[0]?.key).toBe(read.before?.openings[0]?.key)
-    expect(read.after?.openings[1]?.key).toBe(read.before?.openings[1]?.key)
-    expect(read.after?.openings[2]?.tag).toBe('a')
-    expect(read.after?.openings[2]?.key).not.toBe(read.before?.openings[1]?.key)
+    expect(read.after?.openings[3]?.key).toBe(read.before?.openings[3]?.key)
+    expect(read.after?.openings[4]?.tag).toBe('a')
+    expect(read.after?.openings[4]?.key).not.toBe(read.before?.openings[4]?.key)
   })
 })

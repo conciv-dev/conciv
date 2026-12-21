@@ -81,10 +81,17 @@ export type PropShape = {
 
 export type Props = readonly PropShape[]
 
+export type Source = {
+  readonly specifier: string
+  readonly pkg: string | null
+  readonly version: string | null
+}
+
 export type SrcNode = Identified & {
   readonly site: string
   readonly component: string
   readonly props: Props
+  readonly source: Source | null
   readonly children: readonly SrcNode[]
 }
 

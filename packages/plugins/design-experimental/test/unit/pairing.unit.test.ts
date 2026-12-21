@@ -112,6 +112,7 @@ describe('the pairing inputs', () => {
       site: `app.tsx:1:${String(children.length)}`,
       component,
       props: [],
+      source: null,
       children,
     })
 
