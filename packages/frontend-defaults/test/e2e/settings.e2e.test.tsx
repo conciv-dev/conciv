@@ -438,6 +438,16 @@ describe('the general settings change the panel', () => {
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
     expect(hostField).not.toHaveFocus()
 
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(panel).toBeVisible()
+    await user.click(screen.getByText('The host page'))
+    await expect.element(panel).not.toBeVisible()
+    history.push('/panel?open=true')
+    await expect.element(panel).toBeVisible()
+    history.back()
+    await expect.element(panel).not.toBeVisible()
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
+
     const closed = Promise.withResolvers<string>()
     const unsubscribe = history.subscribe(({location}) => {
       if (!location.search.includes('open=true')) closed.resolve(location.pathname)

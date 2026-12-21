@@ -30,7 +30,6 @@ import {createEventListener} from '@solid-primitives/event-listener'
 import {createSimpleContext} from '../app/simple-context.js'
 import {usePanel, usePanelOpen, useShellLanding} from '../lib/panel.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
-import {useRouterState} from '@tanstack/solid-router'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
@@ -202,7 +201,6 @@ function createPlacement(): Placement {
       pending = true
     }
   }
-  const closeKeepsFocus = useRouterState({select: (state) => state.location.state.panelCloseKeepsFocus === true})
   const landingKeepsFocus = useShellLanding(['quick', 'login', 'pip'])
   createRenderEffect(
     on(
@@ -214,7 +212,7 @@ function createPlacement(): Placement {
           return
         }
         const restore = release()
-        if (closeKeepsFocus() || landingKeepsFocus()) return
+        if (panel.closeKeepsFocus() || landingKeepsFocus()) return
         const timer = setTimeout(restore)
         onCleanup(() => clearTimeout(timer))
       },

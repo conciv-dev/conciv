@@ -140,7 +140,6 @@ declare module '@tanstack/solid-router' {
   }
   interface HistoryState {
     sessionMenuOpened?: true
-    panelCloseKeepsFocus?: true
   }
   interface StaticDataRouteOption {
     settingsTab?: {label: string; icon: IconName; order: number; pinned?: true}

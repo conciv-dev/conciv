@@ -16,6 +16,7 @@ import {usePreferences, useSettings} from '../app/preferences-provider.js'
 type PanelCommands = {
   openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
   closePanel: (keepsFocus?: boolean) => Promise<void>
+  closeKeepsFocus: () => boolean
   verbs: PanelDefinition
 }
 
@@ -54,12 +55,11 @@ function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Promise<v
   })
 }
 
-function closePanelAddress(router: AnyRouter, options: {keepsFocus: boolean}): Promise<void> {
+function closePanelAddress(router: AnyRouter): Promise<void> {
   return router.navigate({
     to: '.',
     search: (prev: Record<string, unknown>) => ({...prev, open: false}),
     replace: true,
-    state: options.keepsFocus ? {panelCloseKeepsFocus: true} : undefined,
   })
 }
 
@@ -75,9 +75,13 @@ function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelComma
     if (onPanel()) return openPanelHere(router, state)
     return router.navigate({to: '/panel', search: {open: true}, state})
   }
+  let keeping = false
   const closePanel = (keepsFocus = false): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
-    return closePanelAddress(router, {keepsFocus})
+    keeping = keepsFocus
+    return closePanelAddress(router).finally(() => {
+      keeping = false
+    })
   }
   const verbs: PanelDefinition = {
     open: () => {
@@ -90,7 +94,7 @@ function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelComma
     },
     toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),
   }
-  return {openPanel, closePanel, verbs}
+  return {openPanel, closePanel, closeKeepsFocus: () => keeping, verbs}
 }
 
 export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
