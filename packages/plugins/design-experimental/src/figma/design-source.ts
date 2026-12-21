@@ -1,6 +1,7 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import {Effect, Layer, Result} from 'effect'
+import {join} from 'node:path'
+import {Effect, FileSystem, Layer, Result} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
@@ -8,7 +9,7 @@ import type {FomNode} from '../model/nodes.js'
 import {keepUnreached, type Tree} from '../model/tree.js'
 import {DesignSource} from '../services/design-source.js'
 import type {DesignRef} from '../tools/schemas.js'
-import {FigmaApi, figmaApiLayer, readNodesDocument, refName} from './figma-api.js'
+import {cachedFigmaApiLayer, FigmaApi, readNodesDocument, refName} from './figma-api.js'
 import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import type {FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, readFomTree} from './fom-reader.js'
@@ -135,15 +136,17 @@ const chosenDesignSource = (rest: DesignSource, options: unknown, browser: Figma
     return localFirst(mcpDesignSource(local.success), rest, 'the Figma desktop server')
   })
 
-export const figmaApiLayerFor = (ctx: Pick<PluginContext, 'integration'>): Layer.Layer<FigmaApi> =>
-  figmaApiLayer.pipe(
+export const figmaApiLayerFor = (
+  ctx: Pick<PluginContext, 'integration' | 'storage'>,
+): Layer.Layer<FigmaApi, never, StoreDatabase | FileSystem.FileSystem> =>
+  cachedFigmaApiLayer(join(ctx.storage.directory, 'store')).pipe(
     Layer.provide(Layer.merge(Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)}), FetchHttpClient.layer)),
   )
 
 export const figmaDesignSourceLayer = (
-  ctx: Pick<PluginContext, 'integration' | 'options'>,
+  ctx: Pick<PluginContext, 'integration' | 'options' | 'storage'>,
   browser: FigmaBrowser | null = null,
-): Layer.Layer<DesignSource, never, StoreDatabase> =>
+): Layer.Layer<DesignSource, never, StoreDatabase | FigmaApi> =>
   Layer.effect(DesignSource)(
     Effect.gen(function* () {
       yield* Effect.orDie(declareFigmaKey(ctx))
@@ -152,4 +155,4 @@ export const figmaDesignSourceLayer = (
       const chosen = yield* chosenDesignSource(figmaDesignSource(api, db), ctx.options, browser)
       return filledFromStore(chosen, db)
     }),
-  ).pipe(Layer.provide(figmaApiLayerFor(ctx)))
+  )

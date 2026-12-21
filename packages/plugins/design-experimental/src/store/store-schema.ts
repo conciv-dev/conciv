@@ -252,8 +252,24 @@ export const designs = sqliteTable(
     file: text('file').notNull(),
     node: text('node').notNull(),
     version: text('version'),
+    render: text('render'),
     document: text('document', {mode: 'json'}).$type<FigmaNodesDocument>().notNull(),
     at: integer('at').notNull(),
   },
   (table) => [primaryKey({columns: [table.file, table.node, table.version]})],
+)
+
+export const shots = sqliteTable(
+  'shots',
+  {
+    file: text('file').notNull(),
+    node: text('node').notNull(),
+    render: text('render').notNull(),
+    scale: real('scale').notNull(),
+    digest: text('digest')
+      .notNull()
+      .references(() => images.digest),
+    at: integer('at').notNull(),
+  },
+  (table) => [primaryKey({columns: [table.file, table.node, table.render, table.scale]})],
 )

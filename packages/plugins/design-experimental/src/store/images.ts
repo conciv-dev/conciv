@@ -16,7 +16,7 @@ export type ImageRef = {
 }
 
 export type ImageRead =
-  | {readonly state: 'read'; readonly ref: ImageRef; readonly pixels: Pixels}
+  | {readonly state: 'read'; readonly ref: ImageRef; readonly pixels: Pixels; readonly bytes: Uint8Array}
   | {readonly state: 'unread'; readonly digest: string; readonly why: string}
 
 const IMAGES_FOLDER = 'images'
@@ -82,7 +82,7 @@ export const readImage = (input: {
     if (digested(bytes) !== digest) return {state: 'unread', digest, why: WRONG_BYTES}
     const pixels = readPng(bytes)
     if (pixels === null) return {state: 'unread', digest, why: NOT_A_PNG}
-    return {state: 'read', ref, pixels}
+    return {state: 'read', ref, pixels, bytes}
   })
 
 export const imageStoreLayer = (directory: string) =>

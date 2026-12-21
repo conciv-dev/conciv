@@ -41,7 +41,7 @@ describe('a design nobody owns, kept by file, node and version', () => {
       nodes: () =>
         Effect.sync(() => {
           spent.nodes += ONE_READ
-          return named(live.name)
+          return {document: named(live.name), render: live.version}
         }),
     }
     return {api, spent}
