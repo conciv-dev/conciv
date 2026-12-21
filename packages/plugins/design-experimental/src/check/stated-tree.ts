@@ -1,6 +1,6 @@
 import {paintProperty, readDesignFill, readPageFill} from './color-scorer.js'
 import {scoreStated} from './spacing-scorer.js'
-import {readWords, TEXT_PROPERTY} from './text-scorer.js'
+import {readWords, TEXT_PROPERTY, type Ancestry} from './text-scorer.js'
 import {along, FONT_SIZE, readSmallestGap} from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
@@ -179,8 +179,9 @@ const statedWords = (input: {
   readonly page: Ref
   readonly node: FomNode
   readonly dom: DomNode
+  readonly parents: Ancestry
 }): readonly Stated[] => {
-  const words = readWords({node: input.node, dom: input.dom})
+  const words = readWords({node: input.node, dom: input.dom, parents: input.parents})
   if (words === null) return []
   return [
     {
@@ -233,7 +234,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
     const typed = [
       ...statedType({design: edge.left, page: edge.right, node, style}),
       ...statedPaint({design: edge.left, page: edge.right, node, style}),
-      ...statedWords({design: edge.left, page: edge.right, node, dom}),
+      ...statedWords({design: edge.left, page: edge.right, node, dom, parents: pageParents}),
     ]
     const axis = node.autoLayout?.axis
     const designParent = designParents.get(edge.left.key)
