@@ -4,14 +4,12 @@ import {Definition as PageDefinition} from '@conciv/protocol/page'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {Effect, Layer, Option} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {designErrors} from '../errors/errors.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Deadline, Tree, Unserved} from '../model/tree.js'
+import type {Tree, Unserved} from '../model/tree.js'
 import {MEASURE_OPERATION, MeasurementSchema, type Measurement} from '../page/measurement.js'
-import {STAMPS_OPERATION, StampingSchema, type PageStamp} from '../page/stamps.js'
 import {Measurer, type Reading} from '../services/measurer.js'
-import type {CallerSession} from '../services/session.js'
 import type {PageRef} from '../tools/schemas.js'
 
 export type Pages = Pick<PluginContext, 'rpc' | 'browserTabs'>
@@ -148,22 +146,3 @@ const browserMeasurer = (ctx: Pages): Measurer => ({
 })
 
 export const browserMeasurerLayer = (ctx: Pages): Layer.Layer<Measurer> => Layer.succeed(Measurer)(browserMeasurer(ctx))
-
-export const readPageStamps = (
-  ctx: Pages,
-  input: {readonly session: CallerSession; readonly page: PageRef; readonly deadline: Deadline},
-): Effect.Effect<readonly PageStamp[], DesignError> =>
-  Effect.gen(function* () {
-    const tab = yield* findTab(ctx, input.page)
-    const answered = yield* ctx
-      .rpc(PageDefinition)
-      .operate({sessionId: input.session, tabId: tab.id, name: STAMPS_OPERATION, input: {}, reading: true})
-      .pipe(
-        Effect.mapError((error) => unreadable(input.page, error.message)),
-        Effect.timeoutOption(input.deadline.ms),
-      )
-    if (Option.isNone(answered)) return []
-    const reading = StampingSchema.safeParse(answered.value)
-    if (!reading.success) return yield* Effect.fail(unreadable(input.page, z.prettifyError(reading.error)))
-    return reading.data.stamps
-  })
