@@ -166,8 +166,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const stillOnTheLanding = (element: HTMLElement): boolean =>
     landedOffset !== undefined && Math.abs(element.scrollTop - landedOffset) < 1
 
-  const landingIsOurs = (): boolean =>
-    landedOffset !== undefined && readerInput.state() !== 'holding' && !untrack(() => reader.scrolling)
+  const landingIsOurs = (): boolean => landedOffset !== undefined && readerInput.state() !== 'holding'
 
   const scrollToFn: VirtualizerOptions<HTMLElement, Element>['scrollToFn'] = (offset, options) => {
     const element = config.scrollElement()
@@ -183,7 +182,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   let recovery: OffsetRecovery = {phase: 'viewport-attached'}
   let restingAnchor: ViewportAnchor = {mode: 'resume-following'}
   const readerInput = createReaderInput(config.scrollElement, {
-    onInput: () => instance.cancelScroll(),
+    onInput: () => {
+      instance.cancelScroll()
+      landedOffset = undefined
+    },
     onWheel: (event, element) => {
       if (wheelReachesEnd(event, element)) readerInput.aim()
     },
