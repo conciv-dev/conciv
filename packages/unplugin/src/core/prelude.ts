@@ -267,11 +267,10 @@ export function concivPrelude(plugins: ConcivConfig['plugins'], root: string): U
       apply: 'serve',
       enforce: 'pre',
       transform,
-      config: async () => {
-        await specifiers
-
-        return {server: {watch: {ignored: [unwatched]}}}
-      },
+      config: async () => ({
+        optimizeDeps: {exclude: [...(await specifiers)]},
+        server: {watch: {ignored: [unwatched]}},
+      }),
     },
   }
 }
