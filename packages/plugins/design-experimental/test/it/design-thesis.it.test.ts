@@ -65,6 +65,12 @@ describe('the check reports where the page departs from the design it was built 
     restyle: {key: page, styles: [{property: 'color', value: '#777777'}], moves: 'none', by: 0},
   })
 
+  const ABUTS_THE_ONE_BEFORE_IT = 0
+
+  const unpushed = (page: string): Deviation => ({
+    restyle: {key: page, styles: [], moves: 'pull', by: ABUTS_THE_ONE_BEFORE_IT},
+  })
+
   const untagged = (page: string): Deviation => ({
     edit: {does: 'rename', side: 'right', target: {model: 'dom', key: page}, to: 'div'},
   })
@@ -79,6 +85,7 @@ describe('the check reports where the page departs from the design it was built 
     flow: turned,
     reflow: crowded,
     paint: recoloured,
+    align: unpushed,
   }
 
   const INK: Dialect = {
@@ -109,6 +116,7 @@ describe('the check reports where the page departs from the design it was built 
     flow: null,
     reflow: null,
     paint: INK,
+    align: null,
   }
 
   const mints: Readonly<Record<Channel, string>> = {
@@ -121,6 +129,7 @@ describe('the check reports where the page departs from the design it was built 
     flow: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
     reflow: BEYOND_BASELINE,
     paint: BEYOND_BASELINE,
+    align: BEYOND_BASELINE,
   }
 
   type Proving = {
@@ -135,7 +144,7 @@ describe('the check reports where the page departs from the design it was built 
       named: 'figma3-tagged-nodes at /chal1-figma3',
       route: '/chal1-figma3',
       design: {file: 'figma3-tagged-nodes', node: '0:1'},
-      channels: ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint'],
+      channels: ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint', 'align'],
     },
   ]
 

@@ -9,7 +9,7 @@ import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer} from './corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
-import {readArrangement, readHints} from '../../src/hints/hint-reader.js'
+import {along, readArrangement, readHints} from '../../src/hints/hint-reader.js'
 import type {Arrangement} from '../../src/hints/reflow.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Counts, Delta} from '../../src/model/check.js'
@@ -20,7 +20,7 @@ import {edgeStanding, type Mapping, type Revision, type Standing} from '../../sr
 import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
-import {GET_DEADLINE, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
+import {GET_DEADLINE, MEASURED_TOLERANCES, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
 import type {Edit} from './bench/service.js'
@@ -63,7 +63,8 @@ export const CHANNELS: readonly [
   'flow',
   'reflow',
   'paint',
-] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint']
+  'align',
+] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint', 'align']
 
 export type Channel = (typeof CHANNELS)[number]
 
@@ -179,6 +180,22 @@ const statedTextPaint = ({node}: Stated): string | null => {
   return `states the text painted rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
 }
 
+const statedPush = ({node, parent, siblings, laid}: Stated): string | null => {
+  const layout = parent?.autoLayout ?? null
+  if (layout === null || laid === null) return null
+  const placed = siblings.filter((sibling) => sibling.laid !== null)
+  const ordered = placed.toSorted(
+    (left, right) => along(left.node.box, layout.axis).start - along(right.node.box, layout.axis).start,
+  )
+  const at = ordered.findIndex((sibling) => sibling.node === node)
+  const previous = ordered[at - ONE]
+  if (at !== ordered.length - ONE || previous === undefined) return null
+  const before = along(previous.node.box, layout.axis)
+  const slack = along(node.box, layout.axis).start - (before.start + before.size)
+  if (slack <= (layout.gap ?? NONE) + MEASURED_TOLERANCES.lengthPx) return null
+  return `states the last child along the ${layout.axis}, pushed ${String(Math.round(slack))}px past ${JSON.stringify(previous.node.name)} to the end`
+}
+
 const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
@@ -189,6 +206,7 @@ const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   flow: statedFlow,
   reflow: statedReflow,
   paint: statedTextPaint,
+  align: statedPush,
 }
 
 const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
