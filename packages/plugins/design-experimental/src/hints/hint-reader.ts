@@ -94,8 +94,13 @@ export const readSmallestGap = (sides: readonly Side[]): number | null => {
   return gaps.length === 0 ? null : Math.min(...gaps)
 }
 
-const escapes = (input: {readonly target: Ref; readonly property: string; readonly px: number; readonly why: string}) =>
-  ({kind: 'escape', ...input}) satisfies Escape
+const escapes = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly property: string
+  readonly px: number
+  readonly why: string
+}) => ({kind: 'escape', ...input}) satisfies Escape
 
 const authoredCount = (input: {readonly name: string; readonly multiple: number}): string => {
   if (input.multiple === NOTHING) return '0'
@@ -105,6 +110,7 @@ const authoredCount = (input: {readonly name: string; readonly multiple: number}
 const readAmounted = (input: {
   readonly resolved: Resolved
   readonly target: Ref
+  readonly design: Ref
   readonly property: string
 }): Amounted => {
   const {resolved} = input
@@ -115,12 +121,21 @@ const readAmounted = (input: {
     return {amount: {token: name, as: authoredCount({name, multiple: resolved.multiple})}}
   }
   if (resolved.tier === 'escape')
-    return {escape: escapes({target: input.target, property: input.property, px: resolved.px, why: resolved.why})}
+    return {
+      escape: escapes({
+        target: input.target,
+        design: input.design,
+        property: input.property,
+        px: resolved.px,
+        why: resolved.why,
+      }),
+    }
   const relation = RelationSchema.safeParse(resolved.value)
   if (relation.success) return {amount: relation.data}
   return {
     escape: escapes({
       target: input.target,
+      design: input.design,
       property: input.property,
       px: NO_LENGTH,
       why: `${input.property} reads as ${resolved.value}, which an amount cannot carry`,
@@ -136,20 +151,22 @@ const countsFromTheUnit = (hint: Hint): boolean => {
   return false
 }
 
-const declareUnit = (input: {readonly unit: Unit; readonly target: Ref}): Escape => {
+const declareUnit = (input: {readonly unit: Unit; readonly target: Ref; readonly design: Ref}): Escape => {
   const {unit} = input
   const left = unit.residuals.length === NOTHING ? '' : `, and does not explain ${unit.residuals.join('px, ')}px`
   return escapes({
     target: input.target,
+    design: input.design,
     property: PROPOSED_UNIT,
     px: unit.base,
     why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of ${unit.base}px${left}; declare ${PROPOSED_UNIT}: ${unit.base}px once at the root, and every spacing below is a count of it`,
   })
 }
 
-const readFlow = (input: {readonly target: Ref; readonly layout: AutoLayout}): Flow => ({
+const readFlow = (input: {readonly target: Ref; readonly design: Ref; readonly layout: AutoLayout}): Flow => ({
   kind: 'flow',
   target: input.target,
+  design: input.design,
   axis: input.layout.axis,
   wrap: input.layout.wrap ? 'at-child-min' : 'none',
   align: input.layout.align,
@@ -159,6 +176,7 @@ const readFlow = (input: {readonly target: Ref; readonly layout: AutoLayout}): F
 const readGap = (input: {
   readonly reading: HintReading
   readonly target: Ref
+  readonly design: Ref
   readonly layout: AutoLayout
   readonly children: readonly Placed[]
   readonly parentGap: number | null
@@ -175,6 +193,7 @@ const readGap = (input: {
       unit: input.reading.unit,
     }),
     target: input.target,
+    design: input.design,
     property,
   })
   const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - wanted) <= lengthPx
@@ -182,6 +201,7 @@ const readGap = (input: {
   const gap: Gap = {
     kind: 'gap',
     target: input.target,
+    design: input.design,
     amount: 'escape' in amounted ? 'equal' : amounted.amount,
     axis: input.layout.wrap ? 'both' : input.layout.axis,
   }
@@ -195,6 +215,7 @@ type PadSide = (typeof PAD_SIDES)[number]
 const readPad = (input: {
   readonly reading: HintReading
   readonly target: Ref
+  readonly design: Ref
   readonly node: FomNode
   readonly dom: DomNode
   readonly layout: AutoLayout
@@ -213,6 +234,7 @@ const readPad = (input: {
         unit: input.reading.unit,
       }),
       target: input.target,
+      design: input.design,
       property,
     })
   const asked = PAD_SIDES.flatMap((side: PadSide) =>
@@ -229,6 +251,7 @@ const readPad = (input: {
   const pad: Pad = {
     kind: 'pad',
     target: input.target,
+    design: input.design,
     top: sides.top ?? null,
     right: sides.right ?? null,
     bottom: sides.bottom ?? null,
@@ -249,6 +272,7 @@ const readGrowthWord = (input: {readonly node: FomNode; readonly parent: FomNode
 const readFill = (input: {
   readonly reading: HintReading
   readonly target: Ref
+  readonly design: Ref
   readonly node: FomNode
   readonly dom: DomNode
   readonly parent: Placed
@@ -268,12 +292,19 @@ const readFill = (input: {
   if (resolved.tier !== 'intrinsic') return []
   const share = RelationSchema.safeParse(resolved.value)
   if (!share.success) return []
-  const fill: Fill = {kind: 'fill', target: input.target, share: share.data, basis: 'content'}
+  const fill: Fill = {
+    kind: 'fill',
+    target: input.target,
+    design: input.design,
+    share: share.data,
+    basis: 'content',
+  }
   return [fill]
 }
 
 const readAlign = (input: {
   readonly target: Ref
+  readonly design: Ref
   readonly node: FomNode
   readonly dom: DomNode
   readonly parent: Placed
@@ -294,7 +325,7 @@ const readAlign = (input: {
   const pushed = (layout.gap ?? NO_LENGTH) + lengthPx
   if (slack(previous.node.box, input.node.box) <= pushed) return []
   if (slack(previous.dom.box, input.dom.box) > pushed) return []
-  const align: Align = {kind: 'align', target: input.target, push: 'end'}
+  const align: Align = {kind: 'align', target: input.target, design: input.design, push: 'end'}
   return [align]
 }
 
@@ -308,7 +339,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       const dom = reading.page.byKey[edge.right.key]
       const node = reading.design.byKey[edge.left.key]
       if (dom === undefined || node === undefined) return []
-      return [[edge.left.key, {node, dom, ref: edge.right}] as const]
+      return [[edge.left.key, {node, dom, ref: edge.right, design: edge.left}] as const]
     }),
   )
   const place = (node: FomNode): Placed | null => {
@@ -331,28 +362,42 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
   const hints = [...held].flatMap((key): readonly Hint[] => {
     const found = partnered.get(key)
     if (found === undefined) return []
-    const {node, dom, ref: target} = found
+    const {node, dom, ref: target, design} = found
     const layout = node.autoLayout
     const children = placedChildren(node)
     const container =
       layout === null
         ? []
         : [
-            readFlow({target, layout}),
-            ...readGap({reading, target, layout, children, parentGap: parents.get(key)?.autoLayout?.gap ?? null}),
-            ...readPad({reading, target, node, dom, layout, children}),
+            readFlow({target, design, layout}),
+            ...readGap({
+              reading,
+              target,
+              design,
+              layout,
+              children,
+              parentGap: parents.get(key)?.autoLayout?.gap ?? null,
+            }),
+            ...readPad({reading, target, design, node, dom, layout, children}),
           ]
     const owner = parents.get(key)
     const parent = owner === undefined ? null : place(owner)
     if (parent === null) return container
     return [
       ...container,
-      ...readFill({reading, target, node, dom, parent}),
-      ...readAlign({target, node, dom, parent, siblings: placedChildren(parent.node)}),
+      ...readFill({reading, target, design, node, dom, parent}),
+      ...readAlign({target, design, node, dom, parent, siblings: placedChildren(parent.node)}),
     ]
   })
   const {unit} = reading
-  const root = partnered.get(reading.region.key)?.ref ?? hints.find((hint) => 'target' in hint)?.target
-  if (unit === null || root === undefined || !hints.some(countsFromTheUnit)) return hints
-  return [declareUnit({unit, target: root}), ...hints]
+  const first = hints.find((hint) => 'target' in hint)
+  const stated = partnered.get(reading.region.key)
+  const root =
+    stated === undefined
+      ? first === undefined
+        ? null
+        : {target: first.target, design: first.design}
+      : {target: stated.ref, design: stated.design}
+  if (unit === null || root === null || !hints.some(countsFromTheUnit)) return hints
+  return [declareUnit({unit, target: root.target, design: root.design}), ...hints]
 }

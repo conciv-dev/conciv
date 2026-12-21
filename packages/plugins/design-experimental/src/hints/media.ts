@@ -5,6 +5,7 @@ import {EmSchema, IconStepSchema, PercentSchema, RatioSchema, TokenSchema} from 
 const mediaFields = z.strictObject({
   kind: z.literal('media'),
   target: RefSchema,
+  design: RefSchema,
   as: z.enum(['icon', 'art', 'photo', 'logo', 'background']),
   ratio: RatioSchema.nullable(),
   size: z.union([EmSchema, IconStepSchema, PercentSchema, TokenSchema]),
@@ -38,6 +39,7 @@ export const PlaceSchema = z
   .strictObject({
     kind: z.literal('place'),
     target: RefSchema,
+    design: RefSchema,
     at: z
       .enum(['top-start', 'top', 'top-end', 'start', 'center', 'end', 'bottom-start', 'bottom', 'bottom-end'])
       .nullable(),

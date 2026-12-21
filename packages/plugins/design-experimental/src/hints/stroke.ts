@@ -20,6 +20,7 @@ export type StrokeSide = z.infer<typeof StrokeSideSchema>
 export const StrokeSchema = z.strictObject({
   kind: z.literal('stroke'),
   target: RefSchema,
+  design: RefSchema,
   align: z.enum(['inside', 'center', 'outside']),
   weight: AmountSchema,
   color: TokenSchema,

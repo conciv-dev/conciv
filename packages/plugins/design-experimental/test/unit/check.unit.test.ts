@@ -214,4 +214,74 @@ describe('the check reads a built region against the design it came from', () =>
       {target: {model: 'dom', key: '0'}, source: null},
     ])
   })
+
+  const flowing = (key: string, children: readonly FomNode[]): FomNode => ({
+    key,
+    fingerprint: null,
+    name: key,
+    kind: 'frame',
+    box: {x: 0, y: 0, w: 600, h: 72},
+    text: null,
+    fills: [],
+    autoLayout: {
+      axis: 'row',
+      gap: null,
+      padding: null,
+      align: 'center',
+      justify: 'start',
+      wrap: false,
+      grow: false,
+    },
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    children: [...children],
+  })
+
+  it('says which design node each hint was read from, so two design nodes naming one element answer with one delta each rather than every hint against both', () => {
+    const inner = flowing('0:5', [])
+    const outer = flowing('0:4', [inner])
+    const fanned = {root: outer, byKey: {'0:4': outer, '0:5': inner}}
+    const region: Region = {model: 'fom', key: '0:4'}
+    const edges = [pairedTo('0:4', '0'), pairedTo('0:5', '0')]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r2', fingerprints: null})
+    const style: CssomNode = {
+      key: '0',
+      fingerprint: null,
+      declarations: [declared('display', 'flex'), declared('flex-direction', 'row')],
+      properties: {display: 'flex', 'flex-direction': 'row'},
+      container: null,
+    }
+    const built = measure(style)
+    const hints = readHints({
+      design: fanned,
+      page: {root, byKey: {'0': root, '1': left, '2': right}},
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region,
+    })
+    const deltas = deltaMachine(
+      {
+        hash: 'two',
+        agreements: readAgreements({design: fanned, page: built, mapping}),
+        hints,
+        observed: [built],
+        pairs: edges,
+        region,
+      },
+      null,
+    ).deltas
+
+    expect(hints).toMatchObject([
+      {kind: 'flow', target: {model: 'dom', key: '0'}, design: {model: 'fom', key: '0:4'}},
+      {kind: 'flow', target: {model: 'dom', key: '0'}, design: {model: 'fom', key: '0:5'}},
+    ])
+    expect(deltas).toMatchObject([
+      {hint: {design: {model: 'fom', key: '0:4'}}, pair: {left: {key: '0:4'}}, honoured: 'honoured'},
+      {hint: {design: {model: 'fom', key: '0:5'}}, pair: {left: {key: '0:5'}}, honoured: 'honoured'},
+    ])
+  })
 })

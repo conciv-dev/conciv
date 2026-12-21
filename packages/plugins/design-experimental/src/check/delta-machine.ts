@@ -31,6 +31,9 @@ const NO_DELTAS: readonly Delta[] = []
 
 const NO_PAIRS: readonly Edge[] = []
 
+const namedBy = (input: {readonly target: string; readonly design: string}): string =>
+  `${input.target}\u0000${input.design}`
+
 const BOTH_EDGES = 2
 
 const AXES = 3
@@ -158,12 +161,13 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
   const pairs = new Map<string, readonly Edge[]>()
   for (const edge of input.pairs) {
     if (edge.kind !== 'fom-dom') continue
-    pairs.set(edge.right.key, [...(pairs.get(edge.right.key) ?? []), edge])
+    const at = namedBy({target: edge.right.key, design: edge.left.key})
+    pairs.set(at, [...(pairs.get(at) ?? []), edge])
   }
   const deltas = input.hints.flatMap((hint): readonly Delta[] => {
     if (!('target' in hint)) return NO_DELTAS
     const target = hint.target.key
-    const named = pairs.get(target) ?? NO_PAIRS
+    const named = pairs.get(namedBy({target, design: hint.design.key})) ?? NO_PAIRS
     if (named.length === 0) return NO_DELTAS
     const agreement = agreementAt({agreements: input.agreements, key: target})
     const scored = input.observed.flatMap((measured) => {

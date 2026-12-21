@@ -16,6 +16,7 @@ export type LinesAtWidth = z.infer<typeof LinesAtWidthSchema>
 export const TypeSchema = z.strictObject({
   kind: z.literal('type'),
   target: RefSchema,
+  design: RefSchema,
   token: TokenSchema,
   measure: ChSchema.nullable(),
   lines: LinesAtWidthSchema.nullable(),
@@ -45,6 +46,7 @@ export type PaintLayer = z.infer<typeof PaintLayerSchema>
 export const PaintSchema = z.strictObject({
   kind: z.literal('paint'),
   target: RefSchema,
+  design: RefSchema,
   stack: z.array(PaintLayerSchema),
 })
 

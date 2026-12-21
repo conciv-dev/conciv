@@ -8,6 +8,7 @@ export type Behaviour = z.infer<typeof BehaviourSchema>
 export const ControlSchema = z.strictObject({
   kind: z.literal('control'),
   target: RefSchema,
+  design: RefSchema,
   role: z.string().trim().min(1),
   behaviours: z.array(BehaviourSchema),
 })
