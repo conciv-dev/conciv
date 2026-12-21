@@ -581,9 +581,14 @@ export function createPluginAttachment(apis: HostApis) {
   }
 
   const show = (key: string, session: SessionRef) =>
-    void router.navigate({to: '/panel/$sessionId/$view', params: {sessionId: session.id, view: key}})
+    void router.navigate({
+      to: '/panel/$sessionId/$view',
+      params: {sessionId: session.id, view: key},
+      search: {open: true},
+    })
 
-  const chat = (session: SessionRef) => void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
+  const chat = (session: SessionRef) =>
+    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
 
   const open = (key: string, session: SessionRef) => located.hold(session, () => show(key, session))
 
@@ -611,7 +616,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const openSession: Tabs['open'] = (session, options) => {
     if (session.server !== engine.id || !options?.focus) return
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
+    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
   }
 
   const shell: Omit<Tabs, 'move'> = {
@@ -623,7 +628,8 @@ export function createPluginAttachment(apis: HostApis) {
 
       if (index === -1) return
 
-      if (!shown.quick) return void router.navigate({to: '/panel/$sessionId', params: {sessionId: key}})
+      if (!shown.quick)
+        return void router.navigate({to: '/panel/$sessionId', params: {sessionId: key}, search: {open: true}})
       void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index)})
     },
     close: () => undefined,
@@ -632,7 +638,7 @@ export function createPluginAttachment(apis: HostApis) {
   const openDraft = async (prompt: string) => {
     const sessionId = SessionId.parse(`ses_${crypto.randomUUID()}`)
     settleKeptSave(paneDrafts, keepDraft, sessionId, await appendDraft(paneDrafts, keepDraft, sessionId, prompt))
-    await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId}})
+    await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId, open: true}})
   }
 
   const draft = (plugin: string, prompt: string) =>
@@ -657,7 +663,7 @@ export function createPluginAttachment(apis: HostApis) {
         .navigate({
           to: '/panel/$sessionId/settings/plugins/$page',
           params: {sessionId, page: panelKey(plugin, page)},
-          search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat'},
+          search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat', open: true},
         })
         .catch((cause: unknown) =>
           log.error({message: 'settings did not open', action: 'plugin', plugin, error: cause}),
