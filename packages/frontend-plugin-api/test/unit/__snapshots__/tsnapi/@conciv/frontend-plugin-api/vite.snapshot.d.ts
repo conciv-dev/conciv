@@ -6,8 +6,14 @@ export interface ExperimentalOptions {
   readonly entry?: string;
   readonly outFile?: string;
 }
+export interface PageHooksOptions {
+  readonly root: string;
+  readonly entry: string;
+  readonly outFile?: string;
+}
 // #endregion
 
 // #region Functions
+export declare function emitPageHooks(_: PageHooksOptions): Promise<void>;
 export declare function experimental(_?: ExperimentalOptions): Plugin[];
 // #endregion
