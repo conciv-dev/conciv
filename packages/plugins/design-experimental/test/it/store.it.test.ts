@@ -1,3 +1,4 @@
+import {readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {eq} from 'drizzle-orm'
@@ -154,6 +155,33 @@ describe('the mapping the store keeps', () => {
       Effect.all([MappingStore, StoreDb]).pipe(
         Effect.flatMap(([store, db]) => use(store, db)),
         Effect.provide(layer),
+        Effect.scoped,
+      ) as Effect.Effect<Value>,
+    )
+  }
+
+  const inSharedStore = <Value>(
+    use: (input: {
+      readonly writer: MappingStore
+      readonly reader: MappingStore
+      readonly directory: string
+    }) => Effect.Effect<Value, unknown>,
+  ) => {
+    const directory = join(tempDir('design-shared-'), 'store')
+    const opened = () =>
+      mappingStoreLayer(PROJECT).pipe(
+        Layer.provideMerge(Layer.merge(storeDbLayer(directory), celLayer)),
+        Layer.provide(NodeFileSystem.layer),
+      )
+    return Effect.runPromise(
+      MappingStore.pipe(
+        Effect.flatMap((writer) =>
+          MappingStore.pipe(
+            Effect.flatMap((reader) => use({writer, reader, directory})),
+            Effect.provide(opened()),
+          ),
+        ),
+        Effect.provide(opened()),
         Effect.scoped,
       ) as Effect.Effect<Value>,
     )
@@ -616,6 +644,32 @@ describe('the mapping the store keeps', () => {
       }),
     )
     expect(refused).toEqual({unstanding: true, halfEdge: true})
+  })
+
+  it('opens a second store on the same file beside the first and reads through it while the first writes', async () => {
+    const shared = await inSharedStore(({writer, reader, directory}) =>
+      Effect.gen(function* () {
+        const first = yield* writer.write(wrote(ONE_PAIR))
+        const beside = readdirSync(directory).toSorted()
+        const [second, alongside] = yield* Effect.all([writer.write(wrote(MAPPING)), reader.read(TARGET)], {
+          concurrency: 'unbounded',
+        })
+        const settled = yield* reader.read(TARGET)
+        return {
+          first,
+          second,
+          beside,
+          alongside: alongside === null ? null : alongside.revision,
+          settled: settled === null ? null : settled.revision,
+        }
+      }),
+    )
+
+    expect(shared.first).toBe('1')
+    expect(shared.second).toBe('2')
+    expect(shared.beside).toEqual(['mapping.db', 'mapping.db-shm', 'mapping.db-wal'])
+    expect(shared.alongside).not.toBeNull()
+    expect(shared.settled).toBe(shared.second)
   })
 })
 
