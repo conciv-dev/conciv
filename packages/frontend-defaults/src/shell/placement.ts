@@ -41,11 +41,8 @@ export type Placement = {
   boxes: Accessor<Boxes>
   band: Band
   morphing: Accessor<boolean>
-  tab: () => HTMLButtonElement | null
   sheet: Accessor<boolean>
-  phone: Accessor<boolean>
   launcherShown: Accessor<boolean>
-  dockAllowed: Accessor<boolean>
   positionable: Accessor<boolean>
   movable: Accessor<boolean>
   magnetic: Accessor<boolean>
@@ -293,11 +290,8 @@ function createPlacement(): Placement {
     boxes,
     band,
     morphing: () => morph.loading,
-    tab: () => dom.getTabEl(service.scope),
     sheet,
-    phone,
     launcherShown,
-    dockAllowed,
     positionable: () => dockAllowed() && !phone(),
     movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
     magnetic: kept.magnetic.value,
