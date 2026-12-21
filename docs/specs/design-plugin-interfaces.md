@@ -2025,3 +2025,62 @@ established in a mirror says it was, and a finding resting on one can be weighed
 width.
 
 The live viewport stays available for the width the user is actually at, which needs no mirror and no restoring.
+
+## One store, per checkout, and a design is nobody's
+
+The store is one database for the machine, under the plugin's storage directory, and today every row in it is
+attributed to a project by the absolute directory the engine was started in. That is wrong in both directions at
+once: a Figma file is cached once per directory although it is the same file for everyone, and a run's conclusions
+die with the directory that produced them although they are the thing anyone would want later.
+
+A row belongs to a **checkout**: one working copy of one repository, at a path, on a branch. Git named it, and the
+word says what it is. It is deliberately not called a tenant. Tenancy means parties who must not read each other,
+and the whole point here is that they read each other — a fresh checkout seeds from its parent, and one lane asks
+what another branch concluded. Nothing is kept out of anything; what the separation buys is independent writes and
+honest attribution, not isolation.
+
+```
+checkouts(id, path, repo, branch, head, dirty, parent, created, last_seen, state)
+```
+
+`targets`, `objects`, `observations`, `edges`, `ballots` and `runs` each carry a `checkout`, and `targets` is unique
+on `(checkout, route, designFile, designNode)`. `designs` and `images` carry none: a design is nobody's, keyed by
+file, node and version, and an image by the hash of its bytes.
+
+The id is minted once and kept in the checkout itself, never derived from the path. A path-derived id turns a moved
+or renamed folder into a new checkout, which is the cold start arriving by another door. The path, branch, head and
+whether the tree was dirty are recorded as attributes, for attribution and for finding things again: a run against
+uncommitted changes must not be quotable as what a branch concludes.
+
+Why per checkout rather than per repository: N settles run in parallel, one per checkout, and a shared target row
+would have each of them reading back fingerprints another branch had just written — the carry-over that exists to
+keep pairing stable would be importing an unrelated page's history. The write contention this avoids is small
+either way; the poisoned carry-over is not.
+
+`parent` is the checkout this one branched from, so inheritance is a pointer rather than a copy: a first settle may
+read its parent's rows, read-only, in the same database, and diverge from there.
+
+### What is reclaimed, and saying so
+
+The database only grows, and the tables grow at very different rates, so retention is stated per table rather than
+as one age.
+
+`ballots` are the diagnosis of a pairing — every candidate the solve considered, its score and whether it won — and
+they dominate the volume: hundreds kept of thousands considered, per run, per page. They are kept for the last few
+revisions of a target. `observations` are the carry-over the next settle reads, so the latest revisions of a target
+are input and the older ones are history; the history goes first. `runs` are the record anyone quotes and the rows
+are small, so they are kept long. `objects` are the identity spine and are never reclaimed while any kept row names
+them, because deleting one re-mints an identity and silently breaks the carry-over that depends on it. `designs` are
+a cache and go by least recently seen. `images` are reference-counted: a file goes when no kept row names its hash.
+
+A checkout whose path is gone becomes dormant rather than deleted. Its working rows are reclaimable after a grace
+period; its runs are kept, because results outliving the place that produced them is the point.
+
+Two rules make this safe. A reclaim never changes an answer about a run that was kept, which is why a run's counts
+live on the run row rather than being recomputed from the detail beneath it. And reclaimed is a recorded state, not
+an absence: a query for the ballots of a reclaimed revision answers that they were reclaimed and when, never zero
+rows. A reclaimed record and an empty one must not read the same, or retention manufactures the same false history
+a stale record does.
+
+Reclaiming runs when the engine starts and as a bounded step after a write, never on a timer nobody asked for, and
+on demand from the CLI, which can also report what a reclaim would take before it takes it.
