@@ -3,7 +3,7 @@
   "compilerOptions": {
     "types": ["node"],
     "paths": {
-      "@conciv/frontend-plugin-api": ["./src/frontend-plugin-api.ts"]
+      "@conciv/frontend-plugin-api": ["./src/index.ts"]
     }
   }
 }

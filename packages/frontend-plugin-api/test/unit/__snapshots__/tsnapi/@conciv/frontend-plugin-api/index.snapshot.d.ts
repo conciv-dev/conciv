@@ -10,6 +10,11 @@ export { AttachedSession }
 export { Attention }
 export { BaseContext }
 export { bindPlugin }
+export { BundlerHook }
+export { BundlerHookContext }
+export { BundlerLoad }
+export { BundlerResolveId }
+export { BundlerTransform }
 export { Cleanup }
 export { ClosedPanelTab }
 export { CodeBlock }
@@ -38,10 +43,13 @@ export { createScopedRuntime }
 export { createVisitState }
 export { DeclaredIcons }
 export { DeclaredStores }
+export { defineBundlerHook }
 export { Desktop }
 export { DialogHandle }
 export { Dialogs }
 export { IconName }
+export { Injected }
+export { InjectedContext }
 export { Json }
 export { Keybinds }
 export { KeyedSource }
@@ -69,6 +77,8 @@ export { NoteCardProps }
 export { NotifyOptions }
 export { NotifyResult }
 export { OpenOptions }
+export { PageLog }
+export { PageLogFields }
 export { Panel }
 export { PanelFrame }
 export { PanelProps }

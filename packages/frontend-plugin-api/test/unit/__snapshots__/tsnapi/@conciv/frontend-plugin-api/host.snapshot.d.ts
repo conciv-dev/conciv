@@ -16,6 +16,8 @@ export declare function compose(_: Readonly<Record<string, Omit<Entry, 'id'>>>):
 
 // #region Other
 export { DrawerContext }
+export { injectOnPage }
+export { isBundlerHook }
 export { LifetimeContext }
 export { liveAccessor }
 export { PanelContext }
