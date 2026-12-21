@@ -22,6 +22,7 @@ import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js'
+import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
@@ -320,9 +321,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     traceId: span === null ? null : span.traceId,
     widthProbes: measured.probes,
   }
+  const absorbed = {design: designUnits(left), page: pageUnits(first.dom)}
+  const canonical = {
+    design: absorbedUnits('fom-fom', absorbed.design),
+    page: absorbedUnits('dom-dom', absorbed.page),
+  }
   const nodes = [
-    ...seenDesign(left),
-    ...seenPage(first.dom, readAppearance(first.cssom)),
+    ...seenDesign(left, unitKeys(absorbed.design)),
+    ...seenPage(first.dom, readAppearance(first.cssom), unitKeys(absorbed.page)),
     ...seenStyles(first.cssom),
     ...seenStamped({stamps: first.stamps, route: input.page.route}),
   ]
@@ -337,8 +343,13 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     ...target,
     mapping: reviveMapping({
       ...persistMapping(concluded),
-      edges: [...concluded.edges, ...stampings.edges],
-      standings: [...concluded.standings, ...stampings.standings],
+      edges: [...concluded.edges, ...stampings.edges, ...canonical.design.edges, ...canonical.page.edges],
+      standings: [
+        ...concluded.standings,
+        ...stampings.standings,
+        ...canonical.design.standings,
+        ...canonical.page.standings,
+      ],
     }),
     observation,
     interval,
@@ -359,6 +370,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     revision: settled.value.revision,
     observation,
     edges: settled.value.edges.length,
+    designUnitsAbsorbed: absorbed.design.length,
+    pageUnitsAbsorbed: absorbed.page.length,
     complete: settled.complete && measured.complete,
     paired: true,
   })

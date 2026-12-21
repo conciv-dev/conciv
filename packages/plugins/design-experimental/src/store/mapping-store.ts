@@ -217,6 +217,8 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   reasonDetail: row.reasonDetail,
   movedFrom: row.movedFrom,
   movedWhy: row.movedWhy,
+  coverId: row.coverId,
+  coverLevel: row.coverLevel,
 })
 
 const ballotFacts = (row: StoredBallot): BallotFacts => ({

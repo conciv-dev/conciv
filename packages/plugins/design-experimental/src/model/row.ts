@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema} from './edge.js'
+import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
 import {RevisionSchema} from './mapping.js'
 import {RefSchema} from './ref.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
@@ -20,6 +20,12 @@ const holdsWholeEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[
 
 const holdsNoEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] === null)
 
+const holdsAWholeCover = (row: {coverId: string | null; coverLevel: number | null}) =>
+  (row.coverId === null) === (row.coverLevel === null)
+
+const coveredRowSaysHowItJoins = (row: {coverId: string | null; relation: EdgeRelation | null}) =>
+  row.coverId === null || (row.relation !== null && row.relation !== 'equivalent')
+
 export const EdgeRowSchema = z
   .object({
     kind: EdgeKindSchema,
@@ -38,7 +44,11 @@ export const EdgeRowSchema = z
     reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
     movedFrom: RefSchema.nullable(),
     movedWhy: EdgeReasonSchema.nullable(),
+    coverId: z.string().min(1).nullable(),
+    coverLevel: z.number().int().nonnegative().nullable(),
   })
+  .refine(holdsAWholeCover, 'a row names its cover by an id and a level, or by neither')
+  .refine(coveredRowSaysHowItJoins, 'a row decided inside a cover says how it joins, and that is never an equivalence')
   .refine(
     (row) => (row.state === 'orphan' ? holdsNoEdge(row) : holdsWholeEdge(row)),
     'an orphan row holds no edge, and every other row holds a whole one',

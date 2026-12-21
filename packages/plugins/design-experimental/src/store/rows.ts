@@ -82,6 +82,8 @@ const NO_EDGE = {
   reasonDetail: null,
   movedFrom: null,
   movedWhy: null,
+  coverId: null,
+  coverLevel: null,
 }
 
 const edgeColumns = (edge: Edge | null, target: ObjectTarget) =>
@@ -98,6 +100,8 @@ const edgeColumns = (edge: Edge | null, target: ObjectTarget) =>
         reasonDetail: readDetail(edge.reason),
         movedFrom: edge.moved === null ? null : edge.moved.from,
         movedWhy: edge.moved === null ? null : edge.moved.why,
+        coverId: edge.cover?.id ?? null,
+        coverLevel: edge.cover?.level ?? null,
       }
 
 const MISPLACED_STANDING = 'a standing is held at the edge it stands for, and this one names another'
@@ -172,6 +176,7 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
     margin: row.margin,
     pinned: row.pinned,
     moved: row.movedFrom === null || row.movedWhy === null ? null : {from: row.movedFrom, why: row.movedWhy},
+    cover: row.coverId === null || row.coverLevel === null ? undefined : {id: row.coverId, level: row.coverLevel},
   })
   if (!found.success)
     throw new Error(`${UNREADABLE_EDGE}: ${row.kind}|${row.leftKey}|${row.rightKey}: ${found.error.message}`)
