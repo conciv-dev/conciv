@@ -30,6 +30,7 @@ describe('a page the width the design states cannot be served at', () => {
         page: PAGE,
         region: null,
         widths: PAGE_WIDTHS,
+        boundaries: [],
         deadline: GET_DEADLINE,
       }).pipe(
         Effect.provide(corpusSettleServices({project: PROJECT, directory: tempDir('design-unserved-')})),

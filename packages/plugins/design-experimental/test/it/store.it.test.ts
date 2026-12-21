@@ -41,6 +41,7 @@ describe('the mapping the store keeps', () => {
     pageHash: 'page-hash',
     timings: {designMs: 1, measureMs: 2, pairMs: 3, totalMs: 6},
     traceId: 'trace',
+    widthProbes: 4,
   }
 
   const ballot = (key: string, score: number, won: boolean): Ballot => ({
@@ -589,7 +590,7 @@ describe('the mapping the store keeps', () => {
       Effect.gen(function* () {
         const degenerate = yield* store.write(wrote(MAPPING))
         const plain = yield* store.observationsWhere({...TARGET, revision: degenerate})
-        const run: WidthInterval = {width: 900, from: 768, to: 1023}
+        const run: WidthInterval = {width: 900, from: 768, to: 1023, fromEdge: 'declared', toEdge: 'bisected'}
         const stated = yield* store.write({
           ...wrote(MAPPING),
           observation: observationOfWidth(run.width),
@@ -601,20 +602,28 @@ describe('the mapping the store keeps', () => {
       }),
     )
     expect([
-      ...new Set(kept.plain.results.map((row) => [row.observation, row.width, row.widthFrom, row.widthTo].join(':'))),
-    ]).toEqual(['w1280:1280:1280:1280'])
+      ...new Set(
+        kept.plain.results.map((row) =>
+          [row.observation, row.width, row.widthFrom, row.widthTo, row.widthFromEdge, row.widthToEdge].join(':'),
+        ),
+      ),
+    ]).toEqual(['w1280:1280:1280:1280:range:range'])
     expect(kept.plain.total).toBe(NODES.length)
     expect([
-      ...new Set(kept.stayed.results.map((row) => [row.observation, row.width, row.widthFrom, row.widthTo].join(':'))),
-    ]).toEqual(['w900:900:768:1023'])
+      ...new Set(
+        kept.stayed.results.map((row) =>
+          [row.observation, row.width, row.widthFrom, row.widthTo, row.widthFromEdge, row.widthToEdge].join(':'),
+        ),
+      ),
+    ]).toEqual(['w900:900:768:1023:declared:bisected'])
     expect(kept.refused).toBe(true)
   })
 
   it('answers a width with the reading whose run contains it, on each bound, on the newest revision that covers it, and with nothing outside every run', async () => {
     const asked = await inTemporaryStore((store) =>
       Effect.gen(function* () {
-        const narrow: WidthInterval = {width: 900, from: 768, to: 1023}
-        const wide: WidthInterval = {width: 1280, from: 1024, to: 1439}
+        const narrow: WidthInterval = {width: 900, from: 768, to: 1023, fromEdge: 'declared', toEdge: 'bisected'}
+        const wide: WidthInterval = {width: 1280, from: 1024, to: 1439, fromEdge: 'bisected', toEdge: 'declared'}
         const atRun = (run: WidthInterval) => ({
           ...wrote(MAPPING),
           observation: observationOfWidth(run.width),
@@ -710,6 +719,7 @@ describe('a corpus target settled twice', () => {
       page: PAGE,
       region: null,
       widths: PAGE_WIDTHS,
+      boundaries: [],
       deadline: GET_DEADLINE,
     })
 

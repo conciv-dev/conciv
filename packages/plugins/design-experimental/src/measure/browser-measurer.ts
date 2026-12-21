@@ -17,6 +17,8 @@ export type Pages = Pick<PluginContext, 'rpc' | 'browserTabs'>
 
 const NOTHING_UNSERVED = 0
 
+const NO_PROBES = 0
+
 const UNANSWERED = 'the page did not answer inside the time this call had left to measure it'
 
 const pendingWidths = (widths: readonly number[]): readonly Ref[] =>
@@ -44,7 +46,9 @@ const readCssomTree = (nodes: readonly CssomNode[], rootKey: string): Tree<Cssom
 const readMeasured = (reading: Measurement): readonly Measured[] | null => {
   const measured = reading.measured.map((one): Measured | null => {
     const cssom = readCssomTree(one.cssom, one.dom.key)
-    return cssom === null ? null : {width: one.width, dom: readDomTree(one.dom), cssom, stamps: one.stamps}
+    return cssom === null
+      ? null
+      : {width: one.width, interval: one.interval, dom: readDomTree(one.dom), cssom, stamps: one.stamps}
   })
   return measured.includes(null) ? null : measured.filter((one) => one !== null)
 }
@@ -67,7 +71,7 @@ const browserMeasurer = (ctx: Pages): Measurer => ({
           sessionId: input.session,
           tabId: tab.id,
           name: MEASURE_OPERATION,
-          input: {widths: [...input.widths]},
+          input: {widths: [...input.widths], boundaries: [...input.boundaries]},
           reading: true,
         })
         .pipe(
@@ -80,6 +84,7 @@ const browserMeasurer = (ctx: Pages): Measurer => ({
           complete: false,
           pending: pendingWidths(input.widths),
           unserved: unansweredWidths(input.widths),
+          probes: NO_PROBES,
         } satisfies Reading
       const reading = MeasurementSchema.safeParse(answered.value)
       if (!reading.success) return yield* Effect.fail(unreadable(input.page, z.prettifyError(reading.error)))
@@ -91,6 +96,7 @@ const browserMeasurer = (ctx: Pages): Measurer => ({
         complete: reading.data.unserved.length === NOTHING_UNSERVED,
         pending: [],
         unserved: reading.data.unserved,
+        probes: reading.data.probes,
       } satisfies Reading
     }),
 })

@@ -1,13 +1,20 @@
 import type {DomNode, FomNode} from '../model/nodes.js'
 import type {Model} from '../model/ref.js'
 import type {Box} from '../model/geometry.js'
+import type {IntervalEdge} from '../page/intervals.js'
 import type {Tree} from '../model/tree.js'
 
 export const PAGE_OBSERVATION = 'w1280'
 
 export const observationOfWidth = (width: number): string => `w${String(Math.round(width))}`
 
-export type WidthInterval = {readonly width: number; readonly from: number; readonly to: number}
+export type WidthInterval = {
+  readonly width: number
+  readonly from: number
+  readonly to: number
+  readonly fromEdge: IntervalEdge
+  readonly toEdge: IntervalEdge
+}
 
 const WIDTH_LABEL = /^w(\d+)$/
 
@@ -15,7 +22,7 @@ export const intervalOfObservation = (observation: string): WidthInterval | null
   const named = WIDTH_LABEL.exec(observation)
   if (named === null) return null
   const width = Number.parseInt(named[1] ?? '', 10)
-  return Number.isInteger(width) ? {width, from: width, to: width} : null
+  return Number.isInteger(width) ? {width, from: width, to: width, fromEdge: 'range', toEdge: 'range'} : null
 }
 
 export type SeenNode = {

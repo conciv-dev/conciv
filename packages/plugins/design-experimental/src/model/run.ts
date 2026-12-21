@@ -17,6 +17,7 @@ export type RunFacts = {
   readonly pageHash: string
   readonly timings: Timings
   readonly traceId: string | null
+  readonly widthProbes: number
 }
 
 export type RunPairs = {

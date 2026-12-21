@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema} from './edge.js'
 import {RevisionSchema} from './mapping.js'
 import {RefSchema} from './ref.js'
+import {IntervalEdgeSchema} from '../page/intervals.js'
 
 export const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
 
@@ -117,6 +118,7 @@ export const StoredRunSchema = z.object({
   pairMs: z.number().int(),
   totalMs: z.number().int(),
   traceId: z.string().min(1).nullable(),
+  widthProbes: z.number().int().nonnegative(),
 })
 
 export type StoredRun = z.infer<typeof StoredRunSchema>
@@ -128,6 +130,8 @@ export const ObservationFactsSchema = z.object({
   width: z.number().int().nonnegative(),
   widthFrom: z.number().int().nonnegative(),
   widthTo: z.number().int().nonnegative(),
+  widthFromEdge: IntervalEdgeSchema,
+  widthToEdge: IntervalEdgeSchema,
   parentKey: z.string().min(1).nullable(),
   name: z.string().nullable(),
   boxX: z.number().nullable(),

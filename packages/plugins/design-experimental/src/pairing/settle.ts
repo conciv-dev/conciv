@@ -37,6 +37,7 @@ export type SettleInput = {
   readonly page: PageRef
   readonly region: Region | null
   readonly widths: readonly number[]
+  readonly boundaries: readonly number[]
   readonly deadline: Deadline
 }
 
@@ -163,6 +164,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     session: input.session,
     page: input.page,
     widths,
+    boundaries: input.boundaries,
     region: input.region,
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
   })
@@ -192,6 +194,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     } satisfies SettleAnswer
   }
   const observation = observationOfWidth(first.width)
+  const interval = {width: Math.round(first.width), ...first.interval}
   const seen = yield* store.seen(target)
   const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
   const previous = known ? stored : null
@@ -282,11 +285,13 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       totalMs: pairedAt - startedAt,
     },
     traceId: span === null ? null : span.traceId,
+    widthProbes: measured.probes,
   }
   const revision = yield* store.write({
     ...target,
     mapping: concluded,
     observation,
+    interval,
     nodes: [...seenDesign(left), ...seenPage(first.dom)],
     run,
   })
@@ -297,6 +302,10 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     designNodes: Object.keys(left.byKey).length,
     pageNodes: Object.keys(first.dom.byKey).length,
     width: first.width,
+    interval: `${String(interval.from)}-${String(interval.to)}`,
+    intervalEdges: `${interval.fromEdge}/${interval.toEdge}`,
+    intervals: measured.value.length,
+    probes: measured.probes,
     revision: settled.value.revision,
     observation,
     edges: settled.value.edges.length,

@@ -44,13 +44,16 @@ describe('the width the user is at is read from the live page itself', () => {
     const before = document.documentElement.clientWidth
 
     const measurement = await measurePage(
-      {widths: [before]},
+      {widths: [before], boundaries: []},
       {mirror: createMirrorSlot(), signal: new AbortController().signal},
     )
 
-    expect(measurement.unserved).toEqual([])
-    expect(measurement.measured.map((one) => one.width)).toEqual([before])
-    expect(measurement.measured.map((one) => one.taken)).toEqual([{how: 'live'}])
+    const live = measurement.measured.filter((one) => one.taken.how === 'live')
+
+    expect(live.map((one) => one.width)).toEqual([before])
+    expect(live[0]?.interval).toMatchObject({from: expect.any(Number), to: expect.any(Number)})
+    expect(live[0]?.interval.from).toBeLessThanOrEqual(before)
+    expect(live[0]?.interval.to).toBeGreaterThanOrEqual(before)
     expect(document.documentElement.clientWidth).toBe(before)
   })
 })

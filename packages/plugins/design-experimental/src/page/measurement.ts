@@ -1,10 +1,14 @@
 import {z} from 'zod'
 import {readFingerprint, UnservedSchema} from '../model/tree.js'
+import {IntervalEdgeSchema} from './intervals.js'
 import {PageStampSchema} from './stamps.js'
 
 export const MEASURE_OPERATION = 'design-experimental.measure'
 
-export const MeasureInputSchema = z.strictObject({widths: z.array(z.number().int().positive())})
+export const MeasureInputSchema = z.strictObject({
+  widths: z.array(z.number().int().positive()),
+  boundaries: z.array(z.number().int().positive()),
+})
 
 export type MeasureInput = z.infer<typeof MeasureInputSchema>
 
@@ -70,10 +74,18 @@ const TakenSchema = z.discriminatedUnion('how', [
 
 export type Taken = z.infer<typeof TakenSchema>
 
+const IntervalSchema = z.strictObject({
+  from: z.number().int().positive(),
+  to: z.number().int().positive(),
+  fromEdge: IntervalEdgeSchema,
+  toEdge: IntervalEdgeSchema,
+})
+
 export const MeasurementSchema = z.strictObject({
   measured: z.array(
     z.strictObject({
       width: z.number(),
+      interval: IntervalSchema,
       dom: DomNodeSchema,
       cssom: z.array(CssomNodeSchema),
       stamps: z.array(PageStampSchema),
@@ -81,6 +93,7 @@ export const MeasurementSchema = z.strictObject({
     }),
   ),
   unserved: z.array(UnservedSchema),
+  probes: z.number().int().nonnegative(),
 })
 
 export type Measurement = z.infer<typeof MeasurementSchema>

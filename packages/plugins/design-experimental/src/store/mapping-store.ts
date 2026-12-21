@@ -21,6 +21,7 @@ import {
   type StoredRun,
 } from '../model/row.js'
 import type {RunFacts, RunPairs} from '../model/run.js'
+import {IntervalEdgeSchema} from '../page/intervals.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
@@ -212,6 +213,8 @@ const observationFacts = (row: StoredObservation): ObservationFacts => ({
   width: row.width,
   widthFrom: row.widthFrom,
   widthTo: row.widthTo,
+  widthFromEdge: IntervalEdgeSchema.parse(row.widthFromEdge),
+  widthToEdge: IntervalEdgeSchema.parse(row.widthToEdge),
   parentKey: row.parentKey,
   name: row.name,
   boxX: row.boxX,
@@ -451,6 +454,7 @@ const runValues = (input: {
   pairMs: input.run.timings.pairMs,
   totalMs: input.run.timings.totalMs,
   traceId: input.run.traceId,
+  widthProbes: input.run.widthProbes,
   at: input.at,
 })
 
@@ -550,6 +554,8 @@ export const mappingStoreLayer = (project: string) =>
                   width: interval.width,
                   widthFrom: interval.from,
                   widthTo: interval.to,
+                  widthFromEdge: interval.fromEdge,
+                  widthToEdge: interval.toEdge,
                   parentKey: node.parentKey,
                   name: node.name,
                   boxX: node.box?.x ?? null,

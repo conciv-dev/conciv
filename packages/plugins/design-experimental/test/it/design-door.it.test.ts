@@ -34,6 +34,7 @@ describe('a design door that never answers', () => {
         page: PAGE,
         region: null,
         widths: PAGE_WIDTHS,
+        boundaries: [],
         deadline: BUDGET,
       }).pipe(
         Effect.provideService(DesignSource, silent),

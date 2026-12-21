@@ -154,5 +154,16 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797845790000,
     "hash": "5eee89eda749500a7250d5f5e4016103a15893ad63b8ad9eeaf2a2157d9f7639",
     "name": "20261221093630_observations_by_interval"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `observations` ADD `width_from_edge` text DEFAULT 'range' NOT NULL;",
+      "\nALTER TABLE `observations` ADD `width_to_edge` text DEFAULT 'range' NOT NULL;",
+      "\nALTER TABLE `runs` ADD `width_probes` integer DEFAULT 0 NOT NULL;"
+    ],
+    "bps": true,
+    "folderMillis": 1797850547000,
+    "hash": "bf2f531b92c03fbe8a3608e45a8091d9a990d87064185b6321b5c73eb6386293",
+    "name": "20261221105547_observation_boundary_kinds"
   }
 ]
