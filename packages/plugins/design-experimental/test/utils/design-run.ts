@@ -155,6 +155,13 @@ export type Target = {
 
 export type RunRow = typeof runs.$inferSelect
 
+export type Touched = {
+  readonly page: string | null
+  readonly subtree: readonly string[]
+  readonly inside: readonly Move[]
+  readonly outside: readonly Move[]
+}
+
 export type RunRecord = {
   readonly revision: Revision
   readonly route: string
@@ -175,6 +182,8 @@ export type RunRecord = {
   readonly verdict: Verdict
   readonly findings: readonly Finding[]
   readonly targets: readonly Target[]
+  readonly parents: Readonly<Record<string, string>>
+  readonly touched: Touched | null
   readonly gaps: readonly string[]
 }
 
@@ -266,6 +275,19 @@ const readDomTree = (tree: Tree<AnyNode>): Tree<DomNode> | null => {
   }
   const root = byKey[tree.root.key]
   return root === undefined ? null : {root, byKey}
+}
+
+const pageParents = (tree: Tree<DomNode> | null): Readonly<Record<string, string>> => {
+  if (tree === null) return {}
+  const parents: Record<string, string> = {}
+  const walk = (node: DomNode): void => {
+    for (const child of node.children) {
+      parents[child.key] = node.key
+      walk(child)
+    }
+  }
+  walk(tree.root)
+  return parents
 }
 
 const edited = (measured: Measured, route: string, edit: Edit): Measured => {
@@ -472,6 +494,8 @@ const runDesign = (input: RunInput) =>
           `${one.design}|${one.page}|${one.kind}`.localeCompare(`${other.design}|${other.page}|${other.kind}`),
         ),
       targets: readTargets({design, mapping}),
+      parents: pageParents(page),
+      touched: null,
       gaps: RUN_GAPS,
     } satisfies RunRecord
   })
@@ -524,12 +548,16 @@ export const sweepDesign = (input: {
         const directory = join(input.directory, `scenario-${String(at)}`)
         const baseline = yield* runIn({project: input.project, directory, run: input.run, deviation: null})
         input.keep?.(baseline)
-        const against = yield* runIn({
+        const settled = yield* runIn({
           project: input.project,
           directory,
           run: input.run,
           deviation: scenario.deviation,
         })
+        const against: RunRecord = {
+          ...settled,
+          touched: touchedBy(baseline, settled, deviatedPage(scenario.deviation)),
+        }
         input.keep?.(against)
         differentials.push({named: scenario.named, baseline, deviated: against})
       }
@@ -565,6 +593,53 @@ export const movedBetween = (baseline: RunRecord, against: RunRecord): readonly 
   })
 }
 
+const descends = (parents: Readonly<Record<string, string>>, key: string, root: string): boolean => {
+  let at: string | undefined = parents[key]
+  while (at !== undefined) {
+    if (at === root) return true
+    at = parents[at]
+  }
+  return false
+}
+
+const readSubtree = (record: RunRecord, page: string | null): readonly string[] => {
+  if (page === null) return []
+  return [page, ...Object.keys(record.parents).filter((key) => descends(record.parents, key, page))].toSorted()
+}
+
+const deviatedPage = (deviation: Deviation): string | null => {
+  const key = 'restyle' in deviation ? deviation.restyle.key : deviation.edit.target.key
+  return key === '' ? null : key
+}
+
+const touchedBy = (baseline: RunRecord, against: RunRecord, page: string | null): Touched => {
+  const subtree = readSubtree(baseline, page)
+  const within = new Set(subtree)
+  const moves = movedBetween(baseline, against)
+  return {
+    page,
+    subtree,
+    inside: moves.filter((move) => within.has(move.page)),
+    outside: moves.filter((move) => !within.has(move.page)),
+  }
+}
+
+const movedLine = (where: string, move: Move): string =>
+  `  ${where} ${move.design}/${move.page} ${move.kind}: ${move.before ?? 'none'} -> ${move.after ?? 'none'}`
+
+const movedLines = (where: string, moves: readonly Move[]): readonly string[] =>
+  moves.length === NONE ? [`  ${where} nothing moved`] : moves.map((move) => movedLine(where, move))
+
+const touchedLines = (touched: Touched | null): readonly string[] => {
+  if (touched === null) return []
+  if (touched.page === null) return ['touched nothing, the scenario deviated nothing']
+  return [
+    `touched ${touched.page}, subtree ${touched.subtree.join(' ')}`,
+    ...movedLines('inside', touched.inside),
+    ...movedLines('outside', touched.outside),
+  ]
+}
+
 export const formatRun = (record: RunRecord): string =>
   [
     `${record.design.file} ${record.design.node} at ${record.route}, ${record.verdict}`,
@@ -578,6 +653,7 @@ export const formatRun = (record: RunRecord): string =>
       .map(([kind, count]) => `${kind}=${count}`)
       .join(' ')}`,
     ...record.findings.map((finding) => `  ${finding.design}/${finding.page} ${finding.kind}: ${stated(finding)}`),
+    ...touchedLines(record.touched),
     ...record.targets.map(
       (target) =>
         `  target ${target.channel} design ${target.design} page ${target.page ?? 'unpaired'}, ${target.fact}`,

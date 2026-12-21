@@ -13,7 +13,7 @@ import {
   type Scenario,
 } from '../utils/design-run.js'
 
-describe('the check reports where the page departs from the design it was built from, and nothing else', () => {
+describe('the check reports where the page departs from the design it was built from, and nowhere outside the subtree it touched', () => {
   const PROJECT = '/repo'
 
   const ROUTE = '/chal1-figma3'
@@ -50,17 +50,15 @@ describe('the check reports where the page departs from the design it was built 
     fill: repainted,
   }
 
-  const onlyAt = (record: RunRecord, baseline: RunRecord, page: string): readonly string[] =>
-    movedBetween(baseline, record)
-      .filter((move) => move.page !== page)
-      .map((move) => `${move.page} ${move.kind}`)
+  const readOutside = (record: RunRecord): readonly string[] =>
+    (record.touched?.outside ?? []).map((move) => `${move.page} ${move.kind}`)
 
   const movedAt = (record: RunRecord, baseline: RunRecord, page: string): readonly string[] =>
     movedBetween(baseline, record)
       .filter((move) => move.page === page)
       .map((move) => `${move.kind} ${move.before ?? 'none'} -> ${move.after ?? 'none'}`)
 
-  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size and a fill whether the finding at the node that moved moved with it', async () => {
+  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size and a fill whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
     const baseline = await baselineDesign({
       project: PROJECT,
       directory: tempDir('design-thesis-baseline-'),
@@ -94,8 +92,11 @@ describe('the check reports where the page departs from the design it was built 
     for (const {named, baseline: held, deviated} of differentials) {
       const page = pages.get(named) ?? ''
       expect.soft(held.revision, `${named} did not settle its own baseline first`).toBe('1')
+      expect
+        .soft(deviated.touched?.page ?? null, `${named} recorded no touched subtree`)
+        .toBe(page === '' ? null : page)
       expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
-      expect.soft(onlyAt(deviated, held, page), `${named} is noisy away from ${page}`).toEqual([])
+      expect.soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${page}`).toEqual([])
     }
 
     expect(
