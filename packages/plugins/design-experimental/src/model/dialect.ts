@@ -1,4 +1,5 @@
 import type {Ch, Percent, Ratio, Relation} from '../hints/amount.js'
+import type {Components} from './paint.js'
 
 export type AuthoredForm = string
 
@@ -45,6 +46,7 @@ export type Dialect = {
 export type DesignValue =
   | {readonly property: string; readonly px: number}
   | {readonly property: string; readonly text: string}
+  | {readonly property: string; readonly color: Components}
 
 export type IntrinsicValue = Relation | Ratio | Percent | Ch
 

@@ -1,8 +1,9 @@
 import {RelationSchema, type Amount} from './amount.js'
+import {paintProperty, readDesignFill, readPageFill, scoreColor} from '../check/color-scorer.js'
 import type {Escape} from './escape.js'
 import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
-import type {Type} from './type.js'
+import type {Paint, Type} from './type.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
@@ -446,6 +447,34 @@ const readType = (input: {
   return [type]
 }
 
+const readPaint = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | null
+}): readonly Hint[] => {
+  const fill = readDesignFill(input.node)
+  if (fill === null) return []
+  const built = readPageFill(input.style ?? undefined, fill.surface)
+  if (built === null) return []
+  if (scoreColor({design: fill.color, page: built, surface: fill.surface}) !== 'differs') return []
+  const property = paintProperty(fill.surface)
+  const resolved = input.reading.resolver.resolve({
+    value: {property, color: fill.color},
+    dialect: input.reading.dialect,
+    unit: input.reading.unit,
+  })
+  if (resolved.tier !== 'token') return []
+  const paint: Paint = {
+    kind: 'paint',
+    target: input.target,
+    design: input.design,
+    stack: [{layer: 'solid', color: {token: resolved.token, as: resolved.authored}}],
+  }
+  return [paint]
+}
+
 export const readHints = (reading: HintReading): readonly Hint[] => {
   const keys = keysOfTree(reading.design)
   const partnered = new Map(
@@ -483,7 +512,10 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const layout = node.autoLayout
     const children = placedChildren(node)
     const style = reading.cssom?.byKey[dom.key] ?? null
-    const typed = readType({reading, target, design, node, style})
+    const typed = [
+      ...readType({reading, target, design, node, style}),
+      ...readPaint({reading, target, design, node, style}),
+    ]
     const container =
       layout === null
         ? []

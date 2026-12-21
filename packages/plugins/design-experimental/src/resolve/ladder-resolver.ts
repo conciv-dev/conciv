@@ -1,6 +1,8 @@
 import {Layer} from 'effect'
+import {deltaE2000, readLab, type Lab} from '../check/color-scorer.js'
+import type {Components} from '../model/paint.js'
 import type {Relation} from '../hints/amount.js'
-import type {Dialect, Resolved, TokenEntry, TokenRole, UtilityEntry} from '../model/dialect.js'
+import type {Dialect, DesignValue, Resolved, TokenEntry, TokenRole, UtilityEntry} from '../model/dialect.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
 import {readLengthPx, readRoles} from '../vocabulary/css-harvest.js'
@@ -31,12 +33,43 @@ type Length = {
 
 const SPACING: TokenRole = 'spacing'
 
+const COLOUR: TokenRole = 'color'
+
 const namedTokens = (input: Length): readonly TokenEntry[] => {
   const roles = readRoles(input.property)
   return input.dialect.tokens.filter((token) => token.roles.some((role) => roles.includes(role)))
 }
 
 const countsSpacing = (property: string): boolean => readRoles(property).includes(SPACING)
+
+type Named = {readonly entry: TokenEntry; readonly off: number}
+
+const nearestColour = (input: {readonly lab: Lab; readonly dialect: Dialect}): Named | null =>
+  input.dialect.tokens
+    .filter((token) => token.roles.includes(COLOUR))
+    .reduce<Named | null>((best, entry) => {
+      const at = readLab(entry.value)
+      if (at === null) return best
+      const off = deltaE2000(at, input.lab)
+      return best === null || off < best.off ? {entry, off} : best
+    }, null)
+
+const resolveColour = (input: {
+  readonly color: Components
+  readonly property: string
+  readonly dialect: Dialect
+}): Resolved => {
+  const lab = readLab(input.color)
+  const nearest = lab === null ? null : nearestColour({lab, dialect: input.dialect})
+  const named = nearest === null || nearest.off > MEASURED_TOLERANCES.color.flatAreaDeltaE2000 ? null : nearest.entry
+  const authored = named === null ? null : input.dialect.authored(named.name)
+  if (named !== null && authored !== null) return {tier: 'token', token: named.name, authored}
+  return {
+    tier: 'escape',
+    px: NO_LENGTH,
+    why: `the project names no color token within ${MEASURED_TOLERANCES.color.flatAreaDeltaE2000} delta E of the colour the design states for ${input.property}`,
+  }
+}
 
 const nearerTo = (px: number) => (best: Nearest | null, entry: TokenEntry) => {
   const at = readLengthPx(entry.value)
@@ -127,11 +160,17 @@ const resolveWord = (input: {
   }
 }
 
-export const ladderResolver: Resolver = {
-  resolve: ({value, dialect, unit}) =>
-    'px' in value
-      ? resolveLength({px: value.px, property: value.property, dialect, unit})
-      : resolveWord({text: value.text, property: value.property, dialect, unit}),
+const resolveValue = (input: {
+  readonly value: DesignValue
+  readonly dialect: Dialect
+  readonly unit: Unit | null
+}): Resolved => {
+  const {value, dialect, unit} = input
+  if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit})
+  if ('color' in value) return resolveColour({color: value.color, property: value.property, dialect})
+  return resolveWord({text: value.text, property: value.property, dialect, unit})
 }
+
+export const ladderResolver: Resolver = {resolve: resolveValue}
 
 export const ladderResolverLayer = Layer.succeed(Resolver)(ladderResolver)

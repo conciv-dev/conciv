@@ -1,5 +1,9 @@
 export const CHANNEL_MAX = 255
 
+export type Surface = 'flat' | 'text-or-edge'
+
+export type Components = {readonly r: number; readonly g: number; readonly b: number; readonly a?: number}
+
 export type Color = {
   readonly r: number
   readonly g: number
