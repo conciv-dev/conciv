@@ -1,5 +1,6 @@
 import {matchesGlob} from 'node:path'
 import {isIdentifier} from './ast-walk.js'
+import {repoPath} from './repo-path.js'
 
 const MODULE_SOURCES = {
   'effect/Effect': 'Effect',
@@ -87,7 +88,7 @@ function isGlobalConsole(identifier, sourceCode) {
 }
 
 function matchesAny(filename, globs) {
-  return globs.some((glob) => matchesGlob(filename, `**/${glob}`))
+  return globs.some((glob) => matchesGlob(filename, glob))
 }
 
 function isProductFile(filename) {
@@ -233,7 +234,8 @@ function isPageConfigSetterMember(node, sourceCode, filename, options) {
 
 function checkMember(node, context, options) {
   if (node.computed || !isIdentifier(node.object) || !isIdentifier(node.property)) return
-  const {sourceCode, filename} = context
+  const {sourceCode} = context
+  const filename = repoPath(context)
   if (isPageConfigSetterMember(node, sourceCode, filename, options)) {
     context.report({node, messageId: 'initInBrowser', data: {name: node.property.name}})
     return
@@ -283,7 +285,7 @@ function findPlainLogViolation(source, filename, options) {
 }
 
 function checkEvlogImport(node, context, options) {
-  const filename = context.filename
+  const filename = repoPath(context)
   if (matchesAny(filename, options.browserFiles))
     for (const specifier of pageConfigSetters(node))
       context.report({node: specifier, messageId: 'initInBrowser', data: {name: importedName(specifier.imported)}})
@@ -297,7 +299,7 @@ function checkImport(node, context, options) {
   if (typeof source !== 'string') return
   if (EVLOG_PACKAGE.test(source)) return checkEvlogImport(node, context, options)
   if (!LOG_PACKAGE.test(source)) return
-  const messageId = findImportViolation(node, source, context.filename, options)
+  const messageId = findImportViolation(node, source, repoPath(context), options)
   if (messageId !== undefined) context.report({node, messageId, data: {source}})
 }
 

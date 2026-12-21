@@ -5,7 +5,7 @@ import rule from '../../src/one-way-to-log.js'
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester()
+const tester = new RuleTester({cwd: '/repo'})
 const options = [
   {
     engineFiles: ['packages/backend-*/src/**'],
