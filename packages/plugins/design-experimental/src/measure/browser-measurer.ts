@@ -49,9 +49,9 @@ const readMeasured = (reading: Measurement): readonly Measured[] | null => {
   return measured.includes(null) ? null : measured.filter((one) => one !== null)
 }
 
-const unreadable = (page: PageRef, detail: string) => designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
+export const unreadable = (page: PageRef, detail: string) => designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
 
-const findTab = (ctx: Pages, page: PageRef) => {
+export const findTab = (ctx: {readonly browserTabs: Pick<Pages['browserTabs'], 'byId'>}, page: PageRef) => {
   const named = BrowserTab.shape.id.safeParse(page.tab)
   if (!named.success) return Effect.fail(designErrors.PAGE_GONE({page: page.tab}))
   return ctx.browserTabs.byId(named.data).pipe(Effect.mapError(() => designErrors.PAGE_GONE({page: page.tab})))

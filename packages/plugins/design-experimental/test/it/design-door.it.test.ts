@@ -76,6 +76,7 @@ describe('a design the store already holds, on a token the Figma API has rate li
     const spent = {nodes: 0}
     return {
       version: () => Effect.fail(rateLimited()),
+      image: () => Effect.fail(rateLimited()),
       nodes: () =>
         Effect.suspend(() => {
           spent.nodes += ONE_READ

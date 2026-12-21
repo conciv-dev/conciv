@@ -2,7 +2,7 @@ import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {Context, Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
-import {figmaDesignSourceLayer, asksForBrowser, browserProfile} from './figma/design-source.js'
+import {figmaApiLayerFor, figmaDesignSourceLayer, asksForBrowser, browserProfile} from './figma/design-source.js'
 import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
 import {FigmaBrowser} from './services/figma-browser.js'
 import {stamperLayer} from './identity/stamper.js'
@@ -13,7 +13,11 @@ import {chosenScorer} from './pairing/scorer.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
 import {readChosen, type Strategies} from './pairing/strategies.js'
 import {ladderResolverLayer} from './resolve/ladder-resolver.js'
+import {designShotsLayer} from './shots/design-shots.js'
+import {pageShotsLayer} from './shots/page-shots.js'
 import {Candidates} from './services/candidates.js'
+import {DesignShots} from './services/design-shots.js'
+import {PageShots} from './services/page-shots.js'
 import {ChosenStrategies} from './services/chosen.js'
 import {CheckScorer} from './services/check-scorer.js'
 import {ScorerFactory} from './services/scorer.js'
@@ -64,7 +68,9 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
-  const services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary | Stamper> = yield* Layer.build(
+  const services: Context.Context<
+    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | PageShots | DesignShots
+  > = yield* Layer.build(
     Layer.provideMerge(
       stamperLayer,
       Layer.mergeAll(
@@ -72,6 +78,8 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
         pairingLayer(strategies),
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(store)),
         browserMeasurerLayer(ctx),
+        pageShotsLayer(ctx),
+        designShotsLayer.pipe(Layer.provide(figmaApiLayerFor(ctx))),
         checkScorerLayer,
         ladderResolverLayer,
         projectVocabularyLayer({root: ctx.location.project.directory, harvest}),

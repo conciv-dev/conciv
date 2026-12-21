@@ -4363,6 +4363,9 @@ importers:
       '@silvia-odwyer/photon-node':
         specifier: 'catalog:'
         version: 0.3.4
+      '@zumer/snapdom':
+        specifier: 'catalog:'
+        version: 3.3.3
       diff:
         specifier: 'catalog:'
         version: 9.0.0
