@@ -60,7 +60,7 @@ function PluginServerCover(props: ParentProps) {
   )
 }
 
-export const Route = createFileRoute('/panel')({component: PanelLayout})
+export const Route = createFileRoute('/panel')({component: PanelLayout, staticData: {shell: 'panel'}})
 
 function PanelLayout(): JSX.Element {
   const layers = useLayers()

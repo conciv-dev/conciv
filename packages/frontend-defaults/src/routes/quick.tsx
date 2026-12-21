@@ -7,6 +7,7 @@ import {ORPCError} from '@orpc/client'
 
 export const Route = createFileRoute('/quick')({
   validateSearch: quickSearchSchema,
+  staticData: {shell: 'quick'},
   search: {middlewares: [retainSearchParams(['from'])]},
   beforeLoad: async (input) => {
     if (!input.context.conciv.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})

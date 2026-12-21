@@ -1,4 +1,4 @@
-import {useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
+import {useMatches, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {createReaction, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -12,7 +12,6 @@ import {createSimpleContext} from '../app/simple-context.js'
 import {useRoutedSessions} from './routed-sessions.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
 import {hostFocusTarget} from './host-focus.js'
-import {latestMatch} from './latest-match.js'
 
 type PanelParts = {
   widget: () => HTMLElement | undefined
@@ -31,9 +30,13 @@ function useSearchOpen(): () => boolean {
   return useRouterState({select: (state) => state.location.search.open === true})
 }
 
+export function useShellRoute(shell: 'panel' | 'quick' | 'login' | 'closed'): () => boolean {
+  return useMatches({select: (matches) => matches.some((match) => match.staticData?.shell === shell)})
+}
+
 export function usePanelOpen(): () => boolean {
   const searchOpen = useSearchOpen()
-  const onPanel = latestMatch({to: '/panel', fuzzy: true})
+  const onPanel = useShellRoute('panel')
   return () => searchOpen() && onPanel()
 }
 
@@ -101,8 +104,8 @@ function usePanelCommands(input: {parts: PanelParts; waiting: () => readonly Att
   const router = useRouter()
   const settings = useSettings()
   const panelOpen = usePanelOpen()
-  const onPanel = latestMatch({to: '/panel', fuzzy: true})
-  const onLogin = latestMatch({to: '/login'})
+  const onPanel = useShellRoute('panel')
+  const onLogin = useShellRoute('login')
   const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = input.waiting().at(-1)?.sessionId): Promise<void> => {
     if (!panelOpen()) capture()
     if (sessionId !== undefined) return openPanelOnSession(router, {sessionId, state})
@@ -157,20 +160,30 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const settings = useSettings()
     const preferences = usePreferences()
     const addressOpen = useSearchOpen()
-    const onPanel = latestMatch({to: '/panel', fuzzy: true})
-    const onClosed = latestMatch({to: '/'})
-    const openOnLoad = () => {
+    const onPanel = useShellRoute('panel')
+    const onClosed = useShellRoute('closed')
+    const settled = useRouterState({select: (state) => state.status === 'idle'})
+    const openDock = () => {
+      if (settings.surface === 'dock' && onPanel() && !addressOpen()) void commands.openPanel(SYSTEM_MOVE)
+    }
+    const openForHost = () => {
+      if (settings.fromHost.defaultOpen && onClosed() && settings.defaultOpen) void commands.openPanel(SYSTEM_MOVE)
+    }
+    const openForUser = () => {
       if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) void commands.openPanel(SYSTEM_MOVE)
     }
-    const armOpenOnLoad = createReaction(openOnLoad)
-    onMount(() => {
-      if (settings.surface === 'dock' && onPanel() && !addressOpen()) void commands.openPanel(SYSTEM_MOVE)
-      if (settings.fromHost.defaultOpen) {
-        if (onClosed() && settings.defaultOpen) void commands.openPanel(SYSTEM_MOVE)
-      }
-      if (preferences.status() === 'success') openOnLoad()
-      else armOpenOnLoad(() => preferences.status() === 'success')
-    })
+    const armOpenForUser = createReaction(openForUser)
+    const openOnPreferences = () => {
+      if (preferences.status() === 'success') openForUser()
+      else armOpenForUser(() => preferences.status() === 'success')
+    }
+    const onceSettled = (rule: () => void) => {
+      const armed = createReaction(rule)
+      onMount(() => (settled() ? rule() : armed(settled)))
+    }
+    onceSettled(openDock)
+    onceSettled(openForHost)
+    onceSettled(openOnPreferences)
     onMount(() => onCleanup(platform.panel.setTarget(commands.verbs)))
     followActingNotice({
       active: routed,

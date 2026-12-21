@@ -138,5 +138,6 @@ declare module '@tanstack/solid-router' {
   }
   interface StaticDataRouteOption {
     settingsTab?: {label: string; icon: IconName; order: number; pinned?: true}
+    shell?: 'panel' | 'quick' | 'login' | 'closed'
   }
 }
