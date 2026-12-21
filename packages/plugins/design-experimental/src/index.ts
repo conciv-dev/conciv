@@ -106,7 +106,11 @@ export {
   type StoreDatabase,
 } from './store/mapping-store.js'
 export * from './model/row.js'
-export {ballots, edges, objects, observations, openings, runs, targets} from './store/store-schema.js'
+export {ballots, edges, images, objects, observations, openings, runs, targets} from './store/store-schema.js'
+export {keepImage, readImage, type ImageRead, type ImageRef} from './store/images.js'
+export {comparePixels, perceptualThreshold, type Difference} from './raster/compare.js'
+export {decodeImage, loadPhoton, sniffedFormat, type Photon} from './raster/decode.js'
+export {createRaster, readPng, writePng, type Pixels, type Raster, type Rgb} from './raster/raster.js'
 export {objectId, refObjectId, type ObjectTarget} from './store/objects.js'
 export {observationOfWidth, PAGE_OBSERVATION, seenDesign, seenPage, type SeenNode} from './store/seen.js'
 export type {
