@@ -208,6 +208,7 @@ function createPlacement(): Placement {
       (open) => {
         const widget = panel.widget()
         if (open) {
+          pending = false
           held = widget ? hostFocusTarget(widget) : null
           return
         }
