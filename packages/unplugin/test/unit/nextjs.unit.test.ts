@@ -10,6 +10,15 @@ import {test} from '../utils/unplugin-test.js'
 
 describe('withConciv', () => {
   const EngineOptionsSchema = z.object({port: z.number()})
+
+  const builtinRules = {
+    rules: {
+      '*.ts': [{loader: expect.stringContaining('prelude-loader'), options: {specifier: '@conciv/hooks/app'}}],
+      '*.tsx': [{loader: expect.stringContaining('prelude-loader'), options: {specifier: '@conciv/hooks/app'}}],
+      '*.jsx': [{loader: expect.stringContaining('prelude-loader'), options: {specifier: '@conciv/hooks/app'}}],
+    },
+  }
+
   const enginePort = (config: {env: Record<string, string | undefined>}) =>
     EngineOptionsSchema.parse(JSON.parse(config.env['CONCIV_OPTIONS'] ?? '{}')).port
 
@@ -83,7 +92,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {},
+        turbopack: {...builtinRules},
         webpack: expect.any(Function),
       }),
     },
@@ -110,7 +119,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {resolveAlias: {lodash: 'lodash-es'}},
+        turbopack: {resolveAlias: {lodash: 'lodash-es'}, ...builtinRules},
         webpack: expect.any(Function),
       }),
     },
@@ -127,7 +136,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {},
+        turbopack: {...builtinRules},
         webpack: expect.any(Function),
       }),
     },
