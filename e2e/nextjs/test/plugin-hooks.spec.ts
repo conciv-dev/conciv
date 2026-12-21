@@ -24,7 +24,7 @@ test.describe('the viewport plugin showing the next host page at a phone size', 
 test.describe('overriding a prop of a live React component of the next host page', () => {
   test('the agent overrides the prop and the page shows the new value', async ({page}) => {
     await expect(page.getByRole('heading', {name: 'Featured plant: Fern'})).toBeVisible()
-    await expect(page.getByText(/React devtools hook at load: installed, \d+ renderers?/)).toBeVisible()
+    await expect(page.getByText(/React devtools hook at load: installed, [1-9]\d* renderers?/)).toBeVisible()
     const project = join(import.meta.dirname, '..')
     const tab = await readTabId(project, page)
 
