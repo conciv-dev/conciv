@@ -172,6 +172,25 @@ const unscored = (style: CssomNode, properties: readonly string[]): Outcome => (
   alternatives: ONE,
 })
 
+const PUSHES_ITSELF_OR_NOT = 2
+
+const MARGIN_PROPERTIES: readonly string[] = [
+  'margin-inline-start',
+  'margin-inline-end',
+  'margin-left',
+  'margin-right',
+  'margin-top',
+  'margin-bottom',
+]
+
+const PUSHES_NOTHING = 'the page pushes it nowhere'
+
+const pushed = (style: CssomNode): Outcome => ({
+  verdict: 'violated',
+  observed: observedIn(style, MARGIN_PROPERTIES) ?? PUSHES_NOTHING,
+  alternatives: PUSHES_ITSELF_OR_NOT,
+})
+
 const VERDICTS: Readonly<Record<Agreement, Delta['honoured']>> = {
   agrees: 'honoured',
   differs: 'violated',
@@ -318,7 +337,8 @@ const scoreStated = (input: Scoring): Outcome => {
       renders: hint.renders,
     })
   if (hint.kind === 'paint') return painted({agreements: input.agreements, target: input.target, style})
-  if (hint.kind === 'fill' || hint.kind === 'align') return unscored(style, NO_PROPERTIES)
+  if (hint.kind === 'align') return pushed(style)
+  if (hint.kind === 'fill') return unscored(style, NO_PROPERTIES)
   return ABSENT
 }
 
