@@ -1,7 +1,7 @@
-import {Context, type Effect} from 'effect'
+import {Context, Effect, Result} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
+import {DESIGN_SOURCE_DOOR, NOTHING_UNREACHED, type Tree, type Unreached} from '../model/tree.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
 
 export type DesignSource = {
@@ -11,3 +11,12 @@ export type DesignSource = {
 }
 
 export const DesignSource = Context.Service<DesignSource>('@conciv/plugin-design-experimental/services/DesignSource')
+
+export type ReadDesign = {readonly tree: Tree<FomNode> | null; readonly unreached: readonly Unreached[]}
+
+export const readDesignTree = (read: Effect.Effect<Tree<FomNode>, DesignError>): Effect.Effect<ReadDesign> =>
+  Effect.map(Effect.result(read), (asked) =>
+    Result.isFailure(asked)
+      ? {tree: null, unreached: [{door: DESIGN_SOURCE_DOOR, reason: asked.failure.message}]}
+      : {tree: asked.success, unreached: asked.success.unreached ?? NOTHING_UNREACHED},
+  )

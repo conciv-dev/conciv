@@ -7,13 +7,13 @@ import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import {keysKnown, type Mapping} from '../model/mapping.js'
-import type {FomNode, Measured} from '../model/nodes.js'
+import type {DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Tree} from '../model/tree.js'
 import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
-import {DesignSource} from '../services/design-source.js'
+import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
@@ -38,6 +38,18 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   revision: mapping.revision,
   fingerprints: mapping.fingerprints,
 })
+
+const readMapping = (input: {
+  readonly stored: Mapping | null
+  readonly built: Tree<DomNode> | null
+  readonly tree: Tree<FomNode> | null
+  readonly region: Region
+}): Mapping | null => {
+  const {built, region, stored, tree} = input
+  if (stored === null || tree === null) return null
+  if (built !== null && !keysKnown({mapping: stored, left: tree, right: built})) return null
+  return narrow(stored, readRegionKeys(tree, region))
+}
 
 const NO_DELTAS: readonly Delta[] = []
 
@@ -96,7 +108,8 @@ export const designCheckTool = (input: {
       const source = yield* DesignSource
       const measurer = yield* Measurer
       const store = yield* MappingStore
-      const tree = yield* source.read({ref: design})
+      const read = yield* readDesignTree(source.read({ref: design}))
+      const tree = read.tree
       const measured = yield* measurer.read({
         session: context.sessionId,
         page,
@@ -108,31 +121,31 @@ export const designCheckTool = (input: {
       const complete = measured.complete && measured.value.length > 0
       const [first] = measured.value
       const built = first?.dom ?? null
-      const stale = stored !== null && built !== null && !keysKnown({mapping: stored, left: tree, right: built})
-      const mapping = stored === null || stale ? null : narrow(stored, readRegionKeys(tree, args.region))
+      const mapping = readMapping({stored, built, tree, region: args.region})
+      const held = mapping === null || built === null || tree === null ? null : {mapping, built, tree}
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spoken()
       const hints =
-        mapping === null || built === null
+        held === null
           ? NO_HINTS
           : readHints({
-              design: tree,
-              page: built,
+              design: held.tree,
+              page: held.built,
               cssom: first?.cssom ?? null,
-              mapping,
+              mapping: held.mapping,
               dialect,
               resolver,
-              unit: fitUnit(readStatedSpacings(tree)),
+              unit: fitUnit(readStatedSpacings(held.tree)),
               region: args.region,
             })
       const deltas =
-        mapping === null
+        held === null
           ? NO_DELTAS
           : readDeltas({
-              mapping,
+              mapping: held.mapping,
               hints,
-              design: tree,
+              design: held.tree,
               page: first ?? null,
               observed: measured.value,
               region: args.region,
@@ -154,7 +167,8 @@ export const designCheckTool = (input: {
         complete,
         pending: [...measured.pending],
         unserved: [...measured.unserved],
-        unread: tree.unread ?? null,
+        unreached: [...read.unreached],
+        unread: tree?.unread ?? null,
       }
       return {output: CheckOutputSchema.parse(output)}
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),

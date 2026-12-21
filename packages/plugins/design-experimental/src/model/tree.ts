@@ -17,11 +17,25 @@ export const UnservedSchema = z.object({
 
 export type Unserved = z.infer<typeof UnservedSchema>
 
+export const UnreachedSchema = z.object({door: z.string().min(1), reason: z.string().min(1)})
+
+export type Unreached = z.infer<typeof UnreachedSchema>
+
+export const DESIGN_SOURCE_DOOR = 'the design source'
+
+export const NOTHING_UNREACHED: readonly Unreached[] = []
+
+const NO_DOORS = 0
+
 export type Tree<N> = {
   readonly root: N
   readonly byKey: Readonly<Record<string, N>>
   readonly unread?: Unread
+  readonly unreached?: readonly Unreached[]
 }
+
+export const keepUnreached = <N>(tree: Tree<N>, doors: readonly Unreached[]): Tree<N> =>
+  doors.length === NO_DOORS ? tree : {...tree, unreached: [...(tree.unreached ?? []), ...doors]}
 
 export type Hashed = {readonly hash: string}
 

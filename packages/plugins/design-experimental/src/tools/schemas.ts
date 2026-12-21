@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {HintSchema} from '../hints/hint.js'
 import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
-import {UnreadSchema, UnservedSchema} from '../model/tree.js'
+import {UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
@@ -63,6 +63,7 @@ export const GetOutputSchema = z
     complete: z.boolean(),
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),
+    unreached: z.array(UnreachedSchema),
     unread: UnreadSchema.nullable(),
   })
   .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
@@ -84,6 +85,7 @@ export const CheckOutputSchema = z
     complete: z.boolean(),
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),
+    unreached: z.array(UnreachedSchema),
     unread: UnreadSchema.nullable(),
   })
   .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
