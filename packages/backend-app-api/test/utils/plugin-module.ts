@@ -3,6 +3,7 @@ import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 import {Clock, ConfigProvider, Effect, Latch, Layer, type Scope} from 'effect'
+import {TestClock} from 'effect/testing'
 import {effectiveLogs} from '@conciv/types/config-types'
 import {LogSettings} from '@internal/log/server'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -15,17 +16,12 @@ export const temporaryPlugins = Effect.promise(async () => {
 })
 
 export const pausedClock = Effect.gen(function* () {
-  const live = yield* Clock.Clock
+  const base = yield* TestClock.make()
   const sleeping = yield* Latch.make()
   const woken = yield* Latch.make()
   const clock: Clock.Clock = {
-    currentTimeMillis: live.currentTimeMillis,
-    currentTimeNanos: live.currentTimeNanos,
-    monotonicTimeNanos: live.monotonicTimeNanos,
-    currentTimeMillisUnsafe: () => live.currentTimeMillisUnsafe(),
-    currentTimeNanosUnsafe: () => live.currentTimeNanosUnsafe(),
-    monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
-    sleep: () => Effect.andThen(sleeping.open, woken.await),
+    ...base,
+    sleep: (duration) => sleeping.open.pipe(Effect.andThen(woken.await), Effect.andThen(base.adjust(duration))),
   }
   return {sleeping: sleeping.await, wake: woken.open, provide: Effect.provideService(Clock.Clock, clock)}
 })

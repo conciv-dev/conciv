@@ -91,26 +91,26 @@ const Module = Schema.Struct({
   ]),
 })
 
-const RebuildCode = z.object({code: z.enum(['ENOENT', 'ENOTDIR'])})
+const MissingModule = z.object({code: z.enum(['ENOENT', 'ENOTDIR', 'ERR_MODULE_NOT_FOUND'])})
 
-const midRebuild = (cause: unknown) => RebuildCode.safeParse(cause).success
+const missingModule = (cause: unknown) => MissingModule.safeParse(cause).success
 
 const rebuildAttempts = 20
 
 const rebuildDelay = Duration.millis(25)
 
-const unreadable = (target: string, again: boolean, cause: unknown) => ({
-  again,
-  error: pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)}),
-})
+const rebuildable = [pluginHostErrors.TARGET_UNREADABLE, pluginHostErrors.ENTRYPOINT_NOT_FOUND]
 
 const onDisk = <A>(target: string, read: () => Promise<A>) =>
-  Effect.tryPromise({try: read, catch: (cause) => unreadable(target, midRebuild(cause), cause)})
+  Effect.tryPromise({
+    try: read,
+    catch: (cause) => pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)}),
+  })
 
-const whileRebuilding = <A, E extends {readonly again: boolean}>(attempt: Effect.Effect<A, E>) =>
+const whileRebuilding = <A, E>(attempt: Effect.Effect<A, E>) =>
   attempt.pipe(
     Effect.retry({
-      while: (failure: E) => failure.again,
+      while: (failure: E) => rebuildable.some((error) => error.is(failure)),
       times: rebuildAttempts,
       schedule: Schedule.spaced(rebuildDelay),
     }),
@@ -138,11 +138,7 @@ const load = Effect.fn('PluginModule.load')(function* (
     const entrypoint = entrypoints.server
     const found = entrypoint || entrypoints.experimental
     if (!found && !local && options?.install === false) return {pending: true as const}
-    if (!found)
-      return yield* Effect.fail({
-        again: true,
-        error: pluginHostErrors.ENTRYPOINT_NOT_FOUND({target: operation.target}),
-      })
+    if (!found) return yield* Effect.fail(pluginHostErrors.ENTRYPOINT_NOT_FOUND({target: operation.target}))
     yield* Log.info('loading plugin', {id: operation.target, entrypoint: found})
     const server = entrypoint
       ? yield* loadServer(operation.target, entrypoint, local ? sources : undefined, installed?.revision)
@@ -153,9 +149,7 @@ const load = Effect.fn('PluginModule.load')(function* (
     }
     return {entrypoints, server, plugin}
   })
-  const loaded = yield* (local && options?.running ? whileRebuilding(discover) : discover).pipe(
-    Effect.mapError((failure) => failure.error),
-  )
+  const loaded = yield* local && options?.running ? whileRebuilding(discover) : discover
   if ('pending' in loaded) return {pending: true as const}
   const entrypoint = loaded.entrypoints.server
   const revision = JSON.stringify([operation, loaded.server ? loaded.server.version : installed?.revision])
@@ -270,22 +264,13 @@ const loadServer = Effect.fn('PluginModule.loadServer')(function* (
   const loaded = yield* Effect.tryPromise({
     try: () =>
       sources ? sources.read(entrypoint) : Host.load(entrypoint).then((module) => ({module, version: revision})),
-    catch: (cause) => cause,
-  }).pipe(
-    Effect.catch((cause) =>
-      Effect.promise(() => entryGone(entrypoint)).pipe(
-        Effect.flatMap((gone) => (gone ? Effect.fail(unreadable(target, true, cause)) : Effect.die(cause))),
-      ),
-    ),
-  )
+    catch: (cause) =>
+      missingModule(cause)
+        ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+        : pluginHostErrors.ENTRYPOINT_UNLOADABLE({entry: entrypoint, ...causeFrom(cause)}),
+  })
   const value = (yield* Schema.decodeUnknownEffect(Module)(loaded.module).pipe(
-    Effect.mapError((cause) => ({again: false, error: pluginHostErrors.DEFINITION_INVALID({cause})})),
+    Effect.mapError((cause) => pluginHostErrors.DEFINITION_INVALID({cause})),
   )).default
   return {plugin: 'effect' in value ? value : PluginPromise.fromPromise(value), version: loaded.version}
 })
-
-const entryGone = (entrypoint: string) =>
-  stat(fileURLToPath(entrypoint)).then(
-    () => false,
-    (cause: unknown) => midRebuild(cause),
-  )
