@@ -1,11 +1,12 @@
-import {scoreStated, type Agreement} from './spacing-scorer.js'
+import {paintProperty, readDesignFill, readPageFill} from './color-scorer.js'
+import {scoreStated} from './spacing-scorer.js'
 import {along, FONT_SIZE, readSmallestGap} from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Spacing, Stated, StatedTree} from '../model/stated.js'
+import type {Agreement, Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
 import {readLengthPx} from '../vocabulary/css-harvest.js'
 
@@ -140,6 +141,32 @@ const statedType = (input: {
       inset: null,
       size: {design: stated, page: built},
       separation: null,
+      paint: null,
+    },
+  ]
+}
+
+const statedPaint = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | undefined
+}): readonly Stated[] => {
+  const fill = readDesignFill(input.node)
+  if (fill === null) return []
+  const built = readPageFill(input.style, fill.surface)
+  if (built === null) return []
+  return [
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'color',
+      property: paintProperty(fill.surface),
+      spacing: null,
+      inset: null,
+      size: null,
+      separation: null,
+      paint: {design: fill.color, page: built, surface: fill.surface},
     },
   ]
 }
@@ -159,6 +186,7 @@ const statedInsets = (compared: Compared): readonly Stated[] =>
         inset: {design, page},
         size: null,
         separation: null,
+        paint: null,
       },
     ]
   })
@@ -174,7 +202,10 @@ export const readStated = (reading: StatedReading): StatedTree => {
     const dom = reading.page.dom.byKey[edge.right.key]
     if (node === undefined || dom === undefined) return []
     const style = reading.page.cssom.byKey[edge.right.key]
-    const typed = statedType({design: edge.left, page: edge.right, node, style})
+    const typed = [
+      ...statedType({design: edge.left, page: edge.right, node, style}),
+      ...statedPaint({design: edge.left, page: edge.right, node, style}),
+    ]
     const axis = node.autoLayout?.axis
     const designParent = designParents.get(edge.left.key)
     const pageParent = pageParents.get(edge.right.key)
@@ -192,6 +223,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
       inset: null,
       size: null,
       separation: null,
+      paint: null,
     }
     return [...typed, gap, ...statedInsets({design: edge.left, page: edge.right, node, dom, style, axis})]
   })

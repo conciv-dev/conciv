@@ -1,3 +1,4 @@
+import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
 import type {Escape} from '../hints/escape.js'
 import type {Flow, Gap, Pad} from '../hints/flow.js'
 import {FONT_SIZE} from '../hints/hint-reader.js'
@@ -11,7 +12,7 @@ import type {Hashed} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
 import {agreementAt, GAP_PROPERTY, padProperty, type Agreements} from './stated-tree.js'
-import type {Agreement} from './spacing-scorer.js'
+import type {Agreement} from '../model/stated.js'
 
 export type DeltaInput = Hashed & {
   readonly agreements: Agreements
@@ -110,6 +111,10 @@ const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-ri
 
 const TYPE_PROPERTIES: readonly string[] = [FONT_SIZE, 'font']
 
+const PAINT_PROPERTIES: readonly string[] = [BACKGROUND_COLOR, TEXT_COLOR]
+
+const WITHIN_OR_BEYOND_TOLERANCE = 2
+
 const observedIn = (style: CssomNode, properties: readonly string[]): string | null =>
   properties.map((property) => style.properties[property]).find((value) => value !== undefined) ?? null
 
@@ -144,6 +149,23 @@ const sized = (input: {
   observed: observedIn(input.style, TYPE_PROPERTIES),
   alternatives: input.agreement === 'unstated' ? ONE : bandsAcross(input.extent),
 })
+
+const painted = (input: {
+  readonly agreements: Agreements
+  readonly target: string
+  readonly style: CssomNode
+}): Outcome => {
+  const stated = PAINT_PROPERTIES.map((property) => ({
+    property,
+    agreement: agreementAt({agreements: input.agreements, key: input.target, property}),
+  })).find((one) => one.agreement !== 'unstated')
+  if (stated === undefined) return unscored(input.style, PAINT_PROPERTIES)
+  return {
+    verdict: VERDICTS[stated.agreement],
+    observed: input.style.properties[stated.property] ?? null,
+    alternatives: WITHIN_OR_BEYOND_TOLERANCE,
+  }
+}
 
 const AGREEMENT_RANK: Readonly<Record<Agreement, number>> = {unstated: 0, agrees: 1, differs: 2}
 
@@ -194,6 +216,7 @@ const score = (input: {
       style,
       extent,
     })
+  if (hint.kind === 'paint') return painted({agreements: input.agreements, target: input.target, style})
   if (hint.kind === 'fill' || hint.kind === 'align') return unscored(style, NO_PROPERTIES)
   return ABSENT
 }
