@@ -2109,6 +2109,14 @@ export declare const pluginHostErrors: import("evlog").ErrorCatalog<"plugin-host
     readonly why: "The package has no server or ./plugin-experimental export.";
     readonly fix: "Check the plugin name in the config, and that the package exports a plugin entry.";
   };
+  readonly TARGET_UNREADABLE: {
+    readonly status: 404;
+    readonly message: ({ target }: {
+      target: string;
+    }) => string;
+    readonly why: "Its path was missing or unreadable while the plugin loaded.";
+    readonly fix: "Check the plugin path in the config, and that the build that writes it finished.";
+  };
   readonly EXPERIMENTAL_UNREADABLE: {
     message: ({ entry }: {
       entry: string;

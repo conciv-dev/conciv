@@ -5,7 +5,7 @@ import {createPluginSources} from '../../plugin/source.js'
 import {Hash} from '../../util/hash.js'
 import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import * as Npm from '../../util/npm.js'
-import {Deferred, Duration, Effect, FiberSet, PubSub, RcMap, Schema, Stream} from 'effect'
+import {Deferred, Duration, Effect, FiberSet, PubSub, RcMap, Schedule, Schema, Stream} from 'effect'
 import path from 'path'
 import {readFile, stat} from 'node:fs/promises'
 import {z} from 'zod'
@@ -89,6 +89,29 @@ const Module = Schema.Struct({
   ]),
 })
 
+const rebuildCodes = ['ENOENT', 'ENOTDIR']
+
+const CodedError = z.object({code: z.unknown()})
+
+const midRebuild = (cause: unknown) => {
+  const parsed = CodedError.safeParse(cause)
+  return parsed.success && rebuildCodes.includes(String(parsed.data.code))
+}
+
+const rebuildAttempts = 20
+
+const rebuildDelay = Duration.millis(25)
+
+const onDisk = <A>(target: string, read: () => Promise<A>) =>
+  Effect.tryPromise({try: read, catch: (cause) => ({again: midRebuild(cause), cause})}).pipe(
+    Effect.retry({
+      while: (failure: {readonly again: boolean}) => failure.again,
+      times: rebuildAttempts,
+      schedule: Schedule.spaced(rebuildDelay),
+    }),
+    Effect.mapError((failure) => pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(failure.cause)})),
+  )
+
 const load = Effect.fn('PluginModule.load')(function* (
   operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>,
   sources: ReturnType<typeof createPluginSources>,
@@ -103,9 +126,9 @@ const load = Effect.fn('PluginModule.load')(function* (
       ? yield* npm.resolve(operation.target)
       : yield* npm.add(operation.target)
   const entrypoints: Host.Entrypoints =
-    local && (yield* Effect.promise(() => stat(operation.target))).isFile()
+    local && (yield* onDisk(operation.target, () => stat(operation.target))).isFile()
       ? {server: pathToFileURL(operation.target).href}
-      : yield* Effect.promise(() => Host.resolve(installed ?? {directory: operation.target}))
+      : yield* onDisk(operation.target, () => Host.resolve(installed ?? {directory: operation.target}))
   const entrypoint = entrypoints.server
   const found = entrypoint || entrypoints.experimental
   if (!local && options?.install === false && !found) return {pending: true as const}
@@ -115,7 +138,7 @@ const load = Effect.fn('PluginModule.load')(function* (
     ? yield* loadServer(entrypoint, local ? sources : undefined, installed?.revision)
     : undefined
   const plugin = server?.plugin ?? {
-    id: yield* Effect.promise(() => Host.packageId(installed ?? {directory: operation.target})),
+    id: yield* onDisk(operation.target, () => Host.packageId(installed ?? {directory: operation.target})),
     effect: () => Effect.void,
   }
   const revision = JSON.stringify([operation, server ? server.version : installed?.revision])
