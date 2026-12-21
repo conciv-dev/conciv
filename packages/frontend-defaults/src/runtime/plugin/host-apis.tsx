@@ -16,7 +16,7 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useRouter, useRouterState} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery, useQueryClient} from '@conciv/client'
 import {SessionId} from '@conciv/types/chat-types'
@@ -44,6 +44,7 @@ import type {
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
 import {useRoutedSessions} from '../../lib/routed-sessions.js'
+import {usePanelOpen} from '../../lib/panel.js'
 import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
 import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
 import {createPrefersDark} from '@solid-primitives/media'
@@ -558,7 +559,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
-  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
+  const widgetOpen = usePanelOpen()
 
   const showsTab = (key: string, session: SessionRef) => {
     const mounted = mountedRegion(session)

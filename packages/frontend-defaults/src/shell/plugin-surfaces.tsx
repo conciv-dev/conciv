@@ -1,7 +1,8 @@
 import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {usePanelOpen} from '../lib/panel.js'
 import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
-import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
+import {Navigate, getRouteApi, useRouter} from '@tanstack/solid-router'
 import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
 import {FocusTrap} from '@conciv/ui-kit-system'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
@@ -274,7 +275,7 @@ export function PluginTabContent() {
   const providers = createMemo(() => paneProviders(host))
   const phone = usePageHost().phone
   const mobile = createMobileViews()
-  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
+  const widgetOpen = usePanelOpen()
   const log = useLog()
 
   return (

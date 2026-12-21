@@ -1,7 +1,7 @@
 import {useRouter} from '@tanstack/solid-router'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {revealDock, usePlatform} from '../app/platform.js'
-import {usePanel, useShellRoute} from '../lib/panel.js'
+import {usePanel} from '../lib/panel.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
@@ -14,7 +14,7 @@ export function createShellShortcuts(): void {
   const router = useRouter()
   const settings = useSettings()
   const preferences = usePreferences()
-  const onQuick = useShellRoute('quick')
+  const onQuick = () => router.latestLocation.pathname === '/quick'
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const switchQuick = () => {
     const revealed = settings.surface === 'dock' && revealDock(platform)
