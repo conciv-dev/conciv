@@ -15,6 +15,8 @@ const UNREADABLE = 'the offscreen frame holds a document this page may not read,
 
 const REDIRECTED = 'the offscreen frame left this route, so what it holds is a different page'
 
+const RESTLESS = 'this page never stopped changing, so that width was read while it was still moving'
+
 const MIRROR_ATTRIBUTE = 'data-conciv-mirror'
 
 const CAPTURE_ATTRIBUTE = 'data-conciv-capture'
@@ -27,13 +29,19 @@ const LOAD_MS = 10_000
 
 const QUIET_MS = 800
 
-const IDLE_MS = 500
+const QUIET_FRAMES = 2
+
+const QUIET_SPINS = 120
+
+const FRAME_MS = 100
+
+const NONE = 0
+
+const NEXT = 1
 
 const INLINE_SIZED = '[style]'
 
 const UNSET = ''
-
-const NO_DELAY = 0
 
 const SCREENS: readonly {readonly from: number; readonly height: number}[] = [
   {from: 0, height: 844},
@@ -76,32 +84,45 @@ const readRoute = (href: string, base: string): string | null => {
   }
 }
 
-const idle = (view: Window): Promise<void> =>
+const nextFrame = (view: Window): Promise<void> =>
   new Promise((resolve) => {
-    const done = () => {
+    const timer = view.setTimeout(() => {
       resolve()
-    }
-    if (typeof view.requestIdleCallback === 'function') view.requestIdleCallback(done, {timeout: IDLE_MS})
-    else setTimeout(done, NO_DELAY)
+    }, FRAME_MS)
+    view.requestAnimationFrame(() => {
+      view.clearTimeout(timer)
+      resolve()
+    })
   })
 
-const still = async (input: {view: Window; seen: {count: number}; until: number}): Promise<void> => {
+const still = async (input: {
+  readonly view: Window
+  readonly seen: {count: number}
+  readonly until: number
+  readonly spins: number
+  readonly frames: number
+}): Promise<boolean> => {
+  if (input.frames >= QUIET_FRAMES) return true
+  if (input.spins >= QUIET_SPINS || performance.now() > input.until) return false
   const before = input.seen.count
-  await idle(input.view)
-  if (input.seen.count === before || performance.now() > input.until) return
-  return still(input)
+  await nextFrame(input.view)
+  return still({
+    ...input,
+    spins: input.spins + NEXT,
+    frames: input.seen.count === before ? input.frames + NEXT : NONE,
+  })
 }
 
-const quiet = async (doc: Document): Promise<void> => {
-  const view = doc.defaultView
-  if (view === null) return
-  const seen = {count: 0}
+const quiet = async (root: HTMLElement): Promise<boolean> => {
+  const view = root.ownerDocument.defaultView
+  if (view === null) return true
+  const seen = {count: NONE}
   const observer = new view.MutationObserver(() => {
-    seen.count += 1
+    seen.count += NEXT
   })
-  observer.observe(doc, {subtree: true, childList: true, attributes: true, characterData: true})
+  observer.observe(root, {subtree: true, childList: true, attributes: true, characterData: true})
   try {
-    await still({view, seen, until: performance.now() + QUIET_MS})
+    return await still({view, seen, until: performance.now() + QUIET_MS, spins: NONE, frames: NONE})
   } finally {
     observer.disconnect()
   }
@@ -140,7 +161,8 @@ const loadFrame = async (input: {
   return null
 }
 
-const mirrorLimits = (doc: Document): MirrorLimits => {
+const mirrorLimits = (input: {readonly doc: Document; readonly settled: boolean}): MirrorLimits => {
+  const {doc} = input
   const mirrored = new Set(Array.from(doc.fonts, (face) => face.family))
   const missing = Array.from(document.fonts)
     .filter((face) => face.status === 'loaded' && !mirrored.has(face.family))
@@ -153,6 +175,7 @@ const mirrorLimits = (doc: Document): MirrorLimits => {
     fonts: Array.from(new Set(missing)),
     canvases: document.querySelectorAll('canvas').length,
     inlineSizes: sized.length,
+    unsettled: input.settled ? null : RESTLESS,
   }
 }
 
@@ -175,6 +198,6 @@ export const openMirror = async (input: {
   const root = doc?.body ?? null
   if (doc === null || root === null) return {reason: UNREADABLE}
   if (readRoute(doc.location.href, location.href) !== readRoute(route, location.href)) return {reason: REDIRECTED}
-  await quiet(doc)
-  return {root, limits: mirrorLimits(doc)}
+  const settled = await quiet(root)
+  return {root, limits: mirrorLimits({doc, settled})}
 }

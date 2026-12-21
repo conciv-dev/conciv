@@ -48,6 +48,25 @@ describe('a page is re-laid-out beside itself rather than resized under the user
     }
   })
 
+  test('a page that never stops changing is given up on with its reason rather than waited on forever, and is still read', async () => {
+    const signal = new AbortController().signal
+    const slot = createMirrorSlot()
+    const restless = `<!doctype html><html><body><div class="card">Spring sale</div><script>
+  setInterval(() => document.body.append(document.createElement('span')), 0)
+</script></body></html>`
+    const route = URL.createObjectURL(new Blob([restless], {type: 'text/html'}))
+
+    try {
+      const served = reading(await openMirror({slot, route, width: 390, height: 800, signal}))
+
+      expect(served.limits.unsettled).toContain('never stopped changing')
+      expect(readDom({root: served.root}).root.children[0]?.text).toBe('Spring sale')
+    } finally {
+      releaseMirror(slot)
+      URL.revokeObjectURL(route)
+    }
+  })
+
   test('a document the offscreen frame may not read is refused with its reason rather than thrown', async () => {
     const signal = new AbortController().signal
     const slot = createMirrorSlot()
