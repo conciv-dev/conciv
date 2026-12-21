@@ -116,7 +116,13 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
     const design = designed(input.reflow)
     const page = built({width: input.width, children: input.children})
     const cssom = styled(input.properties ?? {})
-    const measured: Measured = {width: input.width, dom: page, cssom, stamps: []}
+    const measured: Measured = {
+      width: input.width,
+      interval: {from: input.width, to: input.width, fromEdge: 'range', toEdge: 'range'},
+      dom: page,
+      cssom,
+      stamps: [],
+    }
     const stated = readStated({design, page: measured, mapping})
     const hints = readHints({
       design,

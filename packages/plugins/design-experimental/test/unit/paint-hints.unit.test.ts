@@ -112,7 +112,13 @@ describe('a colour the design states is read against the colour the page paints'
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const design = designed(input.fills)
     const cssom = styled(input.properties)
-    const measured: Measured = {width: 1280, dom: page, cssom, stamps: NO_STAMPS}
+    const measured: Measured = {
+      width: 1280,
+      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      dom: page,
+      cssom,
+      stamps: NO_STAMPS,
+    }
     const hints = readHints({
       design,
       page,

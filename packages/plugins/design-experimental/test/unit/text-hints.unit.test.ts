@@ -289,7 +289,13 @@ describe('the words a design states are read against the words the page renders'
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const design = designed({content: input.says, case: input.case})
     const cssom = bare()
-    const measured: Measured = {width: 1280, dom: input.page, cssom, stamps: NO_STAMPS}
+    const measured: Measured = {
+      width: 1280,
+      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      dom: input.page,
+      cssom,
+      stamps: NO_STAMPS,
+    }
     const hints = readHints({
       design,
       page: input.page,

@@ -132,6 +132,7 @@ describe('the check reads a built region against the design it came from', () =>
 
   const measure = (style: CssomNode): Measured => ({
     width: 1280,
+    interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
     dom: {root, byKey: {'0': root, '1': left, '2': right}},
     cssom: {root: style, byKey: {'0': style, '1': bare('1'), '2': bare('2')}},
     stamps: STAMPS,
@@ -275,6 +276,7 @@ describe('the check reads a built region against the design it came from', () =>
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r3', fingerprints: null})
     const built: Measured = {
       width: 1280,
+      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
       dom: one.page,
       cssom: {root: one.style, byKey: {'0': one.style, '1': bare('1'), '2': bare('2')}},
       stamps: STAMPS,
