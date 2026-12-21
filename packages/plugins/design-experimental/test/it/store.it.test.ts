@@ -13,7 +13,7 @@ import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
 import {objectId} from '../../src/store/objects.js'
 import type {SeenNode} from '../../src/store/seen.js'
-import {edges, objects, observations, runs} from '../../src/store/store-schema.js'
+import {ballots, edges, objects, observations, runs} from '../../src/store/store-schema.js'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {settleTarget} from '../../src/pairing/settle.js'
@@ -255,6 +255,66 @@ describe('the mapping the store keeps', () => {
       ['1', 'matched'],
       ['5', 'tentative'],
     ])
+  })
+
+  it('records each candidate of a design node once, whether the run both refused it and voted on it or kept a partner it lost', async () => {
+    const cast = await inTemporaryStore((store, db) =>
+      Effect.gen(function* () {
+        const dropped = pair({
+          left: 'b',
+          right: '8',
+          margin: 0.4,
+          ballots: [ballot('8', 1, true), ballot('2', 0.9, false)],
+        })
+        const mapping = reviveMapping({
+          edges: [WIDE, THIN],
+          standings: [
+            held(WIDE, 3),
+            {at: edgeStanding(THIN), standing: {state: 'tentative', edge: THIN, runs: 1}},
+            {at: edgeStanding(dropped), standing: {state: 'lost', was: dropped, missing: 1}},
+            {
+              at: {kind: 'fom-dom', left: WIDE.left, right: null},
+              standing: {state: 'orphan', tried: [ballot('9', 1, false)]},
+            },
+          ],
+          revision: 'r1',
+          fingerprints: null,
+        })
+        const written = yield* Effect.exit(store.write(wrote(mapping)))
+        const rows = yield* db.select().from(ballots).orderBy(ballots.seq)
+        return {failed: Exit.isFailure(written), rows}
+      }),
+    )
+
+    expect(cast.failed).toBe(false)
+    expect(cast.rows.map((row) => [row.leftKey, row.candidateKey, row.won])).toEqual([
+      ['a', '1', true],
+      ['a', '9', false],
+      ['b', '2', true],
+      ['b', '8', false],
+    ])
+  })
+
+  it('refuses a mapping that casts the same candidate twice for one design node', async () => {
+    const twice = await inTemporaryStore((store, db) =>
+      Effect.gen(function* () {
+        const doubled = pair({
+          left: 'e',
+          right: '6',
+          margin: 0.5,
+          ballots: [ballot('6', 1, true), ballot('6', 0.4, false)],
+        })
+        const written = yield* Effect.exit(
+          store.write(
+            wrote(reviveMapping({edges: [doubled], standings: [held(doubled, 1)], revision: 'r1', fingerprints: null})),
+          ),
+        )
+        return {failed: Exit.isFailure(written), rows: yield* db.select().from(ballots)}
+      }),
+    )
+
+    expect(twice.failed).toBe(true)
+    expect(twice.rows).toEqual([])
   })
 
   it('keeps the openings of a file whole, and rewrites them in place', async () => {
