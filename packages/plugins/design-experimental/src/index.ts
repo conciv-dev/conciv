@@ -26,6 +26,10 @@ export * from './identity/key-machine.js'
 export {readPageHash, readTreeHash} from './identity/hashes.js'
 export * from './identity/site-machine.js'
 export {stamperLayer} from './identity/stamper.js'
+export {componentsCatalogLayer, type ComponentStorage} from './components/components-catalog.js'
+export {listedCatalog, readCatalog, shownComponent, type ComponentMarks} from './components/rank.js'
+export {readModuleComponents, type ModuleComponents} from './components/read-module.js'
+export * from './model/component.js'
 export {
   declaredKey,
   declaredList,
@@ -157,6 +161,13 @@ export type {ScoreContext, Scorer, Settled} from './services/scorer.js'
 export type {CostMatrix, Pairings, Refusal, RefusalPrice} from './services/solver.js'
 export type {SourceMap} from './services/stamper.js'
 export {designCheckTool} from './tools/design-check.js'
+export {
+  designComponentsTool,
+  ComponentsInputSchema,
+  ComponentsOutputSchema,
+  type ComponentsInput,
+  type ComponentsOutput,
+} from './tools/design-components.js'
 export {designGetTool} from './tools/design-get.js'
 export {DOCUMENT_NODE, readDesignRef} from './tools/design-link.js'
 export {
