@@ -5,7 +5,7 @@ export const ComponentMarkSchema = z.enum(['prefer', 'do-not-use'])
 
 export type ComponentMark = z.infer<typeof ComponentMarkSchema>
 
-export const ComponentTierSchema = z.enum(['kit', 'app', 'other'])
+export const ComponentTierSchema = z.enum(['kit', 'app'])
 
 export type ComponentTier = z.infer<typeof ComponentTierSchema>
 
@@ -38,12 +38,13 @@ export type ComponentRank = z.infer<typeof ComponentRankSchema>
 
 export const ComponentSchema = z.strictObject({
   name: z.string().min(1),
-  tier: ComponentTierSchema,
+  tier: ComponentTierSchema.nullable(),
   specifier: z.string().min(1),
   pkg: z.string().nullable(),
   version: z.string().nullable(),
   file: z.string().nullable(),
   exported: z.string().min(1),
+  unresolved: z.string().nullable(),
   importLine: z.string().min(1),
   props: z.array(ComponentPropSchema),
   imports: z.number().int().nonnegative(),

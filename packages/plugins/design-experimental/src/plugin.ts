@@ -73,11 +73,16 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const store = mappingStoreLayer(ctx.location.directory).pipe(
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
+  const resolve = (asked: {readonly specifier: string; readonly importer: string}) =>
+    ctx.bundler.resolve(asked.specifier, asked.importer).pipe(
+      Effect.map((resolved) => resolved.id),
+      Effect.orElseSucceed(() => null),
+    )
   const services: Context.Context<
     SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | ProjectComponents | PageShots | DesignShots
   > = yield* Layer.build(
     Layer.provideMerge(
-      stamperLayer,
+      stamperLayer({resolve}),
       Layer.mergeAll(
         store,
         componentsCatalogLayer({storage: ctx.storage, ranking}),

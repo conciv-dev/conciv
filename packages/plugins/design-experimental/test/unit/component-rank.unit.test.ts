@@ -8,22 +8,38 @@ describe('the order the component catalog answers in', () => {
 
   const RANKING = readRanking({})
 
-  const kit = (name: string) => ({name, exported: name, specifier: '@acme/ui', pkg: '@acme/ui'})
+  const kit = (name: string) => ({name, exported: name, specifier: '@acme/ui', pkg: '@acme/ui', file: null})
 
-  const local = (name: string, file: string) => ({name, exported: name, specifier: file, pkg: null})
-
-  const rendered = (each: {readonly name: string; readonly pkg: string | null; readonly specifier: string}) => ({
-    ...each,
-    exported: each.name,
-    version: null,
-    props: [],
+  const local = (name: string, specifier: string, file: string | null) => ({
+    name,
+    exported: name,
+    specifier,
+    pkg: null,
+    file,
   })
+
+  const rendered = (each: {
+    readonly name: string
+    readonly pkg: string | null
+    readonly specifier: string
+    readonly file: string | null
+  }) => ({...each, exported: each.name, version: null, props: []})
 
   const walked = (input: {
     readonly file: string
     readonly declared?: readonly string[]
-    readonly imported?: readonly {readonly name: string; readonly specifier: string; readonly pkg: string | null}[]
-    readonly used?: readonly {readonly name: string; readonly specifier: string; readonly pkg: string | null}[]
+    readonly imported?: readonly {
+      readonly name: string
+      readonly specifier: string
+      readonly pkg: string | null
+      readonly file: string | null
+    }[]
+    readonly used?: readonly {
+      readonly name: string
+      readonly specifier: string
+      readonly pkg: string | null
+      readonly file: string | null
+    }[]
   }): ModuleComponents => ({
     file: input.file,
     declared: (input.declared ?? []).map((name) => ({name, exported: name})),
@@ -35,8 +51,8 @@ describe('the order the component catalog answers in', () => {
     walked({
       file: 'src/routes/home.tsx',
       declared: ['Home'],
-      imported: [local('Card', './card.js')],
-      used: [local('Card', './card.js')],
+      imported: [local('Card', '@/card', 'src/card.tsx')],
+      used: [local('Card', '@/card', 'src/card.tsx')],
     }),
     walked({
       file: 'src/card.tsx',
@@ -91,6 +107,27 @@ describe('the order the component catalog answers in', () => {
     expect(empty).toEqual({components: [], rest: 0, total: 0, ranking: RANKING})
     expect(routeless.components.map((one) => one.name)).toEqual(['Card'])
     expect(routeless.components[0]?.rank).toEqual({score: 1, usedBy: 0, routes: 0})
+  })
+
+  it('lists a component whose import never resolved with the specifier it could not place', () => {
+    const listed = read([
+      walked({
+        file: 'src/routes/home.tsx',
+        declared: ['Home'],
+        imported: [local('Ghost', '@/missing/ghost', null)],
+        used: [local('Ghost', '@/missing/ghost', null)],
+      }),
+    ])
+
+    expect(listed.components.map((one) => one.name)).toEqual(['Home', 'Ghost'])
+    expect(listed).toMatchObject({rest: 0, total: 2})
+    expect(listed.components[1]).toMatchObject({
+      tier: null,
+      file: null,
+      pkg: null,
+      unresolved: '@/missing/ghost',
+      renders: 1,
+    })
   })
 
   it('refuses a misspelled ranking knob where the options enter', () => {

@@ -20,6 +20,7 @@ export type UsedComponent = {
   readonly specifier: string
   readonly pkg: string | null
   readonly version: string | null
+  readonly file: string | null
   readonly props: Props
 }
 
@@ -28,6 +29,7 @@ export type ImportedComponent = {
   readonly exported: string
   readonly specifier: string
   readonly pkg: string | null
+  readonly file: string | null
 }
 
 export type ModuleComponents = {
@@ -49,7 +51,9 @@ const writtenName = (name: {readonly type: string}): string | null => {
   return 'value' in name && typeof name.value === 'string' ? name.value : null
 }
 
-const importedComponents = (program: Program): readonly ImportedComponent[] =>
+export type ResolvedFiles = ReadonlyMap<string, string | null>
+
+const importedComponents = (program: Program, files: ResolvedFiles): readonly ImportedComponent[] =>
   program.body.flatMap((statement): readonly ImportedComponent[] => {
     if (statement.type !== 'ImportDeclaration') return []
     if (statement.importKind === 'type' || statement.source.value === '') return []
@@ -61,7 +65,7 @@ const importedComponents = (program: Program): readonly ImportedComponent[] =>
       const name = each.local.name
       if (!componentName(name)) return []
       const exported = each.type === 'ImportSpecifier' ? writtenName(each.imported) : DEFAULT_EXPORT
-      return exported === null ? [] : [{name, exported, specifier, pkg}]
+      return exported === null ? [] : [{name, exported, specifier, pkg, file: files.get(specifier) ?? null}]
     })
   })
 
@@ -105,6 +109,7 @@ const declaredComponents = (program: Program, nodes: readonly JSXOpeningElement[
 const usedComponents = (input: {
   readonly openings: readonly Opening[]
   readonly imported: readonly ImportedComponent[]
+  readonly files: ResolvedFiles
 }): readonly UsedComponent[] => {
   const byName = new Map(input.imported.map((each) => [each.name, each] as const))
   return input.openings.flatMap((opening): readonly UsedComponent[] => {
@@ -118,6 +123,7 @@ const usedComponents = (input: {
         specifier: opening.source.specifier,
         pkg: opening.source.pkg,
         version: opening.source.version,
+        file: input.files.get(opening.source.specifier) ?? null,
         props: opening.props,
       },
     ]
@@ -129,12 +135,13 @@ export const readModuleComponents = (input: {
   readonly program: Program
   readonly nodes: readonly JSXOpeningElement[]
   readonly openings: readonly Opening[]
+  readonly files: ResolvedFiles
 }): ModuleComponents => {
-  const imported = importedComponents(input.program)
+  const imported = importedComponents(input.program, input.files)
   return {
     file: input.file,
     declared: declaredComponents(input.program, input.nodes),
-    used: usedComponents({openings: input.openings, imported}),
+    used: usedComponents({openings: input.openings, imported, files: input.files}),
     imported,
   }
 }

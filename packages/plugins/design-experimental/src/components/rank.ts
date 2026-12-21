@@ -19,7 +19,9 @@ const ONE = 1
 
 const RELATIVE_MARK = '.'
 
-const TIER_ORDER: readonly ComponentTier[] = ['kit', 'app', 'other']
+const TIER_ORDER: readonly ComponentTier[] = ['kit', 'app']
+
+const UNPLACED = TIER_ORDER.length
 
 const MARK_ORDER: readonly (ComponentMark | null)[] = ['prefer', null, 'do-not-use']
 
@@ -69,6 +71,7 @@ const accrueModule = (held: Map<string, Accrued>, module: ModuleComponents): voi
     const name = identityName(imported)
     const one = accrue(held, identityKey({name, pkg: imported.pkg}), name, imported.pkg)
     one.importers.add(module.file)
+    one.file = one.file ?? imported.file
     one.exported = imported.exported === DEFAULT_EXPORT ? one.exported : imported.exported
     countSpecifier(one, imported.specifier)
   }
@@ -76,6 +79,7 @@ const accrueModule = (held: Map<string, Accrued>, module: ModuleComponents): voi
     const name = identityName(used)
     const one = accrue(held, identityKey({name, pkg: used.pkg}), name, used.pkg)
     one.renders += ONE
+    one.file = one.file ?? used.file
     one.version = one.version ?? used.version
     countSpecifier(one, used.specifier)
     for (const prop of used.props) {
@@ -92,14 +96,17 @@ const mostWritten = (specifiers: ReadonlyMap<string, number>): readonly string[]
 const specifierFor = (one: Accrued): string => {
   const written = mostWritten(one.specifiers)
   if (one.pkg !== null) return written[NONE] ?? one.pkg
+  if (one.file !== null) return one.file
   const portable = written.find((specifier) => !specifier.startsWith(RELATIVE_MARK))
-  return portable ?? one.file ?? written[NONE] ?? one.name
+  return portable ?? written[NONE] ?? one.name
 }
 
-const tierFor = (one: Accrued): ComponentTier => {
+const tierFor = (one: Accrued): ComponentTier | null => {
   if (one.pkg !== null) return 'kit'
-  return one.file === null ? 'other' : 'app'
+  return one.file === null ? null : 'app'
 }
+
+const tierPlace = (tier: ComponentTier | null): number => (tier === null ? UNPLACED : TIER_ORDER.indexOf(tier))
 
 const importLineFor = (input: {
   readonly name: string
@@ -123,14 +130,16 @@ const componentFrom = (input: {
 }): Component => {
   const {one} = input
   const specifier = specifierFor(one)
+  const tier = tierFor(one)
   return {
     name: one.name,
-    tier: tierFor(one),
+    tier,
     specifier,
     pkg: one.pkg,
     version: one.version,
     file: one.file,
     exported: one.exported,
+    unresolved: tier === null ? specifier : null,
     importLine: importLineFor({name: one.name, exported: one.exported, specifier}),
     props: [...propsFor(one)],
     imports: one.importers.size,
@@ -144,7 +153,7 @@ const ranked = (components: readonly Component[]): readonly Component[] =>
   [...components].toSorted(
     (first, second) =>
       MARK_ORDER.indexOf(first.mark) - MARK_ORDER.indexOf(second.mark) ||
-      TIER_ORDER.indexOf(first.tier) - TIER_ORDER.indexOf(second.tier) ||
+      tierPlace(first.tier) - tierPlace(second.tier) ||
       second.rank.score - first.rank.score ||
       second.renders - first.renders ||
       second.imports - first.imports ||
@@ -180,7 +189,7 @@ export const listedCatalog = (input: {
   readonly limit: number
 }): ComponentCatalog => {
   const all = readCatalog(input)
-  const components = all.filter((component) => component.tier !== 'other').slice(NONE, input.limit)
+  const components = all.slice(NONE, input.limit)
   return {
     components: components.map(shortened),
     rest: all.length - components.length,
