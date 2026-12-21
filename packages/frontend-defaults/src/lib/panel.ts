@@ -119,24 +119,16 @@ function usePanelCommands(input: {parts: PanelParts; waiting: () => readonly Att
       if (restoreFocus) restore()
     })
   }
-  let tail: Promise<void> = Promise.resolve()
-  const queue = (command: () => Promise<void>): Promise<void> => {
-    tail = tail.then(command).catch(reportError)
-    return tail
-  }
   const verbs: PanelDefinition = {
-    open: () =>
-      queue(() => {
-        if (settings.surface === 'dock') revealDock(platform)
-        return openPanel()
-      }),
-    close: () =>
-      queue(() => {
-        if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
-        return panelOpen() ? closePanel() : Promise.resolve()
-      }),
-    toggle: () =>
-      queue(() => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel())),
+    open: () => {
+      if (settings.surface === 'dock') revealDock(platform)
+      return openPanel()
+    },
+    close: () => {
+      if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
+      return panelOpen() ? closePanel() : Promise.resolve()
+    },
+    toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),
   }
   return {openPanel, closePanel, verbs, focusPart}
 }
