@@ -40,11 +40,11 @@ export function PaneProvider(props: {
         props.onNewSession()
         return
       }
-      void router.navigate({to: '/panel'})
+      void router.navigate({to: '/panel', search: {open: true}})
     },
     replaceSession: async (sessionId) => {
       if (props.onReplaceSession) return props.onReplaceSession(sessionId)
-      await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId}})
+      await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId, open: true}})
     },
     chat,
     session: () => props.session,
