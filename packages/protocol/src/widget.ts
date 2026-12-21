@@ -26,19 +26,21 @@ export function createPanelProxy() {
   let target: PanelDefinition | undefined
   const kept: WidgetPanelCommand[] = []
   const ready = Promise.withResolvers<void>()
-  async function runKept(controls: PanelDefinition): Promise<void> {
-    for (const command of kept) await controls[command]().catch(reportError)
-    kept.length = 0
+  let tail: Promise<void> = Promise.resolve()
+  const chain = (command: WidgetPanelCommand, controls: PanelDefinition): Promise<void> => {
+    tail = tail.then(() => controls[command]()).catch(reportError)
+    return tail
   }
   return {
     run: (command: WidgetPanelCommand): Promise<void> => {
-      if (target) return target[command]()
+      if (target) return chain(command, target)
       kept.push(command)
       return Promise.resolve()
     },
     setTarget: (controls: PanelDefinition) => {
       target = controls
-      void runKept(controls)
+      for (const command of kept) void chain(command, controls)
+      kept.length = 0
       ready.resolve()
       return () => {
         if (target === controls) target = undefined
