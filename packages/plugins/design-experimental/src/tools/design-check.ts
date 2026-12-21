@@ -1,6 +1,6 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
-import {comparedAt, designAtIntervals, unionOfIntervals} from '../check/at-intervals.js'
+import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {deltaMachine} from '../check/delta-machine.js'
 import {readStated, scoreAgreements} from '../check/stated-tree.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
@@ -151,37 +151,40 @@ export const designCheckTool = (input: {
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spoken()
       const unit = held === null ? null : fitUnit(readStatedSpacings(held.tree))
-      const perInterval =
+      const withHints = yield* Effect.sync(() =>
         held === null
           ? []
-          : designAtIntervals({design: held.tree, readings: measured.value}).map((at) => {
-              if (at.design === null)
-                return {
-                  interval: at.interval,
-                  width: at.width,
-                  unevaluable: at.unevaluable,
-                  hints: NO_HINTS,
-                  deltas: NO_DELTAS,
-                }
-              const hints = comparedAt({
-                hints: readHints({
-                  design: at.design,
-                  page: at.measured.dom,
-                  cssom: at.measured.cssom,
-                  mapping: held.mapping,
-                  dialect,
-                  resolver,
-                  unit,
-                  region: args.region,
-                }),
-                unevaluable: at.unevaluable,
-              })
-              return {
-                interval: at.interval,
-                width: at.width,
-                unevaluable: at.unevaluable,
-                hints,
-                deltas: readDeltas({
+          : designAtIntervals({design: held.tree, readings: measured.value}).map((at) => ({
+              at,
+              hints:
+                at.design === null
+                  ? NO_HINTS
+                  : comparedAt({
+                      hints: readHints({
+                        design: at.design,
+                        page: at.measured.dom,
+                        cssom: at.measured.cssom,
+                        mapping: held.mapping,
+                        dialect,
+                        resolver,
+                        unit,
+                        region: args.region,
+                      }),
+                      unevaluable: at.unevaluable,
+                    }),
+            })),
+      ).pipe(Effect.withSpan('design.hints'))
+      yield* sayUnevaluable(withHints.map((one) => one.at))
+      const perInterval = yield* Effect.sync(() =>
+        withHints.map(({at, hints}) => ({
+          interval: at.interval,
+          width: at.width,
+          unevaluable: at.unevaluable,
+          hints,
+          deltas:
+            at.design === null || held === null
+              ? NO_DELTAS
+              : readDeltas({
                   mapping: held.mapping,
                   hints,
                   design: at.design,
@@ -189,8 +192,8 @@ export const designCheckTool = (input: {
                   width: at.width,
                   region: args.region,
                 }),
-              }
-            })
+        })),
+      ).pipe(Effect.withSpan('design.deltas'))
       const deltas = perInterval.flatMap((at) => at.deltas)
       const intervals: readonly IntervalFindings[] = perInterval.map((at) => ({
         interval: at.interval,
@@ -221,5 +224,5 @@ export const designCheckTool = (input: {
         unread: tree?.unread ?? null,
       }
       return {output: CheckOutputSchema.parse(output)}
-    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),
+    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.check')),
 })

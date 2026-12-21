@@ -1,6 +1,6 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
-import {comparedAt, designAtIntervals, unionOfIntervals} from '../check/at-intervals.js'
+import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {readHints} from '../hints/hint-reader.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
@@ -53,10 +53,11 @@ export const designGetTool = (input: {
       const dialect = yield* (yield* Vocabulary).spoken()
       const region = args.region ?? RegionSchema.parse({model: 'fom', key: design.node})
       const unit = settled.design === null ? null : fitUnit(readStatedSpacings(settled.design))
-      const intervals: readonly IntervalFindings[] =
-        settled.design === null
+      const tree = settled.design
+      const intervals: readonly IntervalFindings[] = yield* Effect.sync(() =>
+        tree === null
           ? []
-          : designAtIntervals({design: settled.design, readings: settled.readings}).map((at) => ({
+          : designAtIntervals({design: tree, readings: settled.readings}).map((at) => ({
               interval: at.interval,
               width: at.width,
               unevaluable: [...at.unevaluable],
@@ -78,7 +79,9 @@ export const designGetTool = (input: {
                         unevaluable: at.unevaluable,
                       }),
                     ],
-            }))
+            })),
+      ).pipe(Effect.withSpan('design.hints'))
+      yield* sayUnevaluable(intervals)
       const hints = unionOfIntervals(intervals)
       const places = yield* readPlaces({
         hints,
@@ -106,5 +109,5 @@ export const designGetTool = (input: {
         unread: settled.design?.unread ?? null,
       }
       return {output: GetOutputSchema.parse(output)}
-    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),
+    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.get')),
 })

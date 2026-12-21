@@ -7,12 +7,15 @@ import type {
   ComponentRole,
   ComponentTier,
   Ranking,
+  Unresolved,
 } from '../model/component.js'
 import type {PropShape} from '../model/nodes.js'
 import {identityKey, identityName, pageComponents, rankComponents} from './ranking.js'
 import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
 
 const MAX_LISTED_PROPS = 6
+
+const MAX_LISTED_UNRESOLVED = 20
 
 const NONE = 0
 
@@ -171,7 +174,19 @@ const shortened = (component: Component): Component => ({
   props: component.props.slice(NONE, MAX_LISTED_PROPS),
 })
 
+const KEY_MARK = '#'
+
 const NO_RANK: ComponentRank = {score: NONE, usedBy: NONE, routes: NONE}
+
+export const readUnresolved = (modules: readonly ModuleComponents[]): readonly Unresolved[] => {
+  const held = new Map<string, Unresolved>()
+  for (const module of modules)
+    for (const one of module.unresolved) held.set(`${one.file}${KEY_MARK}${one.specifier}`, one)
+  return [...held.values()]
+}
+
+const listedUnresolved = (modules: readonly ModuleComponents[]): Unresolved[] =>
+  readUnresolved(modules).slice(NONE, MAX_LISTED_UNRESOLVED)
 
 export const readCatalog = (input: {
   readonly modules: readonly ModuleComponents[]
@@ -206,6 +221,7 @@ export const listedCatalog = (input: {
     components: components.map(shortened),
     rest: all.length - components.length,
     total: all.length,
+    unresolved: listedUnresolved(input.modules),
     ranking: input.ranking,
   }
 }
@@ -222,5 +238,11 @@ export const shownComponent = (input: {
     all.find((component) => component.name === input.name) ??
     all.find((component) => component.name.toLowerCase() === wanted)
   const components = found === undefined ? [] : [found]
-  return {components, rest: all.length - components.length, total: all.length, ranking: input.ranking}
+  return {
+    components,
+    rest: all.length - components.length,
+    total: all.length,
+    unresolved: listedUnresolved(input.modules),
+    ranking: input.ranking,
+  }
 }

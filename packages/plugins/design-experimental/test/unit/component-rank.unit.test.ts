@@ -45,6 +45,7 @@ describe('the order the component catalog answers in', () => {
     declared: (input.declared ?? []).map((name) => ({name, exported: name})),
     imported: (input.imported ?? []).map((each) => ({...each, exported: each.name})),
     used: (input.used ?? []).map(rendered),
+    unresolved: [],
   })
 
   const PROJECT: readonly ModuleComponents[] = [
@@ -110,7 +111,7 @@ describe('the order the component catalog answers in', () => {
     const empty = read([])
     const routeless = read([walked({file: 'src/card.tsx', declared: ['Card']})])
 
-    expect(empty).toEqual({components: [], rest: 0, total: 0, ranking: RANKING})
+    expect(empty).toEqual({components: [], rest: 0, total: 0, unresolved: [], ranking: RANKING})
     expect(routeless.components.map((one) => one.name)).toEqual(['Card'])
     expect(routeless.components[0]?.rank).toEqual({score: 1, usedBy: 0, routes: 0})
   })

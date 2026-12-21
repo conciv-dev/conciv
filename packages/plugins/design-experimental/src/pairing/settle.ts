@@ -104,18 +104,6 @@ const UNWRITTEN: Revision = 'unwritten'
 
 const NOTHING_LEFT = 0
 
-const NOTHING_UNSERVED = 0
-
-const sayUnserved = (input: {readonly route: string; readonly design: string}, unserved: readonly Unserved[]) =>
-  unserved.length === NOTHING_UNSERVED
-    ? Effect.void
-    : Log.warn('design could not measure the page at every width the design states', {
-        route: input.route,
-        design: input.design,
-        unserved: unserved.map((one) => `${one.width}: ${one.reason}`),
-        instead: unserved.map((one) => one.instead),
-      })
-
 const sayUnreached = (
   target: {readonly route: string; readonly design: DesignRef},
   left: Tree<FomNode> | null,
@@ -229,7 +217,6 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
   })
   const measuredAt = yield* Clock.currentTimeMillis
-  yield* sayUnserved({route: input.page.route, design: input.design.file}, measured.unserved)
   const stored = mappingOfKind(yield* store.read(target), SOLVED_KIND)
   const [first] = measured.value
   if (left === null) return answeredWithoutDesign({stored, measured, unreached})
