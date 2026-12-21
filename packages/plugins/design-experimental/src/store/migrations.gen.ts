@@ -118,5 +118,23 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797822044000,
     "hash": "c00412d7de7f50da36b19a8c5cc710188c7c96930dd482b969aabd2c5798f699",
     "name": "20261221030044_images_as_files"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `runs` ADD `pairs_matched` integer DEFAULT 0 NOT NULL;",
+      "\nALTER TABLE `runs` ADD `pairs_tentative` integer DEFAULT 0 NOT NULL;",
+      "\nALTER TABLE `runs` ADD `pairs_lost` integer DEFAULT 0 NOT NULL;",
+      "\nALTER TABLE `runs` ADD `pairs_orphaned` integer DEFAULT 0 NOT NULL;",
+      "\nALTER TABLE `runs` ADD `deltas_reported` integer;",
+      "\nALTER TABLE `runs` ADD `deltas_honoured` integer;",
+      "\nALTER TABLE `runs` ADD `deltas_violated` integer;",
+      "\nALTER TABLE `runs` ADD `deltas_advisory` integer;",
+      "\nALTER TABLE `runs` ADD `scored_pins` integer;",
+      "\nALTER TABLE `runs` ADD `scored_unpaired` integer;"
+    ],
+    "bps": true,
+    "folderMillis": 1797822300000,
+    "hash": "a19ab065ba88e26b17e3853032672de5a8663e398737df75ff825683d218c3cd",
+    "name": "20261221030500_run_outcome_counts"
   }
 ]

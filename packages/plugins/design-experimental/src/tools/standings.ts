@@ -1,4 +1,5 @@
 import type {Delta, Scored} from '../model/check.js'
+import type {RunScored} from '../model/run.js'
 import type {Mapping} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
 
@@ -35,3 +36,12 @@ export const readScored = (input: {
     },
   }
 }
+
+export const readRunScored = (scored: Scored): RunScored => ({
+  deltasReported: scored.deltas.length,
+  deltasHonoured: counted(scored.deltas, 'honoured'),
+  deltasViolated: scored.counts.current.much,
+  deltasAdvisory: scored.counts.current.noticeably,
+  pins: scored.counts.current.pins,
+  unpaired: scored.counts.current.other,
+})

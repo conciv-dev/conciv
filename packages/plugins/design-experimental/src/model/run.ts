@@ -18,3 +18,19 @@ export type RunFacts = {
   readonly timings: Timings
   readonly traceId: string | null
 }
+
+export type RunPairs = {
+  readonly matched: number
+  readonly tentative: number
+  readonly lost: number
+  readonly orphaned: number
+}
+
+export type RunScored = {
+  readonly deltasReported: number
+  readonly deltasHonoured: number
+  readonly deltasViolated: number
+  readonly deltasAdvisory: number
+  readonly pins: number
+  readonly unpaired: number
+}

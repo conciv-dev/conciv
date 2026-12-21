@@ -7,7 +7,7 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {Ballot, Edge} from '../../src/model/edge.js'
 import {edgeStanding, persistMapping, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
-import type {RunFacts} from '../../src/model/run.js'
+import type {RunFacts, RunScored} from '../../src/model/run.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
@@ -19,6 +19,7 @@ import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {settleTarget} from '../../src/pairing/settle.js'
 import {corpusSettleServices} from '../utils/corpus-settle.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
+import {QueryOutputSchema} from '../../src/tools/design-query.js'
 
 describe('the mapping the store keeps', () => {
   const PROJECT = '/repo'
@@ -89,6 +90,13 @@ describe('the mapping the store keeps', () => {
   ]
 
   const MAPPING: Mapping = reviveMapping({edges: [WIDE, THIN], standings, revision: 'r1', fingerprints: null})
+
+  const ONE_PAIR: Mapping = reviveMapping({
+    edges: [WIDE],
+    standings: [held(WIDE, 3)],
+    revision: 'r1',
+    fingerprints: null,
+  })
 
   const seenNode = (model: SeenNode['model'], key: string, fingerprint: string | null): SeenNode => ({
     model,
@@ -369,6 +377,119 @@ describe('the mapping the store keeps', () => {
     expect(found.all.total).toBe(4)
     expect(found.tried.results.map((row) => row.candidateKey)).toEqual(['7'])
     expect(found.grepped.results.map((row) => row.leftKey)).toEqual(['d'])
+  })
+
+  it('reads a run back by the strategy slot it resolved and by the time a stage took, and answers the tool contract', async () => {
+    const found = await inTemporaryStore((store) =>
+      Effect.gen(function* () {
+        yield* store.write(wrote(MAPPING))
+        const slot = yield* store.runsWhere({...TARGET, where: 'strategyStructure == "flat-assignment"'})
+        const other = yield* store.runsWhere({...TARGET, where: 'strategyStructure == "gumtree"'})
+        const slow = yield* store.runsWhere({...TARGET, where: 'totalMs > 5 && designMs == 1'})
+        const quick = yield* store.runsWhere({...TARGET, where: 'totalMs > 100'})
+        return {slot, other, slow, quick}
+      }),
+    )
+    expect(found.slot.results.map((row) => [row.revision, row.strategyNearness, row.pageHash])).toEqual([
+      ['1', 'normalized-gaussian-wasserstein', 'page-hash'],
+    ])
+    expect(found.other.results).toEqual([])
+    expect(found.slow.results.map((row) => row.totalMs)).toEqual([6])
+    expect(found.quick.total).toBe(0)
+    expect(
+      QueryOutputSchema.safeParse({results: found.slot.results, total: found.slot.total, next: found.slot.next})
+        .success,
+    ).toBe(true)
+  })
+
+  it('tells two runs of one target apart by what each produced, and keeps the counts a check scored on the run it scored', async () => {
+    const apart = await inTemporaryStore((store) =>
+      Effect.gen(function* () {
+        const first = yield* store.write(wrote(MAPPING))
+        yield* store.scored({
+          ...TARGET,
+          revision: first,
+          pairs: 4,
+          scored: {
+            deltasReported: 5,
+            deltasHonoured: 3,
+            deltasViolated: 2,
+            deltasAdvisory: 1,
+            pins: 0,
+            unpaired: 2,
+          },
+        })
+        const second = yield* store.write(wrote(ONE_PAIR))
+        const all = yield* store.runsWhere({...TARGET, sort: [{field: 'id', dir: 'asc'}]})
+        const thin = yield* store.runsWhere({...TARGET, where: 'pairsTentative > 0'})
+        const reported = yield* store.runsWhere({...TARGET, where: 'deltasViolated > 1'})
+        return {first, second, all, thin, reported}
+      }),
+    )
+    expect(
+      apart.all.results.map((row) => [
+        row.revision,
+        row.pairsMatched,
+        row.pairsTentative,
+        row.pairsLost,
+        row.pairsOrphaned,
+        row.deltasReported,
+        row.deltasHonoured,
+        row.deltasViolated,
+        row.deltasAdvisory,
+        row.scoredPins,
+        row.scoredUnpaired,
+      ]),
+    ).toEqual([
+      [apart.first, 1, 1, 1, 1, 5, 3, 2, 1, 0, 2],
+      [apart.second, 1, 0, 0, 0, null, null, null, null, null, null],
+    ])
+    expect(apart.thin.results.map((row) => row.revision)).toEqual([apart.first])
+    expect(apart.reported.results.map((row) => row.revision)).toEqual([apart.first])
+  })
+
+  it('leaves the counts of a run alone when the scoring covered only part of the pairs it wrote', async () => {
+    const part = await inTemporaryStore((store) =>
+      Effect.gen(function* () {
+        const revision = yield* store.write(wrote(MAPPING))
+        const some: RunScored = {
+          deltasReported: 9,
+          deltasHonoured: 9,
+          deltasViolated: 0,
+          deltasAdvisory: 0,
+          pins: 0,
+          unpaired: 0,
+        }
+        yield* store.scored({...TARGET, revision, pairs: 2, scored: some})
+        const regional = yield* store.runsWhere({...TARGET})
+        yield* store.scored({...TARGET, revision, pairs: 4, scored: some})
+        const whole = yield* store.runsWhere({...TARGET})
+        const unknown = yield* store.runsWhere({...TARGET, where: 'deltasReported > 0'})
+        return {regional, whole, unknown}
+      }),
+    )
+    expect(part.regional.results.map((row) => [row.deltasReported, row.deltasHonoured, row.scoredPins])).toEqual([
+      [null, null, null],
+    ])
+    expect(part.whole.results.map((row) => [row.deltasReported, row.deltasHonoured, row.scoredPins])).toEqual([
+      [9, 9, 0],
+    ])
+    expect(part.unknown.total).toBe(1)
+  })
+
+  it('answers a predicate over a run column no row carries with no rows instead of a failure', async () => {
+    const asked = await inTemporaryStore((store) =>
+      Effect.gen(function* () {
+        yield* store.write(wrote(MAPPING))
+        const unknown = yield* store.runsWhere({...TARGET, where: 'gumtreeDepth > 1'})
+        const unscored = yield* store.runsWhere({...TARGET, where: 'deltasReported > 0'})
+        const standing = yield* store.runsWhere({...TARGET, where: 'pairsMatched > 0'})
+        return {unknown, unscored, standing}
+      }),
+    )
+    expect(asked.unknown).toEqual({results: [], total: 0, next: null})
+    expect(asked.unscored).toEqual({results: [], total: 0, next: null})
+    expect(asked.standing.total).toBe(1)
   })
 
   it('counts the ballots of each margin band and the share that won', async () => {
