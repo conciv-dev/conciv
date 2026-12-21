@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {DomNode, FomNode} from '../model/nodes.js'
+import type {DomNode, FomKind, FomNode} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 
 const BehaviourSchema = z.enum(['drag', 'arrow-keys', 'type', 'toggle', 'open-menu', 'select'])
@@ -66,12 +66,19 @@ const BEHAVIOURS_OF_ROLE: Readonly<Record<string, readonly Behaviour[]>> = {
   textbox: ['type'],
 }
 
-const ONE_MORE_FOR_GENERIC = 1
+const STATES_A_CONTROL: readonly FomKind[] = ['frame', 'instance', 'component']
 
-export const ROLES_THE_PAGE_CAN_TAKE = new Set(Object.values(ROLE_OF_TAG)).size + ONE_MORE_FOR_GENERIC
+const TAG_ROLES: readonly string[] = Object.values(ROLE_OF_TAG)
 
-export const readDesignRole = (node: FomNode): string | null =>
-  ROLE_OF_DESIGN_NAME[node.name.trim().toLowerCase()] ?? null
+export const ROLES_THE_PAGE_CAN_TAKE: readonly string[] = TAG_ROLES.filter((role, at) => TAG_ROLES.indexOf(role) === at)
+
+export const readDesignRole = (node: FomNode): string | null => {
+  if (!STATES_A_CONTROL.includes(node.kind)) return null
+  return ROLE_OF_DESIGN_NAME[node.name.trim().toLowerCase()] ?? null
+}
+
+export const pageCouldTake = (input: {readonly role: string; readonly dom: DomNode}): boolean =>
+  input.dom.role !== null || ROLES_THE_PAGE_CAN_TAKE.includes(input.role)
 
 export const readPageRole = (dom: DomNode): string =>
   dom.role ?? ROLE_OF_TAG[dom.tag.trim().toLowerCase()] ?? GENERIC_ROLE
