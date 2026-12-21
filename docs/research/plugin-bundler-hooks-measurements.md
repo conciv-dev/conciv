@@ -772,3 +772,99 @@ Nothing is written into the app.
 resolver and so do not need a stub at all; how many stub files a package must ship for an app with more plugins than
 stubs; and whether a published `@conciv/it` would need the stub directory in its `files` list, which this probe got for
 free from the workspace install.
+
+## Q15 — does `turbopack.resolveAlias` map an id to a file?
+
+The branch manufactures a package in the app's `node_modules` on the strength of a claim that
+`turbopack.resolveAlias` "maps a specifier to another specifier, not to a file". The claim carried no readout, and its
+sibling — that an absolute path inside the app root cannot work — was measured false in Q13. Next's own type is
+`Record<string, false | string | string[] | Record<...>>` and its docs present the field as webpack's `resolve.alias`,
+where an absolute file path is routine. The implementation is in the Rust binding, so it was run rather than read.
+
+**Measured in** `e2e/nextjs`, Next 16.4.3, port 31802, `rm -rf .next` before every start. Probe files each push a
+label onto `globalThis.__probe`; the aliases were added to `turbopack.resolveAlias` and, for the webpack column, to
+`config.resolve.alias`; an app module imports the bare id; a browser read the global back.
+
+### The claim is false — a relative path works, and that is all that works
+
+| alias value                                                  | shape                                                                     | Turbopack               | webpack              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------- | ----------------------- | -------------------- |
+| `./probe-alias/rel.js`                                       | relative, inside the app root                                             | resolves, **evaluates** | resolves, evaluates  |
+| `../../packages/plugins/viewport/probe-alias/outside.js`     | relative, **outside** the app root, inside the repo                       | resolves, **evaluates** | resolves, evaluates  |
+| `./node_modules/@conciv/plugin-viewport/probe-alias/pkg.js`  | relative, through the app's own symlink into a plugin's installed package | resolves, **evaluates** | resolves, evaluates  |
+| `/abs/path/e2e/nextjs/probe-alias/rel.js`                    | absolute, inside the app root                                             | **Module not found**    | resolves, evaluates  |
+| `/abs/path/packages/plugins/viewport/probe-alias/outside.js` | absolute, outside the app root                                            | **Module not found**    | resolves, evaluates  |
+| `@conciv/plugin-viewport/dist/runtime-entry.js`              | package subpath **not** in `exports`                                      | **Module not found**    | **Module not found** |
+| `@conciv/plugin-viewport/probe-alias/pkg.js`                 | package subpath **in** `exports`                                          | resolves, **evaluates** | resolves, evaluates  |
+
+Turbopack's failures all read the same way, naming the imported id rather than the alias target:
+
+```
+⨯ ./e2e/nextjs/instrumentation-client.ts:3:1
+Error: Module not found: Can't resolve 'conciv-probe-abs'
+```
+
+with `Error: Cannot find module 'conciv-probe-abs'` in the browser and the page at http 500. webpack names the real
+cause for the unexported subpath:
+
+```
+Module not found: Package path ./dist/runtime-entry.js is not exported from package
+/…/e2e/nextjs/node_modules/@conciv/plugin-viewport (see exports field in …/package.json)
+```
+
+A relative value is resolved against the **app directory** on both bundlers, and reaches outside the app root and
+through symlinks without complaint.
+
+### Turbopack says why, in its own loader shim
+
+Dumping the loader context printed the source of `this.getResolve`, which carries Turbopack's own comment:
+
+```js
+if (path.isAbsolute(request)) {
+    // Relativize absolute requests. Turbopack disallow them in JS code, but here it's
+    // generated programatically and there is a smaller problem of
+    // non-cacheable/non-portable builds.
+    request = path.relative(lookupPath, request)
+```
+
+So the rule is not "only a bare specifier resolves"; it is "an absolute request is disallowed", and the fix is the one
+Turbopack applies to itself — hand it a relative request. That is consistent with Q13, where relative and
+server-relative paths resolved and only the absolute one failed.
+
+### `turbopack.root` above the app changes nothing
+
+With `turbopack.root` set to the monorepo root, all three relative aliases still resolved and still evaluated
+(`["alias-rel", "alias-outside", "alias-pkgrel"]`), and they were still resolved against the app directory — the
+first value does not exist at the repo root, and the second would point outside the repo if it were.
+
+### 5. What a Turbopack loader context offers
+
+Nearly the whole webpack loader API. Keys present on Turbopack and absent on nothing we tried first:
+
+```
+addBuildDependency, addContextDependency, addDependency, addMissingDependency, async, cacheable, callback,
+clearDependencies, context, currentRequest, currentTraceSpan, data, dependency, emitError, emitWarning, fs,
+getContextDependencies, getDependencies, getLogger, getMissingDependencies, getOptions, getResolve, importModule,
+loaderIndex, loaders, mode, previousRequest, query, remainingRequest, request, resolve, resource, resourceFragment,
+resourcePath, resourceQuery, rootContext, sourceMap, target, version, _module
+```
+
+Present on webpack but **missing on Turbopack**: `emitFile`, `loadModule`, `hot`, `utils`, `webpack`, `environment`,
+`hashDigest`, `hashDigestLength`, `hashFunction`, `hashSalt`, `_compilation`, `_compiler`.
+
+Called without throwing on Turbopack: `addDependency`, `getResolve` (returns a function), `resolve`, `importModule`
+(returns an object). One hazard, measured the hard way: `this.importModule(this.resourcePath)` — the module being
+loaded importing itself — hung the dev server, which listened on the port and never answered a request
+(`http 000 in 60s`). Pointed at another file it returned normally.
+
+**Conclusion. Yes** — a plugin's compiled half can be delivered on Turbopack by aliasing an id to the file that already
+exists inside the plugin's own installed package, under a **relative** alias value such as
+`./node_modules/<plugin>/dist/runtime-entry.js`, computed from the app root. It needs no staged package, no stub, no
+inlining and nothing written into the app, and it works unchanged on webpack. A package subpath works too but only when
+the plugin's own `exports` map declares it, which imposes on plugin authors; the relative path imposes nothing. An
+absolute value must never be used: Turbopack rejects it wherever it points.
+
+**Not measured.** `next build` rather than `next dev`. Whether a relative alias survives a plugin installed outside the
+app's own `node_modules` tree (a hoisted monorepo root), where the relative path has to climb out of the app. Whether
+`resolveAlias` entries are watched, so a rebuilt half invalidates. And the `string[]` and nested-record forms of the
+alias value, which were not exercised.
