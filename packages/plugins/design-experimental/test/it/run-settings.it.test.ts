@@ -30,6 +30,7 @@ describe('the settings a run points at', () => {
       assignment: 'jonker-volgenant',
       text: 'blind',
       structure: 'flat-assignment',
+      naming: 'scored-label',
     },
     tolerances: MEASURED_TOLERANCES,
     band: MEASURED_BAND,

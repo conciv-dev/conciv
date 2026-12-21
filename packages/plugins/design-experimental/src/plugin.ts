@@ -62,7 +62,7 @@ const readSolver = (composed: Compositions['assignment']): Solver => {
   return part.use
 }
 
-const readStructure = (composed: Compositions['structure']): NamedMatcher => {
+const readChosenMatcher = (composed: Compositions['structure'] | Compositions['naming']): NamedMatcher => {
   const [only] = composed
   return {named: only.strategy.name, use: only.strategy.use}
 }
@@ -89,7 +89,11 @@ const pairingLayer = (input: {readonly compositions: Compositions; readonly stra
     Layer.succeed(Stabiliser)(bandStabiliser),
     Layer.succeed(ChosenStrategies)(readChosen(compositions)),
     Layer.succeed(KindMatchers)(
-      kindMatchers({structure: readStructure(compositions.structure), tree: readTree(input.strategies)}),
+      kindMatchers({
+        structure: readChosenMatcher(compositions.structure),
+        tree: readTree(input.strategies),
+        naming: readChosenMatcher(compositions.naming),
+      }),
     ),
   )
 }

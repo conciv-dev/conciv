@@ -49,5 +49,6 @@ export const corpusSettleServices = (input: {readonly project: string; readonly 
       assignment: 'jonker-volgenant',
       text: 'blind',
       structure: 'flat-assignment',
+      naming: 'scored-label',
     }),
   )

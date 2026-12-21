@@ -3,7 +3,7 @@ import type {CoverStage, Solver} from '../services/solver.js'
 import type {Framing, Nearness} from './geometry.js'
 import type {TextStrategy} from './text.js'
 
-const SLOTS = ['nearness', 'assignment', 'text', 'structure'] as const
+const SLOTS = ['nearness', 'assignment', 'text', 'structure', 'naming'] as const
 
 export type Slot = (typeof SLOTS)[number]
 
@@ -12,6 +12,7 @@ export type SlotUse = {
   readonly assignment: Solver
   readonly text: TextStrategy
   readonly structure: Matcher
+  readonly naming: Matcher
 }
 
 export type SlotStage = {
@@ -19,6 +20,7 @@ export type SlotStage = {
   readonly assignment: never
   readonly text: never
   readonly structure: never
+  readonly naming: never
 }
 
 export type SlotAfter = {
@@ -26,6 +28,7 @@ export type SlotAfter = {
   readonly assignment: CoverStage
   readonly text: never
   readonly structure: never
+  readonly naming: never
 }
 
 type Named = {
@@ -164,6 +167,7 @@ export type Compositions = {
   readonly assignment: Composed<'assignment'>
   readonly text: readonly [Only<'text'>]
   readonly structure: readonly [Only<'structure'>]
+  readonly naming: readonly [Only<'naming'>]
 }
 
 export const defaultCompositions = (strategies: Strategies): Compositions => ({
@@ -171,6 +175,7 @@ export const defaultCompositions = (strategies: Strategies): Compositions => ({
   assignment: strategies.composed('assignment'),
   text: [{how: 'only', strategy: strategies.byDefault('text')}],
   structure: [{how: 'only', strategy: strategies.byDefault('structure')}],
+  naming: [{how: 'only', strategy: strategies.byDefault('naming')}],
 })
 
 export const readChosen = (compositions: Compositions): Readonly<Record<Slot, string>> => ({
@@ -178,6 +183,7 @@ export const readChosen = (compositions: Compositions): Readonly<Record<Slot, st
   assignment: nameComposition(compositions.assignment),
   text: nameComposition(compositions.text),
   structure: nameComposition(compositions.structure),
+  naming: nameComposition(compositions.naming),
 })
 
 export const blendedParts = <S extends Slot>(

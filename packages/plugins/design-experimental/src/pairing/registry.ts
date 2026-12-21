@@ -1,7 +1,9 @@
 import {edgeCoverStage} from './cover.js'
 import {iouNearness, measureNearness, modalOffset, votedOffset} from './geometry.js'
 import {greedySolver} from './greedy.js'
+import {namePairing, scoredPairing} from './joins.js'
 import {measuredPairing} from './measured.js'
+import {EXACT_LABEL, SCORED_LABEL} from './pair.js'
 import {assignmentSolver} from './solver.js'
 import {makeStrategies, type Completion, type Stage, type Strategies} from './strategies.js'
 import {treePairing} from './tree-match.js'
@@ -37,13 +39,14 @@ const edgeCover: Completion<'assignment'> = {slot: 'assignment', ...edgeCoverSta
 
 export const designStrategies = (): Strategies =>
   makeStrategies({
-    staged: {nearness: [modalCentreOffset, votedCentreOffset], assignment: [], text: [], structure: []},
-    completions: {nearness: [], assignment: [edgeCover], text: [], structure: []},
+    staged: {nearness: [modalCentreOffset, votedCentreOffset], assignment: [], text: [], structure: [], naming: []},
+    completions: {nearness: [], assignment: [edgeCover], text: [], structure: [], naming: []},
     before: {
       nearness: [{how: 'before', stage: modalCentreOffset}],
       assignment: [{how: 'after', completion: edgeCover}],
       text: [],
       structure: [],
+      naming: [],
     },
     registered: {
       nearness: [
@@ -135,6 +138,23 @@ export const designStrategies = (): Strategies =>
           cites:
             'Falleri, Morandat, Blanc, Martinez and Monperrus, Fine-grained and accurate source code differencing, ASE 2014:313-324',
           use: treePairing,
+        },
+      ],
+      naming: [
+        {
+          slot: 'naming',
+          name: SCORED_LABEL,
+          does: 'scores the bigram overlap of the design layer name against the component name, the stem of the file it is authored in and the props its call sites pass, then solves the page as one assignment and refuses a pair it cannot separate from the runner up',
+          cites:
+            'Dice, Measures of the amount of ecologic association between species, Ecology 26(3):297-302 (1945); Jonker and Volgenant, A shortest augmenting path algorithm for dense and sparse linear assignment problems, Computing 38(4):325-340 (1987)',
+          use: scoredPairing,
+        },
+        {
+          slot: 'naming',
+          name: EXACT_LABEL,
+          does: 'pairs a design layer with the one component carrying the identical name and refuses everything else, which is the honest baseline a scored matcher has to beat',
+          cites: null,
+          use: namePairing,
         },
       ],
     },
