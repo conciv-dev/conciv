@@ -22,13 +22,17 @@ export const WidgetPanelCommandSchema = z.enum(['open', 'close', 'toggle']) sati
 
 export type PanelProxy = ReturnType<typeof createPanelProxy>
 
+function reportPanelError(error: unknown): void {
+  if (typeof reportError === 'function') reportError(error)
+}
+
 export function createPanelProxy() {
   let target: PanelDefinition | undefined
   const kept: WidgetPanelCommand[] = []
   const ready = Promise.withResolvers<void>()
   let tail: Promise<void> = Promise.resolve()
   const chain = (command: WidgetPanelCommand, controls: PanelDefinition): Promise<void> => {
-    tail = tail.then(() => controls[command]()).catch(reportError)
+    tail = tail.then(() => controls[command]()).catch(reportPanelError)
     return tail
   }
   return {
