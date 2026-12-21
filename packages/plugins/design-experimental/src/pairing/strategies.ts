@@ -61,3 +61,10 @@ export const makeStrategies = (registered: Registered): Strategies => ({
     ...list('structure', registered.structure),
   ],
 })
+
+export const readChosen = (strategies: Strategies): Readonly<Record<Slot, string>> => ({
+  nearness: strategies.byDefault('nearness').name,
+  assignment: strategies.byDefault('assignment').name,
+  text: strategies.byDefault('text').name,
+  structure: strategies.byDefault('structure').name,
+})

@@ -7,14 +7,17 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {edgeModels} from '../model/edge.js'
-import {reviveMapping, type Fingerprints, type Mapping} from '../model/mapping.js'
+import {reviveMapping, type Fingerprints, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import {ordered, paged, type BallotFacts, type Banded, type Change, type EdgeFacts, type Query} from '../model/row.js'
+import type {RunFacts, Sighting} from '../model/run.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
+import {objectId, type ObjectTarget} from './objects.js'
 import {mappingOfRows, rowsOfMapping} from './rows.js'
-import {ballots, edges, openings, targets} from './store-schema.js'
+import type {SeenNode} from './seen.js'
+import {ballots, edges, objects, observations, openings, runs, targets} from './store-schema.js'
 
 const makeStoreDb = makeWithDefaults()
 
@@ -27,6 +30,13 @@ export const storeFailed = (cause: {readonly message: string}) => designErrors.S
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
 const ONE_TARGET = 1
+
+const ROWS_PER_STATEMENT = 64
+
+const chunked = <Row>(rows: readonly Row[]): Row[][] =>
+  Array.from({length: Math.ceil(rows.length / ROWS_PER_STATEMENT)}, (_unused, at) =>
+    rows.slice(at * ROWS_PER_STATEMENT, (at + ONE_TARGET) * ROWS_PER_STATEMENT),
+  )
 
 export const storeDbLayer = (directory: string) =>
   Layer.effect(StoreDb)(
@@ -83,12 +93,12 @@ const keepTarget = (db: StoreDatabase, project: string, target: MappingTarget): 
     return id
   })
 
-export const newestRevision = (db: StoreDatabase, target: number): Effect.Effect<number | null, DesignError> =>
+export const newestRevision = (db: StoreDatabase, target: number): Effect.Effect<Revision | null, DesignError> =>
   db
-    .select({revision: edges.revision})
-    .from(edges)
-    .where(eq(edges.target, target))
-    .orderBy(desc(edges.revision))
+    .select({revision: runs.revision})
+    .from(runs)
+    .where(eq(runs.target, target))
+    .orderBy(desc(runs.at), desc(runs.id))
     .limit(1)
     .pipe(
       Effect.map((found) => found[0]?.revision ?? null),
@@ -109,7 +119,7 @@ const readFingerprints = (db: StoreDatabase, target: number): Effect.Effect<Fing
 export const readRevision = (
   db: StoreDatabase,
   target: number,
-  revision: number,
+  revision: Revision,
 ): Effect.Effect<Mapping, DesignError> =>
   Effect.gen(function* () {
     const edgeRows = yield* db
@@ -151,12 +161,14 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   revision: row.revision,
   at: row.at,
   kind: row.kind,
+  leftObject: row.leftObject,
+  rightObject: row.rightObject,
   leftKey: row.leftKey,
   rightKey: row.rightKey,
   state: row.state,
   runs: row.runs,
   missing: row.missing,
-  cardinality: row.cardinality,
+  relation: row.relation,
   confidence: row.confidence,
   margin: row.margin,
   pinned: row.pinned,
@@ -214,7 +226,7 @@ const foldBands = (
 const factsAt = (
   db: StoreDatabase,
   target: number,
-  revision: number,
+  revision: Revision,
 ): Effect.Effect<readonly EdgeFacts[], DesignError> =>
   db
     .select()
@@ -226,7 +238,7 @@ const factsAt = (
       Effect.mapError(storeFailed),
     )
 
-const readNode = (facts: EdgeFacts) => `${facts.kind}|${facts.leftKey}`
+const readNode = (facts: EdgeFacts) => `${facts.kind}|${facts.leftKey}|${facts.rightKey ?? ''}`
 
 const edgeMark = (facts: EdgeFacts) =>
   [facts.state, facts.kind, facts.rightKey, facts.confidence, facts.margin, facts.pinned].join('|')
@@ -244,6 +256,75 @@ const changesBetween = (before: readonly EdgeFacts[], after: readonly EdgeFacts[
     return [{node: {model: edgeModels(facts.kind)[0], key: facts.leftKey}, was: one, now: other}]
   })
 }
+
+type ObjectWrite = {readonly id: string; readonly model: SeenNode['model']; readonly key: string}
+
+const objectWrites = (input: {
+  readonly target: ObjectTarget
+  readonly nodes: readonly SeenNode[]
+  readonly mapping: Mapping
+}): readonly ObjectWrite[] => {
+  const held = new Map<string, ObjectWrite>()
+  const hold = (model: SeenNode['model'], key: string) => {
+    const id = objectId({target: input.target, model, key})
+    held.set(id, {id, model, key})
+  }
+  for (const node of input.nodes) hold(node.model, node.key)
+  for (const entry of input.mapping.standings) {
+    hold(entry.at.left.model, entry.at.left.key)
+    if (entry.at.right !== null) hold(entry.at.right.model, entry.at.right.key)
+  }
+  for (const edge of input.mapping.edges) {
+    hold(edge.left.model, edge.left.key)
+    hold(edge.right.model, edge.right.key)
+  }
+  return [...held.values()]
+}
+
+const runValues = (input: {
+  readonly target: number
+  readonly route: string
+  readonly design: MappingTarget['design']
+  readonly sighting: Sighting
+  readonly run: RunFacts
+  readonly at: number
+}) => ({
+  target: input.target,
+  revision: input.sighting.revision,
+  observation: input.sighting.observation,
+  route: input.route,
+  designFile: input.design.file,
+  designNode: input.design.node,
+  designHash: input.run.designHash,
+  nearness: input.run.strategies.nearness,
+  assignment: input.run.strategies.assignment,
+  textStrategy: input.run.strategies.text,
+  structure: input.run.strategies.structure,
+  channelOrder: input.run.tolerances.channelOrder.join(','),
+  alignmentPx: input.run.tolerances.alignmentPx,
+  placementPercentOfSeparation: input.run.tolerances.placementPercentOfSeparation,
+  lengthPx: input.run.tolerances.lengthPx,
+  angleDegrees: input.run.tolerances.angleDegrees,
+  areaOverlapPercent: input.run.tolerances.areaOverlapPercent,
+  flatAreaDeltaE2000: input.run.tolerances.color.flatAreaDeltaE2000,
+  provisionalTextAndEdgeDeltaE2000: input.run.tolerances.color.provisionalTextAndEdgeDeltaE2000,
+  groupingWinsByRatio: input.run.tolerances.spacing.groupingWinsByRatio,
+  outrankedBy: input.run.tolerances.spacing.outrankedBy,
+  pairingNearestRatio: input.run.tolerances.pairingNearestRatio,
+  missingCost: input.run.tolerances.asymmetry.missingCost,
+  extraCost: input.run.tolerances.asymmetry.extraCost,
+  reportWhenExpectedByChanceBelow: input.run.tolerances.reportWhenExpectedByChanceBelow,
+  bandIncumbent: input.run.band.incumbent,
+  bandMargin: input.run.band.margin,
+  bandMint: input.run.band.mint,
+  bandRetire: input.run.band.retire,
+  designMs: input.run.timings.designMs,
+  measureMs: input.run.timings.measureMs,
+  pairMs: input.run.timings.pairMs,
+  totalMs: input.run.timings.totalMs,
+  traceId: input.run.traceId,
+  at: input.at,
+})
 
 export const mappingStoreLayer = (project: string) =>
   Layer.effect(MappingStore)(
@@ -272,13 +353,33 @@ export const mappingStoreLayer = (project: string) =>
             Effect.map(([found]) => (found === undefined ? null : {file: found.file, node: found.node})),
           )
 
+      const seen: MappingStore['seen'] = (input) =>
+        Effect.gen(function* () {
+          const target = yield* findTarget(db, project, input)
+          if (target === null) return {}
+          const revision = yield* newestRevision(db, target)
+          if (revision === null) return {}
+          const rows = yield* db
+            .select({model: objects.model, key: objects.key, fingerprint: observations.fingerprint})
+            .from(observations)
+            .innerJoin(objects, eq(observations.object, objects.id))
+            .where(
+              and(eq(objects.target, target), eq(observations.revision, revision), isNotNull(observations.fingerprint)),
+            )
+            .pipe(Effect.mapError(storeFailed))
+          return Object.fromEntries(
+            rows.flatMap((row) => (row.fingerprint === null ? [] : [[`${row.model}:${row.key}`, row.fingerprint]])),
+          )
+        })
+
       const write: MappingStore['write'] = (input) =>
         Effect.gen(function* () {
           const target = yield* keepTarget(db, project, input)
           const at = yield* Clock.currentTimeMillis
-          const revision = input.mapping.revision
+          const {revision, observation} = input.sighting
+          const objectScope: ObjectTarget = {project, route: input.route, design: input.design}
           const rows = yield* Effect.try({
-            try: () => rowsOfMapping(input.mapping),
+            try: () => rowsOfMapping(input.mapping, objectScope),
             catch: (cause) => designErrors.STORE({detail: readDetail(cause)}),
           })
           const cast = rows.flatMap((row) =>
@@ -294,16 +395,77 @@ export const mappingStoreLayer = (project: string) =>
               won: ballot.won,
             })),
           )
+          const known = objectWrites({target: objectScope, nodes: input.nodes, mapping: input.mapping})
+          const sightings = input.nodes.map((node) => ({
+            object: objectId({target: objectScope, model: node.model, key: node.key}),
+            revision,
+            observation,
+            parentKey: node.parentKey,
+            name: node.name,
+            boxX: node.box?.x ?? null,
+            boxY: node.box?.y ?? null,
+            boxW: node.box?.w ?? null,
+            boxH: node.box?.h ?? null,
+            text: node.text,
+            fingerprint: node.fingerprint,
+            unitKey: node.unitKey,
+            facts: node.facts,
+            at,
+          }))
           yield* db
             .transaction((tx) =>
               Effect.gen(function* () {
+                for (const batch of chunked(known))
+                  yield* tx
+                    .insert(objects)
+                    .values(batch.map((one) => ({...one, target, firstSeen: at, lastSeen: at})))
+                    .onConflictDoUpdate({
+                      target: [objects.target, objects.model, objects.key],
+                      set: {lastSeen: at},
+                    })
+                for (const batch of chunked(sightings))
+                  yield* tx
+                    .insert(observations)
+                    .values(batch)
+                    .onConflictDoUpdate({
+                      target: [observations.object, observations.revision, observations.observation],
+                      set: {
+                        parentKey: sql`excluded.parent_key`,
+                        name: sql`excluded.name`,
+                        boxX: sql`excluded.box_x`,
+                        boxY: sql`excluded.box_y`,
+                        boxW: sql`excluded.box_w`,
+                        boxH: sql`excluded.box_h`,
+                        text: sql`excluded.text`,
+                        fingerprint: sql`excluded.fingerprint`,
+                        unitKey: sql`excluded.unit_key`,
+                        facts: sql`excluded.facts`,
+                        at,
+                      },
+                    })
                 yield* tx.delete(edges).where(and(eq(edges.target, target), eq(edges.revision, revision)))
                 yield* tx.delete(ballots).where(and(eq(ballots.target, target), eq(ballots.revision, revision)))
-                if (rows.length > 0)
+                for (const batch of chunked(rows))
                   yield* tx
                     .insert(edges)
-                    .values(rows.map(({ballots: _cast, ...row}) => ({...row, target, revision, at})))
-                if (cast.length > 0) yield* tx.insert(ballots).values(cast)
+                    .values(batch.map(({ballots: _cast, ...row}) => ({...row, target, revision, at})))
+                for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)
+                yield* tx
+                  .insert(runs)
+                  .values(
+                    runValues({
+                      target,
+                      route: input.route,
+                      design: input.design,
+                      sighting: input.sighting,
+                      run: input.run,
+                      at,
+                    }),
+                  )
+                  .onConflictDoUpdate({
+                    target: [runs.target, runs.revision, runs.observation],
+                    set: {at},
+                  })
                 yield* tx.update(targets).set({fingerprints: input.mapping.fingerprints}).where(eq(targets.id, target))
               }),
             )
@@ -311,6 +473,9 @@ export const mappingStoreLayer = (project: string) =>
           yield* Log.debug('design store wrote a mapping', {
             route: input.route,
             revision,
+            observation,
+            objectRows: known.length,
+            observationRows: sightings.length,
             edgeRows: rows.length,
             ballotRows: cast.length,
           })
@@ -437,6 +602,7 @@ export const mappingStoreLayer = (project: string) =>
       return {
         read,
         write,
+        seen,
         designFor,
         openings: readOpenings,
         keep,

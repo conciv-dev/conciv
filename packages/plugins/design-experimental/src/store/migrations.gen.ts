@@ -42,5 +42,33 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797764122000,
     "hash": "438e0bb56a2493341c7d3d9355f6c23735c2bcefed33414c1d3a7e1fe3c3f16c",
     "name": "20261220105522_target_fingerprints"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `objects` (\n\t`object_id` text NOT NULL UNIQUE,\n\t`target_id` integer NOT NULL,\n\t`model` text NOT NULL,\n\t`key` text NOT NULL,\n\t`first_seen` integer NOT NULL,\n\t`last_seen` integer NOT NULL,\n\tCONSTRAINT `objects_pk` PRIMARY KEY(`target_id`, `model`, `key`),\n\tCONSTRAINT `fk_objects_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`)\n);\n",
+      "\nCREATE TABLE `observations` (\n\t`object_id` text NOT NULL,\n\t`revision` text NOT NULL,\n\t`observation` text NOT NULL,\n\t`parent_key` text,\n\t`name` text,\n\t`box_x` real,\n\t`box_y` real,\n\t`box_w` real,\n\t`box_h` real,\n\t`text` text,\n\t`fingerprint` text,\n\t`unit_key` text,\n\t`facts` text,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `observations_pk` PRIMARY KEY(`object_id`, `revision`, `observation`),\n\tCONSTRAINT `fk_observations_object_id_objects_object_id_fk` FOREIGN KEY (`object_id`) REFERENCES `objects`(`object_id`)\n);\n",
+      "\nCREATE TABLE `runs` (\n\t`run_id` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` text NOT NULL,\n\t`observation` text NOT NULL,\n\t`route` text NOT NULL,\n\t`design_file` text NOT NULL,\n\t`design_node` text NOT NULL,\n\t`design_hash` text NOT NULL,\n\t`strategy_nearness` text NOT NULL,\n\t`strategy_assignment` text NOT NULL,\n\t`strategy_text` text NOT NULL,\n\t`strategy_structure` text NOT NULL,\n\t`channel_order` text NOT NULL,\n\t`alignment_px` real NOT NULL,\n\t`placement_percent_of_separation` text NOT NULL,\n\t`length_px` real NOT NULL,\n\t`angle_degrees` real NOT NULL,\n\t`area_overlap_percent` text NOT NULL,\n\t`flat_area_delta_e2000` real NOT NULL,\n\t`provisional_text_and_edge_delta_e2000` real NOT NULL,\n\t`grouping_wins_by_ratio` text NOT NULL,\n\t`outranked_by` text NOT NULL,\n\t`pairing_nearest_ratio` real NOT NULL,\n\t`missing_cost` real NOT NULL,\n\t`extra_cost` real NOT NULL,\n\t`report_when_expected_by_chance_below` real NOT NULL,\n\t`band_incumbent` real NOT NULL,\n\t`band_margin` real NOT NULL,\n\t`band_mint` integer NOT NULL,\n\t`band_retire` integer NOT NULL,\n\t`design_ms` integer NOT NULL,\n\t`measure_ms` integer NOT NULL,\n\t`pair_ms` integer NOT NULL,\n\t`total_ms` integer NOT NULL,\n\t`trace_id` text,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `fk_runs_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`)\n);\n",
+      "\nDROP INDEX IF EXISTS `ballots_pair`;",
+      "\nDROP INDEX IF EXISTS `edges_pair`;",
+      "\nCREATE UNIQUE INDEX `runs_at` ON `runs` (`target_id`,`revision`,`observation`);",
+      "\nDROP TABLE `ballots`;",
+      "\nDROP TABLE `edges`;"
+    ],
+    "bps": true,
+    "folderMillis": 1797813450000,
+    "hash": "a5ed587b8a01774e4cc293a1e94fe07e44703c805cb5cccf7db927efb61a5508",
+    "name": "20261221003730_node_tables"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `ballots` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` text NOT NULL,\n\t`at` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`left_key` text NOT NULL,\n\t`candidate_key` text NOT NULL,\n\t`score` real NOT NULL,\n\t`terms` text NOT NULL,\n\t`won` integer NOT NULL,\n\tCONSTRAINT `fk_ballots_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`)\n);\n",
+      "\nCREATE TABLE `edges` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` text NOT NULL,\n\t`at` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`left_object` text NOT NULL,\n\t`right_object` text,\n\t`left_key` text NOT NULL,\n\t`right_key` text,\n\t`state` text NOT NULL,\n\t`runs` integer NOT NULL,\n\t`missing` integer NOT NULL,\n\t`relation` text,\n\t`confidence` real,\n\t`margin` real,\n\t`pinned` integer,\n\t`reason` text,\n\t`reason_detail` text,\n\t`moved_from` text,\n\t`moved_why` text,\n\tCONSTRAINT `fk_edges_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),\n\tCONSTRAINT `fk_edges_left_object_objects_object_id_fk` FOREIGN KEY (`left_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT `fk_edges_right_object_objects_object_id_fk` FOREIGN KEY (`right_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT \"edges_shape\" CHECK((\"state\" = 'orphan' and \"right_key\" is null and \"right_object\" is null and \"relation\" is null and \"confidence\" is null and \"margin\" is null and \"pinned\" is null and \"reason\" is null) or (\"state\" <> 'orphan' and \"right_key\" is not null and \"right_object\" is not null and \"relation\" is not null and \"confidence\" is not null and \"margin\" is not null and \"pinned\" is not null and \"reason\" is not null))\n);\n",
+      "\nCREATE UNIQUE INDEX `ballots_pair` ON `ballots` (`target_id`,`revision`,`kind`,`left_key`,`candidate_key`);",
+      "\nCREATE UNIQUE INDEX `edges_pair` ON `edges` (`target_id`,`revision`,`kind`,`left_key`,coalesce(\"right_key\", ''));"
+    ],
+    "bps": true,
+    "folderMillis": 1797813462000,
+    "hash": "f0f5f3330d548474e7295bcd6d6747e6ba11503837b257412c70e1d48f490cd6",
+    "name": "20261221003742_edges_on_objects"
   }
 ]

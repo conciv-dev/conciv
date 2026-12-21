@@ -24,7 +24,7 @@ export const QueryInputSchema = z.object({
   sort: z.array(OrderSchema).max(MAX_ORDERS).nullish(),
   limit: z.number().int().positive().max(MAX_ROWS).nullish(),
   cursor: z.string().min(1).nullish(),
-  revision: z.number().int().nonnegative().nullish(),
+  revision: z.string().min(1).nullish(),
 })
 
 export type QueryInput = z.infer<typeof QueryInputSchema>

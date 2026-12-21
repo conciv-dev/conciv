@@ -144,7 +144,6 @@ export const measuredPairing: Matcher = (input) =>
           of: (node) => candidacy.of(node),
           at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above}),
         },
-        cardinality: 'one',
         refuse,
         deadline: input.deadline,
       })
@@ -162,10 +161,12 @@ export const measuredPairing: Matcher = (input) =>
       groundedComplete: grounded.complete,
     })
     const mapping = yield* input.pairing.stabiliser({
+      kind: input.kind,
       fresh: grounded.value.edges,
       refused: grounded.value.refused,
       previous: input.previous,
       band: input.band,
+      revision: input.revision,
     })
     const complete = blind.complete && grounded.complete
     yield* Log.info('design pairing settled a page', {

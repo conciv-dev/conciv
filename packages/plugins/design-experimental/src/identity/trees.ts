@@ -143,12 +143,12 @@ const stamped = (input: {
   readonly kind: Edge['kind']
   readonly left: string
   readonly right: Edge['right']
-  readonly cardinality: Edge['cardinality']
+  readonly relation: Edge['relation']
 }): Edge => ({
   kind: input.kind,
   left: {model: 'com', key: input.left},
   right: input.right,
-  cardinality: input.cardinality,
+  relation: input.relation,
   reason: {by: 'stamp'},
   confidence: 1,
   margin: 1,
@@ -162,12 +162,12 @@ export const stampEdges = (stamps: readonly PageStamp[]): readonly Edge[] =>
       kind: 'com-dom',
       left: one.instance,
       right: {model: 'dom', key: one.stamp.node},
-      cardinality: 'one',
+      relation: 'equivalent',
     }),
     stamped({
       kind: 'com-src',
       left: one.instance,
       right: {model: 'src', key: one.stamp.site},
-      cardinality: 'many-to-one',
+      relation: 'related',
     }),
   ])

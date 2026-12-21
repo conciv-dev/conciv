@@ -1,20 +1,48 @@
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {eq} from 'drizzle-orm'
 import {Effect, Exit, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {Ballot, Edge} from '../../src/model/edge.js'
-import {persistMapping, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
+import {
+  edgeStanding,
+  persistMapping,
+  reviveMapping,
+  type Mapping,
+  type Revision,
+  type StandingEntry,
+} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
+import type {RunFacts} from '../../src/model/run.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
-import {edges} from '../../src/store/store-schema.js'
+import {objectId} from '../../src/store/objects.js'
+import type {SeenNode} from '../../src/store/seen.js'
+import {edges, objects, observations, runs} from '../../src/store/store-schema.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 
 describe('the mapping the store keeps', () => {
   const PROJECT = '/repo'
 
   const TARGET = {route: '/pricing', design: {file: 'FILE', node: '1:2'}}
+
+  const OBSERVATION = 'w1280'
+
+  const RUN: RunFacts = {
+    strategies: {
+      nearness: 'normalized-gaussian-wasserstein',
+      assignment: 'jonker-volgenant',
+      text: 'blind',
+      structure: 'flat-assignment',
+    },
+    tolerances: MEASURED_TOLERANCES,
+    band: MEASURED_BAND,
+    designHash: 'design-hash',
+    timings: {designMs: 1, measureMs: 2, pairMs: 3, totalMs: 6},
+    traceId: 'trace',
+  }
 
   const ballot = (key: string, score: number, won: boolean): Ballot => ({
     candidate: {model: 'dom', key},
@@ -27,11 +55,12 @@ describe('the mapping the store keeps', () => {
     readonly right: string
     readonly margin: number
     readonly ballots: readonly Ballot[]
+    readonly relation?: Edge['relation']
   }): Edge => ({
     kind: 'fom-dom',
     left: {model: 'fom', key: input.left},
     right: {model: 'dom', key: input.right},
-    cardinality: 'one',
+    relation: input.relation ?? 'equivalent',
     reason: {by: 'vote', ballots: [...input.ballots]},
     confidence: 0.9,
     margin: input.margin,
@@ -45,26 +74,57 @@ describe('the mapping the store keeps', () => {
 
   const GONE = pair({left: 'c', right: '3', margin: 0.7, ballots: []})
 
+  const WRAPPER = pair({left: 'a', right: '5', margin: 0.6, ballots: [], relation: 'contains'})
+
   const ORPHAN: Ref = {model: 'fom', key: 'd'}
 
+  const held = (edge: Edge, seen: number): StandingEntry => ({
+    at: edgeStanding(edge),
+    standing: {state: 'matched', edge, runs: seen},
+  })
+
   const standings: readonly StandingEntry[] = [
-    {node: WIDE.left, standing: {state: 'matched', edge: WIDE, runs: 3}},
-    {node: THIN.left, standing: {state: 'tentative', edge: THIN, runs: 1}},
-    {node: GONE.left, standing: {state: 'lost', was: GONE, missing: 2}},
-    {node: ORPHAN, standing: {state: 'orphan', tried: [ballot('7', 0.2, false)]}},
+    held(WIDE, 3),
+    {at: edgeStanding(THIN), standing: {state: 'tentative', edge: THIN, runs: 1}},
+    {at: edgeStanding(GONE), standing: {state: 'lost', was: GONE, missing: 2}},
+    {at: {kind: 'fom-dom', left: ORPHAN, right: null}, standing: {state: 'orphan', tried: [ballot('7', 0.2, false)]}},
   ]
 
-  const MAPPING: Mapping = reviveMapping({edges: [WIDE, THIN], standings, revision: 1, fingerprints: null})
+  const MAPPING: Mapping = reviveMapping({edges: [WIDE, THIN], standings, revision: 'r1', fingerprints: null})
 
-  const moveThin = (mapping: Mapping): Mapping => {
+  const seenNode = (model: SeenNode['model'], key: string, fingerprint: string | null): SeenNode => ({
+    model,
+    key,
+    parentKey: null,
+    name: key,
+    box: {x: 0, y: 0, w: 10, h: 10},
+    text: null,
+    fingerprint,
+    unitKey: null,
+    facts: null,
+  })
+
+  const NODES: readonly SeenNode[] = [
+    seenNode('fom', 'a', 'fa'),
+    seenNode('fom', 'b', 'fb'),
+    seenNode('dom', '1', 'd1'),
+    seenNode('dom', '2', 'd2'),
+  ]
+
+  const wrote = (mapping: Mapping, revision: Revision, nodes: readonly SeenNode[] = NODES) => ({
+    ...TARGET,
+    mapping,
+    sighting: {revision, observation: OBSERVATION},
+    nodes,
+    run: RUN,
+  })
+
+  const moveThin = (): Mapping => {
     const moved = {...THIN, right: {model: 'dom' as const, key: '4'}, margin: 0.6}
     return reviveMapping({
       edges: [WIDE, moved],
-      standings: [
-        {node: WIDE.left, standing: {state: 'matched', edge: WIDE, runs: 4}},
-        {node: moved.left, standing: {state: 'matched', edge: moved, runs: 1}},
-      ],
-      revision: mapping.revision + 1,
+      standings: [held(WIDE, 4), held(moved, 1)],
+      revision: 'r2',
       fingerprints: null,
     })
   }
@@ -90,21 +150,104 @@ describe('the mapping the store keeps', () => {
     const read = await inTemporaryStore((store) =>
       Effect.gen(function* () {
         const empty = yield* store.read(TARGET)
-        yield* store.write({...TARGET, mapping: MAPPING})
+        yield* store.write(wrote(MAPPING, 'r1'))
         const kept = yield* store.read(TARGET)
         const misplaced = reviveMapping({
           edges: [WIDE],
-          standings: [{node: ORPHAN, standing: {state: 'matched', edge: WIDE, runs: 1}}],
-          revision: 2,
+          standings: [{at: edgeStanding(THIN), standing: {state: 'matched', edge: WIDE, runs: 1}}],
+          revision: 'r2',
           fingerprints: null,
         })
-        const refused = yield* Effect.exit(store.write({...TARGET, mapping: misplaced}))
+        const refused = yield* Effect.exit(store.write(wrote(misplaced, 'r2')))
         return {empty, kept: kept === null ? null : persistMapping(kept), failed: Exit.isFailure(refused)}
       }),
     )
     expect(read.empty).toBeNull()
     expect(read.kept).toEqual(persistMapping(MAPPING))
     expect(read.failed).toBe(true)
+  })
+
+  it('keeps a node under the object id its model and key derive, names the object from its edges, and reads the fingerprint it saw back', async () => {
+    const kept = await inTemporaryStore((store, db) =>
+      Effect.gen(function* () {
+        yield* store.write(wrote(MAPPING, 'r1'))
+        const rows = yield* db.select().from(objects)
+        const sightings = yield* db
+          .select()
+          .from(observations)
+          .where(eq(observations.object, objectId({target: {project: PROJECT, ...TARGET}, model: 'dom', key: '1'})))
+        const edgeRows = yield* db.select().from(edges).where(eq(edges.leftKey, 'a'))
+        return {rows, sightings, edgeRows, seen: yield* store.seen(TARGET)}
+      }),
+    )
+    const derived = objectId({target: {project: PROJECT, ...TARGET}, model: 'dom', key: '1'})
+
+    expect(kept.rows.map((row) => `${row.model}:${row.key}`).toSorted()).toEqual([
+      'dom:1',
+      'dom:2',
+      'dom:3',
+      'fom:a',
+      'fom:b',
+      'fom:c',
+      'fom:d',
+    ])
+    expect(kept.sightings.map((row) => [row.observation, row.fingerprint, row.boxW])).toEqual([[OBSERVATION, 'd1', 10]])
+    expect(kept.edgeRows.map((row) => row.rightObject)).toEqual([derived])
+    expect(kept.seen['dom:1']).toBe('d1')
+  })
+
+  it('names the same objects on a second revision and ages the standing instead of starting it over', async () => {
+    const twice = await inTemporaryStore((store, db) =>
+      Effect.gen(function* () {
+        yield* store.write(wrote(MAPPING, 'r1'))
+        const first = yield* db.select().from(objects).where(eq(objects.key, 'a'))
+        yield* store.write(wrote(reviveMapping({...persistMapping(MAPPING), revision: 'r2'}), 'r2'))
+        const second = yield* db.select().from(objects).where(eq(objects.key, 'a'))
+        const rows = yield* db.select().from(edges).where(eq(edges.leftKey, 'a'))
+        const runRows = yield* db.select().from(runs)
+        return {first, second, rows, runRows}
+      }),
+    )
+
+    expect(twice.second).toHaveLength(1)
+    expect(twice.second[0]?.id).toBe(twice.first[0]?.id)
+    expect(twice.second[0]?.firstSeen).toBe(twice.first[0]?.firstSeen)
+    expect(twice.rows.map((row) => [row.revision, row.leftObject, row.rightObject])).toEqual([
+      ['r1', twice.first[0]?.id, twice.rows[0]?.rightObject],
+      ['r2', twice.first[0]?.id, twice.rows[0]?.rightObject],
+    ])
+    expect(twice.runRows.map((row) => [row.revision, row.nearness, row.traceId, row.totalMs])).toEqual([
+      ['r1', RUN.strategies.nearness, 'trace', 6],
+      ['r2', RUN.strategies.nearness, 'trace', 6],
+    ])
+  })
+
+  it('keeps both partners of one design node, each with its own standing and relation', async () => {
+    const both = await inTemporaryStore((store) =>
+      Effect.gen(function* () {
+        const mapping = reviveMapping({
+          edges: [WIDE, WRAPPER],
+          standings: [
+            held(WIDE, 1),
+            {at: edgeStanding(WRAPPER), standing: {state: 'tentative', edge: WRAPPER, runs: 1}},
+          ],
+          revision: 'r1',
+          fingerprints: null,
+        })
+        yield* store.write(wrote(mapping, 'r1'))
+        const read = yield* store.read(TARGET)
+        return read === null ? null : persistMapping(read)
+      }),
+    )
+
+    expect(both?.edges.map((edge) => [edge.left.key, edge.right.key, edge.relation])).toEqual([
+      ['a', '1', 'equivalent'],
+      ['a', '5', 'contains'],
+    ])
+    expect(both?.standings.map((entry) => [entry.at.right?.key ?? null, entry.standing.state])).toEqual([
+      ['1', 'matched'],
+      ['5', 'tentative'],
+    ])
   })
 
   it('keeps the openings of a file whole, and rewrites them in place', async () => {
@@ -126,7 +269,7 @@ describe('the mapping the store keeps', () => {
   it('selects the thin pairs a predicate names, and refuses nothing for a row that lacks the field', async () => {
     const found = await inTemporaryStore((store) =>
       Effect.gen(function* () {
-        yield* store.write({...TARGET, mapping: MAPPING})
+        yield* store.write(wrote(MAPPING, 'r1'))
         const thin = yield* store.edgesWhere({...TARGET, where: 'margin < 0.1'})
         const sorted = yield* store.edgesWhere({...TARGET, sort: [{field: 'margin', dir: 'desc'}], limit: 1})
         const all = yield* store.edgesWhere({...TARGET})
@@ -146,7 +289,7 @@ describe('the mapping the store keeps', () => {
   it('counts the ballots of each margin band and the share that won', async () => {
     const bands = await inTemporaryStore((store) =>
       Effect.gen(function* () {
-        yield* store.write({...TARGET, mapping: MAPPING})
+        yield* store.write(wrote(MAPPING, 'r1'))
         return yield* store.calibration({...TARGET, bands: [0.1, 0.5]})
       }),
     )
@@ -158,37 +301,44 @@ describe('the mapping the store keeps', () => {
   })
 
   it('leaves the earlier revision readable and reports what moved between the two', async () => {
-    const runs = await inTemporaryStore((store) =>
+    const changed = await inTemporaryStore((store) =>
       Effect.gen(function* () {
-        yield* store.write({...TARGET, mapping: MAPPING})
-        yield* store.write({...TARGET, mapping: moveThin(MAPPING)})
+        yield* store.write(wrote(MAPPING, 'r1'))
+        yield* store.write(wrote(moveThin(), 'r2'))
         const newest = yield* store.read(TARGET)
-        const first = yield* store.edgesWhere({...TARGET, revision: 1})
+        const first = yield* store.edgesWhere({...TARGET, revision: 'r1'})
         return {
           revision: newest?.revision ?? null,
           first: first.results.map((row) => `${row.leftKey}:${row.rightKey ?? 'none'}`),
-          moved: yield* store.moved({...TARGET, from: 1, to: 2}),
+          moved: yield* store.moved({...TARGET, from: 'r1', to: 'r2'}),
         }
       }),
     )
-    expect(runs.revision).toBe(2)
-    expect(runs.first).toEqual(['a:1', 'b:2', 'c:3', 'd:none'])
+    expect(changed.revision).toBe('r2')
+    expect(changed.first).toEqual(['a:1', 'b:2', 'c:3', 'd:none'])
     expect(
-      runs.moved.map((change) => [change.node.key, change.was?.state ?? 'gone', change.now?.state ?? 'gone']),
+      changed.moved.map((change) => [
+        change.node.key,
+        change.was?.rightKey ?? 'none',
+        change.now?.rightKey ?? 'none',
+        change.was?.state ?? 'gone',
+        change.now?.state ?? 'gone',
+      ]),
     ).toEqual([
-      ['b', 'tentative', 'matched'],
-      ['c', 'lost', 'gone'],
-      ['d', 'orphan', 'gone'],
+      ['b', '2', 'none', 'tentative', 'gone'],
+      ['b', 'none', '4', 'gone', 'matched'],
+      ['c', '3', 'none', 'lost', 'gone'],
+      ['d', 'none', 'none', 'orphan', 'gone'],
     ])
   })
 
   it('writes a revision twice without doubling a row, and refuses a duplicate underneath', async () => {
     const twice = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
-        yield* store.write({...TARGET, mapping: MAPPING})
+        yield* store.write(wrote(MAPPING, 'r1'))
         const once = yield* store.edgesWhere({...TARGET})
         const banded = yield* store.calibration({...TARGET, bands: [0.1, 0.5]})
-        yield* store.write({...TARGET, mapping: MAPPING})
+        yield* store.write(wrote(MAPPING, 'r1'))
         const again = yield* store.edgesWhere({...TARGET})
         const rewritten = yield* store.calibration({...TARGET, bands: [0.1, 0.5]})
         const row = (yield* db.select().from(edges).limit(1))[0]
@@ -206,46 +356,34 @@ describe('the mapping the store keeps', () => {
   it('refuses a row the model could not read back, whatever the column it is missing', async () => {
     const refused = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
-        const orphanOnly = reviveMapping({
-          edges: [],
-          standings: [{node: ORPHAN, standing: {state: 'orphan', tried: []}}],
-          fingerprints: null,
-          revision: 1,
-        })
-        const unnamed = yield* Effect.exit(store.write({...TARGET, mapping: orphanOnly}))
         const unstanding = yield* Effect.exit(
-          store.write({
-            ...TARGET,
-            mapping: reviveMapping({edges: [WIDE], standings: [], revision: 1, fingerprints: null}),
-          }),
+          store.write(wrote(reviveMapping({edges: [WIDE], standings: [], revision: 'r1', fingerprints: null}), 'r1')),
         )
-        yield* store.write({...TARGET, mapping: MAPPING})
-        const target = (yield* db.select().from(edges).limit(1))[0]?.target ?? 0
+        yield* store.write(wrote(MAPPING, 'r1'))
+        const row = (yield* db.select().from(edges).limit(1))[0]
         const halfEdge = yield* Effect.exit(
           db.insert(edges).values({
-            target,
-            revision: 9,
+            target: row?.target ?? 0,
+            revision: 'r9',
             at: 0,
             kind: 'fom-dom',
+            leftObject: row?.leftObject ?? '',
+            rightObject: row?.rightObject ?? '',
             leftKey: 'z',
             rightKey: '9',
             state: 'matched',
             runs: 1,
             missing: 0,
-            cardinality: 'one',
+            relation: 'equivalent',
             confidence: 0.5,
             margin: null,
             pinned: false,
             reason: 'vote',
           }),
         )
-        return {
-          unnamed: Exit.isFailure(unnamed),
-          unstanding: Exit.isFailure(unstanding),
-          halfEdge: Exit.isFailure(halfEdge),
-        }
+        return {unstanding: Exit.isFailure(unstanding), halfEdge: Exit.isFailure(halfEdge)}
       }),
     )
-    expect(refused).toEqual({unnamed: true, unstanding: true, halfEdge: true})
+    expect(refused).toEqual({unstanding: true, halfEdge: true})
   })
 })

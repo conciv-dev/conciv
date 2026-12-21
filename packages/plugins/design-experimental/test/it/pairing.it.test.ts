@@ -29,6 +29,7 @@ describe('the four pairing services', () => {
         dialect: NO_DIALECT,
         band: MEASURED_BAND,
         keep: CANDIDATES_KEPT,
+        revision: 'r1',
       }),
     )
 
@@ -36,8 +37,8 @@ describe('the four pairing services', () => {
     const landed = page.gold.filter((link) => placed.has(`${link.left.key}|${link.right.key}`))
 
     expect(answer.complete).toBe(true)
-    expect(answer.value.revision).toBe(1)
+    expect(answer.value.revision).toBe('r1')
     expect(landed.length).toBeGreaterThan(page.gold.length / 2)
-    expect(answer.value.at(page.gold[0]?.left ?? {model: 'fom', key: 'none'})).not.toBeNull()
+    expect(answer.value.standings.map((entry) => entry.at.left.key)).toContain(page.gold[0]?.left.key ?? 'none')
   })
 })

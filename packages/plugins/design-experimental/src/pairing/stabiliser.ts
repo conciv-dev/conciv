@@ -1,11 +1,13 @@
 import {Effect} from 'effect'
 import type {Edge} from '../model/edge.js'
 import type {Band, Mapping, Standing, StandingEntry} from '../model/mapping.js'
-import {reviveMapping} from '../model/mapping.js'
+import {edgeStanding, reviveMapping, standsAt} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
 import type {Stabiliser} from '../services/stabiliser.js'
 
 const FIRST_RUN = 1
+
+const NO_RUNS = 0
 
 const address = (ref: Ref) => `${ref.model}:${ref.key}`
 
@@ -17,52 +19,69 @@ const standsOn = (standing: Standing): Edge | null => {
 }
 
 const readRuns = (standing: Standing | null): number =>
-  standing === null || standing.state === 'lost' || standing.state === 'orphan' ? 0 : standing.runs
+  standing === null || standing.state === 'lost' || standing.state === 'orphan' ? NO_RUNS : standing.runs
+
+const incumbents = (previous: Mapping | null): ReadonlyMap<string, Edge> => {
+  const held = new Map<string, Edge>()
+  for (const entry of previous?.standings ?? []) {
+    const edge = standsOn(entry.standing)
+    if (edge === null || held.has(address(entry.at.left))) continue
+    held.set(address(entry.at.left), edge)
+  }
+  return held
+}
 
 const keepsIts = (input: {
   readonly fresh: Edge
-  readonly previous: Mapping | null
+  readonly incumbent: Edge | null
   readonly band: Band
   readonly claimed: ReadonlySet<string>
 }): Edge => {
-  const was = input.previous?.at(input.fresh.left)
-  const incumbent = was === undefined || was === null ? null : standsOn(was)
-  if (incumbent === null || address(incumbent.right) === address(input.fresh.right)) return input.fresh
-  if (input.claimed.has(address(incumbent.right))) return input.fresh
-  return input.fresh.margin >= input.band.incumbent ? input.fresh : incumbent
+  if (input.incumbent === null || address(input.incumbent.right) === address(input.fresh.right)) return input.fresh
+  if (input.claimed.has(address(input.incumbent.right))) return input.fresh
+  return input.fresh.margin >= input.band.incumbent ? input.fresh : input.incumbent
 }
 
 export const bandStabiliser: Stabiliser = (input) =>
   Effect.sync((): Mapping => {
     const ordered = input.fresh.toSorted((first, second) => (sortKey(first) < sortKey(second) ? -1 : 1))
     const claimed = new Set(ordered.map((edge) => address(edge.right)))
-    const edges = ordered.map((fresh) => keepsIts({fresh, previous: input.previous, band: input.band, claimed}))
+    const held = incumbents(input.previous)
+    const edges = ordered.map((fresh) =>
+      keepsIts({fresh, incumbent: held.get(address(fresh.left)) ?? null, band: input.band, claimed}),
+    )
     const standings: StandingEntry[] = edges.map((edge) => {
-      const was = input.previous?.at(edge.left) ?? null
-      const incumbent = was === null ? null : standsOn(was)
-      const kept = incumbent !== null && address(incumbent.right) === address(edge.right)
-      const runs = (kept ? readRuns(was) : 0) + FIRST_RUN
+      const was = input.previous?.at(edgeStanding(edge)) ?? null
+      const runs = readRuns(was) + FIRST_RUN
       const settled = edge.margin >= input.band.margin && runs >= input.band.mint
-      return {node: edge.left, standing: settled ? {state: 'matched', edge, runs} : {state: 'tentative', edge, runs}}
+      return {
+        at: edgeStanding(edge),
+        standing: settled ? {state: 'matched', edge, runs} : {state: 'tentative', edge, runs},
+      }
     })
-    const held = new Set(edges.map((edge) => address(edge.left)))
+    const stood = new Set(standings.map((entry) => standsAt(entry.at)))
     const lost: StandingEntry[] = (input.previous?.standings ?? []).flatMap((entry) => {
-      if (held.has(address(entry.node))) return []
+      if (stood.has(standsAt(entry.at))) return []
       const was = standsOn(entry.standing)
-      const missing = (entry.standing.state === 'lost' ? entry.standing.missing : 0) + FIRST_RUN
+      const missing = (entry.standing.state === 'lost' ? entry.standing.missing : NO_RUNS) + FIRST_RUN
       if (was === null || missing > input.band.retire) return []
-      return [{node: entry.node, standing: {state: 'lost', was, missing}}]
+      return [{at: entry.at, standing: {state: 'lost', was, missing}}]
     })
-    const stood = new Set([...held, ...lost.map((entry) => address(entry.node))])
+    const paired = new Set([...edges.map((edge) => address(edge.left)), ...lost.map((entry) => address(entry.at.left))])
     const orphans: StandingEntry[] = input.refused.flatMap((refusal) =>
-      stood.has(address(refusal.node))
+      paired.has(address(refusal.node))
         ? []
-        : [{node: refusal.node, standing: {state: 'orphan', tried: [...refusal.tried]}}],
+        : [
+            {
+              at: {kind: input.kind, left: refusal.node, right: null},
+              standing: {state: 'orphan', tried: [...refusal.tried]},
+            },
+          ],
     )
     return reviveMapping({
       edges,
       standings: [...standings, ...lost, ...orphans],
-      revision: (input.previous?.revision ?? 0) + FIRST_RUN,
+      revision: input.revision,
       fingerprints: null,
     })
   })

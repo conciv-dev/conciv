@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
-import {contentMoved} from '../../src/model/mapping.js'
-import {readElementKey, readPairedElements, readSides, recordKeys, recordRun} from '../utils/design-run.js'
+import {contentMoved, keysKnown, printsMoved} from '../../src/model/mapping.js'
+import {readElementKey, readPairedElements, readSides, recordKeys, recordRun, recordSeen} from '../utils/design-run.js'
 import {makePlan, renderPricing} from '../utils/pricing-fixture.js'
 
 describe('the keys a run recorded survive an insertion and an edit, and both send the page back to pairing', () => {
@@ -9,13 +9,14 @@ describe('the keys a run recorded survive an insertion and an edit, and both sen
     after: readonly (HTMLElement | null)[],
   ): readonly boolean[] => after.map((element, at) => element === before[at])
 
-  test('a plan inserted above the plans a run paired leaves every stamped edge naming the element it named before and the moved boxes send the page back to pairing, while an edge onto an unstamped node follows the insertion above it instead', () => {
+  test('a plan inserted above the plans a run paired leaves every stamped edge naming the element it named before and the moved boxes send the page back to pairing, while an edge onto an unstamped node keeps its key and is caught by the fingerprint the run stored at it', () => {
     const page = renderPricing()
     const [plan] = page.plans
     const head = plan?.head ?? page.host
     const stamped = recordRun(page.host)
     const onHead = recordKeys([readElementKey(page.host, head)])
     const before = readPairedElements(stamped, page.host)
+    const seen = recordSeen(page.host)
 
     expect(before).not.toHaveLength(0)
     expect(before).not.toContain(null)
@@ -31,6 +32,8 @@ describe('the keys a run recorded survive an insertion and an edit, and both sen
     expect(stillNames(before, afterPlan)).not.toContain(false)
     expect(stillNames(before, afterBanner)).not.toContain(false)
     expect(readPairedElements(onHead, page.host)[0]).toBe(banner)
+    expect(keysKnown({mapping: onHead, ...readSides(page.host)})).toBe(true)
+    expect(printsMoved({mapping: onHead, ...readSides(page.host), seen})).toBe(true)
     expect(contentMoved({mapping: stamped, ...readSides(page.host)})).toBe(true)
   })
 

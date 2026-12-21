@@ -2,7 +2,7 @@ import {scoreStated, type Agreement} from './spacing-scorer.js'
 import {along, readSmallestGap} from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
 import type {Axis, Box} from '../model/geometry.js'
-import type {Mapping} from '../model/mapping.js'
+import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
@@ -80,7 +80,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
   const pageParents = readParents(reading.page.dom)
   const stated = reading.mapping.edges.flatMap((edge): readonly Stated[] => {
     if (edge.kind !== 'fom-dom') return []
-    const standing = reading.mapping.at(edge.left)
+    const standing = reading.mapping.at(edgeStanding(edge))
     if (standing === null || !PAIRED.includes(standing.state)) return []
     const node = reading.design.byKey[edge.left.key]
     const dom = reading.page.dom.byKey[edge.right.key]

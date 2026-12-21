@@ -3,7 +3,7 @@ import {scoreStated} from '../../src/check/spacing-scorer.js'
 import {agreementAt, readAgreements, readStated} from '../../src/check/stated-tree.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Edge} from '../../src/model/edge.js'
-import {reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {FomPaint} from '../../src/model/paint.js'
 
@@ -119,7 +119,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     kind: 'fom-dom',
     left: {model: 'fom', key: fom},
     right: {model: 'dom', key: dom},
-    cardinality: 'one',
+    relation: 'equivalent',
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
@@ -127,7 +127,10 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     moved: null,
   })
 
-  const standing = (edge: Edge): StandingEntry => ({node: edge.left, standing: {state: 'matched', edge, runs: 2}})
+  const standing = (edge: Edge): StandingEntry => ({
+    at: edgeStanding(edge),
+    standing: {state: 'matched', edge, runs: 2},
+  })
 
   const pairs = () => {
     const edges = [
@@ -137,7 +140,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
       pairedTo('0:4', 'left'),
       pairedTo('0:5', 'right'),
     ]
-    return reviveMapping({edges, standings: edges.map(standing), revision: 1, fingerprints: null})
+    return reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
   }
 
   it('reads the gap inside a card against the gap one level up, calls the page a different grouping when the inside gap outgrows it, lets a painted card outrank what is inside it, and leaves the region root unstated', () => {

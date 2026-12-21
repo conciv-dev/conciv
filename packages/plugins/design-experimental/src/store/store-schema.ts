@@ -1,10 +1,10 @@
 import {sql} from 'drizzle-orm'
 import {check, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
-import type {Cardinality, EdgeKind, EdgeReason, Score} from '../model/edge.js'
+import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
 import type {Fingerprints, Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
-import type {Ref} from '../model/ref.js'
+import type {Model, Ref} from '../model/ref.js'
 
 export const targets = sqliteTable(
   'targets',
@@ -19,6 +19,89 @@ export const targets = sqliteTable(
   (table) => [uniqueIndex('targets_ref').on(table.project, table.route, table.designFile, table.designNode)],
 )
 
+export const objects = sqliteTable(
+  'objects',
+  {
+    id: text('object_id').notNull().unique(),
+    target: integer('target_id')
+      .notNull()
+      .references(() => targets.id),
+    model: text('model').$type<Model>().notNull(),
+    key: text('key').notNull(),
+    firstSeen: integer('first_seen').notNull(),
+    lastSeen: integer('last_seen').notNull(),
+  },
+  (table) => [primaryKey({columns: [table.target, table.model, table.key]})],
+)
+
+export const observations = sqliteTable(
+  'observations',
+  {
+    object: text('object_id')
+      .notNull()
+      .references(() => objects.id),
+    revision: text('revision').notNull(),
+    observation: text('observation').notNull(),
+    parentKey: text('parent_key'),
+    name: text('name'),
+    boxX: real('box_x'),
+    boxY: real('box_y'),
+    boxW: real('box_w'),
+    boxH: real('box_h'),
+    text: text('text'),
+    fingerprint: text('fingerprint'),
+    unitKey: text('unit_key'),
+    facts: text('facts', {mode: 'json'}).$type<Readonly<Record<string, unknown>>>(),
+    at: integer('at').notNull(),
+  },
+  (table) => [primaryKey({columns: [table.object, table.revision, table.observation]})],
+)
+
+export const runs = sqliteTable(
+  'runs',
+  {
+    id: integer('run_id').primaryKey({autoIncrement: true}),
+    target: integer('target_id')
+      .notNull()
+      .references(() => targets.id),
+    revision: text('revision').notNull(),
+    observation: text('observation').notNull(),
+    route: text('route').notNull(),
+    designFile: text('design_file').notNull(),
+    designNode: text('design_node').notNull(),
+    designHash: text('design_hash').notNull(),
+    nearness: text('strategy_nearness').notNull(),
+    assignment: text('strategy_assignment').notNull(),
+    textStrategy: text('strategy_text').notNull(),
+    structure: text('strategy_structure').notNull(),
+    channelOrder: text('channel_order').notNull(),
+    alignmentPx: real('alignment_px').notNull(),
+    placementPercentOfSeparation: text('placement_percent_of_separation').notNull(),
+    lengthPx: real('length_px').notNull(),
+    angleDegrees: real('angle_degrees').notNull(),
+    areaOverlapPercent: text('area_overlap_percent').notNull(),
+    flatAreaDeltaE2000: real('flat_area_delta_e2000').notNull(),
+    provisionalTextAndEdgeDeltaE2000: real('provisional_text_and_edge_delta_e2000').notNull(),
+    groupingWinsByRatio: text('grouping_wins_by_ratio').notNull(),
+    outrankedBy: text('outranked_by').notNull(),
+    pairingNearestRatio: real('pairing_nearest_ratio').notNull(),
+    missingCost: real('missing_cost').notNull(),
+    extraCost: real('extra_cost').notNull(),
+    reportWhenExpectedByChanceBelow: real('report_when_expected_by_chance_below').notNull(),
+    bandIncumbent: real('band_incumbent').notNull(),
+    bandMargin: real('band_margin').notNull(),
+    bandMint: integer('band_mint').notNull(),
+    bandRetire: integer('band_retire').notNull(),
+    designMs: integer('design_ms').notNull(),
+    measureMs: integer('measure_ms').notNull(),
+    pairMs: integer('pair_ms').notNull(),
+    totalMs: integer('total_ms').notNull(),
+    traceId: text('trace_id'),
+    at: integer('at').notNull(),
+  },
+  (table) => [uniqueIndex('runs_at').on(table.target, table.revision, table.observation)],
+)
+
 export const edges = sqliteTable(
   'edges',
   {
@@ -26,15 +109,19 @@ export const edges = sqliteTable(
     target: integer('target_id')
       .notNull()
       .references(() => targets.id),
-    revision: integer('revision').notNull(),
+    revision: text('revision').notNull(),
     at: integer('at').notNull(),
     kind: text('kind').$type<EdgeKind>().notNull(),
+    leftObject: text('left_object')
+      .notNull()
+      .references(() => objects.id),
+    rightObject: text('right_object').references(() => objects.id),
     leftKey: text('left_key').notNull(),
     rightKey: text('right_key'),
     state: text('state').$type<Standing['state']>().notNull(),
     runs: integer('runs').notNull(),
     missing: integer('missing').notNull(),
-    cardinality: text('cardinality').$type<Cardinality>(),
+    relation: text('relation').$type<EdgeRelation>(),
     confidence: real('confidence'),
     margin: real('margin'),
     pinned: integer('pinned', {mode: 'boolean'}),
@@ -53,7 +140,7 @@ export const edges = sqliteTable(
     ),
     check(
       'edges_shape',
-      sql`(${table.state} = 'orphan' and ${table.rightKey} is null and ${table.cardinality} is null and ${table.confidence} is null and ${table.margin} is null and ${table.pinned} is null and ${table.reason} is null) or (${table.state} <> 'orphan' and ${table.rightKey} is not null and ${table.cardinality} is not null and ${table.confidence} is not null and ${table.margin} is not null and ${table.pinned} is not null and ${table.reason} is not null)`,
+      sql`(${table.state} = 'orphan' and ${table.rightKey} is null and ${table.rightObject} is null and ${table.relation} is null and ${table.confidence} is null and ${table.margin} is null and ${table.pinned} is null and ${table.reason} is null) or (${table.state} <> 'orphan' and ${table.rightKey} is not null and ${table.rightObject} is not null and ${table.relation} is not null and ${table.confidence} is not null and ${table.margin} is not null and ${table.pinned} is not null and ${table.reason} is not null)`,
     ),
   ],
 )
@@ -65,7 +152,7 @@ export const ballots = sqliteTable(
     target: integer('target_id')
       .notNull()
       .references(() => targets.id),
-    revision: integer('revision').notNull(),
+    revision: text('revision').notNull(),
     at: integer('at').notNull(),
     kind: text('kind').$type<EdgeKind>().notNull(),
     leftKey: text('left_key').notNull(),

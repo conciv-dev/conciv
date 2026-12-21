@@ -1,5 +1,6 @@
 import {z} from 'zod'
-import {CardinalitySchema, EdgeKindSchema, EdgeReasonSchema} from './edge.js'
+import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema} from './edge.js'
+import {RevisionSchema} from './mapping.js'
 import {RefSchema} from './ref.js'
 
 export const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
@@ -10,7 +11,7 @@ export const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orph
 
 export type StandingState = z.infer<typeof StandingStateSchema>
 
-const EDGE_COLUMNS = ['rightKey', 'cardinality', 'confidence', 'margin', 'pinned', 'reason'] as const
+const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin', 'pinned', 'reason'] as const
 
 type EdgeColumns = Readonly<Record<(typeof EDGE_COLUMNS)[number], unknown>>
 
@@ -21,12 +22,14 @@ const holdsNoEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[col
 export const EdgeRowSchema = z
   .object({
     kind: EdgeKindSchema,
+    leftObject: z.string().min(1),
+    rightObject: z.string().min(1).nullable(),
     leftKey: z.string().min(1),
     rightKey: z.string().min(1).nullable(),
     state: StandingStateSchema,
     runs: z.number().int().nonnegative(),
     missing: z.number().int().nonnegative(),
-    cardinality: CardinalitySchema.nullable(),
+    relation: EdgeRelationSchema.nullable(),
     confidence: z.number().nullable(),
     margin: z.number().nullable(),
     pinned: z.boolean().nullable(),
@@ -55,7 +58,7 @@ export type BallotRow = z.infer<typeof BallotRowSchema>
 
 const StampedSchema = z.object({
   seq: z.number().int(),
-  revision: z.number().int().nonnegative(),
+  revision: RevisionSchema,
   at: z.number().int(),
 })
 
@@ -79,7 +82,7 @@ export const QuerySchema = z.object({
   sort: z.array(OrderSchema).optional(),
   limit: z.number().int().positive().optional(),
   cursor: z.string().optional(),
-  revision: z.number().int().nonnegative().optional(),
+  revision: RevisionSchema.optional(),
 })
 
 export type Query = z.infer<typeof QuerySchema>
