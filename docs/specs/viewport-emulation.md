@@ -90,8 +90,8 @@ function runs once).
 
 `@conciv/unplugin` delivers that file to the app's own module graph, the same way for every bundler
 (`packages/unplugin/src/core/prelude.ts`): it stages each configured plugin's emitted file as
-`node_modules/conciv-hooks/<name>.js` with a `sideEffects: true` manifest, then prepends
-`import "conciv-hooks/<name>"` to every app module it claims — through unplugin's own transform on Vite, webpack,
+`node_modules/@conciv/hooks/<name>.js` with a `sideEffects: true` manifest, then prepends
+`import "@conciv/hooks/<name>"` to every app module it claims — through unplugin's own transform on Vite, webpack,
 rspack, rollup and esbuild, and through a Turbopack loader on Next
 (`packages/unplugin/src/nextjs/prelude-loader.ts`). The staging exists because Turbopack resolves a package
 specifier and nothing else: an absolute path outside the app root fails, a `virtual:` id is treated as an external
@@ -111,7 +111,15 @@ Consequences, all read rather than assumed:
   app reports it on register — a `console.error` before the widget exists reaches nothing conciv can see.
 - **The import names no entry**, so it is prepended to every claimed module and deduplicated by the module system.
 - **The staged copy is taken when the config is evaluated.** A plugin rebuilt while the dev server runs serves the
-  copy from start time, and restarting the engine alone does not refresh it — the dev server has to restart.
+  copy from start time, and restarting the engine alone does not refresh it — the dev server has to restart. Staging
+  also drops the copies of plugins the config no longer lists, so a removed plugin leaves nothing behind.
+- **A store without a writable `node_modules` gets nothing.** Staging writes `node_modules/@conciv/hooks/`, so Yarn
+  PnP, which has no `node_modules` at all, is out of reach of this mechanism and no plugin's hooks reach a PnP app's
+  page; that is not worked around and not detected. A `pnpm install` during a session prunes the staged folder as an
+  unknown directory, which the unplugin's transform notices — it checks the staged file still exists before each
+  injection, reports the first miss and stops injecting a specifier that would no longer resolve. The loader paths on
+  Next carry the specifier in their options and do not re-check, so there a pruned staging costs a broken import until
+  the dev server restarts.
 - **A directory plugin gets no hooks half.** The file is found by resolving the plugin entry's own
   `package.json`, so a plugin under `conciv/plugins/<name>` resolves to the app's manifest, where no
   `dist/runtime-entry.js` exists, and nothing is injected.

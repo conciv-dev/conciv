@@ -27,6 +27,6 @@ describe('finding the half of a plugin that the page loads', () => {
       root,
     )
 
-    expect(specifiers).toEqual(['conciv-hooks/app', 'conciv-hooks/exported-hooks', 'conciv-hooks/built-hooks'])
+    expect(specifiers).toEqual(['@conciv/hooks/app', '@conciv/hooks/exported-hooks', '@conciv/hooks/built-hooks'])
   })
 })

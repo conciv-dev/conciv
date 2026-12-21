@@ -75,9 +75,9 @@ untracked `.conciv-e2e` plugin copy). Server started on 31801 with
 The transformed app module in run C shows the mechanism:
 
 ```js
-import '/node_modules/conciv-hooks/plugin-viewport.js?v=ac7d51f3'
-import '/node_modules/conciv-hooks/hook-boom.js?v=ac7d51f3'
-import '/node_modules/conciv-hooks/app.js?v=ac7d51f3'
+import '/node_modules/@conciv/hooks/plugin-viewport.js?v=ac7d51f3'
+import '/node_modules/@conciv/hooks/hook-boom.js?v=ac7d51f3'
+import '/node_modules/@conciv/hooks/app.js?v=ac7d51f3'
 ```
 
 **Conclusion.** `enforce` does not order injected page code at all: flipping it to `'post'` changed nothing, because
@@ -112,9 +112,9 @@ confirmed pre-bundled from the page's own resource timings.
 The served `src/main.tsx`, which is why:
 
 ```js
-import '/node_modules/conciv-hooks/hook-boom.js?v=58a30607'
-import '/node_modules/conciv-hooks/plugin-viewport.js?v=58a30607'
-import '/node_modules/conciv-hooks/app.js?v=58a30607'
+import '/node_modules/@conciv/hooks/hook-boom.js?v=58a30607'
+import '/node_modules/@conciv/hooks/plugin-viewport.js?v=58a30607'
+import '/node_modules/@conciv/hooks/app.js?v=58a30607'
 import {seenAtModuleScope} from '/node_modules/.vite/deps/probe-dep.js?v=b02ebd0d'
 import __vite__cjsImport4_react from '/node_modules/.vite/deps/react.js?v=684d189b'
 import __vite__cjsImport5_reactDom_client from '/node_modules/.vite/deps/react-dom_client.js?v=1fa0f67c'
@@ -187,7 +187,7 @@ Turbopack, for `app/probe-module.ts`:
   "hookError": null,
   "codeLength": 109,
   "codeHead": "export const PROBE = 'conciv-hook-probe'\n\nexport function probeValue(): string {\n  return `${PROBE}:value`\n}\n",
-  "outHead": "import \"conciv-hooks/app\"\nglobalThis.__hookMarker = \"…/app/probe-module.ts\";\nexport const PROBE = 'conciv-hook-probe'…"
+  "outHead": "import \"@conciv/hooks/app\"\nglobalThis.__hookMarker = \"…/app/probe-module.ts\";\nexport const PROBE = 'conciv-hook-probe'…"
 }
 ```
 
@@ -200,16 +200,16 @@ Vite, for `src/probe-module.ts`:
   "hookError": null,
   "codeLength": 109,
   "codeHead": "export const PROBE = 'conciv-hook-probe'\n\nexport function probeValue(): string {\n  return `${PROBE}:value`\n}\n",
-  "outHead": "import \"conciv-hooks/hook-boom\"\nimport \"conciv-hooks/plugin-viewport\"\nimport \"conciv-hooks/app\"\nglobalThis.__hookMarker = \"…/src/probe-module.ts\"…"
+  "outHead": "import \"@conciv/hooks/hook-boom\"\nimport \"@conciv/hooks/plugin-viewport\"\nimport \"@conciv/hooks/app\"\nglobalThis.__hookMarker = \"…/src/probe-module.ts\"…"
 }
 ```
 
 and the module Vite served, showing its own TypeScript transform running after the hook:
 
 ```js
-import '/node_modules/conciv-hooks/hook-boom.js?v=b5624077'
-import '/node_modules/conciv-hooks/plugin-viewport.js?v=b5624077'
-import '/node_modules/conciv-hooks/app.js?v=b5624077'
+import '/node_modules/@conciv/hooks/hook-boom.js?v=b5624077'
+import '/node_modules/@conciv/hooks/plugin-viewport.js?v=b5624077'
+import '/node_modules/@conciv/hooks/app.js?v=b5624077'
 globalThis.__hookMarker = '…/e2e/vite-react/src/probe-module.ts'
 export const PROBE = 'conciv-hook-probe'
 ```
@@ -268,12 +268,12 @@ Yes — the loader worker inherits the config's environment whole, and the port 
 ### 2. Does a fetch from inside the loader get an answer?
 
 ```
-5 layout.tsx                | spec: conciv-hooks/app             | ok: True | status: 200 | ms: 6
-6 layout.tsx                | spec: conciv-hooks/plugin-viewport | ok: True | status: 200 | ms: 1
-7 page.tsx                  | spec: conciv-hooks/app             | ok: True | status: 200 | ms: 1
-8 page.tsx                  | spec: conciv-hooks/plugin-viewport | ok: True | status: 200 | ms: 0
-9 instrumentation-client.ts | spec: conciv-hooks/app             | ok: True | status: 200 | ms: 2
-10 instrumentation-client.ts| spec: conciv-hooks/plugin-viewport | ok: True | status: 200 | ms: 2
+5 layout.tsx                | spec: @conciv/hooks/app             | ok: True | status: 200 | ms: 6
+6 layout.tsx                | spec: @conciv/hooks/plugin-viewport | ok: True | status: 200 | ms: 1
+7 page.tsx                  | spec: @conciv/hooks/app             | ok: True | status: 200 | ms: 1
+8 page.tsx                  | spec: @conciv/hooks/plugin-viewport | ok: True | status: 200 | ms: 0
+9 instrumentation-client.ts | spec: @conciv/hooks/app             | ok: True | status: 200 | ms: 2
+10 instrumentation-client.ts| spec: @conciv/hooks/plugin-viewport | ok: True | status: 200 | ms: 2
 
 body: {"ok":true,"harness":"claude","id":"eng_29628aa0b0014kHFK7mwYaa944"}
 ```
@@ -368,7 +368,7 @@ was patched to call the real `sessions.list` procedure through the real `@conciv
 config's token, with no token, and with the token it read from `.conciv/server.json` itself at loader time.
 
 ```
---- call 5  page.tsx  conciv-hooks/app
+--- call 5  page.tsx  @conciv/hooks/app
     configToken cc5c3a56… | tokenOnDiskNow 9cf7bbde… | sameToken False
     sessionsListWithConfigToken -> {"ok": false, "name": "MalformedResponseError", "message": "unauthorized"}
     sessionsListNoToken         -> {"ok": false, "name": "MalformedResponseError", "message": "unauthorized"}
@@ -478,7 +478,7 @@ restart, .next kept, nothing touched       →  0 loader calls      (page still 
 The build output, read after the start that made zero calls:
 
 ```sh
-$ grep -rl 'conciv-hooks' apps/examples/nextjs-app/.next | wc -l
+$ grep -rl '@conciv/hooks' apps/examples/nextjs-app/.next | wc -l
 24
 ```
 
@@ -507,8 +507,8 @@ curl -s --max-time 240 http://localhost:31800/        # webpack load: http 200 i
 
 ```
 loader calls on webpack: wc: /tmp/q10-loader.ndjson: open: No such file or directory   (never ran)
-grep -rl "conciv-hooks" .next/static   → nothing
-grep -c "conciv-hooks" page.html       → 0
+grep -rl "@conciv/hooks" .next/static   → nothing
+grep -c "@conciv/hooks" page.html       → 0
 ```
 
 **Conclusion.** On `next dev --webpack` the prelude does not arrive at all: the loader is attached only through
@@ -544,7 +544,7 @@ The two bundlers compose a loader chain in opposite directions, which the first 
 specifier list in its natural order, webpack produced:
 
 ```
-order in the client chunk: conciv-hooks/app, conciv-hooks/plugin-viewport
+order in the client chunk: @conciv/hooks/app, @conciv/hooks/plugin-viewport
 window.__concivHooks:      ["conciv.page", "viewport"]
 ```
 
@@ -559,12 +559,12 @@ So the webpack `use` array is reversed. After that, with `next dev --webpack`:
 
 ```
 cold (.next removed), http 200 in 6.90s
-  order in .next/dev/static/chunks/main-app.js: conciv-hooks/plugin-viewport, conciv-hooks/app
+  order in .next/dev/static/chunks/main-app.js: @conciv/hooks/plugin-viewport, @conciv/hooks/app
   window.__concivHooks: ["viewport", "conciv.page"]   errors: none
   window.__concivViewport: present     reactRenderers: 2     pageErrors: []
   files carrying the specifier: 6, including .next/dev/server/app/page.js,
     .next/dev/server/instrumentation.js, .next/dev/server/edge-instrumentation.js,
-    .next/dev/server/vendor-chunks/conciv-hooks.js and .next/dev/static/chunks/main-app.js
+    .next/dev/server/vendor-chunks/@conciv/hooks.js and .next/dev/static/chunks/main-app.js
 
 warm (.next kept), http 200 in 3.47s
   window.__concivHooks: ["viewport", "conciv.page"]   errors: none
@@ -586,20 +586,20 @@ adapter from `packages/unplugin/dist`, with `plugins: ['<repo>/packages/plugins/
 
 ```json
 {"bundler": "rollup",
- "code": "import 'conciv-hooks/viewport';\nimport 'conciv-hooks/app';\n\nconst appModule = 'q12';\n\nexport { appModule };\n"}
+ "code": "import '@conciv/hooks/viewport';\nimport '@conciv/hooks/app';\n\nconst appModule = 'q12';\n\nexport { appModule };\n"}
 
 {"bundler": "esbuild",
- "code": "// src/app.ts\nimport \"conciv-hooks/viewport\";\nimport \"conciv-hooks/app\";\nvar appModule = \"q12\";\nexport {\n  appModule\n};\n"}
+ "code": "// src/app.ts\nimport \"@conciv/hooks/viewport\";\nimport \"@conciv/hooks/app\";\nvar appModule = \"q12\";\nexport {\n  appModule\n};\n"}
 
 {"bundler": "rspack", "errors": 0,
- "code": "(() => {\n\"use strict\";\nvar __webpack_modules__ = ({\n\"./node_modules/conciv-hooks/app.js\"(…) {\n… bippy/dist/rdt-hook.js …"}
+ "code": "(() => {\n\"use strict\";\nvar __webpack_modules__ = ({\n\"./node_modules/@conciv/hooks/app.js\"(…) {\n… bippy/dist/rdt-hook.js …"}
 ```
 
 **Conclusion.** All three inject. Rollup and esbuild put both prelude imports at the top of the app module; rspack goes
-further and resolves and bundles `node_modules/conciv-hooks/app.js` — the page plugin's bippy hook — into the output
+further and resolves and bundles `node_modules/@conciv/hooks/app.js` — the page plugin's bippy hook — into the output
 with zero errors, which is the only one of the three where the hooks half is proven to be in the bundle rather than
 merely imported.
 
 **Not measured.** Any of the three in dev/watch mode, their behaviour with the built-in's half when the app is not in
-this monorepo, and whether an unresolved `conciv-hooks/*` specifier (rollup and esbuild had it external here) would
+this monorepo, and whether an unresolved `@conciv/hooks/*` specifier (rollup and esbuild had it external here) would
 fail a real app's build rather than warn.

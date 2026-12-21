@@ -1,5 +1,5 @@
 import {existsSync, readFileSync} from 'node:fs'
-import {copyFile, mkdir, writeFile} from 'node:fs/promises'
+import {copyFile, mkdir, readdir, rm, writeFile} from 'node:fs/promises'
 import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
@@ -14,7 +14,7 @@ const HOOKS_EXPORT = './runtime-entry'
 
 const HOOKS_DIR = 'dist'
 
-const HOOKS_PACKAGE = 'conciv-hooks'
+const HOOKS_PACKAGE = '@conciv/hooks'
 
 const LEADING_DIRECTIVE = /^\s*(['"])use [a-z-]+\1;?[^\S\n]*\n/u
 
@@ -146,6 +146,18 @@ function builtinHooks(): Hooks | undefined {
   }
 }
 
+export function stagedPath(root: string, specifier: string): string {
+  return join(root, 'node_modules', `${specifier}.js`)
+}
+
+async function dropStale(directory: string, kept: readonly string[]): Promise<void> {
+  const staged = await readdir(directory).catch(() => [])
+
+  for (const file of staged)
+    if (file.endsWith('.js') && !kept.includes(basename(file, '.js')))
+      await rm(join(directory, file)).catch(() => undefined)
+}
+
 async function staged({file, name}: Hooks, root: string): Promise<string | undefined> {
   const directory = join(root, 'node_modules', HOOKS_PACKAGE)
 
@@ -171,16 +183,37 @@ export async function preludeSpecifiers(plugins: ConcivConfig['plugins'], root: 
   const entries = (plugins ?? []).map((plugin) => (typeof plugin === 'string' ? plugin : plugin[0]))
   const halves = [builtinHooks(), ...(await Promise.all(entries.map((entry) => pluginHooks(entry, root))))]
   const specifiers = await Promise.all(halves.map((found) => (found === undefined ? undefined : staged(found, root))))
+  const kept = specifiers.filter((specifier) => specifier !== undefined)
 
-  return specifiers.filter((specifier) => specifier !== undefined)
+  await dropStale(
+    join(root, 'node_modules', HOOKS_PACKAGE),
+    kept.map((specifier) => basename(specifier)),
+  )
+
+  return kept
 }
 
 export function concivPrelude(plugins: ConcivConfig['plugins'], root: string): UnpluginOptions {
   const specifiers = preludeSpecifiers(plugins, root)
+  const pruned = new Set<string>()
   const claims = (id: string) => isAppModule(id, root)
+  const live = (specifier: string) => {
+    if (existsSync(stagedPath(root, specifier))) return true
+    if (!pruned.has(specifier)) {
+      pruned.add(specifier)
+      log.error({
+        message: "a plugin's staged hooks are gone from node_modules, so they stop reaching the page",
+        action: 'unplugin',
+        specifier,
+        file: stagedPath(root, specifier),
+      })
+    }
+
+    return false
+  }
   const transform = async (code: string, id: string) => {
     if (!claims(id)) return null
-    const injected = (await specifiers).reduce(withRuntimeImport, code)
+    const injected = (await specifiers).filter(live).reduce(withRuntimeImport, code)
 
     return injected === code ? null : injected
   }
