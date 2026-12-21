@@ -317,6 +317,18 @@ const restyledDom = (tree: Tree<DomNode>, restyle: Restyle): Tree<DomNode> => {
   return {root: grow(tree.root), byKey}
 }
 
+const LONGHANDS_OF_SHORTHAND: Readonly<Record<string, readonly string[]>> = {
+  padding: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
+}
+
+const computedProperties = (restyle: Restyle): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    [restyle.property, ...(LONGHANDS_OF_SHORTHAND[restyle.property] ?? [])].map((property) => [
+      property,
+      restyle.value,
+    ]),
+  )
+
 const restyledCssom = (tree: Tree<CssomNode>, restyle: Restyle): Tree<CssomNode> => {
   const held = tree.byKey[restyle.key]
   if (held === undefined) return tree
@@ -332,7 +344,7 @@ const restyledCssom = (tree: Tree<CssomNode>, restyle: Restyle): Tree<CssomNode>
         order: FIRST_IN_ORDER,
       },
     ],
-    properties: {...held.properties, [restyle.property]: restyle.value},
+    properties: {...held.properties, ...computedProperties(restyle)},
   }
   const byKey = {...tree.byKey, [restyle.key]: grown}
   const root = byKey[tree.root.key]
