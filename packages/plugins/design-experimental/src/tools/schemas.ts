@@ -1,8 +1,10 @@
 import {z} from 'zod'
+import {UnevaluableSchema} from '../figma/fom-at-width.js'
 import {HintSchema} from '../hints/hint.js'
 import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
+import {WidthRunSchema} from '../page/intervals.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
@@ -38,6 +40,15 @@ export const PastedSchema = z.unknown()
 
 export type Pasted = z.infer<typeof PastedSchema>
 
+export const IntervalFindingsSchema = z.strictObject({
+  interval: WidthRunSchema,
+  width: z.number().int().nonnegative(),
+  hints: z.array(HintSchema),
+  unevaluable: z.array(UnevaluableSchema),
+})
+
+export type IntervalFindings = z.infer<typeof IntervalFindingsSchema>
+
 const nothingPendingWhenComplete = (answer: {complete: boolean; pending: readonly unknown[]}) =>
   !answer.complete || answer.pending.length === 0
 
@@ -57,6 +68,7 @@ export const GetOutputSchema = z
     design: DesignRefSchema,
     regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
     hints: z.array(HintSchema),
+    intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),
     unpaired: z.array(RefSchema),
     pins: z.number().int().nonnegative(),
@@ -79,6 +91,7 @@ export const CheckOutputSchema = z
     region: RegionSchema,
     verdict: VerdictSchema,
     hints: z.array(HintSchema),
+    intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),
     honoured: z.array(RefSchema),
     unpaired: z.array(RefSchema),

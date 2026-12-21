@@ -6,7 +6,14 @@ export type IntervalEdge = z.infer<typeof IntervalEdgeSchema>
 
 export type WidthRange = {readonly from: number; readonly to: number}
 
-export type WidthRun = WidthRange & {readonly fromEdge: IntervalEdge; readonly toEdge: IntervalEdge}
+export const WidthRunSchema = z.strictObject({
+  from: z.number().int().positive(),
+  to: z.number().int().positive(),
+  fromEdge: IntervalEdgeSchema,
+  toEdge: IntervalEdgeSchema,
+})
+
+export type WidthRun = z.infer<typeof WidthRunSchema>
 
 export type Unestablished = WidthRange & {readonly reason: string}
 

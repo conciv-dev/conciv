@@ -1,5 +1,6 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
+import {comparedAt, designAtIntervals, unionOfIntervals} from '../check/at-intervals.js'
 import {deltaMachine} from '../check/delta-machine.js'
 import {readStated, scoreAgreements} from '../check/stated-tree.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
@@ -22,7 +23,7 @@ import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import type {SettleServices} from '../pairing/settle.js'
 import {readPageRef, type OpenTabs} from './page.js'
-import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type Region} from './schemas.js'
+import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type IntervalFindings, type Region} from './schemas.js'
 import {readPlaces} from './source-place.js'
 import {readRunScored, readScored, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
@@ -62,12 +63,11 @@ const readDeltas = (input: {
   readonly mapping: Mapping
   readonly hints: readonly Hint[]
   readonly design: Tree<FomNode>
-  readonly page: Measured | null
-  readonly observed: readonly Measured[]
+  readonly page: Measured
+  readonly width: number
   readonly region: Region
 }): readonly Delta[] => {
-  if (input.page === null) return NO_DELTAS
-  const hash = `${input.page.dom.root.key}:${input.region.key}:${input.mapping.revision}`
+  const hash = `${input.page.dom.root.key}:${input.region.key}:${input.mapping.revision}:${input.width}`
   const stated = readStated({design: input.design, page: input.page, mapping: input.mapping})
   return deltaMachine(
     {
@@ -75,7 +75,7 @@ const readDeltas = (input: {
       agreements: scoreAgreements(stated),
       stated,
       hints: input.hints,
-      observed: input.observed,
+      observed: [input.page],
       pairs: input.mapping.edges,
       region: input.region,
     },
@@ -150,32 +150,56 @@ export const designCheckTool = (input: {
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spoken()
-      const hints =
+      const unit = held === null ? null : fitUnit(readStatedSpacings(held.tree))
+      const perInterval =
         held === null
-          ? NO_HINTS
-          : readHints({
-              design: held.tree,
-              page: held.built,
-              cssom: first?.cssom ?? null,
-              mapping: held.mapping,
-              dialect,
-              resolver,
-              unit: fitUnit(readStatedSpacings(held.tree)),
-              region: args.region,
+          ? []
+          : designAtIntervals({design: held.tree, readings: measured.value}).map((at) => {
+              if (at.design === null)
+                return {
+                  interval: at.interval,
+                  width: at.width,
+                  unevaluable: at.unevaluable,
+                  hints: NO_HINTS,
+                  deltas: NO_DELTAS,
+                }
+              const hints = comparedAt({
+                hints: readHints({
+                  design: at.design,
+                  page: at.measured.dom,
+                  cssom: at.measured.cssom,
+                  mapping: held.mapping,
+                  dialect,
+                  resolver,
+                  unit,
+                  region: args.region,
+                }),
+                unevaluable: at.unevaluable,
+              })
+              return {
+                interval: at.interval,
+                width: at.width,
+                unevaluable: at.unevaluable,
+                hints,
+                deltas: readDeltas({
+                  mapping: held.mapping,
+                  hints,
+                  design: at.design,
+                  page: at.measured,
+                  width: at.width,
+                  region: args.region,
+                }),
+              }
             })
-      const deltas =
-        held === null
-          ? NO_DELTAS
-          : readDeltas({
-              mapping: held.mapping,
-              hints,
-              design: held.tree,
-              page: first ?? null,
-              observed: measured.value,
-              region: args.region,
-            })
+      const deltas = perInterval.flatMap((at) => at.deltas)
+      const intervals: readonly IntervalFindings[] = perInterval.map((at) => ({
+        interval: at.interval,
+        width: at.width,
+        unevaluable: [...at.unevaluable],
+        hints: [...violatedHints(at.deltas)],
+      }))
       const scored = yield* scoreRun({store, target: {route: page.route, design}, mapping, complete, deltas})
-      const violated = violatedHints(deltas)
+      const violated = unionOfIntervals(intervals)
       const places = yield* readPlaces({
         hints: violated,
         stamps: first?.stamps ?? NO_STAMPS,
@@ -186,6 +210,7 @@ export const designCheckTool = (input: {
         region: args.region,
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
         hints: [...violated],
+        intervals: [...intervals],
         places: [...places],
         honoured: [...honouredRefs(deltas)],
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
