@@ -1,9 +1,8 @@
-import {Clock, Effect, FileSystem, Layer, Option, Path, Ref} from 'effect'
+import {Clock, Effect, FileSystem, Layer, Option, Path} from 'effect'
 import {FetchHttpClient, HttpClient} from 'effect/http'
 import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeStampSources, readReactVersion, stampHooks} from './com/stamp.js'
-import type {StampMachine} from './com/stamp-machine.js'
 import {FigmaKey, figmaApiLayer} from './figma/figma-api.js'
 import {declareFigmaKey, findFigmaKey} from './figma/figma-key.js'
 import {makeMachineDriver} from './machine-driver.js'
@@ -43,7 +42,6 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   yield* declareFigmaKey(ctx)
   const keyLayer = Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)})
   const api = figmaApiLayer.pipe(Layer.provide(Layer.merge(keyLayer, http)))
-  const keys = yield* Ref.make<StampMachine.KeyFiles>({})
   const stampSources = yield* makeStampSources(ctx.location.directory)
   const session = yield* makeMachineDriver({
     initial: DesignSessionMachine.initial,
@@ -116,7 +114,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
       ),
     ),
   )
-  yield* ctx.bundler.transform((editor) => editor.add(stampHooks({keys, root: cwd, fs, react})))
+  yield* ctx.bundler.transform((editor) => editor.add(stampHooks({root: cwd, fs, react})))
 })
 
 export default Plugin.define({id: 'design', effect: start})

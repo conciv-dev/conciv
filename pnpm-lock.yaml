@@ -4136,9 +4136,6 @@ importers:
       culori:
         specifier: 'catalog:'
         version: 4.0.2
-      diff:
-        specifier: 'catalog:'
-        version: 9.0.0
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.5(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@electric-sql/pglite@0.3.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(effect@4.1.5)(zod@4.6.7)
