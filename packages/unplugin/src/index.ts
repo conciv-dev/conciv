@@ -6,7 +6,8 @@ import {makeEngineBooter, type Builtins} from './core/boot.js'
 import {CONCIV_DEFAULT_PORT, WIDGET_START_SPECIFIER, chooseEnginePort} from './core/nextjs.js'
 import {makeViteHook} from './core/vite.js'
 import {isScriptModule, makePluginBundlerHooks} from './core/plugin-bundlers.js'
-import {concivPrelude} from './core/prelude.js'
+import {bundlerHalves, concivPrelude} from './core/prelude.js'
+import {concivBundlerHooks} from './core/bundler-hooks.js'
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {concivStateDir} from '@conciv/home/state-dir'
@@ -186,6 +187,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
       },
       concivPrelude(options.enabled === false ? [] : options.plugins, process.cwd()),
+      concivBundlerHooks(bundlerHalves(options.enabled === false ? [] : options.plugins, process.cwd())),
       {name: 'conciv:server-gate', vite: serverGate},
     ]
   })

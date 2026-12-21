@@ -12,6 +12,10 @@ const HOOKS_NAME = 'runtime-entry.js'
 
 const HOOKS_EXPORT = './runtime-entry'
 
+const BUNDLER_NAME = 'bundler-hooks.js'
+
+const BUNDLER_EXPORT = './bundler-hooks'
+
 const HOOKS_DIR = 'dist'
 
 const HOOKS_PACKAGE = '@conciv/hooks'
@@ -52,6 +56,14 @@ type Enforce = 'pre' | 'post'
 
 type Hooks = {readonly file: string; readonly name: string; readonly enforce: Enforce | undefined}
 
+type Kind = {readonly file: string; readonly export: string}
+
+type Halves = {readonly page: Hooks | undefined; readonly bundler: Hooks | undefined}
+
+const PAGE_HALF: Kind = {file: HOOKS_NAME, export: HOOKS_EXPORT}
+
+const BUNDLER_HALF: Kind = {file: BUNDLER_NAME, export: BUNDLER_EXPORT}
+
 type Unreadable = {readonly declared: string}
 
 function isPathEntry(entry: string): boolean {
@@ -71,12 +83,12 @@ function exported(value: unknown): string | undefined {
   return typeof condition === 'string' ? condition : undefined
 }
 
-function declaredHooks(directory: string): string | undefined {
+function declaredHalf(directory: string, kind: Kind): string | undefined {
   try {
     const manifest: unknown = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'))
     const exports: unknown = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'exports') : null
     const declared =
-      typeof exports === 'object' && exports !== null ? exported(Reflect.get(exports, HOOKS_EXPORT)) : undefined
+      typeof exports === 'object' && exports !== null ? exported(Reflect.get(exports, kind.export)) : undefined
 
     return declared === undefined ? undefined : resolve(directory, declared)
   } catch {
@@ -104,13 +116,20 @@ function evaluatedAfter(enforce: Enforce | undefined): number {
   return enforce === 'post' ? 2 : 1
 }
 
-function hooksIn(directory: string): Hooks | Unreadable | undefined {
-  const declared = declaredHooks(directory)
-  const file = declared ?? join(directory, HOOKS_DIR, HOOKS_NAME)
+function halfIn(directory: string, kind: Kind): Hooks | Unreadable | undefined {
+  const declared = declaredHalf(directory, kind)
+  const file = declared ?? join(directory, HOOKS_DIR, kind.file)
 
   if (existsSync(file)) return {file, name: basename(directory), enforce: declaredEnforce(file)}
 
   return declared === undefined ? undefined : {declared: file}
+}
+
+function halvesIn(directory: string, entry: string): Halves {
+  const page = readable(halfIn(directory, PAGE_HALF), entry)
+  const bundler = readable(halfIn(directory, BUNDLER_HALF), entry)
+
+  return {page, bundler: bundler === undefined ? undefined : {...bundler, enforce: page?.enforce}}
 }
 
 function isUnreadable(found: Hooks | Unreadable | undefined): found is Unreadable {
@@ -150,19 +169,17 @@ async function pluginDirectory(entry: string, root: string): Promise<string | un
   }
 }
 
-async function pluginHooks(entry: string, root: string): Promise<Hooks | undefined> {
+async function pluginHalves(entry: string, root: string): Promise<Halves> {
   const directory = await pluginDirectory(entry, root)
 
-  return directory === undefined ? undefined : readable(hooksIn(directory), entry)
+  return directory === undefined ? {page: undefined, bundler: undefined} : halvesIn(directory, entry)
 }
 
-function builtinHooks(): Hooks | undefined {
+function builtinHalves(): Halves {
   try {
     const mount = fileURLToPath(import.meta.resolve('@conciv/app'))
 
-    const directory = dirname(dirname(mount))
-
-    return readable(hooksIn(directory), '@conciv/app')
+    return halvesIn(dirname(dirname(mount)), '@conciv/app')
   } catch (error) {
     log.error({
       message: 'the app the widget mounts could not be read, so no hooks of a built-in reach the page',
@@ -170,8 +187,20 @@ function builtinHooks(): Hooks | undefined {
       error,
     })
 
-    return undefined
+    return {page: undefined, bundler: undefined}
   }
+}
+
+async function resolvedHalves(plugins: ConcivConfig['plugins'], root: string): Promise<readonly Halves[]> {
+  const entries = (plugins ?? []).map((plugin) => (typeof plugin === 'string' ? plugin : plugin[0]))
+
+  return [builtinHalves(), ...(await Promise.all(entries.map((entry) => pluginHalves(entry, root))))]
+}
+
+function byEnforce(halves: readonly (Hooks | undefined)[]): readonly Hooks[] {
+  return halves
+    .filter((half) => half !== undefined)
+    .toSorted((one, other) => evaluatedAfter(one.enforce) - evaluatedAfter(other.enforce))
 }
 
 function stagedPath(root: string, specifier: string): string {
@@ -215,12 +244,12 @@ async function staged({file, name}: Hooks, root: string): Promise<string | undef
   }
 }
 
+export async function bundlerHalves(plugins: ConcivConfig['plugins'], root: string): Promise<readonly Hooks[]> {
+  return byEnforce((await resolvedHalves(plugins, root)).map((halves) => halves.bundler))
+}
+
 export async function preludeSpecifiers(plugins: ConcivConfig['plugins'], root: string): Promise<readonly string[]> {
-  const entries = (plugins ?? []).map((plugin) => (typeof plugin === 'string' ? plugin : plugin[0]))
-  const found = [builtinHooks(), ...(await Promise.all(entries.map((entry) => pluginHooks(entry, root))))]
-  const halves = found
-    .filter((half) => half !== undefined)
-    .toSorted((one, other) => evaluatedAfter(one.enforce) - evaluatedAfter(other.enforce))
+  const halves = byEnforce((await resolvedHalves(plugins, root)).map((half) => half.page))
   const specifiers = await Promise.all(halves.map((half) => staged(half, root)))
   const kept = specifiers.filter((specifier) => specifier !== undefined)
 
