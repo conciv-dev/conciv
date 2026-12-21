@@ -146,6 +146,7 @@ export {
 } from './tools/design-query.js'
 export {readPageRef, type OpenTabId, type OpenTabs} from './tools/page.js'
 export * from './tools/schemas.js'
+export {readPlaces, readSourcePlaces} from './tools/source-place.js'
 export {readScored, readPins, readUnpaired} from './tools/standings.js'
 export {makeTargets, type Targets} from './tools/targets.js'
 export {toolFailure} from './tools/tool-error.js'

@@ -28,7 +28,7 @@ export const corpusMeasurer: Measurer = {
       return Option.match(read, {
         onNone: (): Answer<readonly Measured[]> => ({value: [], complete: false, pending: []}),
         onSome: (sides) => ({
-          value: [{width, dom: sides.dom, cssom: sides.styles}],
+          value: [{width, dom: sides.dom, cssom: sides.styles, stamps: []}],
           complete: input.widths.length <= 1,
           pending: [],
         }),

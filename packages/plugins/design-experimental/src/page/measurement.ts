@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {readFingerprint} from '../model/tree.js'
+import {PageStampSchema} from './stamps.js'
 
 export const MEASURE_OPERATION = 'design-experimental.measure'
 
@@ -54,7 +55,14 @@ const CssomNodeSchema = z.strictObject({
 })
 
 export const MeasurementSchema = z.strictObject({
-  measured: z.array(z.strictObject({width: z.number(), dom: DomNodeSchema, cssom: z.array(CssomNodeSchema)})),
+  measured: z.array(
+    z.strictObject({
+      width: z.number(),
+      dom: DomNodeSchema,
+      cssom: z.array(CssomNodeSchema),
+      stamps: z.array(PageStampSchema),
+    }),
+  ),
   missed: z.array(z.number()),
 })
 

@@ -4,6 +4,7 @@ import type {Flow} from '../hints/flow.js'
 import type {ContainerContext, Declaration} from './declaration.js'
 import type {Axis, Box, Insets, Size} from './geometry.js'
 import type {FomPaint} from './paint.js'
+import type {PageStamp} from '../page/stamps.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
 import type {TextRun} from './typography.js'
 
@@ -73,9 +74,15 @@ export type CssomNode = Identified & {
   readonly container: ContainerContext | null
 }
 
+export const PropShapeSchema = z.strictObject({
+  name: z.string().min(1),
+  kind: z.enum(['token', 'text', 'enum', 'boolean', 'node']),
+  values: z.array(z.string()),
+})
+
 export type PropShape = {
   readonly name: string
-  readonly kind: 'token' | 'text' | 'enum' | 'boolean' | 'node'
+  readonly kind: z.infer<typeof PropShapeSchema>['kind']
   readonly values: readonly string[]
 }
 
@@ -151,4 +158,9 @@ export const TolerancesSchema = z
 
 export type Tolerances = z.infer<typeof TolerancesSchema>
 
-export type Measured = {readonly width: number; readonly dom: Tree<DomNode>; readonly cssom: Tree<CssomNode>}
+export type Measured = {
+  readonly width: number
+  readonly dom: Tree<DomNode>
+  readonly cssom: Tree<CssomNode>
+  readonly stamps: readonly PageStamp[]
+}

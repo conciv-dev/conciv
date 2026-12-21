@@ -7,8 +7,11 @@ import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import {reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import type {KeyedFile} from '../../src/model/opening.js'
+import type {PageStamp} from '../../src/page/stamps.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {readSourcePlaces} from '../../src/tools/source-place.js'
 
 describe('the check reads a built region against the design it came from', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -113,11 +116,25 @@ describe('the check reads a built region against the design it came from', () =>
 
   const bare = (key: string): CssomNode => ({key, fingerprint: null, declarations: [], properties: {}, container: null})
 
+  const STAMPS: readonly PageStamp[] = [
+    {node: '0', key: 'card', site: 'app/card.tsx:12:4', list: null, tag: 'div', parent: null},
+  ]
+
   const measure = (style: CssomNode): Measured => ({
     width: 1280,
     dom: {root, byKey: {'0': root, '1': left, '2': right}},
     cssom: {root: style, byKey: {'0': style, '1': bare('1'), '2': bare('2')}},
+    stamps: STAMPS,
   })
+
+  const AUTHORED: readonly KeyedFile[] = [
+    {
+      file: 'app/card.tsx',
+      openings: {
+        0: {key: 'card', tag: 'Card', text: '<Card>', props: [{name: 'tone', kind: 'enum', values: []}], source: null},
+      },
+    },
+  ]
 
   const pairedTo = (fom: string, dom: string): Edge => ({
     kind: 'fom-dom',
@@ -149,12 +166,13 @@ describe('the check reads a built region against the design it came from', () =>
       region: REGION,
     })
     return {
+      measured: built,
       hints,
       deltas: deltaMachine({hash: 'one', agreements, hints, observed, pairs: edges, region: REGION}, null).deltas,
     }
   }
 
-  it('asks for the gap as the token the project names rather than a pixel, keeps the gap of a region root advisory because no distance one level up competes with it, and holds the agreeing flow honoured', () => {
+  it('asks for the gap as the token the project names rather than a pixel, keeps the gap of a region root advisory because no distance one level up competes with it, holds the agreeing flow honoured, and says which file, line and column the element it asks about was written at, or that the element carries no stamp to say it', () => {
     const built = check({
       key: '0',
       fingerprint: null,
@@ -173,6 +191,24 @@ describe('the check reads a built region against the design it came from', () =>
     ])
     expect(built.deltas.filter((delta) => delta.honoured === 'honoured')).toMatchObject([
       {hint: {kind: 'flow', axis: 'row'}, observed: 'row'},
+    ])
+
+    expect(
+      readSourcePlaces({hints: built.hints, stamps: built.measured.stamps, openings: AUTHORED, route: '/'}),
+    ).toEqual([
+      {
+        target: {model: 'dom', key: '0'},
+        source: {
+          file: 'app/card.tsx',
+          line: 12,
+          column: 4,
+          component: 'Card',
+          props: [{name: 'tone', kind: 'enum', values: []}],
+        },
+      },
+    ])
+    expect(readSourcePlaces({hints: built.hints, stamps: [], openings: [], route: '/'})).toEqual([
+      {target: {model: 'dom', key: '0'}, source: null},
     ])
   })
 })

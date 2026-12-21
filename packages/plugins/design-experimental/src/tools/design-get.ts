@@ -4,12 +4,14 @@ import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {readHints} from '../hints/hint-reader.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {CheckScorer} from '../services/check-scorer.js'
+import {MappingStore} from '../services/mapping-store.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
 import {readDesignRef} from './design-link.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {GetInputSchema, GetOutputSchema, RegionSchema, type GetOutput} from './schemas.js'
+import {readPlaces} from './source-place.js'
 import {readScored, readPins, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
@@ -42,6 +44,7 @@ export const designGetTool = (input: {
         deadline: GET_DEADLINE,
       })
       yield* input.targets.remember({route: page.route, design})
+      const store = yield* MappingStore
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spoken()
@@ -59,6 +62,12 @@ export const designGetTool = (input: {
               unit,
               region,
             })
+      const places = yield* readPlaces({
+        hints,
+        stamps: settled.stamps,
+        route: page.route,
+        openings: store.openings,
+      })
       const output: GetOutput = {
         design,
         regions: [
@@ -68,6 +77,7 @@ export const designGetTool = (input: {
           },
         ],
         hints: [...hints],
+        places: [...places],
         unpaired: [...readUnpaired(settled.value)],
         pins: readPins(settled.value),
         complete: settled.complete,

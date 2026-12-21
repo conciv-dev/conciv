@@ -11,6 +11,7 @@ describe('the tool schemas', () => {
       region: {model: 'fom', key: '100-1110'},
       verdict: 'not-yet',
       hints: [],
+      places: [],
       honoured: [],
       unpaired: [],
       complete: false,
