@@ -34,7 +34,14 @@ const subtreeLetters = (dom: DomNode): number =>
   sparse(dom.text ?? NO_TEXT).length + dom.children.reduce((held, child) => held + subtreeLetters(child), NOTHING)
 
 const readPageText = (dom: DomNode): string | null => {
-  if (dom.children.length === NOTHING) return collapse(dom.text ?? NO_TEXT)
+  const own = collapse(dom.text ?? NO_TEXT)
+  if (dom.children.length === NOTHING) return own
+  const kids = dom.children.flatMap((child) => {
+    const text = readPageText(child)
+    return text === null || text === NO_TEXT ? [] : [text]
+  })
+  if (kids.length === NOTHING) return own
+  if (own === NO_TEXT) return kids.join(' ')
   const whole = collapse(dom.rendered ?? NO_TEXT)
   if (whole === NO_TEXT) return null
   return sparse(whole).length < subtreeLetters(dom) ? null : whole
