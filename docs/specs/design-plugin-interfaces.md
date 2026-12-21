@@ -1958,3 +1958,50 @@ The guard is not widened to chase one, because a rule that counted whitespace wo
 readings whose whitespace the page collapsed differently from the recording. A break between words is handled where
 it belongs, by choosing the reading, and what remains lost is only a break between a container's own words and a
 text-bearing child's, which is the one case that reads the recorded whole text.
+
+## A width is not a sample, and a hint holds the widths it is true for
+
+A page's layout does not vary continuously with the viewport. It is constant over a run of widths and changes at a
+boundary: a media query takes effect, a flex row wraps, a grid drops a column, a line of text breaks one word later.
+Between two boundaries nothing about the structure changes and only the geometry stretches, and a check measured at
+one width inside that run says exactly what a check at any other width inside it would say.
+
+So a width is not a sample to be taken. Measuring at one width is arbitrary, measuring at three is arbitrary more
+expensively, and measuring at ten thousand measures the same answer ten thousand times. What a run establishes is the
+**intervals**, and what a hint carries is the interval over which it holds. A viewport is then answered by finding
+the interval that contains it, with no measurement at all. That is what makes the graph re-usable across viewports
+rather than re-computed per viewport.
+
+An observation is keyed by an interval rather than a width: not `w1440` but the half-open run of widths whose
+structural print is the same, with the width actually measured recorded inside it. Two observations of the same
+object over two intervals are two sightings of one thing, exactly as two revisions are.
+
+### Where a boundary comes from, cheapest first
+
+1. **The stylesheet states it.** Every declaration the vocabulary harvests already carries its condition, and
+   `@media` and `@container` conditions name their widths. Those are read, not searched for: a declared breakpoint is
+   a boundary known before anything is measured, and a page is measured once inside each run the declarations imply,
+   plus one pixel either side of each boundary to prove the transition is where the stylesheet says it is.
+2. **The layout transitions without declaring it.** A flex row that wraps, a grid with `auto-fit`, a line of text
+   that breaks differently — none of these declare a width and all of them move structure. A boundary like this is
+   found by bisecting between two declared boundaries on the structural print: the print either side of the midpoint
+   is the same or it is not, and the boundary is pinned to the pixel in a logarithmic number of measures. This runs
+   only between declared boundaries whose prints differ, so a page whose structure never changes without a media
+   query costs nothing for it.
+3. **The design states it.** Frames at several sizes straddle the boundaries their file was drawn for, and a stated
+   reflow (`stack`, `wrap`, `scroll` past a `minChildWidth`) names one directly. These are the design's claim about
+   where a boundary belongs, which is a different thing from where the page puts one, and a check that finds them in
+   different places has found a real departure rather than a measurement problem.
+
+The cost of establishing every interval on a page is therefore on the order of twice the declared breakpoints plus a
+logarithm per undeclared transition — tens of measurements for a page of any width range, not thousands.
+
+### What the design's side of a narrow viewport is
+
+A design ref names a set of frames rather than a single node. A frame covers the widths it was drawn for, and a page
+interval is checked against the frame whose range contains it. Where a file holds only one frame, the stated reflow
+on a node is used instead and every sizing or fill conclusion drawn from it is marked a prior-driven guess, because
+one frame cannot distinguish a real constraint from a coincidence (Mockdown); two frames separate fixed from fill,
+three to four separate linear growth from a clamp, and k breakpoints need k+1 frames to straddle them. Every finding
+says which of the three it rested on, and a width no frame covers and no reflow statement reaches is unserved with
+its reason, never answered with a confident pixel.
