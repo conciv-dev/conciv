@@ -588,14 +588,17 @@ export function createPluginAttachment(apis: HostApis) {
       search: {open: true},
     })
 
-  const chat = (session: SessionRef) =>
+  const showChat = (session: SessionRef) =>
     void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
+
+  const leaveToChat = (session: SessionRef) =>
+    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
 
   const open = (key: string, session: SessionRef) => located.hold(session, () => show(key, session))
 
   const hide = (key: string, session: SessionRef) =>
     located.hold(session, () => {
-      if (showsTab(key, session)) chat(session)
+      if (showsTab(key, session)) leaveToChat(session)
     })
 
   const closeAt = (key: string, session: SessionRef) => {
@@ -603,7 +606,7 @@ export function createPluginAttachment(apis: HostApis) {
 
     if (mounted) return mounted.close(key)
 
-    if (showsTab(key, session)) chat(session)
+    if (showsTab(key, session)) leaveToChat(session)
   }
 
   const close = (key: string, session: SessionRef) => located.hold(session, () => closeAt(key, session))
@@ -715,7 +718,7 @@ export function createPluginAttachment(apis: HostApis) {
         const session = current()
 
         if (!session) return
-        if (view === 'session') return chat(session)
+        if (view === 'session') return showChat(session)
         show(view, session)
       },
     },
