@@ -1388,15 +1388,20 @@ insertion only adds fingerprints, so the check for moved content stays quiet. Th
 from a mapping that names the wrong elements — which is the fault this whole change exists to remove,
 surviving in the half of the page the stamp does not reach.
 
-It is written here rather than hidden because the test asserts it: an edge onto an unstamped node follows
-the insertion above it. Two things would close it, in order of cost. The cheap one belongs with the node
-tables: an observation records the fingerprint of the node it saw, so a guard compares the stored
-fingerprint against the one now at that key, and a shifted path sends the page back to pairing instead of
-answering wrongly. That turns a silent wrong answer into a re-pair, which is the behaviour every other
-staleness path in this plugin already has. The thorough one is to stop having a residue: stamp component
-openings too and rely on the prop forwarding the kit components already do, which reaches a dependency's
-root element but not its inside, or assign keys to the remainder at measure time from the stamped
-ancestor. Neither is built.
+**This is a defect, not a limit.** A tool that answers about the wrong element is wrong, and calling the
+condition a boundary of the design would be dressing a bug as a decision. It is recorded here, and the
+test that currently asserts the silent follow is recording it too — that test states what the code does
+today, and it is to be flipped to the correct behaviour, not kept.
+
+It is fixed with the node tables, and that is a dependency rather than a deferral: catching it needs the
+fingerprint of the node a run actually paired, and there is nowhere to keep one until an observation is a
+row. Once there is, the staleness guard compares the stored fingerprint against the one now at that key
+and sends the page back to pairing, which is what every other staleness path in this plugin already does.
+
+Stopping the residue existing at all is the separate, larger change: stamp component openings too and rely
+on the prop forwarding the kit components already do, which reaches a dependency's root element but not
+its inside, or assign keys to the remainder at measure time from the stamped ancestor. Neither is built,
+and neither is needed to stop answering wrongly.
 
 **The position is already stamped, and it is the current one.** `data-conciv-site` carries
 `file:line:column`, written by the same transform that writes the key, so the element on the page names
