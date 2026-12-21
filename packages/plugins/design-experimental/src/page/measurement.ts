@@ -63,6 +63,9 @@ const MirrorLimitsSchema = z.strictObject({
   fonts: z.array(z.string()),
   canvases: z.number().int().nonnegative(),
   inlineSizes: z.number().int().nonnegative(),
+  scripts: z.number().int().nonnegative(),
+  stylesheets: z.number().int().nonnegative(),
+  unsettled: z.nullable(z.string().min(1)),
 })
 
 export type MirrorLimits = z.infer<typeof MirrorLimitsSchema>

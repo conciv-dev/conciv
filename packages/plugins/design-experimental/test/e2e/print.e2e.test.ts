@@ -4,22 +4,42 @@ import {createMirrorSlot, openMirror, releaseMirror} from '../../src/page/mirror
 import {printStructure} from '../../src/page/print.js'
 
 describe('the print a boundary search compares is the page structure, not its geometry', () => {
-  const PAGE = `<!doctype html><html><head><style>
+  const SHEET = `
   body { margin: 0; font: 16px/20px sans-serif }
   .row { display: flex; flex-wrap: wrap; gap: 0 }
   .badge { width: 280px; height: 24px }
   .note { display: block }
-  @media (min-width: 700px) { .note { display: none } }
-</style></head><body>
-  <div class="row"><span class="badge">one</span><span class="badge">two</span><span class="badge">three</span></div>
-  <p class="note">Spring sale</p>
-</body></html>`
+  @media (min-width: 700px) { .note { display: none } }`
+
+  const badges = (): HTMLElement => {
+    const row = document.createElement('div')
+    row.className = 'row'
+    for (const text of ['one', 'two', 'three']) {
+      const badge = document.createElement('span')
+      badge.className = 'badge'
+      badge.textContent = text
+      row.append(badge)
+    }
+    return row
+  }
+
+  const note = (): HTMLElement => {
+    const paragraph = document.createElement('p')
+    paragraph.className = 'note'
+    paragraph.textContent = 'Spring sale'
+    return paragraph
+  }
 
   test('two widths a pixel apart with nothing reflowed print the same, a flex row that wraps prints differently, and a media query that drops an element is found at the pixel the stylesheet states', async () => {
     const signal = new AbortController().signal
     const slot = createMirrorSlot()
-    const route = URL.createObjectURL(new Blob([PAGE], {type: 'text/html'}))
+    const route = '/print-case'
     const live = document.documentElement.clientWidth
+    const sheet = document.createElement('style')
+    sheet.textContent = SHEET
+    const host = document.createElement('div')
+    host.append(badges(), note())
+    document.body.append(sheet, host)
 
     try {
       const print = async (width: number): Promise<string | null> => {
@@ -48,7 +68,8 @@ describe('the print a boundary search compares is the page structure, not its ge
       expect(document.documentElement.clientWidth).toBe(live)
     } finally {
       releaseMirror(slot)
-      URL.revokeObjectURL(route)
+      host.remove()
+      sheet.remove()
     }
   })
 })

@@ -1,7 +1,7 @@
 import type {MirrorLimits} from './measurement.js'
 import {CONCIV_UI} from './walk.js'
 
-type Held = {readonly route: string; readonly frame: HTMLIFrameElement}
+type Held = {readonly route: string; readonly frame: HTMLIFrameElement; readonly limits: MirrorLimits}
 
 export type MirrorSlot = {current: Held | null}
 
@@ -13,7 +13,7 @@ const UNLOADED = 'this page would not load into an offscreen frame, so that widt
 
 const UNREADABLE = 'the offscreen frame holds a document this page may not read, so that width was never read'
 
-const REDIRECTED = 'the offscreen frame left this route, so what it holds is a different page'
+const RESTLESS = 'this page never stopped changing, so that width was read while it was still moving'
 
 const MIRROR_ATTRIBUTE = 'data-conciv-mirror'
 
@@ -23,17 +23,29 @@ const OFFSCREEN_STYLE = 'position:fixed;left:-100000px;top:0;pointer-events:none
 
 const FRAME_STYLE = 'border:0'
 
+const FRAME_SANDBOX = 'allow-same-origin'
+
+const STRIPPED = `script, style, link, noscript, template, ${CONCIV_UI}`
+
+const FIELDS = 'input, textarea'
+
 const LOAD_MS = 10_000
 
 const QUIET_MS = 800
 
-const IDLE_MS = 500
+const QUIET_FRAMES = 2
+
+const QUIET_SPINS = 120
+
+const FRAME_MS = 100
+
+const NONE = 0
+
+const NEXT = 1
 
 const INLINE_SIZED = '[style]'
 
 const UNSET = ''
-
-const NO_DELAY = 0
 
 const SCREENS: readonly {readonly from: number; readonly height: number}[] = [
   {from: 0, height: 844},
@@ -67,81 +79,99 @@ const frameDocument = (frame: HTMLIFrameElement): Document | null => {
   }
 }
 
-const readRoute = (href: string, base: string): string | null => {
-  try {
-    const url = new URL(href, base)
-    return `${url.pathname}${url.search}`
-  } catch {
-    return null
-  }
-}
-
-const idle = (view: Window): Promise<void> =>
+const nextFrame = (view: Window): Promise<void> =>
   new Promise((resolve) => {
-    const done = () => {
+    const timer = view.setTimeout(() => {
       resolve()
-    }
-    if (typeof view.requestIdleCallback === 'function') view.requestIdleCallback(done, {timeout: IDLE_MS})
-    else setTimeout(done, NO_DELAY)
+    }, FRAME_MS)
+    view.requestAnimationFrame(() => {
+      view.clearTimeout(timer)
+      resolve()
+    })
   })
 
-const still = async (input: {view: Window; seen: {count: number}; until: number}): Promise<void> => {
+const still = async (input: {
+  readonly view: Window
+  readonly seen: {count: number}
+  readonly until: number
+  readonly spins: number
+  readonly frames: number
+}): Promise<boolean> => {
+  if (input.frames >= QUIET_FRAMES) return true
+  if (input.spins >= QUIET_SPINS || performance.now() > input.until) return false
   const before = input.seen.count
-  await idle(input.view)
-  if (input.seen.count === before || performance.now() > input.until) return
-  return still(input)
+  await nextFrame(input.view)
+  return still({
+    ...input,
+    spins: input.spins + NEXT,
+    frames: input.seen.count === before ? input.frames + NEXT : NONE,
+  })
 }
 
-const quiet = async (doc: Document): Promise<void> => {
-  const view = doc.defaultView
-  if (view === null) return
-  const seen = {count: 0}
+const quiet = async (root: HTMLElement): Promise<boolean> => {
+  const view = root.ownerDocument.defaultView
+  if (view === null) return true
+  const seen = {count: NONE}
   const observer = new view.MutationObserver(() => {
-    seen.count += 1
+    seen.count += NEXT
   })
-  observer.observe(doc, {subtree: true, childList: true, attributes: true, characterData: true})
+  observer.observe(root, {subtree: true, childList: true, attributes: true, characterData: true})
   try {
-    await still({view, seen, until: performance.now() + QUIET_MS})
+    return await still({view, seen, until: performance.now() + QUIET_MS, spins: NONE, frames: NONE})
   } finally {
     observer.disconnect()
   }
 }
 
-const loadFrame = async (input: {
-  readonly route: string
-  readonly width: number
-  readonly height: number
-  readonly signal: AbortSignal
-}): Promise<HTMLIFrameElement | null> => {
-  const host = document.createElement('div')
-  host.setAttribute(MIRROR_ATTRIBUTE, UNSET)
-  host.setAttribute('aria-hidden', 'true')
-  host.setAttribute('style', OFFSCREEN_STYLE)
-  const frame = document.createElement('iframe')
-  frame.setAttribute(CAPTURE_ATTRIBUTE, UNSET)
-  frame.setAttribute('tabindex', '-1')
-  frame.setAttribute('aria-hidden', 'true')
-  frame.setAttribute('style', FRAME_STYLE)
-  sizeFrame({frame, width: input.width, height: input.height})
-  const loaded = new Promise<boolean>((resolve) => {
-    const settle = (value: boolean) => () => {
-      resolve(value)
+const sheetText = (): {readonly css: string; readonly unread: number} => {
+  const sheets = [...document.styleSheets, ...document.adoptedStyleSheets]
+  const read = sheets.map((sheet) => {
+    try {
+      return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
+    } catch {
+      return null
     }
-    frame.addEventListener('load', settle(true), {once: true})
-    frame.addEventListener('error', settle(false), {once: true})
-    input.signal.addEventListener('abort', settle(false), {once: true})
-    setTimeout(settle(false), LOAD_MS)
   })
-  frame.src = input.route
-  host.append(frame)
-  document.body.append(host)
-  if (await loaded) return frame
-  host.remove()
-  return null
+  return {
+    css: read.filter((text) => text !== null).join('\n'),
+    unread: read.filter((text) => text === null).length,
+  }
 }
 
-const mirrorLimits = (doc: Document): MirrorLimits => {
-  const mirrored = new Set(Array.from(doc.fonts, (face) => face.family))
+const copyFields = (input: {readonly from: ParentNode; readonly to: ParentNode}): void => {
+  const live = Array.from(input.from.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(FIELDS))
+  const cloned = Array.from(input.to.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(FIELDS))
+  for (const [at, element] of cloned.entries()) {
+    const source = live[at]
+    if (source === undefined) continue
+    element.setAttribute('value', source.value)
+    if (source instanceof HTMLInputElement && source.checked) element.setAttribute('checked', UNSET)
+  }
+}
+
+const laidOut = (): {readonly html: string; readonly scripts: number; readonly stylesheets: number} => {
+  const clone = document.documentElement.cloneNode(true)
+  const sheet = sheetText()
+  if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: sheet.unread}
+  copyFields({from: document.documentElement, to: clone})
+  const scripts = clone.querySelectorAll('script').length
+  for (const element of clone.querySelectorAll(STRIPPED)) element.remove()
+  const head = clone.querySelector('head') ?? clone
+  const style = document.createElement('style')
+  style.textContent = sheet.css
+  const base = document.createElement('base')
+  base.setAttribute('href', document.baseURI)
+  head.prepend(base, style)
+  return {html: `<!doctype html>${clone.outerHTML}`, scripts, stylesheets: sheet.unread}
+}
+
+const mirrorLimits = (input: {
+  readonly doc: Document
+  readonly settled: boolean
+  readonly scripts: number
+  readonly stylesheets: number
+}): MirrorLimits => {
+  const mirrored = new Set(Array.from(input.doc.fonts, (face) => face.family))
   const missing = Array.from(document.fonts)
     .filter((face) => face.status === 'loaded' && !mirrored.has(face.family))
     .map((face) => face.family)
@@ -153,6 +183,56 @@ const mirrorLimits = (doc: Document): MirrorLimits => {
     fonts: Array.from(new Set(missing)),
     canvases: document.querySelectorAll('canvas').length,
     inlineSizes: sized.length,
+    scripts: input.scripts,
+    stylesheets: input.stylesheets,
+    unsettled: input.settled ? null : RESTLESS,
+  }
+}
+
+const openFrame = async (input: {
+  readonly route: string
+  readonly width: number
+  readonly height: number
+  readonly signal: AbortSignal
+}): Promise<Held | MirrorRefusal> => {
+  const settled = await quiet(document.body)
+  const page = laidOut()
+  const host = document.createElement('div')
+  host.setAttribute(MIRROR_ATTRIBUTE, UNSET)
+  host.setAttribute('aria-hidden', 'true')
+  host.setAttribute('style', OFFSCREEN_STYLE)
+  const frame = document.createElement('iframe')
+  frame.setAttribute(CAPTURE_ATTRIBUTE, UNSET)
+  frame.setAttribute('tabindex', '-1')
+  frame.setAttribute('aria-hidden', 'true')
+  frame.setAttribute('style', FRAME_STYLE)
+  frame.setAttribute('sandbox', FRAME_SANDBOX)
+  sizeFrame({frame, width: input.width, height: input.height})
+  const loaded = new Promise<boolean>((resolve) => {
+    const settle = (value: boolean) => () => {
+      resolve(value)
+    }
+    frame.addEventListener('load', settle(true), {once: true})
+    frame.addEventListener('error', settle(false), {once: true})
+    input.signal.addEventListener('abort', settle(false), {once: true})
+    setTimeout(settle(false), LOAD_MS)
+  })
+  frame.srcdoc = page.html
+  host.append(frame)
+  document.body.append(host)
+  if (!(await loaded)) {
+    host.remove()
+    return {reason: UNLOADED}
+  }
+  const doc = frameDocument(frame)
+  if (doc === null) {
+    host.remove()
+    return {reason: UNREADABLE}
+  }
+  return {
+    route: input.route,
+    frame,
+    limits: mirrorLimits({doc, settled, scripts: page.scripts, stylesheets: page.stylesheets}),
   }
 }
 
@@ -164,17 +244,14 @@ export const openMirror = async (input: {
   readonly signal: AbortSignal
 }): Promise<MirrorReading | MirrorRefusal> => {
   const {slot, route, width, height} = input
-  const held = slot.current
-  const kept = held !== null && held.route === route && held.frame.isConnected ? held.frame : null
+  const current = slot.current
+  const kept = current !== null && current.route === route && current.frame.isConnected ? current : null
   if (kept === null) releaseMirror(slot)
-  const frame = kept ?? (await loadFrame({route, width, height, signal: input.signal}))
-  if (frame === null) return {reason: UNLOADED}
-  slot.current = {route, frame}
-  if (kept !== null) sizeFrame({frame, width, height})
-  const doc = frameDocument(frame)
-  const root = doc?.body ?? null
-  if (doc === null || root === null) return {reason: UNREADABLE}
-  if (readRoute(doc.location.href, location.href) !== readRoute(route, location.href)) return {reason: REDIRECTED}
-  await quiet(doc)
-  return {root, limits: mirrorLimits(doc)}
+  const held = kept ?? (await openFrame({route, width, height, signal: input.signal}))
+  if ('reason' in held) return held
+  slot.current = held
+  if (kept !== null) sizeFrame({frame: held.frame, width, height})
+  const root = frameDocument(held.frame)?.body ?? null
+  if (root === null) return {reason: UNREADABLE}
+  return {root, limits: held.limits}
 }
