@@ -33,8 +33,12 @@ export const scorePlacement = (input: {
   return drift <= budget ? 'agrees' : 'differs'
 }
 
+const scoreInset = (design: Spacing, page: Spacing): Agreement =>
+  design.contained || page.contained ? 'unstated' : scoreSpacing(design, page)
+
 export const scoreStated = (stated: Stated): Agreement => {
   if (stated.spacing !== null) return scoreSpacing(stated.spacing.design, stated.spacing.page)
+  if (stated.inset !== null) return scoreInset(stated.inset.design, stated.inset.page)
   if (stated.separation !== null) return scorePlacement(stated.separation)
   return 'unstated'
 }

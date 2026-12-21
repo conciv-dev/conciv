@@ -14,7 +14,8 @@ export type Stated = {
   readonly channel: Channel
   readonly property: string
   readonly spacing: {readonly design: Spacing; readonly page: Spacing} | null
+  readonly inset: {readonly design: Spacing; readonly page: Spacing} | null
   readonly separation: {readonly design: number; readonly page: number; readonly apart: number} | null
 }
 
-export type StatedTree = {readonly byPage: Readonly<Record<string, Stated>>}
+export type StatedTree = {readonly byPage: Readonly<Record<string, Readonly<Record<string, Stated>>>>}

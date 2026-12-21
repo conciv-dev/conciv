@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest'
 import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readAgreements} from '../../src/check/stated-tree.js'
+import {readAgreements, type Agreements} from '../../src/check/stated-tree.js'
+import type {Hint} from '../../src/hints/hint.js'
 import {readHints} from '../../src/hints/hint-reader.js'
+import type {Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
@@ -284,6 +286,53 @@ describe('the check reads a built region against the design it came from', () =>
     expect(deltas).toMatchObject([
       {hint: {design: {model: 'fom', key: '0:4'}}, pair: {left: {key: '0:4'}}, honoured: 'honoured'},
       {hint: {design: {model: 'fom', key: '0:5'}}, pair: {left: {key: '0:5'}}, honoured: 'honoured'},
+    ])
+  })
+
+  const SPACED = {token: '--space-4', as: 'var(--space-4)'} as const
+
+  const spacedStyle: CssomNode = {
+    key: '0',
+    fingerprint: null,
+    declarations: [declared('column-gap', '140px'), declared('padding-top', '24px')],
+    properties: {'column-gap': '140px', 'padding-top': '24px'},
+    container: null,
+  }
+
+  const spacingHints: readonly Hint[] = [
+    {kind: 'gap', target: {model: 'dom', key: '0'}, design: {model: 'fom', key: '0:1'}, amount: SPACED, axis: 'row'},
+    {
+      kind: 'pad',
+      target: {model: 'dom', key: '0'},
+      design: {model: 'fom', key: '0:1'},
+      top: SPACED,
+      right: null,
+      bottom: null,
+      left: null,
+    },
+  ]
+
+  const spacingDeltas = (agreements: Agreements): readonly Delta[] => {
+    const edges = [pairedTo('0:1', '0')]
+    const built = measure(spacedStyle)
+    return deltaMachine(
+      {hash: 'three', agreements, hints: spacingHints, observed: [built], pairs: edges, region: REGION},
+      null,
+    ).deltas
+  }
+
+  it('scores each hint against the agreement of the property it names, so a card that keeps its padding while its gap flips answers violated for the gap and honoured for the padding, answers the other way round when the padding is the side that flipped, and answers advisory when the padding side it asks about was never compared', () => {
+    expect(spacingDeltas({'0': {gap: 'differs', 'padding-top': 'agrees'}})).toMatchObject([
+      {hint: {kind: 'gap'}, honoured: 'violated'},
+      {hint: {kind: 'pad'}, honoured: 'honoured'},
+    ])
+    expect(spacingDeltas({'0': {gap: 'agrees', 'padding-top': 'differs'}})).toMatchObject([
+      {hint: {kind: 'gap'}, honoured: 'honoured'},
+      {hint: {kind: 'pad'}, honoured: 'violated'},
+    ])
+    expect(spacingDeltas({'0': {gap: 'differs'}})).toMatchObject([
+      {hint: {kind: 'gap'}, honoured: 'violated'},
+      {hint: {kind: 'pad'}, honoured: 'advisory'},
     ])
   })
 })

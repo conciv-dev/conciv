@@ -1,18 +1,19 @@
 import type {Escape} from '../hints/escape.js'
-import type {Flow, Gap} from '../hints/flow.js'
+import type {Flow, Gap, Pad} from '../hints/flow.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
+import {INSET_SIDES} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
 import type {CssomNode, Measured} from '../model/nodes.js'
 import type {Hashed} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
-import {agreementAt} from './stated-tree.js'
+import {agreementAt, GAP_PROPERTY, padProperty, type Agreements} from './stated-tree.js'
 import type {Agreement} from './spacing-scorer.js'
 
 export type DeltaInput = Hashed & {
-  readonly agreements: Readonly<Record<string, Agreement>>
+  readonly agreements: Agreements
   readonly hints: readonly Hint[]
   readonly observed: readonly Measured[]
   readonly pairs: readonly Edge[]
@@ -131,11 +132,29 @@ const grouping = (input: {
   alternatives: input.agreement === 'unstated' ? ONE : GROUPINGS,
 })
 
+const AGREEMENT_RANK: Readonly<Record<Agreement, number>> = {unstated: 0, agrees: 1, differs: 2}
+
+const worstAgreement = (held: readonly Agreement[]): Agreement =>
+  held.reduce((worse, one) => (AGREEMENT_RANK[one] > AGREEMENT_RANK[worse] ? one : worse), 'unstated')
+
+const padAgreement = (input: {
+  readonly hint: Pad
+  readonly agreements: Agreements
+  readonly target: string
+}): Agreement =>
+  worstAgreement(
+    INSET_SIDES.flatMap((side) =>
+      input.hint[side] === null
+        ? []
+        : [agreementAt({agreements: input.agreements, key: input.target, property: padProperty(side)})],
+    ),
+  )
+
 const score = (input: {
   readonly hint: Hint
   readonly target: string
   readonly measured: Measured
-  readonly agreement: Agreement
+  readonly agreements: Agreements
 }): Outcome | null => {
   const style = input.measured.cssom.byKey[input.target]
   const box = input.measured.dom.byKey[input.target]?.box
@@ -144,8 +163,18 @@ const score = (input: {
   const extent = Math.max(box.w, box.h)
   if (hint.kind === 'flow') return scoreFlow(hint, style)
   if (hint.kind === 'escape') return scoreEscape(hint, style, extent)
-  if (hint.kind === 'gap') return grouping({agreement: input.agreement, style, properties: GAP_PROPERTIES[hint.axis]})
-  if (hint.kind === 'pad') return grouping({agreement: input.agreement, style, properties: PAD_PROPERTIES})
+  if (hint.kind === 'gap')
+    return grouping({
+      agreement: agreementAt({agreements: input.agreements, key: input.target, property: GAP_PROPERTY}),
+      style,
+      properties: GAP_PROPERTIES[hint.axis],
+    })
+  if (hint.kind === 'pad')
+    return grouping({
+      agreement: padAgreement({hint, agreements: input.agreements, target: input.target}),
+      style,
+      properties: PAD_PROPERTIES,
+    })
   if (hint.kind === 'fill' || hint.kind === 'align') return unscored(style, NO_PROPERTIES)
   return ABSENT
 }
@@ -169,9 +198,8 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const target = hint.target.key
     const named = pairs.get(namedBy({target, design: hint.design.key})) ?? NO_PAIRS
     if (named.length === 0) return NO_DELTAS
-    const agreement = agreementAt({agreements: input.agreements, key: target})
     const scored = input.observed.flatMap((measured) => {
-      const outcome = score({hint, target, measured, agreement})
+      const outcome = score({hint, target, measured, agreements: input.agreements})
       return outcome === null ? [] : [outcome]
     })
     const outcome = worst(scored)
