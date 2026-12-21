@@ -1,8 +1,10 @@
 import {Show, onMount, type JSX} from 'solid-js'
-import type {ErrorComponentProps} from '@tanstack/solid-router'
+import {useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
+import {SYSTEM_MOVE} from '@internal/storage-history'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Button, ButtonLabel, Empty, buttonClass} from '@conciv/ui-kit-system'
 import {Link} from '../lib/link.js'
+import {usePanelOpen} from '../lib/panel.js'
 import {useRouteRetry} from './route-error.js'
 
 export function SessionNotFound(): JSX.Element {
@@ -30,6 +32,23 @@ export function SessionNotFound(): JSX.Element {
       </Empty.Content>
     </Empty.Root>
   )
+}
+
+export function AddressNotFound(): JSX.Element {
+  const router = useRouter()
+  const open = usePanelOpen()
+
+  onMount(() => {
+    if (!open()) return
+    void router.navigate({
+      to: '.',
+      search: (prev: Record<string, unknown>) => ({...prev, open: undefined}),
+      replace: true,
+      state: SYSTEM_MOVE,
+    })
+  })
+
+  return <SessionNotFound />
 }
 
 export function SessionLoadError(props: ErrorComponentProps): JSX.Element {
