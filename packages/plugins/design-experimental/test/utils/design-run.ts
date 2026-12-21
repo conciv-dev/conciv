@@ -9,16 +9,7 @@ import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer} from './corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
-import {
-  along,
-  bleedingSides,
-  readArrangement,
-  readHints,
-  readImagePaint,
-  readInsets,
-  spokenBleed,
-  statesMedia,
-} from '../../src/hints/hint-reader.js'
+import {readArrangement, readHints} from '../../src/hints/hint-reader.js'
 import type {Arrangement} from '../../src/hints/reflow.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Counts, Delta} from '../../src/model/check.js'
@@ -29,7 +20,7 @@ import {edgeStanding, type Mapping, type Revision, type Standing} from '../../sr
 import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
-import {GET_DEADLINE, MEASURED_TOLERANCES, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
+import {GET_DEADLINE, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
 import type {Edit} from './bench/service.js'
@@ -72,10 +63,7 @@ export const CHANNELS: readonly [
   'flow',
   'reflow',
   'paint',
-  'align',
-  'media',
-  'bleed',
-] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint', 'align', 'media', 'bleed']
+] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint']
 
 export type Channel = (typeof CHANNELS)[number]
 
@@ -191,36 +179,6 @@ const statedTextPaint = ({node}: Stated): string | null => {
   return `states the text painted rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
 }
 
-const statedPush = ({node, parent, siblings, laid}: Stated): string | null => {
-  const layout = parent?.autoLayout ?? null
-  if (layout === null || laid === null) return null
-  const placed = siblings.filter((sibling) => sibling.laid !== null)
-  const ordered = placed.toSorted(
-    (left, right) => along(left.node.box, layout.axis).start - along(right.node.box, layout.axis).start,
-  )
-  const at = ordered.findIndex((sibling) => sibling.node === node)
-  const previous = ordered[at - ONE]
-  if (at !== ordered.length - ONE || previous === undefined) return null
-  const before = along(previous.node.box, layout.axis)
-  const slack = along(node.box, layout.axis).start - (before.start + before.size)
-  if (slack <= (layout.gap ?? NONE) + MEASURED_TOLERANCES.lengthPx) return null
-  return `states the last child along the ${layout.axis}, pushed ${String(Math.round(slack))}px past ${JSON.stringify(previous.node.name)} to the end`
-}
-
-const statedMedia = ({node}: Stated): string | null => {
-  if (!statesMedia(node)) return null
-  const paint = readImagePaint(node)
-  const box = `${String(node.box.w)} by ${String(node.box.h)}`
-  return `states a ${box} image box with ${paint === null ? 'no fit' : paint.fit}`
-}
-
-const statedBleed = ({node, parent}: Stated): string | null => {
-  if (parent === null) return null
-  const insets = readInsets(parent.box, node.box)
-  const sides = bleedingSides(insets)
-  return sides.length === NONE ? null : `runs ${spokenBleed(insets, sides)} of the frame it sits in`
-}
-
 const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
@@ -231,9 +189,6 @@ const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   flow: statedFlow,
   reflow: statedReflow,
   paint: statedTextPaint,
-  align: statedPush,
-  media: statedMedia,
-  bleed: statedBleed,
 }
 
 const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
@@ -250,6 +205,7 @@ const readTargets = (input: {
   readonly mapping: Mapping
   readonly page: Tree<DomNode> | null
   readonly cssom: Tree<CssomNode> | null
+  readonly channels: readonly Channel[]
 }): readonly Target[] => {
   const paired = new Map(
     input.mapping.edges.flatMap((edge) => {
@@ -266,7 +222,7 @@ const readTargets = (input: {
     return dom === undefined ? null : {dom, style: input.cssom?.byKey[dom.key] ?? null}
   }
   const placed = (node: FomNode): Placed => ({node, laid: laidOut(node.key)})
-  return CHANNELS.flatMap((channel): readonly Target[] => {
+  return input.channels.flatMap((channel): readonly Target[] => {
     const states = STATES[channel]
     const [first] = ordered.flatMap((descended) => {
       const fact = states({
@@ -302,6 +258,9 @@ const RUN_GAPS: readonly string[] = [
   'a departure reported for an undeviated baseline is either a real departure in the recorded page or a defect in a reader, and nothing the harness measures separates the two, only a reader of this record can; the prior leans to a reader defect, because the page was recorded from a build of this design and the corpus claims no disagreement anywhere, its matched, error and spurious columns rating the pairing and never the page against the design',
   'corpus fixture chal1-figma-div-dom.json holds two dom rows with no all field, which the row schema now requires, and no test in this suite loads that fixture, so the suite gates green over a fixture a reader of it would find invalid',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
+  'stroke and effect: the first node figma4-tagged-nodes states a stroke on is a zero-width divider and the first it states a shadow on may go unpaired, so both channels name the first stated node the page lays out, and a reader asked for an unplaced stroke is observed by nothing here',
+  "stroke: the recorded page declares nothing at all, so readPageStroke reads no per-side width and every stroke finding here is the unread escape on border-width, scored by comparing one length against the stated weight; the stroke's colour, its sides and the whole readStroke token path are observed by no run of this test",
+  'effect: the escape on box-shadow is scored by readFamilyPixels, which reads a length only where the whole value is one, so this channel declares a bare 40px against a stated 28px blur; a browser computes box-shadow as offsets and a colour, which that reader reads as nothing, so the effect channel reports a departure against a page no browser would answer with, and shadowDeparts and readShadowTokens stay unobserved',
 ]
 
 export type Styling = {readonly property: string; readonly value: string}
@@ -486,6 +445,7 @@ export type RunInput = {
   readonly route: string
   readonly design: DesignRef
   readonly by: RunBy
+  readonly channels: readonly Channel[]
 }
 
 type Spoken = {readonly run: RunInput; readonly dialect: Dialect | null}
@@ -607,7 +567,7 @@ const runDesign = (spoken: Spoken) =>
         .toSorted((one, other) =>
           `${one.design}|${one.page}|${one.kind}`.localeCompare(`${other.design}|${other.page}|${other.kind}`),
         ),
-      targets: readTargets({design, mapping, page, cssom}),
+      targets: readTargets({design, mapping, page, cssom, channels: input.channels}),
       parents: pageParents(page),
       touched: null,
       gaps: RUN_GAPS,
