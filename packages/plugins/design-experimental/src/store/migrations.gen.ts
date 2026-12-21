@@ -245,5 +245,15 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797856825000,
     "hash": "092ff76315181850f94c67e981520b4121996cb3f89ce64525cf47ce66aa4228",
     "name": "20261221124025_run_settings"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `observations` ADD `appearance` text;",
+      "\nALTER TABLE `targets` DROP COLUMN `fingerprints`;"
+    ],
+    "bps": true,
+    "folderMillis": 1797858170000,
+    "hash": "c8323c92c10ad472700817001be8553d7bb497011ae08fcebdd7efb52ea6e962",
+    "name": "20261221130250_appearance_on_observations"
   }
 ]

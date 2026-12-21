@@ -2,6 +2,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
 import {designErrors} from '../errors/errors.js'
 import {SOLVED_KIND} from '../model/edge.js'
+import {readAppearance} from '../model/appearance.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
 import {heldStampings, placeInstances, readSrcTree} from '../identity/trees.js'
 import {
@@ -321,7 +322,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   }
   const nodes = [
     ...seenDesign(left),
-    ...seenPage(first.dom),
+    ...seenPage(first.dom, readAppearance(first.cssom)),
     ...seenStyles(first.cssom),
     ...seenStamped({stamps: first.stamps, route: input.page.route}),
   ]

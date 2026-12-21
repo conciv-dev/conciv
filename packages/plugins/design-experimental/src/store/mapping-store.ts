@@ -8,7 +8,7 @@ import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {edgeModels, SOLVED_KIND} from '../model/edge.js'
 import {mintFingerprint} from '../model/fingerprint.js'
-import {reviveMapping, type Fingerprints, type Mapping, type Revision} from '../model/mapping.js'
+import {reviveMapping, seenAt, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import {
   ordered,
@@ -27,7 +27,7 @@ import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
 import {CHECKOUT_SCOPED, objectId, type ObjectTarget} from './objects.js'
-import {mappingOfRows, rowsOfMapping, type EdgeWrite} from './rows.js'
+import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
 import {intervalOfObservation, type SeenNode} from './seen.js'
 import {ballots, edges, objects, observations, openings, runs, settings, targets} from './store-schema.js'
 
@@ -129,14 +129,30 @@ export const newestRevision = (db: StoreDatabase, target: number): Effect.Effect
       Effect.mapError(storeFailed),
     )
 
-const readFingerprints = (db: StoreDatabase, target: number): Effect.Effect<Fingerprints | null, DesignError> =>
+const readPrints = (
+  db: StoreDatabase,
+  target: number,
+  revision: Revision,
+): Effect.Effect<Readonly<Record<string, SeenPrint>>, DesignError> =>
   db
-    .select({fingerprints: targets.fingerprints})
-    .from(targets)
-    .where(eq(targets.id, target))
-    .limit(1)
+    .select({
+      model: objects.model,
+      key: objects.key,
+      fingerprint: observations.fingerprint,
+      appearance: observations.appearance,
+    })
+    .from(observations)
+    .innerJoin(objects, eq(observations.object, objects.id))
+    .where(and(eq(objects.target, target), eq(observations.revision, namedRun(revision))))
     .pipe(
-      Effect.map((found) => found[0]?.fingerprints ?? null),
+      Effect.map((rows) =>
+        Object.fromEntries(
+          rows.map((row): readonly [string, SeenPrint] => [
+            seenAt({model: row.model, key: row.key}),
+            {fingerprint: row.fingerprint, appearance: row.appearance},
+          ]),
+        ),
+      ),
       Effect.mapError(storeFailed),
     )
 
@@ -158,7 +174,8 @@ export const readRevision = (
       .where(and(eq(ballots.target, target), eq(ballots.revision, namedRun(revision))))
       .orderBy(ballots.seq)
       .pipe(Effect.mapError(storeFailed))
-    const fingerprints = yield* readFingerprints(db, target)
+    const prints = yield* readPrints(db, target, revision)
+    const fingerprints = carriedFingerprints({edges: edgeRows, prints})
     const stored = yield* Effect.try({
       try: () => mappingOfRows({edges: edgeRows, ballots: ballotRows, revision, fingerprints}),
       catch: (cause) => designErrors.STORE({detail: readDetail(cause)}),
@@ -534,20 +551,11 @@ export const mappingStoreLayer = (project: string) =>
           if (target === null) return {}
           const revision = yield* newestRevision(db, target)
           if (revision === null) return {}
-          const rows = yield* db
-            .select({model: objects.model, key: objects.key, fingerprint: observations.fingerprint})
-            .from(observations)
-            .innerJoin(objects, eq(observations.object, objects.id))
-            .where(
-              and(
-                eq(objects.target, target),
-                eq(observations.revision, namedRun(revision)),
-                isNotNull(observations.fingerprint),
-              ),
-            )
-            .pipe(Effect.mapError(storeFailed))
+          const prints = yield* readPrints(db, target, revision)
           return Object.fromEntries(
-            rows.flatMap((row) => (row.fingerprint === null ? [] : [[`${row.model}:${row.key}`, row.fingerprint]])),
+            Object.entries(prints).flatMap(([at, print]): readonly (readonly [string, string])[] =>
+              print.fingerprint === null ? [] : [[at, print.fingerprint]],
+            ),
           )
         })
 
@@ -621,6 +629,7 @@ export const mappingStoreLayer = (project: string) =>
                   boxH: node.box?.h ?? null,
                   text: node.text,
                   fingerprint: node.fingerprint,
+                  appearance: node.appearance,
                   unitKey: node.unitKey,
                   facts: node.facts,
                   at: stamped,
@@ -644,7 +653,6 @@ export const mappingStoreLayer = (project: string) =>
                   })),
                 )
                 for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)
-                yield* tx.update(targets).set({fingerprints: input.mapping.fingerprints}).where(eq(targets.id, target))
                 return named
               }),
             )

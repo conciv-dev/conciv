@@ -1,5 +1,15 @@
-import {edgeModels, EdgeSchema, type Ballot, type Edge, type EdgeKind, type EdgeReason} from '../model/edge.js'
 import {
+  edgeModels,
+  EdgeSchema,
+  SOLVED_KIND,
+  type Ballot,
+  type Edge,
+  type EdgeKind,
+  type EdgeReason,
+} from '../model/edge.js'
+import {
+  countPrints,
+  seenAt,
   standsAt,
   StoredMappingSchema,
   type Mapping,
@@ -11,7 +21,7 @@ import {
   type StoredMapping,
 } from '../model/mapping.js'
 import type {BallotRow, EdgeRow} from '../model/row.js'
-import type {Ref} from '../model/ref.js'
+import type {Model, Ref} from '../model/ref.js'
 import {objectId, type ObjectTarget} from './objects.js'
 
 const standsOn = (standing: Standing): Edge | null => {
@@ -116,6 +126,31 @@ export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly 
   const stood = new Set(mapping.standings.map((entry) => standsAt(entry.at)))
   if (mapping.edges.some((edge) => !stood.has(standsAt(edge)))) throw new Error(UNSTANDING)
   return rows
+}
+
+export type SeenPrint = {readonly fingerprint: string | null; readonly appearance: string | null}
+
+const standsOnRow = (row: EdgeRow): row is EdgeRow & {readonly rightKey: string} =>
+  row.rightKey !== null && (row.state === 'matched' || row.state === 'tentative')
+
+export const carriedFingerprints = (input: {
+  readonly edges: readonly EdgeRow[]
+  readonly prints: Readonly<Record<string, SeenPrint>>
+}): Fingerprints | null => {
+  const [leftModel, rightModel] = edgeModels(SOLVED_KIND)
+  const solved = input.edges.filter((row) => row.kind === SOLVED_KIND)
+  const printAt = (model: Model, key: string): SeenPrint | undefined => input.prints[seenAt({model, key})]
+  const paired = [
+    ...solved.map((row) => printAt(leftModel, row.leftKey)?.fingerprint ?? null),
+    ...solved.flatMap((row) => (standsOnRow(row) ? [printAt(rightModel, row.rightKey)?.fingerprint ?? null] : [])),
+  ]
+  if (paired.some((print) => print === null)) return null
+  const painted = solved.flatMap((row) => {
+    if (!standsOnRow(row)) return []
+    const print = printAt(rightModel, row.rightKey)?.appearance ?? null
+    return print === null ? [] : [print]
+  })
+  return countPrints([...paired, ...painted])
 }
 
 const readReason = (row: EdgeRow, ballots: readonly Ballot[]) => {

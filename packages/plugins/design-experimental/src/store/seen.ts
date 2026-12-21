@@ -1,4 +1,5 @@
 import type {PlacedStamp} from '../identity/trees.js'
+import type {Appearance} from '../model/appearance.js'
 import type {CssomNode, DomNode, FomNode, SrcNode} from '../model/nodes.js'
 import type {Model} from '../model/ref.js'
 import type {Box} from '../model/geometry.js'
@@ -34,6 +35,7 @@ export type SeenNode = {
   readonly box: Box | null
   readonly text: string | null
   readonly fingerprint: string | null
+  readonly appearance: string | null
   readonly unitKey: string | null
   readonly facts: Readonly<Record<string, unknown>> | null
 }
@@ -57,6 +59,7 @@ export const seenDesign = (tree: Tree<FomNode>): readonly SeenNode[] => {
     box: node.box,
     text: node.text?.content ?? null,
     fingerprint: node.fingerprint,
+    appearance: null,
     unitKey: null,
     facts: {
       kind: node.kind,
@@ -70,7 +73,7 @@ export const seenDesign = (tree: Tree<FomNode>): readonly SeenNode[] => {
   }))
 }
 
-export const seenPage = (tree: Tree<DomNode>): readonly SeenNode[] => {
+export const seenPage = (tree: Tree<DomNode>, appearance: Appearance): readonly SeenNode[] => {
   const parents = readParents(tree)
   return Object.entries(tree.byKey).map(([key, node]): SeenNode => ({
     model: 'dom',
@@ -80,6 +83,7 @@ export const seenPage = (tree: Tree<DomNode>): readonly SeenNode[] => {
     box: node.box,
     text: node.text,
     fingerprint: node.fingerprint,
+    appearance: appearance[key] ?? null,
     unitKey: null,
     facts: {role: node.role, label: node.label, marks: node.marks},
   }))
@@ -93,6 +97,7 @@ const anchor = (model: Model, key: string): SeenNode => ({
   box: null,
   text: null,
   fingerprint: null,
+  appearance: null,
   unitKey: null,
   facts: null,
 })
