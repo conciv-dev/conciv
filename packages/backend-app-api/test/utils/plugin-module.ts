@@ -2,7 +2,8 @@ import {cp} from 'node:fs/promises'
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
-import {ConfigProvider, Effect, Layer, type Scope} from 'effect'
+import {Clock, ConfigProvider, Effect, Latch, Layer, type Scope} from 'effect'
+import {TestClock} from 'effect/testing'
 import {effectiveLogs} from '@conciv/types/config-types'
 import {LogSettings} from '@internal/log/server'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -12,6 +13,22 @@ export const temporaryPlugins = Effect.promise(async () => {
   const directory = tempDir('plugins-')
   await cp(new URL('../fixtures/plugins/', import.meta.url), directory, {recursive: true})
   return directory
+})
+
+export const pausedClock = Effect.gen(function* () {
+  const base = yield* TestClock.make()
+  const sleeping = yield* Latch.make()
+  const woken = yield* Latch.make()
+  const clock: Clock.Clock = {
+    ...base,
+    sleep: (duration) => sleeping.open.pipe(Effect.andThen(woken.await), Effect.andThen(base.adjust(duration))),
+  }
+  return {
+    sleeping: sleeping.await,
+    slept: () => sleeping.isOpen(),
+    wake: woken.open,
+    provide: Effect.provideService(Clock.Clock, clock),
+  }
 })
 
 const logs = LogSettings.layer(effectiveLogs({env: {}, project: {}, global: {}, config: {level: 'off'}}), {

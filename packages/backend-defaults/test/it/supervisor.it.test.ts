@@ -98,8 +98,8 @@ describe.concurrent('a plugin that fails to load', () => {
     {name: 'setup-throws', error: /setup exploded/, detail: /^Error: setup exploded\n/},
     {
       name: 'does-not-strip',
-      error: /^Plugin failed to load$/,
-      detail: /^SyntaxError: TypeScript enum is not supported in strip-only mode/,
+      error: /^The plugin entry file:\/\/.*\/does-not-strip\/server\.ts can't be imported$/,
+      detail: /SyntaxError: TypeScript enum is not supported in strip-only mode/,
     },
   ])(
     'the plugin $name fails alone, the engine lists why and the activation names the same reason',
