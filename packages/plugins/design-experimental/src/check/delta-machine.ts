@@ -1,5 +1,5 @@
 import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
-import {readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
+import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
 import type {Escape} from '../hints/escape.js'
 import type {Bleed, Flow, Gap, Pad} from '../hints/flow.js'
 import {
@@ -120,12 +120,15 @@ const scoreReflow = (input: {readonly hint: Reflow; readonly dom: DomNode; reado
 
 const PAINTS_ITSELF_OR_NOT = 2
 
+const ONE_MORE_FOR_GENERIC = 1
+
 const scoreControl = (hint: Control, dom: DomNode): Outcome => {
   const role = readPageRole(dom)
+  if (!pageCouldTake({role: hint.role, dom})) return {verdict: 'advisory', observed: role, alternatives: ONE}
   return {
     verdict: role === hint.role ? 'honoured' : 'violated',
     observed: role,
-    alternatives: ROLES_THE_PAGE_CAN_TAKE,
+    alternatives: ROLES_THE_PAGE_CAN_TAKE.length + ONE_MORE_FOR_GENERIC,
   }
 }
 

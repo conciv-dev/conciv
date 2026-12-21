@@ -6,7 +6,7 @@ import {readHints} from '../../src/hints/hint-reader.js'
 import {HINT_KINDS, HintSchema} from '../../src/hints/hint.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import type {CssomNode, DomNode, FomKind, FomNode, Measured} from '../../src/model/nodes.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
@@ -17,12 +17,12 @@ describe('the control hint', () => {
 
   const NO_STAMPS: readonly PageStamp[] = []
 
-  const designed = (name: string) => {
+  const designed = (name: string, kind: FomKind) => {
     const frame: FomNode = {
       key: 'nav',
       fingerprint: null,
       name,
-      kind: 'frame',
+      kind,
       box: {x: 0, y: 0, w: 600, h: 48},
       text: null,
       fills: [],
@@ -40,7 +40,7 @@ describe('the control hint', () => {
     return {root: frame, byKey: {nav: frame}}
   }
 
-  const rendered = (tag: string) => {
+  const rendered = (tag: string, role: string | null) => {
     const node: DomNode = {
       key: '0',
       fingerprint: null,
@@ -49,7 +49,7 @@ describe('the control hint', () => {
       text: null,
       rendered: null,
       marks: [],
-      role: null,
+      role,
       label: null,
       children: [],
     }
@@ -78,11 +78,16 @@ describe('the control hint', () => {
     standing: {state: 'matched', edge, runs: 2},
   })
 
-  const read = (input: {readonly name: string; readonly tag: string}) => {
+  const read = (input: {
+    readonly name: string
+    readonly tag: string
+    readonly kind?: FomKind
+    readonly role?: string
+  }) => {
     const edges = [pairedTo('nav', '0')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
-    const design = designed(input.name)
-    const page = rendered(input.tag)
+    const design = designed(input.name, input.kind ?? 'frame')
+    const page = rendered(input.tag, input.role ?? null)
     const cssom = styled()
     const measured: Measured = {
       width: 1280,
@@ -137,7 +142,35 @@ describe('the control hint', () => {
     const built = read({name: 'Slider', tag: 'div'})
 
     expect(built.hints).toMatchObject([{role: 'slider', behaviours: ['drag', 'arrow-keys']}])
-    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'generic'}])
+    expect(built.deltas).toMatchObject([{honoured: 'advisory', observed: 'generic'}])
+  })
+
+  it('says nothing about a group named after a control, because a group states no control, only the layer it bags', () => {
+    const built = read({name: 'Link', kind: 'group', tag: 'div'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('says nothing about the shape under a field, because a rectangle is the surface a control sits on and not the control', () => {
+    const built = read({name: 'Input', kind: 'vector', tag: 'div'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('reports a role no tag takes as advisory, because the page can carry it on a node below the one the design paired to', () => {
+    const built = read({name: 'Checkbox', kind: 'instance', tag: 'div'})
+
+    expect(built.hints).toMatchObject([{role: 'checkbox', behaviours: ['toggle']}])
+    expect(built.deltas).toMatchObject([{honoured: 'advisory', observed: 'generic'}])
+  })
+
+  it('reports a departure where the page declares a role of its own, because it took one role over the one the design named', () => {
+    const built = read({name: 'Checkbox', kind: 'instance', tag: 'div', role: 'switch'})
+
+    expect(built.hints).toMatchObject([{role: 'checkbox'}])
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'switch'}])
   })
 
   it('says nothing where the tag the page renders already takes the role the design names', () => {
