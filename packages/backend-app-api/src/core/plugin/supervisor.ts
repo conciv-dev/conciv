@@ -67,7 +67,7 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
       Effect.catchCause((cause) => {
         const ref = `err_${crypto.randomUUID().slice(0, 8)}`
         const error = Cause.squash(cause)
-        return Log.warn('failed to load plugin', {target: operation.target, ref, cause}).pipe(
+        return Log.warn('failed to load plugin', {target: operation.target, ref, detail: Cause.pretty(cause)}).pipe(
           Effect.as({error: isLoadError(error) ? error.message : 'Plugin failed to load', ref}),
         )
       }),

@@ -1,4 +1,5 @@
 import {describe} from 'vitest'
+import {makeRpcClient} from '@conciv/client'
 import {test} from '../utils/engine-test.js'
 import {listerPlugin} from '@internal/engine-kit'
 
@@ -92,22 +93,38 @@ describe.concurrent('a plugin that fails to load', () => {
     {
       name: 'bad-export',
       error: /^Plugin must export a default definition with an id and an effect or setup function\.$/,
+      detail: /Plugin must export a default definition/,
     },
-    {name: 'setup-throws', error: /setup exploded/},
-    {name: 'does-not-strip', error: /^Plugin failed to load$/},
-  ])('the plugin $name fails alone and the engine lists why', async ({name, error}, {createEngine, expect}) => {
-    const engine = await createEngine({plugins: [lister, `./test/fixtures/plugins/${name}`]})
+    {name: 'setup-throws', error: /setup exploded/, detail: /^Error: setup exploded\n/},
+    {
+      name: 'does-not-strip',
+      error: /^Plugin failed to load$/,
+      detail: /^SyntaxError: TypeScript enum is not supported in strip-only mode/,
+    },
+  ])(
+    'the plugin $name fails alone, the engine lists why and the activation names the same reason',
+    async ({name, error, detail}, {createEngine, expect}) => {
+      const engine = await createEngine({logLevel: 'warn', plugins: [lister, `./test/fixtures/plugins/${name}`]})
+      const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
 
-    expect(await engine.session.tool('list_plugins').call({})).toEqual({
-      plugins: expect.arrayContaining([
-        expect.objectContaining(active),
+      expect(await engine.session.tool('list_plugins').call({})).toEqual({
+        plugins: expect.arrayContaining([
+          expect.objectContaining(active),
+          expect.objectContaining({
+            source: {type: 'local', path: expect.stringContaining(`/test/fixtures/plugins/${name}`)},
+            state: expect.objectContaining({status: 'failed', error: expect.stringMatching(error)}),
+          }),
+        ]),
+      })
+      const activation = await rpc.logs.query({where: 'message == "plugins.activate"', limit: 10})
+      expect(activation.events).toEqual([
         expect.objectContaining({
-          source: {type: 'local', path: expect.stringContaining(`/test/fixtures/plugins/${name}`)},
-          state: expect.objectContaining({status: 'failed', error: expect.stringMatching(error)}),
+          level: 'warn',
+          data: expect.objectContaining({detail: expect.stringMatching(detail)}),
         }),
-      ]),
-    })
-  })
+      ])
+    },
+  )
 
   test('a plugin folder with no entry is skipped and not listed', async ({createEngine, expect}) => {
     const engine = await createEngine({plugins: [lister, './test/fixtures/plugins/no-entry']})
