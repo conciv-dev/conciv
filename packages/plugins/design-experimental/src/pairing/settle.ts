@@ -11,7 +11,7 @@ import {
   type Mapping,
   type Revision,
 } from '../model/mapping.js'
-import type {DomNode, FomNode} from '../model/nodes.js'
+import type {CssomNode, DomNode, FomNode} from '../model/nodes.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
@@ -43,6 +43,7 @@ export type SettleAnswer = Answer<Mapping> & {
   readonly paired: boolean
   readonly design: Tree<FomNode>
   readonly page: Tree<DomNode> | null
+  readonly cssom: Tree<CssomNode> | null
   readonly stamps: readonly PageStamp[]
 }
 
@@ -120,6 +121,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       paired: false,
       design: left,
       page: null,
+      cssom: null,
       stamps: NO_STAMPS,
     } satisfies SettleAnswer
   }
@@ -145,6 +147,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       paired: false,
       design: left,
       page: first.dom,
+      cssom: first.cssom,
       stamps: first.stamps,
     } satisfies SettleAnswer
   }
@@ -182,6 +185,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       paired: false,
       design: left,
       page: first.dom,
+      cssom: first.cssom,
       stamps: first.stamps,
     } satisfies SettleAnswer
   }
@@ -232,6 +236,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     paired: true,
     design: left,
     page: first.dom,
+    cssom: first.cssom,
     stamps: first.stamps,
   } satisfies SettleAnswer
 })

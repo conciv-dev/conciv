@@ -56,6 +56,7 @@ export const designGetTool = (input: {
           : readHints({
               design: settled.design,
               page: settled.page,
+              cssom: settled.cssom,
               mapping: settled.value,
               dialect,
               resolver,

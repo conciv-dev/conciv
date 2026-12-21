@@ -162,6 +162,7 @@ describe('the check reads a built region against the design it came from', () =>
     const hints = readHints({
       design,
       page: {root, byKey: {'0': root, '1': left, '2': right}},
+      cssom: built.cssom,
       mapping,
       dialect: DIALECT,
       resolver: ladderResolver,
