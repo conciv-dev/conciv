@@ -7,9 +7,9 @@ export const ONE_PIXEL_PNG =
 
 export const SHOT_SESSION = SessionId.make('ses_shots')
 
-export const SHOT_PAGE = {route: '/pricing', tab: 'tab_shots'}
+const SHOT_TAB = BrowserTab.shape.id.parse('tab_9535e222-f724-48ac-8009-4c90c14ac2ed')
 
-const SHOT_TAB = BrowserTab.shape.id.parse('tab_shots')
+export const SHOT_PAGE = {route: '/pricing', tab: SHOT_TAB}
 
 export const SHOT_DEADLINE = {ms: 5_000}
 
