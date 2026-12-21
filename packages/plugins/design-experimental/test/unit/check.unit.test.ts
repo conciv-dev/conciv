@@ -99,6 +99,7 @@ describe('the check reads a built region against the design it came from', () =>
     tag: 'div',
     box: {x, y: 16, w, h: 40},
     text: null,
+    rendered: null,
     marks: [],
     role: null,
     label: null,
@@ -114,6 +115,7 @@ describe('the check reads a built region against the design it came from', () =>
     tag: 'div',
     box: {x: 0, y: 0, w: 600, h: 72},
     text: null,
+    rendered: null,
     marks: [],
     role: null,
     label: null,
@@ -445,8 +447,10 @@ describe('the check reads a built region against the design it came from', () =>
     page: {model: 'dom', key: '0'},
     channel: 'length',
     property: input.property,
-    spacing: input.property === GAP_PROPERTY ? {design: spacedInside(input.design), page: spacedInside(input.page)} : null,
-    inset: input.property === GAP_PROPERTY ? null : {design: spacedAround(input.design), page: spacedAround(input.page)},
+    spacing:
+      input.property === GAP_PROPERTY ? {design: spacedInside(input.design), page: spacedInside(input.page)} : null,
+    inset:
+      input.property === GAP_PROPERTY ? null : {design: spacedAround(input.design), page: spacedAround(input.page)},
     size: null,
     separation: null,
     paint: null,

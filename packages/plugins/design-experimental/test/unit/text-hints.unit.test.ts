@@ -6,6 +6,7 @@ import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
 import type {TextCase} from '../../src/model/typography.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
@@ -78,6 +79,7 @@ describe('the words a design states are read against the words the page renders'
       tag: 'span',
       box: {x: 16, y: 16, w: 200, h: 40},
       text,
+      rendered: text,
       marks: [],
       role: null,
       label: null,
@@ -89,6 +91,7 @@ describe('the words a design states are read against the words the page renders'
       tag: 'div',
       box: {x: 0, y: 0, w: 600, h: 72},
       text: null,
+      rendered: text,
       marks: [],
       role: null,
       label: null,
@@ -104,6 +107,7 @@ describe('the words a design states are read against the words the page renders'
       tag: 'em',
       box: {x: 16, y: 16, w: 90, h: 40},
       text: said.first,
+      rendered: said.first,
       marks: [],
       role: null,
       label: null,
@@ -115,17 +119,20 @@ describe('the words a design states are read against the words the page renders'
       tag: 'strong',
       box: {x: 110, y: 16, w: 106, h: 40},
       text: said.second,
+      rendered: said.second,
       marks: [],
       role: null,
       label: null,
       children: [],
     }
+    const whole = `${said.first} ${said.second}`
     const link: DomNode = {
       key: '1',
       fingerprint: null,
       tag: 'a',
       box: {x: 16, y: 16, w: 200, h: 40},
       text: null,
+      rendered: whole,
       marks: [],
       role: null,
       label: null,
@@ -137,12 +144,53 @@ describe('the words a design states are read against the words the page renders'
       tag: 'div',
       box: {x: 0, y: 0, w: 600, h: 72},
       text: null,
+      rendered: whole,
       marks: [],
       role: null,
       label: null,
       children: [link],
     }
     return {root, byKey: {'0': root, '1': link, '2': first, '3': second}}
+  }
+
+  const renderedMixed = (said: {readonly own: string; readonly inner: string; readonly whole: string}) => {
+    const inner: DomNode = {
+      key: '2',
+      fingerprint: null,
+      tag: 'em',
+      box: {x: 90, y: 16, w: 60, h: 40},
+      text: said.inner,
+      rendered: said.inner,
+      marks: [],
+      role: null,
+      label: null,
+      children: [],
+    }
+    const line: DomNode = {
+      key: '1',
+      fingerprint: null,
+      tag: 'h1',
+      box: {x: 16, y: 16, w: 200, h: 40},
+      text: said.own,
+      rendered: said.whole,
+      marks: [],
+      role: null,
+      label: null,
+      children: [inner],
+    }
+    const root: DomNode = {
+      key: '0',
+      fingerprint: null,
+      tag: 'div',
+      box: {x: 0, y: 0, w: 600, h: 72},
+      text: null,
+      rendered: said.whole,
+      marks: [],
+      role: null,
+      label: null,
+      children: [line],
+    }
+    return {root, byKey: {'0': root, '1': line, '2': inner}}
   }
 
   const styled = (key: string): CssomNode => ({
@@ -177,16 +225,20 @@ describe('the words a design states are read against the words the page renders'
     standing: {state: 'matched', edge, runs: 2},
   })
 
-  const read = (input: {readonly says: string | null; readonly case: TextCase; readonly renders: string | null}) => {
-    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
+  const scored = (input: {
+    readonly says: string | null
+    readonly case: TextCase
+    readonly page: Tree<DomNode>
+    readonly at: string
+  }) => {
+    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', input.at)]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const design = designed({content: input.says, case: input.case})
-    const page = rendered(input.renders)
     const cssom = bare()
-    const measured: Measured = {width: 1280, dom: page, cssom, stamps: NO_STAMPS}
+    const measured: Measured = {width: 1280, dom: input.page, cssom, stamps: NO_STAMPS}
     const hints = readHints({
       design,
-      page,
+      page: input.page,
       cssom,
       mapping,
       dialect: DIALECT,
@@ -213,47 +265,23 @@ describe('the words a design states are read against the words the page renders'
     }
   }
 
+  const read = (input: {readonly says: string | null; readonly case: TextCase; readonly renders: string | null}) =>
+    scored({says: input.says, case: input.case, page: rendered(input.renders), at: '1'})
+
   const readAcross = (input: {
     readonly says: string
     readonly case: TextCase
     readonly first: string
     readonly second: string
     readonly at: string
-  }) => {
-    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', input.at)]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
-    const design = designed({content: input.says, case: input.case})
-    const page = renderedAcross({first: input.first, second: input.second})
-    const cssom = bare()
-    const measured: Measured = {width: 1280, dom: page, cssom, stamps: NO_STAMPS}
-    const hints = readHints({
-      design,
-      page,
-      cssom,
-      mapping,
-      dialect: DIALECT,
-      resolver: ladderResolver,
-      unit: null,
-      region: REGION,
-    })
-    const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        region: REGION,
-      },
-      null,
-    ).deltas
-    return {
-      hints: hints.filter((hint) => hint.kind === 'text'),
-      deltas: deltas.filter((delta) => delta.hint.kind === 'text'),
-    }
-  }
+  }) => scored({says: input.says, case: input.case, page: renderedAcross(input), at: input.at})
+
+  const readMixed = (input: {
+    readonly says: string
+    readonly own: string
+    readonly inner: string
+    readonly whole: string
+  }) => scored({says: input.says, case: 'original', page: renderedMixed(input), at: '1'})
 
   it('carries both strings and names the difference where the page renders words the design does not state', () => {
     const built = read({says: 'JULIA HUANG', case: 'original', renders: 'Nothing like what it said'})
@@ -329,5 +357,29 @@ describe('the words a design states are read against the words the page renders'
 
     expect(built.hints).toMatchObject([{kind: 'text', renders: 'Hwang', difference: 'different-words'}])
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Hwang'}])
+  })
+
+  it('reads a container in the order the page renders it, not its own text before its children', () => {
+    const built = readMixed({
+      says: 'Artist Redefining Architecture with AI-Driven Design',
+      own: 'Artist Redefining with AI-Driven Design',
+      inner: 'Architecture',
+      whole: 'Artist Redefining Architecture with AI-Driven Design',
+    })
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('leaves a container unread where the page reports fewer letters than the texts under it carry', () => {
+    const built = readMixed({
+      says: 'Artist Redefining Architecture with AI-Driven Design',
+      own: 'Artist Redefining with AI-Driven Design',
+      inner: 'Architecture',
+      whole: 'Artist Redefining Architecture with AI-Dri',
+    })
+
+    expect(built.hints).toMatchObject([{kind: 'text', difference: 'unread', renders: null}])
+    expect(built.deltas).toMatchObject([{honoured: 'advisory', observed: null}])
   })
 })
