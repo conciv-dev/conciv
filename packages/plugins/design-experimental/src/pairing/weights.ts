@@ -1,8 +1,6 @@
 import type {Tolerances} from '../model/nodes.js'
 import type {Candidacy} from '../services/candidates.js'
 import {
-  KEPT_FRAMING,
-  KEPT_NEARNESS,
   measureOverlap,
   measureSpread,
   NO_SHIFT,
@@ -15,7 +13,7 @@ import {
 } from './geometry.js'
 import {drawPairs, SAMPLES} from './noise.js'
 import {address, type Sided} from './sides.js'
-import {KEPT_TEXT, readsText, type TextReading, type TextStrategy} from './text.js'
+import {readsText, type TextReading, type TextStrategy} from './text.js'
 
 export type Raw = {
   readonly geometry: number
@@ -203,10 +201,3 @@ export const fitTermsWith = (input: {
   const agreement = readAgreement({left, rightByAddress, candidacy, shift, scale, reading, nearness})
   return {shift, vote, scale, chance, agreement, weights: readWeights(agreement, chance), reading}
 }
-
-export const fitTerms = (input: {
-  readonly left: readonly Sided[]
-  readonly right: readonly Sided[]
-  readonly candidacy: Candidacy
-  readonly rules: Tolerances
-}): Fitted => fitTermsWith({...input, strategy: KEPT_TEXT, nearness: KEPT_NEARNESS, frame: KEPT_FRAMING})
