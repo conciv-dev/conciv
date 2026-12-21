@@ -9,7 +9,7 @@ import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer} from './corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
-import {readArrangement, readHints} from '../../src/hints/hint-reader.js'
+import {readArrangement, readHints, readImagePaint, statesMedia} from '../../src/hints/hint-reader.js'
 import type {Arrangement} from '../../src/hints/reflow.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Counts, Delta} from '../../src/model/check.js'
@@ -63,7 +63,8 @@ export const CHANNELS: readonly [
   'flow',
   'reflow',
   'paint',
-] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint']
+  'media',
+] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint', 'media']
 
 export type Channel = (typeof CHANNELS)[number]
 
@@ -179,6 +180,13 @@ const statedTextPaint = ({node}: Stated): string | null => {
   return `states the text painted rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
 }
 
+const statedMedia = ({node}: Stated): string | null => {
+  if (!statesMedia(node) || node.box.w <= NONE || node.box.h <= NONE) return null
+  const paint = readImagePaint(node)
+  const box = `${String(node.box.w)} by ${String(node.box.h)}`
+  return `states a ${box} image box with ${paint === null ? 'no fit' : paint.fit}`
+}
+
 const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
@@ -189,6 +197,7 @@ const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   flow: statedFlow,
   reflow: statedReflow,
   paint: statedTextPaint,
+  media: statedMedia,
 }
 
 const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
@@ -250,7 +259,8 @@ const RUN_GAPS: readonly string[] = [
   'paint: the paint kind emits only once a colour token names the design colour, so this channel carries a dialect of one colour token in its baseline and in its deviation both; the verdict comes from the same painted scorer the fill channel reaches through the escape tier, and what this channel adds is that readPaint names the token rather than stating the hex',
   'align: the align reader needs a node in its place, so the align channel is the one STATES answers from a parent and the siblings beside it rather than from the node alone, and the page is deviated by pulling the last child back against the one before it rather than by a declaration, because readAlign reads the boxes and no margin the page declares',
   'escape: every escape this corpus reaches is already deviated under another name, the gap channel taking column-gap, the font size channel font-size and the fill channel background-color; a pad escape wants a design stating a non-zero padding and figma3-tagged-nodes states 0/0/0/0 on each of its four auto-layout frames, and the unit escape wants three distinct stated spacings where this design states one, 24px',
-  'locality: the fill channel deviates the page root, whose subtree is 50 of 51 page nodes, so nothing moving outside it says almost nothing; gap covers 17 of 51 and reflow 10, flow and padding 9, and retext, font size and paint one each',
+  'locality: the fill channel deviates the page root, whose subtree is 50 of 51 page nodes, so nothing moving outside it says almost nothing; gap covers 17 of 51 and reflow 10, flow and padding 9, and retext, font size, paint and media one each',
+  'media: the fit is the only media fact this corpus can compare, because its cssom carries no width, no height and no aspect-ratio and its dom rows carry no natural size, so a run observes nothing of the ratio, the size or the mark the hint states beside it; the design node it names states a crop, which the corpus reader reads as an image paint fitting cover, and the page declares no object-fit at all, so the undeviated reading is advisory:unstated and only a declared fit reaches a verdict',
   'padding: a stated zero the page already agrees with is deliberately not emitted, so an undeviated page carries no pad hint by design and not by defect, and this run reaches the pad path only once a deviation creates one, observing nothing of the zero-area filter and nothing of the whole-inset rejection in readPad',
   'gap: the design states a 24px gap that resolves to an escape, so every gap finding here is scored by the escape tier, which compares lengths; a token amount and none are now compared by length too, and only a relation still reaches grouping, a path no run of this test takes, so a run observes nothing about whether gap reports a departure once its amount is a relation',
   'font size: the channel pairs to the page key 6, a marked-up fragment of the text run the design states, so a finding there reads the size that fragment inherits and not the size the whole run renders',
