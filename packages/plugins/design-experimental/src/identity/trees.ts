@@ -1,5 +1,6 @@
 import type {Edge} from '../model/edge.js'
 import {mintFingerprint} from '../model/fingerprint.js'
+import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
 import type {ComNode, Props, SrcNode} from '../model/nodes.js'
 import type {KeyedFile, KeyedOpening} from '../model/opening.js'
 import type {Tree} from '../model/tree.js'
@@ -172,3 +173,34 @@ export const stampEdges = (stamps: readonly PageStamp[]): readonly Edge[] =>
       relation: 'related',
     }),
   ])
+
+const FIRST_RUN = 1
+
+export type Stampings = {
+  readonly edges: readonly Edge[]
+  readonly standings: readonly StandingEntry[]
+  readonly dropped: readonly string[]
+}
+
+export const heldStampings = (input: {
+  readonly stamps: readonly PageStamp[]
+  readonly anchored: ReadonlySet<string>
+}): Stampings => {
+  const edges: Edge[] = []
+  const standings: StandingEntry[] = []
+  const dropped: string[] = []
+  const stood = new Set<string>()
+  for (const edge of stampEdges(input.stamps)) {
+    const at = edgeStanding(edge)
+    const where = standsAt(at)
+    if (stood.has(where)) continue
+    if (!input.anchored.has(seenAt(edge.left)) || !input.anchored.has(seenAt(edge.right))) {
+      dropped.push(where)
+      continue
+    }
+    stood.add(where)
+    edges.push(edge)
+    standings.push({at, standing: {state: 'matched', edge, runs: FIRST_RUN}})
+  }
+  return {edges, standings, dropped}
+}

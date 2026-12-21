@@ -6,7 +6,8 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta, Scored} from '../model/check.js'
-import {keysKnown, type Mapping} from '../model/mapping.js'
+import {SOLVED_KIND} from '../model/edge.js'
+import {keysKnown, mappingOfKind, type Mapping} from '../model/mapping.js'
 import type {DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
@@ -138,7 +139,7 @@ export const designCheckTool = (input: {
         region: args.region,
         deadline: CHECK_DEADLINE,
       })
-      const stored = yield* store.read({route: page.route, design})
+      const stored = mappingOfKind(yield* store.read({route: page.route, design}), SOLVED_KIND)
       const complete = measured.complete && measured.value.length > 0
       const [first] = measured.value
       const built = first?.dom ?? null

@@ -45,6 +45,7 @@ export {
   type Stamp,
 } from './identity/stamp-machine.js'
 export {
+  heldStampings,
   keyedOpenings,
   placeInstances,
   readComTree,
@@ -54,6 +55,7 @@ export {
   type Duplicated,
   type Instanced,
   type PlacedStamp,
+  type Stampings,
 } from './identity/trees.js'
 export * from './pairing/layout-machine.js'
 export * from './model/anchor.js'
@@ -111,13 +113,16 @@ export {keepImage, readImage, type ImageRead, type ImageRef} from './store/image
 export {comparePixels, perceptualThreshold, type Difference} from './raster/compare.js'
 export {decodeImage, loadPhoton, sniffedFormat, type Photon} from './raster/decode.js'
 export {createRaster, readPng, writePng, type Pixels, type Raster, type Rgb} from './raster/raster.js'
-export {objectId, refObjectId, type ObjectTarget} from './store/objects.js'
+export {CHECKOUT_SCOPED, objectId, refObjectId, sourceObjectId, type ObjectTarget} from './store/objects.js'
 export {
   intervalOfObservation,
   observationOfWidth,
   PAGE_OBSERVATION,
+  seenComponents,
   seenDesign,
   seenPage,
+  seenSource,
+  seenStyles,
   type SeenNode,
   type WidthInterval,
 } from './store/seen.js'

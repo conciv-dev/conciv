@@ -80,6 +80,16 @@ export const reviveMapping = (stored: StoredMapping): Mapping => {
   }
 }
 
+export const mappingOfKind = (mapping: Mapping | null, kind: EdgeKind): Mapping | null =>
+  mapping === null
+    ? null
+    : reviveMapping({
+        edges: mapping.edges.filter((edge) => edge.kind === kind),
+        standings: mapping.standings.filter((entry) => entry.at.kind === kind),
+        revision: mapping.revision,
+        fingerprints: mapping.fingerprints,
+      })
+
 export const persistMapping = (mapping: Mapping): StoredMapping => ({
   edges: mapping.edges,
   standings: mapping.standings,

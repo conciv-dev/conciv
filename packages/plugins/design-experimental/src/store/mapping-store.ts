@@ -6,7 +6,7 @@ import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
-import {edgeModels} from '../model/edge.js'
+import {edgeModels, SOLVED_KIND} from '../model/edge.js'
 import {reviveMapping, type Fingerprints, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import {
@@ -24,7 +24,7 @@ import type {RunFacts, RunPairs} from '../model/run.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
-import {objectId, type ObjectTarget} from './objects.js'
+import {CHECKOUT_SCOPED, objectId, type ObjectTarget} from './objects.js'
 import {mappingOfRows, rowsOfMapping, type EdgeWrite} from './rows.js'
 import {intervalOfObservation, type SeenNode} from './seen.js'
 import {ballots, edges, objects, observations, openings, runs, targets} from './store-schema.js'
@@ -517,7 +517,7 @@ export const mappingStoreLayer = (project: string) =>
           const revision = yield* db
             .transaction((tx) =>
               Effect.gen(function* () {
-                for (const batch of chunked(known))
+                for (const batch of chunked(known.filter((one) => !CHECKOUT_SCOPED.includes(one.model))))
                   yield* tx
                     .insert(objects)
                     .values(batch.map((one) => ({...one, target, firstSeen: stamped, lastSeen: stamped})))
@@ -525,6 +525,11 @@ export const mappingStoreLayer = (project: string) =>
                       target: [objects.target, objects.model, objects.key],
                       set: {lastSeen: stamped},
                     })
+                for (const batch of chunked(known.filter((one) => CHECKOUT_SCOPED.includes(one.model))))
+                  yield* tx
+                    .insert(objects)
+                    .values(batch.map((one) => ({...one, target, firstSeen: stamped, lastSeen: stamped})))
+                    .onConflictDoUpdate({target: objects.id, set: {lastSeen: stamped}})
                 const made = yield* tx
                   .insert(runs)
                   .values(
@@ -534,7 +539,7 @@ export const mappingStoreLayer = (project: string) =>
                       design: input.design,
                       observation,
                       run: input.run,
-                      pairs: pairsOfRows(rows),
+                      pairs: pairsOfRows(rows.filter((row) => row.kind === SOLVED_KIND)),
                       at: stamped,
                     }),
                   )
@@ -722,7 +727,7 @@ export const mappingStoreLayer = (project: string) =>
           const written = yield* db
             .select({pairs: count(edges.seq)})
             .from(edges)
-            .where(and(eq(edges.target, target), eq(edges.revision, input.revision)))
+            .where(and(eq(edges.target, target), eq(edges.revision, input.revision), eq(edges.kind, SOLVED_KIND)))
             .pipe(Effect.mapError(storeFailed))
           if ((written[0]?.pairs ?? 0) !== input.pairs) return
           yield* db
@@ -763,7 +768,14 @@ export const mappingStoreLayer = (project: string) =>
                 eq(edges.leftKey, ballots.leftKey),
               ),
             )
-            .where(and(eq(edges.target, target), eq(edges.revision, revision), isNotNull(edges.margin)))
+            .where(
+              and(
+                eq(edges.target, target),
+                eq(edges.revision, revision),
+                eq(edges.kind, SOLVED_KIND),
+                isNotNull(edges.margin),
+              ),
+            )
             .groupBy(band, edges.state)
             .pipe(Effect.mapError(storeFailed))
           return foldBands(input.bands, tallies)

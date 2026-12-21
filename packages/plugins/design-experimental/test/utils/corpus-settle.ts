@@ -18,7 +18,7 @@ import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
 export const corpusSettleServices = (input: {readonly project: string; readonly directory: string}) =>
   Layer.mergeAll(
     mappingStoreLayer(input.project).pipe(
-      Layer.provide(Layer.merge(storeDbLayer(join(input.directory, 'store')), celLayer)),
+      Layer.provideMerge(Layer.merge(storeDbLayer(join(input.directory, 'store')), celLayer)),
       Layer.provide(NodeFileSystem.layer),
     ),
     corpusDesignSourceLayer,

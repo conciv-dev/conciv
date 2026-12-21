@@ -1,18 +1,23 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
 import {designErrors} from '../errors/errors.js'
+import {SOLVED_KIND} from '../model/edge.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
+import {heldStampings, placeInstances, readSrcTree} from '../identity/trees.js'
 import {
   contentMoved,
   keysKnown,
+  mappingOfKind,
   persistMapping,
   printsMoved,
   readPairedFingerprints,
   reviveMapping,
+  seenAt,
   type Mapping,
   type Revision,
 } from '../model/mapping.js'
 import type {CssomNode, DomNode, FomNode} from '../model/nodes.js'
+import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js'
@@ -27,7 +32,15 @@ import {ScorerFactory} from '../services/scorer.js'
 import type {CallerSession} from '../services/session.js'
 import {Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
-import {observationOfWidth, seenDesign, seenPage} from '../store/seen.js'
+import {
+  observationOfWidth,
+  seenComponents,
+  seenDesign,
+  seenPage,
+  seenSource,
+  seenStyles,
+  type SeenNode,
+} from '../store/seen.js'
 import type {DesignRef, PageRef, Pasted, Region} from '../tools/schemas.js'
 
 export type SettleInput = {
@@ -61,6 +74,20 @@ export type SettleServices =
   | Stabiliser
 
 const NO_STAMPS: readonly PageStamp[] = []
+
+const NO_OPENINGS: readonly KeyedFile[] = []
+
+const NO_SEEN: readonly SeenNode[] = []
+
+const NOTHING_STAMPED = 0
+
+const seenStamped = (input: {readonly stamps: readonly PageStamp[]; readonly route: string}): readonly SeenNode[] =>
+  input.stamps.length === NOTHING_STAMPED
+    ? NO_SEEN
+    : [
+        ...seenComponents(placeInstances(input.stamps).placed),
+        ...seenSource(readSrcTree({stamps: input.stamps, openings: NO_OPENINGS, route: input.route})),
+      ]
 
 const UNMEASURED: Revision = 'unmeasured'
 
@@ -168,7 +195,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   })
   const measuredAt = yield* Clock.currentTimeMillis
   yield* sayUnserved({route: input.page.route, design: input.design.file}, measured.unserved)
-  const stored = yield* store.read(target)
+  const stored = mappingOfKind(yield* store.read(target), SOLVED_KIND)
   const [first] = measured.value
   if (left === null) return answeredWithoutDesign({stored, measured, unreached})
   if (first === undefined) {
@@ -283,11 +310,28 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     },
     traceId: span === null ? null : span.traceId,
   }
+  const nodes = [
+    ...seenDesign(left),
+    ...seenPage(first.dom),
+    ...seenStyles(first.cssom),
+    ...seenStamped({stamps: first.stamps, route: input.page.route}),
+  ]
+  const stampings = heldStampings({stamps: first.stamps, anchored: new Set(nodes.map((node) => seenAt(node)))})
+  if (stampings.dropped.length > NOTHING_STAMPED)
+    yield* Log.warn('design kept a stamped correspondence out of the store because no producer named its node', {
+      route: input.page.route,
+      design: input.design.file,
+      dropped: stampings.dropped,
+    })
   const revision = yield* store.write({
     ...target,
-    mapping: concluded,
+    mapping: reviveMapping({
+      ...persistMapping(concluded),
+      edges: [...concluded.edges, ...stampings.edges],
+      standings: [...concluded.standings, ...stampings.standings],
+    }),
     observation,
-    nodes: [...seenDesign(left), ...seenPage(first.dom)],
+    nodes,
     run,
   })
   const settled = {...paired.value, value: reviveMapping({...persistMapping(concluded), revision})}
