@@ -1,7 +1,7 @@
 import {onCleanup} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {z} from 'zod'
-import {createKeyed, Panel, Plugin, Slot, Style, type PanelTab} from '@conciv/frontend-plugin-api'
+import {createKeyed, defineBundlerHook, Panel, Plugin, Slot, Style, type PanelTab} from '@conciv/frontend-plugin-api'
 import {PageOperation} from '@conciv/frontend-plugin-api/page'
 import pluginCss from './.generated/css.js'
 import {viewportErrors} from './errors/errors.js'
@@ -37,7 +37,7 @@ function sameSize(one: Size | null, other: Size | null): boolean {
 
 const viewport: Plugin.Definition = Plugin.define({
   enforce: 'pre',
-  beforeRegister: () => void install(),
+  hooks: defineBundlerHook((ctx) => ctx.inject(() => void install())),
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const key = `page.${ctx.browserTab.id}`

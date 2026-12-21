@@ -76,17 +76,18 @@ It reaches the page because the plugin's definition declares it, and the build s
 ```ts
 export default Plugin.define({
   enforce: 'pre',
-  beforeRegister: () => install(),
+  hooks: defineBundlerHook((ctx) => ctx.inject(() => install())),
   setup(ctx) { … },
 })
 ```
 
-`experimental()` (`packages/frontend-plugin-api/src/vite.ts`) emits two artifacts from that one source: the widget
-half, which keeps `setup` in a chunk the widget fetches on demand, and `dist/runtime-entry.js`, the half the host
-page loads — `enforce`, `beforeRegister` and only what that function reaches, bundled into one file with no import
-left in it, calling `beforeRegister` inside a `try`/`catch` and recording the call under the plugin's id on
-`window.__concivHooks`, which the app drains when it registers the plugin (so the error is reported and the
-function runs once).
+`experimental()` (`packages/frontend-plugin-api/src/vite.ts`) emits three artifacts from that one source: the widget
+half, which keeps `setup` in a chunk the widget fetches on demand; `dist/runtime-entry.js`, the half the host page
+loads — `enforce`, every function the declaration hands to `ctx.inject` and only what those reach, bundled into one
+file with no import left in it (a `node:` module reaching it fails the build), calling them inside a `try`/`catch`
+and recording the call under the plugin's id on `window.__concivHooks`, which the app drains when it registers the
+plugin (so the error is reported and the functions run once); and `dist/bundler-hooks.js`, the declaration itself,
+which runs inside the bundler, where its `transform`, `resolveId` and `load` may read files.
 
 `@conciv/unplugin` delivers that file to the app's own module graph, the same way for every bundler
 (`packages/unplugin/src/core/prelude.ts`): it stages each configured plugin's emitted file as

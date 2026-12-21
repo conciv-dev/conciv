@@ -3,6 +3,8 @@ import type {Declarations} from './declarations.js'
 
 export {Scope} from './scope.js'
 
+export {injectOnPage, isBundlerHook} from './bundler.js'
+
 export {
   DrawerContext,
   LifetimeContext,

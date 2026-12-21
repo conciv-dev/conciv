@@ -1,11 +1,13 @@
-const {Slot} = require('@conciv/frontend-plugin-api')
+const {defineBundlerHook, Slot} = require('@conciv/frontend-plugin-api')
 
 module.exports = {
   default: {
     enforce: 'pre',
-    beforeRegister: () => {
-      if (new URLSearchParams(window.location.search).has('hook')) throw new Error('hook-boom: the hook exploded')
-    },
+    hooks: defineBundlerHook((ctx) =>
+      ctx.inject(() => {
+        if (new URLSearchParams(window.location.search).has('hook')) throw new Error('hook-boom: the hook exploded')
+      }),
+    ),
     setup(ctx) {
       ctx.add(Slot, {
         at: 'window.bottom',

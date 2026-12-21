@@ -252,48 +252,167 @@ export function declaredId(code: string, lang: Lang): string | undefined {
     : undefined
 }
 
+const MARKER = 'defineBundlerHook'
+
+const HOOKS_KEY = 'hooks'
+
+type Hooks = {readonly declaration: AstNode; readonly injected: readonly AstNode[]}
+
+type Read = {readonly hooks?: Hooks; readonly problem?: string}
+
+function markerName(body: unknown): string | undefined {
+  for (const statement of asArray(body)) {
+    if (!isAstNode(statement) || statement.type !== 'ImportDeclaration') continue
+
+    for (const specifier of asArray(statement.specifiers)) {
+      if (!isAstNode(specifier) || specifier.type !== 'ImportSpecifier') continue
+      if (nameOf(specifier.imported) === MARKER) return nameOf(specifier.local) ?? MARKER
+    }
+  }
+
+  return undefined
+}
+
+function walk(node: unknown, visit: (node: AstNode) => void): void {
+  if (Array.isArray(node)) {
+    for (const item of node) walk(item, visit)
+
+    return
+  }
+
+  if (!isAstNode(node)) return
+
+  visit(node)
+  for (const child of Object.values(node)) walk(child, visit)
+}
+
+function sourceOf(code: string, node: AstNode): string | undefined {
+  const range = rangeOf(node)
+
+  return range === undefined ? undefined : code.slice(range.start, range.end)
+}
+
+function injectedIn(declaration: AstNode): Read {
+  const param = asArray(declaration.params)[0]
+  const named = isAstNode(param) && param.type === 'Identifier' ? nameOf(param) : undefined
+
+  if (named === undefined)
+    return {problem: `the function handed to ${MARKER} must take its context as one named parameter`}
+
+  const injected: AstNode[] = []
+
+  walk(declaration.body, (node) => {
+    const callee = node.callee
+
+    if (node.type !== 'CallExpression' || !isAstNode(callee)) return
+    if (callee.type !== 'MemberExpression' || callee.computed === true) return
+    if (nameOf(callee.object) !== named || nameOf(callee.property) !== 'inject') return
+
+    const argument = asArray(node.arguments)[0]
+
+    if (isAstNode(argument)) injected.push(argument)
+  })
+
+  return {hooks: {declaration, injected}}
+}
+
+function readHooks(code: string, lang: Lang): Read {
+  const {program, defined} = parsedDefinition(code, lang)
+  const marker = markerName(program.body)
+
+  if (defined === undefined || marker === undefined) return {}
+
+  for (const property of asArray(defined.properties)) {
+    if (!isAstNode(property) || property.type !== 'Property') continue
+
+    const call = property.value
+
+    if (!isAstNode(call) || call.type !== 'CallExpression' || nameOf(call.callee) !== marker) continue
+
+    const key = nameOf(property.key) ?? 'a key the build cannot read'
+
+    if (key !== HOOKS_KEY)
+      return {
+        problem: `${MARKER} declares a plugin's bundler side, which the build splits out of ${HOOKS_KEY}, so it cannot be declared as ${key}`,
+      }
+
+    const declaration = asArray(call.arguments)[0]
+
+    if (!isAstNode(declaration) || !FUNCTIONS.includes(declaration.type))
+      return {problem: `the hooks handed to ${MARKER} must be written there as a function`}
+
+    return injectedIn(declaration)
+  }
+
+  return {}
+}
+
+function keptFor(code: string, body: unknown, nodes: readonly AstNode[]): string[] {
+  const bindings = moduleBindings(body)
+  const referenced = new Set<string>()
+
+  for (const node of nodes) references(node, [new Set()], referenced)
+
+  return keptSource(code, expanded(referenced, bindings), bindings)
+}
+
+export function hooksProblem(code: string, lang: Lang): string | undefined {
+  return readHooks(code, lang).problem
+}
+
 export function splitSetup(code: string, lang: Lang): Range | undefined {
   const {defined} = parsedDefinition(code, lang)
 
-  if (defined === undefined || propertyNamed(defined, 'beforeRegister') === undefined) return undefined
+  if (defined === undefined || readHooks(code, lang).hooks === undefined) return undefined
 
   return propertyNamed(defined, 'setup')
 }
 
 export function pageHooksSource(code: string, lang: Lang, id: string): string | undefined {
   const {program, defined} = parsedDefinition(code, lang)
+  const {hooks} = readHooks(code, lang)
 
-  if (defined === undefined) return undefined
+  if (defined === undefined || hooks === undefined || hooks.injected.length === 0) return undefined
 
-  const before = propertyNamed(defined, 'beforeRegister')
+  const functions = hooks.injected.map((node) => sourceOf(code, node)).filter((source) => source !== undefined)
 
-  if (before === undefined || !isAstNode(before.value)) return undefined
+  if (functions.length !== hooks.injected.length) return undefined
 
-  const bindings = moduleBindings(program.body)
-  const referenced = new Set<string>()
-
-  references(before.value, [new Set()], referenced)
-
-  const hooks = code.slice(before.value.start, before.value.end)
   const enforce = propertyNamed(defined, 'enforce')
   const declared = enforce === undefined ? '' : `enforce: ${code.slice(enforce.value.start, enforce.value.end)}, `
   const key = JSON.stringify(id)
 
   return [
-    ...keptSource(code, expanded(referenced, bindings), bindings),
+    ...keptFor(code, program.body, hooks.injected),
     '',
-    `export const definition = {${declared}beforeRegister: ${hooks}}`,
+    `export const definition = {${declared}injected: [${functions.join(', ')}]}`,
     '',
     `if (typeof document !== 'undefined') {`,
     `  const hooks = (window.${PAGE_HOOKS_GLOBAL} ??= {})`,
+    `  const record = (hooks[${key}] ??= {})`,
+    '  const write = (level) => (fields) => void (record.logs ??= []).push({level, ...fields})',
+    `  const ctx = {id: ${key}, log: {error: write('error'), warn: write('warn'), info: write('info')}}`,
     '',
     '  try {',
-    '    definition.beforeRegister({})',
-    `    hooks[${key}] = {}`,
+    '    for (const inject of definition.injected) inject(ctx)',
     '  } catch (error) {',
-    `    hooks[${key}] = {error}`,
+    '    record.error = error',
     '  }',
     '}',
     '',
   ].join('\n')
+}
+
+export function bundlerHooksSource(code: string, lang: Lang): string | undefined {
+  const {program} = parsedDefinition(code, lang)
+  const {hooks} = readHooks(code, lang)
+  const declaration = hooks === undefined ? undefined : sourceOf(code, hooks.declaration)
+
+  if (hooks === undefined || declaration === undefined) return undefined
+
+  return [...keptFor(code, program.body, [hooks.declaration]), '', `export default ${declaration}`, ''].join('\n')
+}
+
+export function injectsOnPage(code: string, lang: Lang): boolean {
+  return (readHooks(code, lang).hooks?.injected.length ?? 0) > 0
 }
