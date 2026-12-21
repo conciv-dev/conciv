@@ -109,3 +109,6 @@ export const seenComponents = (placed: readonly PlacedStamp[]): readonly SeenNod
     parentKey: one.stamp.parent,
     name: one.stamp.tag,
   }))
+
+export const seenCodeComponents = (keys: readonly string[]): readonly SeenNode[] =>
+  keys.map((key) => anchor('com', key))
