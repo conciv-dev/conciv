@@ -22,11 +22,16 @@ const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
 type TurbopackConfig = {resolveAlias?: Record<string, unknown>; rules?: Record<string, unknown>; [key: string]: unknown}
 type WebpackEntry = () => Promise<Record<string, unknown>>
-type PageHalf = {readonly file: string; readonly name: string}
+type PageHalf = {readonly file: string; readonly name: string; readonly builtin: boolean}
 
 type PreludeLoader = {
   readonly loader: string
-  readonly options: {readonly specifiers: readonly string[]; readonly root: string}
+  readonly options: {
+    readonly specifiers: readonly string[]
+    readonly root: string
+    readonly inline?: readonly string[]
+    readonly entry?: string
+  }
 }
 
 type BundlerLoader = {
@@ -73,12 +78,12 @@ function fromRoot(root: string, file: string): string {
   return path.startsWith('.') ? path : `./${path}`
 }
 
-function hooksAliases(halves: readonly PageHalf[], root: string): Record<string, string> {
+function hooksAliases(halves: readonly PageHalf[], root: string, inlined: readonly string[]): Record<string, string> {
   return Object.fromEntries(
     halves.map((half) => {
       const path = fromRoot(root, half.file)
 
-      if (path.startsWith('..')) {
+      if (path.startsWith('..') && !inlined.includes(half.file)) {
         log.warn({
           message:
             "a plugin's hooks resolve outside the app, so on Turbopack they run after the app's framework and may miss what they instrument",
@@ -94,6 +99,16 @@ function hooksAliases(halves: readonly PageHalf[], root: string): Record<string,
   )
 }
 
+const CLIENT_ENTRY = 'instrumentation-client'
+
+const ENTRY_EXTENSIONS = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'mts', 'cts']
+
+function findClientEntry(root: string): string | undefined {
+  return [root, join(root, 'src')]
+    .flatMap((base) => ENTRY_EXTENSIONS.map((extension) => join(base, `${CLIENT_ENTRY}.${extension}`)))
+    .find(existsSync)
+}
+
 function preludeLoaders(halves: readonly PageHalf[], root: string): readonly PreludeLoader[] {
   if (halves.length === 0) return []
 
@@ -101,6 +116,24 @@ function preludeLoaders(halves: readonly PageHalf[], root: string): readonly Pre
   const specifiers = halves.map((half) => hooksAliasId(half.name))
 
   return [{loader, options: {specifiers, root}}]
+}
+
+function inlinedNames(use: readonly PreludeLoader[]): readonly string[] {
+  return use.flatMap(({options}) => (options.inline === undefined ? [] : options.inline))
+}
+
+function inliningLoaders(halves: readonly PageHalf[], root: string): readonly PreludeLoader[] {
+  if (halves.length === 0) return []
+
+  const entry = findClientEntry(root)
+  const inline = halves.filter((half) => half.builtin)
+
+  if (entry === undefined || inline.length === 0) return preludeLoaders(halves, root)
+
+  const loader = fileURLToPath(new URL(PRELUDE_LOADER_FILE, import.meta.url))
+  const specifiers = halves.filter((half) => !half.builtin).map((half) => hooksAliasId(half.name))
+
+  return [{loader, options: {specifiers, root, inline: inline.map((half) => half.file), entry}}]
 }
 
 async function bundlerLoaders(plugins: ConcivConfig['plugins'], root: string): Promise<readonly BundlerLoader[]> {
@@ -232,9 +265,10 @@ export async function withConciv<T extends object>(
   }
   const halves = await pageHalves(options.plugins, process.cwd())
   const preludeUse = preludeLoaders(halves, process.cwd())
+  const inliningUse = inliningLoaders(halves, process.cwd())
   const hooksUse = await bundlerLoaders(options.plugins, process.cwd())
-  const prelude = preludeRules(base.turbopack?.rules, process.cwd(), preludeUse, hooksUse)
-  const aliases = hooksAliases(halves, process.cwd())
+  const prelude = preludeRules(base.turbopack?.rules, process.cwd(), inliningUse, hooksUse)
+  const aliases = hooksAliases(halves, process.cwd(), inlinedNames(inliningUse))
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}

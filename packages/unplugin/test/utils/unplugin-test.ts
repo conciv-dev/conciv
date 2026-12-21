@@ -132,16 +132,20 @@ const NEXT_CONFIG_ENV_KEYS = ['CONCIV_OPTIONS', 'NEXT_PUBLIC_CONCIV_PORT']
 
 const LoadedOptionsSchema = z.object({port: z.number().int()})
 
+const OPTIONS_MARKER = '<<conciv-options>>'
+
 async function loadNextConfigPort(options: ConcivConfig): Promise<number> {
   const entry = pathToFileURL(join(import.meta.dirname, '..', '..', 'dist', 'nextjs.js')).href
   const program = [
     `import {withConciv} from ${JSON.stringify(entry)}`,
     `const config = await withConciv({}, ${JSON.stringify(options)})`,
-    'process.stdout.write(config.env.CONCIV_OPTIONS)',
+    `process.stdout.write(${JSON.stringify(OPTIONS_MARKER)} + config.env.CONCIV_OPTIONS)`,
   ].join('\n')
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !NEXT_CONFIG_ENV_KEYS.includes(name)))
   const {stdout} = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', program], {env})
-  return LoadedOptionsSchema.parse(JSON.parse(stdout)).port
+  const printed = stdout.slice(stdout.lastIndexOf(OPTIONS_MARKER) + OPTIONS_MARKER.length)
+
+  return LoadedOptionsSchema.parse(JSON.parse(printed)).port
 }
 
 type UnpluginFixtures = {

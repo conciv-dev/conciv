@@ -95,9 +95,30 @@ export function addPrelude(code: string, specifiers: readonly string[]): string 
   return specifiers.toReversed().reduce(withRuntimeImport, code)
 }
 
+export function withInlinedSource(code: string, source: string): string {
+  if (source === '') return code
+
+  const text = source.endsWith('\n') ? source : `${source}\n`
+  const end = prologueEnd(code)
+  const head = code.slice(0, end)
+  const rest = code.slice(end)
+  const body = rest.startsWith('\n') ? rest.slice(1) : rest
+
+  if (body.startsWith(text)) return code
+
+  if (head === '') return `${text}${body}`
+
+  return head.endsWith('\n') ? `${head}${text}${body}` : `${head}\n${text}${body}`
+}
+
 type Enforce = 'pre' | 'post'
 
-type Hooks = {readonly file: string; readonly name: string; readonly enforce: Enforce | undefined}
+type Hooks = {
+  readonly file: string
+  readonly name: string
+  readonly enforce: Enforce | undefined
+  readonly builtin: boolean
+}
 
 type Kind = {readonly file: string; readonly export: string}
 
@@ -139,7 +160,7 @@ function declaredHalf(directory: string, kind: Kind): string | undefined {
   }
 }
 
-function halfSource(file: string): string {
+export function halfSource(file: string): string {
   try {
     return readFileSync(file, 'utf8')
   } catch {
@@ -163,7 +184,7 @@ function halfIn(directory: string, kind: Kind): Hooks | Unreadable | undefined {
   const declared = declaredHalf(directory, kind)
   const file = declared ?? join(directory, HOOKS_DIR, kind.file)
 
-  if (existsSync(file)) return {file, name: basename(directory), enforce: declaredEnforce(file)}
+  if (existsSync(file)) return {file, name: basename(directory), enforce: declaredEnforce(file), builtin: false}
 
   return declared === undefined ? undefined : {declared: file}
 }
@@ -247,10 +268,17 @@ async function widgetDirectory(root: string): Promise<string | undefined> {
   return besideThisPackage()
 }
 
+function asBuiltin({page, bundler}: Halves): Halves {
+  return {
+    page: page === undefined ? undefined : {...page, builtin: true},
+    bundler: bundler === undefined ? undefined : {...bundler, builtin: true},
+  }
+}
+
 async function builtinHalves(root: string): Promise<Halves> {
   const directory = await widgetDirectory(root)
 
-  if (directory !== undefined) return halvesIn(directory, WIDGET_PACKAGE)
+  if (directory !== undefined) return asBuiltin(halvesIn(directory, WIDGET_PACKAGE))
 
   log.error({
     message: 'the app the widget mounts could not be read, so no hooks of a built-in reach the page',
