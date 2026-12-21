@@ -22,7 +22,9 @@ const readRendered = (element: HTMLElement): string | null => {
 }
 
 const readMarks = (element: HTMLElement): readonly Mark[] => {
-  if (element instanceof HTMLImageElement)
+  const view = element.ownerDocument.defaultView
+  if (view === null) return []
+  if (element instanceof view.HTMLImageElement)
     return [
       {
         kind: 'image',
@@ -31,7 +33,7 @@ const readMarks = (element: HTMLElement): readonly Mark[] => {
         decorative: element.alt === '',
       },
     ]
-  if (element instanceof HTMLVideoElement)
+  if (element instanceof view.HTMLVideoElement)
     return [
       {
         kind: 'video',
