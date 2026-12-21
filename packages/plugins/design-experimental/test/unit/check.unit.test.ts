@@ -335,4 +335,34 @@ describe('the check reads a built region against the design it came from', () =>
       {hint: {kind: 'pad'}, honoured: 'advisory'},
     ])
   })
+
+  const shorthandStyle: CssomNode = {
+    key: '0',
+    fingerprint: null,
+    declarations: [declared('padding', '24px')],
+    properties: {padding: '24px'},
+    container: null,
+  }
+
+  const escapeDeltas = (px: number): readonly Delta[] => {
+    const edges = [pairedTo('0:1', '0')]
+    const hints: readonly Hint[] = [
+      {
+        kind: 'escape',
+        target: {model: 'dom', key: '0'},
+        design: {model: 'fom', key: '0:1'},
+        property: 'padding-left',
+        px,
+        why: 'no token the project names carries this length',
+      },
+    ]
+    const built = measure(shorthandStyle)
+    return deltaMachine({hash: 'four', agreements: {}, hints, observed: [built], pairs: edges, region: REGION}, null)
+      .deltas
+  }
+
+  it('reads the padding a style states as the shorthand alone, so the magnitude it asks about is scored and reported rather than left advisory with nothing observed', () => {
+    expect(escapeDeltas(24)).toMatchObject([{hint: {kind: 'escape'}, honoured: 'honoured', observed: '24px'}])
+    expect(escapeDeltas(8)).toMatchObject([{hint: {kind: 'escape'}, honoured: 'violated', observed: '24px'}])
+  })
 })
