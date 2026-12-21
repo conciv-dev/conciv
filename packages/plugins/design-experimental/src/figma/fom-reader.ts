@@ -2,7 +2,7 @@ import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box, Insets} from '../model/geometry.js'
 import type {AutoLayout, FomAnchor, FomConstraints, FomGrowth, FomKind, FomNode, FomSizing} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
-import type {Tree} from '../model/tree.js'
+import type {Tree, UnreadFact} from '../model/tree.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
 import type {FigmaBounds, FigmaColor, FigmaNode, FigmaNodesDocument, FigmaPaint, FigmaStyle} from './figma-schema.js'
 
@@ -245,5 +245,41 @@ export const readFomTree = (frame: FigmaNode): Tree<FomNode> => {
   const byKey: Record<string, FomNode> = {}
   const [root] = fomNodes(frame, origin, byKey)
   if (root === undefined) throw new Error('the Figma frame has no visible root node')
+  return {root, byKey}
+}
+
+const filledNode = (
+  live: FomNode,
+  stored: Readonly<Record<string, FomNode>>,
+  facts: ReadonlySet<UnreadFact>,
+  byKey: Record<string, FomNode>,
+): FomNode => {
+  const children = live.children.map((child) => filledNode(child, stored, facts, byKey))
+  const held = stored[live.key]
+  const takes = (fact: UnreadFact): boolean => held !== undefined && facts.has(fact)
+  const content = {
+    name: live.name,
+    kind: live.kind,
+    box: live.box,
+    text: takes('text') ? (held?.text ?? null) : live.text,
+    fills: takes('fills') ? (held?.fills ?? []) : live.fills,
+    autoLayout: takes('autoLayout') ? (held?.autoLayout ?? null) : live.autoLayout,
+    sizing: live.sizing,
+    constraints: live.constraints,
+    variables: live.variables,
+    variants: live.variants,
+  }
+  const built: FomNode = {key: live.key, fingerprint: mintFingerprint(content), ...content, children}
+  byKey[built.key] = built
+  return built
+}
+
+export const readFilledTree = (input: {
+  readonly live: Tree<FomNode>
+  readonly stored: Tree<FomNode>
+  readonly facts: readonly UnreadFact[]
+}): Tree<FomNode> => {
+  const byKey: Record<string, FomNode> = {}
+  const root = filledNode(input.live.root, input.stored.byKey, new Set(input.facts), byKey)
   return {root, byKey}
 }

@@ -4,12 +4,16 @@ import {and, eq} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
 import type {FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
-import {NOTHING_UNREACHED, type Unreached} from '../model/tree.js'
+import {pickFrame, readFilledTree, readFomTree} from '../figma/fom-reader.js'
+import type {FomNode} from '../model/nodes.js'
+import {keepUnreached, NOTHING_UNREACHED, type Tree, type Unreached} from '../model/tree.js'
 import type {DesignRef} from '../tools/schemas.js'
 import type {StoreDatabase} from './mapping-store.js'
 import {designs} from './store-schema.js'
 
 export const VERSION_DOOR = 'the Figma version call'
+
+export const FACTS_DOOR = 'the design read'
 
 const UNVERSIONED =
   'it did not answer, so the design the store already held was served without a version check rather than read again'
@@ -74,4 +78,36 @@ export const readDesignThroughStore = (input: {
     const document = yield* api.nodes(ref)
     yield* keepCachedDesign({db, ref, document, version})
     return {document, unreached: NOTHING_UNREACHED}
+  })
+
+export const readFilledDesign = (input: {
+  readonly db: StoreDatabase
+  readonly ref: DesignRef
+  readonly tree: Tree<FomNode>
+}): Effect.Effect<Tree<FomNode>> =>
+  Effect.gen(function* () {
+    const {db, ref, tree} = input
+    const {unread} = tree
+    if (unread === undefined) return tree
+    const held = yield* readCachedDesign(db, ref)
+    if (held === null) return tree
+    if (held.document.nodes[ref.node] === undefined) return tree
+    const frame = pickFrame(held.document, ref.node)
+    if (frame === null) return tree
+    const stored = yield* Effect.try(() => readFomTree(frame)).pipe(Effect.orElseSucceed(() => null))
+    if (stored === null) return tree
+    const filled = readFilledTree({live: tree, stored, facts: unread.facts})
+    yield* Log.info('a design read came back without facts the store already held, which supplied them', {
+      file: ref.file,
+      node: ref.node,
+      facts: unread.facts,
+      reason: unread.reason,
+    })
+    return keepUnreached(filled, [
+      ...(tree.unreached ?? NOTHING_UNREACHED),
+      {
+        door: FACTS_DOOR,
+        reason: `${unread.reason}; the design the store already held supplied ${unread.facts.join(', ')}`,
+      },
+    ])
   })

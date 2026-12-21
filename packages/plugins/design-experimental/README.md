@@ -19,6 +19,9 @@ The design this package implements is `docs/specs/design-plugin-interfaces.md`.
   `http://127.0.0.1:3845/mcp` instead of the REST API, for the document the user has open. The server is only used
   when the handshake identifies Figma's own Dev Mode server, and the REST API answers whenever it cannot; both the
   choice and every fallback are log lines. When the server drops the session it issued — Figma restarting is the
-  ordinary cause — the next call opens another session and runs again, once, and says so in a log line.
+  ordinary cause — the next call opens another session and runs again, once, and says so in a log line. When
+  the server answers but its code tool stays mute, the text, fills and auto-layout it would have supplied are
+  taken from the design the store already holds for that file and node, and the answer says they came from
+  there; with nothing in the store they stay unread, with the reason.
 - `figmaDesktopServerUrl` (string, default `http://127.0.0.1:3845/mcp`): where that server listens, for a Figma
   listening on another port or reached through a forward.
