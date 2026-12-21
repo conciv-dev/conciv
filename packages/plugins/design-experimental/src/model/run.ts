@@ -16,6 +16,7 @@ export type RunFacts = {
   readonly tolerances: Tolerances
   readonly band: Band
   readonly designHash: string
+  readonly pageHash: string
   readonly timings: Timings
   readonly traceId: string | null
 }

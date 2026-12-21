@@ -1,6 +1,6 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
-import {readPageRevision, readTreeHash} from '../identity/revision.js'
+import {readPageHash, readTreeHash} from '../identity/hashes.js'
 import {
   contentMoved,
   keysKnown,
@@ -120,7 +120,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       stamps: NO_STAMPS,
     } satisfies SettleAnswer
   }
-  const revision = readPageRevision(first.dom)
+  const revision = String(startedAt)
   const observation = observationOfWidth(first.width)
   const seen = yield* store.seen(target)
   const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
@@ -195,6 +195,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     tolerances: MEASURED_TOLERANCES,
     band: MEASURED_BAND,
     designHash: readTreeHash(left),
+    pageHash: readPageHash(first.dom),
     timings: {
       designMs: readAt - startedAt,
       measureMs: measuredAt - readAt,

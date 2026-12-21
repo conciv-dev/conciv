@@ -40,6 +40,7 @@ describe('the mapping the store keeps', () => {
     tolerances: MEASURED_TOLERANCES,
     band: MEASURED_BAND,
     designHash: 'design-hash',
+    pageHash: 'page-hash',
     timings: {designMs: 1, measureMs: 2, pairMs: 3, totalMs: 6},
     traceId: 'trace',
   }
@@ -109,6 +110,13 @@ describe('the mapping the store keeps', () => {
     seenNode('fom', 'b', 'fb'),
     seenNode('dom', '1', 'd1'),
     seenNode('dom', '2', 'd2'),
+  ]
+
+  const MOVED_NODES: readonly SeenNode[] = [
+    seenNode('fom', 'a', 'fa'),
+    seenNode('fom', 'b', 'fb'),
+    seenNode('dom', '1', 'd1'),
+    {...seenNode('dom', '2', 'd2-padded'), box: {x: 0, y: 0, w: 40, h: 10}},
   ]
 
   const wrote = (mapping: Mapping, revision: Revision, nodes: readonly SeenNode[] = NODES) => ({
@@ -318,22 +326,38 @@ describe('the mapping the store keeps', () => {
     ])
   })
 
-  it('leaves the earlier revision readable and reports what moved between the two', async () => {
-    const changed = await inTemporaryStore((store) =>
+  it('gives a run of its own revision, so a changed property leaves the baseline readable and reports what moved between the two', async () => {
+    const changed = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
         yield* store.write(wrote(MAPPING, 'r1'))
-        yield* store.write(wrote(moveThin(), 'r2'))
+        yield* store.write(wrote(moveThin(), 'r2', MOVED_NODES))
         const newest = yield* store.read(TARGET)
         const first = yield* store.edgesWhere({...TARGET, revision: 'r1'})
+        const sighted = yield* db
+          .select()
+          .from(observations)
+          .where(eq(observations.object, objectId({target: {project: PROJECT, ...TARGET}, model: 'dom', key: '2'})))
+          .orderBy(observations.revision)
+        const runRows = yield* db.select().from(runs).orderBy(runs.revision)
         return {
           revision: newest?.revision ?? null,
           first: first.results.map((row) => `${row.leftKey}:${row.rightKey ?? 'none'}`),
+          sighted: sighted.map((row) => [row.revision, row.boxW, row.fingerprint]),
+          runs: runRows.map((row) => [row.revision, row.pageHash]),
           moved: yield* store.moved({...TARGET, from: 'r1', to: 'r2'}),
         }
       }),
     )
     expect(changed.revision).toBe('r2')
     expect(changed.first).toEqual(['a:1', 'b:2', 'c:3', 'd:none'])
+    expect(changed.sighted).toEqual([
+      ['r1', 10, 'd2'],
+      ['r2', 40, 'd2-padded'],
+    ])
+    expect(changed.runs).toEqual([
+      ['r1', 'page-hash'],
+      ['r2', 'page-hash'],
+    ])
     expect(
       changed.moved.map((change) => [
         change.node.key,

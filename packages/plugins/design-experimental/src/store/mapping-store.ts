@@ -296,6 +296,7 @@ const runValues = (input: {
   designFile: input.design.file,
   designNode: input.design.node,
   designHash: input.run.designHash,
+  pageHash: input.run.pageHash,
   nearness: input.run.strategies.nearness,
   assignment: input.run.strategies.assignment,
   textStrategy: input.run.strategies.text,
