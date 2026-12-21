@@ -1,4 +1,4 @@
-import {existsSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
 import {copyFile, mkdir, writeFile} from 'node:fs/promises'
 import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -9,6 +9,8 @@ import type {ConcivConfig} from '@conciv/types/config-types'
 import {isScriptModule} from './plugin-bundlers.js'
 
 const HOOKS_NAME = 'runtime-entry.js'
+
+const HOOKS_EXPORT = './runtime-entry'
 
 const HOOKS_DIR = 'dist'
 
@@ -42,6 +44,8 @@ export function withRuntimeImport(code: string, specifier: string): string {
 
 type Hooks = {readonly file: string; readonly name: string}
 
+type Unreadable = {readonly declared: string}
+
 function isPathEntry(entry: string): boolean {
   return entry.startsWith('.') || entry.startsWith('file://') || isAbsolute(entry)
 }
@@ -51,10 +55,52 @@ function entryPath(entry: string, root: string): string {
   return entry.startsWith('.') || isAbsolute(entry) ? resolve(root, entry) : entry
 }
 
-function hooksIn(directory: string): Hooks | undefined {
-  const file = join(directory, HOOKS_DIR, HOOKS_NAME)
+function exported(value: unknown): string | undefined {
+  if (typeof value === 'string') return value
+  if (typeof value !== 'object' || value === null) return undefined
+  const condition: unknown = Reflect.get(value, 'import') ?? Reflect.get(value, 'default')
 
-  return existsSync(file) ? {file, name: basename(directory)} : undefined
+  return typeof condition === 'string' ? condition : undefined
+}
+
+function declaredHooks(directory: string): string | undefined {
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'))
+    const exports: unknown = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'exports') : null
+    const declared =
+      typeof exports === 'object' && exports !== null ? exported(Reflect.get(exports, HOOKS_EXPORT)) : undefined
+
+    return declared === undefined ? undefined : resolve(directory, declared)
+  } catch {
+    return undefined
+  }
+}
+
+function hooksIn(directory: string): Hooks | Unreadable | undefined {
+  const declared = declaredHooks(directory)
+  const file = declared ?? join(directory, HOOKS_DIR, HOOKS_NAME)
+
+  if (existsSync(file)) return {file, name: basename(directory)}
+
+  return declared === undefined ? undefined : {declared: file}
+}
+
+function isUnreadable(found: Hooks | Unreadable | undefined): found is Unreadable {
+  return found !== undefined && 'declared' in found
+}
+
+function readable(found: Hooks | Unreadable | undefined, entry: string): Hooks | undefined {
+  if (!isUnreadable(found)) return found
+
+  log.error({
+    message: "a plugin's manifest declares its hooks over a file that cannot be read, so they do not reach the page",
+    action: 'unplugin',
+    entry,
+    export: HOOKS_EXPORT,
+    file: found.declared,
+  })
+
+  return undefined
 }
 
 async function pluginDirectory(entry: string, root: string): Promise<string | undefined> {
@@ -79,14 +125,16 @@ async function pluginDirectory(entry: string, root: string): Promise<string | un
 async function pluginHooks(entry: string, root: string): Promise<Hooks | undefined> {
   const directory = await pluginDirectory(entry, root)
 
-  return directory === undefined ? undefined : hooksIn(directory)
+  return directory === undefined ? undefined : readable(hooksIn(directory), entry)
 }
 
 function builtinHooks(): Hooks | undefined {
   try {
     const mount = fileURLToPath(import.meta.resolve('@conciv/app'))
 
-    return hooksIn(dirname(dirname(mount)))
+    const directory = dirname(dirname(mount))
+
+    return readable(hooksIn(directory), '@conciv/app')
   } catch (error) {
     log.error({
       message: 'the app the widget mounts could not be read, so no hooks of a built-in reach the page',
