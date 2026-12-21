@@ -17,14 +17,23 @@ describe('the design read comes back without the facts the code tool would have 
 
   const SIDE = 24
 
+  const LIVE_WIDTH = 122
+
+  const LIVE_HEIGHT = 48
+
+  const ANOTHER_SIZE = 999
+
   const STORED = {
     nodes: {
       '2423:2754': {
         document: {
           id: '2423:2754',
-          name: 'Button',
-          type: 'COMPONENT',
-          absoluteBoundingBox: {x: 0, y: 0, width: 122, height: 48},
+          name: 'Stored over REST',
+          type: 'FRAME',
+          absoluteBoundingBox: {x: 0, y: 0, width: ANOTHER_SIZE, height: ANOTHER_SIZE},
+          layoutSizingHorizontal: 'FILL',
+          layoutSizingVertical: 'FILL',
+          constraints: {horizontal: 'LEFT_RIGHT', vertical: 'TOP'},
           fills: [{type: 'SOLID', color: {r: 0, g: 0, b: 0, a: 1}}],
           layoutMode: 'HORIZONTAL',
           itemSpacing: GAP,
@@ -75,8 +84,15 @@ describe('the design read comes back without the facts the code tool would have 
     expect(tree.root.fills).not.toEqual([])
     expect(tree.root.autoLayout).toMatchObject({axis: 'row', gap: GAP, padding: {left: SIDE, right: SIDE}})
     expect(tree.byKey[LABEL]?.text?.content).toBe('Button CTA')
-    expect(tree.root.variants).toMatchObject({Size: 'Extra Large'})
-    expect(tree.root.variables).toMatchObject({itemSpacing: 'Padding/8px'})
+
+    expect(tree.root.name).not.toBe('Stored over REST')
+    expect(tree.root.kind).toBe('component')
+    expect(tree.root.box).toEqual({x: 0, y: 0, w: LIVE_WIDTH, h: LIVE_HEIGHT})
+    expect(tree.root.sizing).toBeNull()
+    expect(tree.root.constraints).toBeNull()
+    expect(tree.root.variants).toEqual({Style: 'Default', Size: 'Extra Large', State: 'Default', Shape: 'Round'})
+    expect(tree.root.variables).toEqual({})
+
     expect(tree.unreached).toMatchObject([{door: FACTS_DOOR, reason: expect.stringContaining('get_design_context')}])
     expect(tree.unreached?.[0]?.reason).toContain('the store already held supplied text, fills, autoLayout')
   })
