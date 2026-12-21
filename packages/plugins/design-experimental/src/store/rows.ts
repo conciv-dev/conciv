@@ -21,9 +21,29 @@ const standsOn = (standing: Standing): Edge | null => {
 
 export type EdgeWrite = EdgeRow & {readonly ballots: readonly Ballot[]}
 
-const readBallots = (standing: Standing, edge: Edge | null): readonly Ballot[] => {
-  if (standing.state === 'orphan') return standing.tried
-  return edge !== null && edge.reason.by === 'vote' ? edge.reason.ballots : []
+const NO_BALLOTS: readonly Ballot[] = []
+
+const nodeAt = (at: StandingAt): string => `${at.kind}|${at.left.model}:${at.left.key}`
+
+const votedFor = (standing: Standing, edge: Edge | null): boolean =>
+  (standing.state === 'matched' || standing.state === 'tentative') && edge !== null && edge.reason.by === 'vote'
+
+const votedNodes = (mapping: Mapping): ReadonlySet<string> => {
+  const voted = new Set<string>()
+  for (const entry of mapping.standings)
+    if (votedFor(entry.standing, standsOn(entry.standing))) voted.add(nodeAt(entry.at))
+  return voted
+}
+
+const readBallots = (input: {
+  readonly at: StandingAt
+  readonly standing: Standing
+  readonly edge: Edge | null
+  readonly voted: ReadonlySet<string>
+}): readonly Ballot[] => {
+  if (input.standing.state === 'orphan') return input.voted.has(nodeAt(input.at)) ? NO_BALLOTS : input.standing.tried
+  if (input.standing.state === 'lost') return NO_BALLOTS
+  return input.edge !== null && input.edge.reason.by === 'vote' ? input.edge.reason.ballots : NO_BALLOTS
 }
 
 const DETAIL_OF_REASON: Readonly<Record<EdgeReason['by'], boolean>> = {
@@ -78,6 +98,7 @@ const UNSTANDING =
 const UNREADABLE_EDGE = 'a stored row holds a right side, and the edge it holds does not fit the edge contract'
 
 export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly EdgeWrite[] => {
+  const voted = votedNodes(mapping)
   const rows = mapping.standings.map((entry): EdgeWrite => {
     const edge = standsOn(entry.standing)
     if (edge !== null && standsAt(entry.at) !== standsAt(edge)) throw new Error(MISPLACED_STANDING)
@@ -89,7 +110,7 @@ export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly 
       runs: entry.standing.state === 'matched' || entry.standing.state === 'tentative' ? entry.standing.runs : 0,
       missing: entry.standing.state === 'lost' ? entry.standing.missing : 0,
       ...edgeColumns(edge, target),
-      ballots: readBallots(entry.standing, edge),
+      ballots: readBallots({at: entry.at, standing: entry.standing, edge, voted}),
     }
   })
   const stood = new Set(mapping.standings.map((entry) => standsAt(entry.at)))
@@ -154,8 +175,17 @@ export const mappingOfRows = (input: {
     if (held === undefined) cast.set(node, [ballotOfRow(row, row.kind)])
     else held.push(ballotOfRow(row, row.kind))
   }
+  const voted = new Set(
+    input.edges.flatMap((row) =>
+      (row.state === 'matched' || row.state === 'tentative') && row.reason === 'vote'
+        ? [`${row.kind}|${row.leftKey}`]
+        : [],
+    ),
+  )
   const read = input.edges.map((row) => {
-    const ballots = cast.get(`${row.kind}|${row.leftKey}`) ?? []
+    const node = `${row.kind}|${row.leftKey}`
+    const own = row.state === 'lost' || (row.state === 'orphan' && voted.has(node)) ? NO_BALLOTS : cast.get(node)
+    const ballots = own ?? []
     const edge = edgeOfRow(row, ballots)
     return {row, edge, standing: standingOfRow(row, edge, ballots)}
   })
