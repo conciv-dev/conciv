@@ -1843,7 +1843,7 @@ test:
 ## Nothing in the vocabulary says the words are different
 
 Seventeen hint kinds describe how a page is laid out, typed, painted, bounded and escaped. None of them
-carries what it *says*. A design node states the text `"JULIA HUANG"`, the page renders `"Nothing like what
+carries what it _says_. A design node states the text `"JULIA HUANG"`, the page renders `"Nothing like what
 it said"`, every box agrees, every token agrees — and the plugin reports nothing, because there is no kind
 in which that sentence can be written.
 
@@ -1888,7 +1888,7 @@ does not carry an authored form the way a length or a colour does: there is no t
 the escape ladder has nothing to say about it. A `text` hint names a file and a line — which the stamp
 already gives — and the words to put there.
 
-The dice coefficient the pairing already uses over words is a *matching* signal, for deciding which design
+The dice coefficient the pairing already uses over words is a _matching_ signal, for deciding which design
 node an element is. It is not this: two nodes can pair on 90% word overlap and still differ in exactly the
 10% that matters.
 
@@ -2086,7 +2086,8 @@ revisions of a target. `observations` are the carry-over the next settle reads, 
 are input and the older ones are history; the history goes first. `runs` are the record anyone quotes and the rows
 are small, so they are kept long. `objects` are the identity spine and are never reclaimed while any kept row names
 them, because deleting one re-mints an identity and silently breaks the carry-over that depends on it. `designs` are
-a cache and go by least recently seen. `images` are reference-counted: a file goes when no kept row names its hash.
+a cache and go by least recently seen. `images` are swept by reachability, which the asset section below states in
+full, correcting the reference counting this paragraph first named.
 
 A checkout whose path is gone becomes dormant rather than deleted. Its working rows are reclaimable after a grace
 period; its runs are kept, because results outliving the place that produced them is the point.
@@ -2099,6 +2100,88 @@ a stale record does.
 
 Reclaiming runs when the engine starts and as a bounded step after a write, never on a timer nobody asked for, and
 on demand from the CLI, which can also report what a reclaim would take before it takes it.
+
+## An asset is found through the run that made it, and swept when no run still names it
+
+A check now takes pictures: a screenshot of the page region and an export of the design node, kept as bytes
+addressed by the sha256 of those bytes. Addressing them by content was right and is already built. Naming them
+was not: an `images` row carries `digest`, `bytes`, `width`, `height` and `at`, and nothing anywhere records
+which run, target or region a picture came from. The digest reaches a caller once, in the answer of the call
+that made it, and never again.
+
+That single omission causes both of the problems this section exists to fix. A picture that nothing names
+cannot be found, so nobody can look at what a check compared. And a picture that nothing names cannot be
+proved dead, so nothing can ever be deleted and the directory grows without bound. The storage half of this
+was finished weeks ago; the naming half is what both reading and reclaiming wait on.
+
+### What the prior art settles, and what it does not
+
+Nothing off the shelf does this. `cacache`, npm's own content-addressed cache, collects against its index but
+surfaces no grace period. The content-addressed packages in the registry store and do not collect. Four
+projects that hand-rolled it — a blob store with attachment records, an atomic server, a personal storage
+system, a small container registry — independently arrived at the same three pieces, and those three are what
+this section adopts: the references live in SQL, the sweep is a mark from roots rather than a count, and a
+blob is deleted only when it is both unreachable and older than a grace period.
+
+The grace period is the piece that is easy to miss and expensive to omit. A picture is written before the row
+that names it, so a sweep landing between those two writes sees an orphan that is about to be referenced. An
+age floor is what makes the window safe, and `images.at` already records the age.
+
+opencode is worth naming as the case that looks like prior art and is not. It keeps file snapshots as git
+trees in a shadow repository — a `.git` directory under its own data folder pointed at the user's working
+tree — so it gets content addressing, deduplication and compaction free from git while touching nothing in the
+user's repository. It is a good answer to storing. It is no answer to reclaiming: those snapshot trees have no
+refs, so git's own prune would treat every one of them as garbage, and the project therefore packs loose
+objects into pack files and deletes nothing, ever. Its store only grows. This plugin does not use git for
+assets: git earns its keep on many versions of text that someone wants to diff and restore, and buys nothing
+for a handful of PNGs beyond a prune that would have to be prevented.
+
+Reference counting, which an earlier reading of this section named, is the wrong mechanism and is corrected
+here. A count is a second source of truth that a crash between the write and the increment corrupts, and it
+cannot express the rule that actually holds — that a picture is alive because a run that is still kept names
+it. Reachability from the kept rows states that directly and cannot drift from it.
+
+### The referrer, and why it is not shot-specific
+
+An asset is reached through a referrer row that says what the asset is of. The shot cache is the first of
+these and arrived by accident: `(file, node, render, scale)` naming a digest is exactly a referrer, written to
+answer a different question. It generalises rather than being copied — a referrer names its asset, the run and
+region it belongs to, and the role it played, where a role is the page side, the design side or the difference
+between them.
+
+The difference is kept for now, and this is the one claim here that is a guess rather than a decision. A
+difference recomputes from two bitmaps that are themselves kept, and comparing two images is fast, so storing
+it may be paying disk for something cheaper to derive. Keeping it is the shape that lets the question be
+settled by measurement: if recomputing a difference costs less than holding it, the referrer for the
+difference role goes and nothing else changes.
+
+### The knobs, and who turns them
+
+Retention is this plugin's own policy and not a user's choice, so none of it reaches settings. It lives beside
+the tolerances, in code, as named values that are read in one place and are trivial to change while an
+algorithm is being tuned: how many revisions of a target keep their ballots, how long a run is kept, how old
+an unreachable asset must be before it is swept, and the ceiling in bytes the asset directory may reach.
+
+The ceiling is the one that must hold without anyone watching, because a check that runs on every call writes
+two pictures on every call. When the directory is over its ceiling, the sweep takes the oldest unreachable
+assets first and keeps taking until it is under, and it says how much it took.
+
+### Finding one, before there is anywhere to look
+
+A run's pictures are answered by the query tool, which already answers rows from the store, and `from` gains
+`assets`: one row per referrer, with its digest, role, run, region, width, height and byte count, filtered by
+the same predicate language as everything else. That is deliberately the whole of it for now. A panel that
+shows the page beside the design beside the difference is the right home for this eventually and is worth
+building only once the thesis has settled, because until then the thing being iterated on is the algorithm and
+not the view.
+
+### What a reclaim must never do
+
+Both rules that govern the rest of retention govern assets unchanged. A reclaim never changes an answer about
+a run that was kept, which is why a run's counts live on the run row rather than being recomputed from the
+detail beneath it. And reclaimed is a recorded state rather than an absence: a query for the assets of a
+reclaimed revision answers that they were reclaimed and when, never zero rows, because a reclaimed record and
+an empty one reading the same is how retention manufactures a false history.
 
 ## The design answers at every width, and a frame is evidence rather than the mechanism
 
