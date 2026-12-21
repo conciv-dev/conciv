@@ -1,8 +1,17 @@
-import type {Component, ComponentCatalog, ComponentMark, ComponentProp, ComponentTier} from '../model/component.js'
+import type {
+  Component,
+  ComponentCatalog,
+  ComponentMark,
+  ComponentProp,
+  ComponentTier,
+  Unresolved,
+} from '../model/component.js'
 import type {PropShape} from '../model/nodes.js'
 import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
 
 const MAX_LISTED_PROPS = 6
+
+const MAX_LISTED_UNRESOLVED = 20
 
 const NONE = 0
 
@@ -149,6 +158,16 @@ const shortened = (component: Component): Component => ({
   props: component.props.slice(NONE, MAX_LISTED_PROPS),
 })
 
+export const readUnresolved = (modules: readonly ModuleComponents[]): readonly Unresolved[] => {
+  const held = new Map<string, Unresolved>()
+  for (const module of modules)
+    for (const one of module.unresolved) held.set(`${one.file}${KEY_MARK}${one.specifier}`, one)
+  return [...held.values()]
+}
+
+const listedUnresolved = (modules: readonly ModuleComponents[]): Unresolved[] =>
+  readUnresolved(modules).slice(NONE, MAX_LISTED_UNRESOLVED)
+
 export const readCatalog = (input: {
   readonly modules: readonly ModuleComponents[]
   readonly marks: ComponentMarks
@@ -165,7 +184,12 @@ export const listedCatalog = (input: {
 }): ComponentCatalog => {
   const all = readCatalog(input)
   const components = all.filter((component) => component.tier !== 'other').slice(NONE, input.limit)
-  return {components: components.map(shortened), rest: all.length - components.length, total: all.length}
+  return {
+    components: components.map(shortened),
+    rest: all.length - components.length,
+    total: all.length,
+    unresolved: listedUnresolved(input.modules),
+  }
 }
 
 export const shownComponent = (input: {
@@ -179,5 +203,10 @@ export const shownComponent = (input: {
     all.find((component) => component.name === input.name) ??
     all.find((component) => component.name.toLowerCase() === wanted)
   const components = found === undefined ? [] : [found]
-  return {components, rest: all.length - components.length, total: all.length}
+  return {
+    components,
+    rest: all.length - components.length,
+    total: all.length,
+    unresolved: listedUnresolved(input.modules),
+  }
 }

@@ -25,7 +25,7 @@ export const ComponentsOutputSchema = ComponentCatalogSchema
 export type ComponentsOutput = z.infer<typeof ComponentsOutputSchema>
 
 const DESCRIPTION =
-  'Lists the components this project already has, read from the modules the dev server builds, so a page is built from them instead of from new ones. The kit comes first (a component imported from a package, with its version), then the project own components, and rest counts the components not listed. Each carries its name, the file and export it comes from, the import line to write, the props its call sites pass with how often, and how often it is imported and rendered. The import line of a kit component names its package, and the import line of a project component names its file from the project root, so make that path relative to the file being written. show gives one component by name with every prop; prefer, doNotUse and clear mark a component by name and the mark lasts between sessions and ranks the lists. A project with no components answers with an empty catalog. Call this before writing a new component.'
+  'Lists the components this project already has, read from the modules the dev server builds, so a page is built from them instead of from new ones. The kit comes first (a component imported from a package, with its version), then the project own components, and rest counts the components not listed. Each carries its name, the file and export it comes from, the import line to write, the props its call sites pass with how often, and how often it is imported and rendered. The import line of a kit component names its package, and the import line of a project component names its file from the project root, so make that path relative to the file being written. show gives one component by name with every prop; prefer, doNotUse and clear mark a component by name and the mark lasts between sessions and ranks the lists. A project with no components answers with an empty catalog. unresolved names the import specifiers the walk could not read as a package or as a path, with the file each was imported from, so a component listed with no package and no file can be explained. Call this before writing a new component.'
 
 const asked = (value: string | null | undefined): string | null => value ?? null
 
@@ -52,5 +52,5 @@ export const designComponentsTool = (input: {
           ? yield* components.listed({limit: args.limit ?? LISTED_BY_DEFAULT})
           : yield* components.shown(show)
       return {output: ComponentsOutputSchema.parse(catalog)}
-    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),
+    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.components')),
 })

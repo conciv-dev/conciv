@@ -83,5 +83,5 @@ export const designQueryTool = (input: {
       const target = {route: args.route, design, ...asQuery(args)}
       const page = yield* sourced(store, args.from, target)
       return {output: QueryOutputSchema.parse({results: page.results, total: page.total, next: page.next})}
-    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),
+    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.query')),
 })

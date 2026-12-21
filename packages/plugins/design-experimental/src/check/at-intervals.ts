@@ -1,3 +1,5 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {Effect} from 'effect'
 import {evaluateFomAtWidth, type Unevaluable} from '../figma/fom-at-width.js'
 import type {Hint} from '../hints/hint.js'
 import type {FomNode, Measured} from '../model/nodes.js'
@@ -13,6 +15,10 @@ export type DesignAtInterval = {
 }
 
 const NO_REASONS: readonly Unevaluable[] = []
+
+const NONE = 0
+
+const SAID_EXAMPLES = 5
 
 const statesAutoLayout = (node: FomNode): boolean => node.autoLayout !== null || node.children.some(statesAutoLayout)
 
@@ -39,6 +45,21 @@ export const designAtIntervals = (input: {
     const evaluated = evaluateFomAtWidth({tree: input.design, width})
     return {...at, design: evaluated.tree, unevaluable: evaluated.unevaluable}
   })
+}
+
+export const sayUnevaluable = (
+  at: readonly {readonly width: number; readonly unevaluable: readonly Unevaluable[]}[],
+): Effect.Effect<void> => {
+  const dropped = at.flatMap((one) => one.unevaluable.map((reason) => ({width: one.width, ...reason})))
+  const shown = dropped.slice(NONE, SAID_EXAMPLES)
+  return dropped.length === NONE
+    ? Effect.void
+    : Log.warn('design could not evaluate every node of the design at the widths the page was read at', {
+        unevaluable: dropped.length,
+        widths: shown.map((one) => one.width),
+        keys: shown.map((one) => one.key),
+        reasons: shown.map((one) => one.reason),
+      })
 }
 
 export const comparedAt = (input: {

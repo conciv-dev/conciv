@@ -192,7 +192,7 @@ describe('the identity a stamped file mints and keeps', () => {
       }),
     )
 
-    expect(read.before).toEqual({components: [], rest: 0, total: 0})
+    expect(read.before).toEqual({components: [], rest: 0, total: 0, unresolved: []})
     expect(read.listed.components.map((one) => one.name)).toEqual(['Badge', 'Card'])
     expect(read.listed).toMatchObject({rest: 1, total: 3})
     expect(read.listed.components[0]).toMatchObject({
@@ -220,5 +220,37 @@ describe('the identity a stamped file mints and keeps', () => {
     expect(read.preferred.components.map((one) => one.name)).toEqual(['Card', 'Badge'])
     expect(read.preferred.components[0]?.mark).toBe('prefer')
     expect(read.cleared.components.map((one) => one.name)).toEqual(['Badge', 'Card'])
+  })
+  it('says which specifier it could not read as a package or a path instead of filing its components as a tier', async () => {
+    const aliased = [
+      "import {Badge} from '~/ui/badge'",
+      '',
+      'export function Panel() {',
+      '  return (',
+      '    <section>',
+      '      <Badge tone="sale" />',
+      '    </section>',
+      '  )',
+      '}',
+      '',
+    ].join('\n')
+    const read = await inProject(({stamper, components, root}) =>
+      Effect.gen(function* () {
+        const file = join(root, 'src', 'panel.tsx')
+        writeFileSync(file, aliased)
+        yield* stamper.transform({code: aliased, file, root})
+        return yield* components.listed({limit: LISTED})
+      }),
+    )
+
+    expect(read.unresolved).toEqual([
+      {
+        specifier: '~/ui/badge',
+        file: 'src/panel.tsx',
+        reason:
+          '~/ui/badge names neither a package nor a path, so the components it imports were read with no package and no file of their own',
+      },
+    ])
+    expect(read.components.map((one) => one.name)).toEqual(['Panel'])
   })
 })

@@ -34,10 +34,19 @@ export const ComponentSchema = z.strictObject({
 
 export type Component = z.infer<typeof ComponentSchema>
 
+export const UnresolvedSchema = z.strictObject({
+  specifier: z.string().min(1),
+  file: z.string().min(1),
+  reason: z.string().min(1),
+})
+
+export type Unresolved = z.infer<typeof UnresolvedSchema>
+
 export const ComponentCatalogSchema = z.strictObject({
   components: z.array(ComponentSchema),
   rest: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
+  unresolved: z.array(UnresolvedSchema),
 })
 
 export type ComponentCatalog = z.infer<typeof ComponentCatalogSchema>

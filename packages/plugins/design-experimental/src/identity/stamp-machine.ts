@@ -64,6 +64,8 @@ export const readImports = (program: Program): Imports =>
     ),
   )
 
+export const pathSpecifier = (specifier: string): boolean => PATH_SPECIFIER.test(specifier)
+
 export const packageName = (specifier: string): string | null => {
   if (PATH_SPECIFIER.test(specifier) || ALIAS_SPECIFIER.test(specifier)) return null
   const [first, second] = specifier.split('/')
