@@ -68,6 +68,7 @@ function observeAncestry(observer: MutationObserver, element: HTMLElement, obser
 
 export type ThreadVirtualizerConfig = {
   scrollElement: Accessor<HTMLElement | undefined>
+  listElement: Accessor<HTMLElement | undefined>
   count: Accessor<number>
   keyAt: (index: number) => string | undefined
   estimateSizeAt: (index: number) => number
@@ -326,7 +327,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (start !== undefined) untrack(config.onNearStart)
   }
 
-  const onViewportResized = (): void => {
+  const onGeometryChanged = (): void => {
     const element = config.scrollElement()
     if (!element?.isConnected || readerInput.state() === 'holding' || !stillOnTheLanding(element)) {
       syncAtEnd()
@@ -363,7 +364,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   createEffect(() => {
     const element = config.scrollElement()
-    createResizeObserver(element, onViewportResized)
+    createResizeObserver(element, onGeometryChanged)
+    createResizeObserver(config.listElement, onGeometryChanged)
     if (element) {
       lastReaderTop = element.scrollTop
       makeEventListener(element, 'scroll', onScrolled, {passive: true})
