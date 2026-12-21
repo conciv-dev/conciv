@@ -9,9 +9,6 @@ export {
   type Canonical,
 } from './pairing/canonical.js'
 export {coverResidue, edgeCoverStage, type CoverInput} from './pairing/cover.js'
-export * from './corpus/corpus.js'
-export {corpusDesigns, corpusDesignSource, corpusDesignSourceLayer} from './corpus/design-source.js'
-export {corpusMeasurer, corpusMeasurerLayer, readCorpusPage} from './corpus/measurer.js'
 export * from './errors/errors.js'
 export {figmaDesignSourceLayer} from './figma/design-source.js'
 export {readHints, type HintReading} from './hints/hint-reader.js'
@@ -142,28 +139,6 @@ export {
   type Units,
   type WidthInterval,
 } from './store/seen.js'
-export type {
-  Contest,
-  Corpus,
-  Edit,
-  GoldLink,
-  LabelledPage,
-  PageScore,
-  PairedPage,
-  Placed,
-  Report,
-  Side,
-} from './services/bench.js'
-export {
-  ContestSchema,
-  EditSchema,
-  GoldLinkSchema,
-  PageScoreSchema,
-  PairedPageSchema,
-  PlacedSchema,
-  ReportSchema,
-  SideSchema,
-} from './services/bench.js'
 export type {Candidacy} from './services/candidates.js'
 export type {CssomReader, DomReader} from './services/measurer.js'
 export type {Pair, Pairing} from './services/pair.js'

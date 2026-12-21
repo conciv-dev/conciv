@@ -8,7 +8,7 @@ import {
   type Bench,
   type Contest,
   type Placed,
-} from '../../src/services/bench.js'
+} from '../utils/bench/service.js'
 
 describe('the bench report', () => {
   const placed: Placed = {matched: 41, missed: 3, spurious: 2, error: 1.4}

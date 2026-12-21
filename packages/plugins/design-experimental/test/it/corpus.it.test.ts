@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {loadCorpus, loadPageSides} from '../../src/corpus/corpus.js'
+import {loadCorpus, loadPageSides} from '../utils/corpus/corpus.js'
 
 describe('the labelled corpus', () => {
   it('loads nine pages as two trees and the gold links the reference scored', async () => {

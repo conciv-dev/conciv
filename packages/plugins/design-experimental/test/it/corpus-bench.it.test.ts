@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {KEPT_TEXT} from '../../src/pairing/text.js'
-import {loadCorpusPage} from '../../src/corpus/corpus.js'
+import {loadCorpusPage} from '../utils/corpus/corpus.js'
 import {measurePage, readOldRate, REFERENCE_RATE} from '../utils/corpus-bench.js'
 
 describe('the matcher keeps its measured rate on a corpus page', () => {

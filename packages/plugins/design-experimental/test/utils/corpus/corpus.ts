@@ -15,13 +15,13 @@ import {
   type FomNode,
   type FomSizing,
   type Mark,
-} from '../model/nodes.js'
-import type {Insets} from '../model/geometry.js'
-import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
-import type {Tree} from '../model/tree.js'
-import {readTextCase, type TextRun} from '../model/typography.js'
-import type {GoldLink, LabelledPage} from '../services/bench.js'
-import {mintFingerprint} from '../model/fingerprint.js'
+} from '../../../src/model/nodes.js'
+import type {Insets} from '../../../src/model/geometry.js'
+import type {Color, FomPaint, FomPaintStop} from '../../../src/model/paint.js'
+import type {Tree} from '../../../src/model/tree.js'
+import {readTextCase, type TextRun} from '../../../src/model/typography.js'
+import type {GoldLink, LabelledPage} from '../bench/service.js'
+import {mintFingerprint} from '../../../src/model/fingerprint.js'
 
 const BoxSchema = z.object({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
 
