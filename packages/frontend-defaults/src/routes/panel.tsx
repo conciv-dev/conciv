@@ -1,5 +1,5 @@
 import {Outlet, createFileRoute} from '@tanstack/solid-router'
-import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
+import {Show, createMemo, onCleanup, type JSX, type ParentProps} from 'solid-js'
 import {useSettings} from '../app/preferences-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePanel} from '../lib/panel.js'
@@ -96,7 +96,10 @@ function PanelLayout(): JSX.Element {
           inert={layers.anyHiding()}
           aria-hidden={layers.anyHiding() || undefined}
           style={panelStyle({place, look: look()})}
-          ref={place.frame}
+          ref={(element) => {
+            place.frame(element)
+            onCleanup(() => place.frame(undefined))
+          }}
           role="dialog"
           tabindex={-1}
           aria-label="conciv chat agent"

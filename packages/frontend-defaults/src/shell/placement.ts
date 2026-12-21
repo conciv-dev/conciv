@@ -34,7 +34,7 @@ import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
 export type Placement = {
-  frame: (element: HTMLElement) => void
+  frame: (element: HTMLElement | undefined) => void
   element: Accessor<HTMLElement | undefined>
   fab: Accessor<HTMLButtonElement | undefined>
   holdFab: (element: HTMLButtonElement | undefined) => void
@@ -327,7 +327,7 @@ function createPlacement(): Placement {
     {capture: true},
   )
   return {
-    frame: setPanelElement,
+    frame: (element: HTMLElement | undefined) => setPanelElement(element),
     element: panelElement,
     fab: () => fab,
     holdFab: (element: HTMLButtonElement | undefined) => {
