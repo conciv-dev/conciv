@@ -12,7 +12,7 @@ import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.j
 import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
 import {objectId} from '../../src/store/objects.js'
-import type {SeenNode} from '../../src/store/seen.js'
+import {observationOfWidth, type SeenNode, type WidthInterval} from '../../src/store/seen.js'
 import {ballots, edges, objects, observations, runs} from '../../src/store/store-schema.js'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
@@ -582,6 +582,80 @@ describe('the mapping the store keeps', () => {
     expect(twice.again).toBe(twice.once)
     expect(twice.rewritten).toEqual(twice.banded)
     expect(twice.repeated).toBe(true)
+  })
+
+  it('writes the run a reading holds for, and takes a reading with no run as the width it was taken at', async () => {
+    const kept = await inTemporaryStore((store) =>
+      Effect.gen(function* () {
+        const degenerate = yield* store.write(wrote(MAPPING))
+        const plain = yield* store.observationsWhere({...TARGET, revision: degenerate})
+        const run: WidthInterval = {width: 900, from: 768, to: 1023}
+        const stated = yield* store.write({
+          ...wrote(MAPPING),
+          observation: observationOfWidth(run.width),
+          interval: run,
+        })
+        const stayed = yield* store.observationsWhere({...TARGET, revision: stated})
+        const nameless = yield* Effect.exit(store.write({...wrote(MAPPING), observation: 'wide'}))
+        return {plain, stayed, refused: Exit.isFailure(nameless)}
+      }),
+    )
+    expect([
+      ...new Set(kept.plain.results.map((row) => [row.observation, row.width, row.widthFrom, row.widthTo].join(':'))),
+    ]).toEqual(['w1280:1280:1280:1280'])
+    expect(kept.plain.total).toBe(NODES.length)
+    expect([
+      ...new Set(kept.stayed.results.map((row) => [row.observation, row.width, row.widthFrom, row.widthTo].join(':'))),
+    ]).toEqual(['w900:900:768:1023'])
+    expect(kept.refused).toBe(true)
+  })
+
+  it('answers a width with the reading whose run contains it, on each bound, on the newest revision that covers it, and with nothing outside every run', async () => {
+    const asked = await inTemporaryStore((store) =>
+      Effect.gen(function* () {
+        const narrow: WidthInterval = {width: 900, from: 768, to: 1023}
+        const wide: WidthInterval = {width: 1280, from: 1024, to: 1439}
+        const atRun = (run: WidthInterval) => ({
+          ...wrote(MAPPING),
+          observation: observationOfWidth(run.width),
+          interval: run,
+        })
+        const first = yield* store.write(atRun(narrow))
+        const second = yield* store.write(atRun(wide))
+        const inside = yield* store.observationsWhere({...TARGET, width: 800})
+        const lowBound = yield* store.observationsWhere({...TARGET, width: narrow.from})
+        const highBound = yield* store.observationsWhere({...TARGET, width: narrow.to})
+        const nextRun = yield* store.observationsWhere({...TARGET, width: wide.from})
+        const lastWidth = yield* store.observationsWhere({...TARGET, width: wide.to})
+        const uncovered = yield* store.observationsWhere({...TARGET, width: 1600})
+        const again = yield* store.write(atRun(narrow))
+        const newest = yield* store.observationsWhere({...TARGET, width: 800})
+        return {
+          first,
+          second,
+          again,
+          inside,
+          lowBound,
+          highBound,
+          nextRun,
+          lastWidth,
+          uncovered,
+          newest,
+        }
+      }),
+    )
+    const revisions = (page: {readonly results: readonly {readonly revision: string}[]}) => [
+      ...new Set(page.results.map((row) => row.revision)),
+    ]
+
+    expect(revisions(asked.inside)).toEqual([asked.first])
+    expect(asked.inside.total).toBe(NODES.length)
+    expect(revisions(asked.lowBound)).toEqual([asked.first])
+    expect(revisions(asked.highBound)).toEqual([asked.first])
+    expect(revisions(asked.nextRun)).toEqual([asked.second])
+    expect(revisions(asked.lastWidth)).toEqual([asked.second])
+    expect(asked.uncovered).toEqual({results: [], total: 0, next: null})
+    expect(revisions(asked.newest)).toEqual([asked.again])
   })
 
   it('refuses a row the model could not read back, whatever the column it is missing', async () => {

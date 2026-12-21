@@ -16,6 +16,7 @@ import {
   type Banded,
   type Change,
   type EdgeFacts,
+  type ObservationFacts,
   type Query,
   type StoredRun,
 } from '../model/row.js'
@@ -25,7 +26,7 @@ import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
 import {objectId, type ObjectTarget} from './objects.js'
 import {mappingOfRows, rowsOfMapping, type EdgeWrite} from './rows.js'
-import type {SeenNode} from './seen.js'
+import {intervalOfObservation, type SeenNode} from './seen.js'
 import {ballots, edges, objects, observations, openings, runs, targets} from './store-schema.js'
 
 const makeStoreDb = makeWithDefaults()
@@ -156,8 +157,8 @@ export const readRevision = (
 
 const window = (
   input: Query,
-  at: typeof edges.at | typeof ballots.at,
-  revision: typeof edges.revision | typeof ballots.revision,
+  at: typeof edges.at | typeof ballots.at | typeof observations.at,
+  revision: typeof edges.revision | typeof ballots.revision | typeof observations.revision,
 ) => [
   input.since === undefined ? undefined : gte(at, input.since),
   input.until === undefined ? undefined : lte(at, input.until),
@@ -201,6 +202,45 @@ const ballotFacts = (row: StoredBallot): BallotFacts => ({
   terms: row.terms,
   won: row.won,
 })
+
+type StoredObservation = typeof observations.$inferSelect
+
+const observationFacts = (row: StoredObservation): ObservationFacts => ({
+  object: row.object,
+  revision: row.revision,
+  observation: row.observation,
+  width: row.width,
+  widthFrom: row.widthFrom,
+  widthTo: row.widthTo,
+  parentKey: row.parentKey,
+  name: row.name,
+  boxX: row.boxX,
+  boxY: row.boxY,
+  boxW: row.boxW,
+  boxH: row.boxH,
+  text: row.text,
+  fingerprint: row.fingerprint,
+  unitKey: row.unitKey,
+  facts: row.facts,
+  at: row.at,
+})
+
+const covering = (width: number) => and(lte(observations.widthFrom, width), gte(observations.widthTo, width))
+
+const byRevisionDescending = desc(sql`cast(${observations.revision} as integer)`)
+
+const newestCovering = (db: StoreDatabase, target: number, width: number): Effect.Effect<string | null, DesignError> =>
+  db
+    .select({revision: observations.revision})
+    .from(observations)
+    .innerJoin(objects, eq(observations.object, objects.id))
+    .where(and(eq(objects.target, target), covering(width)))
+    .orderBy(byRevisionDescending)
+    .limit(1)
+    .pipe(
+      Effect.map((found) => found[0]?.revision ?? null),
+      Effect.mapError(storeFailed),
+    )
 
 type StoredRunRow = typeof runs.$inferSelect
 
@@ -465,6 +505,9 @@ export const mappingStoreLayer = (project: string) =>
           const target = yield* keepTarget(db, project, input)
           const stamped = yield* Clock.currentTimeMillis
           const {observation} = input
+          const interval = input.interval ?? intervalOfObservation(observation)
+          if (interval === null)
+            return yield* Effect.fail(designErrors.STORE({detail: 'the observation names no width'}))
           const objectScope: ObjectTarget = {project, route: input.route, design: input.design}
           const rows = yield* Effect.try({
             try: () => rowsOfMapping(input.mapping, objectScope),
@@ -504,6 +547,9 @@ export const mappingStoreLayer = (project: string) =>
                   object: objectId({target: objectScope, model: node.model, key: node.key}),
                   revision: named,
                   observation,
+                  width: interval.width,
+                  widthFrom: interval.from,
+                  widthTo: interval.to,
                   parentKey: node.parentKey,
                   name: node.name,
                   boxX: node.box?.x ?? null,
@@ -642,6 +688,33 @@ export const mappingStoreLayer = (project: string) =>
           return yield* selected(rows.map(runFacts), found.program, input)
         })
 
+      const observationsWhere: MappingStore['observationsWhere'] = (input) =>
+        Effect.gen(function* () {
+          const found = yield* scope(input)
+          if (found === null) return {results: [], total: 0, next: null}
+          const covered = input.width === undefined ? null : yield* newestCovering(db, found.target, input.width)
+          if (input.width !== undefined && covered === null) return {results: [], total: 0, next: null}
+          const rows = yield* db
+            .select()
+            .from(observations)
+            .innerJoin(objects, eq(observations.object, objects.id))
+            .where(
+              and(
+                eq(objects.target, found.target),
+                input.width === undefined ? undefined : covering(input.width),
+                covered === null ? undefined : eq(observations.revision, covered),
+                ...window(input, observations.at, observations.revision),
+              ),
+            )
+            .orderBy(observations.object)
+            .pipe(Effect.mapError(storeFailed))
+          return yield* selected(
+            rows.map((joined) => observationFacts(joined.observations)),
+            found.program,
+            input,
+          )
+        })
+
       const scored: MappingStore['scored'] = (input) =>
         Effect.gen(function* () {
           const target = yield* findTarget(db, project, input)
@@ -715,6 +788,7 @@ export const mappingStoreLayer = (project: string) =>
         edgesWhere,
         ballotsWhere,
         runsWhere,
+        observationsWhere,
         scored,
         calibration,
         moved,

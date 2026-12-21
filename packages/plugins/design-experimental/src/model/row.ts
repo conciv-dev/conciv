@@ -121,6 +121,28 @@ export const StoredRunSchema = z.object({
 
 export type StoredRun = z.infer<typeof StoredRunSchema>
 
+export const ObservationFactsSchema = z.object({
+  object: z.string().min(1),
+  revision: RevisionSchema,
+  observation: z.string().min(1),
+  width: z.number().int().nonnegative(),
+  widthFrom: z.number().int().nonnegative(),
+  widthTo: z.number().int().nonnegative(),
+  parentKey: z.string().min(1).nullable(),
+  name: z.string().nullable(),
+  boxX: z.number().nullable(),
+  boxY: z.number().nullable(),
+  boxW: z.number().nullable(),
+  boxH: z.number().nullable(),
+  text: z.string().nullable(),
+  fingerprint: z.string().min(1).nullable(),
+  unitKey: z.string().min(1).nullable(),
+  facts: z.record(z.string().min(1), z.unknown()).nullable(),
+  at: z.number().int(),
+})
+
+export type ObservationFacts = z.infer<typeof ObservationFactsSchema>
+
 export const OrderSchema = z.object({field: z.string().min(1), dir: z.enum(['asc', 'desc'])})
 
 export type Order = z.infer<typeof OrderSchema>
@@ -134,6 +156,7 @@ export const QuerySchema = z.object({
   limit: z.number().int().positive().optional(),
   cursor: z.string().optional(),
   revision: RevisionSchema.optional(),
+  width: z.number().int().nonnegative().optional(),
 })
 
 export type Query = z.infer<typeof QuerySchema>

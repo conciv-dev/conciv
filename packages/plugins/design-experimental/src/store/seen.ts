@@ -7,6 +7,17 @@ export const PAGE_OBSERVATION = 'w1280'
 
 export const observationOfWidth = (width: number): string => `w${String(Math.round(width))}`
 
+export type WidthInterval = {readonly width: number; readonly from: number; readonly to: number}
+
+const WIDTH_LABEL = /^w(\d+)$/
+
+export const intervalOfObservation = (observation: string): WidthInterval | null => {
+  const named = WIDTH_LABEL.exec(observation)
+  if (named === null) return null
+  const width = Number.parseInt(named[1] ?? '', 10)
+  return Number.isInteger(width) ? {width, from: width, to: width} : null
+}
+
 export type SeenNode = {
   readonly model: Model
   readonly key: string

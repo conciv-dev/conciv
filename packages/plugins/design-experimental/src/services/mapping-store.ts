@@ -3,8 +3,8 @@ import type {DesignError} from '../errors/errors.js'
 import type {Mapping, Revision, Seen} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
-import type {SeenNode} from '../store/seen.js'
-import type {BallotFacts, Banded, Change, EdgeFacts, Page, Query, StoredRun} from '../model/row.js'
+import type {SeenNode, WidthInterval} from '../store/seen.js'
+import type {BallotFacts, Banded, Change, EdgeFacts, ObservationFacts, Page, Query, StoredRun} from '../model/row.js'
 import type {DesignRef} from '../tools/schemas.js'
 
 export type MappingTarget = {readonly route: string; readonly design: DesignRef}
@@ -16,6 +16,7 @@ export type MappingStore = {
     input: MappingTarget & {
       readonly mapping: Mapping
       readonly observation: string
+      readonly interval?: WidthInterval
       readonly nodes: readonly SeenNode[]
       readonly run: RunFacts
     },
@@ -26,6 +27,7 @@ export type MappingStore = {
   readonly edgesWhere: (input: MappingTarget & Query) => Effect.Effect<Page<EdgeFacts>, DesignError>
   readonly ballotsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<BallotFacts>, DesignError>
   readonly runsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<StoredRun>, DesignError>
+  readonly observationsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<ObservationFacts>, DesignError>
   readonly scored: (
     input: MappingTarget & {readonly revision: Revision; readonly pairs: number; readonly scored: RunScored},
   ) => Effect.Effect<void, DesignError>
