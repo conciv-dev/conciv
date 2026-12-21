@@ -1,0 +1,113 @@
+# Getting to where we iterate on designs, not on code
+
+The goal, stated so we can tell when we are there: **change a knob — a strategy, a weight, a tolerance — re-run one
+design against one page, read the answer, and judge whether it got better.** No wiring, no seams, no audit. The
+thing being worked on is the algorithm; the plumbing is finished and stays out of the way.
+
+Everything below is scored against that sentence. Anything that does not move us toward it is not on this list,
+however worthwhile it looks.
+
+## Where we actually are
+
+The thesis holds on the recorded corpus: an unchanged page departs nowhere, and each of a retext, a padding, a gap,
+a font size and a fill reports `violated` at the node that moved with nothing outside its subtree. That is a real
+result and it replays in 700ms with no browser and no Figma, because the corpus records the pipeline's inputs. So
+coarse-grained replay already works.
+
+Real end-to-end runs happened on 2026-12-20 — a real Figma design read through the desktop door, the browser source
+working, the hint channels proven against the real `shadcn-start` page. **Nothing real has run since**, and what has
+landed since is six lanes, four audit lanes, the pixel pass and the shot cache.
+
+## The four things between here and the goal
+
+Established by walking the code on 2026-12-21, not by guessing.
+
+### 1. There is no way to run one pair and read the answer
+
+`formatRun` already prints a good record: the verdict, the four strategy slots in play, the tolerances in play,
+solve counts, hint counts per kind, and every finding. The output side is close to right. What is missing:
+
+- [ ] It only lives inside a test. `design-thesis.it.test.ts` hardcodes a route and a design and then asserts.
+      There is no "run this pair and print, do not judge".
+- [ ] It can only run the corpus. `runIn` wires `corpusSettleServices`; it cannot be pointed at a real design.
+- [ ] The knobs are not settable from outside. The plugin reads strategies and tolerances from `ctx.options`; the
+      harness does not take them, so changing a strategy today means editing code — the exact thing to stop doing.
+- [ ] A finding reads as keys, not words: `finding 0:13/25 flow: advisory:unstated`. Judging an answer means
+      knowing that `0:13` is "the Pro plan price". This is item 4 appearing inside item 1, and it is the one that
+      decides whether a loop gets used or abandoned.
+
+### 2. There is no score
+
+Without one number per run, an algorithm change cannot be called better or worse across a set of pairs. The bench
+has `Report`, `Contest` and `PageScore`, which may already be this, built and unexercised.
+
+- [ ] Find out whether the bench's scoring is the thing, and if so run it; if not, say what one number should be.
+
+### 3. The fixtures are recordings, not designs
+
+To test designs you need real design/page pairs that replay.
+
+- [x] A cheap Figma door — the shot cache keys a picture on a digest of the raw subtree, so an unchanged node
+      costs nothing after the first fetch.
+- [ ] A way to record a real design/page pair into the corpus, so a real case becomes a replayable fixture.
+
+### 4. The answer is split across fields at different altitudes
+
+`hints`, `deltas`, `findings`, `places`, `pixels` — five shapes for "what is wrong and where". A reader assembles
+it themselves.
+
+- [ ] One answer at one altitude, naming the component rather than a DOM key where a component is known.
+- [ ] `places` and the `place` hint kind are two vocabularies for the same thing; one goes. (lane `dxplacedupe`)
+
+## In flight
+
+Five lanes, dispatched 2026-12-21, each owning named files so they cannot collide:
+
+- [ ] `dxassets` — assets named by the run that made them, swept by reachability with a grace period, byte ceiling,
+      `design_query from: 'assets'`. Also fixes the swallowed store errors the shot cache shipped.
+- [ ] `dxshoot` — `shoot` onto `DesignSource` so every door can picture, not only REST. **Gives the corpus a
+      picture**, which is what finally lets the image pass have an end-to-end test.
+- [ ] `dxstroke` — borders, shadows and opacity, which the whole plugin is currently blind to.
+- [ ] `dxplacedupe` — one vocabulary for where a thing lives in source.
+- [ ] `dxhintgate` — a declared hint kind with no emitter fails the suite instead of reporting nothing.
+
+## Next, in order, once those land
+
+- [ ] **The live run.** Dev server, `/pricing`, the real Figma mobile design, then `design_get` → `design_check` →
+      `design_query` → `design_components`, and read the findings. Not "it ran" — are they right, in the right
+      place, and would they tell you what to fix. This is the item that keeps sliding and the only one that cannot
+      be delegated.
+- [ ] Rerun the thesis against real designs and components rather than the corpus.
+- [ ] The non-asset half of retention: `ballots`, `observations`, `designs` swept per the spec. Shares the sweep
+      machinery with `dxassets`, so it follows rather than runs beside it.
+- [ ] `checkouts` table, specced and unbuilt.
+- [ ] Object-id re-derivation per model: `fom` by design, `dom`/`com` by route, `src` done.
+- [ ] Whole-PR review of #1590.
+
+## Parked, deliberately, with the reason
+
+- **Stage-level replay.** Every pipeline stage as a pure `Machine<In, Out>` replayable from the store, so a bad
+  finding can be bisected to the stage that caused it instead of read out of logs. The design intended this — the
+  eleven empty `*-machine.ts` contracts deleted on 2026-12-21 were exactly these stages — and the implementations
+  went into Effect services instead. The intermediates are already stored (`edges`, `ballots`, `observations`), so
+  the inputs are largely reconstructible and nobody wrote the reconstruction. Worth a wide swarm, overnight, once
+  the goal above is reached. Start with one stage and see whether bisection actually gets faster before converting
+  the rest.
+- **A plugin panel** showing page, design and difference beside the findings. Right home for this eventually; the
+  thing being iterated on until then is the algorithm, not the view. Queries first.
+- **The behaviour-test overhaul.** Now backed by a list rather than a suspicion: 33 exports reachable from a test
+  and from nothing else, against the repo's own rule.
+- **Node-level change detection for the shot cache.** The render key is the raw Figma subtree, which is safe and
+  conservative. Finer would need the stored document diff.
+
+## Rules this work keeps running into, recorded so they stop being re-learned
+
+- A thing that says "unknown" must not be shaped like a thing that says something. It has decided every design
+  question on this plugin so far: the empty-hint tier, the `other` component tier, `routes: null` when no route is
+  known, `unserved` widths, `unreached` doors, and the `pixels` answer that refuses to report zero differences when
+  it took no shot.
+- A failure and a miss are different values. `orElseSucceed(() => null)` over a store read makes "no row" and "the
+  store is broken" the same answer.
+- Import is not exercise. `fallow --production-dead-code` proves a file is reachable; it cannot prove anything asks
+  it for anything. `PageShots` was imported, provided and never asked for a month.
+- A barrel that re-exports everything is a blindfold, including to the tool built to see through it.
