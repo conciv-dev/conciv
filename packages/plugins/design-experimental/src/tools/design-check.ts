@@ -7,7 +7,7 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta, Scored} from '../model/check.js'
-import {SOLVED_KIND} from '../model/edge.js'
+import {SOLVED_KIND, type Edge} from '../model/edge.js'
 import {keysKnown, mappingOfKind, type Mapping} from '../model/mapping.js'
 import type {DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
@@ -58,6 +58,8 @@ const NO_DELTAS: readonly Delta[] = []
 const NO_HINTS: readonly Hint[] = []
 
 const NO_STAMPS: readonly PageStamp[] = []
+
+const NO_EDGES: readonly Edge[] = []
 
 const readDeltas = (input: {
   readonly mapping: Mapping
@@ -141,7 +143,8 @@ export const designCheckTool = (input: {
         region: args.region,
         deadline: CHECK_DEADLINE,
       })
-      const stored = mappingOfKind(yield* store.read({route: page.route, design}), SOLVED_KIND)
+      const related = yield* store.read({route: page.route, design})
+      const stored = mappingOfKind(related, SOLVED_KIND)
       const complete = measured.complete && measured.value.length > 0
       const [first] = measured.value
       const built = first?.dom ?? null
@@ -207,6 +210,7 @@ export const designCheckTool = (input: {
         hints: violated,
         stamps: first?.stamps ?? NO_STAMPS,
         route: page.route,
+        correspondence: related?.edges ?? NO_EDGES,
         openings: store.openings,
       })
       const output: CheckOutput = {

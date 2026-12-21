@@ -1,6 +1,7 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
+import type {Edge} from '../model/edge.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {readHints} from '../hints/hint-reader.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
@@ -17,6 +18,8 @@ import {readScored, readPins, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
+
+const NO_EDGES: readonly Edge[] = []
 
 const DESCRIPTION =
   'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame.'
@@ -83,10 +86,12 @@ export const designGetTool = (input: {
       ).pipe(Effect.withSpan('design.hints'))
       yield* sayUnevaluable(intervals)
       const hints = unionOfIntervals(intervals)
+      const related = yield* store.read({route: page.route, design})
       const places = yield* readPlaces({
         hints,
         stamps: settled.stamps,
         route: page.route,
+        correspondence: related?.edges ?? NO_EDGES,
         openings: store.openings,
       })
       const output: GetOutput = {
