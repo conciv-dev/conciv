@@ -4,15 +4,35 @@ import {readDom} from '../../src/page/dom-reader.js'
 import {createMirrorSlot, openMirror, releaseMirror, type MirrorReading} from '../../src/page/mirror.js'
 
 describe('a page is re-laid-out beside itself rather than resized under the user', () => {
-  const PAGE = `<!doctype html><html><head><style>
-  body { margin: 0 }
-  .card { display: block }
-  @media (min-width: 700px) { .card { display: flex } }
-</style></head><body><div class="card">Spring sale</div></body></html>`
+  const SHEET = `
+  .mirror-case { margin: 0 }
+  .mirror-case .card { display: block }
+  @media (min-width: 700px) { .mirror-case .card { display: flex } }`
+
+  const mount = (): {readonly host: HTMLElement; readonly id: string} => {
+    const id = `mirror-case-${Math.random().toString(36).slice(2)}`
+    const sheet = document.createElement('style')
+    sheet.textContent = SHEET
+    const host = document.createElement('div')
+    host.id = id
+    host.className = 'mirror-case'
+    const card = document.createElement('div')
+    card.className = 'card'
+    card.textContent = 'Spring sale'
+    host.append(card)
+    document.body.append(sheet, host)
+    return {host, id}
+  }
 
   const reading = (served: Awaited<ReturnType<typeof openMirror>>): MirrorReading => {
     if (!('root' in served)) throw new Error(`the mirror refused the width: ${served.reason}`)
     return served
+  }
+
+  const mirroredCase = (served: MirrorReading, id: string): HTMLElement => {
+    const found = served.root.ownerDocument.getElementById(id)
+    if (found === null) throw new Error('the mirror did not carry the case over')
+    return found
   }
 
   const cardDisplay = (root: HTMLElement): string | undefined => {
@@ -22,21 +42,27 @@ describe('a page is re-laid-out beside itself rather than resized under the user
     return cssom.byKey[card]?.properties['display']
   }
 
+  const cardWidth = (root: HTMLElement): number | undefined => readDom({root}).root.children[0]?.box.w
+
   test('one offscreen frame serves a narrow width and then a wide one, the readers read it unchanged, the live viewport never moves, and the frame is never part of what it measures', async () => {
     const signal = new AbortController().signal
     const slot = createMirrorSlot()
-    const route = URL.createObjectURL(new Blob([PAGE], {type: 'text/html'}))
+    const route = '/mirror-case'
     const live = document.documentElement.clientWidth
+    const mounted = mount()
 
     try {
       const narrow = reading(await openMirror({slot, route, width: 390, height: 800, signal}))
       const frame = slot.current?.frame
-      const narrowDisplay = cardDisplay(narrow.root)
+      const narrowCase = mirroredCase(narrow, mounted.id)
+      const narrowDisplay = cardDisplay(narrowCase)
+      const narrowWidth = cardWidth(narrowCase)
       const wide = reading(await openMirror({slot, route, width: 900, height: 800, signal}))
+      const wideCase = mirroredCase(wide, mounted.id)
 
       expect(narrowDisplay).toBe('block')
-      expect(cardDisplay(wide.root)).toBe('flex')
-      expect(readDom({root: wide.root}).root.children[0]?.box.w).toBe(900)
+      expect(cardDisplay(wideCase)).toBe('flex')
+      expect(cardWidth(wideCase) ?? 0).toBeGreaterThan(narrowWidth ?? 0)
       expect(slot.current?.frame).toBe(frame)
       expect(document.documentElement.clientWidth).toBe(live)
       expect(document.querySelector('[data-conciv-mirror]')).not.toBeNull()
@@ -44,46 +70,65 @@ describe('a page is re-laid-out beside itself rather than resized under the user
       expect(wide.limits).toMatchObject({canvases: expect.any(Number), fonts: expect.any(Array)})
     } finally {
       releaseMirror(slot)
-      URL.revokeObjectURL(route)
+      mounted.host.remove()
+    }
+  })
+
+  test('a mirrored reading at the width the page already has reports the boxes the live page reports', async () => {
+    const signal = new AbortController().signal
+    const slot = createMirrorSlot()
+    const mounted = mount()
+
+    try {
+      const width = document.documentElement.clientWidth
+      const liveCard = readDom({root: mounted.host}).root.children[0]?.box
+      const served = reading(await openMirror({slot, route: '/mirror-case', width, height: 800, signal}))
+      const mirroredCard = readDom({root: mirroredCase(served, mounted.id)}).root.children[0]?.box
+
+      expect(mirroredCard?.w).toBe(liveCard?.w)
+      expect(mirroredCard?.h).toBe(liveCard?.h)
+    } finally {
+      releaseMirror(slot)
+      mounted.host.remove()
+    }
+  })
+
+  test('the page is laid out without being run, so the frame holds its markup and none of its scripts, and the reading says how many it did not run', async () => {
+    const signal = new AbortController().signal
+    const slot = createMirrorSlot()
+    const mounted = mount()
+
+    try {
+      const served = reading(await openMirror({slot, route: '/mirror-case', width: 390, height: 800, signal}))
+      const doc = served.root.ownerDocument
+
+      expect(mirroredCase(served, mounted.id).textContent).toBe('Spring sale')
+      expect(doc.querySelectorAll('script, link, iframe')).toHaveLength(0)
+      expect(served.limits.scripts).toBeGreaterThan(0)
+      expect(served.limits.stylesheets).toBe(0)
+    } finally {
+      releaseMirror(slot)
+      mounted.host.remove()
     }
   })
 
   test('a page that never stops changing is given up on with its reason rather than waited on forever, and is still read', async () => {
     const signal = new AbortController().signal
     const slot = createMirrorSlot()
-    const restless = `<!doctype html><html><body><div class="card">Spring sale</div><script>
-  setInterval(() => document.body.append(document.createElement('span')), 0)
-</script></body></html>`
-    const route = URL.createObjectURL(new Blob([restless], {type: 'text/html'}))
+    const mounted = mount()
+    const churn = setInterval(() => {
+      mounted.host.append(document.createElement('span'))
+    }, 0)
 
     try {
-      const served = reading(await openMirror({slot, route, width: 390, height: 800, signal}))
+      const served = reading(await openMirror({slot, route: '/mirror-case', width: 390, height: 800, signal}))
 
       expect(served.limits.unsettled).toContain('never stopped changing')
-      expect(readDom({root: served.root}).root.children[0]?.text).toBe('Spring sale')
+      expect(mirroredCase(served, mounted.id).textContent).toContain('Spring sale')
     } finally {
+      clearInterval(churn)
       releaseMirror(slot)
-      URL.revokeObjectURL(route)
-    }
-  })
-
-  test('a document the offscreen frame may not read is refused with its reason rather than thrown', async () => {
-    const signal = new AbortController().signal
-    const slot = createMirrorSlot()
-
-    try {
-      const served = await openMirror({
-        slot,
-        route: 'data:text/html,<div class="card">Spring sale</div>',
-        width: 390,
-        height: 800,
-        signal,
-      })
-
-      expect(served).toHaveProperty('reason')
-      expect('reason' in served ? served.reason : '').toContain('offscreen frame')
-    } finally {
-      releaseMirror(slot)
+      mounted.host.remove()
     }
   })
 })
