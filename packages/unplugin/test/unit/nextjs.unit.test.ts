@@ -14,8 +14,13 @@ describe('withConciv', () => {
   const SCRIPT_GLOBS = ['*.js', '*.jsx', '*.mjs', '*.cjs', '*.ts', '*.tsx', '*.mts', '*.cts']
 
   const builtinRule = {
-    loaders: [{loader: expect.stringContaining('prelude-loader'), options: {specifier: '@conciv/hooks/app'}}],
-    condition: {all: [{path: expect.any(RegExp)}, {not: {path: expect.any(RegExp)}}]},
+    loaders: [
+      {
+        loader: expect.stringContaining('prelude-loader'),
+        options: {specifier: '@conciv/hooks/app', root: process.cwd()},
+      },
+    ],
+    condition: {not: {path: expect.any(RegExp)}},
   }
 
   const builtinRules = {rules: Object.fromEntries(SCRIPT_GLOBS.map((glob) => [glob, [builtinRule]]))}
@@ -155,15 +160,12 @@ describe('withConciv', () => {
     expect(rules['*.svg']).toEqual(['svg-loader'])
     expect(Object.keys(rules).toSorted()).toEqual([...SCRIPT_GLOBS, '*.svg'].toSorted())
 
-    const Condition = z.object({
-      all: z.tuple([z.object({path: z.instanceof(RegExp)}), z.object({not: z.object({path: z.instanceof(RegExp)})})]),
-    })
+    const Condition = z.object({not: z.object({path: z.instanceof(RegExp)})})
     const ours = z.object({condition: Condition}).parse(z.array(z.unknown()).parse(rules['*.js'])[0])
-    const [underRoot, outsideDependencies] = ours.condition.all
 
-    expect(underRoot.path.test(join(process.cwd(), 'app', 'page.js'))).toBe(true)
-    expect(underRoot.path.test(join('/elsewhere', 'app', 'page.js'))).toBe(false)
-    expect(outsideDependencies.not.path.test(join(process.cwd(), 'node_modules', 'react', 'index.js'))).toBe(true)
+    expect(ours.condition.not.path.test(join('node_modules', 'react', 'index.js'))).toBe(true)
+    expect(ours.condition.not.path.test(join(process.cwd(), 'node_modules', 'react', 'index.js'))).toBe(true)
+    expect(ours.condition.not.path.test(join('app', 'page.js'))).toBe(false)
   })
 
   test('enabled false adds only the engine packages kept on the server', async () => {

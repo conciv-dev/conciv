@@ -40,7 +40,7 @@ const HOOKS_MANIFEST = `${JSON.stringify(
 
 export {HOOKS_PACKAGE}
 
-function isAppModule(id: string, root: string): boolean {
+export function isAppModule(id: string, root: string): boolean {
   if (id.startsWith('\0')) return false
   const path = id.split(/[?#]/u)[0] ?? ''
   if (!isScriptModule(path) || path.includes('node_modules')) return false

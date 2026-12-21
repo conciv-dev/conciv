@@ -1,7 +1,9 @@
-import {withRuntimeImport} from '../core/prelude.js'
+import {isAppModule, withRuntimeImport} from '../core/prelude.js'
 
-type Options = {specifier: string}
+type Options = {specifier: string; root: string}
 
-export default function concivPrelude(this: {getOptions: () => Options}, code: string): string {
-  return withRuntimeImport(code, this.getOptions().specifier)
+export default function concivPrelude(this: {getOptions: () => Options; resourcePath?: string}, code: string): string {
+  const {specifier, root} = this.getOptions()
+
+  return isAppModule(this.resourcePath ?? '', root) ? withRuntimeImport(code, specifier) : code
 }

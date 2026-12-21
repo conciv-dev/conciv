@@ -22,11 +22,11 @@ const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
 type TurbopackConfig = {resolveAlias?: Record<string, unknown>; rules?: Record<string, unknown>; [key: string]: unknown}
 type WebpackEntry = () => Promise<Record<string, unknown>>
-type PreludeLoader = {readonly loader: string; readonly options: {readonly specifier: string}}
+type PreludeLoader = {readonly loader: string; readonly options: {readonly specifier: string; readonly root: string}}
 
 type BundlerLoader = {
   readonly loader: string
-  readonly options: {readonly halves: readonly {file: string; name: string}[]}
+  readonly options: {readonly halves: readonly {file: string; name: string}[]; readonly root: string}
 }
 
 type WebpackConfig = {
@@ -60,24 +60,20 @@ const PRELUDE_GLOBS = ['*.js', '*.jsx', '*.mjs', '*.cjs', '*.ts', '*.tsx', '*.mt
 
 const PRELUDE_TEST = /\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/u
 
-const IN_DEPENDENCIES = /[\\/]node_modules[\\/]/u
+const IN_DEPENDENCIES = /(?:^|[\\/])node_modules[\\/]/u
 
 async function preludeLoaders(plugins: ConcivConfig['plugins'], root: string): Promise<readonly PreludeLoader[]> {
   const specifiers = await preludeSpecifiers(plugins, root)
   const loader = fileURLToPath(new URL(PRELUDE_LOADER_FILE, import.meta.url))
 
-  return specifiers.map((specifier) => ({loader, options: {specifier}}))
+  return specifiers.map((specifier) => ({loader, options: {specifier, root}}))
 }
 
 async function bundlerLoaders(plugins: ConcivConfig['plugins'], root: string): Promise<readonly BundlerLoader[]> {
   const halves = await bundlerHalves(plugins, root)
   const loader = fileURLToPath(new URL(BUNDLER_LOADER_FILE, import.meta.url))
 
-  return halves.length === 0 ? [] : [{loader, options: {halves: halves.map(({file, name}) => ({file, name}))}}]
-}
-
-function escapedPath(path: string): string {
-  return path.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)
+  return halves.length === 0 ? [] : [{loader, options: {halves: halves.map(({file, name}) => ({file, name})), root}}]
 }
 
 function alongside(existing: unknown, ours: Record<string, unknown>): unknown[] {
@@ -96,10 +92,7 @@ function preludeRules(
 
   if (loaders.length === 0) return undefined
 
-  const ours = {
-    loaders,
-    condition: {all: [{path: new RegExp(`^${escapedPath(root)}`, 'u')}, {not: {path: IN_DEPENDENCIES}}]},
-  }
+  const ours = {loaders, condition: {not: {path: IN_DEPENDENCIES}}}
 
   return Object.fromEntries(PRELUDE_GLOBS.map((glob) => [glob, alongside(declared?.[glob], ours)]))
 }
