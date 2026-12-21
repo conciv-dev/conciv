@@ -58,6 +58,9 @@ describe('the vocabulary', () => {
     const files = await readdir(directory)
     const sources = await Promise.all(files.map((file) => readFile(new URL(file, directory), 'utf8')))
     const withNumber = files.filter((file, index) => sources[index]?.includes('z.number(') === true)
-    expect(withNumber.toSorted()).toEqual(['escape.ts', 'reflow.ts'])
+    expect(
+      withNumber.toSorted(),
+      'escape states a value no token names and reflow states a width; painted-by states how many levels above the painter sits, which is a structural count rather than an amount the design measured',
+    ).toEqual(['escape.ts', 'painted-by.ts', 'reflow.ts'])
   })
 })

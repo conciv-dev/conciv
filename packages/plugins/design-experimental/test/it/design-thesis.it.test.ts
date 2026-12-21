@@ -46,12 +46,17 @@ describe('the check reports where the page departs from the design it was built 
     restyle: {key: page, property: 'background-color', value: '#ededed', moves: 'none', by: 0},
   })
 
+  const untagged = (page: string): Deviation => ({
+    edit: {does: 'rename', side: 'right', target: {model: 'dom', key: page}, to: 'div'},
+  })
+
   const deviations: Readonly<Record<Channel, (page: string) => Deviation>> = {
     retext,
     padding: padded,
     gap: spread,
     'font size': smaller,
     fill: repainted,
+    control: untagged,
   }
 
   const readOutside = (record: RunRecord): readonly string[] =>
@@ -82,7 +87,7 @@ describe('the check reports where the page departs from the design it was built 
       .toEqual([])
   }
 
-  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size and a fill whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
+  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size, a fill, a control role and a dropped paint whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
     const baseline = await baselineDesign({
       project: PROJECT,
       directory: tempDir('design-thesis-baseline-'),

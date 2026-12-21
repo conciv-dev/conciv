@@ -11,17 +11,3 @@ export const EscapeSchema = z.strictObject({
 })
 
 export type Escape = z.infer<typeof EscapeSchema>
-
-export const PaintedBySchema = z.strictObject({
-  kind: z.literal('painted-by'),
-  node: RefSchema,
-  parent: RefSchema,
-  layer: z.number().int(),
-})
-
-export const SetupSchema = z.strictObject({
-  kind: z.literal('setup'),
-  need: z.enum(['vocabulary', 'page', 'key']),
-  run: z.string().trim().min(1),
-  why: z.string().trim().min(1),
-})

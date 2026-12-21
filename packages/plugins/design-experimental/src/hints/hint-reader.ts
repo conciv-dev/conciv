@@ -1,6 +1,7 @@
 import {RelationSchema, type Absent, type Spaced} from './amount.js'
 import {paintProperty, readDesignFill, readPageFill, readLab, scoreColor} from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
+import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
 import type {Escape} from './escape.js'
 import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
@@ -26,6 +27,8 @@ import type {
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
+import {readOwnPaint, readPainter, type PaintedBy} from './painted-by.js'
+import {readSetup} from './setup.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import type {Unit} from '../resolve/unit-fit.js'
@@ -588,6 +591,48 @@ const readSays = (input: {
   return [text]
 }
 
+const readControl = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+}): readonly Hint[] => {
+  const role = readDesignRole(input.node)
+  if (role === null || readPageRole(input.dom) === role) return []
+  const control: Control = {
+    kind: 'control',
+    target: input.target,
+    design: input.design,
+    role,
+    behaviours: [...readBehaviours(role)],
+  }
+  return [control]
+}
+
+const readPaintedBy = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+  readonly style: CssomNode | null
+  readonly parents: Ancestry
+}): readonly Hint[] => {
+  const fill = readDesignFill(input.node)
+  if (fill === null || fill.surface !== 'flat') return []
+  if (readOwnPaint(input.style) !== 'transparent') return []
+  const painter = readPainter({dom: input.dom, parents: input.parents, cssom: input.reading.cssom})
+  if (painter === null) return []
+  const paintedBy: PaintedBy = {
+    kind: 'painted-by',
+    target: input.target,
+    design: input.design,
+    parent: {model: 'dom', key: painter.key},
+    layer: painter.layer,
+  }
+  return [paintedBy]
+}
+
 const readPaint = (input: {
   readonly reading: HintReading
   readonly target: Ref
@@ -917,6 +962,12 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     }
   const pageParents = readDomParents(reading.page)
   const held = readRegionKeys(reading.design, reading.region)
+  const unset = readSetup({
+    region: reading.region,
+    held: held.size,
+    paired: [...held].filter((key) => partnered.has(key)).length,
+  })
+  if (unset.length > NOTHING) return unset
   const hints = [...held].flatMap((key): readonly Hint[] => {
     const found = partnered.get(key)
     if (found === undefined) return []
@@ -930,6 +981,8 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readStroke({reading, target, design, node, style}),
       ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
+      ...readControl({target, design, node, dom}),
+      ...readPaintedBy({reading, target, design, node, dom, style, parents: pageParents}),
       ...(node.reflow === null ? [] : readReflow({target, design, reflow: node.reflow, dom, style})),
     ]
     const container =

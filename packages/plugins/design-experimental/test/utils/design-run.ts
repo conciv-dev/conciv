@@ -4,6 +4,7 @@ import {eq} from 'drizzle-orm'
 import {Effect} from 'effect'
 import {applyEdit} from './bench/edits.js'
 import {coverageScorer} from '../../src/check/check-scorer.js'
+import {readDesignRole} from '../../src/hints/control.js'
 import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer} from './corpus/measurer.js'
@@ -50,12 +51,13 @@ export type Finding = {
   readonly observed: string | null
 }
 
-export const CHANNELS: readonly ['retext', 'padding', 'gap', 'font size', 'fill'] = [
+export const CHANNELS: readonly ['retext', 'padding', 'gap', 'font size', 'fill', 'control'] = [
   'retext',
   'padding',
   'gap',
   'font size',
   'fill',
+  'control',
 ]
 
 export type Channel = (typeof CHANNELS)[number]
@@ -131,17 +133,28 @@ const statedPaint = (node: FomNode): string | null => {
   return `states the solid paint rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
 }
 
-const STATES: Readonly<Record<Channel, (node: FomNode) => string | null>> = {
+const statedRole = (node: FomNode): string | null => {
+  const role = readDesignRole(node)
+  return role === null ? null : `states the ${role} control ${JSON.stringify(node.name)}`
+}
+
+const STATES: Readonly<Record<Channel, (node: FomNode, parent: FomNode | null) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
   gap: statedGap,
   'font size': statedSize,
   fill: statedPaint,
+  control: statedRole,
 }
 
 const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
 
-const inDesignOrder = (node: FomNode): readonly FomNode[] => [node, ...node.children.flatMap(inDesignOrder)]
+type Descended = {readonly node: FomNode; readonly parent: FomNode | null}
+
+const inDesignOrder = (node: FomNode, parent: FomNode | null): readonly Descended[] => [
+  {node, parent},
+  ...node.children.flatMap((child) => inDesignOrder(child, node)),
+]
 
 const readTargets = (input: {readonly design: Tree<FomNode>; readonly mapping: Mapping}): readonly Target[] => {
   const paired = new Map(
@@ -152,12 +165,12 @@ const readTargets = (input: {readonly design: Tree<FomNode>; readonly mapping: M
       return [[edge.left.key, edge.right.key] as const]
     }),
   )
-  const ordered = inDesignOrder(input.design.root)
+  const ordered = inDesignOrder(input.design.root, null)
   return CHANNELS.flatMap((channel): readonly Target[] => {
     const states = STATES[channel]
-    const [first] = ordered.flatMap((node) => {
-      const fact = states(node)
-      return fact === null ? [] : [{design: node.key, fact}]
+    const [first] = ordered.flatMap((descended) => {
+      const fact = states(descended.node, descended.parent)
+      return fact === null ? [] : [{design: descended.node.key, fact}]
     })
     if (first === undefined) return []
     return [{channel, design: first.design, page: paired.get(first.design) ?? null, fact: first.fact}]
