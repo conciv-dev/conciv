@@ -29,21 +29,3 @@ export const MediaSchema = mediaFields.refine(
   sizedByWhatItIs,
   'an icon is 1em beside text or a named step in a control, art is a ratio and a percentage, a photo is a ratio and an object-fit, a logo is a ratio and a height in em',
 )
-
-const placedSomewhere = (place: {at: string | null; x: string | null; y: string | null}) =>
-  place.at !== null || (place.x !== null && place.y !== null)
-
-export const PlaceSchema = z
-  .strictObject({
-    kind: z.literal('place'),
-    target: RefSchema,
-    design: RefSchema,
-    at: z
-      .enum(['top-start', 'top', 'top-end', 'start', 'center', 'end', 'bottom-start', 'bottom', 'bottom-end'])
-      .nullable(),
-    overhang: z.enum(['inside', 'half', 'outside']),
-    x: PercentSchema.nullable(),
-    y: PercentSchema.nullable(),
-    anchor: RefSchema.nullable(),
-  })
-  .refine(placedSomewhere, 'a place names a spot, or both percentages')

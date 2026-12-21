@@ -3,7 +3,7 @@ import {ControlSchema} from './control.js'
 import {EffectSchema} from './effect.js'
 import {EscapeSchema, PaintedBySchema, SetupSchema} from './escape.js'
 import {AlignSchema, BleedSchema, FillSchema, FlowSchema, GapSchema, PadSchema} from './flow.js'
-import {MediaSchema, PlaceSchema} from './media.js'
+import {MediaSchema} from './media.js'
 import {ReflowSchema} from './reflow.js'
 import {StrokeSchema} from './stroke.js'
 import {TextSchema} from './text.js'
@@ -17,7 +17,6 @@ export const HintSchema = z.discriminatedUnion('kind', [
   AlignSchema,
   BleedSchema,
   ReflowSchema,
-  PlaceSchema,
   MediaSchema,
   TypeSchema,
   TextSchema,
