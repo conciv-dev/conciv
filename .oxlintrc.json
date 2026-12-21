@@ -36,7 +36,6 @@
     "conciv/no-mocks": "error",
     "conciv/no-module-state": "error",
     "conciv/no-of-suffix": "error",
-    "conciv/no-loose-panel-command": "error",
     "conciv/no-signal-ref": "error",
     "conciv/no-suppress-hydration-warning": "error",
     "conciv/no-teardown-hooks": "error",

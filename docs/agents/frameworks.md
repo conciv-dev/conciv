@@ -19,10 +19,6 @@ Plugin rules are in `packages/plugins/AGENTS.md`; harness rules in `packages/har
   `.catch()` (zod v4, plain `.catch()`, no `zodValidator` adapter, no `fallback()`). Search schemas
   live in files named `*-schemas.ts` with `const <name>SearchSchema`, which is what the
   `conciv/router-idioms` lint rule matches on to check fields across files.
-- The panel's commands run one at a time: `lib/panel.ts` keeps a tail promise and every verb chains onto it,
-  and `@conciv/protocol`'s panel proxy chains the host's commands the same way. Nothing outside that file
-  calls `openPanel`/`closePanel`, the unqueued pair — the shell calls `usePanel().verbs.*`, which the
-  `conciv/no-loose-panel-command` lint rule keeps as the only way in.
 - A session mutation's cache follow-up is a mutation default in the sessions provider
   (`frontend-defaults/src/app/sessions-provider.tsx`) and owns `onSettled`; call sites never set `onSettled` on it.
 
