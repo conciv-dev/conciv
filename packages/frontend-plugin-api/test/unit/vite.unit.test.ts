@@ -60,7 +60,7 @@ describe('building a plugin', () => {
       })
 
     await expect(fails('hooks-node-import')).rejects.toThrow(
-      'node:fs cannot be part of runtime-entry.js: what hooks injects runs in the host page, where no node: module exists',
+      'node:fs cannot be part of dist/runtime-entry.js: what hooks injects runs in the host page, where no node: module exists',
     )
     await expect(fails('hooks-wrong-key', 'src/plugin-experimental.js')).rejects.toThrow(
       "defineBundlerHook declares a plugin's bundler side, which the build splits out of hooks, so it cannot be declared as bundler",

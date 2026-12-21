@@ -81,8 +81,15 @@ function afterComma(code: string, end: number): number {
   return rest.trimStart().startsWith(',') ? end + spaces + 1 : end
 }
 
+function named(root: string, file: string): string {
+  const relative = path.relative(root, file)
+
+  return relative.startsWith('..') ? file : relative
+}
+
 async function buildPageHooks(root: string, entry: string, hooksFile: string, source: string): Promise<void> {
   const id = path.join(path.dirname(entry), PAGE_HOOKS_ENTRY)
+  const names = named(root, hooksFile)
 
   await build({
     configFile: false,
@@ -104,13 +111,11 @@ async function buildPageHooks(root: string, entry: string, hooksFile: string, so
 
           if (isBuiltin(source))
             this.error(
-              `${source} cannot be part of ${path.basename(hooksFile)}: what hooks injects runs in the host page, where no node: module exists`,
+              `${source} cannot be part of ${names}: what hooks injects runs in the host page, where no node: module exists`,
             )
 
           if (REFUSED_MODULES.test(source))
-            this.error(
-              `${source} cannot be part of ${path.basename(hooksFile)}: the host page loads it before conciv exists`,
-            )
+            this.error(`${source} cannot be part of ${names}: the host page loads it before conciv exists`)
         },
         load: (loaded: string) => (loaded === id ? source : undefined),
       },
@@ -152,7 +157,7 @@ export async function emitPageHooks(options: PageHooksOptions): Promise<void> {
 
   if (ids.length !== 1)
     throw new Error(
-      `${entry} injects hooks into the host page, so ${path.basename(hooksFile)} is keyed by the id the plugin's engine part declares, and ${
+      `${entry} injects hooks into the host page, so ${named(options.root, hooksFile)} is keyed by the id the plugin's engine part declares, and ${
         ids.length === 0 ? 'no source beside it declares one' : `these declare one: ${ids.join(', ')}`
       }`,
     )
