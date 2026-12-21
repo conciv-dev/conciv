@@ -1,7 +1,9 @@
 import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
+import {readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
 import type {Escape} from '../hints/escape.js'
 import type {Flow, Gap, Pad} from '../hints/flow.js'
 import {fitsEveryChild, FONT_SIZE, readArrangement} from '../hints/hint-reader.js'
+import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
@@ -104,6 +106,27 @@ const scoreReflow = (input: {readonly hint: Reflow; readonly dom: DomNode; reado
     verdict: arranges === input.hint.becomes ? 'honoured' : 'violated',
     observed: arranges,
     alternatives: ARRANGEMENTS.length,
+  }
+}
+
+const PAINTS_ITSELF_OR_NOT = 2
+
+const scoreControl = (hint: Control, dom: DomNode): Outcome => {
+  const role = readPageRole(dom)
+  return {
+    verdict: role === hint.role ? 'honoured' : 'violated',
+    observed: role,
+    alternatives: ROLES_THE_PAGE_CAN_TAKE,
+  }
+}
+
+const scorePaintedBy = (hint: PaintedBy, style: CssomNode): Outcome => {
+  const own = readOwnPaint(style)
+  if (own === 'unread') return ABSENT
+  return {
+    verdict: own === 'painted' ? 'honoured' : 'violated',
+    observed: `${style.properties[BACKGROUND_COLOR] ?? 'nothing'} on ${hint.target.key}, painted by ${hint.parent.key} ${String(hint.layer)} above`,
+    alternatives: PAINTS_ITSELF_OR_NOT,
   }
 }
 
@@ -312,6 +335,8 @@ const score = (input: {
   const {hint} = input
   const extent = Math.max(dom.box.w, dom.box.h)
   if (hint.kind === 'flow') return scoreFlow(hint, style)
+  if (hint.kind === 'control') return scoreControl(hint, dom)
+  if (hint.kind === 'painted-by') return scorePaintedBy(hint, style)
   if (hint.kind === 'reflow') return scoreReflow({hint, dom, style})
   if (hint.kind === 'escape')
     return PAINT_PROPERTIES.includes(hint.property)
