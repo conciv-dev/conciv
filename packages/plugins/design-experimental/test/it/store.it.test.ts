@@ -710,6 +710,7 @@ describe('a corpus target settled twice', () => {
       page: PAGE,
       region: null,
       widths: PAGE_WIDTHS,
+      boundaries: [],
       deadline: GET_DEADLINE,
     })
 

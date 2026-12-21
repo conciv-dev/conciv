@@ -4,6 +4,7 @@ import type {Flow} from '../hints/flow.js'
 import type {ContainerContext, Declaration} from './declaration.js'
 import type {Axis, Box, Insets, Size} from './geometry.js'
 import type {FomPaint} from './paint.js'
+import type {WidthRun} from '../page/intervals.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
 import type {TextRun} from './typography.js'
@@ -177,6 +178,7 @@ export type Tolerances = z.infer<typeof TolerancesSchema>
 
 export type Measured = {
   readonly width: number
+  readonly interval: WidthRun
   readonly dom: Tree<DomNode>
   readonly cssom: Tree<CssomNode>
   readonly stamps: readonly PageStamp[]

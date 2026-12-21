@@ -9,13 +9,17 @@ export type DomReader = (input: {readonly root: HTMLElement}) => Tree<DomNode>
 
 export type CssomReader = (input: {readonly element: HTMLElement}) => Tree<CssomNode>
 
-export type Reading = Answer<readonly Measured[]> & {readonly unserved: readonly Unserved[]}
+export type Reading = Answer<readonly Measured[]> & {
+  readonly unserved: readonly Unserved[]
+  readonly probes: number
+}
 
 export type Measurer = {
   readonly read: (input: {
     readonly session: CallerSession
     readonly page: PageRef
     readonly widths: readonly number[]
+    readonly boundaries: readonly number[]
     readonly region: Region | null
     readonly deadline: Deadline
   }) => Effect.Effect<Reading, DesignError>

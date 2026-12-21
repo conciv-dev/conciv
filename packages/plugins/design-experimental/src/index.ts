@@ -75,6 +75,7 @@ export * from './model/tree.js'
 export * from './model/typography.js'
 export * from './model/view.js'
 export * from './page/elements-machine.js'
+export type {IntervalEdge, IntervalSearch, Unestablished, WidthPrint, WidthRange, WidthRun} from './page/intervals.js'
 export {readStamps, type StampReader} from './page/stamp-reader.js'
 export {
   KEY_ATTRIBUTE,

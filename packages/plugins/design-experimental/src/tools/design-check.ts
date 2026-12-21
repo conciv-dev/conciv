@@ -131,10 +131,12 @@ export const designCheckTool = (input: {
       const store = yield* MappingStore
       const read = yield* readDesignTree(source.read({ref: design}))
       const tree = read.tree
+      const declared = yield* (yield* Vocabulary).boundaries()
       const measured = yield* measurer.read({
         session: context.sessionId,
         page,
         widths: PAGE_WIDTHS,
+        boundaries: declared.viewport.map((boundary) => boundary.px),
         region: args.region,
         deadline: CHECK_DEADLINE,
       })

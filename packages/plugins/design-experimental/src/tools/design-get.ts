@@ -32,6 +32,7 @@ export const designGetTool = (input: {
   output: GetOutputSchema,
   execute: (args, context) =>
     Effect.gen(function* () {
+      const declared = yield* (yield* Vocabulary).boundaries()
       const design = readDesignRef(args.design)
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
       const settled = yield* settleTarget({
@@ -41,6 +42,7 @@ export const designGetTool = (input: {
         page,
         region: args.region,
         widths: PAGE_WIDTHS,
+        boundaries: declared.viewport.map((boundary) => boundary.px),
         deadline: GET_DEADLINE,
       })
       yield* input.targets.remember({route: page.route, design})
