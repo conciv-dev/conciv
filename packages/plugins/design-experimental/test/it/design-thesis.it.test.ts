@@ -19,10 +19,6 @@ import {
 describe('the check reports where the page departs from the design it was built from, and nowhere outside the subtree it touched', () => {
   const PROJECT = '/repo'
 
-  const ROUTE = '/chal1-figma3'
-
-  const DESIGN: DesignRef = {file: 'figma3-tagged-nodes', node: '0:1'}
-
   const BEYOND_BASELINE = '2'
 
   const REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE = '1'
@@ -73,6 +69,14 @@ describe('the check reports where the page departs from the design it was built 
     edit: {does: 'rename', side: 'right', target: {model: 'dom', key: page}, to: 'div'},
   })
 
+  const bordered = (page: string): Deviation => ({
+    restyle: {key: page, styles: [{property: 'border-width', value: '4px'}], moves: 'none', by: 0},
+  })
+
+  const shadowed = (page: string): Deviation => ({
+    restyle: {key: page, styles: [{property: 'box-shadow', value: '40px'}], moves: 'none', by: 0},
+  })
+
   const deviations: Readonly<Record<Channel, (page: string) => Deviation>> = {
     retext,
     padding: padded,
@@ -83,6 +87,8 @@ describe('the check reports where the page departs from the design it was built 
     flow: turned,
     reflow: crowded,
     paint: recoloured,
+    stroke: bordered,
+    effect: shadowed,
   }
 
   const INK: Dialect = {
@@ -113,7 +119,45 @@ describe('the check reports where the page departs from the design it was built 
     flow: null,
     reflow: null,
     paint: INK,
+    stroke: null,
+    effect: null,
   }
+
+  const mints: Readonly<Record<Channel, string>> = {
+    retext: BEYOND_BASELINE,
+    padding: BEYOND_BASELINE,
+    gap: BEYOND_BASELINE,
+    'font size': BEYOND_BASELINE,
+    fill: BEYOND_BASELINE,
+    control: BEYOND_BASELINE,
+    flow: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
+    reflow: BEYOND_BASELINE,
+    paint: BEYOND_BASELINE,
+    stroke: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
+    effect: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
+  }
+
+  type Proving = {
+    readonly named: string
+    readonly route: string
+    readonly design: DesignRef
+    readonly channels: readonly Channel[]
+  }
+
+  const TARGETS: readonly Proving[] = [
+    {
+      named: 'figma3-tagged-nodes at /chal1-figma3',
+      route: '/chal1-figma3',
+      design: {file: 'figma3-tagged-nodes', node: '0:1'},
+      channels: ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint'],
+    },
+    {
+      named: 'figma4-tagged-nodes at /tag2-figma4-3',
+      route: '/tag2-figma4-3',
+      design: {file: 'figma4-tagged-nodes', node: '54:8622'},
+      channels: ['stroke', 'effect'],
+    },
+  ]
 
   const readOutside = (record: RunRecord): readonly string[] =>
     (record.touched?.outside ?? []).map((move) => `${move.page} ${move.kind}`)
@@ -143,79 +187,73 @@ describe('the check reports where the page departs from the design it was built 
       .toEqual([])
   }
 
-  it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size, a fill, a control role, a flow, a reflow and a paint whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
-    const baseline = await baselineDesign({
-      project: PROJECT,
-      directory: tempDir('design-thesis-baseline-'),
-      run: {route: ROUTE, design: DESIGN, by: 'test'},
-    })
-    printRecord('baseline', baseline)
-    expect(baseline.paired).toBe(true)
-    expect(baseline.revision).toBe('1')
-    expect(baseline.facts.structure).toBe('flat-assignment')
-    expect(baseline.facts.designHash).not.toBe('')
-    expect(baseline.matched).toBeGreaterThan(0)
-    expect(baseline.findings).not.toHaveLength(0)
-    expect(formatRun(baseline)).toContain('slots nearness=normalized-gaussian-wasserstein')
-
-    expect(
-      baseline.targets.map((target) => target.channel),
-      'every channel has a design node that states the property it deviates',
-    ).toEqual(CHANNELS)
-
-    departsNowhere('baseline', baseline)
-
-    const pages = new Map<string, string>(baseline.targets.map((target) => [target.channel, target.page ?? '']))
-    const scenarios: readonly Scenario[] = baseline.targets.map((target) => ({
-      named: target.channel,
-      deviation: deviations[target.channel](target.page ?? ''),
-      departs: DEPARTS,
-      dialect: dialects[target.channel],
-    }))
-    const differentials = await sweepDesign({
-      project: PROJECT,
-      directory: tempDir('design-thesis-deviated-'),
-      run: {route: ROUTE, design: DESIGN, by: 'test'},
-      scenarios,
-      keep: printRecord,
-    })
-
-    for (const {named, baseline: held, deviated} of differentials) {
-      const page = pages.get(named) ?? ''
-      expect.soft(held.revision, `${named} did not settle its own baseline first`).toBe('1')
-      departsNowhere(`${named} baseline`, held)
-      const recorded = deviated.touched?.page ?? null
-      const wanted = page === '' ? null : page
-      expect.soft(recorded, `${named}: recorded no touched subtree, so the scenario deviated nothing`).not.toBeNull()
-      expect
-        .soft(recorded, `${named}: touched page ${recorded ?? 'none'} is not the target page ${wanted ?? 'none'}`)
-        .toBe(wanted)
-      expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
-      const misread = misreadAt(deviated, held, page)
-      expect
-        .soft(
-          misread,
-          `${named}: the deviated node reports ${misread.join(' ') || 'nothing but a departure'} rather than a departure`,
-        )
-        .toEqual([])
-      expect.soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${page}`).toEqual([])
-    }
-
-    const mints: Readonly<Record<Channel, string>> = {
-      retext: BEYOND_BASELINE,
-      padding: BEYOND_BASELINE,
-      gap: BEYOND_BASELINE,
-      'font size': BEYOND_BASELINE,
-      fill: BEYOND_BASELINE,
-      control: BEYOND_BASELINE,
-      flow: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
-      reflow: BEYOND_BASELINE,
-      paint: BEYOND_BASELINE,
-    }
-
-    expect(
-      differentials.map(({named, deviated}) => `${named} ${deviated.revision}`),
-      'a deviation that reprints the page mints a revision beyond its own baseline, and one that only restyles it reuses the row the page hash already names',
-    ).toEqual(baseline.targets.map((target) => `${target.channel} ${mints[target.channel]}`))
+  it('proves every channel on one target or another, so none is dropped from both', () => {
+    expect(TARGETS.flatMap((target) => target.channels).toSorted()).toEqual([...CHANNELS].toSorted())
   })
+
+  for (const target of TARGETS)
+    it(`settles ${target.named} as its own baseline, then reports for each of a ${target.channels.join(', a ')} whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched`, async () => {
+      const run = {route: target.route, design: target.design, by: 'test' as const, channels: target.channels}
+      const baseline = await baselineDesign({
+        project: PROJECT,
+        directory: tempDir('design-thesis-baseline-'),
+        run,
+      })
+      printRecord('baseline', baseline)
+      expect(baseline.paired).toBe(true)
+      expect(baseline.revision).toBe('1')
+      expect(baseline.facts.structure).toBe('flat-assignment')
+      expect(baseline.facts.designHash).not.toBe('')
+      expect(baseline.matched).toBeGreaterThan(0)
+      expect(baseline.findings).not.toHaveLength(0)
+      expect(formatRun(baseline)).toContain('slots nearness=normalized-gaussian-wasserstein')
+
+      expect(
+        baseline.targets.map((one) => one.channel),
+        'every channel this target proves has a design node that states the property it deviates',
+      ).toEqual(target.channels)
+
+      departsNowhere('baseline', baseline)
+
+      const pages = new Map<string, string>(baseline.targets.map((one) => [one.channel, one.page ?? '']))
+      const scenarios: readonly Scenario[] = baseline.targets.map((one) => ({
+        named: one.channel,
+        deviation: deviations[one.channel](one.page ?? ''),
+        departs: DEPARTS,
+        dialect: dialects[one.channel],
+      }))
+      const differentials = await sweepDesign({
+        project: PROJECT,
+        directory: tempDir('design-thesis-deviated-'),
+        run,
+        scenarios,
+        keep: printRecord,
+      })
+
+      for (const {named, baseline: held, deviated} of differentials) {
+        const page = pages.get(named) ?? ''
+        expect.soft(held.revision, `${named} did not settle its own baseline first`).toBe('1')
+        departsNowhere(`${named} baseline`, held)
+        const recorded = deviated.touched?.page ?? null
+        const wanted = page === '' ? null : page
+        expect.soft(recorded, `${named}: recorded no touched subtree, so the scenario deviated nothing`).not.toBeNull()
+        expect
+          .soft(recorded, `${named}: touched page ${recorded ?? 'none'} is not the target page ${wanted ?? 'none'}`)
+          .toBe(wanted)
+        expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
+        const misread = misreadAt(deviated, held, page)
+        expect
+          .soft(
+            misread,
+            `${named}: the deviated node reports ${misread.join(' ') || 'nothing but a departure'} rather than a departure`,
+          )
+          .toEqual([])
+        expect.soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${page}`).toEqual([])
+      }
+
+      expect(
+        differentials.map(({named, deviated}) => `${named} ${deviated.revision}`),
+        'a deviation that reprints the page mints a revision beyond its own baseline, and one that only restyles it reuses the row the page hash already names',
+      ).toEqual(baseline.targets.map((one) => `${one.channel} ${mints[one.channel]}`))
+    })
 })

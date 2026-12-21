@@ -17,7 +17,7 @@ import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
 import {edgeStanding, type Mapping, type Revision, type Standing} from '../../src/model/mapping.js'
-import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
+import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, FomShadow, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
 import {GET_DEADLINE, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
@@ -63,7 +63,9 @@ export const CHANNELS: readonly [
   'flow',
   'reflow',
   'paint',
-] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint']
+  'stroke',
+  'effect',
+] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint', 'stroke', 'effect']
 
 export type Channel = (typeof CHANNELS)[number]
 
@@ -160,6 +162,22 @@ const statedReflow = (node: FomNode, laid: Laid | null): string | null => {
   return `states a ${reflow.kind}${under}, and the page lays a ${arranges} out`
 }
 
+const statedStroke = (node: FomNode, laid: Laid | null): string | null => {
+  const {stroke} = node
+  if (stroke === null || laid === null) return null
+  return `states a ${String(stroke.weight)}px stroke the page lays out`
+}
+
+const castShadows = (node: FomNode): readonly FomShadow[] =>
+  node.effects.flatMap((effect) => ('blur' in effect ? [effect] : []))
+
+const statedShadow = (node: FomNode, laid: Laid | null): string | null => {
+  if (laid === null) return null
+  const [shadow] = castShadows(node)
+  if (shadow === undefined) return null
+  return `states a ${shadow.layer} blurred ${String(shadow.blur)}px the page lays out`
+}
+
 const statedTextPaint = (node: FomNode): string | null => {
   if (node.text === null) return null
   const [paint] = node.fills
@@ -180,6 +198,8 @@ const STATES: Readonly<Record<Channel, (node: FomNode, laid: Laid | null) => str
   flow: statedFlow,
   reflow: statedReflow,
   paint: statedTextPaint,
+  stroke: statedStroke,
+  effect: statedShadow,
 }
 
 const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
@@ -196,6 +216,7 @@ const readTargets = (input: {
   readonly mapping: Mapping
   readonly page: Tree<DomNode> | null
   readonly cssom: Tree<CssomNode> | null
+  readonly channels: readonly Channel[]
 }): readonly Target[] => {
   const paired = new Map(
     input.mapping.edges.flatMap((edge) => {
@@ -211,7 +232,7 @@ const readTargets = (input: {
     const dom = at === undefined ? undefined : input.page?.byKey[at]
     return dom === undefined ? null : {dom, style: input.cssom?.byKey[dom.key] ?? null}
   }
-  return CHANNELS.flatMap((channel): readonly Target[] => {
+  return input.channels.flatMap((channel): readonly Target[] => {
     const states = STATES[channel]
     const [first] = ordered.flatMap((descended) => {
       const fact = states(descended.node, laidOut(descended.node.key))
@@ -242,6 +263,9 @@ const RUN_GAPS: readonly string[] = [
   'a departure reported for an undeviated baseline is either a real departure in the recorded page or a defect in a reader, and nothing the harness measures separates the two, only a reader of this record can; the prior leans to a reader defect, because the page was recorded from a build of this design and the corpus claims no disagreement anywhere, its matched, error and spurious columns rating the pairing and never the page against the design',
   'corpus fixture chal1-figma-div-dom.json holds two dom rows with no all field, which the row schema now requires, and no test in this suite loads that fixture, so the suite gates green over a fixture a reader of it would find invalid',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
+  'stroke and effect: the first node figma4-tagged-nodes states a stroke on is a zero-width divider and the first it states a shadow on may go unpaired, so both channels name the first stated node the page lays out, and a reader asked for an unplaced stroke is observed by nothing here',
+  "stroke: the recorded page declares nothing at all, so readPageStroke reads no per-side width and every stroke finding here is the unread escape on border-width, scored by comparing one length against the stated weight; the stroke's colour, its sides and the whole readStroke token path are observed by no run of this test",
+  'effect: the escape on box-shadow is scored by readFamilyPixels, which reads a length only where the whole value is one, so this channel declares a bare 40px against a stated 28px blur; a browser computes box-shadow as offsets and a colour, which that reader reads as nothing, so the effect channel reports a departure against a page no browser would answer with, and shadowDeparts and readShadowTokens stay unobserved',
 ]
 
 export type Styling = {readonly property: string; readonly value: string}
@@ -399,6 +423,7 @@ export type RunInput = {
   readonly route: string
   readonly design: DesignRef
   readonly by: RunBy
+  readonly channels: readonly Channel[]
 }
 
 type Spoken = {readonly run: RunInput; readonly dialect: Dialect | null}
@@ -520,7 +545,7 @@ const runDesign = (spoken: Spoken) =>
         .toSorted((one, other) =>
           `${one.design}|${one.page}|${one.kind}`.localeCompare(`${other.design}|${other.page}|${other.kind}`),
         ),
-      targets: readTargets({design, mapping, page, cssom}),
+      targets: readTargets({design, mapping, page, cssom, channels: input.channels}),
       parents: pageParents(page),
       touched: null,
       gaps: RUN_GAPS,
