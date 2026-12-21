@@ -18,6 +18,7 @@ describe('the four pairing services', () => {
         right: page.right,
         seeds: [],
         previous: null,
+        explained: null,
         pairing: {
           candidates: nearestCandidates,
           scorer: measuredScorer,

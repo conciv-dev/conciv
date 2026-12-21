@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {readAppearance} from './appearance.js'
-import {BallotSchema, EdgeKindSchema, EdgeSchema, type Edge, type EdgeKind} from './edge.js'
+import {BallotSchema, EdgeKindSchema, EdgeSchema, SOLVED_KIND, type Edge, type EdgeKind} from './edge.js'
 import type {CssomNode} from './nodes.js'
 import {RefSchema, type Ref} from './ref.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -115,14 +115,18 @@ export const countPrints = (prints: readonly (string | null)[]): Fingerprints =>
   return times
 }
 
+const solvedStandings = (sides: PairedSides) => sides.mapping.standings.filter((entry) => entry.at.kind === SOLVED_KIND)
+
+const solvedEdges = (sides: PairedSides) => sides.mapping.edges.filter((edge) => edge.kind === SOLVED_KIND)
+
 const printsPaired = (sides: PairedSides): readonly (Fingerprint | null)[] => [
-  ...sides.mapping.standings.map((entry) => sides.left.byKey[entry.at.left.key]?.fingerprint ?? null),
-  ...sides.mapping.edges.map((edge) => sides.right.byKey[edge.right.key]?.fingerprint ?? null),
+  ...solvedStandings(sides).map((entry) => sides.left.byKey[entry.at.left.key]?.fingerprint ?? null),
+  ...solvedEdges(sides).map((edge) => sides.right.byKey[edge.right.key]?.fingerprint ?? null),
 ]
 
 const printsPainted = (sides: PaintedSides): readonly Fingerprint[] => {
   const painted = readAppearance(sides.styles)
-  return sides.mapping.edges.flatMap((edge) => {
+  return solvedEdges(sides).flatMap((edge) => {
     const print = painted[edge.right.key]
     return print === undefined ? [] : [print]
   })

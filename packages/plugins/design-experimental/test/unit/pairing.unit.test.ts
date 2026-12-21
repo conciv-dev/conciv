@@ -144,6 +144,7 @@ describe('the pairing inputs', () => {
           right: input.right,
           seeds: input.seeds ?? [],
           previous: null,
+          explained: null,
           pairing: PAIRING,
           deadline: {ms: 30_000},
           rules: MEASURED_TOLERANCES,

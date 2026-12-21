@@ -131,6 +131,18 @@ export const AsymmetrySchema = z
 
 export type Asymmetry = z.infer<typeof AsymmetrySchema>
 
+const nestingCostsLessThanWrapping = (wrapper: {openCost: number; extendCost: number}) =>
+  wrapper.extendCost < wrapper.openCost
+
+export const WrapperCostSchema = z
+  .strictObject({openCost: z.number().positive(), extendCost: z.number().positive()})
+  .refine(
+    nestingCostsLessThanWrapping,
+    'an inserted wrapper is one authoring decision and a deeper level is a part of it',
+  )
+
+export type WrapperCost = z.infer<typeof WrapperCostSchema>
+
 const positionIsTighterThanLength = (tolerances: {alignmentPx: number; lengthPx: number}) =>
   tolerances.alignmentPx <= tolerances.lengthPx
 
@@ -170,6 +182,7 @@ export const TolerancesSchema = z
     spacing: SpacingToleranceSchema,
     pairingNearestRatio: z.number().positive().lt(1),
     asymmetry: AsymmetrySchema,
+    wrapper: WrapperCostSchema,
     reportWhenExpectedByChanceBelow: z.number().positive().lte(1),
   })
   .refine(positionIsTighterThanLength, 'position is measured more precisely than length')

@@ -83,6 +83,7 @@ describe('the offset a page and a design share', () => {
           right: pageTree(input.offset),
           seeds: [],
           previous: null,
+          explained: null,
           pairing: {
             candidates: nearestCandidates,
             scorer: chosenScorer({

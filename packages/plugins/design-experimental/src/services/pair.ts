@@ -35,6 +35,7 @@ export type PairInput = {
   readonly right: Tree<AnyNode>
   readonly seeds: readonly Seed[]
   readonly previous: Mapping | null
+  readonly explained: Mapping | null
   readonly pairing: Pairing
   readonly deadline: Deadline
   readonly rules: Tolerances
