@@ -1,6 +1,8 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
+import {heldCorrespondence, type Correspondence} from '../components/fom-com.js'
 import {designErrors} from '../errors/errors.js'
+import type {ComponentCatalog} from '../model/component.js'
 import {SOLVED_KIND} from '../model/edge.js'
 import {readAppearance} from '../model/appearance.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
@@ -26,6 +28,7 @@ import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
 import {ChosenStrategies} from '../services/chosen.js'
+import {ProjectComponents} from '../services/components.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer, type Reading} from '../services/measurer.js'
@@ -72,9 +75,12 @@ export type SettleServices =
   | DesignSource
   | MappingStore
   | Measurer
+  | ProjectComponents
   | ScorerFactory
   | Solver
   | Stabiliser
+
+const CATALOGUED = 200
 
 const NO_STAMPS: readonly PageStamp[] = []
 
@@ -149,6 +155,30 @@ const answeredWithoutDesign = (input: {
   }
 }
 
+const NOTHING_DROPPED = 0
+
+const sayRelated = (input: {
+  readonly route: string
+  readonly design: string
+  readonly catalogue: ComponentCatalog
+  readonly related: Correspondence
+}) =>
+  Effect.zipRight(
+    input.related.dropped.length === NOTHING_DROPPED
+      ? Effect.void
+      : Log.warn('design kept a component correspondence out of the store because no producer named its node', {
+          route: input.route,
+          design: input.design,
+          dropped: input.related.dropped,
+        }),
+    Log.debug('design related the design to the components this project renders', {
+      route: input.route,
+      design: input.design,
+      components: input.catalogue.components.length,
+      related: input.related.edges.length,
+    }),
+  )
+
 const MIN_DESIGN_WIDTH = 240
 
 const MAX_DESIGN_WIDTH = 4000
@@ -168,6 +198,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const source = yield* DesignSource
   const measurer = yield* Measurer
   const store = yield* MappingStore
+  const components = yield* ProjectComponents
   const strategies = yield* ChosenStrategies
   const pairing = {
     candidates: yield* Candidates,
@@ -326,23 +357,27 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     ...seenStyles(first.cssom),
     ...seenStamped({stamps: first.stamps, route: input.page.route}),
   ]
-  const stampings = heldStampings({stamps: first.stamps, anchored: new Set(nodes.map((node) => seenAt(node)))})
+  const anchored = new Set(nodes.map((node) => seenAt(node)))
+  const stampings = heldStampings({stamps: first.stamps, anchored})
   if (stampings.dropped.length > NOTHING_STAMPED)
     yield* Log.warn('design kept a stamped correspondence out of the store because no producer named its node', {
       route: input.page.route,
       design: input.design.file,
       dropped: stampings.dropped,
     })
+  const catalogue = yield* components.listed({limit: CATALOGUED})
+  const related = heldCorrespondence({design: left, components: catalogue.components, anchored})
+  yield* sayRelated({route: input.page.route, design: input.design.file, catalogue, related})
   const revision = yield* store.write({
     ...target,
     mapping: reviveMapping({
       ...persistMapping(concluded),
-      edges: [...concluded.edges, ...stampings.edges],
-      standings: [...concluded.standings, ...stampings.standings],
+      edges: [...concluded.edges, ...stampings.edges, ...related.edges],
+      standings: [...concluded.standings, ...stampings.standings, ...related.standings],
     }),
     observation,
     interval,
-    nodes,
+    nodes: [...nodes, ...related.nodes],
     run,
   })
   const settled = {...paired.value, value: reviveMapping({...persistMapping(concluded), revision})}
