@@ -166,6 +166,9 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const stillOnTheLanding = (element: HTMLElement): boolean =>
     landedOffset !== undefined && Math.abs(element.scrollTop - landedOffset) < 1
 
+  const landingIsOurs = (): boolean =>
+    landedOffset !== undefined && readerInput.state() !== 'holding' && !untrack(() => reader.scrolling)
+
   const scrollToFn: VirtualizerOptions<HTMLElement, Element>['scrollToFn'] = (offset, options) => {
     const element = config.scrollElement()
     if (element?.isConnected && stillOnTheLanding(element)) {
@@ -209,7 +212,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const releaseOrReland = (): void => {
-    if (landedOffset !== undefined && readerInput.state() === 'untouched') {
+    if (landingIsOurs()) {
       landOnEnd()
       return
     }
@@ -423,7 +426,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       returnToEnd()
       return
     }
-    if (followingReader()) landOnEnd()
+    if (followingReader() || landingIsOurs()) landOnEnd()
   })
 
   const recordEstimateThatMatched = (element: Element): void => {
