@@ -6,7 +6,7 @@ import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {makePanelComposerFocus, PanelComposerFocusContext} from '../app/panel-focus.js'
 import type {ComposerInputHandle} from '../pane/composer-input-adapter.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
+import {usePanel} from '../lib/panel.js'
 
 function focusedOverlay(): Element | null {
   return document.activeElement?.closest(`[${PLUGIN_OVERLAY_ATTR}]`) ?? null
@@ -20,12 +20,12 @@ function focusInPanel(rootNode: Node): boolean {
 export function PanelFocusTrap(props: ParentProps<{open: boolean; docked: boolean}>): JSX.Element {
   const layers = useLayers()
   const rootNode = useEnvironmentContext()().getRootNode()
-  const panelChrome = usePanelChrome()
+  const panel = usePanel()
   const composerFocus = makePanelComposerFocus()
   const overlaysKeepFocus = [focusedOverlay]
   const activeElement = createActiveElement()
   const hostHoldsFocus = createMemo(() => {
-    const widget = panelChrome.widget()
+    const widget = panel.widget()
     return activeElement() !== null && widget !== undefined && hostFocusTarget(widget) !== null
   })
   const trapOff = (): boolean => props.docked || !props.open || layers.anyOpen() || hostHoldsFocus()

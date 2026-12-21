@@ -23,6 +23,8 @@ import {SessionNotFound} from './shell/session-not-found.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
+export type ShellScreen = 'panel' | 'login' | 'closed'
+
 export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
@@ -138,5 +140,6 @@ declare module '@tanstack/solid-router' {
   }
   interface StaticDataRouteOption {
     settingsTab?: {label: string; icon: IconName; order: number; pinned?: true}
+    shell?: ShellScreen
   }
 }

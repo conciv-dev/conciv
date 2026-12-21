@@ -52,12 +52,11 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useLiveSessions} from '../app/context.js'
 import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
 import {usePlatform} from '../app/platform.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
-import type {PaneDraftSinks} from '../app/live-sessions.js'
+import {useLiveSessions, type PaneDraftSinks} from '../app/live-sessions.js'
 import {threadScroll, usePane} from '../app/pane-context.js'
 import {useComposerTriggerSources} from './trigger-sources.js'
 import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'

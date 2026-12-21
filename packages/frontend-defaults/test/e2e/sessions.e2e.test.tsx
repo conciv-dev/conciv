@@ -1,6 +1,6 @@
 import {describe, expect, onTestFinished, test, vi} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
@@ -665,6 +665,18 @@ describe('quick terminal', () => {
     const chat = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(within(chat).getByRole('button', {name: 'Back'}))
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    cleanup()
+
+    const stale = createMemoryHistory({
+      initialEntries: [`/quick?panes=${JSON.stringify(['ses_stale'])}&focus=0&open=true`, '/panel?open=true'],
+      initialIndex: 1,
+    })
+    await mountShell({engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_stale'}]})), history: stale})
+
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    stale.back()
+    expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
 
@@ -854,13 +866,16 @@ describe('pop out', () => {
     })
 
     await expect.element(page.getByText('The pop-out window could not be reopened.', {exact: true})).toBeVisible()
-    await expect
-      .element(page.getByRole('link', {name: 'Pop out again'}))
-      .toHaveAttribute('href', '/pip/ses_popout?open=true')
+    await expect.element(page.getByRole('link', {name: 'Pop out again'})).toHaveAttribute('href', '/pip/ses_popout')
 
     history.back()
-    await expect
-      .element(page.getByRole('link', {name: 'Pop out again'}))
-      .toHaveAttribute('href', '/pip/ses_earlier?open=true')
+    await expect.element(page.getByRole('link', {name: 'Pop out again'})).toHaveAttribute('href', '/pip/ses_earlier')
+
+    const user = userEvent.setup()
+    render(() => <p>The host page</p>)
+    await user.click(await screen.findByRole('link', {name: 'Pop out again'}))
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    await user.click(screen.getByText('The host page'))
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })

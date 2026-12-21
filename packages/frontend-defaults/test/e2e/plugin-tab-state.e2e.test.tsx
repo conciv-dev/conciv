@@ -1,6 +1,6 @@
 import {describe, expect, onTestFinished, test} from 'vitest'
 import {cdp, page} from 'vitest/browser'
-import {screen} from '@solidjs/testing-library'
+import {cleanup, screen} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {ORPCError} from '@orpc/client'
 import {z} from 'zod'
@@ -41,6 +41,18 @@ describe('a plugin works the layout', () => {
         expect.objectContaining({sessionId: expect.not.stringMatching(PANE_SESSION), text: 'Set up the project'}),
       )
     expect(engine.sent()).toHaveLength(0)
+    cleanup()
+
+    await mountShell({
+      engine: paneEngine(),
+      initialEntries: [`/quick?panes=${JSON.stringify([PANE_SESSION])}&focus=0`],
+      plugins: [ledgerPlugin],
+    })
+
+    expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Toggle ledger'}))
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    expect(await screen.findByText('Ledger: visible')).toBeVisible()
   })
 
   test('the user turns reduced motion off while the widget is open: its tab stays open, never opening; a drawer that closes says closing, then closed, and opening, then open, and a panel closed right after it leaves the dock ends closed', async () => {
