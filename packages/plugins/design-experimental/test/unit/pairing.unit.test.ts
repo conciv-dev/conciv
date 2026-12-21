@@ -37,7 +37,6 @@ describe('the pairing inputs', () => {
     const solved = await Effect.runPromise(
       assignmentSolver({
         costs: {left: [LEFT], right: [RIGHT], of: () => [RIGHT], at: () => SCORE},
-        cardinality: 'one',
         refuse: () => REFUSED_PRICE,
         deadline: {ms: 30_000},
       }),
@@ -49,13 +48,15 @@ describe('the pairing inputs', () => {
 
     const mapping = await Effect.runPromise(
       bandStabiliser({
+        kind: 'fom-dom',
         fresh: solved.value.edges,
         refused: solved.value.refused,
         previous: null,
         band: {...band, mint: 2},
+        revision: 'r1',
       }),
     )
-    const standing = mapping.at(LEFT)
+    const standing = mapping.at({kind: 'fom-dom', left: LEFT, right: null})
 
     expect(standing?.state).toBe('orphan')
     expect(standing !== null && standing.state === 'orphan' ? standing.tried : []).toEqual([
@@ -147,6 +148,7 @@ describe('the pairing inputs', () => {
           dialect: NO_DIALECT,
           band: MEASURED_BAND,
           keep: CANDIDATES_KEPT,
+          revision: 'r1',
         }),
       )
 

@@ -11,9 +11,10 @@ import {nearestCandidates} from './pairing/candidates.js'
 import {designStrategies} from './pairing/registry.js'
 import {chosenScorer} from './pairing/scorer.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
-import type {Strategies} from './pairing/strategies.js'
+import {readChosen, type Strategies} from './pairing/strategies.js'
 import {ladderResolverLayer} from './resolve/ladder-resolver.js'
 import {Candidates} from './services/candidates.js'
+import {ChosenStrategies} from './services/chosen.js'
 import {CheckScorer} from './services/check-scorer.js'
 import {ScorerFactory} from './services/scorer.js'
 import {Resolver} from './services/resolver.js'
@@ -42,6 +43,7 @@ const pairingLayer = (strategies: Strategies) =>
     ),
     Layer.succeed(Solver)(strategies.byDefault('assignment').use),
     Layer.succeed(Stabiliser)(bandStabiliser),
+    Layer.succeed(ChosenStrategies)(readChosen(strategies)),
   )
 
 const start = Effect.fn('design-experimental.start')(function* (ctx: PluginContext) {

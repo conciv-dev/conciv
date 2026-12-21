@@ -33,7 +33,7 @@ const DESCRIPTION =
 
 const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   edges: mapping.edges.filter((edge) => held.has(edge.left.key)),
-  standings: mapping.standings.filter((entry) => held.has(entry.node.key)),
+  standings: mapping.standings.filter((entry) => held.has(entry.at.left.key)),
   at: mapping.at,
   revision: mapping.revision,
   fingerprints: mapping.fingerprints,

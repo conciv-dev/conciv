@@ -4,7 +4,7 @@ import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import type {Axis, Box, Insets} from '../model/geometry.js'
-import type {Mapping} from '../model/mapping.js'
+import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {AutoLayout, DomNode, FomNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
@@ -303,7 +303,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
   const partnered = new Map(
     reading.mapping.edges.flatMap((edge) => {
       if (edge.kind !== 'fom-dom') return []
-      const standing = reading.mapping.at(edge.left)
+      const standing = reading.mapping.at(edgeStanding(edge))
       if (standing === null || !PAIRED.includes(standing.state)) return []
       const dom = reading.page.byKey[edge.right.key]
       const node = reading.design.byKey[edge.left.key]

@@ -11,6 +11,8 @@ import {readDesignFill, readPageFill, type DesignFill} from './fill.js'
 
 const BENCH_DEADLINE = {ms: 120_000}
 
+const BENCH_REVISION = 'bench'
+
 const pairPage = (input: {readonly page: LabelledPage; readonly pairing: Pairing}) =>
   runPairing({
     kind: input.page.kind,
@@ -23,6 +25,7 @@ const pairPage = (input: {readonly page: LabelledPage; readonly pairing: Pairing
     rules: MEASURED_TOLERANCES,
     dialect: NO_DIALECT,
     band: MEASURED_BAND,
+    revision: BENCH_REVISION,
     keep: CANDIDATES_KEPT,
   })
 

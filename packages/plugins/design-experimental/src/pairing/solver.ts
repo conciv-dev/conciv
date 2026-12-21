@@ -148,7 +148,7 @@ export const readVoted = (input: {
     kind: input.kind,
     left: input.left,
     right: input.right,
-    cardinality: 'one',
+    relation: 'equivalent',
     reason: {by: 'vote', ballots: [...input.ballots]},
     confidence: readConfidence(input.total),
     margin: readMargin({best: input.total, second}),

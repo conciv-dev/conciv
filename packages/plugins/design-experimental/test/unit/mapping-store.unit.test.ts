@@ -1,21 +1,30 @@
 import {describe, expect, it} from 'vitest'
-import {StandingSchema, StoredMappingSchema, persistMapping, reviveMapping} from '../../src/model/mapping.js'
+import {
+  StandingSchema,
+  StoredMappingSchema,
+  edgeStanding,
+  persistMapping,
+  reviveMapping,
+} from '../../src/model/mapping.js'
+import type {Edge} from '../../src/model/edge.js'
 import type {Ref} from '../../src/model/ref.js'
 
 describe('a persisted mapping', () => {
   const node: Ref = {model: 'fom', key: 'n1'}
-  const absent: Ref = {model: 'fom', key: 'n2'}
-  const edge = {
+  const partner: Ref = {model: 'dom', key: 'e1'}
+  const other: Ref = {model: 'dom', key: 'e2'}
+  const edge: Edge = {
     kind: 'fom-dom',
     left: node,
-    right: {model: 'dom', key: 'e1'},
-    cardinality: 'one',
+    right: partner,
+    relation: 'equivalent',
     reason: {by: 'stamp'},
     confidence: 0.9,
     margin: 0.4,
     pinned: false,
     moved: null,
   }
+  const wrapper: Edge = {...edge, right: other, relation: 'contains'}
 
   it('takes only a standing whose state it knows, counted in whole runs, carrying the edge that state implies', () => {
     expect(StandingSchema.safeParse({state: 'matched', edge, runs: 3}).success).toBe(true)
@@ -26,16 +35,21 @@ describe('a persisted mapping', () => {
     expect(StandingSchema.safeParse({state: 'lost', edge, missing: 2}).success).toBe(false)
   })
 
-  it('writes back every standing it holds, without being told which nodes to look for', () => {
+  it('holds a standing per edge, so one design node keeps two partners apart, and reads nothing back for an edge it never stood at', () => {
     const stored = StoredMappingSchema.parse({
-      edges: [edge],
-      standings: [{node, standing: {state: 'matched', edge, runs: 3}}],
+      edges: [edge, wrapper],
+      standings: [
+        {at: {kind: 'fom-dom', left: node, right: partner}, standing: {state: 'matched', edge, runs: 3}},
+        {at: {kind: 'fom-dom', left: node, right: other}, standing: {state: 'tentative', edge: wrapper, runs: 1}},
+      ],
       fingerprints: {},
-      revision: 7,
+      revision: 'r7',
     })
     const mapping = reviveMapping(stored)
-    expect(mapping.at(node)).toEqual({state: 'matched', edge, runs: 3})
-    expect(mapping.at(absent)).toBeNull()
+
+    expect(mapping.at(edgeStanding(edge))).toEqual({state: 'matched', edge, runs: 3})
+    expect(mapping.at(edgeStanding(wrapper))).toEqual({state: 'tentative', edge: wrapper, runs: 1})
+    expect(mapping.at({kind: 'fom-dom', left: node, right: {model: 'dom', key: 'e9'}})).toBeNull()
     expect(persistMapping(mapping)).toEqual(stored)
   })
 })

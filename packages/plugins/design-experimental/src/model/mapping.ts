@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {BallotSchema, EdgeSchema, type Edge} from './edge.js'
+import {BallotSchema, EdgeKindSchema, EdgeSchema, type Edge, type EdgeKind} from './edge.js'
 import {RefSchema, type Ref} from './ref.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
 
@@ -23,7 +23,15 @@ export const StandingSchema = z.discriminatedUnion('state', [
 
 export type Standing = z.infer<typeof StandingSchema>
 
-export const StandingEntrySchema = z.strictObject({node: RefSchema, standing: StandingSchema})
+export const StandingAtSchema = z.strictObject({
+  kind: EdgeKindSchema,
+  left: RefSchema,
+  right: RefSchema.nullable(),
+})
+
+export type StandingAt = z.infer<typeof StandingAtSchema>
+
+export const StandingEntrySchema = z.strictObject({at: StandingAtSchema, standing: StandingSchema})
 
 export type StandingEntry = z.infer<typeof StandingEntrySchema>
 
@@ -31,18 +39,22 @@ export const FingerprintsSchema = z.record(z.string().min(1), z.int().positive()
 
 export type Fingerprints = z.infer<typeof FingerprintsSchema>
 
+export const RevisionSchema = z.string().min(1)
+
+export type Revision = z.infer<typeof RevisionSchema>
+
 export type Mapping = {
   readonly edges: readonly Edge[]
   readonly standings: readonly StandingEntry[]
-  readonly at: (node: Ref) => Standing | null
-  readonly revision: number
+  readonly at: (edge: StandingAt) => Standing | null
+  readonly revision: Revision
   readonly fingerprints: Fingerprints | null
 }
 
 export const StoredMappingSchema = z.strictObject({
   edges: z.array(EdgeSchema).readonly(),
   standings: z.array(StandingEntrySchema).readonly(),
-  revision: z.number().int().nonnegative(),
+  revision: RevisionSchema,
   fingerprints: FingerprintsSchema.nullable(),
 })
 
@@ -50,12 +62,17 @@ export type StoredMapping = z.infer<typeof StoredMappingSchema>
 
 const address = (node: Ref) => `${node.model}:${node.key}`
 
+export const standsAt = (edge: {readonly kind: EdgeKind; readonly left: Ref; readonly right: Ref | null}): string =>
+  `${edge.kind}|${address(edge.left)}|${edge.right === null ? '' : address(edge.right)}`
+
+export const edgeStanding = (edge: Edge): StandingAt => ({kind: edge.kind, left: edge.left, right: edge.right})
+
 export const reviveMapping = (stored: StoredMapping): Mapping => {
-  const byAddress = new Map(stored.standings.map((entry) => [address(entry.node), entry.standing]))
+  const held = new Map(stored.standings.map((entry) => [standsAt(entry.at), entry.standing]))
   return {
     edges: stored.edges,
     standings: stored.standings,
-    at: (node) => byAddress.get(address(node)) ?? null,
+    at: (edge) => held.get(standsAt(edge)) ?? null,
     revision: stored.revision,
     fingerprints: stored.fingerprints,
   }
@@ -85,7 +102,7 @@ const counted = (prints: readonly (Fingerprint | null)[]): Fingerprints => {
 }
 
 const printsPaired = (sides: PairedSides): readonly (Fingerprint | null)[] => [
-  ...sides.mapping.standings.map((entry) => sides.left.byKey[entry.node.key]?.fingerprint ?? null),
+  ...sides.mapping.standings.map((entry) => sides.left.byKey[entry.at.left.key]?.fingerprint ?? null),
   ...sides.mapping.edges.map((edge) => sides.right.byKey[edge.right.key]?.fingerprint ?? null),
 ]
 
@@ -105,3 +122,14 @@ export const contentMoved = (sides: PairedSides): boolean => {
   )
   return Object.entries(was).some(([print, times]) => (now[print] ?? NONE) < times)
 }
+
+export type Seen = Readonly<Record<string, string>>
+
+export const seenAt = (ref: Ref): string => address(ref)
+
+export const printsMoved = (sides: PairedSides & {readonly seen: Seen}): boolean =>
+  sides.mapping.edges.some((edge) => {
+    const was = sides.seen[seenAt(edge.right)]
+    const now = sides.right.byKey[edge.right.key]?.fingerprint ?? null
+    return was !== undefined && now !== null && was !== now
+  })

@@ -2,7 +2,7 @@ import type {Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {Dialect} from '../model/dialect.js'
 import type {EdgeKind} from '../model/edge.js'
-import type {Band, Mapping} from '../model/mapping.js'
+import type {Band, Mapping, Revision} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Seed} from '../model/seed.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
@@ -26,6 +26,7 @@ export type Pair = (input: {
   readonly previous: Mapping | null
   readonly pairing: Pairing
   readonly deadline: Deadline
+  readonly revision: Revision
 }) => Effect.Effect<Answer<Mapping>, DesignError>
 
 export type PairInput = {
@@ -40,6 +41,7 @@ export type PairInput = {
   readonly dialect: Dialect
   readonly band: Band
   readonly keep: number
+  readonly revision: Revision
 }
 
 export type Matcher = (input: PairInput) => Effect.Effect<Answer<Mapping>, DesignError>

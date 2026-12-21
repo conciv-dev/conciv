@@ -13,21 +13,19 @@ import {normaliseText} from './text.js'
 
 const CERTAIN = 1
 
-const NO_REVISION = 0
-
 const ALONE = 1
 
 const certainEdge = (input: {
   readonly kind: EdgeKind
   readonly left: Ref
   readonly right: Ref
-  readonly cardinality: Edge['cardinality']
+  readonly relation: Edge['relation']
   readonly reason: EdgeReason
 }): Edge => ({
   kind: input.kind,
   left: input.left,
   right: input.right,
-  cardinality: input.cardinality,
+  relation: input.relation,
   reason: input.reason,
   confidence: CERTAIN,
   margin: CERTAIN,
@@ -42,10 +40,12 @@ const settle = (input: {
 }): Effect.Effect<Answer<Mapping>, DesignError> =>
   Effect.map(
     input.pairs.pairing.stabiliser({
+      kind: input.pairs.kind,
       fresh: input.edges,
       refused: input.refused,
       previous: input.pairs.previous,
       band: input.pairs.band,
+      revision: input.pairs.revision,
     }),
     (mapping): Answer<Mapping> => ({value: mapping, complete: true, pending: []}),
   )
@@ -62,7 +62,7 @@ export const undecided = (input: PairInput, why: string): Effect.Effect<Answer<M
       value: reviveMapping({
         edges: [],
         standings: [],
-        revision: input.previous?.revision ?? NO_REVISION,
+        revision: input.revision,
         fingerprints: null,
       }),
       complete: false,
@@ -81,7 +81,7 @@ export const joinPairing: Matcher = (input) =>
         kind: input.kind,
         left: {model: leftModel, key},
         right: {model: rightModel, key},
-        cardinality: 'one',
+        relation: 'equivalent',
         reason: {by: 'cascade'},
       }),
     )
@@ -118,7 +118,7 @@ export const namePairing: Matcher = (input) =>
             kind: input.kind,
             left: one.ref,
             right: {model: rightModel, key: only},
-            cardinality: 'many-to-one',
+            relation: 'equivalent',
             reason: {by: 'name', term},
           }),
         )
@@ -147,7 +147,7 @@ export const carriedPairing: Matcher = (input) =>
         kind: input.kind,
         left: seed.left,
         right: seed.right,
-        cardinality: input.kind === 'com-src' ? 'many-to-one' : 'one',
+        relation: input.kind === 'com-src' ? 'related' : 'equivalent',
         reason: seed.why,
       }),
     )

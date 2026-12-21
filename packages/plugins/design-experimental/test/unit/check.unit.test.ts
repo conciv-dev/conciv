@@ -5,7 +5,7 @@ import {readHints} from '../../src/hints/hint-reader.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
-import {reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {KeyedFile} from '../../src/model/opening.js'
 import type {PageStamp} from '../../src/page/stamps.js'
@@ -140,7 +140,7 @@ describe('the check reads a built region against the design it came from', () =>
     kind: 'fom-dom',
     left: {model: 'fom', key: fom},
     right: {model: 'dom', key: dom},
-    cardinality: 'one',
+    relation: 'equivalent',
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
@@ -148,11 +148,14 @@ describe('the check reads a built region against the design it came from', () =>
     moved: null,
   })
 
-  const standing = (edge: Edge): StandingEntry => ({node: edge.left, standing: {state: 'matched', edge, runs: 2}})
+  const standing = (edge: Edge): StandingEntry => ({
+    at: edgeStanding(edge),
+    standing: {state: 'matched', edge, runs: 2},
+  })
 
   const check = (style: CssomNode) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 1, fingerprints: null})
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const built = measure(style)
     const observed = [built]
     const agreements = readAgreements({design, page: built, mapping})

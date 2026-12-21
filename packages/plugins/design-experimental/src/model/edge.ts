@@ -1,7 +1,16 @@
 import {z} from 'zod'
 import {RefSchema, type Model} from './ref.js'
 
-export const EdgeKindSchema = z.enum(['fom-com', 'fom-dom', 'fom-src', 'fom-fom', 'com-dom', 'com-src', 'dom-cssom'])
+export const EdgeKindSchema = z.enum([
+  'fom-com',
+  'fom-dom',
+  'fom-src',
+  'fom-fom',
+  'dom-dom',
+  'com-dom',
+  'com-src',
+  'dom-cssom',
+])
 
 export type EdgeKind = z.infer<typeof EdgeKindSchema>
 
@@ -10,6 +19,7 @@ const MODELS_OF_KIND: Readonly<Record<EdgeKind, readonly [Model, Model]>> = {
   'fom-dom': ['fom', 'dom'],
   'fom-src': ['fom', 'src'],
   'fom-fom': ['fom', 'fom'],
+  'dom-dom': ['dom', 'dom'],
   'com-dom': ['com', 'dom'],
   'com-src': ['com', 'src'],
   'dom-cssom': ['dom', 'cssom'],
@@ -17,9 +27,9 @@ const MODELS_OF_KIND: Readonly<Record<EdgeKind, readonly [Model, Model]>> = {
 
 export const edgeModels = (kind: EdgeKind): readonly [Model, Model] => MODELS_OF_KIND[kind]
 
-export const CardinalitySchema = z.enum(['one', 'many-to-one', 'one-to-many', 'painted-by'])
+export const EdgeRelationSchema = z.enum(['equivalent', 'contains', 'part-of', 'related'])
 
-export type Cardinality = z.infer<typeof CardinalitySchema>
+export type EdgeRelation = z.infer<typeof EdgeRelationSchema>
 
 export const ScoreSchema = z.object({total: z.number(), terms: z.record(z.string().min(1), z.number())})
 
@@ -69,7 +79,7 @@ export const EdgeSchema = z
     kind: EdgeKindSchema,
     left: RefSchema,
     right: RefSchema,
-    cardinality: CardinalitySchema,
+    relation: EdgeRelationSchema,
     reason: EdgeReasonSchema,
     confidence: z.number(),
     margin: z.number(),

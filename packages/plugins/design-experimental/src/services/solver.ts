@@ -1,6 +1,6 @@
 import {Context, type Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
-import type {Ballot, Cardinality, Edge, Score} from '../model/edge.js'
+import type {Ballot, Edge, Score} from '../model/edge.js'
 import type {Ref} from '../model/ref.js'
 import type {Answer, Deadline} from '../model/tree.js'
 
@@ -19,7 +19,6 @@ export type Pairings = {readonly edges: readonly Edge[]; readonly refused: reado
 
 export type Solver = (input: {
   readonly costs: CostMatrix
-  readonly cardinality: Cardinality
   readonly refuse: RefusalPrice
   readonly deadline: Deadline
 }) => Effect.Effect<Answer<Pairings>, DesignError>

@@ -5,7 +5,7 @@ import type {Ref} from '../model/ref.js'
 const UNPAIRED: readonly string[] = ['orphan', 'lost']
 
 export const readUnpaired = (mapping: Mapping): readonly Ref[] =>
-  mapping.standings.flatMap((entry) => (UNPAIRED.includes(entry.standing.state) ? [entry.node] : []))
+  mapping.standings.flatMap((entry) => (UNPAIRED.includes(entry.standing.state) ? [entry.at.left] : []))
 
 export const readPins = (mapping: Mapping): number => mapping.edges.filter((edge) => edge.pinned).length
 

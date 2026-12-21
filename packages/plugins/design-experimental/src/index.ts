@@ -23,6 +23,7 @@ export * from './hints/reflow.js'
 export * from './hints/stroke.js'
 export * from './hints/type.js'
 export * from './identity/key-machine.js'
+export {readPageRevision, readTreeHash} from './identity/revision.js'
 export * from './identity/site-machine.js'
 export {stamperLayer} from './identity/stamper.js'
 export {
@@ -68,6 +69,7 @@ export * from './model/nodes.js'
 export * from './model/opening.js'
 export * from './model/paint.js'
 export * from './model/ref.js'
+export * from './model/run.js'
 export * from './model/seed.js'
 export * from './model/tree.js'
 export * from './model/typography.js'
@@ -104,7 +106,9 @@ export {
   type StoreDatabase,
 } from './store/mapping-store.js'
 export * from './model/row.js'
-export {ballots, edges, openings, targets} from './store/store-schema.js'
+export {ballots, edges, objects, observations, openings, runs, targets} from './store/store-schema.js'
+export {objectId, refObjectId, type ObjectTarget} from './store/objects.js'
+export {observationOfWidth, PAGE_OBSERVATION, seenDesign, seenPage, type SeenNode} from './store/seen.js'
 export type {
   Contest,
   Corpus,

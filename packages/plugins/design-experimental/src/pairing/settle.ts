@@ -1,12 +1,23 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
-import {contentMoved, keysKnown, readPairedFingerprints, reviveMapping, type Mapping} from '../model/mapping.js'
+import {readPageRevision, readTreeHash} from '../identity/revision.js'
+import {
+  contentMoved,
+  keysKnown,
+  printsMoved,
+  readPairedFingerprints,
+  reviveMapping,
+  type Mapping,
+  type Revision,
+} from '../model/mapping.js'
 import type {DomNode, FomNode} from '../model/nodes.js'
+import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
+import {ChosenStrategies} from '../services/chosen.js'
 import {DesignSource} from '../services/design-source.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
@@ -14,6 +25,7 @@ import {ScorerFactory} from '../services/scorer.js'
 import type {CallerSession} from '../services/session.js'
 import {Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
+import {observationOfWidth, seenDesign, seenPage} from '../store/seen.js'
 import type {DesignRef, PageRef, Pasted, Region} from '../tools/schemas.js'
 
 export type SettleInput = {
@@ -33,16 +45,24 @@ export type SettleAnswer = Answer<Mapping> & {
   readonly stamps: readonly PageStamp[]
 }
 
-export type SettleServices = Candidates | DesignSource | MappingStore | Measurer | ScorerFactory | Solver | Stabiliser
+export type SettleServices =
+  | Candidates
+  | ChosenStrategies
+  | DesignSource
+  | MappingStore
+  | Measurer
+  | ScorerFactory
+  | Solver
+  | Stabiliser
 
 const NO_STAMPS: readonly PageStamp[] = []
 
-const NO_REVISION = 0
+const UNMEASURED: Revision = 'unmeasured'
 
 const NOTHING_LEFT = 0
 
 const emptyMapping = (previous: Mapping | null): Mapping =>
-  reviveMapping({edges: [], standings: [], revision: previous?.revision ?? NO_REVISION, fingerprints: null})
+  reviveMapping({edges: [], standings: [], revision: previous?.revision ?? UNMEASURED, fingerprints: null})
 
 const MIN_DESIGN_WIDTH = 240
 
@@ -62,6 +82,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const source = yield* DesignSource
   const measurer = yield* Measurer
   const store = yield* MappingStore
+  const strategies = yield* ChosenStrategies
   const pairing = {
     candidates: yield* Candidates,
     scorer: yield* ScorerFactory,
@@ -70,6 +91,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   }
   const target = {route: input.page.route, design: input.design}
   const left = yield* source.read(input.document === null ? {ref: input.design} : {pasted: input.document})
+  const readAt = yield* Clock.currentTimeMillis
   const widths = designWidths(left, input.widths)
   const measured = yield* measurer.read({
     session: input.session,
@@ -78,6 +100,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     region: input.region,
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
   })
+  const measuredAt = yield* Clock.currentTimeMillis
   const stored = yield* store.read(target)
   const [first] = measured.value
   if (first === undefined) {
@@ -97,8 +120,13 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       stamps: NO_STAMPS,
     } satisfies SettleAnswer
   }
-  const previous = stored !== null && keysKnown({mapping: stored, left, right: first.dom}) ? stored : null
-  if (previous !== null && !contentMoved({mapping: previous, left, right: first.dom})) {
+  const revision = readPageRevision(first.dom)
+  const observation = observationOfWidth(first.width)
+  const seen = yield* store.seen(target)
+  const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
+  const previous = known ? stored : null
+  const shifted = previous !== null && printsMoved({mapping: previous, left, right: first.dom, seen})
+  if (previous !== null && !shifted && !contentMoved({mapping: previous, left, right: first.dom})) {
     yield* Log.info('design read a settled target instead of pairing it', {
       route: input.page.route,
       design: input.design.file,
@@ -118,6 +146,12 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       stamps: first.stamps,
     } satisfies SettleAnswer
   }
+  if (shifted)
+    yield* Log.info('design re-pairs a target because a node it stored now carries another fingerprint at its key', {
+      route: input.page.route,
+      design: input.design.file,
+      revision: previous?.revision ?? null,
+    })
   const paired = yield* runPairing({
     kind: 'fom-dom',
     left,
@@ -130,6 +164,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     dialect: NO_DIALECT,
     band: MEASURED_BAND,
     keep: CANDIDATES_KEPT,
+    revision,
   }).pipe(Effect.timeoutOption(yield* remainingMs(input.deadline, startedAt)))
   if (Option.isNone(paired)) {
     yield* Log.warn('design ran past its deadline and kept what it had', {
@@ -148,12 +183,33 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       stamps: first.stamps,
     } satisfies SettleAnswer
   }
+  const pairedAt = yield* Clock.currentTimeMillis
+  const span = yield* Effect.currentSpan.pipe(Effect.orElseSucceed(() => null))
   const concluded = {
     ...paired.value.value,
     fingerprints: readPairedFingerprints({mapping: paired.value.value, left, right: first.dom}),
   }
   const settled = {...paired.value, value: concluded}
-  yield* store.write({...target, mapping: concluded})
+  const run: RunFacts = {
+    strategies,
+    tolerances: MEASURED_TOLERANCES,
+    band: MEASURED_BAND,
+    designHash: readTreeHash(left),
+    timings: {
+      designMs: readAt - startedAt,
+      measureMs: measuredAt - readAt,
+      pairMs: pairedAt - measuredAt,
+      totalMs: pairedAt - startedAt,
+    },
+    traceId: span === null ? null : span.traceId,
+  }
+  yield* store.write({
+    ...target,
+    mapping: concluded,
+    sighting: {revision, observation},
+    nodes: [...seenDesign(left), ...seenPage(first.dom)],
+    run,
+  })
   yield* Log.info('design paired a target and wrote what it concluded', {
     route: input.page.route,
     design: input.design.file,
@@ -161,6 +217,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     pageNodes: Object.keys(first.dom.byKey).length,
     width: first.width,
     revision: settled.value.revision,
+    observation,
     edges: settled.value.edges.length,
     complete: settled.complete && measured.complete,
     paired: true,

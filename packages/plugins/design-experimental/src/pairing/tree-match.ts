@@ -219,10 +219,12 @@ export const treePairing: Matcher = (input) =>
       unmatched: refused.length,
     })
     const mapping = yield* input.pairing.stabiliser({
+      kind: input.kind,
       fresh: edges,
       refused,
       previous: input.previous,
       band: input.band,
+      revision: input.revision,
     })
     return {value: mapping, complete: true, pending: []}
   })

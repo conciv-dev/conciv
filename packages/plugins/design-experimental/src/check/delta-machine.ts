@@ -29,6 +29,8 @@ const ONE = 1
 
 const NO_DELTAS: readonly Delta[] = []
 
+const NO_PAIRS: readonly Edge[] = []
+
 const BOTH_EDGES = 2
 
 const AXES = 3
@@ -153,14 +155,16 @@ const worst = (outcomes: readonly Outcome[]): Outcome => {
 
 export const deltaMachine: DeltaMachine = (input, previous) => {
   if (previous !== null && previous.hash === input.hash) return previous
-  const pairs = new Map(
-    input.pairs.filter((edge) => edge.kind === 'fom-dom').map((edge): [string, Edge] => [edge.right.key, edge]),
-  )
+  const pairs = new Map<string, readonly Edge[]>()
+  for (const edge of input.pairs) {
+    if (edge.kind !== 'fom-dom') continue
+    pairs.set(edge.right.key, [...(pairs.get(edge.right.key) ?? []), edge])
+  }
   const deltas = input.hints.flatMap((hint): readonly Delta[] => {
     if (!('target' in hint)) return NO_DELTAS
     const target = hint.target.key
-    const pair = pairs.get(target)
-    if (pair === undefined) return NO_DELTAS
+    const named = pairs.get(target) ?? NO_PAIRS
+    if (named.length === 0) return NO_DELTAS
     const agreement = agreementAt({agreements: input.agreements, key: target})
     const scored = input.observed.flatMap((measured) => {
       const outcome = score({hint, target, measured, agreement})
@@ -169,16 +173,14 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const outcome = worst(scored)
     const expectedByChance = ONE / outcome.alternatives
     const undistinguished = expectedByChance >= reportWhenExpectedByChanceBelow
-    return [
-      {
-        pair,
-        hint,
-        honoured: undistinguished ? 'advisory' : outcome.verdict,
-        observed: outcome.observed,
-        commonRegion: input.region,
-        expectedByChance,
-      },
-    ]
+    return named.map((pair): Delta => ({
+      pair,
+      hint,
+      honoured: undistinguished ? 'advisory' : outcome.verdict,
+      observed: outcome.observed,
+      commonRegion: input.region,
+      expectedByChance,
+    }))
   })
   return {hash: input.hash, deltas}
 }
