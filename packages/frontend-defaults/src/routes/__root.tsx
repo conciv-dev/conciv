@@ -1,6 +1,6 @@
 import {Outlet, createRootRouteWithContext, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {Show} from 'solid-js'
+import {Show, onCleanup} from 'solid-js'
 import type {ConcivRouterContext} from '../router.js'
 import {usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
@@ -78,7 +78,10 @@ function RootChrome() {
       class={theme().scheme}
       data-theme={theme().skin}
       data-chat-width={preferences.read('chatWidth')}
-      ref={panel.holdWidget}
+      ref={(element) => {
+        panel.holdWidget(element)
+        onCleanup(() => panel.holdWidget(undefined))
+      }}
     >
       <Outlet />
       <Show when={placement.launcherShown()}>

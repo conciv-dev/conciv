@@ -1,4 +1,13 @@
-import {createEffect, createMemo, createReaction, createResource, createSignal, on, type Accessor} from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createReaction,
+  createResource,
+  createSignal,
+  on,
+  onCleanup,
+  type Accessor,
+} from 'solid-js'
 import {isEqual} from 'es-toolkit'
 import {useMachine} from '@conciv/ui-kit-system/agent'
 import {playMorphBetween, type MorphPart} from '../lib/morph.js'
@@ -166,6 +175,7 @@ function createPlacement(): Placement {
   })
   const api = createMemo(() => place.connect(service, service.normalize))
   panel.holdTab(() => dom.getTabEl(service.scope))
+  onCleanup(() => panel.holdTab(undefined))
   const band = createBand()
   const [morph, {refetch: followMorph}] = createResource<boolean, Animation[]>((_, {refetching}) =>
     Array.isArray(refetching)

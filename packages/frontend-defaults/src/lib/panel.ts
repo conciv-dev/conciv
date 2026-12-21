@@ -71,6 +71,9 @@ function usePanelCommands(input: {parts: PanelParts; waiting: () => readonly Att
   const platform = usePlatform()
   let held: HTMLElement | null = null
   let pending = false
+  onCleanup(() => {
+    held = null
+  })
   const capture = () => {
     const widget = input.parts.widget()
     held = widget ? hostFocusTarget(widget) : null
@@ -196,14 +199,14 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       waiting,
       fab: () => fab,
       widget: () => widget,
-      holdWidget: (element: HTMLElement) => {
+      holdWidget: (element: HTMLElement | undefined) => {
         widget = element
       },
-      holdFab: (element: HTMLButtonElement) => {
+      holdFab: (element: HTMLButtonElement | undefined) => {
         fab = element
-        commands.focusPart()
+        if (element) commands.focusPart()
       },
-      holdTab: (lookup: () => HTMLButtonElement | null) => {
+      holdTab: (lookup: (() => HTMLButtonElement | null) | undefined) => {
         tab = lookup
       },
     }
