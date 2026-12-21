@@ -1,7 +1,7 @@
 import {sql} from 'drizzle-orm'
 import {check, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
-import type {Fingerprints, Standing} from '../model/mapping.js'
+import type {Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import type {Model, Ref} from '../model/ref.js'
@@ -14,7 +14,6 @@ export const targets = sqliteTable(
     route: text('route').notNull(),
     designFile: text('design_file').notNull(),
     designNode: text('design_node').notNull(),
-    fingerprints: text('fingerprints', {mode: 'json'}).$type<Fingerprints>(),
   },
   (table) => [uniqueIndex('targets_ref').on(table.project, table.route, table.designFile, table.designNode)],
 )
@@ -57,6 +56,7 @@ export const observations = sqliteTable(
     boxH: real('box_h'),
     text: text('text'),
     fingerprint: text('fingerprint'),
+    appearance: text('appearance'),
     unitKey: text('unit_key'),
     facts: text('facts', {mode: 'json'}).$type<Readonly<Record<string, unknown>>>(),
     at: integer('at').notNull(),

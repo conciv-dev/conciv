@@ -5,8 +5,20 @@ import {count, eq} from 'drizzle-orm'
 import {Effect, Exit, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import type {Ballot, Edge} from '../../src/model/edge.js'
-import {edgeStanding, persistMapping, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
+import {SOLVED_KIND, type Ballot, type Edge} from '../../src/model/edge.js'
+import {readAppearance} from '../../src/model/appearance.js'
+import type {CssomNode} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
+import {
+  contentMoved,
+  edgeStanding,
+  mappingOfKind,
+  persistMapping,
+  readPairedFingerprints,
+  reviveMapping,
+  type Mapping,
+  type StandingEntry,
+} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
 import type {RunFacts, RunScored} from '../../src/model/run.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
@@ -102,7 +114,12 @@ describe('the mapping the store keeps', () => {
     fingerprints: null,
   })
 
-  const seenNode = (model: SeenNode['model'], key: string, fingerprint: string | null): SeenNode => ({
+  const seenNode = (
+    model: SeenNode['model'],
+    key: string,
+    fingerprint: string | null,
+    appearance: string | null = null,
+  ): SeenNode => ({
     model,
     key,
     parentKey: null,
@@ -110,6 +127,7 @@ describe('the mapping the store keeps', () => {
     box: {x: 0, y: 0, w: 10, h: 10},
     text: null,
     fingerprint,
+    appearance,
     unitKey: null,
     facts: null,
   })
@@ -848,6 +866,15 @@ describe('a corpus target settled twice', () => {
 
   const services = (directory: string) => corpusSettleServices({project: PROJECT, directory})
 
+  const repainted = (styles: Tree<CssomNode>, key: string): Tree<CssomNode> => {
+    const node = styles.byKey[key]
+    if (node === undefined) return styles
+    return {
+      ...styles,
+      byKey: {...styles.byKey, [key]: {...node, properties: {...node.properties, 'background-color': 'rgb(3, 2, 1)'}}},
+    }
+  }
+
   const modelRows = () =>
     Effect.gen(function* () {
       const db = yield* StoreDb
@@ -881,6 +908,37 @@ describe('a corpus target settled twice', () => {
 
     expect(counted.com).toBeUndefined()
     expect(counted.src).toBeUndefined()
+  })
+
+  it('reads the bag of the run before it out of the observations it wrote, settles again without pairing, and still drops the print of a repainted element', async () => {
+    const read = await Effect.runPromise(
+      Effect.gen(function* () {
+        const store = yield* MappingStore
+        yield* settle()
+        const second = yield* settle()
+        const kept = mappingOfKind(yield* store.read(TARGET), SOLVED_KIND)
+        const {design, page, cssom} = second
+        if (kept === null || design === null || page === null || cssom === null) return null
+        const sides = {mapping: kept, left: design, right: page, styles: cssom}
+        const painted = readAppearance(cssom)
+        const key = kept.edges.map((edge) => edge.right.key).find((at) => painted[at] !== undefined) ?? ''
+        return {
+          paired: second.paired,
+          revision: second.value.revision,
+          bag: kept.fingerprints,
+          blob: readPairedFingerprints(sides),
+          moved: contentMoved(sides),
+          repainted: contentMoved({...sides, styles: repainted(cssom, key)}),
+        }
+      }).pipe(Effect.provide(services(tempDir('design-settle-'))), Effect.scoped, Effect.orDie),
+    )
+
+    expect(read?.paired).toBe(false)
+    expect(read?.revision).toBe('1')
+    expect(read?.bag).toEqual(read?.blob)
+    expect(Object.keys(read?.bag ?? {})).not.toHaveLength(0)
+    expect(read?.moved).toBe(false)
+    expect(read?.repainted).toBe(true)
   })
 
   it('hands back the revision the store minted and never writes over the revision it handed back before', async () => {

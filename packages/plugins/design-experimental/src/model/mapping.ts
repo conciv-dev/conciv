@@ -109,7 +109,7 @@ export type PairedSides = {
 
 export type PaintedSides = PairedSides & {readonly styles: Tree<CssomNode>}
 
-const counted = (prints: readonly (Fingerprint | null)[]): Fingerprints => {
+export const countPrints = (prints: readonly (string | null)[]): Fingerprints => {
   const times: Record<string, number> = {}
   for (const print of prints) if (print !== null) times[print] = (times[print] ?? NONE) + ONCE
   return times
@@ -130,7 +130,7 @@ const printsPainted = (sides: PaintedSides): readonly Fingerprint[] => {
 
 export const readPairedFingerprints = (sides: PaintedSides): Fingerprints | null => {
   const prints = printsPaired(sides)
-  return prints.some((print) => print === null) ? null : counted([...prints, ...printsPainted(sides)])
+  return prints.some((print) => print === null) ? null : countPrints([...prints, ...printsPainted(sides)])
 }
 
 export const keysKnown = (sides: PairedSides): boolean =>
@@ -139,7 +139,7 @@ export const keysKnown = (sides: PairedSides): boolean =>
 export const contentMoved = (sides: PaintedSides): boolean => {
   const was = sides.mapping.fingerprints
   if (was === null) return true
-  const now = counted([
+  const now = countPrints([
     ...[...Object.values(sides.left.byKey), ...Object.values(sides.right.byKey)].map((node) => node.fingerprint),
     ...printsPainted(sides),
   ])
