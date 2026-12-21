@@ -1930,3 +1930,28 @@ renders a length against it differs.
 Grouping does not go away and is not demoted. It still decides a relation amount, and it still makes an inset
 `unstated` where either side paints a region, because a painted edge is not a content edge. It simply stops standing
 in for a measurement nobody made.
+
+## A reading is chosen by what the node holds, and whitespace is not a letter
+
+The words a page renders for an element come from three different places, and which one is right depends on what the
+element holds rather than on a preference between them.
+
+An element with its own text and text-bearing children holds mixed content, and where the child's words sit among the
+parent's is knowledge only the page has: that reading comes from the page itself, `element.textContent` in the
+browser and the recorded whole text in a corpus. An element whose children contribute no text has nothing to
+interleave and its own text nodes are the whole content, joined the way a leaf's are. An element with text-bearing
+children and no own text of its own contributes nothing to interleave either, so its reading is its children's
+readings in child order, each read by the same rule.
+
+Two things are unrecoverable from what the harvest records, and both are stated rather than guessed at. A line break
+sitting between a parent's own text and a child's words is lost, because the recorded whole text carries no
+whitespace for it and the own-text join cannot place the child. And a reading the recording truncated is partial: a
+container whose whole text carries fewer non-whitespace characters than the own texts beneath it reads as unread, and
+reports nothing, because a partial reading must not produce a difference.
+
+That letter count is sound for the truncation it was built for and blind to a different failure with the same
+fingerprint. A `<br>` between two words welds them — `Have somequestions?` against a stated `Have some\nquestions?` —
+and loses only whitespace, so the letters match and the guard sees a full reading. The guard is not widened to chase
+it, because a rule that counted whitespace would start refusing legitimate readings whose whitespace the page
+collapsed differently from the recording. The break is handled where it belongs, by choosing the reading, and the
+guard keeps the one job it does correctly.
