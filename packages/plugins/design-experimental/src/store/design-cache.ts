@@ -1,6 +1,6 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Result} from 'effect'
-import {and, eq} from 'drizzle-orm'
+import {and, desc, eq, isNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
 import type {FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
@@ -27,12 +27,25 @@ type DesignKey = {readonly file: string; readonly node: string}
 
 type HeldDesign = {readonly document: FigmaNodesDocument; readonly version: string | null}
 
-const readCachedDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<HeldDesign | null> =>
+const readDesignAtVersion = (db: StoreDatabase, ref: DesignKey, version: string): Effect.Effect<HeldDesign | null> =>
+  Effect.gen(function* () {
+    const rows = yield* db
+      .select()
+      .from(designs)
+      .where(and(eq(designs.file, ref.file), eq(designs.node, ref.node), eq(designs.version, version)))
+      .limit(1)
+      .pipe(Effect.orElseSucceed(() => []))
+    const [row] = rows
+    return row === undefined ? null : {document: row.document, version: row.version}
+  })
+
+const readNewestDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<HeldDesign | null> =>
   Effect.gen(function* () {
     const rows = yield* db
       .select()
       .from(designs)
       .where(and(eq(designs.file, ref.file), eq(designs.node, ref.node)))
+      .orderBy(desc(designs.at))
       .limit(1)
       .pipe(Effect.orElseSucceed(() => []))
     const [row] = rows
@@ -47,11 +60,19 @@ const keepCachedDesign = (input: {
 }): Effect.Effect<void> =>
   Effect.gen(function* () {
     const at = yield* Clock.currentTimeMillis
-    const {version} = input
-    yield* input.db
+    const {db, ref, document, version} = input
+    const sameDesign = and(
+      eq(designs.file, ref.file),
+      eq(designs.node, ref.node),
+      version === null ? isNull(designs.version) : eq(designs.version, version),
+    )
+    yield* db
+      .delete(designs)
+      .where(sameDesign)
+      .pipe(Effect.orElseSucceed(() => undefined))
+    yield* db
       .insert(designs)
-      .values({file: input.ref.file, node: input.ref.node, version, document: input.document, at})
-      .onConflictDoUpdate({target: [designs.file, designs.node], set: {document: input.document, version, at}})
+      .values({file: ref.file, node: ref.node, version, document, at})
       .pipe(Effect.orElseSucceed(() => undefined))
   })
 
@@ -64,7 +85,7 @@ export const readDesignThroughStore = (input: {
     const {api, db, ref} = input
     const asked = yield* Effect.result(api.version(ref))
     const version = Result.isFailure(asked) ? null : asked.success
-    const held = yield* readCachedDesign(db, ref)
+    const held = version === null ? yield* readNewestDesign(db, ref) : yield* readDesignAtVersion(db, ref, version)
     if (held !== null && version !== null && held.version === version)
       return {document: held.document, unreached: NOTHING_UNREACHED}
     if (held !== null && Result.isFailure(asked)) {
@@ -89,7 +110,7 @@ export const readFilledDesign = (input: {
     const {db, ref, tree} = input
     const {unread} = tree
     if (unread === undefined) return tree
-    const held = yield* readCachedDesign(db, ref)
+    const held = yield* readNewestDesign(db, ref)
     if (held === null) return tree
     if (held.document.nodes[ref.node] === undefined) return tree
     const frame = pickFrame(held.document, ref.node)

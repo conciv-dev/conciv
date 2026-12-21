@@ -136,5 +136,19 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797822300000,
     "hash": "a19ab065ba88e26b17e3853032672de5a8663e398737df75ff825683d218c3cd",
     "name": "20261221030500_run_outcome_counts"
+  },
+  {
+    "sql": [
+      "PRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_designs` (\n\t`file` text NOT NULL,\n\t`node` text NOT NULL,\n\t`version` text,\n\t`document` text NOT NULL,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `designs_pk` PRIMARY KEY(`file`, `node`, `version`)\n);\n",
+      "\nINSERT INTO `__new_designs`(`file`, `node`, `version`, `document`, `at`) SELECT `file`, `node`, `version`, `document`, `at` FROM `designs`;",
+      "\nDROP TABLE `designs`;",
+      "\nALTER TABLE `__new_designs` RENAME TO `designs`;",
+      "\nPRAGMA foreign_keys=ON;"
+    ],
+    "bps": true,
+    "folderMillis": 1797848350000,
+    "hash": "0ef9295c298f0da5df1fa209771535ea36793075b2f0004f3326b52b8be22aa3",
+    "name": "20261221101910_designs_by_version"
   }
 ]
