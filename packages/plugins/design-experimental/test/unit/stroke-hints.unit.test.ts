@@ -7,7 +7,8 @@ describe('the stroke hint', () => {
     const weight = {token: 'border.width.thin', as: 'border'}
     const hint = {
       kind: 'stroke',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       align: 'inside',
       weight,
       color: {token: 'border.subtle', as: 'border-subtle'},
@@ -19,7 +20,8 @@ describe('the stroke hint', () => {
   it('refuses a weight in pixels, bare or in a bracket', () => {
     const hint = {
       kind: 'stroke',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       align: 'inside',
       weight: 1,
       color: {token: 'border.subtle', as: 'border-subtle'},
@@ -33,7 +35,8 @@ describe('the stroke hint', () => {
   it('refuses a key it does not know', () => {
     const hint = {
       kind: 'stroke',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       align: 'inside',
       weight: {token: 'border.width.thin', as: 'border'},
       color: {token: 'border.subtle', as: 'border-subtle'},
@@ -46,7 +49,8 @@ describe('the stroke hint', () => {
   it('refuses a side at zero, because a side that does not draw is absent', () => {
     const hint = {
       kind: 'stroke',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       align: 'outside',
       weight: {token: 'border.width.thin', as: 'border'},
       color: {token: 'border.subtle', as: 'border-subtle'},
@@ -60,7 +64,8 @@ describe('the effect hint', () => {
   it('keeps its layers in paint order', () => {
     const hint = {
       kind: 'effect',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       layers: [
         {layer: 'background-blur', radius: {token: 'blur.md', as: 'backdrop-blur-md'}},
         {
@@ -81,7 +86,8 @@ describe('the effect hint', () => {
   it('refuses a layer carrying a hex colour', () => {
     const hint = {
       kind: 'effect',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       layers: [
         {
           layer: 'inner-shadow',

@@ -6,7 +6,8 @@ describe('the control hint', () => {
   it('names the role the element must take and what the design implies it does', () => {
     const hint = {
       kind: 'control',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       role: 'slider',
       behaviours: ['drag', 'arrow-keys'],
     }
@@ -16,7 +17,8 @@ describe('the control hint', () => {
   it('refuses a behaviour outside the closed set', () => {
     const hint = {
       kind: 'control',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       role: 'slider',
       behaviours: ['scrub'],
     }
@@ -24,18 +26,25 @@ describe('the control hint', () => {
   })
 
   it('reaches the agent through the hint union, beside the stroke and the effect', () => {
-    const target = {model: 'fom', key: 'n1'}
+    const target = {model: 'dom', key: 'n1'}
+    const design = {model: 'fom', key: 'n1'}
     const weight = {token: 'border.width.thin', as: 'border'}
-    const control = {kind: 'control', target, role: 'combobox', behaviours: ['type', 'open-menu', 'select']}
+    const control = {kind: 'control', target, design, role: 'combobox', behaviours: ['type', 'open-menu', 'select']}
     const stroke = {
       kind: 'stroke',
       target,
+      design,
       align: 'center',
       weight,
       color: {token: 'border.subtle', as: 'border-subtle'},
       sides: [],
     }
-    const effect = {kind: 'effect', target, layers: [{layer: 'layer-blur', radius: {token: 'blur.sm', as: 'blur-sm'}}]}
+    const effect = {
+      kind: 'effect',
+      target,
+      design,
+      layers: [{layer: 'layer-blur', radius: {token: 'blur.sm', as: 'blur-sm'}}],
+    }
     expect(HintSchema.safeParse(control).success).toBe(true)
     expect(HintSchema.safeParse(stroke).success).toBe(true)
     expect(HintSchema.safeParse(effect).success).toBe(true)

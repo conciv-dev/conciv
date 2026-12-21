@@ -7,7 +7,8 @@ describe('the escape valve', () => {
   it('takes a pixel with a reason', () => {
     const hint = {
       kind: 'escape',
-      target: {model: 'fom', key: 'n1'},
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
       property: 'rotate',
       px: 23,
       why: 'rotated art positioned off a curve',
@@ -16,12 +17,26 @@ describe('the escape valve', () => {
   })
 
   it.each(['', '   ', '\n'])('refuses a reason of %j', (why) => {
-    const hint = {kind: 'escape', target: {model: 'fom', key: 'n1'}, property: 'rotate', px: 23, why}
+    const hint = {
+      kind: 'escape',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      property: 'rotate',
+      px: 23,
+      why,
+    }
     expect(EscapeSchema.safeParse(hint).success).toBe(false)
   })
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY])('refuses px of %s', (px) => {
-    const hint = {kind: 'escape', target: {model: 'fom', key: 'n1'}, property: 'rotate', px, why: 'x'}
+    const hint = {
+      kind: 'escape',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      property: 'rotate',
+      px,
+      why: 'x',
+    }
     expect(EscapeSchema.safeParse(hint).success).toBe(false)
   })
 })
@@ -30,7 +45,10 @@ describe('the hint union', () => {
   it('holds every kind exactly once and refuses a kind it does not know', () => {
     expect(new Set(HINT_KINDS).size).toBe(HINT_KINDS.length)
     expect(HINT_KINDS).toHaveLength(17)
-    expect(HintSchema.safeParse({kind: 'margin', target: {model: 'fom', key: 'n1'}}).success).toBe(false)
+    expect(
+      HintSchema.safeParse({kind: 'margin', target: {model: 'dom', key: 'n1'}, design: {model: 'fom', key: 'n1'}})
+        .success,
+    ).toBe(false)
   })
 })
 
