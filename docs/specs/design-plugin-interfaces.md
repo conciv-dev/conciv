@@ -1949,9 +1949,12 @@ whitespace for it and the own-text join cannot place the child. And a reading th
 container whose whole text carries fewer non-whitespace characters than the own texts beneath it reads as unread, and
 reports nothing, because a partial reading must not produce a difference.
 
-That letter count is sound for the truncation it was built for and blind to a different failure with the same
-fingerprint. A `<br>` between two words welds them — `Have somequestions?` against a stated `Have some\nquestions?` —
-and loses only whitespace, so the letters match and the guard sees a full reading. The guard is not widened to chase
-it, because a rule that counted whitespace would start refusing legitimate readings whose whitespace the page
-collapsed differently from the recording. The break is handled where it belongs, by choosing the reading, and the
-guard keeps the one job it does correctly.
+That letter count answers one question only: whether the recording kept every letter beneath the node. A truncated
+reading carries fewer of them and is refused. A reading that kept every letter and lost a space carries exactly as
+many and passes, because the count never looks at whitespace — the two failures do not share a signature, and the
+guard is not confusing them. It is simply not the thing that catches a welded word.
+
+The guard is not widened to chase one, because a rule that counted whitespace would start refusing legitimate
+readings whose whitespace the page collapsed differently from the recording. A break between words is handled where
+it belongs, by choosing the reading, and what remains lost is only a break between a container's own words and a
+text-bearing child's, which is the one case that reads the recorded whole text.
