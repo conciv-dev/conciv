@@ -1,8 +1,11 @@
+import {z} from 'zod'
 import type {Axis, Insets, InsetSide, Size} from '../model/geometry.js'
 import type {AutoLayout, FomGrowth, FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 
-export type Unevaluable = {readonly key: string; readonly reason: string}
+export const UnevaluableSchema = z.strictObject({key: z.string().min(1), reason: z.string().min(1)})
+
+export type Unevaluable = z.infer<typeof UnevaluableSchema>
 
 export type FomAtWidth = {
   readonly tree: Tree<FomNode>

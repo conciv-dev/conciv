@@ -16,7 +16,7 @@ import {
   type Mapping,
   type Revision,
 } from '../model/mapping.js'
-import type {CssomNode, DomNode, FomNode} from '../model/nodes.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
@@ -62,6 +62,7 @@ export type SettleAnswer = Answer<Mapping> & {
   readonly page: Tree<DomNode> | null
   readonly cssom: Tree<CssomNode> | null
   readonly stamps: readonly PageStamp[]
+  readonly readings: readonly Measured[]
 }
 
 export type SettleServices =
@@ -143,6 +144,7 @@ const answeredWithoutDesign = (input: {
     page: first?.dom ?? null,
     cssom: first?.cssom ?? null,
     stamps: first?.stamps ?? NO_STAMPS,
+    readings: input.measured.value,
   }
 }
 
@@ -218,6 +220,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       page: null,
       cssom: null,
       stamps: NO_STAMPS,
+      readings: measured.value,
     } satisfies SettleAnswer
   }
   const observation = observationOfWidth(first.width)
@@ -251,6 +254,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       page: first.dom,
       cssom: first.cssom,
       stamps: first.stamps,
+      readings: measured.value,
     } satisfies SettleAnswer
   }
   if (shifted)
@@ -291,6 +295,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       page: first.dom,
       cssom: first.cssom,
       stamps: first.stamps,
+      readings: measured.value,
     } satisfies SettleAnswer
   }
   const pairedAt = yield* Clock.currentTimeMillis
@@ -367,5 +372,6 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     page: first.dom,
     cssom: first.cssom,
     stamps: first.stamps,
+    readings: measured.value,
   } satisfies SettleAnswer
 })

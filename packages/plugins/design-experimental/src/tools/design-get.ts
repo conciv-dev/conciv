@@ -1,5 +1,6 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
+import {comparedAt, designAtIntervals, unionOfIntervals} from '../check/at-intervals.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {readHints} from '../hints/hint-reader.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
@@ -10,7 +11,7 @@ import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
 import {readDesignRef} from './design-link.js'
 import {readPageRef, type OpenTabs} from './page.js'
-import {GetInputSchema, GetOutputSchema, RegionSchema, type GetOutput} from './schemas.js'
+import {GetInputSchema, GetOutputSchema, RegionSchema, type GetOutput, type IntervalFindings} from './schemas.js'
 import {readPlaces} from './source-place.js'
 import {readScored, readPins, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
@@ -51,19 +52,34 @@ export const designGetTool = (input: {
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spoken()
       const region = args.region ?? RegionSchema.parse({model: 'fom', key: design.node})
-      const hints =
-        settled.design === null || settled.page === null
+      const unit = settled.design === null ? null : fitUnit(readStatedSpacings(settled.design))
+      const intervals: readonly IntervalFindings[] =
+        settled.design === null
           ? []
-          : readHints({
-              design: settled.design,
-              page: settled.page,
-              cssom: settled.cssom,
-              mapping: settled.value,
-              dialect,
-              resolver,
-              unit: fitUnit(readStatedSpacings(settled.design)),
-              region,
-            })
+          : designAtIntervals({design: settled.design, readings: settled.readings}).map((at) => ({
+              interval: at.interval,
+              width: at.width,
+              unevaluable: [...at.unevaluable],
+              hints:
+                at.design === null
+                  ? []
+                  : [
+                      ...comparedAt({
+                        hints: readHints({
+                          design: at.design,
+                          page: at.measured.dom,
+                          cssom: at.measured.cssom,
+                          mapping: settled.value,
+                          dialect,
+                          resolver,
+                          unit,
+                          region,
+                        }),
+                        unevaluable: at.unevaluable,
+                      }),
+                    ],
+            }))
+      const hints = unionOfIntervals(intervals)
       const places = yield* readPlaces({
         hints,
         stamps: settled.stamps,
@@ -79,6 +95,7 @@ export const designGetTool = (input: {
           },
         ],
         hints: [...hints],
+        intervals: [...intervals],
         places: [...places],
         unpaired: [...readUnpaired(settled.value)],
         pins: readPins(settled.value),
