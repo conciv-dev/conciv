@@ -196,7 +196,11 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
   const previous = known ? stored : null
   const shifted = previous !== null && printsMoved({mapping: previous, left, right: first.dom, seen})
-  if (previous !== null && !shifted && !contentMoved({mapping: previous, left, right: first.dom})) {
+  if (
+    previous !== null &&
+    !shifted &&
+    !contentMoved({mapping: previous, left, right: first.dom, styles: first.cssom})
+  ) {
     yield* Log.info('design read a settled target instead of pairing it', {
       route: input.page.route,
       design: input.design.file,
@@ -263,7 +267,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const span = yield* Effect.currentSpan.pipe(Effect.orElseSucceed(() => null))
   const concluded = {
     ...paired.value.value,
-    fingerprints: readPairedFingerprints({mapping: paired.value.value, left, right: first.dom}),
+    fingerprints: readPairedFingerprints({mapping: paired.value.value, left, right: first.dom, styles: first.cssom}),
   }
   const run: RunFacts = {
     strategies,

@@ -50,3 +50,29 @@ describe('the keys a run recorded survive an insertion and an edit, and both sen
     expect(contentMoved({mapping, ...readSides(page.host)})).toBe(true)
   })
 })
+
+describe('a page that only changed how it looks is sent back to pairing', () => {
+  test('a page measured twice with nothing changed reads as unchanged, a repainted card reads as moved, and a retyped title reads as moved even though its box is pinned and its text is the one it had', () => {
+    const page = renderPricing()
+    const [plan] = page.plans
+    const card = plan?.card ?? page.host
+    const title = plan?.title ?? page.host
+    title.style.width = '200px'
+    title.style.height = '40px'
+    title.style.overflow = 'hidden'
+    const settled = recordRun(page.host)
+
+    expect(contentMoved({mapping: settled, ...readSides(page.host)})).toBe(false)
+
+    card.style.backgroundColor = 'rgb(255, 0, 0)'
+
+    expect(contentMoved({mapping: settled, ...readSides(page.host)})).toBe(true)
+
+    const repainted = recordRun(page.host)
+    const before = title.getBoundingClientRect()
+    title.style.fontSize = '30px'
+
+    expect(title.getBoundingClientRect()).toEqual(before)
+    expect(contentMoved({mapping: repainted, ...readSides(page.host)})).toBe(true)
+  })
+})

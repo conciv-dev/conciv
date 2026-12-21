@@ -8,6 +8,7 @@ import {
   type Mapping,
   type Seen,
 } from '../../src/model/mapping.js'
+import {readCssom} from '../../src/page/cssom-reader.js'
 import {readDom} from '../../src/page/dom-reader.js'
 import {readKeyedElements, type KeyedElement} from '../../src/page/keys.js'
 import {readStamps} from '../../src/page/stamp-reader.js'
@@ -21,6 +22,7 @@ const REVISION = 'r1'
 export const readSides = (host: HTMLElement) => ({
   left: readComTree({stamps: readStamps({root: host}), openings: [], context: CONTEXT}),
   right: readDom({root: host}),
+  styles: readCssom({element: host}),
 })
 
 const matched = (edges: readonly Edge[], fingerprints: Mapping['fingerprints']): Mapping =>
