@@ -186,11 +186,7 @@ export async function e2eConfig(
     port,
     env: {...home, ...path},
   })
-  const stateDir = concivStateDir(opts.dir)
-  const browsers = appProjects(opts.browserSettings ?? []).map((project) => ({
-    ...project,
-    metadata: {stateDir, concivHome: home.CONCIV_HOME},
-  }))
+  const browsers = appProjects(opts.browserSettings ?? [])
   if (second === undefined) {
     return defineConfig({
       testDir: './test',
