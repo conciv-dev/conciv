@@ -2040,12 +2040,26 @@ what another branch concluded. Nothing is kept out of anything; what the separat
 honest attribution, not isolation.
 
 ```
-checkouts(id, path, repo, branch, head, dirty, parent, created, last_seen, state)
+checkouts(id, path, repo, parent, created, last_seen, state)
+runs(..., checkout, branch, head, dirty, ...)
 ```
 
-`targets`, `objects`, `observations`, `edges`, `ballots` and `runs` each carry a `checkout`, and `targets` is unique
-on `(checkout, route, designFile, designNode)`. `designs` and `images` carry none: a design is nobody's, keyed by
-file, node and version, and an image by the hash of its bytes.
+`targets` carries a `checkout` and is unique on `(checkout, route, designFile, designNode)`, which is what enforces
+the separation; `runs` carries one too, because a run must stay attributable after its target is reclaimed. Nothing
+else carries it. `objects`, `observations`, `edges` and `ballots` all hang off a target and inherit the checkout
+through it, and a column they could derive is a column that can disagree with what it was derived from — a row whose
+checkout contradicts its target's would silently split or merge a page's history and nothing would catch it.
+Retention sweeps join through the target, which costs nothing in a batch.
+
+A composite index is only usable from its leftmost column, so `checkout` leads every index it appears in.
+
+The branch, the head commit and whether the tree was dirty are properties of a run, not of a checkout: a checkout's
+branch changes whenever someone switches, so a branch stored beside the path would describe today rather than the run
+it is quoted for. `checkouts` holds only what is stable about the place — where it is, which repository, what it
+branched from, whether it still exists.
+
+`designs` and `images` carry no checkout at all: a design is nobody's, keyed by file, node and version, and an image
+by the hash of its bytes.
 
 The id is minted once and kept in the checkout itself, never derived from the path. A path-derived id turns a moved
 or renamed folder into a new checkout, which is the cold start arriving by another door. The path, branch, head and
@@ -2084,3 +2098,32 @@ a stale record does.
 
 Reclaiming runs when the engine starts and as a bounded step after a write, never on a timer nobody asked for, and
 on demand from the CLI, which can also report what a reclaim would take before it takes it.
+
+## The design answers at every width, and a frame is evidence rather than the mechanism
+
+A design states sizing intent, and intent is a function of width: an auto-layout frame with its gap, its padding and
+its per-child fixed, hug and fill is a layout that can be evaluated at any width at all. So a design with one frame
+is already responsive, and the design answers at every width by evaluating that intent — never by choosing a picture
+drawn near it.
+
+This corrects an earlier reading of the same problem, which said a design ref names a set of frames and a page
+interval is checked against the frame whose range contains it. That makes the number of frames decide whether the
+design can answer, which is backwards: a single frame would then answer at one width and be silent everywhere else,
+although its own auto-layout says exactly what it does elsewhere.
+
+A frame is an observation of the design at a width, and more of them is more evidence, not a different mechanism:
+
+- one frame gives the continuum, and every sizing conclusion drawn from it alone is a prior rather than a
+  measurement, because one layout cannot distinguish a real constraint from a coincidence
+- two frames at different widths separate what is fixed from what fills
+- three or four separate linear growth from a clamp
+- k breakpoints need k+1 frames to straddle them, because a discontinuity is only visible from both sides
+
+Where a drawn frame and the evaluated design disagree at that frame's own width, the disagreement is the finding.
+If the design states a reflow that explains it, the discontinuity is intended and the stated threshold is what the
+page is checked against. If nothing states it, the design is telling us something its auto-layout does not say, and
+that is reported rather than reconciled: an evaluation corrected silently by a second drawing would hide exactly the
+intent we are trying to read.
+
+So the mechanism never changes with the number of frames. The design is evaluated; the frames say how much of the
+evaluation is measured rather than assumed, and every finding says which of the two it rested on.

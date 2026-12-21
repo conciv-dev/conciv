@@ -22,11 +22,12 @@ export default defineConfig(async () => {
         widget: {quickTerminal: {hotkey: 'Alt+k'}},
         logLevel: 'debug',
         plugins: [
+          './node_modules/@internal/plugin-page',
           './node_modules/@conciv/plugin-test-runner',
           './node_modules/@conciv/plugin-tanstack',
           './node_modules/@conciv/plugin-recorder',
           './node_modules/@conciv/plugin-whiteboard',
-          './node_modules/@conciv/plugin-design-experimental',
+          ['./node_modules/@conciv/plugin-design-experimental', {figmaDesktopServer: true}],
           './node_modules/@conciv/plugin-viewport',
         ],
       }),
