@@ -1,14 +1,15 @@
 import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
 import type {Escape} from '../hints/escape.js'
 import type {Flow, Gap, Pad} from '../hints/flow.js'
-import {FONT_SIZE} from '../hints/hint-reader.js'
+import {fitsEveryChild, FONT_SIZE, readArrangement} from '../hints/hint-reader.js'
+import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
 import {INSET_SIDES} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
-import type {CssomNode, Measured} from '../model/nodes.js'
+import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Hashed} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
@@ -92,6 +93,18 @@ const scoreFlow = (hint: Flow, style: CssomNode): Outcome => {
   const axis = readAxis(style.properties)
   if (axis === null) return ABSENT
   return {verdict: axis === hint.axis ? 'honoured' : 'violated', observed: axis, alternatives: AXES}
+}
+
+const scoreReflow = (input: {readonly hint: Reflow; readonly dom: DomNode; readonly style: CssomNode}): Outcome => {
+  const arranges = readArrangement({dom: input.dom, style: input.style})
+  if (arranges === null) return ABSENT
+  if (fitsEveryChild({dom: input.dom, minChildWidth: input.hint.at}))
+    return {verdict: 'advisory', observed: arranges, alternatives: ONE}
+  return {
+    verdict: arranges === input.hint.becomes ? 'honoured' : 'violated',
+    observed: arranges,
+    alternatives: ARRANGEMENTS.length,
+  }
 }
 
 const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
@@ -239,23 +252,17 @@ const padSides = (input: {
     ]
   })
 
-const score = (input: {
+type Scoring = {
   readonly hint: Hint
   readonly target: string
-  readonly measured: Measured
   readonly agreements: Agreements
   readonly stated: StatedTree
-}): Outcome | null => {
-  const style = input.measured.cssom.byKey[input.target]
-  const box = input.measured.dom.byKey[input.target]?.box
-  if (style === undefined || box === undefined) return null
-  const {hint} = input
-  const extent = Math.max(box.w, box.h)
-  if (hint.kind === 'flow') return scoreFlow(hint, style)
-  if (hint.kind === 'escape')
-    return PAINT_PROPERTIES.includes(hint.property)
-      ? painted({agreements: input.agreements, target: input.target, style})
-      : scoreEscape(hint, style, extent)
+  readonly style: CssomNode
+  readonly extent: number
+}
+
+const scoreStated = (input: Scoring): Outcome => {
+  const {hint, style, extent} = input
   if (hint.kind === 'gap')
     return spaced({
       amount: hint.amount,
@@ -290,6 +297,34 @@ const score = (input: {
   if (hint.kind === 'paint') return painted({agreements: input.agreements, target: input.target, style})
   if (hint.kind === 'fill' || hint.kind === 'align') return unscored(style, NO_PROPERTIES)
   return ABSENT
+}
+
+const score = (input: {
+  readonly hint: Hint
+  readonly target: string
+  readonly measured: Measured
+  readonly agreements: Agreements
+  readonly stated: StatedTree
+}): Outcome | null => {
+  const style = input.measured.cssom.byKey[input.target]
+  const dom = input.measured.dom.byKey[input.target]
+  if (style === undefined || dom === undefined) return null
+  const {hint} = input
+  const extent = Math.max(dom.box.w, dom.box.h)
+  if (hint.kind === 'flow') return scoreFlow(hint, style)
+  if (hint.kind === 'reflow') return scoreReflow({hint, dom, style})
+  if (hint.kind === 'escape')
+    return PAINT_PROPERTIES.includes(hint.property)
+      ? painted({agreements: input.agreements, target: input.target, style})
+      : scoreEscape(hint, style, extent)
+  return scoreStated({
+    hint,
+    target: input.target,
+    agreements: input.agreements,
+    stated: input.stated,
+    style,
+    extent,
+  })
 }
 
 export const deltaMachine: DeltaMachine = (input, previous) => {

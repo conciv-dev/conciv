@@ -54,6 +54,7 @@ describe('a colour the design states is read against the colour the page paints'
       text: null,
       fills,
       autoLayout: null,
+      reflow: null,
       sizing: null,
       constraints: null,
       variables: {},

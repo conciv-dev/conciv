@@ -62,7 +62,9 @@ describe('the layout hints', () => {
       on: 'container',
       at: 390,
       becomes: 'column',
+      arranges: 'row',
       order: null,
+      why: 'the page still lays its children out in a row',
     }
     expect(ReflowSchema.safeParse(hint).success).toBe(true)
   })
@@ -75,7 +77,9 @@ describe('the layout hints', () => {
       on: 'container',
       at,
       becomes: 'column',
+      arranges: 'row',
       order: null,
+      why: 'the page still lays its children out in a row',
     }
     expect(ReflowSchema.safeParse(hint).success).toBe(false)
   })

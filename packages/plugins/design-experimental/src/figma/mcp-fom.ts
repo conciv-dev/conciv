@@ -55,6 +55,7 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     text: facts.text,
     fills: facts.fills,
     autoLayout: facts.autoLayout,
+    reflow: null,
     sizing: null,
     constraints: null,
     variables: facts.variables,

@@ -36,6 +36,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     text: null,
     fills: input.fills,
     autoLayout: input.layout,
+    reflow: null,
     sizing: null,
     constraints: null,
     variables: {},

@@ -1,6 +1,15 @@
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box, Insets} from '../model/geometry.js'
-import type {AutoLayout, FomAnchor, FomConstraints, FomGrowth, FomKind, FomNode, FomSizing} from '../model/nodes.js'
+import {
+  readReflowStatement,
+  type AutoLayout,
+  type FomAnchor,
+  type FomConstraints,
+  type FomGrowth,
+  type FomKind,
+  type FomNode,
+  type FomSizing,
+} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
 import type {Tree, UnreadFact} from '../model/tree.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
@@ -206,6 +215,7 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
     text: readTextRun(node),
     fills: visibleFills(node).flatMap(readPaint),
     autoLayout: readAutoLayout(node),
+    reflow: readReflowStatement(node.reflow),
     sizing: readSizing(node),
     constraints: readConstraints(node),
     variables: UNNAMED,
@@ -264,6 +274,7 @@ const filledNode = (
     text: takes('text') ? (held?.text ?? null) : live.text,
     fills: takes('fills') ? (held?.fills ?? []) : live.fills,
     autoLayout: takes('autoLayout') ? (held?.autoLayout ?? null) : live.autoLayout,
+    reflow: live.reflow,
     sizing: live.sizing,
     constraints: live.constraints,
     variables: live.variables,
