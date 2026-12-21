@@ -143,8 +143,10 @@ the descriptor), so a click that renames its button still reads `Clicked  button
   `new-password` is read as `MASKED_VALUE` (`snapshot.ts:isSensitiveField`, `capture.ts` for captured attributes).
 - Selectors match in the document first, then in the page's open shadow roots, never in the widget's own
   (`snapshot.ts:selectDeep`).
-- The React bridge is installed once, before the renderer registers (`react.ts:installReactBridge`); the react-grab adapter is created once and
-  reused (`grab.ts:getReactGrabAdapter`).
+- The React bridge goes in before the host page's own modules: the definition's `hooks` declaration injects
+  `instrument({})` from bippy, and the build emits that half as `dist/runtime-entry.js` from the declaration, which
+  the widget publishes and the host stages. What beats React is bippy's hook installation at import; the react-grab
+  adapter is created once and reused (`grab.ts:getReactGrabAdapter`).
 - The package never imports `@conciv/backend-defaults`: the engine reaches the plugin only through the plugin API.
 - A grab snapshot is drawn in an iframe with an empty `sandbox` and the CSP `default-src 'none'; img-src data:;
   style-src 'unsafe-inline' data:; font-src data:`, and only CSS values matching `/^[\w\s%.,()/#-]+$/` are

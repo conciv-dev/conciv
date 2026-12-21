@@ -1,3 +1,4 @@
+import {instrument} from 'bippy'
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
 import {onCleanup} from 'solid-js'
@@ -28,7 +29,7 @@ import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
 import {dehydrate} from './dehydrate.js'
-import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
+import {describe, followRootFibers, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {createReactGrab} from './grab.js'
 import {makeGrabNotePicker} from './grab-note.js'
 import {capturePlugins} from './screenshot.js'
@@ -41,7 +42,7 @@ const PageOptionsSchema = z
 
 export default Plugin.define({
   enforce: 'pre',
-  hooks: defineBundlerHook((ctx) => ctx.inject(() => installReactBridge())),
+  hooks: defineBundlerHook((ctx) => ctx.inject(() => void instrument({}))),
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const routed = () => ctx.sessions.current()

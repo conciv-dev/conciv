@@ -118,6 +118,50 @@ async function buildPageHooks(root: string, entry: string, hooksFile: string, so
   })
 }
 
+export interface PageHooksOptions {
+  readonly root: string
+  readonly entry: string
+  readonly outFile?: string
+}
+
+/**
+ * Emits the half of a plugin that the host page's own bundler loads, from the definition's `hooks` declaration, for a
+ * plugin whose browser part has no `experimental()` build of its own because the widget carries it. It is the same
+ * emitter `experimental()` runs: the declarations and every function the declaration hands to `ctx.inject`, with only
+ * the bindings those reach, keyed by the id the plugin's engine part declares.
+ *
+ * @param options - The plugin's root, the source its definition lives in, and the file to write.
+ * @returns Nothing, once the file is written; a definition that injects nothing writes none.
+ *
+ * @example
+ * ```ts
+ * await emitPageHooks({root: import.meta.dirname, entry: 'src/renderer.tsx'})
+ * ```
+ */
+export async function emitPageHooks(options: PageHooksOptions): Promise<void> {
+  const entry = path.resolve(options.root, options.entry)
+  const hooksFile = path.resolve(options.root, options.outFile ?? DEFAULT_HOOKS_FILE)
+  const lang = langOf(entry)
+  const code = readFileSync(entry, 'utf8')
+  const problem = hooksProblem(code, lang)
+
+  if (problem !== undefined) throw new Error(`${entry}: ${problem}`)
+  if (!injectsOnPage(code, lang)) return
+
+  const ids = engineIds(options.root, entry)
+
+  if (ids.length !== 1)
+    throw new Error(
+      `${entry} injects hooks into the host page, so ${path.basename(hooksFile)} is keyed by the id the plugin's engine part declares, and ${
+        ids.length === 0 ? 'no source beside it declares one' : `these declare one: ${ids.join(', ')}`
+      }`,
+    )
+
+  const source = pageHooksSource(code, lang, ids[0] ?? '')
+
+  if (source !== undefined) await buildPageHooks(options.root, entry, hooksFile, source)
+}
+
 async function buildBundlerHooks(root: string, entry: string, hooksFile: string, source: string): Promise<void> {
   const id = path.join(path.dirname(entry), BUNDLER_HOOKS_ENTRY)
 
@@ -259,21 +303,7 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
 
         if (bundler === undefined) return
 
-        if (injectsOnPage(resolved.source, lang)) {
-          const ids = engineIds(resolved.root, resolved.entry)
-
-          if (ids.length !== 1)
-            this.error(
-              `${resolved.entry} injects hooks into the host page, so ${hooksFile} is keyed by the id the plugin's engine part declares, and ${
-                ids.length === 0 ? 'no source beside it declares one' : `these declare one: ${ids.join(', ')}`
-              }`,
-            )
-
-          const source = pageHooksSource(resolved.source, lang, ids[0] ?? '')
-
-          if (source !== undefined)
-            await buildPageHooks(resolved.root, resolved.entry, path.resolve(resolved.root, hooksFile), source)
-        }
+        await emitPageHooks({root: resolved.root, entry: resolved.entry, outFile: hooksFile})
 
         await buildBundlerHooks(resolved.root, resolved.entry, path.resolve(resolved.root, bundlerFile), bundler)
       },
