@@ -3,9 +3,16 @@ import {pathToFileURL} from 'node:url'
 import {withConciv} from '@conciv/it/plugin/nextjs'
 import {e2ePluginCopyDir} from '@internal/e2e-utils/dev-endpoint'
 
-const nextConfig: NextConfig = {experimental: {agentUpgrade: false}}
+const distDir = process.env.CONCIV_E2E_DIST_DIR
+const stateRoot = process.env.CONCIV_E2E_STATE_ROOT
+
+const nextConfig: NextConfig = {
+  experimental: {agentUpgrade: false},
+  ...(distDir === undefined ? {} : {distDir}),
+}
 
 export default withConciv(nextConfig, {
+  ...(stateRoot === undefined ? {} : {stateRoot}),
   plugins: [
     './node_modules/@conciv/plugin-viewport',
     pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'live-line')).href,

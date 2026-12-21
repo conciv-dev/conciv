@@ -15,7 +15,12 @@
 
 # next.js
 /.next/
+/.next-webpack/
 /out/
+
+# the webpack dev server the playwright webpack project runs
+/.conciv-webpack/
+/.conciv-e2e-webpack/
 
 # production
 /build

@@ -90,7 +90,7 @@ function hooksAliases(halves: readonly PageHalf[], root: string, inlined: readon
     if (path.startsWith('..') && !inlined.includes(inlineHalfPath(half.file))) {
       log.warn({
         message:
-          "a plugin's hooks resolve outside the app, so on Turbopack they run after the app's framework and may miss what they instrument",
+          "a plugin's hooks resolve outside the app, so on Next they run after the app's framework and may miss what they instrument",
         action: 'unplugin',
         plugin: half.name,
         file: half.file,
@@ -274,11 +274,10 @@ export async function withConciv<T extends object>(
     if (process.env[key] === undefined) process.env[key] = value
   }
   const halves = await pageHalves(options.plugins, process.cwd())
-  const preludeUse = preludeLoaders(halves, process.cwd())
-  const inliningUse = inliningLoaders(halves, process.cwd())
+  const preludeUse = inliningLoaders(halves, process.cwd())
   const hooksUse = await bundlerLoaders(options.plugins, process.cwd())
-  const prelude = preludeRules(base.turbopack?.rules, process.cwd(), inliningUse, hooksUse)
-  const aliases = hooksAliases(halves, process.cwd(), inlinedNames(inliningUse))
+  const prelude = preludeRules(base.turbopack?.rules, process.cwd(), preludeUse, hooksUse)
+  const aliases = hooksAliases(halves, process.cwd(), inlinedNames(preludeUse))
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}
