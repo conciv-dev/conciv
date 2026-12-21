@@ -468,6 +468,7 @@ export type Measured = {
   readonly width: number;
   readonly dom: Tree<DomNode>;
   readonly cssom: Tree<CssomNode>;
+  readonly stamps: readonly PageStamp[];
 };
 export type Measurer = {
   readonly read: (_: {
@@ -501,11 +502,6 @@ export type Page<Row> = {
 export type PageRef = z.infer<typeof PageRefSchema>;
 export type PageScore = z.infer<typeof PageScoreSchema>;
 export type PageStamp = z.infer<typeof PageStampSchema>;
-export type PageStamps = (input: {
-  readonly session: CallerSession;
-  readonly page: PageRef;
-  readonly deadline: Deadline;
-}) => Effect$1.Effect<readonly PageStamp[], DesignError>;
 export type Paint = z.infer<typeof PaintSchema>;
 export type PaintedBy = z.infer<typeof PaintedBySchema>;
 export type PaintLayer = z.infer<typeof PaintLayerSchema>;
@@ -677,6 +673,7 @@ export type SettleAnswer = Answer<Mapping> & {
   readonly paired: boolean;
   readonly design: Tree<FomNode>;
   readonly page: Tree<DomNode> | null;
+  readonly stamps: readonly PageStamp[];
 };
 export type Settled = {
   readonly below: (_: Ref, _: Ref) => {
@@ -5621,9 +5618,8 @@ export declare const readPins: (mapping: Mapping) => number;
 export declare const readPlacement: (node: AnyNode) => Placement | null;
 export declare const readPlaces: (input: {
   readonly hints: readonly Hint[];
-  readonly session: CallerSession;
-  readonly page: PageRef;
-  readonly stamps: PageStamps;
+  readonly stamps: readonly PageStamp[];
+  readonly route: string;
   readonly openings: (file: string) => Effect$1.Effect<KeyedFile | null, DesignError>;
 }) => Effect$1.Effect<readonly SourcedTarget[], DesignError>;
 export declare const readProps: (node: JSXOpeningElement) => Props;

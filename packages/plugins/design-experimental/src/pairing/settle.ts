@@ -2,6 +2,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
 import {contentMoved, keysKnown, readPairedFingerprints, reviveMapping, type Mapping} from '../model/mapping.js'
 import type {DomNode, FomNode} from '../model/nodes.js'
+import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from './tolerances.js'
@@ -29,9 +30,12 @@ export type SettleAnswer = Answer<Mapping> & {
   readonly paired: boolean
   readonly design: Tree<FomNode>
   readonly page: Tree<DomNode> | null
+  readonly stamps: readonly PageStamp[]
 }
 
 export type SettleServices = Candidates | DesignSource | MappingStore | Measurer | ScorerFactory | Solver | Stabiliser
+
+const NO_STAMPS: readonly PageStamp[] = []
 
 const NO_REVISION = 0
 
@@ -90,6 +94,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       paired: false,
       design: left,
       page: null,
+      stamps: NO_STAMPS,
     } satisfies SettleAnswer
   }
   const previous = stored !== null && keysKnown({mapping: stored, left, right: first.dom}) ? stored : null
@@ -110,6 +115,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       paired: false,
       design: left,
       page: first.dom,
+      stamps: first.stamps,
     } satisfies SettleAnswer
   }
   const paired = yield* runPairing({
@@ -139,6 +145,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       paired: false,
       design: left,
       page: first.dom,
+      stamps: first.stamps,
     } satisfies SettleAnswer
   }
   const concluded = {
@@ -165,5 +172,6 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     paired: true,
     design: left,
     page: first.dom,
+    stamps: first.stamps,
   } satisfies SettleAnswer
 })

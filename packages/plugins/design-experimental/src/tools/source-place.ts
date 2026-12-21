@@ -5,10 +5,7 @@ import {readSrcTree} from '../identity/trees.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {PropShape} from '../model/nodes.js'
 import type {PageStamp} from '../page/stamps.js'
-import {STAMPS_DEADLINE} from '../pairing/tolerances.js'
-import type {CallerSession} from '../services/session.js'
-import type {PageStamps} from './page.js'
-import type {PageRef, SourcePlace, SourcedTarget} from './schemas.js'
+import type {SourcePlace, SourcedTarget} from './schemas.js'
 
 const NOTHING = 0
 
@@ -18,7 +15,7 @@ const NO_PLACES: readonly SourcedTarget[] = []
 
 type SitePosition = {readonly file: string; readonly line: number; readonly column: number}
 
-export const readSitePosition = (site: string): SitePosition | null => {
+const readSitePosition = (site: string): SitePosition | null => {
   const found = SITE.exec(site)?.groups
   if (found === undefined) return null
   const {file, line, column} = found
@@ -60,17 +57,15 @@ export const readSourcePlaces = (input: {
 
 export const readPlaces = (input: {
   readonly hints: readonly Hint[]
-  readonly session: CallerSession
-  readonly page: PageRef
-  readonly stamps: PageStamps
+  readonly stamps: readonly PageStamp[]
+  readonly route: string
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
 }): Effect.Effect<readonly SourcedTarget[], DesignError> =>
   Effect.gen(function* () {
     if (input.hints.length === NOTHING) return NO_PLACES
-    const stamps = yield* input.stamps({session: input.session, page: input.page, deadline: STAMPS_DEADLINE})
     const files = [
       ...new Set(
-        stamps.flatMap((stamp) => {
+        input.stamps.flatMap((stamp) => {
           const at = readSitePosition(stamp.site)
           return at === null ? [] : [at.file]
         }),
@@ -79,8 +74,8 @@ export const readPlaces = (input: {
     const read = yield* Effect.forEach(files, input.openings)
     return readSourcePlaces({
       hints: input.hints,
-      stamps,
+      stamps: input.stamps,
       openings: read.filter((file) => file !== null),
-      route: input.page.route,
+      route: input.route,
     })
   })

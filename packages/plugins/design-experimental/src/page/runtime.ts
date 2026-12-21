@@ -6,13 +6,14 @@ import {readCssom} from './cssom-reader.js'
 import {readDom} from './dom-reader.js'
 import type {MeasureInput} from './measurement.js'
 import {readStamps} from './stamp-reader.js'
-import type {Stamping, StampsInput} from './stamps.js'
+import type {PageStamp, Stamping, StampsInput} from './stamps.js'
 
 export type PageMeasurement = {
   readonly measured: readonly {
     readonly width: number
     readonly dom: DomNode
     readonly cssom: readonly CssomNode[]
+    readonly stamps: readonly PageStamp[]
   }[]
   readonly missed: readonly number[]
 }
@@ -63,7 +64,7 @@ const readWidth = (width: number): PageMeasurement['measured'][number] => {
   const root = document.body
   const dom = readDom({root})
   const cssom = readCssom({element: root})
-  return {width, dom: dom.root, cssom: Object.values(cssom.byKey)}
+  return {width, dom: dom.root, cssom: Object.values(cssom.byKey), stamps: readStamps({root})}
 }
 
 export const measurePage = async (input: MeasureInput, page: PageTools): Promise<PageMeasurement> => {

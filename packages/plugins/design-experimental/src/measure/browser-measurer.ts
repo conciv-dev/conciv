@@ -39,7 +39,7 @@ const readCssomTree = (nodes: readonly CssomNode[], rootKey: string): Tree<Cssom
 const readMeasured = (reading: Measurement): readonly Measured[] | null => {
   const measured = reading.measured.map((one): Measured | null => {
     const cssom = readCssomTree(one.cssom, one.dom.key)
-    return cssom === null ? null : {width: one.width, dom: readDomTree(one.dom), cssom}
+    return cssom === null ? null : {width: one.width, dom: readDomTree(one.dom), cssom, stamps: one.stamps}
   })
   return measured.includes(null) ? null : measured.filter((one) => one !== null)
 }

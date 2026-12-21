@@ -9,6 +9,7 @@ import type {Delta} from '../model/check.js'
 import {keysKnown, type Mapping} from '../model/mapping.js'
 import type {FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
+import type {PageStamp} from '../page/stamps.js'
 import type {Tree} from '../model/tree.js'
 import {CHECK_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
@@ -19,7 +20,7 @@ import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import type {SettleServices} from '../pairing/settle.js'
-import {readPageRef, type OpenTabs, type PageStamps} from './page.js'
+import {readPageRef, type OpenTabs} from './page.js'
 import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type Region} from './schemas.js'
 import {readPlaces} from './source-place.js'
 import {readScored, readUnpaired} from './standings.js'
@@ -41,6 +42,8 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
 const NO_DELTAS: readonly Delta[] = []
 
 const NO_HINTS: readonly Hint[] = []
+
+const NO_STAMPS: readonly PageStamp[] = []
 
 const readDeltas = (input: {
   readonly mapping: Mapping
@@ -79,7 +82,6 @@ export const designCheckTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
   readonly tabs: OpenTabs
   readonly targets: Targets
-  readonly stamps: PageStamps
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
   name: 'check',
   description: DESCRIPTION,
@@ -137,9 +139,8 @@ export const designCheckTool = (input: {
       const violated = violatedHints(deltas)
       const places = yield* readPlaces({
         hints: violated,
-        session: context.sessionId,
-        page,
-        stamps: input.stamps,
+        stamps: first?.stamps ?? NO_STAMPS,
+        route: page.route,
         openings: store.openings,
       })
       const output: CheckOutput = {

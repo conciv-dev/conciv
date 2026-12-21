@@ -101,6 +101,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     const root = element({key: 'root', x: 0, y: 0, w: 1248, h: 72, children: [card, aside]})
     return {
       width: 1280,
+      stamps: [],
       dom: {root, byKey: {root, card, aside, left, right}},
       cssom: {
         root: styled('root', []),

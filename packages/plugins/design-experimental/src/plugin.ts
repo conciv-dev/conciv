@@ -6,7 +6,7 @@ import {figmaDesignSourceLayer, asksForBrowser, browserProfile} from './figma/de
 import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
 import {FigmaBrowser} from './services/figma-browser.js'
 import {stamperLayer} from './identity/stamper.js'
-import {browserMeasurerLayer, readPageStamps} from './measure/browser-measurer.js'
+import {browserMeasurerLayer} from './measure/browser-measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
 import {designStrategies} from './pairing/registry.js'
 import {chosenScorer} from './pairing/scorer.js'
@@ -31,7 +31,6 @@ import {projectVocabularyLayer} from './vocabulary/project-vocabulary.js'
 import {designCheckTool} from './tools/design-check.js'
 import {designGetTool} from './tools/design-get.js'
 import {designQueryTool} from './tools/design-query.js'
-import type {PageStamps} from './tools/page.js'
 import {makeTargets} from './tools/targets.js'
 import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
 
@@ -86,11 +85,10 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   })
   const targets = yield* makeTargets(Context.get(services, MappingStore))
   const tabs = {byId: ctx.browserTabs.byId}
-  const stamps: PageStamps = (read) => readPageStamps(ctx, read)
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
-    editor.add(designGetTool({services, tabs, targets, stamps}))
-    editor.add(designCheckTool({services, tabs, targets, stamps}))
+    editor.add(designGetTool({services, tabs, targets}))
+    editor.add(designCheckTool({services, tabs, targets}))
     editor.add(designQueryTool({services, targets}))
   })
 })

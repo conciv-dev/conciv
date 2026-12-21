@@ -9,7 +9,7 @@ import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
 import {readDesignRef} from './design-link.js'
-import {readPageRef, type OpenTabs, type PageStamps} from './page.js'
+import {readPageRef, type OpenTabs} from './page.js'
 import {GetInputSchema, GetOutputSchema, RegionSchema, type GetOutput} from './schemas.js'
 import {readPlaces} from './source-place.js'
 import {readScored, readPins, readUnpaired} from './standings.js'
@@ -24,7 +24,6 @@ export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
   readonly tabs: OpenTabs
   readonly targets: Targets
-  readonly stamps: PageStamps
 }): Tool.Info<typeof GetInputSchema, typeof GetOutputSchema> => ({
   name: 'get',
   description: DESCRIPTION,
@@ -65,9 +64,8 @@ export const designGetTool = (input: {
             })
       const places = yield* readPlaces({
         hints,
-        session: context.sessionId,
-        page,
-        stamps: input.stamps,
+        stamps: settled.stamps,
+        route: page.route,
         openings: store.openings,
       })
       const output: GetOutput = {

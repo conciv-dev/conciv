@@ -116,15 +116,16 @@ describe('the check reads a built region against the design it came from', () =>
 
   const bare = (key: string): CssomNode => ({key, fingerprint: null, declarations: [], properties: {}, container: null})
 
+  const STAMPS: readonly PageStamp[] = [
+    {node: '0', key: 'card', site: 'app/card.tsx:12:4', list: null, tag: 'div', parent: null},
+  ]
+
   const measure = (style: CssomNode): Measured => ({
     width: 1280,
     dom: {root, byKey: {'0': root, '1': left, '2': right}},
     cssom: {root: style, byKey: {'0': style, '1': bare('1'), '2': bare('2')}},
+    stamps: STAMPS,
   })
-
-  const CARD_SITE = 'app/card.tsx:12:4'
-
-  const STAMPS: readonly PageStamp[] = [{node: '0', key: 'card', site: CARD_SITE, list: null, tag: 'div', parent: null}]
 
   const AUTHORED: readonly KeyedFile[] = [
     {
@@ -163,6 +164,7 @@ describe('the check reads a built region against the design it came from', () =>
       region: REGION,
     })
     return {
+      measured: built,
       hints,
       deltas: deltaMachine({hash: 'one', agreements, hints, observed, pairs: edges, region: REGION}, null).deltas,
     }
@@ -189,7 +191,9 @@ describe('the check reads a built region against the design it came from', () =>
       {hint: {kind: 'flow', axis: 'row'}, observed: 'row'},
     ])
 
-    expect(readSourcePlaces({hints: built.hints, stamps: STAMPS, openings: AUTHORED, route: '/'})).toEqual([
+    expect(
+      readSourcePlaces({hints: built.hints, stamps: built.measured.stamps, openings: AUTHORED, route: '/'}),
+    ).toEqual([
       {
         target: {model: 'dom', key: '0'},
         source: {
