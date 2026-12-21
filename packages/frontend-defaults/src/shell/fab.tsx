@@ -147,8 +147,8 @@ export function ShellFab(): JSX.Element {
             <Tooltip.Trigger
               type="button"
               ref={(element) => {
-                panel.holdFab(element)
-                onCleanup(() => panel.holdFab(undefined))
+                placement.holdFab(element)
+                onCleanup(() => placement.holdFab(undefined))
                 activateOnClick(element, () => void panel.verbs.toggle())
               }}
               class={fabClass({towardStart: towardStart(), footer: place.footer()})}

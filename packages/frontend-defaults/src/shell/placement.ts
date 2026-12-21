@@ -2,6 +2,7 @@ import {
   createEffect,
   createMemo,
   createReaction,
+  createRenderEffect,
   createResource,
   createSignal,
   on,
@@ -27,13 +28,17 @@ import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {createSimpleContext} from '../app/simple-context.js'
-import {usePanel, usePanelOpen} from '../lib/panel.js'
+import {usePanel, usePanelOpen, useShellLanding} from '../lib/panel.js'
+import {hostFocusTarget} from '../lib/host-focus.js'
+import {useRouterState} from '@tanstack/solid-router'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
 export type Placement = {
   frame: (element: HTMLElement) => void
   element: Accessor<HTMLElement | undefined>
+  fab: Accessor<HTMLButtonElement | undefined>
+  holdFab: (element: HTMLButtonElement | undefined) => void
   layout: LauncherLayout
   dock: DockHost
   size: PanelSize
@@ -171,8 +176,51 @@ function createPlacement(): Placement {
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
   const api = createMemo(() => place.connect(service, service.normalize))
-  panel.holdTab(() => dom.getTabEl(service.scope))
-  onCleanup(() => panel.holdTab(undefined))
+  let fab: HTMLButtonElement | undefined
+  let held: HTMLElement | null = null
+  let pending = false
+  onCleanup(() => {
+    held = null
+  })
+  const release = () => {
+    const captured = held
+    held = null
+    return () => {
+      if (captured?.isConnected) {
+        captured.focus()
+        return
+      }
+      const tab = dom.getTabEl(service.scope)
+      if (tab?.isConnected) {
+        tab.focus()
+        return
+      }
+      if (fab?.isConnected) {
+        fab.focus()
+        return
+      }
+      pending = true
+    }
+  }
+  const closeKeepsFocus = useRouterState({select: (state) => state.location.state.panelCloseKeepsFocus === true})
+  const landingKeepsFocus = useShellLanding(['quick', 'login', 'pip'])
+  createRenderEffect(
+    on(
+      panelOpen,
+      (open) => {
+        const widget = panel.widget()
+        if (open) {
+          held = widget ? hostFocusTarget(widget) : null
+          return
+        }
+        const restore = release()
+        if (closeKeepsFocus() || landingKeepsFocus()) return
+        const timer = setTimeout(restore)
+        onCleanup(() => clearTimeout(timer))
+      },
+      {defer: true},
+    ),
+  )
   const band = createBand()
   const [morph, {refetch: followMorph}] = createResource<boolean, Animation[]>((_, {refetching}) =>
     Array.isArray(refetching)
@@ -258,7 +306,7 @@ function createPlacement(): Placement {
   )
   const tabShown = createMemo(() => boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => boxes().launcher.shown)
-  const focusWhenShown = createReaction(() => (tabShown() ? dom.getTabEl(service.scope) : panel.fab())?.focus())
+  const focusWhenShown = createReaction(() => (tabShown() ? dom.getTabEl(service.scope) : fab)?.focus())
   const whenPartShows = (docked: boolean) => focusWhenShown(docked ? tabShown : launcherVisible)
   const panelSize = createPanelSize({
     layout,
@@ -283,6 +331,13 @@ function createPlacement(): Placement {
   return {
     frame: setPanelElement,
     element: panelElement,
+    fab: () => fab,
+    holdFab: (element: HTMLButtonElement | undefined) => {
+      fab = element
+      if (!element || !pending) return
+      pending = false
+      element.focus()
+    },
     layout,
     dock,
     size: panelSize,

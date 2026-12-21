@@ -12,23 +12,24 @@ import {createSimpleContext} from '../app/simple-context.js'
 import {useRoutedSessions} from './routed-sessions.js'
 import type {ShellScreen} from '../router.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
-import {hostFocusTarget} from './host-focus.js'
-
-type PanelParts = {
-  widget: () => HTMLElement | undefined
-  tab: () => HTMLButtonElement | null
-  fab: () => HTMLButtonElement | undefined
-}
 
 type PanelCommands = {
   openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
-  closePanel: (restoreFocus?: boolean) => Promise<void>
+  closePanel: (keepsFocus?: boolean) => Promise<void>
   verbs: PanelDefinition
-  focusPart: () => void
 }
 
 function useShellRoute(shell: ShellScreen): () => boolean {
   return useMatches({select: (matches) => matches.some((match) => match.staticData?.shell === shell)})
+}
+
+export function useShellLanding(shells: readonly ShellScreen[]): () => boolean {
+  const router = useRouter()
+  const location = useRouterState({select: (state) => state.location})
+  return () =>
+    router
+      .matchRoutes(location())
+      .some((match) => match.staticData.shell !== undefined && shells.includes(match.staticData.shell))
 }
 
 export function usePanelOpen(): () => boolean {
@@ -53,68 +54,30 @@ function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Promise<v
   })
 }
 
-function closePanelAddress(router: AnyRouter): Promise<void> {
+function closePanelAddress(router: AnyRouter, options: {keepsFocus: boolean}): Promise<void> {
   return router.navigate({
     to: '.',
     search: (prev: Record<string, unknown>) => ({...prev, open: false}),
     replace: true,
+    state: options.keepsFocus ? {panelCloseKeepsFocus: true} : undefined,
   })
 }
 
-function usePanelCommands(input: {parts: PanelParts; waiting: () => readonly AttentionNotice[]}): PanelCommands {
+function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelCommands {
   const platform = usePlatform()
-  let held: HTMLElement | null = null
-  let pending = false
-  onCleanup(() => {
-    held = null
-  })
-  const capture = () => {
-    const widget = input.parts.widget()
-    held = widget ? hostFocusTarget(widget) : null
-  }
-  const release = () => {
-    const captured = held
-    held = null
-    return () => {
-      if (captured?.isConnected) {
-        captured.focus()
-        return
-      }
-      const tab = input.parts.tab()
-      if (tab?.isConnected) {
-        tab.focus()
-        return
-      }
-      const fab = input.parts.fab()
-      if (fab?.isConnected) {
-        fab.focus()
-        return
-      }
-      pending = true
-    }
-  }
-  const focusPart = () => {
-    if (!pending) return
-    pending = false
-    input.parts.fab()?.focus()
-  }
   const router = useRouter()
   const settings = useSettings()
   const panelOpen = usePanelOpen()
   const onPanel = useShellRoute('panel')
   const onLogin = useShellRoute('login')
-  const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = input.waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!panelOpen()) capture()
+  const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
     if (sessionId !== undefined) return openPanelOnSession(router, {sessionId, state})
     if (onPanel()) return openPanelHere(router, state)
     return router.navigate({to: '/panel', search: {open: true}, state})
   }
-  const closePanel = (restoreFocus = true): Promise<void> => {
+  const closePanel = (keepsFocus = false): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
-    const restore = release()
-    return closePanelAddress(router).then(() => {
-      if (restoreFocus) restore()
-    })
+    return closePanelAddress(router, {keepsFocus})
   }
   const verbs: PanelDefinition = {
     open: () => {
@@ -127,7 +90,7 @@ function usePanelCommands(input: {parts: PanelParts; waiting: () => readonly Att
     },
     toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),
   }
-  return {openPanel, closePanel, verbs, focusPart}
+  return {openPanel, closePanel, verbs}
 }
 
 export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
@@ -142,10 +105,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const working = () => liveSessions.activityIn(routed()) === 'running'
     const waiting = followCoreAttention({liveSessions, active: routed, panelOpen, working})
     let widget: HTMLElement | undefined
-    let fab: HTMLButtonElement | undefined
-    let tab: (() => HTMLButtonElement | null) | undefined
-    const parts: PanelParts = {widget: () => widget, tab: () => tab?.() ?? null, fab: () => fab}
-    const commands = usePanelCommands({parts, waiting})
+    const commands = usePanelCommands(waiting)
     const settings = useSettings()
     const preferences = usePreferences()
     const addressOpen = usePanelOpen()
@@ -183,7 +143,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
       const root = widget?.getRootNode()
       const host = root instanceof ShadowRoot ? root.host : widget
-      if (host && !event.composedPath().includes(host)) void commands.closePanel(false)
+      if (host && !event.composedPath().includes(host)) void commands.closePanel(true)
     })
     return {
       ...commands,
@@ -191,17 +151,9 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       routed,
       working,
       waiting,
-      fab: () => fab,
       widget: () => widget,
       holdWidget: (element: HTMLElement | undefined) => {
         widget = element
-      },
-      holdFab: (element: HTMLButtonElement | undefined) => {
-        fab = element
-        if (element) commands.focusPart()
-      },
-      holdTab: (lookup: (() => HTMLButtonElement | null) | undefined) => {
-        tab = lookup
       },
     }
   },
