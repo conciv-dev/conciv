@@ -1,5 +1,5 @@
 import {existsSync, readFileSync} from 'node:fs'
-import {copyFile, mkdir, readdir, rm, writeFile} from 'node:fs/promises'
+import {mkdir, readdir, rm, writeFile} from 'node:fs/promises'
 import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
@@ -186,13 +186,21 @@ async function dropStale(directory: string, kept: readonly string[]): Promise<vo
       await rm(join(directory, file)).catch(() => undefined)
 }
 
+async function written(path: string, content: Buffer | string): Promise<void> {
+  const already = existsSync(path) ? readFileSync(path) : undefined
+
+  if (already !== undefined && already.equals(Buffer.from(content))) return
+
+  await writeFile(path, content)
+}
+
 async function staged({file, name}: Hooks, root: string): Promise<string | undefined> {
   const directory = join(root, 'node_modules', HOOKS_PACKAGE)
 
   try {
     await mkdir(directory, {recursive: true})
-    await writeFile(join(directory, 'package.json'), HOOKS_MANIFEST)
-    await copyFile(file, join(directory, `${name}.js`))
+    await written(join(directory, 'package.json'), HOOKS_MANIFEST)
+    await written(join(directory, `${name}.js`), readFileSync(file))
 
     return `${HOOKS_PACKAGE}/${name}`
   } catch (error) {
@@ -249,10 +257,21 @@ export function concivPrelude(plugins: ConcivConfig['plugins'], root: string): U
     return injected === code ? null : injected
   }
 
+  const unwatched = join(root, 'node_modules', HOOKS_PACKAGE, '**')
+
   return {
     name: 'conciv:prelude',
     transformInclude: claims,
     transform,
-    vite: {apply: 'serve', enforce: 'pre', transform},
+    vite: {
+      apply: 'serve',
+      enforce: 'pre',
+      transform,
+      config: async () => {
+        await specifiers
+
+        return {server: {watch: {ignored: [unwatched]}}}
+      },
+    },
   }
 }
