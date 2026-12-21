@@ -1,6 +1,7 @@
 import type {Difference} from '../hints/text.js'
 import type {DomNode, FomNode} from '../model/nodes.js'
 import type {Agreement, Words} from '../model/stated.js'
+import type {Tree} from '../model/tree.js'
 import type {TextCase} from '../model/typography.js'
 
 export const TEXT_PROPERTY = 'content'
@@ -19,15 +20,57 @@ const collapse = (text: string): string => text.normalize('NFC').replaceAll(/\s+
 
 const fold = (text: string, folded: boolean): string => (folded ? text.toLowerCase() : text)
 
-const readPageText = (dom: DomNode): string | null =>
-  dom.children.length === NOTHING ? collapse(dom.text ?? NO_TEXT) : null
+export type Ancestry = ReadonlyMap<string, DomNode>
 
-export const readWords = (input: {readonly node: FomNode; readonly dom: DomNode}): Words | null => {
+export const readDomParents = (tree: Tree<DomNode>): Ancestry => {
+  const held = new Map<string, DomNode>()
+  for (const node of Object.values(tree.byKey)) for (const child of node.children) held.set(child.key, node)
+  return held
+}
+
+const subtreeTexts = (dom: DomNode): readonly string[] => [
+  ...(dom.text === null ? [] : [dom.text]),
+  ...dom.children.flatMap(subtreeTexts),
+]
+
+const readPageText = (dom: DomNode): string | null => {
+  if (dom.children.length === NOTHING) return collapse(dom.text ?? NO_TEXT)
+  const written = subtreeTexts(dom)
+  return written.length === NOTHING ? null : collapse(written.join(' '))
+}
+
+const readRendered = (input: {
+  readonly dom: DomNode
+  readonly parents: Ancestry
+  readonly design: string
+  readonly folded: boolean
+}): string | null => {
+  const design = fold(input.design, input.folded)
+  const own = readPageText(input.dom)
+  if (own !== null && fold(own, input.folded) === design) return own
+  const climb = (node: DomNode): string | null => {
+    const above = input.parents.get(node.key)
+    if (above === undefined) return null
+    const text = readPageText(above)
+    if (text === null) return null
+    const page = fold(text, input.folded)
+    if (page.length > design.length) return null
+    return page === design ? text : climb(above)
+  }
+  return climb(input.dom) ?? own
+}
+
+export const readWords = (input: {
+  readonly node: FomNode
+  readonly dom: DomNode
+  readonly parents: Ancestry
+}): Words | null => {
   const run = input.node.text
   if (run === null) return null
   const design = collapse(run.content)
   if (design === NO_TEXT) return null
-  return {design, page: readPageText(input.dom), folded: FOLDED_CASES.includes(run.case)}
+  const folded = FOLDED_CASES.includes(run.case)
+  return {design, page: readRendered({dom: input.dom, parents: input.parents, design, folded}), folded}
 }
 
 const cutShort = (input: {readonly design: string; readonly page: string}): boolean => {
