@@ -1,9 +1,10 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
-import {readPageRevision, readTreeHash} from '../identity/revision.js'
+import {readPageHash, readTreeHash} from '../identity/hashes.js'
 import {
   contentMoved,
   keysKnown,
+  persistMapping,
   printsMoved,
   readPairedFingerprints,
   reviveMapping,
@@ -58,6 +59,8 @@ export type SettleServices =
 const NO_STAMPS: readonly PageStamp[] = []
 
 const UNMEASURED: Revision = 'unmeasured'
+
+const UNWRITTEN: Revision = 'unwritten'
 
 const NOTHING_LEFT = 0
 
@@ -120,7 +123,6 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       stamps: NO_STAMPS,
     } satisfies SettleAnswer
   }
-  const revision = readPageRevision(first.dom)
   const observation = observationOfWidth(first.width)
   const seen = yield* store.seen(target)
   const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
@@ -164,7 +166,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     dialect: NO_DIALECT,
     band: MEASURED_BAND,
     keep: CANDIDATES_KEPT,
-    revision,
+    revision: UNWRITTEN,
   }).pipe(Effect.timeoutOption(yield* remainingMs(input.deadline, startedAt)))
   if (Option.isNone(paired)) {
     yield* Log.warn('design ran past its deadline and kept what it had', {
@@ -189,12 +191,12 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     ...paired.value.value,
     fingerprints: readPairedFingerprints({mapping: paired.value.value, left, right: first.dom}),
   }
-  const settled = {...paired.value, value: concluded}
   const run: RunFacts = {
     strategies,
     tolerances: MEASURED_TOLERANCES,
     band: MEASURED_BAND,
     designHash: readTreeHash(left),
+    pageHash: readPageHash(first.dom),
     timings: {
       designMs: readAt - startedAt,
       measureMs: measuredAt - readAt,
@@ -203,13 +205,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     },
     traceId: span === null ? null : span.traceId,
   }
-  yield* store.write({
+  const revision = yield* store.write({
     ...target,
     mapping: concluded,
-    sighting: {revision, observation},
+    observation,
     nodes: [...seenDesign(left), ...seenPage(first.dom)],
     run,
   })
+  const settled = {...paired.value, value: reviveMapping({...persistMapping(concluded), revision})}
   yield* Log.info('design paired a target and wrote what it concluded', {
     route: input.page.route,
     design: input.design.file,

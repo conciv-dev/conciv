@@ -5,14 +5,7 @@ import {Effect, Exit, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {Ballot, Edge} from '../../src/model/edge.js'
-import {
-  edgeStanding,
-  persistMapping,
-  reviveMapping,
-  type Mapping,
-  type Revision,
-  type StandingEntry,
-} from '../../src/model/mapping.js'
+import {edgeStanding, persistMapping, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
 import type {RunFacts} from '../../src/model/run.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
@@ -21,7 +14,21 @@ import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-
 import {objectId} from '../../src/store/objects.js'
 import type {SeenNode} from '../../src/store/seen.js'
 import {edges, objects, observations, runs} from '../../src/store/store-schema.js'
+import {SessionId} from '@conciv/protocol/schema/session-id'
+import {corpusDesignSourceLayer} from '../../src/corpus/design-source.js'
+import {corpusMeasurerLayer} from '../../src/corpus/measurer.js'
+import {nearestCandidates} from '../../src/pairing/candidates.js'
+import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
+import {measuredScorer} from '../../src/pairing/scorer.js'
+import {settleTarget} from '../../src/pairing/settle.js'
+import {assignmentSolver} from '../../src/pairing/solver.js'
+import {bandStabiliser} from '../../src/pairing/stabiliser.js'
+import {Candidates} from '../../src/services/candidates.js'
+import {ChosenStrategies} from '../../src/services/chosen.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
+import {ScorerFactory} from '../../src/services/scorer.js'
+import {Solver} from '../../src/services/solver.js'
+import {Stabiliser} from '../../src/services/stabiliser.js'
 
 describe('the mapping the store keeps', () => {
   const PROJECT = '/repo'
@@ -40,6 +47,7 @@ describe('the mapping the store keeps', () => {
     tolerances: MEASURED_TOLERANCES,
     band: MEASURED_BAND,
     designHash: 'design-hash',
+    pageHash: 'page-hash',
     timings: {designMs: 1, measureMs: 2, pairMs: 3, totalMs: 6},
     traceId: 'trace',
   }
@@ -111,10 +119,17 @@ describe('the mapping the store keeps', () => {
     seenNode('dom', '2', 'd2'),
   ]
 
-  const wrote = (mapping: Mapping, revision: Revision, nodes: readonly SeenNode[] = NODES) => ({
+  const MOVED_NODES: readonly SeenNode[] = [
+    seenNode('fom', 'a', 'fa'),
+    seenNode('fom', 'b', 'fb'),
+    seenNode('dom', '1', 'd1'),
+    {...seenNode('dom', '2', 'd2-padded'), box: {x: 0, y: 0, w: 40, h: 10}},
+  ]
+
+  const wrote = (mapping: Mapping, nodes: readonly SeenNode[] = NODES) => ({
     ...TARGET,
     mapping,
-    sighting: {revision, observation: OBSERVATION},
+    observation: OBSERVATION,
     nodes,
     run: RUN,
   })
@@ -150,7 +165,7 @@ describe('the mapping the store keeps', () => {
     const read = await inTemporaryStore((store) =>
       Effect.gen(function* () {
         const empty = yield* store.read(TARGET)
-        yield* store.write(wrote(MAPPING, 'r1'))
+        const revision = yield* store.write(wrote(MAPPING))
         const kept = yield* store.read(TARGET)
         const misplaced = reviveMapping({
           edges: [WIDE],
@@ -158,19 +173,20 @@ describe('the mapping the store keeps', () => {
           revision: 'r2',
           fingerprints: null,
         })
-        const refused = yield* Effect.exit(store.write(wrote(misplaced, 'r2')))
-        return {empty, kept: kept === null ? null : persistMapping(kept), failed: Exit.isFailure(refused)}
+        const refused = yield* Effect.exit(store.write(wrote(misplaced)))
+        return {empty, revision, kept: kept === null ? null : persistMapping(kept), failed: Exit.isFailure(refused)}
       }),
     )
     expect(read.empty).toBeNull()
-    expect(read.kept).toEqual(persistMapping(MAPPING))
+    expect(read.revision).toBe('1')
+    expect(read.kept).toEqual({...persistMapping(MAPPING), revision: read.revision})
     expect(read.failed).toBe(true)
   })
 
   it('keeps a node under the object id its model and key derive, names the object from its edges, and reads the fingerprint it saw back', async () => {
     const kept = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
-        yield* store.write(wrote(MAPPING, 'r1'))
+        yield* store.write(wrote(MAPPING))
         const rows = yield* db.select().from(objects)
         const sightings = yield* db
           .select()
@@ -199,26 +215,27 @@ describe('the mapping the store keeps', () => {
   it('names the same objects on a second revision and ages the standing instead of starting it over', async () => {
     const twice = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
-        yield* store.write(wrote(MAPPING, 'r1'))
+        const once = yield* store.write(wrote(MAPPING))
         const first = yield* db.select().from(objects).where(eq(objects.key, 'a'))
-        yield* store.write(wrote(reviveMapping({...persistMapping(MAPPING), revision: 'r2'}), 'r2'))
+        const again = yield* store.write(wrote(MAPPING))
         const second = yield* db.select().from(objects).where(eq(objects.key, 'a'))
-        const rows = yield* db.select().from(edges).where(eq(edges.leftKey, 'a'))
-        const runRows = yield* db.select().from(runs)
-        return {first, second, rows, runRows}
+        const rows = yield* db.select().from(edges).where(eq(edges.leftKey, 'a')).orderBy(edges.seq)
+        const runRows = yield* db.select().from(runs).orderBy(runs.id)
+        return {once, again, first, second, rows, runRows}
       }),
     )
 
+    expect([twice.once, twice.again]).toEqual(['1', '2'])
     expect(twice.second).toHaveLength(1)
     expect(twice.second[0]?.id).toBe(twice.first[0]?.id)
     expect(twice.second[0]?.firstSeen).toBe(twice.first[0]?.firstSeen)
     expect(twice.rows.map((row) => [row.revision, row.leftObject, row.rightObject])).toEqual([
-      ['r1', twice.first[0]?.id, twice.rows[0]?.rightObject],
-      ['r2', twice.first[0]?.id, twice.rows[0]?.rightObject],
+      [twice.once, twice.first[0]?.id, twice.rows[0]?.rightObject],
+      [twice.again, twice.first[0]?.id, twice.rows[0]?.rightObject],
     ])
-    expect(twice.runRows.map((row) => [row.revision, row.nearness, row.traceId, row.totalMs])).toEqual([
-      ['r1', RUN.strategies.nearness, 'trace', 6],
-      ['r2', RUN.strategies.nearness, 'trace', 6],
+    expect(twice.runRows.map((row) => [String(row.id), row.nearness, row.traceId, row.totalMs])).toEqual([
+      [twice.once, RUN.strategies.nearness, 'trace', 6],
+      [twice.again, RUN.strategies.nearness, 'trace', 6],
     ])
   })
 
@@ -234,7 +251,7 @@ describe('the mapping the store keeps', () => {
           revision: 'r1',
           fingerprints: null,
         })
-        yield* store.write(wrote(mapping, 'r1'))
+        yield* store.write(wrote(mapping))
         const read = yield* store.read(TARGET)
         return read === null ? null : persistMapping(read)
       }),
@@ -287,7 +304,7 @@ describe('the mapping the store keeps', () => {
   it('selects the thin pairs a predicate names, and refuses nothing for a row that lacks the field', async () => {
     const found = await inTemporaryStore((store) =>
       Effect.gen(function* () {
-        yield* store.write(wrote(MAPPING, 'r1'))
+        yield* store.write(wrote(MAPPING))
         const thin = yield* store.edgesWhere({...TARGET, where: 'margin < 0.1'})
         const sorted = yield* store.edgesWhere({...TARGET, sort: [{field: 'margin', dir: 'desc'}], limit: 1})
         const all = yield* store.edgesWhere({...TARGET})
@@ -307,7 +324,7 @@ describe('the mapping the store keeps', () => {
   it('counts the ballots of each margin band and the share that won', async () => {
     const bands = await inTemporaryStore((store) =>
       Effect.gen(function* () {
-        yield* store.write(wrote(MAPPING, 'r1'))
+        yield* store.write(wrote(MAPPING))
         return yield* store.calibration({...TARGET, bands: [0.1, 0.5]})
       }),
     )
@@ -318,22 +335,41 @@ describe('the mapping the store keeps', () => {
     ])
   })
 
-  it('leaves the earlier revision readable and reports what moved between the two', async () => {
-    const changed = await inTemporaryStore((store) =>
+  it('gives a run of its own revision, so a changed property leaves the baseline readable and reports what moved between the two', async () => {
+    const changed = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
-        yield* store.write(wrote(MAPPING, 'r1'))
-        yield* store.write(wrote(moveThin(), 'r2'))
+        const baseline = yield* store.write(wrote(MAPPING))
+        const after = yield* store.write(wrote(moveThin(), MOVED_NODES))
         const newest = yield* store.read(TARGET)
-        const first = yield* store.edgesWhere({...TARGET, revision: 'r1'})
+        const first = yield* store.edgesWhere({...TARGET, revision: baseline})
+        const sighted = yield* db
+          .select()
+          .from(observations)
+          .where(eq(observations.object, objectId({target: {project: PROJECT, ...TARGET}, model: 'dom', key: '2'})))
+          .orderBy(observations.revision)
+        const runRows = yield* db.select().from(runs).orderBy(runs.id)
         return {
+          baseline,
+          after,
           revision: newest?.revision ?? null,
           first: first.results.map((row) => `${row.leftKey}:${row.rightKey ?? 'none'}`),
-          moved: yield* store.moved({...TARGET, from: 'r1', to: 'r2'}),
+          sighted: sighted.map((row) => [row.revision, row.boxW, row.fingerprint]),
+          runs: runRows.map((row) => [String(row.id), row.pageHash]),
+          moved: yield* store.moved({...TARGET, from: baseline, to: after}),
         }
       }),
     )
-    expect(changed.revision).toBe('r2')
+    expect([changed.baseline, changed.after]).toEqual(['1', '2'])
+    expect(changed.revision).toBe(changed.after)
     expect(changed.first).toEqual(['a:1', 'b:2', 'c:3', 'd:none'])
+    expect(changed.sighted).toEqual([
+      [changed.baseline, 10, 'd2'],
+      [changed.after, 40, 'd2-padded'],
+    ])
+    expect(changed.runs).toEqual([
+      [changed.baseline, 'page-hash'],
+      [changed.after, 'page-hash'],
+    ])
     expect(
       changed.moved.map((change) => [
         change.node.key,
@@ -350,34 +386,40 @@ describe('the mapping the store keeps', () => {
     ])
   })
 
-  it('writes a revision twice without doubling a row, and refuses a duplicate underneath', async () => {
+  it('keeps every run it wrote instead of writing over one, and refuses a row that repeats a revision', async () => {
     const twice = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
-        yield* store.write(wrote(MAPPING, 'r1'))
-        const once = yield* store.edgesWhere({...TARGET})
+        const baseline = yield* store.write(wrote(MAPPING))
+        const once = yield* store.edgesWhere({...TARGET, revision: baseline})
         const banded = yield* store.calibration({...TARGET, bands: [0.1, 0.5]})
-        yield* store.write(wrote(MAPPING, 'r1'))
-        const again = yield* store.edgesWhere({...TARGET})
-        const rewritten = yield* store.calibration({...TARGET, bands: [0.1, 0.5]})
-        const row = (yield* db.select().from(edges).limit(1))[0]
-        const doubled = yield* Effect.exit(
+        yield* store.write(wrote(MAPPING))
+        const again = yield* store.edgesWhere({...TARGET, revision: baseline})
+        const rewritten = yield* store.calibration({...TARGET, revision: baseline, bands: [0.1, 0.5]})
+        const row = (yield* db.select().from(edges).where(eq(edges.revision, baseline)).limit(1))[0]
+        const repeated = yield* Effect.exit(
           db.insert(edges).values({...row, seq: undefined} as typeof edges.$inferInsert),
         )
-        return {once: once.total, again: again.total, banded, rewritten, doubled: Exit.isFailure(doubled)}
+        return {
+          once: once.total,
+          again: again.total,
+          banded,
+          rewritten,
+          repeated: Exit.isFailure(repeated),
+        }
       }),
     )
     expect(twice.again).toBe(twice.once)
     expect(twice.rewritten).toEqual(twice.banded)
-    expect(twice.doubled).toBe(true)
+    expect(twice.repeated).toBe(true)
   })
 
   it('refuses a row the model could not read back, whatever the column it is missing', async () => {
     const refused = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
         const unstanding = yield* Effect.exit(
-          store.write(wrote(reviveMapping({edges: [WIDE], standings: [], revision: 'r1', fingerprints: null}), 'r1')),
+          store.write(wrote(reviveMapping({edges: [WIDE], standings: [], revision: 'r1', fingerprints: null}))),
         )
-        yield* store.write(wrote(MAPPING, 'r1'))
+        yield* store.write(wrote(MAPPING))
         const row = (yield* db.select().from(edges).limit(1))[0]
         const halfEdge = yield* Effect.exit(
           db.insert(edges).values({
@@ -403,5 +445,79 @@ describe('the mapping the store keeps', () => {
       }),
     )
     expect(refused).toEqual({unstanding: true, halfEdge: true})
+  })
+})
+
+describe('a corpus target settled twice', () => {
+  const PROJECT = '/repo'
+
+  const PAGE = {route: '/chal1-figma3', tab: 'tab_corpus'}
+
+  const DESIGN = {file: 'figma3-tagged-nodes', node: '0:1'}
+
+  const TARGET = {route: PAGE.route, design: DESIGN}
+
+  const settle = () =>
+    settleTarget({
+      session: SessionId.make('ses_corpus'),
+      design: DESIGN,
+      document: null,
+      page: PAGE,
+      region: null,
+      widths: PAGE_WIDTHS,
+      deadline: GET_DEADLINE,
+    })
+
+  const services = (directory: string) =>
+    Layer.mergeAll(
+      mappingStoreLayer(PROJECT).pipe(
+        Layer.provide(Layer.merge(storeDbLayer(join(directory, 'store')), celLayer)),
+        Layer.provide(NodeFileSystem.layer),
+      ),
+      corpusDesignSourceLayer,
+      corpusMeasurerLayer,
+      Layer.succeed(Candidates)(nearestCandidates),
+      Layer.succeed(ScorerFactory)(measuredScorer),
+      Layer.succeed(Solver)(assignmentSolver),
+      Layer.succeed(Stabiliser)(bandStabiliser),
+      Layer.succeed(ChosenStrategies)({
+        nearness: 'normalized-gaussian-wasserstein',
+        assignment: 'jonker-volgenant',
+        text: 'blind',
+        structure: 'flat-assignment',
+      }),
+    )
+
+  it('hands back the revision the store minted and never writes over the revision it handed back before', async () => {
+    const settled = await Effect.runPromise(
+      Effect.gen(function* () {
+        const store = yield* MappingStore
+        const first = yield* settle()
+        const minted = (yield* store.read(TARGET))?.revision ?? null
+        const baseline = yield* store.edgesWhere({...TARGET, revision: first.value.revision})
+        const second = yield* settle()
+        const newest = (yield* store.read(TARGET))?.revision ?? null
+        const kept = yield* store.edgesWhere({...TARGET, revision: first.value.revision})
+        const everything = yield* store.edgesWhere({...TARGET})
+        return {
+          first: first.value.revision,
+          second: second.value.revision,
+          minted,
+          newest,
+          paired: first.paired,
+          baseline: baseline.total,
+          kept: kept.total,
+          everything: everything.total,
+        }
+      }).pipe(Effect.provide(services(tempDir('design-settle-'))), Effect.scoped, Effect.orDie),
+    )
+
+    expect(settled.paired).toBe(true)
+    expect(settled.first).toBe('1')
+    expect(settled.first).toBe(settled.minted)
+    expect(settled.second).toBe(settled.newest)
+    expect(settled.baseline).toBeGreaterThan(0)
+    expect(settled.kept).toBe(settled.baseline)
+    expect(settled.everything).toBeGreaterThanOrEqual(settled.baseline)
   })
 })

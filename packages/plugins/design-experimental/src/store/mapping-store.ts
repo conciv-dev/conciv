@@ -10,7 +10,7 @@ import {edgeModels} from '../model/edge.js'
 import {reviveMapping, type Fingerprints, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import {ordered, paged, type BallotFacts, type Banded, type Change, type EdgeFacts, type Query} from '../model/row.js'
-import type {RunFacts, Sighting} from '../model/run.js'
+import type {RunFacts} from '../model/run.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
@@ -95,13 +95,16 @@ const keepTarget = (db: StoreDatabase, project: string, target: MappingTarget): 
 
 export const newestRevision = (db: StoreDatabase, target: number): Effect.Effect<Revision | null, DesignError> =>
   db
-    .select({revision: runs.revision})
+    .select({revision: runs.id})
     .from(runs)
     .where(eq(runs.target, target))
-    .orderBy(desc(runs.at), desc(runs.id))
+    .orderBy(desc(runs.id))
     .limit(1)
     .pipe(
-      Effect.map((found) => found[0]?.revision ?? null),
+      Effect.map((found) => {
+        const newest = found[0]?.revision
+        return newest === undefined ? null : String(newest)
+      }),
       Effect.mapError(storeFailed),
     )
 
@@ -285,17 +288,17 @@ const runValues = (input: {
   readonly target: number
   readonly route: string
   readonly design: MappingTarget['design']
-  readonly sighting: Sighting
+  readonly observation: string
   readonly run: RunFacts
   readonly at: number
 }) => ({
   target: input.target,
-  revision: input.sighting.revision,
-  observation: input.sighting.observation,
+  observation: input.observation,
   route: input.route,
   designFile: input.design.file,
   designNode: input.design.node,
   designHash: input.run.designHash,
+  pageHash: input.run.pageHash,
   nearness: input.run.strategies.nearness,
   assignment: input.run.strategies.assignment,
   textStrategy: input.run.strategies.text,
@@ -375,98 +378,79 @@ export const mappingStoreLayer = (project: string) =>
       const write: MappingStore['write'] = (input) =>
         Effect.gen(function* () {
           const target = yield* keepTarget(db, project, input)
-          const at = yield* Clock.currentTimeMillis
-          const {revision, observation} = input.sighting
+          const stamped = yield* Clock.currentTimeMillis
+          const {observation} = input
           const objectScope: ObjectTarget = {project, route: input.route, design: input.design}
           const rows = yield* Effect.try({
             try: () => rowsOfMapping(input.mapping, objectScope),
             catch: (cause) => designErrors.STORE({detail: readDetail(cause)}),
           })
-          const cast = rows.flatMap((row) =>
-            row.ballots.map((ballot) => ({
-              target,
-              revision,
-              at,
-              kind: row.kind,
-              leftKey: row.leftKey,
-              candidateKey: ballot.candidate.key,
-              score: ballot.score.total,
-              terms: ballot.score.terms,
-              won: ballot.won,
-            })),
-          )
           const known = objectWrites({target: objectScope, nodes: input.nodes, mapping: input.mapping})
-          const sightings = input.nodes.map((node) => ({
-            object: objectId({target: objectScope, model: node.model, key: node.key}),
-            revision,
-            observation,
-            parentKey: node.parentKey,
-            name: node.name,
-            boxX: node.box?.x ?? null,
-            boxY: node.box?.y ?? null,
-            boxW: node.box?.w ?? null,
-            boxH: node.box?.h ?? null,
-            text: node.text,
-            fingerprint: node.fingerprint,
-            unitKey: node.unitKey,
-            facts: node.facts,
-            at,
-          }))
-          yield* db
+          const revision = yield* db
             .transaction((tx) =>
               Effect.gen(function* () {
                 for (const batch of chunked(known))
                   yield* tx
                     .insert(objects)
-                    .values(batch.map((one) => ({...one, target, firstSeen: at, lastSeen: at})))
+                    .values(batch.map((one) => ({...one, target, firstSeen: stamped, lastSeen: stamped})))
                     .onConflictDoUpdate({
                       target: [objects.target, objects.model, objects.key],
-                      set: {lastSeen: at},
+                      set: {lastSeen: stamped},
                     })
-                for (const batch of chunked(sightings))
-                  yield* tx
-                    .insert(observations)
-                    .values(batch)
-                    .onConflictDoUpdate({
-                      target: [observations.object, observations.revision, observations.observation],
-                      set: {
-                        parentKey: sql`excluded.parent_key`,
-                        name: sql`excluded.name`,
-                        boxX: sql`excluded.box_x`,
-                        boxY: sql`excluded.box_y`,
-                        boxW: sql`excluded.box_w`,
-                        boxH: sql`excluded.box_h`,
-                        text: sql`excluded.text`,
-                        fingerprint: sql`excluded.fingerprint`,
-                        unitKey: sql`excluded.unit_key`,
-                        facts: sql`excluded.facts`,
-                        at,
-                      },
-                    })
-                yield* tx.delete(edges).where(and(eq(edges.target, target), eq(edges.revision, revision)))
-                yield* tx.delete(ballots).where(and(eq(ballots.target, target), eq(ballots.revision, revision)))
-                for (const batch of chunked(rows))
-                  yield* tx
-                    .insert(edges)
-                    .values(batch.map(({ballots: _cast, ...row}) => ({...row, target, revision, at})))
-                for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)
-                yield* tx
+                const made = yield* tx
                   .insert(runs)
                   .values(
                     runValues({
                       target,
                       route: input.route,
                       design: input.design,
-                      sighting: input.sighting,
+                      observation,
                       run: input.run,
-                      at,
+                      at: stamped,
                     }),
                   )
-                  .onConflictDoUpdate({
-                    target: [runs.target, runs.revision, runs.observation],
-                    set: {at},
-                  })
+                  .returning({id: runs.id})
+                const minted = made[0]?.id
+                if (minted === undefined)
+                  return yield* Effect.fail(designErrors.STORE({detail: 'the run row was not written'}))
+                const named = String(minted)
+                const sightings = input.nodes.map((node) => ({
+                  object: objectId({target: objectScope, model: node.model, key: node.key}),
+                  revision: named,
+                  observation,
+                  parentKey: node.parentKey,
+                  name: node.name,
+                  boxX: node.box?.x ?? null,
+                  boxY: node.box?.y ?? null,
+                  boxW: node.box?.w ?? null,
+                  boxH: node.box?.h ?? null,
+                  text: node.text,
+                  fingerprint: node.fingerprint,
+                  unitKey: node.unitKey,
+                  facts: node.facts,
+                  at: stamped,
+                }))
+                for (const batch of chunked(sightings)) yield* tx.insert(observations).values(batch)
+                for (const batch of chunked(rows))
+                  yield* tx
+                    .insert(edges)
+                    .values(batch.map(({ballots: _cast, ...row}) => ({...row, target, revision: named, at: stamped})))
+                const cast = rows.flatMap((row) =>
+                  row.ballots.map((ballot) => ({
+                    target,
+                    revision: named,
+                    at: stamped,
+                    kind: row.kind,
+                    leftKey: row.leftKey,
+                    candidateKey: ballot.candidate.key,
+                    score: ballot.score.total,
+                    terms: ballot.score.terms,
+                    won: ballot.won,
+                  })),
+                )
+                for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)
                 yield* tx.update(targets).set({fingerprints: input.mapping.fingerprints}).where(eq(targets.id, target))
+                return named
               }),
             )
             .pipe(Effect.mapError(storeFailed))
@@ -475,10 +459,10 @@ export const mappingStoreLayer = (project: string) =>
             revision,
             observation,
             objectRows: known.length,
-            observationRows: sightings.length,
+            observationRows: input.nodes.length,
             edgeRows: rows.length,
-            ballotRows: cast.length,
           })
+          return revision
         })
 
       const readOpenings: MappingStore['openings'] = (file) =>

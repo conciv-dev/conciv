@@ -70,5 +70,44 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797813462000,
     "hash": "f0f5f3330d548474e7295bcd6d6747e6ba11503837b257412c70e1d48f490cd6",
     "name": "20261221003742_edges_on_objects"
+  },
+  {
+    "sql": [
+      "DROP INDEX IF EXISTS `runs_at`;",
+      "\nDROP TABLE `runs`;",
+      "\nALTER TABLE `openings` DROP COLUMN `tree`;"
+    ],
+    "bps": true,
+    "folderMillis": 1797814331000,
+    "hash": "c588854399f434e3a1cdef33229759f415ea7974094c90cea15d0368546a8392",
+    "name": "20261221005211_drop_runs"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `runs` (\n\t`run_id` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` text NOT NULL,\n\t`observation` text NOT NULL,\n\t`route` text NOT NULL,\n\t`design_file` text NOT NULL,\n\t`design_node` text NOT NULL,\n\t`design_hash` text NOT NULL,\n\t`page_hash` text NOT NULL,\n\t`strategy_nearness` text NOT NULL,\n\t`strategy_assignment` text NOT NULL,\n\t`strategy_text` text NOT NULL,\n\t`strategy_structure` text NOT NULL,\n\t`channel_order` text NOT NULL,\n\t`alignment_px` real NOT NULL,\n\t`placement_percent_of_separation` text NOT NULL,\n\t`length_px` real NOT NULL,\n\t`angle_degrees` real NOT NULL,\n\t`area_overlap_percent` text NOT NULL,\n\t`flat_area_delta_e2000` real NOT NULL,\n\t`provisional_text_and_edge_delta_e2000` real NOT NULL,\n\t`grouping_wins_by_ratio` text NOT NULL,\n\t`outranked_by` text NOT NULL,\n\t`pairing_nearest_ratio` real NOT NULL,\n\t`missing_cost` real NOT NULL,\n\t`extra_cost` real NOT NULL,\n\t`report_when_expected_by_chance_below` real NOT NULL,\n\t`band_incumbent` real NOT NULL,\n\t`band_margin` real NOT NULL,\n\t`band_mint` integer NOT NULL,\n\t`band_retire` integer NOT NULL,\n\t`design_ms` integer NOT NULL,\n\t`measure_ms` integer NOT NULL,\n\t`pair_ms` integer NOT NULL,\n\t`total_ms` integer NOT NULL,\n\t`trace_id` text,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `fk_runs_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`)\n);\n",
+      "\nCREATE UNIQUE INDEX `runs_at` ON `runs` (`target_id`,`revision`,`observation`);"
+    ],
+    "bps": true,
+    "folderMillis": 1797814338000,
+    "hash": "c78bf295b468168148ac4930d4ef322d2526bf1d7c1870bd87bd3775d93815f4",
+    "name": "20261221005218_runs_with_page_hash"
+  },
+  {
+    "sql": [
+      "DROP INDEX IF EXISTS `runs_at`;"
+    ],
+    "bps": true,
+    "folderMillis": 1797814628000,
+    "hash": "b6e8adfa2de7452e42329a22d7ae6783f866fb5f8c3b1c786c2e5890cefc07ee",
+    "name": "20261221005708_run_id_is_the_revision"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `runs` DROP COLUMN `revision`;"
+    ],
+    "bps": true,
+    "folderMillis": 1797815063000,
+    "hash": "adfdd944e5b99665147ec436b6bfdf8227d1a5cb9a80ae5ed3643f16f53bcef8",
+    "name": "20261221010423_run_id_only"
   }
 ]

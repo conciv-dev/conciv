@@ -23,7 +23,7 @@ export * from './hints/reflow.js'
 export * from './hints/stroke.js'
 export * from './hints/type.js'
 export * from './identity/key-machine.js'
-export {readPageRevision, readTreeHash} from './identity/revision.js'
+export {readPageHash, readTreeHash} from './identity/hashes.js'
 export * from './identity/site-machine.js'
 export {stamperLayer} from './identity/stamper.js'
 export {
