@@ -12,7 +12,8 @@ import {stamperLayer} from './identity/stamper.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
 import {blendNearness, foldFraming} from './pairing/geometry.js'
-import {designStrategies} from './pairing/registry.js'
+import {kindMatchers} from './pairing/pair.js'
+import {designStrategies, GUMTREE} from './pairing/registry.js'
 import {chosenScorer} from './pairing/scorer.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
 import {
@@ -22,12 +23,14 @@ import {
   nameComposition,
   readChosen,
   type Compositions,
+  type Strategies,
 } from './pairing/strategies.js'
 import {compositionsFrom, pairingOptions} from './pairing/composition.js'
 import {ladderResolverLayer} from './resolve/ladder-resolver.js'
 import {designShotsLayer} from './shots/design-shots.js'
 import {pageShotsLayer} from './shots/page-shots.js'
 import {Candidates} from './services/candidates.js'
+import {KindMatchers, type NamedMatcher} from './services/matchers.js'
 import {DesignShots} from './services/design-shots.js'
 import {ImageStore} from './services/images.js'
 import {PageShots} from './services/page-shots.js'
@@ -61,8 +64,19 @@ const readSolver = (composed: Compositions['assignment']): Solver => {
   return part.use
 }
 
-const pairingLayer = (compositions: Compositions) =>
-  Layer.mergeAll(
+const readStructure = (composed: Compositions['structure']): NamedMatcher => {
+  const [only] = composed
+  return {named: only.strategy.name, use: only.strategy.use}
+}
+
+const readTree = (strategies: Strategies): NamedMatcher | null => {
+  const found = strategies.named('structure', GUMTREE)
+  return found === null ? null : {named: found.name, use: found.use}
+}
+
+const pairingLayer = (input: {readonly compositions: Compositions; readonly strategies: Strategies}) => {
+  const {compositions} = input
+  return Layer.mergeAll(
     Layer.succeed(Candidates)(nearestCandidates),
     Layer.succeed(ScorerFactory)(
       chosenScorer({
@@ -76,7 +90,11 @@ const pairingLayer = (compositions: Compositions) =>
     Layer.succeed(Covers)({completions: readCovers(compositions.assignment)}),
     Layer.succeed(Stabiliser)(bandStabiliser),
     Layer.succeed(ChosenStrategies)(readChosen(compositions)),
+    Layer.succeed(KindMatchers)(
+      kindMatchers({structure: readStructure(compositions.structure), tree: readTree(input.strategies)}),
+    ),
   )
+}
 
 const start = Effect.fn('design-experimental.start')(function* (ctx: PluginContext) {
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
@@ -128,7 +146,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       Layer.mergeAll(
         store,
         componentsCatalogLayer({storage: ctx.storage, ranking, routes}),
-        pairingLayer(compositions),
+        pairingLayer({compositions, strategies}),
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(Layer.merge(store, figmaApi))),
         browserMeasurerLayer(ctx),
         pageShotsLayer(ctx),

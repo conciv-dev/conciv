@@ -7,11 +7,13 @@ import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Seed} from '../model/seed.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
 import type {Candidates} from './candidates.js'
+import type {KindMatchers} from './matchers.js'
 import type {ScorerFactory} from './scorer.js'
 import type {CoverStage, Solver} from './solver.js'
 import type {Stabiliser} from './stabiliser.js'
 
 export type Pairing = {
+  readonly matchers: KindMatchers
   readonly candidates: Candidates
   readonly scorer: ScorerFactory
   readonly solver: Solver

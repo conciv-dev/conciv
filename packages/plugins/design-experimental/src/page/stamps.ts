@@ -6,6 +6,18 @@ export const SITE_ATTRIBUTE = 'data-conciv-site'
 
 export const LIST_ATTRIBUTE = 'data-conciv-list'
 
+const SITE_POSITION = /^(?<file>.+):(?<line>\d+):(?<column>\d+)$/u
+
+export type SitePosition = {readonly file: string; readonly line: number; readonly column: number}
+
+export const readSitePosition = (site: string): SitePosition | null => {
+  const found = SITE_POSITION.exec(site)?.groups
+  if (found === undefined) return null
+  const {file, line, column} = found
+  if (file === undefined || line === undefined || column === undefined) return null
+  return {file, line: Number(line), column: Number(column)}
+}
+
 export const STAMPS_OPERATION = 'design-experimental.stamps'
 
 export const StampsInputSchema = z.strictObject({})

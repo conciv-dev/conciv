@@ -12,6 +12,7 @@ import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {blendedParts, readFramings, nameComposition, readChosen} from '../../src/pairing/strategies.js'
+import {testMatchers} from '../utils/matchers.js'
 
 describe('the offset a page and a design share', () => {
   it('votes the modal offset, scores the pairing in that frame, and declines when the ballot says nothing', async () => {
@@ -85,6 +86,7 @@ describe('the offset a page and a design share', () => {
           previous: null,
           explained: null,
           pairing: {
+            matchers: testMatchers(),
             candidates: nearestCandidates,
             scorer: chosenScorer({
               text: compositions.text[0].strategy.use,

@@ -7,6 +7,7 @@ import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {loadCorpusPage} from '../utils/corpus/corpus.js'
+import {testMatchers} from '../utils/matchers.js'
 
 describe('the four pairing services', () => {
   it('turns one labelled page into a mapping that lands most of its gold links', async () => {
@@ -20,6 +21,7 @@ describe('the four pairing services', () => {
         previous: null,
         explained: null,
         pairing: {
+          matchers: testMatchers(),
           candidates: nearestCandidates,
           scorer: measuredScorer,
           solver: assignmentSolver,

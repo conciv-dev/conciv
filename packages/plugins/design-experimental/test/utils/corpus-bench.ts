@@ -14,6 +14,7 @@ import type {Edit, LabelledPage, PageScore} from './bench/service.js'
 import type {Candidacy} from '../../src/services/candidates.js'
 import {loadCorpus} from './corpus/corpus.js'
 import {measureDependence, type Dependence, type Sample} from './dependence.js'
+import {testMatchers} from './matchers.js'
 
 export const REFERENCE_RATE: Readonly<Record<string, number>> = {
   'chal1-figma': 0.962,
@@ -28,6 +29,7 @@ export const REFERENCE_RATE: Readonly<Record<string, number>> = {
 }
 
 const pairingWith = (strategy: TextStrategy) => ({
+  matchers: testMatchers(),
   candidates: nearestCandidates,
   scorer: textScorer(strategy),
   solver: assignmentSolver,

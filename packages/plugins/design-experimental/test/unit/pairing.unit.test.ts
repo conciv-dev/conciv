@@ -1,18 +1,19 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {ScoreSchema, type Score} from '../../src/model/edge.js'
+import {EdgeKindSchema, ScoreSchema, type Score} from '../../src/model/edge.js'
 import {BandSchema} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
 import {SeedSchema} from '../../src/model/seed.js'
 import type {CssomNode, DomNode, FomNode, SrcNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
-import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
-import {designStrategies} from '../../src/pairing/registry.js'
+import {CANDIDATES_KEPT, CARRIED_SEEDS, EXACT_LABEL, IDENTICAL_KEYS, runPairing} from '../../src/pairing/pair.js'
+import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
+import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
 
 describe('the pairing inputs', () => {
   it('weighs a seed in range, counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
@@ -63,6 +64,7 @@ describe('the pairing inputs', () => {
       {candidate: RIGHT, score: SCORE, won: false},
     ])
     const PAIRING = {
+      matchers: testMatchers(),
       candidates: nearestCandidates,
       scorer: measuredScorer,
       solver: assignmentSolver,
@@ -192,6 +194,21 @@ describe('the pairing inputs', () => {
     const styles = {root: style, byKey: {0: style, 1: cssom('1')}}
     const joined = await settleWith({kind: 'dom-cssom', left: page, right: styles})
 
+    const kinds = EdgeKindSchema.options
+
+    expect(
+      kinds.map((kind) => `${kind}:${testMatchers().of(kind).named}`),
+      'every kind names the strategy that decided it, so a run records the truth per kind',
+    ).toEqual([
+      `fom-com:${CARRIED_SEEDS}`,
+      `fom-dom:${FLAT_ASSIGNMENT}`,
+      `fom-src:${EXACT_LABEL}`,
+      `fom-fom:${GUMTREE}`,
+      `dom-dom:${CARRIED_SEEDS}`,
+      `com-dom:${CARRIED_SEEDS}`,
+      `com-src:${CARRIED_SEEDS}`,
+      `dom-cssom:${IDENTICAL_KEYS}`,
+    ])
     expect(joined.value.edges.map((edge) => edge.reason.by)).toEqual(['cascade', 'cascade'])
     expect(joined.value.edges.every((edge) => edge.confidence === 1 && edge.margin === 1)).toBe(true)
 
