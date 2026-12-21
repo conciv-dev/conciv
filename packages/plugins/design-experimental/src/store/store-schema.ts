@@ -62,7 +62,6 @@ export const runs = sqliteTable('runs', {
   target: integer('target_id')
     .notNull()
     .references(() => targets.id),
-  revision: text('revision').notNull(),
   observation: text('observation').notNull(),
   route: text('route').notNull(),
   designFile: text('design_file').notNull(),

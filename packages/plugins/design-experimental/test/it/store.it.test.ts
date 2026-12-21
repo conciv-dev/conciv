@@ -14,7 +14,21 @@ import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-
 import {objectId} from '../../src/store/objects.js'
 import type {SeenNode} from '../../src/store/seen.js'
 import {edges, objects, observations, runs} from '../../src/store/store-schema.js'
+import {SessionId} from '@conciv/protocol/schema/session-id'
+import {corpusDesignSourceLayer} from '../../src/corpus/design-source.js'
+import {corpusMeasurerLayer} from '../../src/corpus/measurer.js'
+import {nearestCandidates} from '../../src/pairing/candidates.js'
+import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
+import {measuredScorer} from '../../src/pairing/scorer.js'
+import {settleTarget} from '../../src/pairing/settle.js'
+import {assignmentSolver} from '../../src/pairing/solver.js'
+import {bandStabiliser} from '../../src/pairing/stabiliser.js'
+import {Candidates} from '../../src/services/candidates.js'
+import {ChosenStrategies} from '../../src/services/chosen.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
+import {ScorerFactory} from '../../src/services/scorer.js'
+import {Solver} from '../../src/services/solver.js'
+import {Stabiliser} from '../../src/services/stabiliser.js'
 
 describe('the mapping the store keeps', () => {
   const PROJECT = '/repo'
@@ -219,7 +233,7 @@ describe('the mapping the store keeps', () => {
       [twice.once, twice.first[0]?.id, twice.rows[0]?.rightObject],
       [twice.again, twice.first[0]?.id, twice.rows[0]?.rightObject],
     ])
-    expect(twice.runRows.map((row) => [row.revision, row.nearness, row.traceId, row.totalMs])).toEqual([
+    expect(twice.runRows.map((row) => [String(row.id), row.nearness, row.traceId, row.totalMs])).toEqual([
       [twice.once, RUN.strategies.nearness, 'trace', 6],
       [twice.again, RUN.strategies.nearness, 'trace', 6],
     ])
@@ -340,7 +354,7 @@ describe('the mapping the store keeps', () => {
           revision: newest?.revision ?? null,
           first: first.results.map((row) => `${row.leftKey}:${row.rightKey ?? 'none'}`),
           sighted: sighted.map((row) => [row.revision, row.boxW, row.fingerprint]),
-          runs: runRows.map((row) => [row.revision, row.pageHash]),
+          runs: runRows.map((row) => [String(row.id), row.pageHash]),
           moved: yield* store.moved({...TARGET, from: baseline, to: after}),
         }
       }),
@@ -431,5 +445,79 @@ describe('the mapping the store keeps', () => {
       }),
     )
     expect(refused).toEqual({unstanding: true, halfEdge: true})
+  })
+})
+
+describe('a corpus target settled twice', () => {
+  const PROJECT = '/repo'
+
+  const PAGE = {route: '/chal1-figma3', tab: 'tab_corpus'}
+
+  const DESIGN = {file: 'figma3-tagged-nodes', node: '0:1'}
+
+  const TARGET = {route: PAGE.route, design: DESIGN}
+
+  const settle = () =>
+    settleTarget({
+      session: SessionId.make('ses_corpus'),
+      design: DESIGN,
+      document: null,
+      page: PAGE,
+      region: null,
+      widths: PAGE_WIDTHS,
+      deadline: GET_DEADLINE,
+    })
+
+  const services = (directory: string) =>
+    Layer.mergeAll(
+      mappingStoreLayer(PROJECT).pipe(
+        Layer.provide(Layer.merge(storeDbLayer(join(directory, 'store')), celLayer)),
+        Layer.provide(NodeFileSystem.layer),
+      ),
+      corpusDesignSourceLayer,
+      corpusMeasurerLayer,
+      Layer.succeed(Candidates)(nearestCandidates),
+      Layer.succeed(ScorerFactory)(measuredScorer),
+      Layer.succeed(Solver)(assignmentSolver),
+      Layer.succeed(Stabiliser)(bandStabiliser),
+      Layer.succeed(ChosenStrategies)({
+        nearness: 'normalized-gaussian-wasserstein',
+        assignment: 'jonker-volgenant',
+        text: 'blind',
+        structure: 'flat-assignment',
+      }),
+    )
+
+  it('hands back the revision the store minted and never writes over the revision it handed back before', async () => {
+    const settled = await Effect.runPromise(
+      Effect.gen(function* () {
+        const store = yield* MappingStore
+        const first = yield* settle()
+        const minted = (yield* store.read(TARGET))?.revision ?? null
+        const baseline = yield* store.edgesWhere({...TARGET, revision: first.value.revision})
+        const second = yield* settle()
+        const newest = (yield* store.read(TARGET))?.revision ?? null
+        const kept = yield* store.edgesWhere({...TARGET, revision: first.value.revision})
+        const everything = yield* store.edgesWhere({...TARGET})
+        return {
+          first: first.value.revision,
+          second: second.value.revision,
+          minted,
+          newest,
+          paired: first.paired,
+          baseline: baseline.total,
+          kept: kept.total,
+          everything: everything.total,
+        }
+      }).pipe(Effect.provide(services(tempDir('design-settle-'))), Effect.scoped, Effect.orDie),
+    )
+
+    expect(settled.paired).toBe(true)
+    expect(settled.first).toBe('1')
+    expect(settled.first).toBe(settled.minted)
+    expect(settled.second).toBe(settled.newest)
+    expect(settled.baseline).toBeGreaterThan(0)
+    expect(settled.kept).toBe(settled.baseline)
+    expect(settled.everything).toBeGreaterThanOrEqual(settled.baseline)
   })
 })

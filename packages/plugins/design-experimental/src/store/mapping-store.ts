@@ -95,13 +95,16 @@ const keepTarget = (db: StoreDatabase, project: string, target: MappingTarget): 
 
 export const newestRevision = (db: StoreDatabase, target: number): Effect.Effect<Revision | null, DesignError> =>
   db
-    .select({revision: runs.revision})
+    .select({revision: runs.id})
     .from(runs)
     .where(eq(runs.target, target))
     .orderBy(desc(runs.id))
     .limit(1)
     .pipe(
-      Effect.map((found) => found[0]?.revision ?? null),
+      Effect.map((found) => {
+        const newest = found[0]?.revision
+        return newest === undefined ? null : String(newest)
+      }),
       Effect.mapError(storeFailed),
     )
 
@@ -281,8 +284,6 @@ const objectWrites = (input: {
   return [...held.values()]
 }
 
-const UNNUMBERED = ''
-
 const runValues = (input: {
   readonly target: number
   readonly route: string
@@ -292,7 +293,6 @@ const runValues = (input: {
   readonly at: number
 }) => ({
   target: input.target,
-  revision: UNNUMBERED,
   observation: input.observation,
   route: input.route,
   designFile: input.design.file,
@@ -414,7 +414,6 @@ export const mappingStoreLayer = (project: string) =>
                 if (minted === undefined)
                   return yield* Effect.fail(designErrors.STORE({detail: 'the run row was not written'}))
                 const named = String(minted)
-                yield* tx.update(runs).set({revision: named}).where(eq(runs.id, minted))
                 const sightings = input.nodes.map((node) => ({
                   object: objectId({target: objectScope, model: node.model, key: node.key}),
                   revision: named,
@@ -431,26 +430,7 @@ export const mappingStoreLayer = (project: string) =>
                   facts: node.facts,
                   at: stamped,
                 }))
-                for (const batch of chunked(sightings))
-                  yield* tx
-                    .insert(observations)
-                    .values(batch)
-                    .onConflictDoUpdate({
-                      target: [observations.object, observations.revision, observations.observation],
-                      set: {
-                        parentKey: sql`excluded.parent_key`,
-                        name: sql`excluded.name`,
-                        boxX: sql`excluded.box_x`,
-                        boxY: sql`excluded.box_y`,
-                        boxW: sql`excluded.box_w`,
-                        boxH: sql`excluded.box_h`,
-                        text: sql`excluded.text`,
-                        fingerprint: sql`excluded.fingerprint`,
-                        unitKey: sql`excluded.unit_key`,
-                        facts: sql`excluded.facts`,
-                        at: stamped,
-                      },
-                    })
+                for (const batch of chunked(sightings)) yield* tx.insert(observations).values(batch)
                 for (const batch of chunked(rows))
                   yield* tx
                     .insert(edges)
