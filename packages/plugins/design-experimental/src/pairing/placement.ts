@@ -53,7 +53,7 @@ export const readPlacement = (node: AnyNode): Placement | null => {
   return null
 }
 
-export const hasArea = (placement: Placement) => placement.box.w > 0 && placement.box.h > 0
+export const hasArea = (placed: {readonly box: Box}) => placed.box.w > 0 && placed.box.h > 0
 
 export const readModel = (node: AnyNode): Model | null => {
   if ('kind' in node) return 'fom'
