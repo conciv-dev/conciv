@@ -1476,7 +1476,8 @@ looked like at 1280 pixels in one build is one observation of it. So:
 | -------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
 | `objects`      | `(target_id, model, key)`            | the conciv object id, the model, the natural key, when it was first and last seen |
 | `observations` | `(object_id, revision, observation)` | parent, tag or name, box, text, fingerprint, canonical unit; the rest as json     |
-| `runs`         | `(target_id, revision, observation)` | the resolved configuration, the per-stage timings and the trace id                |
+| `runs`         | `(target_id, revision, observation)` | the settings it used, the per-stage timings and the trace id                      |
+| `settings`     | a digest of its own contents         | the resolved strategies, the channel order and every tolerance, stored once       |
 
 **A conciv object id is derived, not minted.** Each model already has a stable natural key — a Figma node
 id, a stamp instance, a site, a path under a stamp — and the object id is that key given an identity of

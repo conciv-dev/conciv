@@ -7,6 +7,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {edgeModels, SOLVED_KIND} from '../model/edge.js'
+import {mintFingerprint} from '../model/fingerprint.js'
 import {reviveMapping, type Fingerprints, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import {
@@ -28,7 +29,7 @@ import {migrations} from './migrations.gen.js'
 import {CHECKOUT_SCOPED, objectId, type ObjectTarget} from './objects.js'
 import {mappingOfRows, rowsOfMapping, type EdgeWrite} from './rows.js'
 import {intervalOfObservation, type SeenNode} from './seen.js'
-import {ballots, edges, objects, observations, openings, runs, targets} from './store-schema.js'
+import {ballots, edges, objects, observations, openings, runs, settings, targets} from './store-schema.js'
 
 const makeStoreDb = makeWithDefaults()
 
@@ -256,39 +257,45 @@ const newestCovering = (db: StoreDatabase, target: number, width: number): Effec
 
 type StoredRunRow = typeof runs.$inferSelect
 
-const runFacts = (row: StoredRunRow): StoredRun => ({
+type SettingsRow = typeof settings.$inferSelect
+
+const runFacts = (
+  row: StoredRunRow,
+  configuration: SettingsRow,
+  where: {readonly route: string; readonly design: MappingTarget['design']},
+): StoredRun => ({
   id: row.id,
   revision: nameRun(row.id),
   at: row.at,
   observation: row.observation,
-  route: row.route,
-  designFile: row.designFile,
-  designNode: row.designNode,
+  route: where.route,
+  designFile: where.design.file,
+  designNode: where.design.node,
   widthProbes: row.widthProbes,
   designHash: row.designHash,
   pageHash: row.pageHash,
-  strategyNearness: row.nearness,
-  strategyAssignment: row.assignment,
-  strategyText: row.textStrategy,
-  strategyStructure: row.structure,
-  channelOrder: row.channelOrder,
-  alignmentPx: row.alignmentPx,
-  placementPercentOfSeparation: row.placementPercentOfSeparation,
-  lengthPx: row.lengthPx,
-  angleDegrees: row.angleDegrees,
-  areaOverlapPercent: row.areaOverlapPercent,
-  flatAreaDeltaE2000: row.flatAreaDeltaE2000,
-  provisionalTextAndEdgeDeltaE2000: row.provisionalTextAndEdgeDeltaE2000,
-  groupingWinsByRatio: row.groupingWinsByRatio,
-  outrankedBy: row.outrankedBy,
-  pairingNearestRatio: row.pairingNearestRatio,
-  missingCost: row.missingCost,
-  extraCost: row.extraCost,
-  reportWhenExpectedByChanceBelow: row.reportWhenExpectedByChanceBelow,
-  bandIncumbent: row.bandIncumbent,
-  bandMargin: row.bandMargin,
-  bandMint: row.bandMint,
-  bandRetire: row.bandRetire,
+  strategyNearness: configuration.nearness,
+  strategyAssignment: configuration.assignment,
+  strategyText: configuration.textStrategy,
+  strategyStructure: configuration.structure,
+  channelOrder: configuration.channelOrder,
+  alignmentPx: configuration.alignmentPx,
+  placementPercentOfSeparation: configuration.placementPercentOfSeparation,
+  lengthPx: configuration.lengthPx,
+  angleDegrees: configuration.angleDegrees,
+  areaOverlapPercent: configuration.areaOverlapPercent,
+  flatAreaDeltaE2000: configuration.flatAreaDeltaE2000,
+  provisionalTextAndEdgeDeltaE2000: configuration.provisionalTextAndEdgeDeltaE2000,
+  groupingWinsByRatio: configuration.groupingWinsByRatio,
+  outrankedBy: configuration.outrankedBy,
+  pairingNearestRatio: configuration.pairingNearestRatio,
+  missingCost: configuration.missingCost,
+  extraCost: configuration.extraCost,
+  reportWhenExpectedByChanceBelow: configuration.reportWhenExpectedByChanceBelow,
+  bandIncumbent: configuration.bandIncumbent,
+  bandMargin: configuration.bandMargin,
+  bandMint: configuration.bandMint,
+  bandRetire: configuration.bandRetire,
   pairsMatched: row.pairsMatched,
   pairsTentative: row.pairsTentative,
   pairsLost: row.pairsLost,
@@ -410,44 +417,77 @@ const objectWrites = (input: {
   return [...held.values()]
 }
 
+const settingsContent = (run: RunFacts) => ({
+  nearness: run.strategies.nearness,
+  assignment: run.strategies.assignment,
+  textStrategy: run.strategies.text,
+  structure: run.strategies.structure,
+  channelOrder: run.tolerances.channelOrder.join(','),
+  alignmentPx: run.tolerances.alignmentPx,
+  placementPercentOfSeparation: run.tolerances.placementPercentOfSeparation,
+  lengthPx: run.tolerances.lengthPx,
+  angleDegrees: run.tolerances.angleDegrees,
+  areaOverlapPercent: run.tolerances.areaOverlapPercent,
+  flatAreaDeltaE2000: run.tolerances.color.flatAreaDeltaE2000,
+  provisionalTextAndEdgeDeltaE2000: run.tolerances.color.provisionalTextAndEdgeDeltaE2000,
+  groupingWinsByRatio: run.tolerances.spacing.groupingWinsByRatio,
+  outrankedBy: run.tolerances.spacing.outrankedBy,
+  pairingNearestRatio: run.tolerances.pairingNearestRatio,
+  missingCost: run.tolerances.asymmetry.missingCost,
+  extraCost: run.tolerances.asymmetry.extraCost,
+  reportWhenExpectedByChanceBelow: run.tolerances.reportWhenExpectedByChanceBelow,
+  bandIncumbent: run.band.incumbent,
+  bandMargin: run.band.margin,
+  bandMint: run.band.mint,
+  bandRetire: run.band.retire,
+})
+
+type SettingsContent = ReturnType<typeof settingsContent>
+
+const settingsValues = (run: RunFacts) => {
+  const content = settingsContent(run)
+  return {id: mintFingerprint(content), ...content}
+}
+
+const sameSettings = (content: SettingsContent) =>
+  and(
+    eq(settings.nearness, content.nearness),
+    eq(settings.assignment, content.assignment),
+    eq(settings.textStrategy, content.textStrategy),
+    eq(settings.structure, content.structure),
+    eq(settings.channelOrder, content.channelOrder),
+    eq(settings.alignmentPx, content.alignmentPx),
+    eq(settings.placementPercentOfSeparation, content.placementPercentOfSeparation),
+    eq(settings.lengthPx, content.lengthPx),
+    eq(settings.angleDegrees, content.angleDegrees),
+    eq(settings.areaOverlapPercent, content.areaOverlapPercent),
+    eq(settings.flatAreaDeltaE2000, content.flatAreaDeltaE2000),
+    eq(settings.provisionalTextAndEdgeDeltaE2000, content.provisionalTextAndEdgeDeltaE2000),
+    eq(settings.groupingWinsByRatio, content.groupingWinsByRatio),
+    eq(settings.outrankedBy, content.outrankedBy),
+    eq(settings.pairingNearestRatio, content.pairingNearestRatio),
+    eq(settings.missingCost, content.missingCost),
+    eq(settings.extraCost, content.extraCost),
+    eq(settings.reportWhenExpectedByChanceBelow, content.reportWhenExpectedByChanceBelow),
+    eq(settings.bandIncumbent, content.bandIncumbent),
+    eq(settings.bandMargin, content.bandMargin),
+    eq(settings.bandMint, content.bandMint),
+    eq(settings.bandRetire, content.bandRetire),
+  )
+
 const runValues = (input: {
   readonly target: number
-  readonly route: string
-  readonly design: MappingTarget['design']
+  readonly settings: string
   readonly observation: string
   readonly run: RunFacts
   readonly pairs: RunPairs
   readonly at: number
 }) => ({
   target: input.target,
+  settings: input.settings,
   observation: input.observation,
-  route: input.route,
-  designFile: input.design.file,
-  designNode: input.design.node,
   designHash: input.run.designHash,
   pageHash: input.run.pageHash,
-  nearness: input.run.strategies.nearness,
-  assignment: input.run.strategies.assignment,
-  textStrategy: input.run.strategies.text,
-  structure: input.run.strategies.structure,
-  channelOrder: input.run.tolerances.channelOrder.join(','),
-  alignmentPx: input.run.tolerances.alignmentPx,
-  placementPercentOfSeparation: input.run.tolerances.placementPercentOfSeparation,
-  lengthPx: input.run.tolerances.lengthPx,
-  angleDegrees: input.run.tolerances.angleDegrees,
-  areaOverlapPercent: input.run.tolerances.areaOverlapPercent,
-  flatAreaDeltaE2000: input.run.tolerances.color.flatAreaDeltaE2000,
-  provisionalTextAndEdgeDeltaE2000: input.run.tolerances.color.provisionalTextAndEdgeDeltaE2000,
-  groupingWinsByRatio: input.run.tolerances.spacing.groupingWinsByRatio,
-  outrankedBy: input.run.tolerances.spacing.outrankedBy,
-  pairingNearestRatio: input.run.tolerances.pairingNearestRatio,
-  missingCost: input.run.tolerances.asymmetry.missingCost,
-  extraCost: input.run.tolerances.asymmetry.extraCost,
-  reportWhenExpectedByChanceBelow: input.run.tolerances.reportWhenExpectedByChanceBelow,
-  bandIncumbent: input.run.band.incumbent,
-  bandMargin: input.run.band.margin,
-  bandMint: input.run.band.mint,
-  bandRetire: input.run.band.retire,
   pairsMatched: input.pairs.matched,
   pairsTentative: input.pairs.tentative,
   pairsLost: input.pairs.lost,
@@ -541,13 +581,18 @@ export const mappingStoreLayer = (project: string) =>
                     .insert(objects)
                     .values(batch.map((one) => ({...one, target, firstSeen: stamped, lastSeen: stamped})))
                     .onConflictDoUpdate({target: objects.id, set: {lastSeen: stamped}})
+                const configuration = settingsValues(input.run)
+                yield* tx.insert(settings).values(configuration).onConflictDoNothing()
+                const held = yield* tx.select({id: settings.id}).from(settings).where(sameSettings(configuration))
+                const shared = held[0]?.id
+                if (shared === undefined)
+                  return yield* Effect.fail(designErrors.STORE({detail: 'the settings row was not written'}))
                 const made = yield* tx
                   .insert(runs)
                   .values(
                     runValues({
                       target,
-                      route: input.route,
-                      design: input.design,
+                      settings: shared,
                       observation,
                       run: input.run,
                       pairs: pairsOfRows(rows.filter((row) => row.kind === SOLVED_KIND)),
@@ -701,9 +746,14 @@ export const mappingStoreLayer = (project: string) =>
           const rows = yield* db
             .select()
             .from(runs)
+            .innerJoin(settings, eq(runs.settings, settings.id))
             .where(and(eq(runs.target, found.target), ...runWindow(input)))
             .pipe(Effect.mapError(storeFailed))
-          return yield* selected(rows.map(runFacts), found.program, input)
+          return yield* selected(
+            rows.map((joined) => runFacts(joined.runs, joined.settings, input)),
+            found.program,
+            input,
+          )
         })
 
       const observationsWhere: MappingStore['observationsWhere'] = (input) =>
