@@ -7,7 +7,7 @@ import type {Deadline, Tree} from '../model/tree.js'
 import {comparePixels} from '../raster/compare.js'
 import {decodeImage} from '../raster/decode.js'
 import {CHANNELS} from '../raster/raster.js'
-import {DesignShots} from '../services/design-shots.js'
+import {DesignSource} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
 import {PageShots} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
@@ -94,7 +94,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   const node = dom.byKey[target.key]
   if (node === undefined) return yield* said(nothingLooked({reason: UNRENDERED, at: target}), at)
   const shots = yield* PageShots
-  const exports = yield* DesignShots
+  const source = yield* DesignSource
   const kept = yield* ImageStore
   const taken = yield* Effect.result(
     shots.read({
@@ -107,7 +107,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   )
   if (Result.isFailure(taken))
     return yield* said(nothingLooked({reason: `${PAGE_DOOR}: ${taken.failure.message}`, at: target}), at)
-  const exported = yield* exports.export({
+  const exported = yield* source.shoot({
     ref: {file: input.design.file, node: region.key},
     scale: SHOT_SCALE,
     deadline: input.deadline,

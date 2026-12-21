@@ -1,11 +1,14 @@
+import {Buffer} from 'node:buffer'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, Result} from 'effect'
 import {parseSync} from 'oxc-parser'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
+import {readPngSize, type Shot} from '../model/shot.js'
 import type {Tree, Unread, UnreadFact} from '../model/tree.js'
-import type {DesignSource} from '../services/design-source.js'
+import type {DesignSource, Exported} from '../services/design-source.js'
+import {unreachedShot} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {readMcpStyles, type McpStyles} from './mcp-context.js'
 import {variableKey} from './mcp-facts.js'
@@ -14,6 +17,16 @@ import {readMcpShapes} from './mcp-metadata.js'
 import type {FigmaMcp} from './mcp-server.js'
 
 const CONTEXT_FILE = 'the design context the Figma desktop server sent'
+
+export const FIGMA_DESKTOP_DOOR = 'the Figma desktop server'
+
+const ONE_TO_ONE = 1
+
+const SCALED = 'it exports a node at the scale the open document renders it, and at no other scale'
+
+const NOT_A_PNG = 'get_screenshot answered with something that is not a PNG'
+
+const LATE = 'get_screenshot did not answer inside the budget this call gave it'
 
 const NO_STYLES: Readonly<Record<string, McpStyles>> = {}
 
@@ -93,9 +106,30 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
     return coded.styles === null ? {...design.tree, unread: degraded(coded.reason)} : design.tree
   })
 
+const readShot = (raw: string): Shot | null => {
+  const bytes = new Uint8Array(Buffer.from(raw, 'base64'))
+  const size = readPngSize(bytes)
+  return size === null ? null : {bytes, width: size.width, height: size.height, scale: ONE_TO_ONE}
+}
+
+const shootDesign = (mcp: FigmaMcp, input: Parameters<DesignSource['shoot']>[0]): Effect.Effect<Exported> => {
+  const unreached = (reason: string) =>
+    unreachedShot({door: FIGMA_DESKTOP_DOOR, ref: input.ref, scale: input.scale, reason})
+  if (input.scale !== ONE_TO_ONE) return unreached(SCALED)
+  return mcp.call('get_screenshot', readNodeId(input.ref)).pipe(
+    Effect.flatMap((answered) => {
+      const shot = readShot(answered[0] ?? '')
+      return shot === null ? unreached(NOT_A_PNG) : Effect.succeed<Exported>({shot})
+    }),
+    Effect.catch((cause) => unreached(cause.message)),
+    Effect.timeoutOrElse({duration: input.deadline.ms, orElse: () => unreached(LATE)}),
+  )
+}
+
 export const mcpDesignSource = (mcp: FigmaMcp): DesignSource => ({
   read: (input) =>
     'pasted' in input
       ? Effect.fail(designErrors.UNPARSED({file: CONTEXT_FILE, detail: 'a pasted design is read over the REST API'}))
       : readDesign(mcp, input.ref),
+  shoot: (input) => shootDesign(mcp, input),
 })

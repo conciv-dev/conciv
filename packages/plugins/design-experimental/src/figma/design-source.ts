@@ -7,7 +7,8 @@ import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
 import {keepUnreached, type Tree} from '../model/tree.js'
-import {DesignSource} from '../services/design-source.js'
+import {DesignSource, type Exported} from '../services/design-source.js'
+import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {cachedFigmaApiLayer, FigmaApi, readNodesDocument, refName} from './figma-api.js'
 import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
@@ -20,6 +21,10 @@ import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
 import type {FigmaBrowser} from '../services/figma-browser.js'
 
 const PASTED = 'the pasted design'
+
+const BROWSER_DOOR = 'the Figma editor in a browser'
+
+const UNPICTURED = 'it reads the open document and cannot export a node as an image'
 
 const DESKTOP_OPTION = 'figmaDesktopServer'
 
@@ -43,11 +48,13 @@ const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
     'pasted' in input
       ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: PASTED}))
       : Effect.flatMap(browser.read(input.ref), (document) => grow(document, input.ref, refName(input.ref))),
+  shoot: (input) => unreachedShot({door: BROWSER_DOOR, ref: input.ref, scale: input.scale, reason: UNPICTURED}),
 })
 
 const pastedRef: DesignRef = {file: PASTED, node: ''}
 
 const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
+  shoot: figmaShoot(api),
   read: (input) =>
     'pasted' in input
       ? Effect.flatMap(readNodesDocument(input.pasted, pastedRef), (document) => grow(document, pastedRef, PASTED))
@@ -58,7 +65,24 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
         ),
 })
 
+const pictured =
+  (local: DesignSource, rest: DesignSource, door: string): DesignSource['shoot'] =>
+  (input) =>
+    Effect.flatMap(local.shoot(input), (exported) =>
+      'shot' in exported
+        ? Effect.succeed(exported)
+        : Log.warn('a local Figma door could not picture the design node, the REST API is asked instead', {
+            door,
+            ref: refName(input.ref),
+            reason: exported.unreached.reason,
+          }).pipe(
+            Effect.flatMap(() => rest.shoot(input)),
+            Effect.map((served): Exported => ('shot' in served ? served : exported)),
+          ),
+    )
+
 export const localFirst = (local: DesignSource, rest: DesignSource, door: string): DesignSource => ({
+  shoot: pictured(local, rest, door),
   read: (input) =>
     'pasted' in input
       ? rest.read(input)
@@ -80,6 +104,7 @@ export const localFirst = (local: DesignSource, rest: DesignSource, door: string
 })
 
 const filledFromStore = (source: DesignSource, db: StoreDatabase): DesignSource => ({
+  shoot: source.shoot,
   read: (input) =>
     'pasted' in input
       ? source.read(input)
