@@ -20,7 +20,15 @@ const HOOKS_DIR = 'dist'
 
 const HOOKS_PACKAGE = '@conciv/hooks'
 
-const LEADING_DIRECTIVE = /^\s*(['"])use [a-z-]+\1;?[^\S\n]*\n/u
+const HASHBANG = /^#![^\n]*\n?/u
+
+const BLANK = /^\s+/u
+
+const LINE_COMMENT = /^\/\/[^\n]*/u
+
+const BLOCK_COMMENT = /^\/\*[\s\S]*?\*\//u
+
+const DIRECTIVE = /^(['"])[^'"\n]*\1[^\S\n]*(?:;|(?=\n)|$)/u
 
 const DECLARED_ENFORCE = /\benforce\s*:\s*(['"])(pre|post)\1/u
 
@@ -39,13 +47,45 @@ function isAppModule(id: string, root: string): boolean {
   return !relative(root, path).startsWith('..')
 }
 
+function skipped(rest: string): number {
+  return (
+    BLANK.exec(rest)?.[0].length ?? LINE_COMMENT.exec(rest)?.[0].length ?? BLOCK_COMMENT.exec(rest)?.[0].length ?? 0
+  )
+}
+
+function prologueEnd(code: string): number {
+  let end = HASHBANG.exec(code)?.[0].length ?? 0
+  let at = end
+
+  for (;;) {
+    const skip = skipped(code.slice(at))
+
+    if (skip > 0) {
+      at += skip
+      continue
+    }
+
+    const directive = DIRECTIVE.exec(code.slice(at))?.[0]
+
+    if (directive === undefined) return end
+
+    at += directive.length
+    end = at
+  }
+}
+
 export function withRuntimeImport(code: string, specifier: string): string {
   const line = `import ${JSON.stringify(specifier)}\n`
-  if (code.startsWith(line)) return code
-  const directive = LEADING_DIRECTIVE.exec(code)?.[0]
-  if (directive === undefined) return `${line}${code}`
-  const body = code.slice(directive.length)
-  return body.startsWith(line) ? code : `${directive}${line}${body}`
+  const end = prologueEnd(code)
+  const head = code.slice(0, end)
+  const rest = code.slice(end)
+  const body = rest.startsWith('\n') ? rest.slice(1) : rest
+
+  if (body.startsWith(line)) return code
+
+  if (head === '') return `${line}${body}`
+
+  return head.endsWith('\n') ? `${head}${line}${body}` : `${head}\n${line}${body}`
 }
 
 export function addPrelude(code: string, specifiers: readonly string[]): string {
