@@ -42,7 +42,7 @@ export const Default: Story = {
     await waitFor(() => expect(cancel).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(page.queryByRole('alertdialog')).toBeNull())
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
     await expect(canvas.getByText('Deletions: 0')).toBeVisible()
 
     await userEvent.keyboard('{Enter}')
@@ -53,6 +53,6 @@ export const Default: Story = {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(page.queryByRole('alertdialog')).toBeNull())
     await expect(canvas.getByText('Deletions: 1')).toBeVisible()
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
   },
 }
