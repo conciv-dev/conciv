@@ -4421,6 +4421,9 @@ importers:
       '@figma/rest-api-spec':
         specifier: 0.47.0
         version: 0.47.0
+      '@internal/log':
+        specifier: workspace:*
+        version: link:../../log
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig

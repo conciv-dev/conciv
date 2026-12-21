@@ -29,7 +29,7 @@ const pairPage = (input: {readonly page: LabelledPage; readonly pairing: Pairing
     keep: CANDIDATES_KEPT,
   })
 
-export const readChosen = (mapping: Mapping): ReadonlyMap<string, string> =>
+export const readPaired = (mapping: Mapping): ReadonlyMap<string, string> =>
   new Map(mapping.edges.map((edge) => [edge.left.key, edge.right.key]))
 
 export const accountFor = (input: {
@@ -101,13 +101,13 @@ const measurePage = (input: {
 }): Effect.Effect<PageScore, DesignError> =>
   Effect.gen(function* measure() {
     const settled = yield* pairPage({page: input.page, pairing: input.pairing})
-    const before = readChosen(settled.value)
+    const before = readPaired(settled.value)
     let flips = 0
     for (const edit of input.edits) {
       const edited = applyEdit(input.page, edit)
       if (edited === null) continue
       const after = yield* pairPage({page: edited, pairing: input.pairing})
-      flips += countFlips({before, after: readChosen(after.value), edit})
+      flips += countFlips({before, after: readPaired(after.value), edit})
     }
     return {
       page: input.page.page,
