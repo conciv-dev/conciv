@@ -14,7 +14,7 @@ import type {FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, readFomTree} from './fom-reader.js'
 import {mcpDesignSource} from './mcp-design-source.js'
 import {connectDevMode, DEV_MODE_SERVER} from './mcp-server.js'
-import {readDesignThroughStore} from '../store/design-cache.js'
+import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
 import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
 import type {FigmaBrowser} from '../services/figma-browser.js'
 
@@ -76,6 +76,13 @@ export const localFirst = (local: DesignSource, rest: DesignSource, door: string
             ),
           ),
         ),
+})
+
+const filledFromStore = (source: DesignSource, db: StoreDatabase): DesignSource => ({
+  read: (input) =>
+    'pasted' in input
+      ? source.read(input)
+      : Effect.flatMap(source.read(input), (tree) => readFilledDesign({db, ref: input.ref, tree})),
 })
 
 const DesktopOptionsSchema = z.looseObject({
@@ -142,6 +149,7 @@ export const figmaDesignSourceLayer = (
       yield* Effect.orDie(declareFigmaKey(ctx))
       const api = yield* FigmaApi
       const db = yield* StoreDb
-      return yield* chosenDesignSource(figmaDesignSource(api, db), ctx.options, browser)
+      const chosen = yield* chosenDesignSource(figmaDesignSource(api, db), ctx.options, browser)
+      return filledFromStore(chosen, db)
     }),
   ).pipe(Layer.provide(figmaApiLayerFor(ctx)))

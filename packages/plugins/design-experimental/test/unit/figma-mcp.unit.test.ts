@@ -1,37 +1,15 @@
-import {readFileSync} from 'node:fs'
-import {fileURLToPath} from 'node:url'
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {z} from 'zod'
 import {designErrors} from '../../src/errors/errors.js'
 import {localFirst} from '../../src/figma/design-source.js'
 import {mcpDesignSource} from '../../src/figma/mcp-design-source.js'
-import type {FigmaMcp, McpTool} from '../../src/figma/mcp-server.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {DesignSource} from '../../src/services/design-source.js'
+import {buttonRef, recordedMcp, silentContextMcp} from '../utils/figma-mcp.js'
 
 describe('the Figma desktop server is a second design source', () => {
-  const RecordedSchema = z.record(
-    z.string(),
-    z.object({content: z.array(z.object({type: z.string(), text: z.string().optional()}).loose())}),
-  )
-  const parts: Readonly<Record<McpTool, string>> = {
-    get_metadata: 'metadata',
-    get_design_context: 'context',
-    get_variable_defs: 'variables',
-  }
-  const button = {file: 'the open document', node: '2423:2754'}
-  const recordedMcp = (): FigmaMcp => {
-    const file = fileURLToPath(new URL('../fixtures/figma-mcp/button.json', import.meta.url))
-    const recorded = RecordedSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
-    return {
-      call: (tool) =>
-        Effect.succeed(
-          (recorded[parts[tool]]?.content ?? []).flatMap((part) => (part.text === undefined ? [] : [part.text])),
-        ),
-    }
-  }
+  const button = buttonRef
   const restTree: Tree<FomNode> = {
     root: {
       key: 'rest',
@@ -49,15 +27,6 @@ describe('the Figma desktop server is a second design source', () => {
       children: [],
     },
     byKey: {},
-  }
-  const silentContextMcp = (): FigmaMcp => {
-    const answering = recordedMcp()
-    return {
-      call: (tool, node) =>
-        tool === 'get_design_context'
-          ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: 'get_design_context did not answer'}))
-          : answering.call(tool, node),
-    }
   }
   const restSource: DesignSource = {read: () => Effect.succeed(restTree)}
   const absentServer: DesignSource = {

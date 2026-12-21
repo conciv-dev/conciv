@@ -1,0 +1,40 @@
+import {readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {Effect} from 'effect'
+import {z} from 'zod'
+import {designErrors} from '../../src/errors/errors.js'
+import type {FigmaMcp, McpTool} from '../../src/figma/mcp-server.js'
+
+const RecordedSchema = z.record(
+  z.string(),
+  z.object({content: z.array(z.object({type: z.string(), text: z.string().optional()}).loose())}),
+)
+
+const PARTS: Readonly<Record<McpTool, string>> = {
+  get_metadata: 'metadata',
+  get_design_context: 'context',
+  get_variable_defs: 'variables',
+}
+
+export const buttonRef = {file: 'the open document', node: '2423:2754'}
+
+export const recordedMcp = (): FigmaMcp => {
+  const file = fileURLToPath(new URL('../fixtures/figma-mcp/button.json', import.meta.url))
+  const recorded = RecordedSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
+  return {
+    call: (tool) =>
+      Effect.succeed(
+        (recorded[PARTS[tool]]?.content ?? []).flatMap((part) => (part.text === undefined ? [] : [part.text])),
+      ),
+  }
+}
+
+export const silentContextMcp = (): FigmaMcp => {
+  const answering = recordedMcp()
+  return {
+    call: (tool, node) =>
+      tool === 'get_design_context'
+        ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: 'get_design_context did not answer'}))
+        : answering.call(tool, node),
+  }
+}
