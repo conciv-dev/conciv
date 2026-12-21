@@ -90,9 +90,13 @@ const scoreFlow = (hint: Flow, style: CssomNode): Outcome => {
 
 const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
 
+const readFamilyPixels = (style: CssomNode, properties: readonly string[]): number | null =>
+  properties.reduce<number | null>((held, property) => readPixels(style.properties[property]) ?? held, null)
+
 const scoreEscape = (hint: Escape, style: CssomNode, extent: number): Outcome => {
-  if (!declares(style, FAMILY[hint.property] ?? [hint.property])) return ABSENT
-  const px = readPixels(style.properties[hint.property])
+  const family = FAMILY[hint.property] ?? [hint.property]
+  if (!declares(style, family)) return ABSENT
+  const px = readFamilyPixels(style, family)
   if (px === null) return ABSENT
   return {
     verdict: Math.abs(px - hint.px) <= lengthPx ? 'honoured' : 'violated',

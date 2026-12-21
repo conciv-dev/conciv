@@ -241,14 +241,14 @@ const PACKED_BY_ALIGN: Readonly<Record<Flow['align'], Packed>> = {
   baseline: PACKED_AT_NEITHER_END,
 }
 
-const packedAlongTheAxis = (input: {readonly layout: AutoLayout; readonly children: readonly Placed[]}): Packed =>
-  input.layout.justify === 'between' && input.children.length < EDGES
+const packedAlongTheAxis = (input: {readonly layout: AutoLayout; readonly inside: number}): Packed =>
+  input.layout.justify === 'between' && input.inside < EDGES
     ? PACKED_BY_JUSTIFY.start
     : PACKED_BY_JUSTIFY[input.layout.justify]
 
 const sidesTheBoxesCanTell = (input: {
   readonly layout: AutoLayout
-  readonly children: readonly Placed[]
+  readonly inside: number
 }): ReadonlySet<InsetSide> => {
   const main = SIDES_OF_AXIS[input.layout.axis]
   const cross = SIDES_OF_AXIS[CROSS_AXIS[input.layout.axis]]
@@ -276,7 +276,8 @@ const observedPad = (input: {
   const stated = statedPad(input.style, input.side)
   if (stated !== null) return stated
   if (input.insets === null || !input.tellable.has(input.side)) return null
-  return input.insets[input.side]
+  const inset = input.insets[input.side]
+  return inset < -lengthPx ? null : inset
 }
 
 const readPad = (input: {
@@ -286,13 +287,13 @@ const readPad = (input: {
   readonly dom: DomNode
   readonly style: CssomNode | null
   readonly layout: AutoLayout
-  readonly children: readonly Placed[]
 }): readonly Hint[] => {
   const wanted = input.layout.padding
   if (wanted === null) return []
-  const inner = hugs(input.children.map((child) => child.dom.box))
+  const inside = input.dom.children
+  const inner = hugs(inside.map((child) => child.box))
   const insets = inner === null ? null : readInsets(input.dom.box, inner)
-  const tellable = sidesTheBoxesCanTell({layout: input.layout, children: input.children})
+  const tellable = sidesTheBoxesCanTell({layout: input.layout, inside: inside.length})
   const resolve = (property: string, px: number) =>
     readAmounted({
       resolved: input.reading.resolver.resolve({
@@ -529,7 +530,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               children,
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
             }),
-            ...readPad({reading, target, design, dom, style, layout, children}),
+            ...readPad({reading, target, design, dom, style, layout}),
           ]
     const owner = parents.get(key)
     const parent = owner === undefined ? null : place(owner)

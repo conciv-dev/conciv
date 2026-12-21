@@ -95,12 +95,14 @@ describe('a padding is read from what the page states, side by side', () => {
     children: [],
   })
 
-  const built = (one: Box, other: Box) => {
-    const left = element('1', one)
-    const right = element('2', other)
+  const built = (input: {readonly one: Box; readonly other: Box; readonly under: boolean}) => {
+    const left = element('1', input.one)
+    const right = element('2', input.other)
     const bare = element('0', {x: 0, y: 0, w: 600, h: 72})
-    const root: DomNode = {...bare, children: [left, right]}
-    return {root, byKey: {'0': root, '1': left, '2': right}}
+    const wrapper: DomNode = {...element('wrap', {x: 0, y: 0, w: 600, h: 72}), children: [left, right]}
+    const root: DomNode = {...bare, children: input.under ? [wrapper] : [left, right]}
+    const nested = {'0': root, wrap: wrapper, '1': left, '2': right}
+    return {root, byKey: input.under ? nested : {'0': root, '1': left, '2': right}}
   }
 
   const styled = (properties: Readonly<Record<string, string>>) => {
@@ -136,13 +138,16 @@ describe('a padding is read from what the page states, side by side', () => {
     readonly padding: Insets
     readonly children: readonly [Box, Box]
     readonly properties: Readonly<Record<string, string>>
+    readonly under?: boolean
+    readonly unmentioned?: boolean
   }) => {
-    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
+    const paired = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
+    const edges = input.unmentioned === true ? paired : [...paired, pairedTo('0:3', '2')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const [one, other] = input.children
     return readHints({
       design: designed(input.padding),
-      page: built(one, other),
+      page: built({one, other, under: input.under === true}),
       cssom: styled(input.properties),
       mapping,
       dialect: DIALECT,
@@ -202,5 +207,46 @@ describe('a padding is read from what the page states, side by side', () => {
         properties: {'padding-left': '16px'},
       }),
     ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: {token: '--space-0'}}])
+  })
+
+  it('asks nothing of a node whose design children paired below its own, because the inset of a grandchild is not a padding', () => {
+    expect(
+      read({
+        padding: NONE,
+        children: [
+          {x: 66, y: 6, w: 300, h: 60},
+          {x: 366, y: 6, w: 234, h: 60},
+        ],
+        properties: {},
+        under: true,
+      }),
+    ).toEqual([])
+  })
+
+  it('asks nothing of a node whose own children sit flush against its box and whose design states no padding, counting the child the design never mentions', () => {
+    expect(
+      read({
+        padding: NONE,
+        children: [
+          {x: 0, y: 0, w: 300, h: 72},
+          {x: 300, y: 0, w: 300, h: 72},
+        ],
+        properties: {},
+        unmentioned: true,
+      }),
+    ).toEqual([])
+  })
+
+  it('asks nothing of a side whose children reach outside the box, because a negative inset is not a padding', () => {
+    expect(
+      read({
+        padding: NONE,
+        children: [
+          {x: -10, y: 0, w: 310, h: 72},
+          {x: 300, y: 0, w: 300, h: 72},
+        ],
+        properties: {},
+      }),
+    ).toEqual([])
   })
 })
