@@ -22,6 +22,24 @@ const FigmaPaintSchema = z.object({
 
 export type FigmaPaint = z.infer<typeof FigmaPaintSchema>
 
+const FigmaStrokeWeightsSchema = z.object({
+  top: Finite.optional(),
+  right: Finite.optional(),
+  bottom: Finite.optional(),
+  left: Finite.optional(),
+})
+
+const FigmaEffectSchema = z.object({
+  type: z.string(),
+  visible: z.boolean().optional(),
+  radius: Finite.optional(),
+  spread: Finite.optional(),
+  color: FigmaColorSchema.optional(),
+  offset: FigmaPointSchema.optional(),
+})
+
+export type FigmaEffect = z.infer<typeof FigmaEffectSchema>
+
 const FigmaBoundsSchema = z.object({x: Finite, y: Finite, width: Finite, height: Finite})
 
 export type FigmaBounds = z.infer<typeof FigmaBoundsSchema>
@@ -51,6 +69,12 @@ const FigmaNodeSchema = z.object({
   characters: z.string().optional(),
   style: FigmaStyleSchema.optional(),
   fills: z.array(FigmaPaintSchema).optional(),
+  strokes: z.array(FigmaPaintSchema).optional(),
+  strokeWeight: Finite.optional(),
+  strokeAlign: z.string().optional(),
+  individualStrokeWeights: FigmaStrokeWeightsSchema.optional(),
+  effects: z.array(FigmaEffectSchema).optional(),
+  opacity: Finite.optional(),
   layoutMode: z.string().optional(),
   reflow: ReflowStatementSchema.optional(),
   layoutWrap: z.string().optional(),

@@ -12,8 +12,12 @@ import {
   type FomConstraints,
   type FomGrowth,
   type FomKind,
+  type FomEffect,
   type FomNode,
+  type FomShadow,
   type FomSizing,
+  type FomStroke,
+  type FomStrokeAlign,
   type Mark,
 } from '../../../src/model/nodes.js'
 import type {Insets} from '../../../src/model/geometry.js'
@@ -55,6 +59,18 @@ const FillSchema = z.object({
   handles: z.array(z.array(z.number())).optional(),
 })
 
+const EffectRowSchema = z.object({
+  type: z.string(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  blur: z.number().optional(),
+  spread: z.number().optional(),
+  color: z.string().optional(),
+  opacity: z.number().optional(),
+})
+
+const StrokeSidesSchema = z.tuple([z.number(), z.number(), z.number(), z.number()])
+
 const FontSchema = z.object({
   size: z.number(),
   family: z.string(),
@@ -84,6 +100,12 @@ const FomRowSchema = z.object({
   within: z.string().nullable(),
   box: BoxSchema,
   fills: z.array(FillSchema).optional(),
+  strokes: z.array(FillSchema).optional(),
+  strokeWeight: z.number().optional(),
+  strokeAlign: z.string().optional(),
+  strokeSides: StrokeSidesSchema.optional(),
+  effects: z.array(EffectRowSchema).optional(),
+  opacity: z.number().optional(),
   image: z.boolean().optional(),
   text: z.string().optional(),
   font: FontSchema.optional(),
@@ -197,6 +219,62 @@ const readPaint = (fill: z.infer<typeof FillSchema>): readonly FomPaint[] => {
     return [{layer: 'gradient', angle: readAngle(fill.handles), stops: readStops(fill.stops)}]
   return []
 }
+
+const STROKE_ALIGNS: Readonly<Record<string, FomStrokeAlign>> = {
+  INSIDE: 'inside',
+  CENTER: 'center',
+  OUTSIDE: 'outside',
+}
+
+const SHADOW_LAYERS: Readonly<Record<string, FomShadow['layer']>> = {
+  drop_shadow: 'drop-shadow',
+  inner_shadow: 'inner-shadow',
+}
+
+const BLUR_LAYERS: Readonly<Record<string, 'layer-blur' | 'background-blur'>> = {
+  layer_blur: 'layer-blur',
+  background_blur: 'background-blur',
+}
+
+const readStrokeSides = (row: FomRow): Insets | null => {
+  const held = row.strokeSides
+  if (held === undefined) return null
+  const [top, right, bottom, left] = held
+  return {top, right, bottom, left}
+}
+
+const readStroke = (row: FomRow): FomStroke | null => {
+  const paints = (row.strokes ?? []).flatMap(readPaint)
+  if (paints.length === UNMEASURED) return null
+  const sides = readStrokeSides(row)
+  const weight = row.strokeWeight ?? UNMEASURED
+  const draws = weight > UNMEASURED || (sides !== null && Object.values(sides).some((side) => side > UNMEASURED))
+  if (!draws) return null
+  return {align: STROKE_ALIGNS[row.strokeAlign ?? ''] ?? 'inside', weight, sides, paints}
+}
+
+const readEffect = (effect: z.infer<typeof EffectRowSchema>): readonly FomEffect[] => {
+  const shadow = SHADOW_LAYERS[effect.type]
+  if (shadow !== undefined) {
+    const color = readColor(effect.color, effect.opacity)
+    return color === null
+      ? []
+      : [
+          {
+            layer: shadow,
+            x: effect.x ?? UNMEASURED,
+            y: effect.y ?? UNMEASURED,
+            blur: effect.blur ?? UNMEASURED,
+            spread: effect.spread ?? UNMEASURED,
+            color,
+          },
+        ]
+  }
+  const blur = BLUR_LAYERS[effect.type]
+  return blur === undefined ? [] : [{layer: blur, radius: effect.blur ?? UNMEASURED}]
+}
+
+const readEffects = (row: FomRow): readonly FomEffect[] => (row.effects ?? []).flatMap(readEffect)
 
 const AXES: Readonly<Record<string, AutoLayout['axis']>> = {HORIZONTAL: 'row', VERTICAL: 'column'}
 
@@ -344,6 +422,9 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
         box: row.box,
         text: readTextRun(row),
         fills: (row.fills ?? []).flatMap(readPaint),
+        stroke: readStroke(row),
+        effects: readEffects(row),
+        opacity: row.opacity ?? null,
         autoLayout: readAutoLayout(row),
         reflow: readReflowStatement(row.reflow),
         sizing: readSizing(row),

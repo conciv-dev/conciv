@@ -3,7 +3,7 @@ import {PercentSchema, RatioSchema} from '../hints/amount.js'
 import type {Flow} from '../hints/flow.js'
 import type {ContainerContext, Declaration} from './declaration.js'
 import type {Axis, Box, Insets, Size} from './geometry.js'
-import type {FomPaint} from './paint.js'
+import type {Color, FomPaint} from './paint.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -53,12 +53,37 @@ export type FomAnchor = 'min' | 'max' | 'center' | 'scale' | 'stretch'
 
 export type FomConstraints = {readonly horizontal: FomAnchor; readonly vertical: FomAnchor}
 
+export type FomStrokeAlign = 'inside' | 'center' | 'outside'
+
+export type FomStroke = {
+  readonly align: FomStrokeAlign
+  readonly weight: number
+  readonly sides: Insets | null
+  readonly paints: readonly FomPaint[]
+}
+
+export type FomShadow = {
+  readonly layer: 'drop-shadow' | 'inner-shadow'
+  readonly x: number
+  readonly y: number
+  readonly blur: number
+  readonly spread: number
+  readonly color: Color
+}
+
+export type FomBlur = {readonly layer: 'layer-blur' | 'background-blur'; readonly radius: number}
+
+export type FomEffect = FomShadow | FomBlur
+
 export type FomNode = Identified & {
   readonly name: string
   readonly kind: FomKind
   readonly box: Box
   readonly text: TextRun | null
   readonly fills: readonly FomPaint[]
+  readonly stroke: FomStroke | null
+  readonly effects: readonly FomEffect[]
+  readonly opacity: number | null
   readonly autoLayout: AutoLayout | null
   readonly reflow: FomReflow | null
   readonly sizing: FomSizing | null

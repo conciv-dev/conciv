@@ -7,11 +7,9 @@ describe('a hint kind nothing emits', () => {
     const notEmittedYet: Partial<Record<Hint['kind'], string>> = {
       bleed: 'no reader compares a design edge that runs past its frame to the page, so bleed never reports',
       control: 'no reader reads a control state (hover, focus, disabled) off the page, so control never reports',
-      effect: 'no reader reads shadow, blur or blend off the page, so effect never reports',
       media: 'no reader compares an image or video box to its design, so media never reports',
       'painted-by': 'no reader attributes a painted pixel to the rule that painted it, so painted-by never reports',
       setup: 'no reader reports a page the check could not set up, so setup never reports',
-      stroke: 'no reader compares a border or outline to its design, so stroke never reports',
     }
     const directory = new URL('../../src/', import.meta.url)
     const entries = await readdir(directory, {recursive: true})

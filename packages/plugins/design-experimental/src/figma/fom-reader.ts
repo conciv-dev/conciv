@@ -4,16 +4,29 @@ import {
   readReflowStatement,
   type AutoLayout,
   type FomAnchor,
+  type FomBlur,
   type FomConstraints,
+  type FomEffect,
   type FomGrowth,
   type FomKind,
   type FomNode,
+  type FomShadow,
   type FomSizing,
+  type FomStroke,
+  type FomStrokeAlign,
 } from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
 import type {Tree, UnreadFact} from '../model/tree.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
-import type {FigmaBounds, FigmaColor, FigmaNode, FigmaNodesDocument, FigmaPaint, FigmaStyle} from './figma-schema.js'
+import type {
+  FigmaBounds,
+  FigmaColor,
+  FigmaEffect,
+  FigmaNode,
+  FigmaNodesDocument,
+  FigmaPaint,
+  FigmaStyle,
+} from './figma-schema.js'
 
 const UNMEASURED = 0
 const REGULAR_WEIGHT = 400
@@ -83,6 +96,24 @@ const FITS: Readonly<Record<string, FomFit>> = {
   STRETCH: 'none',
 }
 
+const NOTHING = 0
+
+const STROKE_ALIGNS: Readonly<Record<string, FomStrokeAlign>> = {
+  INSIDE: 'inside',
+  CENTER: 'center',
+  OUTSIDE: 'outside',
+}
+
+const SHADOW_LAYERS: Readonly<Record<string, FomShadow['layer']>> = {
+  DROP_SHADOW: 'drop-shadow',
+  INNER_SHADOW: 'inner-shadow',
+}
+
+const BLUR_LAYERS: Readonly<Record<string, FomBlur['layer']>> = {
+  LAYER_BLUR: 'layer-blur',
+  BACKGROUND_BLUR: 'background-blur',
+}
+
 const seen = (drawn: {readonly visible?: boolean | undefined}): boolean => drawn.visible !== false
 
 const visibleFills = (node: FigmaNode): readonly FigmaPaint[] => (node.fills ?? []).filter(seen)
@@ -133,6 +164,50 @@ const readPaint = (paint: FigmaPaint): readonly FomPaint[] => {
     return [{layer: 'gradient', angle: readAngle(paint), stops: readStops(paint)}]
   return []
 }
+
+const readStrokeSides = (node: FigmaNode): Insets | null => {
+  const held = node.individualStrokeWeights
+  if (held === undefined) return null
+  return {
+    top: held.top ?? NOTHING,
+    right: held.right ?? NOTHING,
+    bottom: held.bottom ?? NOTHING,
+    left: held.left ?? NOTHING,
+  }
+}
+
+const drawsAnywhere = (weight: number, sides: Insets | null): boolean =>
+  weight > NOTHING || (sides !== null && Object.values(sides).some((side) => side > NOTHING))
+
+const readStroke = (node: FigmaNode): FomStroke | null => {
+  const paints = (node.strokes ?? []).filter(seen).flatMap(readPaint)
+  if (paints.length === NOTHING) return null
+  const sides = readStrokeSides(node)
+  const weight = node.strokeWeight ?? NOTHING
+  if (!drawsAnywhere(weight, sides)) return null
+  return {align: STROKE_ALIGNS[node.strokeAlign ?? ''] ?? 'inside', weight, sides, paints}
+}
+
+const readEffect = (effect: FigmaEffect): readonly FomEffect[] => {
+  const shadow = SHADOW_LAYERS[effect.type]
+  if (shadow !== undefined) {
+    if (effect.color === undefined) return []
+    return [
+      {
+        layer: shadow,
+        x: effect.offset?.x ?? NOTHING,
+        y: effect.offset?.y ?? NOTHING,
+        blur: effect.radius ?? NOTHING,
+        spread: effect.spread ?? NOTHING,
+        color: readColor(effect.color, undefined),
+      },
+    ]
+  }
+  const blur = BLUR_LAYERS[effect.type]
+  return blur === undefined ? [] : [{layer: blur, radius: effect.radius ?? NOTHING}]
+}
+
+const readEffects = (node: FigmaNode): readonly FomEffect[] => (node.effects ?? []).filter(seen).flatMap(readEffect)
 
 const readLineHeight = (style: FigmaStyle, size: number): number =>
   style.lineHeightUnit === PIXELS ? (style.lineHeightPx ?? size) : size
@@ -214,6 +289,9 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
     box: boxIn(bounds, origin),
     text: readTextRun(node),
     fills: visibleFills(node).flatMap(readPaint),
+    stroke: readStroke(node),
+    effects: readEffects(node),
+    opacity: node.opacity ?? null,
     autoLayout: readAutoLayout(node),
     reflow: readReflowStatement(node.reflow),
     sizing: readSizing(node),
@@ -266,14 +344,20 @@ const filledNode = (
 ): FomNode => {
   const children = live.children.map((child) => filledNode(child, stored, facts, byKey))
   const held = stored[live.key]
-  const takes = (fact: UnreadFact): boolean => held !== undefined && facts.has(fact)
+  const read = (fact: UnreadFact): FomNode => (held !== undefined && facts.has(fact) ? held : live)
+  const said = read('text')
+  const painted = read('fills')
+  const laid = read('autoLayout')
   const content = {
     name: live.name,
     kind: live.kind,
     box: live.box,
-    text: takes('text') ? (held?.text ?? null) : live.text,
-    fills: takes('fills') ? (held?.fills ?? []) : live.fills,
-    autoLayout: takes('autoLayout') ? (held?.autoLayout ?? null) : live.autoLayout,
+    text: said.text,
+    fills: painted.fills,
+    stroke: painted.stroke,
+    effects: painted.effects,
+    opacity: painted.opacity,
+    autoLayout: laid.autoLayout,
     reflow: live.reflow,
     sizing: live.sizing,
     constraints: live.constraints,
