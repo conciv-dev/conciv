@@ -131,8 +131,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const readerWentSomewhere = (): boolean =>
     landedOffset === undefined &&
-    !liveAtEnd() &&
-    (readerInput.state() === 'touched' || readerInput.state() === 'holding')
+    (readerInput.state() === 'touched' || readerInput.state() === 'holding') &&
+    (!liveAtEnd() || untrack(() => reader.direction) === 'backward')
 
   const landOnEnd = (): void => {
     if (readerWentSomewhere() || readerInput.state() === 'gliding-to-end') return
@@ -228,7 +228,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const settleLanding = (element: HTMLElement): void => {
-    if (readerInput.state() !== 'holding' && liveAtEnd()) takeLanding(element)
+    if (readerInput.state() !== 'holding' && liveAtEnd() && !readerWentSomewhere()) takeLanding(element)
     if (!stillOnTheLanding(element)) releaseOrReland()
   }
 
@@ -338,12 +338,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const onThreadResized = (): void => {
-    const element = config.scrollElement()
-    if (!element?.isConnected || readerInput.state() === 'holding' || !landingIsOurs()) {
-      syncAtEnd()
-      return
-    }
-    pinToEnd(element)
+    if (landingIsOurs()) landOnEnd()
+    syncAtEnd()
   }
 
   const sync = () => {
