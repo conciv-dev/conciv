@@ -34,8 +34,7 @@ function useSearchOpen(): () => boolean {
 export function usePanelOpen(): () => boolean {
   const searchOpen = useSearchOpen()
   const onPanel = latestMatch({to: '/panel', fuzzy: true})
-  const onClosed = latestMatch({to: '/'})
-  return () => searchOpen() && (onPanel() || onClosed())
+  return () => searchOpen() && onPanel()
 }
 
 function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?: typeof SYSTEM_MOVE}): Promise<void> {
