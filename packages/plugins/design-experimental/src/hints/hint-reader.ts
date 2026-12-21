@@ -1,6 +1,6 @@
 import {RelationSchema, type Absent, type Spaced} from './amount.js'
 import {paintProperty, readDesignFill, readPageFill, scoreColor} from '../check/color-scorer.js'
-import {readDifference, readWords} from '../check/text-scorer.js'
+import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import type {Escape} from './escape.js'
 import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
@@ -466,8 +466,9 @@ const readSays = (input: {
   readonly design: Ref
   readonly node: FomNode
   readonly dom: DomNode
+  readonly parents: Ancestry
 }): readonly Hint[] => {
-  const words = readWords({node: input.node, dom: input.dom})
+  const words = readWords({node: input.node, dom: input.dom, parents: input.parents})
   if (words === null) return []
   const difference = readDifference(words)
   if (difference === null) return []
@@ -549,6 +550,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       const at = keys.get(child)
       if (at !== undefined) parents.set(at, node)
     }
+  const pageParents = readDomParents(reading.page)
   const held = readRegionKeys(reading.design, reading.region)
   const hints = [...held].flatMap((key): readonly Hint[] => {
     const found = partnered.get(key)
@@ -560,7 +562,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const typed = [
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
-      ...readSays({target, design, node, dom}),
+      ...readSays({target, design, node, dom, parents: pageParents}),
     ]
     const container =
       layout === null
