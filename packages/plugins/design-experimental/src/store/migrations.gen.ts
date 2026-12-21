@@ -194,5 +194,39 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797850873000,
     "hash": "d6da0419ad5a7bec23e3b65a52cfb735f57316cace360a6ec1c935adf0813ec3",
     "name": "20261221110113_probes_absent_is_not_zero"
+  },
+  {
+    "sql": [
+      "PRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_ballots` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` integer NOT NULL,\n\t`at` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`left_key` text NOT NULL,\n\t`candidate_key` text NOT NULL,\n\t`score` real NOT NULL,\n\t`terms` text NOT NULL,\n\t`won` integer NOT NULL,\n\tCONSTRAINT `fk_ballots_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),\n\tCONSTRAINT `fk_ballots_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`)\n);\n",
+      "\nINSERT INTO `__new_ballots`(`seq`, `target_id`, `revision`, `at`, `kind`, `left_key`, `candidate_key`, `score`, `terms`, `won`) SELECT `seq`, `target_id`, `revision`, `at`, `kind`, `left_key`, `candidate_key`, `score`, `terms`, `won` FROM `ballots`;",
+      "\nDROP TABLE `ballots`;",
+      "\nALTER TABLE `__new_ballots` RENAME TO `ballots`;",
+      "\nPRAGMA foreign_keys=ON;",
+      "\nPRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_edges` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` integer NOT NULL,\n\t`at` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`left_object` text NOT NULL,\n\t`right_object` text,\n\t`left_key` text NOT NULL,\n\t`right_key` text,\n\t`state` text NOT NULL,\n\t`runs` integer NOT NULL,\n\t`missing` integer NOT NULL,\n\t`relation` text,\n\t`confidence` real,\n\t`margin` real,\n\t`pinned` integer,\n\t`reason` text,\n\t`reason_detail` text,\n\t`moved_from` text,\n\t`moved_why` text,\n\tCONSTRAINT `fk_edges_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),\n\tCONSTRAINT `fk_edges_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`),\n\tCONSTRAINT `fk_edges_left_object_objects_object_id_fk` FOREIGN KEY (`left_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT `fk_edges_right_object_objects_object_id_fk` FOREIGN KEY (`right_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT \"edges_shape\" CHECK((\"state\" = 'orphan' and \"right_key\" is null and \"right_object\" is null and \"relation\" is null and \"confidence\" is null and \"margin\" is null and \"pinned\" is null and \"reason\" is null) or (\"state\" <> 'orphan' and \"right_key\" is not null and \"right_object\" is not null and \"relation\" is not null and \"confidence\" is not null and \"margin\" is not null and \"pinned\" is not null and \"reason\" is not null))\n);\n",
+      "\nINSERT INTO `__new_edges`(`seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `left_key`, `right_key`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `pinned`, `reason`, `reason_detail`, `moved_from`, `moved_why`) SELECT `seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `left_key`, `right_key`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `pinned`, `reason`, `reason_detail`, `moved_from`, `moved_why` FROM `edges`;",
+      "\nDROP TABLE `edges`;",
+      "\nALTER TABLE `__new_edges` RENAME TO `edges`;",
+      "\nPRAGMA foreign_keys=ON;",
+      "\nPRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_observations` (\n\t`object_id` text NOT NULL,\n\t`revision` integer NOT NULL,\n\t`observation` text NOT NULL,\n\t`width` integer NOT NULL,\n\t`width_from` integer NOT NULL,\n\t`width_to` integer NOT NULL,\n\t`width_from_edge` text DEFAULT 'range' NOT NULL,\n\t`width_to_edge` text DEFAULT 'range' NOT NULL,\n\t`parent_key` text,\n\t`name` text,\n\t`box_x` real,\n\t`box_y` real,\n\t`box_w` real,\n\t`box_h` real,\n\t`text` text,\n\t`fingerprint` text,\n\t`unit_key` text,\n\t`facts` text,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `observations_pk` PRIMARY KEY(`object_id`, `revision`, `observation`),\n\tCONSTRAINT `fk_observations_object_id_objects_object_id_fk` FOREIGN KEY (`object_id`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT `fk_observations_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`)\n);\n",
+      "\nINSERT INTO `__new_observations`(`object_id`, `revision`, `observation`, `width`, `width_from`, `width_to`, `width_from_edge`, `width_to_edge`, `parent_key`, `name`, `box_x`, `box_y`, `box_w`, `box_h`, `text`, `fingerprint`, `unit_key`, `facts`, `at`) SELECT `object_id`, `revision`, `observation`, `width`, `width_from`, `width_to`, `width_from_edge`, `width_to_edge`, `parent_key`, `name`, `box_x`, `box_y`, `box_w`, `box_h`, `text`, `fingerprint`, `unit_key`, `facts`, `at` FROM `observations`;",
+      "\nDROP TABLE `observations`;",
+      "\nALTER TABLE `__new_observations` RENAME TO `observations`;",
+      "\nPRAGMA foreign_keys=ON;",
+      "\nPRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_designs` (\n\t`file` text NOT NULL,\n\t`node` text NOT NULL,\n\t`version` text,\n\t`document` text NOT NULL,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `designs_pk` PRIMARY KEY(`file`, `node`, `version`)\n);\n",
+      "\nINSERT INTO `__new_designs`(`file`, `node`, `version`, `document`, `at`) SELECT `file`, `node`, `version`, `document`, `at` FROM `designs`;",
+      "\nDROP TABLE `designs`;",
+      "\nALTER TABLE `__new_designs` RENAME TO `designs`;",
+      "\nPRAGMA foreign_keys=ON;",
+      "\nCREATE UNIQUE INDEX `ballots_pair` ON `ballots` (`target_id`,`revision`,`kind`,`left_key`,`candidate_key`);",
+      "\nCREATE UNIQUE INDEX `edges_pair` ON `edges` (`target_id`,`revision`,`kind`,`left_key`,coalesce(\"right_key\", ''));"
+    ],
+    "bps": true,
+    "folderMillis": 1797856122000,
+    "hash": "20e90818cd08f1dc7a2e7c4b7cc7b970e4ddfb0796afbba673bfc82a0ebc9d76",
+    "name": "20261221122842_revision_is_a_run"
   }
 ]
