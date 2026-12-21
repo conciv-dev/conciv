@@ -8,6 +8,7 @@ import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/m
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {FomPaint} from '../../src/model/paint.js'
 import type {PageStamp} from '../../src/page/stamps.js'
+import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
 
@@ -103,6 +104,7 @@ describe('a colour the design states is read against the colour the page paints'
   const read = (input: {
     readonly fills: readonly FomPaint[]
     readonly properties: Readonly<Record<string, string>>
+    readonly dialect?: Dialect
   }) => {
     const edges = [pairedTo('0:1', '0')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
@@ -114,7 +116,7 @@ describe('a colour the design states is read against the colour the page paints'
       page,
       cssom,
       mapping,
-      dialect: DIALECT,
+      dialect: input.dialect ?? DIALECT,
       resolver: ladderResolver,
       unit: null,
       region: REGION,
@@ -130,9 +132,10 @@ describe('a colour the design states is read against the colour the page paints'
       },
       null,
     ).deltas
+    const painted = (kind: string): boolean => kind === 'paint' || kind === 'escape'
     return {
-      hints: hints.filter((hint) => hint.kind === 'paint'),
-      deltas: deltas.filter((delta) => delta.hint.kind === 'paint'),
+      hints: hints.filter((hint) => painted(hint.kind)),
+      deltas: deltas.filter((delta) => painted(delta.hint.kind)),
     }
   }
 
@@ -152,11 +155,39 @@ describe('a colour the design states is read against the colour the page paints'
     ])
   })
 
-  it('says nothing about a region the page paints the colour the design states', () => {
-    const built = read({fills: SURFACE, properties: {'background-color': 'rgb(17, 17, 17)'}})
+  it('asks in raw colour where the project names no token for the colour the design states, rather than withholding a difference it read', () => {
+    const built = read({
+      fills: SURFACE,
+      properties: {'background-color': 'rgb(255, 255, 255)'},
+      dialect: NO_DIALECT,
+    })
 
-    expect(built.hints).toEqual([])
-    expect(built.deltas).toEqual([])
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'escape',
+        target: {model: 'dom', key: '0'},
+        design: {model: 'fom', key: '0:1'},
+        property: 'background-color',
+        why: 'the design states #111111 for background-color, and the project names no color token within 1 delta E of it',
+      },
+    ])
+    expect(built.deltas).toMatchObject([
+      {honoured: 'violated', observed: 'rgb(255, 255, 255)', pair: {left: {key: '0:1'}}},
+    ])
+  })
+
+  it('says nothing about a region the page paints the colour the design states, whether or not the project names it', () => {
+    const named = read({fills: SURFACE, properties: {'background-color': 'rgb(17, 17, 17)'}})
+    const unnamed = read({
+      fills: SURFACE,
+      properties: {'background-color': 'rgb(17, 17, 17)'},
+      dialect: NO_DIALECT,
+    })
+
+    expect(unnamed.hints).toEqual([])
+    expect(unnamed.deltas).toEqual([])
+    expect(named.hints).toEqual([])
+    expect(named.deltas).toEqual([])
   })
 
   it('says nothing where the page has no colour to read, rather than reporting a difference against nothing', () => {

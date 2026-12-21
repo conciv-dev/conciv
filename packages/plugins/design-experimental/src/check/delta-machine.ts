@@ -210,7 +210,10 @@ const score = (input: {
   const {hint} = input
   const extent = Math.max(box.w, box.h)
   if (hint.kind === 'flow') return scoreFlow(hint, style)
-  if (hint.kind === 'escape') return scoreEscape(hint, style, extent)
+  if (hint.kind === 'escape')
+    return PAINT_PROPERTIES.includes(hint.property)
+      ? painted({agreements: input.agreements, target: input.target, style})
+      : scoreEscape(hint, style, extent)
   if (hint.kind === 'gap')
     return grouping({
       agreement: agreementAt({agreements: input.agreements, key: input.target, property: GAP_PROPERTY}),

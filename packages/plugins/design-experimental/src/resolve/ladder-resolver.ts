@@ -1,5 +1,5 @@
 import {Layer} from 'effect'
-import {deltaE2000, readLab, type Lab} from '../check/color-scorer.js'
+import {deltaE2000, readLab, writtenColor, type Lab} from '../check/color-scorer.js'
 import type {Components} from '../model/paint.js'
 import type {Relation} from '../hints/amount.js'
 import type {Dialect, DesignValue, Resolved, TokenEntry, TokenRole, UtilityEntry} from '../model/dialect.js'
@@ -67,7 +67,7 @@ const resolveColour = (input: {
   return {
     tier: 'escape',
     px: NO_LENGTH,
-    why: `the project names no color token within ${MEASURED_TOLERANCES.color.flatAreaDeltaE2000} delta E of the colour the design states for ${input.property}`,
+    why: `the design states ${writtenColor(input.color)} for ${input.property}, and the project names no color token within ${MEASURED_TOLERANCES.color.flatAreaDeltaE2000} delta E of it`,
   }
 }
 

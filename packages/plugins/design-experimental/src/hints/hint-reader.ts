@@ -489,6 +489,16 @@ const readPaint = (input: {
     dialect: input.reading.dialect,
     unit: input.reading.unit,
   })
+  if (resolved.tier === 'escape')
+    return [
+      escapes({
+        target: input.target,
+        design: input.design,
+        property,
+        px: resolved.px,
+        why: resolved.why,
+      }),
+    ]
   if (resolved.tier !== 'token') return []
   const paint: Paint = {
     kind: 'paint',
