@@ -9,6 +9,10 @@ export const ComponentTierSchema = z.enum(['kit', 'app'])
 
 export type ComponentTier = z.infer<typeof ComponentTierSchema>
 
+export const ComponentRoleSchema = z.enum(['part', 'page'])
+
+export type ComponentRole = z.infer<typeof ComponentRoleSchema>
+
 export const ComponentPropSchema = z.strictObject({
   name: PropShapeSchema.shape.name,
   kind: PropShapeSchema.shape.kind,
@@ -38,6 +42,7 @@ export type ComponentRank = z.infer<typeof ComponentRankSchema>
 
 export const ComponentSchema = z.strictObject({
   name: z.string().min(1),
+  role: ComponentRoleSchema,
   tier: ComponentTierSchema.nullable(),
   specifier: z.string().min(1),
   pkg: z.string().nullable(),

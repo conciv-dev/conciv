@@ -12,6 +12,7 @@ describe('a design frame is related to the component the code renders', () => {
     over: {readonly props?: readonly ComponentProp[]; readonly specifier?: string} = {},
   ): Component => ({
     name,
+    role: 'part',
     tier: 'kit',
     specifier: over.specifier ?? '@acme/ui',
     pkg: '@acme/ui',
@@ -83,6 +84,7 @@ describe('a design frame is related to the component the code renders', () => {
         box: null,
         text: null,
         fingerprint: null,
+        appearance: null,
         unitKey: null,
         facts: null,
       },

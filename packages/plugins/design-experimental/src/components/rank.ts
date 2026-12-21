@@ -4,12 +4,13 @@ import type {
   ComponentMark,
   ComponentProp,
   ComponentRank,
+  ComponentRole,
   ComponentTier,
   Ranking,
   Unresolved,
 } from '../model/component.js'
 import type {PropShape} from '../model/nodes.js'
-import {identityKey, identityName, rankComponents} from './ranking.js'
+import {identityKey, identityName, pageComponents, rankComponents} from './ranking.js'
 import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
 
 const MAX_LISTED_PROPS = 6
@@ -25,6 +26,8 @@ const RELATIVE_MARK = '.'
 const TIER_ORDER: readonly ComponentTier[] = ['kit', 'app']
 
 const UNPLACED = TIER_ORDER.length
+
+const ROLE_ORDER: readonly ComponentRole[] = ['part', 'page']
 
 const MARK_ORDER: readonly (ComponentMark | null)[] = ['prefer', null, 'do-not-use']
 
@@ -130,12 +133,14 @@ const componentFrom = (input: {
   readonly one: Accrued
   readonly mark: ComponentMark | null
   readonly rank: ComponentRank
+  readonly role: ComponentRole
 }): Component => {
   const {one} = input
   const specifier = specifierFor(one)
   const tier = tierFor(one)
   return {
     name: one.name,
+    role: input.role,
     tier,
     specifier,
     pkg: one.pkg,
@@ -156,6 +161,7 @@ const ranked = (components: readonly Component[]): readonly Component[] =>
   [...components].toSorted(
     (first, second) =>
       MARK_ORDER.indexOf(first.mark) - MARK_ORDER.indexOf(second.mark) ||
+      ROLE_ORDER.indexOf(first.role) - ROLE_ORDER.indexOf(second.role) ||
       tierPlace(first.tier) - tierPlace(second.tier) ||
       second.rank.score - first.rank.score ||
       second.renders - first.renders ||
@@ -190,9 +196,15 @@ export const readCatalog = (input: {
   const held = new Map<string, Accrued>()
   for (const module of input.modules) accrueModule(held, module)
   const ranks = rankComponents({modules: input.modules, ranking: input.ranking, nodes: [...held.keys()]})
+  const pages = pageComponents(input.modules)
   return ranked(
     [...held.entries()].map(([key, one]) =>
-      componentFrom({one, mark: input.marks[one.name] ?? null, rank: ranks.get(key) ?? NO_RANK}),
+      componentFrom({
+        one,
+        mark: input.marks[one.name] ?? null,
+        rank: ranks.get(key) ?? NO_RANK,
+        role: pages.has(key) ? 'page' : 'part',
+      }),
     ),
   )
 }
