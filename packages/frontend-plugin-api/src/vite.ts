@@ -1,7 +1,8 @@
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
-import {build, parseAst, type Environment, type Plugin} from 'vite'
+import {build, type Environment, type Plugin} from 'vite'
 import solid from 'vite-plugin-solid'
+import {appGraphSource, splitSetup, type Lang} from './early-split.js'
 import {pluginSharedModules, pluginWindowModules} from './modules.js'
 
 export interface ExperimentalOptions {
@@ -24,11 +25,7 @@ const DEFAULT_APP_FILE = 'dist/runtime-entry.js'
 
 const APP_ENTRY = '__conciv-app-graph.tsx'
 
-const IDENTIFIER = /[A-Za-z_$][\w$]*/gu
-
 const APP_GRAPH_MODULES = /^(effect|solid-js|zod|@conciv)([/]|$)/u
-
-type Lang = 'js' | 'jsx' | 'ts' | 'tsx'
 
 function langOf(file: string): Lang {
   const extension = path.extname(file)
@@ -48,91 +45,11 @@ function queryOf(id: string): string {
   return mark === -1 ? '' : id.slice(mark + 1)
 }
 
-type Range = {readonly start: number; readonly end: number}
+function afterComma(code: string, end: number): number {
+  const rest = code.slice(end)
+  const spaces = rest.length - rest.trimStart().length
 
-type Statement = ReturnType<typeof parseAst>['body'][number]
-
-type Declared = Extract<Statement, {type: 'ExportDefaultDeclaration'}>['declaration']
-
-type Callee = Extract<Declared, {type: 'CallExpression'}>['callee']
-
-function nameOf(callee: Callee): string {
-  if (callee.type === 'Identifier') return callee.name
-  if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier') return callee.property.name
-
-  return ''
-}
-
-function definedObject(statement: Statement) {
-  const declared: readonly (Declared | null | undefined)[] =
-    statement.type === 'VariableDeclaration'
-      ? statement.declarations.map((declarator) => declarator.init)
-      : [statement.type === 'ExportDefaultDeclaration' ? statement.declaration : undefined]
-  const call = declared.find((init) => init?.type === 'CallExpression' && nameOf(init.callee) === 'define')
-  const defined = call?.type === 'CallExpression' ? call.arguments[0] : undefined
-
-  return defined?.type === 'ObjectExpression' ? defined : undefined
-}
-
-type Defined = NonNullable<ReturnType<typeof definedObject>>
-
-function propertyNamed(defined: Defined, name: string) {
-  const property = defined.properties.find(
-    (candidate) => candidate.type === 'Property' && candidate.key.type === 'Identifier' && candidate.key.name === name,
-  )
-
-  return property?.type === 'Property' ? property : undefined
-}
-
-function parsedDefinition(code: string, lang: Lang) {
-  const program = parseAst(code, {lang}, `definition.${lang}`)
-
-  return {program, defined: program.body.map(definedObject).find((object) => object)}
-}
-
-function splitSetup(code: string, lang: Lang): Range | undefined {
-  const {defined} = parsedDefinition(code, lang)
-
-  if (defined === undefined || propertyNamed(defined, 'beforeRegister') === undefined) return undefined
-
-  return propertyNamed(defined, 'setup')
-}
-
-function appGraphSource(code: string, lang: Lang, id: string): string | undefined {
-  const {program, defined} = parsedDefinition(code, lang)
-  const before = defined === undefined ? undefined : propertyNamed(defined, 'beforeRegister')
-
-  if (defined === undefined || before === undefined) return undefined
-
-  const early = code.slice(before.value.start, before.value.end)
-  const used = new Set(early.match(IDENTIFIER))
-  const enforce = propertyNamed(defined, 'enforce')
-  const declared = enforce === undefined ? '' : `enforce: ${code.slice(enforce.value.start, enforce.value.end)}, `
-  const imports = program.body
-    .filter((statement) => statement.type === 'ImportDeclaration')
-    .filter((statement) => statement.specifiers.some((specifier) => used.has(specifier.local.name)))
-    .map((statement) => code.slice(statement.start, statement.end))
-  const key = JSON.stringify(id)
-
-  return [
-    ...imports,
-    '',
-    `const beforeRegister = ${early}`,
-    '',
-    `export const definition = {${declared}beforeRegister}`,
-    '',
-    `if (typeof document !== 'undefined') {`,
-    '  const early = (window.__concivEarly ??= {})',
-    '',
-    '  try {',
-    '    beforeRegister({})',
-    `    early[${key}] = {}`,
-    '  } catch (error) {',
-    `    early[${key}] = {error}`,
-    '  }',
-    '}',
-    '',
-  ].join('\n')
+  return rest.trimStart().startsWith(',') ? end + spaces + 1 : end
 }
 
 async function buildAppGraph(root: string, entry: string, appFile: string, source: string): Promise<void> {
@@ -165,13 +82,6 @@ async function buildAppGraph(root: string, entry: string, appFile: string, sourc
       },
     ],
   })
-}
-
-function afterComma(code: string, end: number): number {
-  const rest = code.slice(end)
-  const spaces = rest.length - rest.trimStart().length
-
-  return rest.trimStart().startsWith(',') ? end + spaces + 1 : end
 }
 
 function splitEntry(file: string): string {
