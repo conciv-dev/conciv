@@ -74,6 +74,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 84
+    "testBudget": 85
   }
 }

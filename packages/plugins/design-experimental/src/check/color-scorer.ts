@@ -506,6 +506,16 @@ const readSolid = (paints: readonly FomPaint[]): Color | null => {
 
 export type DesignFill = {readonly color: Components; readonly surface: Surface}
 
+const HEX_DIGITS = 2
+
+const hexChannel = (channel: number): string =>
+  Math.round(channel * BYTE_MAX)
+    .toString(HEX_RADIX)
+    .padStart(HEX_DIGITS, '0')
+
+export const writtenColor = (color: Components): string =>
+  `#${hexChannel(color.r)}${hexChannel(color.g)}${hexChannel(color.b)}`
+
 export const readDesignFill = (node: AnyNode): DesignFill | null => {
   if (!('fills' in node)) return null
   const solid = readSolid(node.fills)
