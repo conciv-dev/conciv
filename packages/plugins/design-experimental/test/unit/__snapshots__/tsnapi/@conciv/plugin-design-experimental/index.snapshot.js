@@ -103,7 +103,6 @@ export var GradientStopSchema /* const */
 export var heldOpenings /* const */
 export var HINT_KINDS /* const */
 export var HintSchema /* const */
-export var hostElement /* const */
 export var IconStepSchema /* const */
 export var insertAt /* const */
 export var JSX_EXTENSIONS /* const */
@@ -202,6 +201,7 @@ export var SITE_ATTRIBUTE /* const */
 export var Solver /* const */
 export var SpacingToleranceSchema /* const */
 export var Stabiliser /* const */
+export var stampable /* const */
 export var stampedCode /* const */
 export var stampEdges /* const */
 export var Stamper /* const */

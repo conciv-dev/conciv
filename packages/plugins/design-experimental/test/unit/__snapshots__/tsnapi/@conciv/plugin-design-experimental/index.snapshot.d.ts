@@ -4823,7 +4823,6 @@ export declare const HintSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   px: z.ZodNumber;
   why: z.ZodString;
 }, z.core.$strict>], "kind">;
-export declare const hostElement: (name: JSXElementName) => boolean;
 export declare const IconStepSchema: z.ZodEnum<{
   "icon-lg": "icon-lg";
   "icon-md": "icon-md";
@@ -5865,6 +5864,7 @@ export declare const SpacingToleranceSchema: z.ZodObject<{
   outrankedBy: z.ZodLiteral<"containment">;
 }, z.core.$strict>;
 export declare const Stabiliser: Context.Service<Stabiliser, Stabiliser>;
+export declare const stampable: (node: JSXOpeningElement) => boolean;
 export declare const stampedCode: (code: string, stamps: readonly Stamp[]) => string;
 export declare const stampEdges: (stamps: readonly PageStamp[]) => readonly Edge[];
 export declare const Stamper: Context.Service<Stamper, Stamper>;

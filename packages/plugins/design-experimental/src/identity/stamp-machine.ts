@@ -17,6 +17,8 @@ const NO_ARGUMENTS = 0
 
 const LIST_PROP = 'key'
 
+const FRAGMENT = 'Fragment'
+
 const BREAKS_LINE = /[\r\n]/u
 
 export const digest = (parts: readonly string[]): string =>
@@ -31,12 +33,6 @@ export const parseOpenings = (program: Program): readonly JSXOpeningElement[] =>
   const found: JSXOpeningElement[] = []
   new Visitor({JSXOpeningElement: (node) => void found.push(node)}).visit(program)
   return found
-}
-
-export const hostElement = (name: JSXElementName): boolean => {
-  if (name.type !== 'JSXIdentifier') return false
-  const first = name.name.charAt(0)
-  return first !== first.toUpperCase()
 }
 
 const attributeName = (attribute: JSXAttribute): string =>
@@ -62,6 +58,13 @@ export const declaredList = (node: JSXOpeningElement, code: string): string | nu
 }
 
 export const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
+
+const fragmentName = (name: JSXElementName): boolean =>
+  name.type === 'JSXIdentifier'
+    ? name.name === FRAGMENT
+    : name.type === 'JSXMemberExpression' && name.property.name === FRAGMENT
+
+export const stampable = (node: JSXOpeningElement): boolean => !fragmentName(node.name) && !declaresSite(node)
 
 const propKind = (attribute: JSXAttribute): PropShape['kind'] => {
   const {value} = attribute
