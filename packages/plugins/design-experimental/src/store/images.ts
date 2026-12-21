@@ -1,10 +1,11 @@
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {eq} from 'drizzle-orm'
-import {Clock, Effect, FileSystem} from 'effect'
+import {Clock, Effect, FileSystem, Layer} from 'effect'
 import type {DesignError} from '../errors/errors.js'
+import {ImageStore} from '../services/images.js'
 import {readPng, type Pixels} from '../raster/raster.js'
-import {storeFailed, type StoreDatabase} from './mapping-store.js'
+import {StoreDb, storeFailed, type StoreDatabase} from './mapping-store.js'
 import {images} from './store-schema.js'
 
 export type ImageRef = {
@@ -83,3 +84,14 @@ export const readImage = (input: {
     if (pixels === null) return {state: 'unread', digest, why: NOT_A_PNG}
     return {state: 'read', ref, pixels}
   })
+
+export const imageStoreLayer = (directory: string) =>
+  Layer.effect(ImageStore)(
+    Effect.gen(function* () {
+      const db = yield* StoreDb
+      const fs = yield* FileSystem.FileSystem
+      return {
+        keep: (input) => keepImage({db, directory, ...input}).pipe(Effect.provideService(FileSystem.FileSystem, fs)),
+      } satisfies ImageStore
+    }),
+  )

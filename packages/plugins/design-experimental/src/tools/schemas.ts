@@ -110,6 +110,40 @@ export const GetOutputSchema = z
 
 export type GetOutput = z.infer<typeof GetOutputSchema>
 
+export const LookLevelSchema = z.enum(['asset', 'shot', 'screen'])
+
+export type LookLevel = z.infer<typeof LookLevelSchema>
+
+export const LookedBoxSchema = z.strictObject({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
+
+export const LookedDifferenceSchema = z.strictObject({
+  level: LookLevelSchema,
+  target: RefSchema.nullable(),
+  design: RefSchema.nullable(),
+  box: LookedBoxSchema,
+  expectedByChance: z.number(),
+})
+
+export type LookedDifference = z.infer<typeof LookedDifferenceSchema>
+
+export const LookedUnreadSchema = z.strictObject({
+  level: LookLevelSchema,
+  at: RefSchema.nullable(),
+  reason: z.string().min(1),
+})
+
+export type LookedUnread = z.infer<typeof LookedUnreadSchema>
+
+export const LookedSchema = z.strictObject({
+  page: z.string().min(1).nullable(),
+  design: z.string().min(1).nullable(),
+  differences: z.array(LookedDifferenceSchema),
+  unattributed: z.array(LookedDifferenceSchema),
+  unread: z.array(LookedUnreadSchema),
+})
+
+export type Looked = z.infer<typeof LookedSchema>
+
 export const CheckInputSchema = z.object({region: RegionSchema, page: PageRefSchema.nullable()})
 
 export type CheckInput = z.infer<typeof CheckInputSchema>
@@ -122,6 +156,7 @@ export const CheckOutputSchema = z
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),
     honoured: z.array(RefSchema),
+    pixels: LookedSchema,
     unpaired: z.array(RefSchema),
     complete: z.boolean(),
     pending: z.array(RefSchema),

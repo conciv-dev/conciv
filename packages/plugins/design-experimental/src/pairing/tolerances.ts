@@ -33,3 +33,5 @@ export const GET_DEADLINE = {ms: 30_000}
 export const CHECK_DEADLINE = {ms: 15_000}
 
 export const MEASURE_RESERVE = {ms: 10_000}
+
+export const PIXELS_DEADLINE = {ms: 5_000}

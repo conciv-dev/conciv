@@ -23,7 +23,7 @@ export type Look = {
   readonly taken: Taken
 }
 
-export type Difference = {
+export type LevelDifference = {
   readonly level: Level
   readonly target: Ref | null
   readonly design: Ref | null
@@ -33,7 +33,7 @@ export type Difference = {
 
 export type UnreadLevel = {readonly level: Level; readonly at: Ref | null; readonly reason: string}
 
-export type Looking = {readonly differences: readonly Difference[]; readonly unread: readonly UnreadLevel[]}
+export type Looking = {readonly differences: readonly LevelDifference[]; readonly unread: readonly UnreadLevel[]}
 
 export type AssetCandidate = {readonly frame: Framed; readonly stated: string; readonly loaded: string}
 
@@ -231,7 +231,7 @@ const readLook = (input: {
   const framed = look.frames.map((frame) => ({...frame, box: scaleBox(frame.box, look.origin, scale)}))
   const rate = countDiffering(mask) / pixels
   const tests = look.frames.length + pixels
-  const differences = claimDifferences({mask, frames: framed}).flatMap((claim): readonly Difference[] => {
+  const differences = claimDifferences({mask, frames: framed}).flatMap((claim): readonly LevelDifference[] => {
     const expectedByChance = readExpectedByChance({tests, pixels: claim.pixels, differing: claim.differing, rate})
     if (expectedByChance >= input.tolerances.reportWhenExpectedByChanceBelow) return []
     return [
