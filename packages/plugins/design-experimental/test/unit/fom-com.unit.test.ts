@@ -24,7 +24,7 @@ describe('a design frame is related to the component the code renders', () => {
     props: [...(over.props ?? [])],
     imports: 2,
     renders: 4,
-    rank: {score: 0, usedBy: 0, routes: 0},
+    rank: {score: 0.5, usedBy: 2, routes: 1},
     mark: null,
   })
 

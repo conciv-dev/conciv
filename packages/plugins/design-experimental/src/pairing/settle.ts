@@ -163,21 +163,20 @@ const sayRelated = (input: {
   readonly catalogue: ComponentCatalog
   readonly related: Correspondence
 }) =>
-  Effect.zipRight(
-    input.related.dropped.length === NOTHING_DROPPED
-      ? Effect.void
-      : Log.warn('design kept a component correspondence out of the store because no producer named its node', {
-          route: input.route,
-          design: input.design,
-          dropped: input.related.dropped,
-        }),
-    Log.debug('design related the design to the components this project renders', {
+  Effect.gen(function* () {
+    if (input.related.dropped.length > NOTHING_DROPPED)
+      yield* Log.warn('design kept a component correspondence out of the store because no producer named its node', {
+        route: input.route,
+        design: input.design,
+        dropped: input.related.dropped,
+      })
+    yield* Log.debug('design related the design to the components this project renders', {
       route: input.route,
       design: input.design,
       components: input.catalogue.components.length,
       related: input.related.edges.length,
-    }),
-  )
+    })
+  })
 
 const MIN_DESIGN_WIDTH = 240
 
