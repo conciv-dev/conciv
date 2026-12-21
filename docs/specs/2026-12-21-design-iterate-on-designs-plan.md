@@ -59,6 +59,25 @@ it themselves.
 - [ ] One answer at one altitude, naming the component rather than a DOM key where a component is known.
 - [ ] `places` and the `place` hint kind are two vocabularies for the same thing; one goes. (lane `dxplacedupe`)
 
+## What "the thesis holds" currently means, and the rule that follows
+
+The thesis deviates five channels — retext, padding, gap, font size, fill — listed as `CHANNELS` in
+`test/utils/design-run.ts`. The vocabulary declares eighteen hint kinds. So the thesis proves five eighteenths of
+what this plugin can say, and every kind with no emitter is a channel the thesis cannot test at all, because there
+is nothing to deviate.
+
+The inventory above and the thesis are therefore the same list seen from two sides. The vocabulary cannot be
+widened without emitters, and an emitter cannot be trusted without a channel that deviates it.
+
+**A lane that adds a hint kind adds its thesis channel in the same commit.** A channel is a design node in the
+corpus target that states the property, a deviation that changes it on the page side, and the two assertions every
+other channel gets: the finding moves to `violated` at the node that moved, and nothing moves outside that node's
+subtree. Where the corpus target states no such property, the lane says which page would need re-recording rather
+than inventing one.
+
+Without that rule the vocabulary grows and the proof stays at five, which is how this plugin accumulated eight
+declared kinds that nobody ever deviated.
+
 ## The inventory of what is declared and not built
 
 Counted on 2026-12-21 by walking the code. This is capability that is specced, typed or half-built and does not
