@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readAgreements} from '../../src/check/stated-tree.js'
+import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
@@ -121,10 +121,12 @@ describe('a colour the design states is read against the colour the page paints'
       unit: null,
       region: REGION,
     })
+    const stated = readStated({design, page: measured, mapping})
     const deltas = deltaMachine(
       {
         hash: 'one',
-        agreements: readAgreements({design, page: measured, mapping}),
+        agreements: scoreAgreements(stated),
+        stated,
         hints,
         observed: [measured],
         pairs: edges,

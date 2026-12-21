@@ -269,13 +269,27 @@ export const readStated = (reading: StatedReading): StatedTree => {
 
 export type Agreements = Readonly<Record<string, Readonly<Record<string, Agreement>>>>
 
-export const readAgreements = (reading: StatedReading): Agreements =>
+export const scoreAgreements = (tree: StatedTree): Agreements =>
   Object.fromEntries(
-    Object.entries(readStated(reading).byPage).map(([key, properties]) => [
+    Object.entries(tree.byPage).map(([key, properties]) => [
       key,
       Object.fromEntries(Object.entries(properties).map(([property, one]) => [property, scoreStated(one)])),
     ]),
   )
+
+export type Lengths = {readonly design: number; readonly page: number}
+
+export const lengthAt = (input: {
+  readonly stated: StatedTree
+  readonly key: string
+  readonly property: string
+}): Lengths | null => {
+  const one = input.stated.byPage[input.key]?.[input.property]
+  if (one === undefined) return null
+  if (one.inset !== null) return {design: one.inset.design.around, page: one.inset.page.around}
+  if (one.spacing !== null) return {design: one.spacing.design.inside, page: one.spacing.page.inside}
+  return null
+}
 
 export const agreementAt = (input: {
   readonly agreements: Agreements

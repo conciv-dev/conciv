@@ -2,6 +2,7 @@ import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
 import type {Escape} from '../hints/escape.js'
 import type {Flow, Gap, Pad} from '../hints/flow.js'
 import {FONT_SIZE} from '../hints/hint-reader.js'
+import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
@@ -11,9 +12,10 @@ import type {CssomNode, Measured} from '../model/nodes.js'
 import type {Hashed} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
-import {agreementAt, GAP_PROPERTY, padProperty, type Agreements} from './stated-tree.js'
+import {scoreLength} from './spacing-scorer.js'
+import {agreementAt, GAP_PROPERTY, lengthAt, padProperty, type Agreements, type Lengths} from './stated-tree.js'
 import {TEXT_PROPERTY} from './text-scorer.js'
-import type {Agreement} from '../model/stated.js'
+import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = Hashed & {
   readonly agreements: Agreements
@@ -21,6 +23,7 @@ export type DeltaInput = Hashed & {
   readonly observed: readonly Measured[]
   readonly pairs: readonly Edge[]
   readonly region: Region
+  readonly stated: StatedTree
 }
 
 export type DeltaOutput = Hashed & {readonly deltas: readonly Delta[]}
@@ -30,6 +33,8 @@ export type DeltaMachine = Machine<DeltaInput, DeltaOutput>
 const {lengthPx, reportWhenExpectedByChanceBelow} = MEASURED_TOLERANCES
 
 const ONE = 1
+
+const NOTHING = 0
 
 const NO_DELTAS: readonly Delta[] = []
 
@@ -147,6 +152,30 @@ const grouping = (input: {
   alternatives: input.agreement === 'unstated' ? ONE : GROUPINGS,
 })
 
+const namedLength = (amount: Spaced, lengths: Lengths): number | null => {
+  if (amount === 'none') return NOTHING
+  return typeof amount === 'string' ? null : lengths.design
+}
+
+const spaced = (input: {
+  readonly amount: Spaced
+  readonly agreement: Agreement
+  readonly lengths: Lengths | null
+  readonly style: CssomNode
+  readonly properties: readonly string[]
+  readonly extent: number
+}): Outcome => {
+  const {lengths} = input
+  const named = lengths === null ? null : namedLength(input.amount, lengths)
+  if (lengths === null || named === null)
+    return grouping({agreement: input.agreement, style: input.style, properties: input.properties})
+  return {
+    verdict: VERDICTS[scoreLength({design: named, page: lengths.page})],
+    observed: observedIn(input.style, input.properties),
+    alternatives: bandsAcross(input.extent),
+  }
+}
+
 const sized = (input: {
   readonly agreement: Agreement
   readonly style: CssomNode
@@ -180,29 +209,42 @@ const said = (input: {readonly agreement: Agreement; readonly renders: string | 
   alternatives: input.agreement === 'unstated' ? ONE : SAME_WORDS_OR_NOT,
 })
 
-const AGREEMENT_RANK: Readonly<Record<Agreement, number>> = {unstated: 0, agrees: 1, differs: 2}
+const worst = (outcomes: readonly Outcome[]): Outcome => {
+  const [first, ...rest] = outcomes
+  if (first === undefined) return ABSENT
+  return rest.reduce((held, one) => (RANK[one.verdict] > RANK[held.verdict] ? one : held), first)
+}
 
-const worstAgreement = (held: readonly Agreement[]): Agreement =>
-  held.reduce((worse, one) => (AGREEMENT_RANK[one] > AGREEMENT_RANK[worse] ? one : worse), 'unstated')
-
-const padAgreement = (input: {
+const padSides = (input: {
   readonly hint: Pad
   readonly agreements: Agreements
+  readonly stated: StatedTree
   readonly target: string
-}): Agreement =>
-  worstAgreement(
-    INSET_SIDES.flatMap((side) =>
-      input.hint[side] === null
-        ? []
-        : [agreementAt({agreements: input.agreements, key: input.target, property: padProperty(side)})],
-    ),
-  )
+  readonly style: CssomNode
+  readonly extent: number
+}): readonly Outcome[] =>
+  INSET_SIDES.flatMap((side): readonly Outcome[] => {
+    const amount = input.hint[side]
+    if (amount === null) return []
+    const property = padProperty(side)
+    return [
+      spaced({
+        amount,
+        agreement: agreementAt({agreements: input.agreements, key: input.target, property}),
+        lengths: lengthAt({stated: input.stated, key: input.target, property}),
+        style: input.style,
+        properties: PAD_PROPERTIES,
+        extent: input.extent,
+      }),
+    ]
+  })
 
 const score = (input: {
   readonly hint: Hint
   readonly target: string
   readonly measured: Measured
   readonly agreements: Agreements
+  readonly stated: StatedTree
 }): Outcome | null => {
   const style = input.measured.cssom.byKey[input.target]
   const box = input.measured.dom.byKey[input.target]?.box
@@ -215,17 +257,25 @@ const score = (input: {
       ? painted({agreements: input.agreements, target: input.target, style})
       : scoreEscape(hint, style, extent)
   if (hint.kind === 'gap')
-    return grouping({
+    return spaced({
+      amount: hint.amount,
       agreement: agreementAt({agreements: input.agreements, key: input.target, property: GAP_PROPERTY}),
+      lengths: lengthAt({stated: input.stated, key: input.target, property: GAP_PROPERTY}),
       style,
       properties: GAP_PROPERTIES[hint.axis],
+      extent,
     })
-  if (hint.kind === 'pad')
-    return grouping({
-      agreement: padAgreement({hint, agreements: input.agreements, target: input.target}),
+  if (hint.kind === 'pad') {
+    const sides = padSides({
+      hint,
+      agreements: input.agreements,
+      stated: input.stated,
+      target: input.target,
       style,
-      properties: PAD_PROPERTIES,
+      extent,
     })
+    return sides.length === NOTHING ? unscored(style, PAD_PROPERTIES) : worst(sides)
+  }
   if (hint.kind === 'type')
     return sized({
       agreement: agreementAt({agreements: input.agreements, key: input.target, property: FONT_SIZE}),
@@ -242,12 +292,6 @@ const score = (input: {
   return ABSENT
 }
 
-const worst = (outcomes: readonly Outcome[]): Outcome => {
-  const [first, ...rest] = outcomes
-  if (first === undefined) return ABSENT
-  return rest.reduce((held, one) => (RANK[one.verdict] > RANK[held.verdict] ? one : held), first)
-}
-
 export const deltaMachine: DeltaMachine = (input, previous) => {
   if (previous !== null && previous.hash === input.hash) return previous
   const pairs = new Map<string, readonly Edge[]>()
@@ -262,7 +306,7 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const named = pairs.get(namedBy({target, design: hint.design.key})) ?? NO_PAIRS
     if (named.length === 0) return NO_DELTAS
     const scored = input.observed.flatMap((measured) => {
-      const outcome = score({hint, target, measured, agreements: input.agreements})
+      const outcome = score({hint, target, measured, agreements: input.agreements, stated: input.stated})
       return outcome === null ? [] : [outcome]
     })
     const outcome = worst(scored)

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {scoreStated} from '../../src/check/spacing-scorer.js'
-import {agreementAt, readAgreements, readStated} from '../../src/check/stated-tree.js'
+import {agreementAt, readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
@@ -165,7 +165,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     expect(walled?.spacing?.page.contained).toBe(true)
     expect(walled === undefined ? null : scoreStated(walled)).toBe('agrees')
 
-    const agreements = readAgreements({design: designTree([]), page: measure([]), mapping: pairs()})
+    const agreements = scoreAgreements(readStated({design: designTree([]), page: measure([]), mapping: pairs()}))
 
     expect(agreementAt({agreements, key: 'card', property: 'gap'})).toBe('differs')
     expect(agreementAt({agreements, key: 'root', property: 'gap'})).toBe('unstated')
@@ -185,11 +185,13 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
 
   it('states an agreement for every property it could compare, so a card whose padding keeps its grouping while its gap flips answers agrees for each padding side and differs for the gap, and answers nothing at all for a side the page never declared rather than lending it the gap verdict', () => {
     const sides = ['padding-top', 'padding-right', 'padding-bottom', 'padding-left']
-    const everySide = readAgreements({
-      design: paddedTree(),
-      page: measure(sides.map((property) => declared(property, '24px'))),
-      mapping: pairs(),
-    })
+    const everySide = scoreAgreements(
+      readStated({
+        design: paddedTree(),
+        page: measure(sides.map((property) => declared(property, '24px'))),
+        mapping: pairs(),
+      }),
+    )
 
     expect(everySide['card']).toEqual({
       gap: 'differs',
@@ -199,11 +201,9 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
       'padding-left': 'agrees',
     })
 
-    const oneSide = readAgreements({
-      design: paddedTree(),
-      page: measure([declared('padding-top', '24px')]),
-      mapping: pairs(),
-    })
+    const oneSide = scoreAgreements(
+      readStated({design: paddedTree(), page: measure([declared('padding-top', '24px')]), mapping: pairs()}),
+    )
 
     expect(oneSide['card']).toEqual({gap: 'differs', 'padding-top': 'agrees'})
     expect(agreementAt({agreements: oneSide, key: 'card', property: 'padding-left'})).toBe('unstated')
