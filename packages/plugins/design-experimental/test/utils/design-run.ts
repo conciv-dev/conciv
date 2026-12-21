@@ -26,7 +26,7 @@ import {
   type Seen,
   type Standing,
 } from '../../src/model/mapping.js'
-import type {AnyNode, CssomNode, DomNode, Measured} from '../../src/model/nodes.js'
+import type {AnyNode, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {readCssom} from '../../src/page/cssom-reader.js'
 import {readDom} from '../../src/page/dom-reader.js'
@@ -136,6 +136,23 @@ export type Finding = {
   readonly observed: string | null
 }
 
+export const CHANNELS: readonly ['retext', 'padding', 'gap', 'font size', 'fill'] = [
+  'retext',
+  'padding',
+  'gap',
+  'font size',
+  'fill',
+]
+
+export type Channel = (typeof CHANNELS)[number]
+
+export type Target = {
+  readonly channel: Channel
+  readonly design: string
+  readonly page: string | null
+  readonly fact: string
+}
+
 export type RunRow = typeof runs.$inferSelect
 
 export type RunRecord = {
@@ -157,7 +174,67 @@ export type RunRecord = {
   readonly hints: Readonly<Record<string, number>>
   readonly verdict: Verdict
   readonly findings: readonly Finding[]
+  readonly targets: readonly Target[]
   readonly gaps: readonly string[]
+}
+
+const statedText = (node: FomNode): string | null =>
+  node.text === null ? null : `states the text ${JSON.stringify(node.text.content)}`
+
+const statedSize = (node: FomNode): string | null =>
+  node.text === null ? null : `states font-size ${String(node.text.typography.size)}px`
+
+const statedPadding = (node: FomNode): string | null => {
+  const padding = node.autoLayout?.padding ?? null
+  if (padding === null) return null
+  return `states padding ${[padding.top, padding.right, padding.bottom, padding.left].map(String).join('/')} px`
+}
+
+const statedGap = (node: FomNode): string | null => {
+  const layout = node.autoLayout
+  if (layout === null || layout.gap === null) return null
+  return `states a ${String(layout.gap)}px gap along the ${layout.axis}`
+}
+
+const statedPaint = (node: FomNode): string | null => {
+  const [paint] = node.fills
+  if (paint === undefined) return null
+  if (paint.layer !== 'solid') return `states a ${paint.layer} paint`
+  const {color} = paint
+  return `states the solid paint rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
+}
+
+const STATES: Readonly<Record<Channel, (node: FomNode) => string | null>> = {
+  retext: statedText,
+  padding: statedPadding,
+  gap: statedGap,
+  'font size': statedSize,
+  fill: statedPaint,
+}
+
+const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
+
+const inDesignOrder = (node: FomNode): readonly FomNode[] => [node, ...node.children.flatMap(inDesignOrder)]
+
+const readTargets = (input: {readonly design: Tree<FomNode>; readonly mapping: Mapping}): readonly Target[] => {
+  const paired = new Map(
+    input.mapping.edges.flatMap((edge) => {
+      if (edge.kind !== 'fom-dom') return []
+      const standing = input.mapping.at(edgeStanding(edge))
+      if (standing === null || !PAIRED_STATES.includes(standing.state)) return []
+      return [[edge.left.key, edge.right.key] as const]
+    }),
+  )
+  const ordered = inDesignOrder(input.design.root)
+  return CHANNELS.flatMap((channel): readonly Target[] => {
+    const states = STATES[channel]
+    const [first] = ordered.flatMap((node) => {
+      const fact = states(node)
+      return fact === null ? [] : [{design: node.key, fact}]
+    })
+    if (first === undefined) return []
+    return [{channel, design: first.design, page: paired.get(first.design) ?? null, fact: first.fact}]
+  })
 }
 
 const RUN_GAPS: readonly string[] = [
@@ -166,6 +243,7 @@ const RUN_GAPS: readonly string[] = [
   'a deviation is composed into the Measurer in test, because EditSchema states no declaration edit',
   'stages: the timings are the ones settleTarget wrote, so measureMs times reading a recording, not a browser',
   'unpairedRight: counted by the harness from the page tree, because no standing is kept for the page side',
+  'fill: no hint of kind paint is emitted anywhere in src, so a repaint of the page has no finding to move',
 ]
 
 export type Restyle = {
@@ -381,6 +459,7 @@ const runDesign = (input: RunInput) =>
         .toSorted((one, other) =>
           `${one.design}|${one.page}|${one.kind}`.localeCompare(`${other.design}|${other.page}|${other.kind}`),
         ),
+      targets: readTargets({design, mapping}),
       gaps: RUN_GAPS,
     } satisfies RunRecord
   })
@@ -487,5 +566,9 @@ export const formatRun = (record: RunRecord): string =>
       .map(([kind, count]) => `${kind}=${count}`)
       .join(' ')}`,
     ...record.findings.map((finding) => `  ${finding.design}/${finding.page} ${finding.kind}: ${stated(finding)}`),
+    ...record.targets.map(
+      (target) =>
+        `  target ${target.channel} design ${target.design} page ${target.page ?? 'unpaired'}, ${target.fact}`,
+    ),
     ...record.gaps.map((gap) => `  gap ${gap}`),
   ].join('\n')

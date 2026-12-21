@@ -3,9 +3,11 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {DesignRef} from '../../src/tools/schemas.js'
 import {
   baselineDesign,
+  CHANNELS,
   formatRun,
   movedBetween,
   sweepDesign,
+  type Channel,
   type Deviation,
   type RunRecord,
   type Scenario,
@@ -19,11 +21,6 @@ describe('the check reports where the page departs from the design it was built 
   const DESIGN: DesignRef = {file: 'figma3-tagged-nodes', node: '0:1'}
 
   const BEYOND_BASELINE = '2'
-
-  const pairedPage = (record: RunRecord): string => {
-    const [finding] = record.findings
-    return finding?.page ?? record.region.key
-  }
 
   const retext = (page: string): Deviation => ({
     edit: {does: 'retext', side: 'right', target: {model: 'dom', key: page}, to: 'Nothing like what it said'},
@@ -45,6 +42,14 @@ describe('the check reports where the page departs from the design it was built 
     restyle: {key: page, property: 'background-color', value: '#ededed', moves: 'none', by: 0},
   })
 
+  const deviations: Readonly<Record<Channel, (page: string) => Deviation>> = {
+    retext,
+    padding: padded,
+    gap: spread,
+    'font size': smaller,
+    fill: repainted,
+  }
+
   const onlyAt = (record: RunRecord, baseline: RunRecord, page: string): readonly string[] =>
     movedBetween(baseline, record)
       .filter((move) => move.page !== page)
@@ -61,8 +66,6 @@ describe('the check reports where the page departs from the design it was built 
       directory: tempDir('design-thesis-baseline-'),
       run: {route: ROUTE, design: DESIGN, by: 'test'},
     })
-    const page = pairedPage(baseline)
-
     expect(baseline.paired).toBe(true)
     expect(baseline.revision).toBe('1')
     expect(baseline.facts.structure).toBe('flat-assignment')
@@ -71,13 +74,16 @@ describe('the check reports where the page departs from the design it was built 
     expect(baseline.findings).not.toHaveLength(0)
     expect(formatRun(baseline)).toContain('slots nearness=normalized-gaussian-wasserstein')
 
-    const scenarios: readonly Scenario[] = [
-      {named: 'retext', deviation: retext(page)},
-      {named: 'padding', deviation: padded(page)},
-      {named: 'gap', deviation: spread(page)},
-      {named: 'font size', deviation: smaller(page)},
-      {named: 'fill', deviation: repainted(page)},
-    ]
+    expect(
+      baseline.targets.map((target) => target.channel),
+      'every channel has a design node that states the property it deviates',
+    ).toEqual(CHANNELS)
+
+    const pages = new Map<string, string>(baseline.targets.map((target) => [target.channel, target.page ?? '']))
+    const scenarios: readonly Scenario[] = baseline.targets.map((target) => ({
+      named: target.channel,
+      deviation: deviations[target.channel](target.page ?? ''),
+    }))
     const differentials = await sweepDesign({
       project: PROJECT,
       directory: tempDir('design-thesis-deviated-'),
@@ -86,6 +92,7 @@ describe('the check reports where the page departs from the design it was built 
     })
 
     for (const {named, baseline: held, deviated} of differentials) {
+      const page = pages.get(named) ?? ''
       expect.soft(held.revision, `${named} did not settle its own baseline first`).toBe('1')
       expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
       expect.soft(onlyAt(deviated, held, page), `${named} is noisy away from ${page}`).toEqual([])
