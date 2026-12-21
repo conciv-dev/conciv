@@ -7,7 +7,6 @@ import {ORPCError} from '@orpc/client'
 
 export const Route = createFileRoute('/quick')({
   validateSearch: quickSearchSchema,
-  staticData: {shell: 'quick'},
   search: {middlewares: [retainSearchParams(['from']), stripSearchParams(['open'])]},
   beforeLoad: async (input) => {
     if (input.search.open === true)

@@ -10,6 +10,7 @@ import {followCoreAttention} from '../app/attention-sources.js'
 import {followActingNotice} from '../app/acting-notice.js'
 import {createSimpleContext} from '../app/simple-context.js'
 import {useRoutedSessions} from './routed-sessions.js'
+import type {ShellScreen} from '../router.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
 import {hostFocusTarget} from './host-focus.js'
 
@@ -26,7 +27,7 @@ type PanelCommands = {
   focusPart: () => void
 }
 
-export function useShellRoute(shell: 'panel' | 'quick' | 'login' | 'closed'): () => boolean {
+function useShellRoute(shell: ShellScreen): () => boolean {
   return useMatches({select: (matches) => matches.some((match) => match.staticData?.shell === shell)})
 }
 
