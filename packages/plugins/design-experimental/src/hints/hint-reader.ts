@@ -1,16 +1,18 @@
-import {RelationSchema, type Absent, type Spaced} from './amount.js'
+import {RelationSchema, type Absent, type Ratio, type Spaced} from './amount.js'
 import {paintProperty, readDesignFill, readPageFill, scoreColor} from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import type {Escape} from './escape.js'
-import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
+import type {Align, Bleed, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
+import type {Media} from './media.js'
 import type {Text} from './text.js'
 import type {Paint, Type} from './type.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode, FomReflow} from '../model/nodes.js'
+import type {FomPaint} from '../model/paint.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
@@ -86,12 +88,22 @@ const hugs = (boxes: readonly Box[]): Box | null => {
   }, first)
 }
 
-const readInsets = (outer: Box, inner: Box): Insets => ({
+export const readInsets = (outer: Box, inner: Box): Insets => ({
   top: inner.y - outer.y,
   right: outer.x + outer.w - (inner.x + inner.w),
   bottom: outer.y + outer.h - (inner.y + inner.h),
   left: inner.x - outer.x,
 })
+
+export const bleedingSides = (insets: Insets): readonly InsetSide[] =>
+  INSET_SIDES.filter((side) => insets[side] < -lengthPx)
+
+type ImagePaint = Extract<FomPaint, {readonly layer: 'image'}>
+
+export const readImagePaint = (node: FomNode): ImagePaint | null =>
+  node.fills.reduce<ImagePaint | null>((held, fill) => held ?? (fill.layer === 'image' ? fill : null), null)
+
+export const statesMedia = (node: FomNode): boolean => node.kind === 'image' || readImagePaint(node) !== null
 
 const NOTHING_ASKED = 0
 
@@ -612,6 +624,90 @@ const readPaint = (input: {
   return [paint]
 }
 
+const HEIGHT = 'height'
+
+const readRatio = (box: Box): Ratio | null =>
+  box.w > NO_LENGTH && box.h > NO_LENGTH ? `${String(box.w)} / ${String(box.h)}` : null
+
+const namedSize = (amounted: Amounted | null): Media['size'] => {
+  if (amounted === null || 'escape' in amounted) return null
+  return typeof amounted.amount === 'string' ? null : amounted.amount
+}
+
+const refusedLength = (amounted: Amounted | null): readonly Escape[] =>
+  amounted !== null && 'escape' in amounted ? [amounted.escape] : []
+
+const readMedia = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+}): readonly Hint[] => {
+  const {node} = input
+  if (!statesMedia(node)) return []
+  const ratio = readRatio(node.box)
+  if (ratio === null) return []
+  const paint = readImagePaint(node)
+  const amounted = readAmounted({
+    resolved: input.reading.resolver.resolve({
+      value: {property: HEIGHT, px: node.box.h},
+      dialect: input.reading.dialect,
+      unit: input.reading.unit,
+    }),
+    target: input.target,
+    design: input.design,
+    property: HEIGHT,
+  })
+  const media: Media = {
+    kind: 'media',
+    target: input.target,
+    design: input.design,
+    as: paint !== null && node.children.some(hasArea) ? 'background' : 'photo',
+    ratio,
+    size: namedSize(amounted),
+    fit: paint === null ? null : paint.fit,
+    decorative: input.dom.marks[0]?.decorative ?? null,
+  }
+  return [...refusedLength(amounted), media]
+}
+
+const INLINE_SIDES: readonly InsetSide[] = ['left', 'right']
+
+const BLOCK_SIDES: readonly InsetSide[] = ['top', 'bottom']
+
+export const readBleedEdge = (sides: readonly InsetSide[]): Bleed['edge'] => {
+  const inline = sides.some((side) => INLINE_SIDES.includes(side))
+  const block = sides.some((side) => BLOCK_SIDES.includes(side))
+  if (inline && block) return 'both'
+  return inline ? 'inline' : 'block'
+}
+
+export const spokenBleed = (insets: Insets, sides: readonly InsetSide[]): string =>
+  sides.map((side) => `${String(Math.round(-insets[side]))}px past the ${side}`).join(' and ')
+
+const readBleed = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly parent: Placed
+}): readonly Hint[] => {
+  const insets = readInsets(input.parent.node.box, input.node.box)
+  const sides = bleedingSides(insets)
+  if (sides.length === NOTHING) return []
+  const frame = input.parent.node === input.reading.design.root ? 'viewport' : 'container'
+  const bleed: Bleed = {
+    kind: 'bleed',
+    target: input.target,
+    design: input.design,
+    edge: readBleedEdge(sides),
+    to: frame,
+    why: `the design runs ${spokenBleed(insets, sides)} of the ${frame === 'viewport' ? 'root frame' : 'frame'} it sits in`,
+  }
+  return [bleed]
+}
+
 export const readHints = (reading: HintReading): readonly Hint[] => {
   const keys = keysOfTree(reading.design)
   const partnered = new Map(
@@ -654,6 +750,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
+      ...readMedia({reading, target, design, node, dom}),
       ...(node.reflow === null ? [] : readReflow({target, design, reflow: node.reflow, dom, style})),
     ]
     const container =
@@ -679,6 +776,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...container,
       ...readFill({reading, target, design, node, dom, parent}),
       ...readAlign({target, design, node, dom, parent, siblings: placedChildren(parent.node)}),
+      ...readBleed({reading, target, design, node, parent}),
     ]
   })
   const {unit} = reading

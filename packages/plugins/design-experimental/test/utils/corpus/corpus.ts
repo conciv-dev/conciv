@@ -85,6 +85,7 @@ const FomRowSchema = z.object({
   box: BoxSchema,
   fills: z.array(FillSchema).optional(),
   image: z.boolean().optional(),
+  crop: z.boolean().optional(),
   text: z.string().optional(),
   font: FontSchema.optional(),
   layout: LayoutSchema.optional(),
@@ -197,6 +198,11 @@ const readPaint = (fill: z.infer<typeof FillSchema>): readonly FomPaint[] => {
     return [{layer: 'gradient', angle: readAngle(fill.handles), stops: readStops(fill.stops)}]
   return []
 }
+
+const CROPPED_FIT = 'cover'
+
+const readImagePaint = (row: FomRow): readonly FomPaint[] =>
+  row.image === true && row.crop === true ? [{layer: 'image', source: '', fit: CROPPED_FIT, repeat: false}] : []
 
 const AXES: Readonly<Record<string, AutoLayout['axis']>> = {HORIZONTAL: 'row', VERTICAL: 'column'}
 
@@ -343,7 +349,7 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
         kind: readFomKind(row),
         box: row.box,
         text: readTextRun(row),
-        fills: (row.fills ?? []).flatMap(readPaint),
+        fills: [...(row.fills ?? []).flatMap(readPaint), ...readImagePaint(row)],
         autoLayout: readAutoLayout(row),
         reflow: readReflowStatement(row.reflow),
         sizing: readSizing(row),

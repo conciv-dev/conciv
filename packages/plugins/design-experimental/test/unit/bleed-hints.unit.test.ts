@@ -1,0 +1,171 @@
+import {describe, expect, it} from 'vitest'
+import {deltaMachine} from '../../src/check/delta-machine.js'
+import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {Edge} from '../../src/model/edge.js'
+import type {Box} from '../../src/model/geometry.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {Region} from '../../src/tools/schemas.js'
+
+describe('a design edge that runs past its frame is read against the page that was built from it', () => {
+  const REGION: Region = {model: 'fom', key: '0:1'}
+
+  const DIALECT: Dialect = {
+    tokens: [],
+    utilities: [],
+    scale: null,
+    authored: () => null,
+    containerQueries: false,
+  }
+
+  const FRAME: Box = {x: 0, y: 0, w: 600, h: 400}
+
+  const slot = (key: string, box: Box): FomNode => ({
+    key,
+    fingerprint: null,
+    name: key,
+    kind: 'vector',
+    box,
+    text: null,
+    fills: [],
+    autoLayout: null,
+    reflow: null,
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    children: [],
+  })
+
+  const designed = (box: Box) => {
+    const banner = slot('banner', box)
+    const frame: FomNode = {...slot('frame', FRAME), kind: 'frame', children: [banner]}
+    return {root: frame, byKey: {'0:1': frame, '0:2': banner}}
+  }
+
+  const element = (key: string, box: Box): DomNode => ({
+    key,
+    fingerprint: null,
+    tag: 'div',
+    box,
+    text: null,
+    rendered: null,
+    marks: [],
+    role: null,
+    label: null,
+    children: [],
+  })
+
+  const laidOut = (box: Box) => {
+    const banner = element('1', box)
+    const root: DomNode = {...element('0', FRAME), children: [banner]}
+    return {root, byKey: {'0': root, '1': banner}}
+  }
+
+  const styled = () => {
+    const bare = (key: string): CssomNode => ({
+      key,
+      fingerprint: null,
+      declarations: [],
+      properties: {},
+      container: null,
+    })
+    const root = bare('0')
+    return {root, byKey: {'0': root, '1': bare('1')}}
+  }
+
+  const NO_STAMPS: readonly PageStamp[] = []
+
+  const pairedTo = (fom: string, dom: string): Edge => ({
+    kind: 'fom-dom',
+    left: {model: 'fom', key: fom},
+    right: {model: 'dom', key: dom},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  })
+
+  const standing = (edge: Edge): StandingEntry => ({
+    at: edgeStanding(edge),
+    standing: {state: 'matched', edge, runs: 2},
+  })
+
+  const read = (input: {readonly design: Box; readonly page: Box}) => {
+    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const design = designed(input.design)
+    const page = laidOut(input.page)
+    const cssom = styled()
+    const measured: Measured = {
+      width: 600,
+      interval: {from: 600, to: 600, fromEdge: 'range', toEdge: 'range'},
+      dom: page,
+      cssom,
+      stamps: NO_STAMPS,
+    }
+    const hints = readHints({
+      design,
+      page,
+      cssom,
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+    const stated = readStated({design, page: measured, mapping})
+    const deltas = deltaMachine(
+      {
+        hash: 'one',
+        agreements: scoreAgreements(stated),
+        stated,
+        hints,
+        observed: [measured],
+        pairs: edges,
+        region: REGION,
+      },
+      null,
+    ).deltas
+    return {
+      hints: hints.filter((hint) => hint.kind === 'bleed'),
+      deltas: deltas.filter((delta) => delta.hint.kind === 'bleed'),
+    }
+  }
+
+  const RUNS_PAST: Box = {x: -24, y: 40, w: 648, h: 200}
+
+  const INSIDE: Box = {x: 24, y: 40, w: 552, h: 200}
+
+  it('says which sides the design runs past its frame on, and reports the page that pulled the edge back inside as the departure it is', () => {
+    const built = read({design: RUNS_PAST, page: INSIDE})
+
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'bleed',
+        target: {model: 'dom', key: '1'},
+        design: {model: 'fom', key: '0:2'},
+        edge: 'inline',
+        to: 'viewport',
+        why: 'the design runs 24px past the right and 24px past the left of the root frame it sits in',
+      },
+    ])
+    expect(built.deltas).toMatchObject([
+      {honoured: 'violated', observed: 'inside the box it is laid out in', pair: {left: {key: '0:2'}}},
+    ])
+
+    expect(read({design: RUNS_PAST, page: RUNS_PAST}).deltas).toMatchObject([
+      {honoured: 'honoured', observed: '24px past the right and 24px past the left'},
+    ])
+  })
+
+  it('says nothing of a design whose every edge sits inside its frame, however far past its own frame the page runs', () => {
+    expect(read({design: INSIDE, page: RUNS_PAST}).hints).toEqual([])
+  })
+})

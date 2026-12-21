@@ -8,7 +8,14 @@ import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer} from './corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
-import {readHints} from '../../src/hints/hint-reader.js'
+import {
+  bleedingSides,
+  readHints,
+  readImagePaint,
+  readInsets,
+  spokenBleed,
+  statesMedia,
+} from '../../src/hints/hint-reader.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Counts, Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
@@ -50,12 +57,14 @@ export type Finding = {
   readonly observed: string | null
 }
 
-export const CHANNELS: readonly ['retext', 'padding', 'gap', 'font size', 'fill'] = [
+export const CHANNELS: readonly ['retext', 'padding', 'gap', 'font size', 'fill', 'media', 'bleed'] = [
   'retext',
   'padding',
   'gap',
   'font size',
   'fill',
+  'media',
+  'bleed',
 ]
 
 export type Channel = (typeof CHANNELS)[number]
@@ -131,17 +140,38 @@ const statedPaint = (node: FomNode): string | null => {
   return `states the solid paint rgba(${[color.r, color.g, color.b, color.a].map(String).join(' ')})`
 }
 
-const STATES: Readonly<Record<Channel, (node: FomNode) => string | null>> = {
+const statedMedia = (node: FomNode): string | null => {
+  if (!statesMedia(node)) return null
+  const paint = readImagePaint(node)
+  const box = `${String(node.box.w)} by ${String(node.box.h)}`
+  return `states a ${box} image box with ${paint === null ? 'no fit' : paint.fit}`
+}
+
+const statedBleed = (node: FomNode, parent: FomNode | null): string | null => {
+  if (parent === null) return null
+  const insets = readInsets(parent.box, node.box)
+  const sides = bleedingSides(insets)
+  return sides.length === NONE ? null : `runs ${spokenBleed(insets, sides)} of the frame it sits in`
+}
+
+const STATES: Readonly<Record<Channel, (node: FomNode, parent: FomNode | null) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
   gap: statedGap,
   'font size': statedSize,
   fill: statedPaint,
+  media: statedMedia,
+  bleed: statedBleed,
 }
 
 const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
 
-const inDesignOrder = (node: FomNode): readonly FomNode[] => [node, ...node.children.flatMap(inDesignOrder)]
+type Framed = {readonly node: FomNode; readonly parent: FomNode | null}
+
+const inDesignOrder = (node: FomNode, parent: FomNode | null): readonly Framed[] => [
+  {node, parent},
+  ...node.children.flatMap((child) => inDesignOrder(child, node)),
+]
 
 const readTargets = (input: {readonly design: Tree<FomNode>; readonly mapping: Mapping}): readonly Target[] => {
   const paired = new Map(
@@ -152,12 +182,12 @@ const readTargets = (input: {readonly design: Tree<FomNode>; readonly mapping: M
       return [[edge.left.key, edge.right.key] as const]
     }),
   )
-  const ordered = inDesignOrder(input.design.root)
+  const ordered = inDesignOrder(input.design.root, null)
   return CHANNELS.flatMap((channel): readonly Target[] => {
     const states = STATES[channel]
-    const [first] = ordered.flatMap((node) => {
-      const fact = states(node)
-      return fact === null ? [] : [{design: node.key, fact}]
+    const [first] = ordered.flatMap((framed) => {
+      const fact = states(framed.node, framed.parent)
+      return fact === null ? [] : [{design: framed.node.key, fact}]
     })
     if (first === undefined) return []
     return [{channel, design: first.design, page: paired.get(first.design) ?? null, fact: first.fact}]
@@ -177,6 +207,8 @@ const RUN_GAPS: readonly string[] = [
   'line breaks: a container holding its own words alongside a child that holds more is read from the whole string the page reports, and that string drops the break between them, while the letter count guarding the reading counts only non-whitespace, so a reading with every letter and one space missing passes it; counting whitespace would refuse readings whose spacing the page merely collapsed differently, and where the break sat is not recoverable from what the harvest records, so this run observes nothing of a space lost that way',
   'a departure reported for an undeviated baseline is either a real departure in the recorded page or a defect in a reader, and nothing the harness measures separates the two, only a reader of this record can; the prior leans to a reader defect, because the page was recorded from a build of this design and the corpus claims no disagreement anywhere, its matched, error and spurious columns rating the pairing and never the page against the design',
   'corpus fixture chal1-figma-div-dom.json holds two dom rows with no all field, which the row schema now requires, and no test in this suite loads that fixture, so the suite gates green over a fixture a reader of it would find invalid',
+  'media: the fit is the only media fact this corpus can compare, because its cssom carries no width, height or aspect-ratio and its dom rows carry no natural size, so a run observes nothing of the ratio, the size or the mark the hint also states',
+  'bleed: a departure is read from boxes alone on both sides, so a page that runs past its frame by a transform the boxes already carry reads as the same overflow, and a run observes nothing of how the page got there',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
 ]
 
@@ -184,7 +216,7 @@ export type Restyle = {
   readonly key: string
   readonly property: string
   readonly value: string
-  readonly moves: 'inset' | 'spread' | 'none'
+  readonly moves: 'inset' | 'spread' | 'tuck' | 'none'
   readonly by: number
 }
 
@@ -254,11 +286,16 @@ const movedChildren = (node: DomNode, restyle: Restyle): readonly DomNode[] => {
   return node.children
 }
 
+const tucked = (node: DomNode, restyle: Restyle): DomNode =>
+  restyle.moves === 'tuck' && node.key === restyle.key
+    ? reprinted({...node, box: {...node.box, y: node.box.y + restyle.by}})
+    : node
+
 const restyledDom = (tree: Tree<DomNode>, restyle: Restyle): Tree<DomNode> => {
   const byKey: Record<string, DomNode> = {}
   const grow = (node: DomNode): DomNode => {
     const children = (node.key === restyle.key ? movedChildren(node, restyle) : node.children).map(grow)
-    const grown: DomNode = {...node, children}
+    const grown: DomNode = tucked({...node, children}, restyle)
     byKey[node.key] = grown
     return grown
   }

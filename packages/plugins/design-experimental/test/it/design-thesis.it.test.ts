@@ -3,7 +3,6 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {DesignRef} from '../../src/tools/schemas.js'
 import {
   baselineDesign,
-  CHANNELS,
   formatRun,
   movedBetween,
   printRecord,
@@ -21,6 +20,14 @@ describe('the check reports where the page departs from the design it was built 
   const ROUTE = '/chal1-figma3'
 
   const DESIGN: DesignRef = {file: 'figma3-tagged-nodes', node: '0:1'}
+
+  const SECOND_ROUTE = '/chal1-figma'
+
+  const SECOND_DESIGN: DesignRef = {file: 'figma-tagged-nodes', node: '0:1'}
+
+  const SPACED_CHANNELS: readonly Channel[] = ['retext', 'padding', 'gap', 'font size', 'fill']
+
+  const FRAMED_CHANNELS: readonly Channel[] = ['media', 'bleed']
 
   const BEYOND_BASELINE = '2'
 
@@ -46,12 +53,22 @@ describe('the check reports where the page departs from the design it was built 
     restyle: {key: page, property: 'background-color', value: '#ededed', moves: 'none', by: 0},
   })
 
+  const refitted = (page: string): Deviation => ({
+    restyle: {key: page, property: 'object-fit', value: 'none', moves: 'none', by: 0},
+  })
+
+  const tucked = (page: string): Deviation => ({
+    restyle: {key: page, property: 'margin-top', value: '6px', moves: 'tuck', by: 6},
+  })
+
   const deviations: Readonly<Record<Channel, (page: string) => Deviation>> = {
     retext,
     padding: padded,
     gap: spread,
     'font size': smaller,
     fill: repainted,
+    media: refitted,
+    bleed: tucked,
   }
 
   const readOutside = (record: RunRecord): readonly string[] =>
@@ -98,14 +115,15 @@ describe('the check reports where the page departs from the design it was built 
     expect(formatRun(baseline)).toContain('slots nearness=normalized-gaussian-wasserstein')
 
     expect(
-      baseline.targets.map((target) => target.channel),
+      baseline.targets.map((target) => target.channel).filter((channel) => SPACED_CHANNELS.includes(channel)),
       'every channel has a design node that states the property it deviates',
-    ).toEqual(CHANNELS)
+    ).toEqual(SPACED_CHANNELS)
 
     departsNowhere('baseline', baseline)
 
-    const pages = new Map<string, string>(baseline.targets.map((target) => [target.channel, target.page ?? '']))
-    const scenarios: readonly Scenario[] = baseline.targets.map((target) => ({
+    const spaced = baseline.targets.filter((target) => SPACED_CHANNELS.includes(target.channel))
+    const pages = new Map<string, string>(spaced.map((target) => [target.channel, target.page ?? '']))
+    const scenarios: readonly Scenario[] = spaced.map((target) => ({
       named: target.channel,
       deviation: deviations[target.channel](target.page ?? ''),
       departs: DEPARTS,
@@ -143,5 +161,51 @@ describe('the check reports where the page departs from the design it was built 
       differentials.map(({named, deviated}) => `${named} ${deviated.revision}`),
       'every deviation mints a revision beyond its own baseline',
     ).toEqual(scenarios.map(({named}) => `${named} ${BEYOND_BASELINE}`))
+  })
+  it('settles a second corpus target, whose design states an image box and an edge that runs past its frame, and reports for each of those two whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
+    const baseline = await baselineDesign({
+      project: PROJECT,
+      directory: tempDir('design-thesis-framed-baseline-'),
+      run: {route: SECOND_ROUTE, design: SECOND_DESIGN, by: 'test'},
+    })
+    printRecord('framed baseline', baseline)
+    expect(baseline.paired).toBe(true)
+
+    const framed = baseline.targets.filter((target) => FRAMED_CHANNELS.includes(target.channel))
+    expect(
+      framed.map((target) => target.channel),
+      'this design states both an image box and an edge that runs past its frame',
+    ).toEqual(FRAMED_CHANNELS)
+    expect(
+      framed.filter((target) => target.page === null).map((target) => target.channel),
+      'each of the two states its fact at a design node the page is paired to',
+    ).toEqual([])
+
+    const pages = new Map<string, string>(framed.map((target) => [target.channel, target.page ?? '']))
+    const scenarios: readonly Scenario[] = framed.map((target) => ({
+      named: target.channel,
+      deviation: deviations[target.channel](target.page ?? ''),
+      departs: DEPARTS,
+    }))
+    const differentials = await sweepDesign({
+      project: PROJECT,
+      directory: tempDir('design-thesis-framed-deviated-'),
+      run: {route: SECOND_ROUTE, design: SECOND_DESIGN, by: 'test'},
+      scenarios,
+      keep: printRecord,
+    })
+
+    for (const {named, baseline: held, deviated} of differentials) {
+      const page = pages.get(named) ?? ''
+      expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
+      const misread = misreadAt(deviated, held, page)
+      expect
+        .soft(
+          misread,
+          `${named}: the deviated node reports ${misread.join(' ') || 'nothing but a departure'} rather than a departure`,
+        )
+        .toEqual([])
+      expect.soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${page}`).toEqual([])
+    }
   })
 })
