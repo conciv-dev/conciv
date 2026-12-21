@@ -17,6 +17,25 @@ export const ComponentPropSchema = z.strictObject({
 
 export type ComponentProp = z.infer<typeof ComponentPropSchema>
 
+export const RankingSchema = z.strictObject({
+  damping: z.number().gt(0).lt(1).default(0.85),
+  epsilon: z.number().gt(0).default(0.000001),
+  iterations: z.number().int().positive().max(1000).default(100),
+  renderWeight: z.number().positive().default(1),
+  importWeight: z.number().positive().default(0.25),
+  repeatedRenders: z.enum(['once', 'each']).default('once'),
+})
+
+export type Ranking = z.infer<typeof RankingSchema>
+
+export const ComponentRankSchema = z.strictObject({
+  score: z.number().finite().nonnegative(),
+  usedBy: z.number().int().nonnegative(),
+  routes: z.number().int().nonnegative(),
+})
+
+export type ComponentRank = z.infer<typeof ComponentRankSchema>
+
 export const ComponentSchema = z.strictObject({
   name: z.string().min(1),
   tier: ComponentTierSchema,
@@ -29,6 +48,7 @@ export const ComponentSchema = z.strictObject({
   props: z.array(ComponentPropSchema),
   imports: z.number().int().nonnegative(),
   renders: z.number().int().nonnegative(),
+  rank: ComponentRankSchema,
   mark: ComponentMarkSchema.nullable(),
 })
 
@@ -38,6 +58,7 @@ export const ComponentCatalogSchema = z.strictObject({
   components: z.array(ComponentSchema),
   rest: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
+  ranking: RankingSchema,
 })
 
 export type ComponentCatalog = z.infer<typeof ComponentCatalogSchema>

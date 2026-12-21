@@ -65,6 +65,12 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The bytes are in a format the decoder refuses, or they are not an image at all.',
     fix: 'Re-export the image as PNG, JPEG, WebP, GIF, BMP, TIFF or HEIF, then call design_check again.',
   },
+  RANKING_REFUSED: {
+    status: 400,
+    message: ({detail}: {detail: string}) => `the component ranking options were refused: ${detail}`,
+    why: 'The ranking block in the plugin options holds a key it does not know, or a number outside its bounds.',
+    fix: 'Fix the ranking block in the conciv config, then start the dev server again.',
+  },
   DEADLINE_PASSED: {
     status: 504,
     message: ({ms}: {ms: number}) => `the stage ran past its deadline of ${ms}ms`,

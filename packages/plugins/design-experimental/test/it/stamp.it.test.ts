@@ -5,6 +5,7 @@ import {Effect, Layer, type Schema} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {componentsCatalogLayer, type ComponentStorage} from '../../src/components/components-catalog.js'
+import {readRanking} from '../../src/components/ranking.js'
 import {stamperLayer} from '../../src/identity/stamper.js'
 import {readSrcTree, stampEdges} from '../../src/identity/trees.js'
 import {KEY_ATTRIBUTE, SITE_ATTRIBUTE, type PageStamp} from '../../src/page/stamps.js'
@@ -53,7 +54,12 @@ describe('the identity a stamped file mints and keeps', () => {
   ) => {
     const root = tempDir('design-stamp-')
     const layer = stamperLayer.pipe(
-      Layer.provideMerge(Layer.merge(mappingStoreLayer(root), componentsCatalogLayer({storage: heldStorage()}))),
+      Layer.provideMerge(
+        Layer.merge(
+          mappingStoreLayer(root),
+          componentsCatalogLayer({storage: heldStorage(), ranking: readRanking({})}),
+        ),
+      ),
       Layer.provideMerge(Layer.merge(storeDbLayer(join(root, 'store')), celLayer)),
       Layer.provide(NodeFileSystem.layer),
     )
@@ -192,7 +198,8 @@ describe('the identity a stamped file mints and keeps', () => {
       }),
     )
 
-    expect(read.before).toEqual({components: [], rest: 0, total: 0})
+    expect(read.before).toMatchObject({components: [], rest: 0, total: 0})
+    expect(read.before.ranking).toEqual(readRanking({}))
     expect(read.listed.components.map((one) => one.name)).toEqual(['Badge', 'Card'])
     expect(read.listed).toMatchObject({rest: 1, total: 3})
     expect(read.listed.components[0]).toMatchObject({

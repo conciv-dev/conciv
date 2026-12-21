@@ -28,6 +28,7 @@ export * from './identity/site-machine.js'
 export {stamperLayer} from './identity/stamper.js'
 export {componentsCatalogLayer, type ComponentStorage} from './components/components-catalog.js'
 export {listedCatalog, readCatalog, shownComponent, type ComponentMarks} from './components/rank.js'
+export {identityKey, identityName, rankComponents, rankingOptions, readRanking} from './components/ranking.js'
 export {readModuleComponents, type ModuleComponents} from './components/read-module.js'
 export * from './model/component.js'
 export {
