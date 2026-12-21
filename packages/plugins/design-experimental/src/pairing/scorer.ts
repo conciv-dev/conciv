@@ -5,6 +5,7 @@ import type {Ref} from '../model/ref.js'
 import type {Scorer, ScorerFactory} from '../services/scorer.js'
 import {KEPT_NEARNESS, type Nearness} from './geometry.js'
 import {readLineage} from './settled.js'
+import {parentCredit, readExplained, readNesting} from './wrappers.js'
 import {readPlaced, type Sided} from './sides.js'
 import {KEPT_TEXT, type TextStrategy} from './text.js'
 import {fitTermsWith, readRaw, TERM_NAMES} from './weights.js'
@@ -35,7 +36,9 @@ export const chosenScorer =
         strategy: chosen.text,
         nearness: chosen.nearness,
       })
-      const over = readLineage(input.right).parents
+      const lineage = readLineage(input.right)
+      const nesting = readNesting({side: right, lineage})
+      const explained = readExplained(input.explained)
       const sided = new WeakMap<AnyNode, Sided>()
       for (const one of [...left, ...right]) sided.set(one.node, one)
 
@@ -58,7 +61,16 @@ export const chosenScorer =
           .reduce((sum, seed) => sum + seed.weight, 0)
         const above = context.parent
         const settledAbove =
-          above !== null && over.get(scoredRight.ref.key) === above.right.key ? ONE_PARENT : NOT_SETTLED
+          above === null
+            ? NOT_SETTLED
+            : parentCredit({
+                nesting,
+                from: scoredRight.ref.key,
+                upTo: above.right.key,
+                claimed: context.claimed,
+                explained,
+                rules: input.rules,
+              })
         const terms: Record<string, number> = {
           structure: (STRUCTURE_WEIGHT * (below.shared + settledAbove)) / (reachable + ONE_PARENT),
           seed: seeded,

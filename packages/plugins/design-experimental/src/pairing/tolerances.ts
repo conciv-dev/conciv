@@ -12,6 +12,7 @@ export const MEASURED_TOLERANCES: Tolerances = {
   spacing: {groupingWinsByRatio: '3 / 2', outrankedBy: 'containment'},
   pairingNearestRatio: 0.8,
   asymmetry: {missingCost: 3, extraCost: 1},
+  wrapper: {openCost: 1, extendCost: 0.5},
   reportWhenExpectedByChanceBelow: 1,
 }
 

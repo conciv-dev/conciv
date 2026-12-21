@@ -98,6 +98,8 @@ export const StoredRunSchema = z.object({
   pairingNearestRatio: z.number(),
   missingCost: z.number(),
   extraCost: z.number(),
+  wrapperOpenCost: z.number(),
+  wrapperExtendCost: z.number(),
   reportWhenExpectedByChanceBelow: z.number(),
   bandIncumbent: z.number(),
   bandMargin: z.number(),

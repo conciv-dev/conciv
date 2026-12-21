@@ -23,6 +23,7 @@ import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
+import {wrapperKind} from './wrappers.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
 import {ChosenStrategies} from '../services/chosen.js'
@@ -75,6 +76,11 @@ export type SettleServices =
   | ScorerFactory
   | Solver
   | Stabiliser
+
+const WRAPPER_KIND = wrapperKind(SOLVED_KIND)
+
+const readRecordedWrappers = (recorded: Mapping | null): Mapping | null =>
+  WRAPPER_KIND === null ? null : mappingOfKind(recorded, WRAPPER_KIND)
 
 const NO_STAMPS: readonly PageStamp[] = []
 
@@ -200,7 +206,9 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   })
   const measuredAt = yield* Clock.currentTimeMillis
   yield* sayUnserved({route: input.page.route, design: input.design.file}, measured.unserved)
-  const stored = mappingOfKind(yield* store.read(target), SOLVED_KIND)
+  const recorded = yield* store.read(target)
+  const stored = mappingOfKind(recorded, SOLVED_KIND)
+  const explained = readRecordedWrappers(recorded)
   const [first] = measured.value
   if (left === null) return answeredWithoutDesign({stored, measured, unreached})
   if (first === undefined) {
@@ -270,6 +278,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     right: first.dom,
     seeds: [],
     previous,
+    explained,
     pairing,
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
     rules: MEASURED_TOLERANCES,

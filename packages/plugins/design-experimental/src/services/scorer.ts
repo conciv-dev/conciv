@@ -16,6 +16,7 @@ export type ScoreContext = {
   readonly parent: Edge | null
   readonly settled: Settled
   readonly seeds: readonly Seed[]
+  readonly claimed: ReadonlySet<string>
 }
 
 export type Scorer = (input: {readonly left: AnyNode; readonly right: AnyNode; readonly context: ScoreContext}) => Score
@@ -26,6 +27,7 @@ export type ScorerFactory = (input: {
   readonly candidacy: Candidacy
   readonly rules: Tolerances
   readonly dialect: Dialect
+  readonly explained: readonly Edge[]
 }) => Effect.Effect<Scorer, DesignError>
 
 export const ScorerFactory = Context.Service<ScorerFactory>('@conciv/plugin-design-experimental/services/ScorerFactory')

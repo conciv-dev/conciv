@@ -13,6 +13,7 @@ describe('the tolerance set', () => {
     spacing: {groupingWinsByRatio: '3 / 2', outrankedBy: 'containment'},
     pairingNearestRatio: 0.8,
     asymmetry: {missingCost: 3, extraCost: 1},
+    wrapper: {openCost: 1, extendCost: 0.5},
     reportWhenExpectedByChanceBelow: 1,
   }
 
@@ -30,6 +31,8 @@ describe('the tolerance set', () => {
     expect(TolerancesSchema.safeParse(positionLooserThanLength).success).toBe(false)
     const oneCostForBothFaults = {...measured, asymmetry: {missingCost: 2, extraCost: 2}}
     expect(TolerancesSchema.safeParse(oneCostForBothFaults).success).toBe(false)
+    const nestingCostsWhatWrappingDoes = {...measured, wrapper: {openCost: 1, extendCost: 1}}
+    expect(TolerancesSchema.safeParse(nestingCostsWhatWrappingDoes).success).toBe(false)
     const chanceClearedOftenByRandomLayouts = {...measured, reportWhenExpectedByChanceBelow: 4}
     expect(TolerancesSchema.safeParse(chanceClearedOftenByRandomLayouts).success).toBe(false)
   })

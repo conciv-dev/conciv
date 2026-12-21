@@ -11,6 +11,7 @@ import type {Scorer, Settled} from '../services/scorer.js'
 import type {CostMatrix, RefusalPrice} from '../services/solver.js'
 import {NOTHING_SETTLED, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
+import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
 
 const NO_EVIDENCE = 0
 
@@ -28,6 +29,7 @@ const scoreCandidates = (input: {
   readonly settled: Settled
   readonly seeds: readonly Seed[]
   readonly above: ReadonlyMap<string, Edge>
+  readonly claimed: ReadonlySet<string>
 }): CostMatrix['at'] => {
   const scored = new Map<string, ReturnType<Scorer>>()
   for (const left of input.leftRefs) {
@@ -39,7 +41,11 @@ const scoreCandidates = (input: {
       if (other === undefined) continue
       scored.set(
         `${address(left)}|${address(right)}`,
-        input.scorer({left: one, right: other, context: {parent, settled: input.settled, seeds: input.seeds}}),
+        input.scorer({
+          left: one,
+          right: other,
+          context: {parent, settled: input.settled, seeds: input.seeds, claimed: input.claimed},
+        }),
       )
     }
   }
@@ -90,9 +96,13 @@ const measuredRefusal = (input: {
   readonly scorer: Scorer
   readonly rules: Tolerances
 }): RefusalPrice => {
+  const claimed = new Set<string>()
   const total = (one: Sided, other: Sided) =>
-    input.scorer({left: one.node, right: other.node, context: {parent: null, settled: NOTHING_SETTLED, seeds: []}})
-      .total
+    input.scorer({
+      left: one.node,
+      right: other.node,
+      context: {parent: null, settled: NOTHING_SETTLED, seeds: [], claimed},
+    }).total
   const prices = new Map([
     ...meanAgainstAnyone({
       side: input.left,
@@ -132,35 +142,40 @@ export const measuredPairing: Matcher = (input) =>
       candidacy,
       rules: input.rules,
       dialect: input.dialect,
+      explained: input.explained === null ? [] : input.explained.edges,
     })
     yield* Log.debug('design pairing built its scorer', {scoredPairs: kept})
     const refuse = measuredRefusal({left, right, scorer, rules: input.rules})
     const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
-    const solve = (settled: Settled, above: ReadonlyMap<string, Edge>) =>
+    const solve = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>) =>
       input.pairing.solver({
         costs: {
           left: leftRefs,
           right: rightRefs,
           of: (node) => candidacy.of(node),
-          at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above}),
+          at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
         },
         refuse,
         deadline: input.deadline,
       })
-    const blind = yield* solve(NOTHING_SETTLED, new Map())
+    const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
     const settled = readSettled({...lineage, edges: blind.value.edges})
     yield* Log.debug('design pairing solved blind', {
       blindEdges: blind.value.edges.length,
       blindRefused: blind.value.refused.length,
       blindComplete: blind.complete,
     })
-    const grounded = yield* solve(settled, readAbove({parents: lineage.left.parents, edges: blind.value.edges}))
+    const grounded = yield* solve(
+      settled,
+      readAbove({parents: lineage.left.parents, edges: blind.value.edges}),
+      new Set(blind.value.edges.map((edge) => edge.right.key)),
+    )
     yield* Log.debug('design pairing solved against what settled', {
       groundedEdges: grounded.value.edges.length,
       groundedRefused: grounded.value.refused.length,
       groundedComplete: grounded.complete,
     })
-    const mapping = yield* input.pairing.stabiliser({
+    const settledMapping = yield* input.pairing.stabiliser({
       kind: input.kind,
       fresh: grounded.value.edges,
       refused: grounded.value.refused,
@@ -168,6 +183,13 @@ export const measuredPairing: Matcher = (input) =>
       band: input.band,
       revision: input.revision,
     })
+    const wrappers = explainedWrappers({
+      kind: input.kind,
+      edges: settledMapping.edges,
+      above: lineage.left.parents,
+      nesting: readNesting({side: right, lineage: lineage.right}),
+    })
+    const mapping = keepExplained({mapping: settledMapping, wrappers, explained: input.explained})
     const complete = blind.complete && grounded.complete
     yield* Log.info('design pairing settled a page', {
       kind: input.kind,
@@ -183,6 +205,7 @@ export const measuredPairing: Matcher = (input) =>
       orphan: countStanding(mapping, 'orphan'),
       complete,
       pending: grounded.pending.length,
+      wrappersExplained: wrappers.length,
     })
     return {value: mapping, complete, pending: grounded.pending}
   })
