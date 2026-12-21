@@ -159,6 +159,7 @@ export type Touched = {
   readonly named: string
   readonly page: string | null
   readonly subtree: readonly string[]
+  readonly pageNodes: number
   readonly inside: readonly Move[]
   readonly outside: readonly Move[]
 }
@@ -254,7 +255,10 @@ const RUN_GAPS: readonly string[] = [
   'a deviation is composed into the Measurer in test, because EditSchema states no declaration edit',
   'stages: the timings are the ones settleTarget wrote, so measureMs times reading a recording, not a browser',
   'unpairedRight: counted by the harness from the page tree, because no standing is kept for the page side',
-  'fill: no hint of kind paint is emitted anywhere in src, so a repaint of the page has no finding to move',
+  'fill: the paint kind wants a colour token and this run carries no dialect, so a repaint reports through the escape tier and never as a paint hint',
+  'padding: the channel is reported through the escape tier alone and the baseline carries no pad hint at all, so a run of this test observes nothing about the pad agreement, nothing about the zero-area filter and nothing about the whole-inset rejection in readPad',
+  'retext and font size: both pair to the page key 6, a marked-up fragment of the text run the design states, so a finding there says the compared strings differ and not that the page renders the wrong words',
+  'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
 ]
 
 export type Restyle = {
@@ -615,6 +619,9 @@ const readSubtree = (record: RunRecord, page: string | null): readonly string[] 
   return [page, ...Object.keys(record.parents).filter((key) => descends(record.parents, key, page))].toSorted()
 }
 
+const countPageNodes = (parents: Readonly<Record<string, string>>): number =>
+  new Set([...Object.keys(parents), ...Object.values(parents)]).size
+
 const deviatedPage = (deviation: Deviation): string | null => {
   const key = 'restyle' in deviation ? deviation.restyle.key : deviation.edit.target.key
   return key === '' ? null : key
@@ -633,6 +640,7 @@ const touchedBy = (input: {
     named: input.named,
     page: input.page,
     subtree,
+    pageNodes: countPageNodes(input.baseline.parents),
     inside: moves.filter((move) => within.has(move.page)),
     outside: moves.filter((move) => !within.has(move.page)),
   }
@@ -648,7 +656,7 @@ const touchedLines = (touched: Touched | null): readonly string[] => {
   if (touched === null) return []
   if (touched.page === null) return [`touched nothing, the ${touched.named} scenario deviated nothing`]
   return [
-    `touched ${touched.page}, subtree ${touched.subtree.join(' ')}`,
+    `touched ${touched.page}, subtree ${String(touched.subtree.length)} of ${String(touched.pageNodes)} page nodes: ${touched.subtree.join(' ')}`,
     ...movedLines('inside', touched.inside),
     ...movedLines('outside', touched.outside),
   ]
