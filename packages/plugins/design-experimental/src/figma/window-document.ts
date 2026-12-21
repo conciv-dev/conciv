@@ -85,6 +85,7 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     const weight = number(settled(node.fontWeight))
     const height = unitted(node.lineHeight)
     const spacing = unitted(node.letterSpacing)
+    const textCase = word(settled(node.textCase))
     const family = font === null ? undefined : word(font.family)
     const style = {
       ...(family === undefined ? {} : {fontFamily: family}),
@@ -93,6 +94,7 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
       ...(height.value === undefined ? {} : {lineHeightPx: height.value}),
       ...(height.unit === undefined ? {} : {lineHeightUnit: height.unit}),
       ...(spacing.value === undefined ? {} : {letterSpacing: spacing.value}),
+      ...(textCase === undefined ? {} : {textCase}),
     }
     return Object.keys(style).length === NOTHING ? undefined : style
   }

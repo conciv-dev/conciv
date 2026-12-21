@@ -1,8 +1,10 @@
 import {RelationSchema, type Amount} from './amount.js'
 import {paintProperty, readDesignFill, readPageFill, scoreColor} from '../check/color-scorer.js'
+import {readDifference, readWords} from '../check/text-scorer.js'
 import type {Escape} from './escape.js'
 import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
+import type {Text} from './text.js'
 import type {Paint, Type} from './type.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
@@ -447,6 +449,27 @@ const readType = (input: {
   return [type]
 }
 
+const readSays = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+}): readonly Hint[] => {
+  const words = readWords({node: input.node, dom: input.dom})
+  if (words === null) return []
+  const difference = readDifference(words)
+  if (difference === null) return []
+  const text: Text = {
+    kind: 'text',
+    target: input.target,
+    design: input.design,
+    says: words.design,
+    renders: words.page,
+    difference,
+  }
+  return [text]
+}
+
 const readPaint = (input: {
   readonly reading: HintReading
   readonly target: Ref
@@ -515,6 +538,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const typed = [
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
+      ...readSays({target, design, node, dom}),
     ]
     const container =
       layout === null

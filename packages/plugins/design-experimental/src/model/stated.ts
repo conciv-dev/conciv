@@ -1,7 +1,7 @@
 import type {Components, Surface} from './paint.js'
 import type {Ref} from './ref.js'
 
-export type Channel = 'position' | 'length' | 'angle' | 'area' | 'color'
+export type Channel = 'position' | 'length' | 'angle' | 'area' | 'color' | 'text'
 
 export type Agreement = 'agrees' | 'differs' | 'unstated'
 
@@ -9,6 +9,12 @@ export type Spacing = {
   readonly inside: number
   readonly around: number
   readonly contained: boolean
+}
+
+export type Words = {
+  readonly design: string
+  readonly page: string | null
+  readonly folded: boolean
 }
 
 export type Stated = {
@@ -21,6 +27,7 @@ export type Stated = {
   readonly size: {readonly design: number; readonly page: number} | null
   readonly separation: {readonly design: number; readonly page: number; readonly apart: number} | null
   readonly paint: {readonly design: Components; readonly page: string; readonly surface: Surface} | null
+  readonly words: Words | null
 }
 
 export type StatedTree = {readonly byPage: Readonly<Record<string, Readonly<Record<string, Stated>>>>}

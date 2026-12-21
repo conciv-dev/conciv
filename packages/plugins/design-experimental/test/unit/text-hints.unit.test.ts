@@ -1,0 +1,204 @@
+import {describe, expect, it} from 'vitest'
+import {deltaMachine} from '../../src/check/delta-machine.js'
+import {readAgreements} from '../../src/check/stated-tree.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {Edge} from '../../src/model/edge.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import type {TextCase} from '../../src/model/typography.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {Region} from '../../src/tools/schemas.js'
+
+describe('the words a design states are read against the words the page renders', () => {
+  const REGION: Region = {model: 'fom', key: '0:1'}
+
+  const DIALECT: Dialect = {
+    tokens: [],
+    utilities: [],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
+  const designed = (said: {readonly content: string | null; readonly case: TextCase}) => {
+    const line: FomNode = {
+      key: 'line',
+      fingerprint: null,
+      name: 'Name',
+      kind: 'text',
+      box: {x: 16, y: 16, w: 200, h: 40},
+      text:
+        said.content === null
+          ? null
+          : {
+              content: said.content,
+              case: said.case,
+              typography: {
+                family: 'Inter',
+                weight: 400,
+                size: 14,
+                lineHeight: 14,
+                letterSpacing: 0,
+                capHeight: 0,
+                baseline: 0,
+              },
+            },
+      fills: [],
+      autoLayout: null,
+      sizing: null,
+      constraints: null,
+      variables: {},
+      variants: {},
+      children: [],
+    }
+    const frame: FomNode = {
+      key: 'card',
+      fingerprint: null,
+      name: 'Card',
+      kind: 'frame',
+      box: {x: 0, y: 0, w: 600, h: 72},
+      text: null,
+      fills: [],
+      autoLayout: null,
+      sizing: null,
+      constraints: null,
+      variables: {},
+      variants: {},
+      children: [line],
+    }
+    return {root: frame, byKey: {'0:1': frame, '0:2': line}}
+  }
+
+  const rendered = (text: string | null) => {
+    const child: DomNode = {
+      key: '1',
+      fingerprint: null,
+      tag: 'span',
+      box: {x: 16, y: 16, w: 200, h: 40},
+      text,
+      marks: [],
+      role: null,
+      label: null,
+      children: [],
+    }
+    const root: DomNode = {
+      key: '0',
+      fingerprint: null,
+      tag: 'div',
+      box: {x: 0, y: 0, w: 600, h: 72},
+      text: null,
+      marks: [],
+      role: null,
+      label: null,
+      children: [child],
+    }
+    return {root, byKey: {'0': root, '1': child}}
+  }
+
+  const bare = () => {
+    const root: CssomNode = {key: '0', fingerprint: null, declarations: [], properties: {}, container: null}
+    const span: CssomNode = {key: '1', fingerprint: null, declarations: [], properties: {}, container: null}
+    return {root, byKey: {'0': root, '1': span}}
+  }
+
+  const NO_STAMPS: readonly PageStamp[] = []
+
+  const pairedTo = (fom: string, dom: string): Edge => ({
+    kind: 'fom-dom',
+    left: {model: 'fom', key: fom},
+    right: {model: 'dom', key: dom},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  })
+
+  const standing = (edge: Edge): StandingEntry => ({
+    at: edgeStanding(edge),
+    standing: {state: 'matched', edge, runs: 2},
+  })
+
+  const read = (input: {readonly says: string | null; readonly case: TextCase; readonly renders: string | null}) => {
+    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const design = designed({content: input.says, case: input.case})
+    const page = rendered(input.renders)
+    const cssom = bare()
+    const measured: Measured = {width: 1280, dom: page, cssom, stamps: NO_STAMPS}
+    const hints = readHints({
+      design,
+      page,
+      cssom,
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+    const deltas = deltaMachine(
+      {
+        hash: 'one',
+        agreements: readAgreements({design, page: measured, mapping}),
+        hints,
+        observed: [measured],
+        pairs: edges,
+        region: REGION,
+      },
+      null,
+    ).deltas
+    return {
+      hints: hints.filter((hint) => hint.kind === 'text'),
+      deltas: deltas.filter((delta) => delta.hint.kind === 'text'),
+    }
+  }
+
+  it('carries both strings and names the difference where the page renders words the design does not state', () => {
+    const built = read({says: 'JULIA HUANG', case: 'original', renders: 'Nothing like what it said'})
+
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'text',
+        target: {model: 'dom', key: '1'},
+        design: {model: 'fom', key: '0:2'},
+        says: 'JULIA HUANG',
+        renders: 'Nothing like what it said',
+        difference: 'different-words',
+      },
+    ])
+    expect(built.deltas).toMatchObject([
+      {honoured: 'violated', observed: 'Nothing like what it said', pair: {left: {key: '0:2'}}},
+    ])
+  })
+
+  it('says nothing where the design states the case the page renders through a transform of its own', () => {
+    const built = read({says: 'Julia Huang', case: 'upper', renders: 'julia huang'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('reports a truncation, not a plain difference, where the page renders the stated words cut short', () => {
+    const built = read({says: 'Julia Huang, Lead Designer', case: 'original', renders: 'Julia Huang, Lead…'})
+
+    expect(built.hints).toMatchObject([{difference: 'truncated', renders: 'Julia Huang, Lead…'}])
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Julia Huang, Lead…'}])
+  })
+
+  it('says nothing about a node whose design states no text, rather than reporting words against an absence', () => {
+    const built = read({says: null, case: 'original', renders: 'Julia Huang'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('reports a placeholder where the page renders nothing and the design states words', () => {
+    const built = read({says: 'Julia Huang', case: 'original', renders: null})
+
+    expect(built.hints).toMatchObject([{difference: 'placeholder', says: 'Julia Huang', renders: ''}])
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: ''}])
+  })
+})

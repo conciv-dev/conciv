@@ -1,4 +1,5 @@
 import {scoreColor} from './color-scorer.js'
+import {scoreWords} from './text-scorer.js'
 import type {Agreement, Spacing, Stated} from '../model/stated.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 
@@ -44,5 +45,6 @@ export const scoreStated = (stated: Stated): Agreement => {
   if (stated.size !== null) return scoreLength(stated.size)
   if (stated.separation !== null) return scorePlacement(stated.separation)
   if (stated.paint !== null) return scoreColor(stated.paint)
+  if (stated.words !== null) return scoreWords(stated.words)
   return 'unstated'
 }

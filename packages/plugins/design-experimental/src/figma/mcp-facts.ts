@@ -2,7 +2,7 @@ import type {Flow} from '../hints/flow.js'
 import type {Insets} from '../model/geometry.js'
 import type {AutoLayout} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
-import type {TextRun, Typography} from '../model/typography.js'
+import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
 
 export type McpFacts = {
@@ -178,7 +178,13 @@ const readTypography = (styled: readonly Styled[]): Typography => ({
 })
 
 const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null =>
-  styles.text === null ? null : {content: styles.text, typography: readTypography(styled)}
+  styles.text === null
+    ? null
+    : {
+        content: styles.text,
+        case: readTextCase(valued(styled, 'textTransform')),
+        typography: readTypography(styled),
+      }
 
 const readVariables = (
   styled: readonly Styled[],
