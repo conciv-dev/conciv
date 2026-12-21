@@ -1,7 +1,7 @@
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Spacing, Stated} from '../model/stated.js'
 
-const {spacing, alignmentPx, placementPercentOfSeparation} = MEASURED_TOLERANCES
+const {spacing, alignmentPx, placementPercentOfSeparation, lengthPx} = MEASURED_TOLERANCES
 
 const NOTHING = 0
 
@@ -36,9 +36,13 @@ export const scorePlacement = (input: {
 const scoreInset = (design: Spacing, page: Spacing): Agreement =>
   design.contained || page.contained ? 'unstated' : scoreSpacing(design, page)
 
+export const scoreLength = (input: {readonly design: number; readonly page: number}): Agreement =>
+  Math.abs(input.design - input.page) <= lengthPx ? 'agrees' : 'differs'
+
 export const scoreStated = (stated: Stated): Agreement => {
   if (stated.spacing !== null) return scoreSpacing(stated.spacing.design, stated.spacing.page)
   if (stated.inset !== null) return scoreInset(stated.inset.design, stated.inset.page)
+  if (stated.size !== null) return scoreLength(stated.size)
   if (stated.separation !== null) return scorePlacement(stated.separation)
   return 'unstated'
 }
