@@ -13,6 +13,12 @@ export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host'
     why: 'Its path was missing or unreadable while the plugin loaded.',
     fix: 'Check the plugin path in the config, and that the build that writes it finished.',
   },
+  TARGET_READ_FAILED: {
+    status: 500,
+    message: ({target}: {target: string}) => `Reading the plugin target ${target} failed`,
+    why: 'The filesystem refused the read: a permission, a device or an I/O error, not a missing path.',
+    fix: 'Check the permissions and the device of the plugin path, then load it again.',
+  },
   ENTRYPOINT_UNLOADABLE: {
     status: 500,
     message: ({entry}: {entry: string}) => `The plugin entry ${entry} can't be imported`,

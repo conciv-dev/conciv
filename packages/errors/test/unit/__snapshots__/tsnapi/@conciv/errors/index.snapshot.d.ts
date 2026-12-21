@@ -2117,6 +2117,14 @@ export declare const pluginHostErrors: import("evlog").ErrorCatalog<"plugin-host
     readonly why: "Its path was missing or unreadable while the plugin loaded.";
     readonly fix: "Check the plugin path in the config, and that the build that writes it finished.";
   };
+  readonly TARGET_READ_FAILED: {
+    readonly status: 500;
+    readonly message: ({ target }: {
+      target: string;
+    }) => string;
+    readonly why: "The filesystem refused the read: a permission, a device or an I/O error, not a missing path.";
+    readonly fix: "Check the permissions and the device of the plugin path, then load it again.";
+  };
   readonly ENTRYPOINT_UNLOADABLE: {
     readonly status: 500;
     readonly message: ({ entry }: {

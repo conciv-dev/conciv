@@ -1,6 +1,6 @@
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Host from '@conciv/backend-plugin-api/host'
-import {ExperimentalBundle, type Source} from '@conciv/protocol/schema/plugin'
+import {ExperimentalBundle, type Features, type Source} from '@conciv/protocol/schema/plugin'
 import {createPluginSources} from '../../plugin/source.js'
 import {Hash} from '../../util/hash.js'
 import {causeFrom, pluginHostErrors} from '@conciv/errors'
@@ -55,7 +55,7 @@ export const make = Effect.fn('PluginModule.make')(function* () {
   }
 })
 
-type LoadOptions = {readonly install?: boolean; readonly running?: boolean}
+type LoadOptions = {readonly install?: boolean; readonly running?: Features}
 
 export function source(target: string, version?: string): Source {
   if (path.isAbsolute(target)) return {type: 'local', path: target}
@@ -91,9 +91,22 @@ const Module = Schema.Struct({
   ]),
 })
 
-const MissingModule = z.object({code: z.enum(['ENOENT', 'ENOTDIR', 'ERR_MODULE_NOT_FOUND'])})
+const RebuildCode = z.object({code: z.enum(['ENOENT', 'ENOTDIR'])})
 
-const missingModule = (cause: unknown) => MissingModule.safeParse(cause).success
+const midRebuild = (cause: unknown) => RebuildCode.safeParse(cause).success
+
+const MissingModule = z.object({code: z.literal('ERR_MODULE_NOT_FOUND'), url: z.string()})
+
+const sameFile = (url: string, entrypoint: string) => new URL(url).pathname === new URL(entrypoint).pathname
+
+const importFailure = (target: string, entrypoint: string, cause: unknown) => {
+  if (midRebuild(cause)) return pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+  const missing = MissingModule.safeParse(cause)
+  if (!missing.success) return pluginHostErrors.ENTRYPOINT_UNLOADABLE({entry: entrypoint, ...causeFrom(cause)})
+  return sameFile(missing.data.url, entrypoint)
+    ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+    : pluginHostErrors.MODULE_FILE_MISSING({resolved: missing.data.url, ...causeFrom(cause)})
+}
 
 const rebuildAttempts = 20
 
@@ -104,7 +117,10 @@ const rebuildable = [pluginHostErrors.TARGET_UNREADABLE, pluginHostErrors.ENTRYP
 const onDisk = <A>(target: string, read: () => Promise<A>) =>
   Effect.tryPromise({
     try: read,
-    catch: (cause) => pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)}),
+    catch: (cause) =>
+      midRebuild(cause)
+        ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+        : pluginHostErrors.TARGET_READ_FAILED({target, ...causeFrom(cause)}),
   })
 
 const whileRebuilding = <A, E>(attempt: Effect.Effect<A, E>) =>
@@ -139,6 +155,8 @@ const load = Effect.fn('PluginModule.load')(function* (
     const found = entrypoint || entrypoints.experimental
     if (!found && !local && options?.install === false) return {pending: true as const}
     if (!found) return yield* Effect.fail(pluginHostErrors.ENTRYPOINT_NOT_FOUND({target: operation.target}))
+    if (!entrypoint && options?.running?.server)
+      return yield* Effect.fail(pluginHostErrors.TARGET_UNREADABLE({target: operation.target}))
     yield* Log.info('loading plugin', {id: operation.target, entrypoint: found})
     const server = entrypoint
       ? yield* loadServer(operation.target, entrypoint, local ? sources : undefined, installed?.revision)
@@ -149,7 +167,7 @@ const load = Effect.fn('PluginModule.load')(function* (
     }
     return {entrypoints, server, plugin}
   })
-  const loaded = yield* local && options?.running ? whileRebuilding(discover) : discover
+  const loaded = yield* local && options?.running !== undefined ? whileRebuilding(discover) : discover
   if ('pending' in loaded) return {pending: true as const}
   const entrypoint = loaded.entrypoints.server
   const revision = JSON.stringify([operation, loaded.server ? loaded.server.version : installed?.revision])
@@ -264,10 +282,7 @@ const loadServer = Effect.fn('PluginModule.loadServer')(function* (
   const loaded = yield* Effect.tryPromise({
     try: () =>
       sources ? sources.read(entrypoint) : Host.load(entrypoint).then((module) => ({module, version: revision})),
-    catch: (cause) =>
-      missingModule(cause)
-        ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
-        : pluginHostErrors.ENTRYPOINT_UNLOADABLE({entry: entrypoint, ...causeFrom(cause)}),
+    catch: (cause) => importFailure(target, entrypoint, cause),
   })
   const value = (yield* Schema.decodeUnknownEffect(Module)(loaded.module).pipe(
     Effect.mapError((cause) => pluginHostErrors.DEFINITION_INVALID({cause})),
