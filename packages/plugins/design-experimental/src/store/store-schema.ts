@@ -182,6 +182,8 @@ export const edges = sqliteTable(
     reasonDetail: text('reason_detail', {mode: 'json'}).$type<Readonly<Record<string, unknown>>>(),
     movedFrom: text('moved_from', {mode: 'json'}).$type<Ref>(),
     movedWhy: text('moved_why', {mode: 'json'}).$type<EdgeReason>(),
+    coverId: text('cover_id'),
+    coverLevel: integer('cover_level'),
   },
   (table) => [
     uniqueIndex('edges_pair').on(
@@ -191,6 +193,7 @@ export const edges = sqliteTable(
       table.leftKey,
       sql`coalesce(${table.rightKey}, '')`,
     ),
+    check('edges_cover', sql`(${table.coverId} is null) = (${table.coverLevel} is null)`),
     check(
       'edges_shape',
       sql`(${table.state} = 'orphan' and ${table.rightKey} is null and ${table.rightObject} is null and ${table.relation} is null and ${table.confidence} is null and ${table.margin} is null and ${table.pinned} is null and ${table.reason} is null) or (${table.state} <> 'orphan' and ${table.rightKey} is not null and ${table.rightObject} is not null and ${table.relation} is not null and ${table.confidence} is not null and ${table.margin} is not null and ${table.pinned} is not null and ${table.reason} is not null)`,

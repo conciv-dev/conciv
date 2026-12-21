@@ -8,7 +8,7 @@ import type {Seed} from '../model/seed.js'
 import type {Candidacy} from '../services/candidates.js'
 import type {Matcher} from '../services/pair.js'
 import type {Scorer, Settled} from '../services/scorer.js'
-import type {CostMatrix, RefusalPrice} from '../services/solver.js'
+import type {CostMatrix, Pairings, RefusalPrice} from '../services/solver.js'
 import {NOTHING_SETTLED, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
@@ -147,17 +147,14 @@ export const measuredPairing: Matcher = (input) =>
     yield* Log.debug('design pairing built its scorer', {scoredPairs: kept})
     const refuse = measuredRefusal({left, right, scorer, rules: input.rules})
     const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
+    const matrix = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>): CostMatrix => ({
+      left: leftRefs,
+      right: rightRefs,
+      of: (node) => candidacy.of(node),
+      at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
+    })
     const solve = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>) =>
-      input.pairing.solver({
-        costs: {
-          left: leftRefs,
-          right: rightRefs,
-          of: (node) => candidacy.of(node),
-          at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
-        },
-        refuse,
-        deadline: input.deadline,
-      })
+      input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
     const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
     const settled = readSettled({...lineage, edges: blind.value.edges})
     yield* Log.debug('design pairing solved blind', {
@@ -165,20 +162,31 @@ export const measuredPairing: Matcher = (input) =>
       blindRefused: blind.value.refused.length,
       blindComplete: blind.complete,
     })
-    const grounded = yield* solve(
-      settled,
-      readAbove({parents: lineage.left.parents, edges: blind.value.edges}),
-      new Set(blind.value.edges.map((edge) => edge.right.key)),
-    )
+    const above = readAbove({parents: lineage.left.parents, edges: blind.value.edges})
+    const claimed = new Set(blind.value.edges.map((edge) => edge.right.key))
+    const grounded = yield* solve(settled, above, claimed)
     yield* Log.debug('design pairing solved against what settled', {
       groundedEdges: grounded.value.edges.length,
       groundedRefused: grounded.value.refused.length,
       groundedComplete: grounded.complete,
     })
+    const costs = matrix(settled, above, claimed)
+    const covered = input.pairing.covers.reduce(
+      (solved, cover) => cover({solved, costs, refuse}),
+      grounded.value satisfies Pairings,
+    )
+    if (covered.edges.length !== grounded.value.edges.length)
+      yield* Log.info('design pairing completed its assignment into an edge cover', {
+        kind: input.kind,
+        assigned: grounded.value.edges.length,
+        covered: covered.edges.length,
+        refusedBefore: grounded.value.refused.length,
+        refusedAfter: covered.refused.length,
+      })
     const settledMapping = yield* input.pairing.stabiliser({
       kind: input.kind,
-      fresh: grounded.value.edges,
-      refused: grounded.value.refused,
+      fresh: covered.edges,
+      refused: covered.refused,
       previous: input.previous,
       band: input.band,
       revision: input.revision,

@@ -82,6 +82,8 @@ const NO_EDGE = {
   reasonDetail: null,
   movedFrom: null,
   movedWhy: null,
+  coverId: null,
+  coverLevel: null,
 }
 
 const edgeColumns = (edge: Edge | null, target: ObjectTarget) =>
@@ -98,6 +100,8 @@ const edgeColumns = (edge: Edge | null, target: ObjectTarget) =>
         reasonDetail: readDetail(edge.reason),
         movedFrom: edge.moved === null ? null : edge.moved.from,
         movedWhy: edge.moved === null ? null : edge.moved.why,
+        coverId: edge.cover?.id ?? null,
+        coverLevel: edge.cover?.level ?? null,
       }
 
 const MISPLACED_STANDING = 'a standing is held at the edge it stands for, and this one names another'
@@ -140,14 +144,15 @@ export const carriedFingerprints = (input: {
   const [leftModel, rightModel] = edgeModels(SOLVED_KIND)
   const solved = input.edges.filter((row) => row.kind === SOLVED_KIND)
   const printAt = (model: Model, key: string): SeenPrint | undefined => input.prints[seenAt({model, key})]
+  const leftKeys = [...new Set(solved.map((row) => row.leftKey))]
+  const rightKeys = [...new Set(solved.flatMap((row) => (standsOnRow(row) ? [row.rightKey] : [])))]
   const paired = [
-    ...solved.map((row) => printAt(leftModel, row.leftKey)?.fingerprint ?? null),
-    ...solved.flatMap((row) => (standsOnRow(row) ? [printAt(rightModel, row.rightKey)?.fingerprint ?? null] : [])),
+    ...leftKeys.map((key) => printAt(leftModel, key)?.fingerprint ?? null),
+    ...rightKeys.map((key) => printAt(rightModel, key)?.fingerprint ?? null),
   ]
   if (paired.some((print) => print === null)) return null
-  const painted = solved.flatMap((row) => {
-    if (!standsOnRow(row)) return []
-    const print = printAt(rightModel, row.rightKey)?.appearance ?? null
+  const painted = rightKeys.flatMap((key) => {
+    const print = printAt(rightModel, key)?.appearance ?? null
     return print === null ? [] : [print]
   })
   return countPrints([...paired, ...painted])
@@ -172,6 +177,7 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
     margin: row.margin,
     pinned: row.pinned,
     moved: row.movedFrom === null || row.movedWhy === null ? null : {from: row.movedFrom, why: row.movedWhy},
+    cover: row.coverId === null || row.coverLevel === null ? undefined : {id: row.coverId, level: row.coverLevel},
   })
   if (!found.success)
     throw new Error(`${UNREADABLE_EDGE}: ${row.kind}|${row.leftKey}|${row.rightKey}: ${found.error.message}`)

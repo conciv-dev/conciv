@@ -19,6 +19,7 @@ describe('the bench', () => {
       candidates: nearestCandidates,
       scorer: measuredScorer,
       solver: assignmentSolver,
+      covers: [],
       stabiliser: bandStabiliser,
     }
     const linked = new Set(page.gold.map((link) => link.left.key))

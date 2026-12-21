@@ -31,6 +31,7 @@ const pairingWith = (strategy: TextStrategy) => ({
   candidates: nearestCandidates,
   scorer: textScorer(strategy),
   solver: assignmentSolver,
+  covers: [],
   stabiliser: bandStabiliser,
 })
 

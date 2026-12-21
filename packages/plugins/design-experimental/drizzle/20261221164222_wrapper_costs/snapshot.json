@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "efecb6ce-f1e5-4c92-853b-78393c67c08a",
-  "prevIds": ["7f47e398-876d-478e-9ee7-8add831a8e5d"],
+  "id": "53f943f0-27de-44c0-8c7e-d1648216bf30",
+  "prevIds": ["2b1b7b7d-71c3-4a54-ae5d-71a00c1bb286"],
   "ddl": [
     {
       "name": "ballots",
@@ -388,6 +388,26 @@
       "table": "edges",
       "name": "moved_why",
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "edges",
+      "name": "cover_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "edges",
+      "name": "cover_level",
+      "type": "integer",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -1663,6 +1683,12 @@
       "columns": ["object_id"],
       "nameExplicit": false,
       "entityType": "uniques"
+    },
+    {
+      "table": "edges",
+      "name": "edges_cover",
+      "value": "(\"cover_id\" is null) = (\"cover_level\" is null)",
+      "entityType": "checks"
     },
     {
       "table": "edges",

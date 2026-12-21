@@ -93,6 +93,7 @@ describe('the offset a page and a design share', () => {
               shown: nameComposition(compositions.nearness),
             }),
             solver: assignmentSolver,
+            covers: [],
             stabiliser: bandStabiliser,
           },
           deadline: {ms: 30_000},
@@ -161,7 +162,7 @@ describe('the offset a page and a design share', () => {
 
     expect(readChosen(kept)).toEqual({
       nearness: `${MODAL_OFFSET}>normalized-gaussian-wasserstein`,
-      assignment: 'jonker-volgenant',
+      assignment: 'jonker-volgenant>minimum-weight-edge-cover',
       text: 'blind',
       structure: 'flat-assignment',
     })

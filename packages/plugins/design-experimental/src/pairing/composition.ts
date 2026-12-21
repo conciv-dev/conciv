@@ -13,6 +13,7 @@ import {
 
 const StepSchema = z.union([
   z.strictObject({before: z.string().min(1)}),
+  z.strictObject({after: z.string().min(1)}),
   z.strictObject({blend: z.string().min(1), weight: z.number().positive()}),
   z.strictObject({use: z.string().min(1)}),
 ])
@@ -37,6 +38,8 @@ const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.m
 const readConfigured = (options: unknown): ConfiguredPairing =>
   PairingSchema.parse(PairingOptionsSchema.parse(options ?? {}).pairing ?? {})
 
+const ONE_STRATEGY = 1
+
 const refuse = (slot: Slot, detail: string) => designErrors.COMPOSITION_REFUSED({slot, detail})
 
 export const pairingOptions = (options: unknown): Effect.Effect<ConfiguredPairing, DesignError> =>
@@ -57,6 +60,12 @@ const readStep = <S extends Slot>(input: {
       ? Effect.fail(refuse(slot, `no stage named ${step.before} is registered`))
       : Effect.succeed({how: 'before', stage})
   }
+  if ('after' in step) {
+    const completion = strategies.namedCompletion(slot, step.after)
+    return completion === null
+      ? Effect.fail(refuse(slot, `no completion named ${step.after} is registered`))
+      : Effect.succeed({how: 'after', completion})
+  }
   const name = 'blend' in step ? step.blend : step.use
   const strategy = strategies.named(slot, name)
   if (strategy === null) return Effect.fail(refuse(slot, `no strategy named ${name} is registered`))
@@ -74,7 +83,7 @@ const readComposed = <S extends Slot>(input: {
     )
     if (first === undefined) return yield* Effect.fail(refuse(input.slot, 'the composition is empty'))
     const composed: Composed<S> = [first, ...rest]
-    if (composed.every((step) => step.how === 'before'))
+    if (composed.every((step) => step.how === 'before' || step.how === 'after'))
       return yield* Effect.fail(refuse(input.slot, 'the composition names stages but nothing to score with'))
     const blends = composed.filter((step) => step.how === 'blend').length
     const onlys = composed.filter((step) => step.how === 'only').length
@@ -101,6 +110,24 @@ const readSingle = <S extends Slot>(input: {
     return [step]
   })
 
+const readCompleted = <S extends Slot>(input: {
+  readonly slot: S
+  readonly strategies: Strategies
+  readonly steps: readonly ConfiguredStep[] | undefined
+  readonly kept: Composed<S>
+}): Effect.Effect<Composed<S>, DesignError> =>
+  Effect.gen(function* read() {
+    if (input.steps === undefined) return input.kept
+    const composed = yield* readComposed({slot: input.slot, strategies: input.strategies, steps: input.steps})
+    if (composed.some((step) => step.how === 'before'))
+      return yield* Effect.fail(refuse(input.slot, 'nothing stages this slot, it is completed after it has solved'))
+    if (composed.filter((step) => step.how === 'only').length !== ONE_STRATEGY)
+      return yield* Effect.fail(
+        refuse(input.slot, 'this slot takes one strategy, because nothing blends what it holds'),
+      )
+    return composed
+  })
+
 export const compositionsFrom = (input: {
   readonly strategies: Strategies
   readonly configured: ConfiguredPairing
@@ -113,7 +140,7 @@ export const compositionsFrom = (input: {
         configured.nearness === undefined
           ? kept.nearness
           : yield* readComposed({slot: 'nearness', strategies, steps: configured.nearness}),
-      assignment: yield* readSingle({
+      assignment: yield* readCompleted({
         slot: 'assignment',
         strategies,
         steps: configured.assignment,

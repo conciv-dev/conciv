@@ -7,12 +7,13 @@ import {corpusDesignSourceLayer} from '../../src/corpus/design-source.js'
 import {corpusMeasurerLayer} from '../../src/corpus/measurer.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
+import {coverResidue} from '../../src/pairing/cover.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {Candidates} from '../../src/services/candidates.js'
 import {ChosenStrategies} from '../../src/services/chosen.js'
 import {ScorerFactory} from '../../src/services/scorer.js'
-import {Solver} from '../../src/services/solver.js'
+import {Covers, Solver} from '../../src/services/solver.js'
 import {Stabiliser} from '../../src/services/stabiliser.js'
 import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
@@ -37,6 +38,7 @@ export const corpusSettleServices = (input: {readonly project: string; readonly 
     Layer.succeed(Candidates)(nearestCandidates),
     Layer.succeed(ScorerFactory)(measuredScorer),
     Layer.succeed(Solver)(assignmentSolver),
+    Layer.succeed(Covers)({completions: [coverResidue]}),
     Layer.succeed(Stabiliser)(bandStabiliser),
     Layer.succeed(ChosenStrategies)({
       nearness: 'normalized-gaussian-wasserstein',

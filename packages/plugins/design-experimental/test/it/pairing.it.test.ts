@@ -23,6 +23,7 @@ describe('the four pairing services', () => {
           candidates: nearestCandidates,
           scorer: measuredScorer,
           solver: assignmentSolver,
+          covers: [],
           stabiliser: bandStabiliser,
         },
         deadline: {ms: 30_000},

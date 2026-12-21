@@ -66,6 +66,7 @@ describe('the pairing inputs', () => {
       candidates: nearestCandidates,
       scorer: measuredScorer,
       solver: assignmentSolver,
+      covers: [],
       stabiliser: bandStabiliser,
     }
 
@@ -160,6 +161,7 @@ describe('the pairing inputs', () => {
     expect(strategies.listed.filter((one) => one.byDefault).map((one) => `${one.slot}:${one.name}`)).toEqual([
       'nearness:modal-centre-offset',
       'nearness:normalized-gaussian-wasserstein',
+      'assignment:minimum-weight-edge-cover',
       'assignment:jonker-volgenant',
       'text:blind',
       'structure:flat-assignment',

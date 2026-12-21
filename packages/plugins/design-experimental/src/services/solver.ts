@@ -23,4 +23,14 @@ export type Solver = (input: {
   readonly deadline: Deadline
 }) => Effect.Effect<Answer<Pairings>, DesignError>
 
+export type CoverStage = (input: {
+  readonly solved: Pairings
+  readonly costs: CostMatrix
+  readonly refuse: RefusalPrice
+}) => Pairings
+
+export type Covers = {readonly completions: readonly CoverStage[]}
+
+export const Covers = Context.Service<Covers>('@conciv/plugin-design-experimental/services/Covers')
+
 export const Solver = Context.Service<Solver>('@conciv/plugin-design-experimental/services/Solver')

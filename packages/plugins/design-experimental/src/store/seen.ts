@@ -49,7 +49,9 @@ const readParents = <N extends Parented<N>>(tree: Tree<N>): ReadonlyMap<N, strin
   return parents
 }
 
-export const seenDesign = (tree: Tree<FomNode>): readonly SeenNode[] => {
+export type Units = ReadonlyMap<string, string>
+
+export const seenDesign = (tree: Tree<FomNode>, units: Units): readonly SeenNode[] => {
   const parents = readParents(tree)
   return Object.entries(tree.byKey).map(([key, node]): SeenNode => ({
     model: 'fom',
@@ -60,7 +62,7 @@ export const seenDesign = (tree: Tree<FomNode>): readonly SeenNode[] => {
     text: node.text?.content ?? null,
     fingerprint: node.fingerprint,
     appearance: null,
-    unitKey: null,
+    unitKey: units.get(key) ?? null,
     facts: {
       kind: node.kind,
       fills: node.fills,
@@ -73,7 +75,7 @@ export const seenDesign = (tree: Tree<FomNode>): readonly SeenNode[] => {
   }))
 }
 
-export const seenPage = (tree: Tree<DomNode>, appearance: Appearance): readonly SeenNode[] => {
+export const seenPage = (tree: Tree<DomNode>, appearance: Appearance, units: Units): readonly SeenNode[] => {
   const parents = readParents(tree)
   return Object.entries(tree.byKey).map(([key, node]): SeenNode => ({
     model: 'dom',
@@ -84,7 +86,7 @@ export const seenPage = (tree: Tree<DomNode>, appearance: Appearance): readonly 
     text: node.text,
     fingerprint: node.fingerprint,
     appearance: appearance[key] ?? null,
-    unitKey: null,
+    unitKey: units.get(key) ?? null,
     facts: {role: node.role, label: node.label, marks: node.marks},
   }))
 }

@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {readAppearance} from './appearance.js'
-import {BallotSchema, EdgeKindSchema, EdgeSchema, SOLVED_KIND, type Edge, type EdgeKind} from './edge.js'
+import {BallotSchema, EdgeKindSchema, EdgeSchema, edgeModels, type Edge, type EdgeKind} from './edge.js'
 import type {CssomNode} from './nodes.js'
 import {RefSchema, type Ref} from './ref.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -115,19 +115,32 @@ export const countPrints = (prints: readonly (string | null)[]): Fingerprints =>
   return times
 }
 
-const solvedStandings = (sides: PairedSides) => sides.mapping.standings.filter((entry) => entry.at.kind === SOLVED_KIND)
+const joinsTwoModels = (kind: EdgeKind): boolean => {
+  const [left, right] = edgeModels(kind)
+  return left !== right
+}
 
-const solvedEdges = (sides: PairedSides) => sides.mapping.edges.filter((edge) => edge.kind === SOLVED_KIND)
+const censusStandings = (sides: PairedSides) => sides.mapping.standings.filter((entry) => joinsTwoModels(entry.at.kind))
+
+const censusEdges = (sides: PairedSides) => sides.mapping.edges.filter((edge) => joinsTwoModels(edge.kind))
+
+const leftKeys = (sides: PairedSides): readonly string[] => [
+  ...new Set(censusStandings(sides).map((entry) => entry.at.left.key)),
+]
+
+const rightKeys = (sides: PairedSides): readonly string[] => [
+  ...new Set(censusEdges(sides).map((edge) => edge.right.key)),
+]
 
 const printsPaired = (sides: PairedSides): readonly (Fingerprint | null)[] => [
-  ...solvedStandings(sides).map((entry) => sides.left.byKey[entry.at.left.key]?.fingerprint ?? null),
-  ...solvedEdges(sides).map((edge) => sides.right.byKey[edge.right.key]?.fingerprint ?? null),
+  ...leftKeys(sides).map((key) => sides.left.byKey[key]?.fingerprint ?? null),
+  ...rightKeys(sides).map((key) => sides.right.byKey[key]?.fingerprint ?? null),
 ]
 
 const printsPainted = (sides: PaintedSides): readonly Fingerprint[] => {
   const painted = readAppearance(sides.styles)
-  return solvedEdges(sides).flatMap((edge) => {
-    const print = painted[edge.right.key]
+  return rightKeys(sides).flatMap((key) => {
+    const print = painted[key]
     return print === undefined ? [] : [print]
   })
 }

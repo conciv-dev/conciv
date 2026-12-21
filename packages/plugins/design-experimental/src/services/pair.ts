@@ -8,13 +8,14 @@ import type {Seed} from '../model/seed.js'
 import type {Answer, Deadline, Tree} from '../model/tree.js'
 import type {Candidates} from './candidates.js'
 import type {ScorerFactory} from './scorer.js'
-import type {Solver} from './solver.js'
+import type {CoverStage, Solver} from './solver.js'
 import type {Stabiliser} from './stabiliser.js'
 
 export type Pairing = {
   readonly candidates: Candidates
   readonly scorer: ScorerFactory
   readonly solver: Solver
+  readonly covers: readonly CoverStage[]
   readonly stabiliser: Stabiliser
 }
 

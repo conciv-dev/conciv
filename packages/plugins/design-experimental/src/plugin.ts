@@ -14,7 +14,14 @@ import {blendNearness, foldFraming} from './pairing/geometry.js'
 import {designStrategies} from './pairing/registry.js'
 import {chosenScorer} from './pairing/scorer.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
-import {blendedParts, readFramings, nameComposition, readChosen, type Compositions} from './pairing/strategies.js'
+import {
+  blendedParts,
+  readCovers,
+  readFramings,
+  nameComposition,
+  readChosen,
+  type Compositions,
+} from './pairing/strategies.js'
 import {compositionsFrom, pairingOptions} from './pairing/composition.js'
 import {ladderResolverLayer} from './resolve/ladder-resolver.js'
 import {designShotsLayer} from './shots/design-shots.js'
@@ -27,7 +34,7 @@ import {CheckScorer} from './services/check-scorer.js'
 import {ProjectComponents} from './services/components.js'
 import {ScorerFactory} from './services/scorer.js'
 import {Resolver} from './services/resolver.js'
-import {Solver} from './services/solver.js'
+import {Covers, Solver} from './services/solver.js'
 import {Stabiliser} from './services/stabiliser.js'
 import {MappingStore} from './services/mapping-store.js'
 import {Stamper} from './services/stamper.js'
@@ -45,6 +52,12 @@ import {designQueryTool} from './tools/design-query.js'
 import {makeTargets} from './tools/targets.js'
 import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
 
+const readSolver = (composed: Compositions['assignment']): Solver => {
+  const [part] = blendedParts(composed)
+  if (part === undefined) throw new Error('the assignment slot holds no strategy')
+  return part.use
+}
+
 const pairingLayer = (compositions: Compositions) =>
   Layer.mergeAll(
     Layer.succeed(Candidates)(nearestCandidates),
@@ -56,7 +69,8 @@ const pairingLayer = (compositions: Compositions) =>
         shown: nameComposition(compositions.nearness),
       }),
     ),
-    Layer.succeed(Solver)(compositions.assignment[0].strategy.use),
+    Layer.succeed(Solver)(readSolver(compositions.assignment)),
+    Layer.succeed(Covers)({completions: readCovers(compositions.assignment)}),
     Layer.succeed(Stabiliser)(bandStabiliser),
     Layer.succeed(ChosenStrategies)(readChosen(compositions)),
   )

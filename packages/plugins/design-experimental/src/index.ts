@@ -3,6 +3,15 @@ export * from './check/delta-machine.js'
 export {checkScorerLayer, coverageScorer} from './check/check-scorer.js'
 export * from './check/verdict-machine.js'
 export * from './pairing/collapse-machine.js'
+export {
+  absorbedUnits,
+  designUnits,
+  pageUnits,
+  unitKeys,
+  type AbsorbedUnit,
+  type Canonical,
+} from './pairing/canonical.js'
+export {coverResidue, edgeCoverStage, type CoverInput} from './pairing/cover.js'
 export * from './corpus/corpus.js'
 export {corpusDesigns, corpusDesignSource, corpusDesignSourceLayer} from './corpus/design-source.js'
 export {corpusMeasurer, corpusMeasurerLayer, readCorpusPage} from './corpus/measurer.js'
@@ -130,6 +139,7 @@ export {
   seenSource,
   seenStyles,
   type SeenNode,
+  type Units,
   type WidthInterval,
 } from './store/seen.js'
 export type {

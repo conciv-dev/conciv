@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {EdgeKindSchema, EdgeSchema, edgeModels} from '../../src/model/edge.js'
+import {EdgeRowSchema} from '../../src/model/row.js'
 import {RefSchema} from '../../src/model/ref.js'
 
 describe('an edge', () => {
@@ -49,6 +50,52 @@ describe('an edge', () => {
     expect(EdgeSchema.safeParse({...edge, reason: {by: 'name', term: 'logo'}}).success).toBe(false)
     expect(EdgeSchema.safeParse({...edge, pinned: true}).success).toBe(false)
     expect(EdgeSchema.safeParse({...edge, pinned: true, moved: null}).success).toBe(true)
+  })
+
+  it('refuses a cover that calls itself an equivalence, and a row that names half of one', () => {
+    const edge = {
+      kind: 'dom-dom',
+      left: {model: 'dom', key: 'span2'},
+      right: {model: 'dom', key: 'span1'},
+      relation: 'part-of',
+      reason: {by: 'declared'},
+      confidence: 1,
+      margin: 1,
+      pinned: false,
+      moved: null,
+      cover: {id: 'dom:span1', level: 1},
+    }
+    expect(EdgeSchema.safeParse(edge).success).toBe(true)
+    expect(EdgeSchema.safeParse({...edge, relation: 'equivalent'}).success).toBe(false)
+    expect(EdgeSchema.safeParse({...edge, relation: 'equivalent', cover: undefined}).success).toBe(true)
+    expect(EdgeSchema.safeParse({...edge, cover: {id: 'dom:span1', level: -1}}).success).toBe(false)
+    expect(EdgeSchema.safeParse({...edge, cover: {id: '', level: 1}}).success).toBe(false)
+
+    const row = {
+      kind: 'dom-dom',
+      leftObject: 'o1',
+      rightObject: 'o2',
+      leftKey: 'span2',
+      rightKey: 'span1',
+      state: 'matched',
+      runs: 1,
+      missing: 0,
+      relation: 'part-of',
+      confidence: 1,
+      margin: 1,
+      pinned: false,
+      reason: 'declared',
+      reasonDetail: null,
+      movedFrom: null,
+      movedWhy: null,
+      coverId: 'dom:span1',
+      coverLevel: 1,
+    }
+    expect(EdgeRowSchema.safeParse(row).success).toBe(true)
+    expect(EdgeRowSchema.safeParse({...row, coverLevel: null}).success).toBe(false)
+    expect(EdgeRowSchema.safeParse({...row, coverId: null}).success).toBe(false)
+    expect(EdgeRowSchema.safeParse({...row, coverId: null, coverLevel: null}).success).toBe(true)
+    expect(EdgeRowSchema.safeParse({...row, relation: 'equivalent'}).success).toBe(false)
   })
 
   it('names the two models of every kind', () => {

@@ -258,14 +258,31 @@ export const migrations: MigrationMeta[] = [
   },
   {
     "sql": [
-      "ALTER TABLE `settings` ADD `wrapper_open_cost` real DEFAULT 0 NOT NULL;",
-      "\nALTER TABLE `settings` ADD `wrapper_extend_cost` real DEFAULT 0 NOT NULL;",
+      "ALTER TABLE `edges` ADD `cover_id` text;",
+      "\nALTER TABLE `edges` ADD `cover_level` integer;",
+      "\nPRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_edges` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` integer NOT NULL,\n\t`at` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`left_object` text NOT NULL,\n\t`right_object` text,\n\t`left_key` text NOT NULL,\n\t`right_key` text,\n\t`state` text NOT NULL,\n\t`runs` integer NOT NULL,\n\t`missing` integer NOT NULL,\n\t`relation` text,\n\t`confidence` real,\n\t`margin` real,\n\t`pinned` integer,\n\t`reason` text,\n\t`reason_detail` text,\n\t`moved_from` text,\n\t`moved_why` text,\n\t`cover_id` text,\n\t`cover_level` integer,\n\tCONSTRAINT `fk_edges_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),\n\tCONSTRAINT `fk_edges_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`),\n\tCONSTRAINT `fk_edges_left_object_objects_object_id_fk` FOREIGN KEY (`left_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT `fk_edges_right_object_objects_object_id_fk` FOREIGN KEY (`right_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT \"edges_cover\" CHECK((\"cover_id\" is null) = (\"cover_level\" is null)),\n\tCONSTRAINT \"edges_shape\" CHECK((\"state\" = 'orphan' and \"right_key\" is null and \"right_object\" is null and \"relation\" is null and \"confidence\" is null and \"margin\" is null and \"pinned\" is null and \"reason\" is null) or (\"state\" <> 'orphan' and \"right_key\" is not null and \"right_object\" is not null and \"relation\" is not null and \"confidence\" is not null and \"margin\" is not null and \"pinned\" is not null and \"reason\" is not null))\n);\n",
+      "\nINSERT INTO `__new_edges`(`seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `left_key`, `right_key`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `pinned`, `reason`, `reason_detail`, `moved_from`, `moved_why`) SELECT `seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `left_key`, `right_key`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `pinned`, `reason`, `reason_detail`, `moved_from`, `moved_why` FROM `edges`;",
+      "\nDROP TABLE `edges`;",
+      "\nALTER TABLE `__new_edges` RENAME TO `edges`;",
+      "\nPRAGMA foreign_keys=ON;",
+      "\nCREATE UNIQUE INDEX `edges_pair` ON `edges` (`target_id`,`revision`,`kind`,`left_key`,coalesce(\"right_key\", ''));"
+    ],
+    "bps": true,
+    "folderMillis": 1797860439000,
+    "hash": "9fe0133a41f1ef44638bf7c66665e7340cde99d010fad356eedfb136c2a0169d",
+    "name": "20261221134039_cover_on_edges"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `settings` ADD `wrapper_open_cost` real DEFAULT 1 NOT NULL;",
+      "\nALTER TABLE `settings` ADD `wrapper_extend_cost` real DEFAULT 0.5 NOT NULL;",
       "\nDROP INDEX `settings_content`;",
       "\nCREATE UNIQUE INDEX `settings_content` ON `settings` (`strategy_nearness`,`strategy_assignment`,`strategy_text`,`strategy_structure`,`channel_order`,`alignment_px`,`placement_percent_of_separation`,`length_px`,`angle_degrees`,`area_overlap_percent`,`flat_area_delta_e2000`,`provisional_text_and_edge_delta_e2000`,`grouping_wins_by_ratio`,`outranked_by`,`pairing_nearest_ratio`,`missing_cost`,`extra_cost`,`wrapper_open_cost`,`wrapper_extend_cost`,`report_when_expected_by_chance_below`,`band_incumbent`,`band_margin`,`band_mint`,`band_retire`);\n"
     ],
     "bps": true,
-    "folderMillis": 1797860472000,
-    "hash": "269162fdef3b9532e1e3d83f5c29192abefbe6579cd911c43354c9e4dae34a52",
-    "name": "20261221134112_wrapper_costs"
+    "folderMillis": 1797871342000,
+    "hash": "3a273df23ee7e42eac51df286766551bef353dcbfe3c2ab4726a23dc894580ee",
+    "name": "20261221164222_wrapper_costs"
   }
 ]

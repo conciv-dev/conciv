@@ -24,6 +24,7 @@ import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js'
+import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {wrapperKind} from './wrappers.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
@@ -35,7 +36,7 @@ import {MappingStore} from '../services/mapping-store.js'
 import {Measurer, type Reading} from '../services/measurer.js'
 import {ScorerFactory} from '../services/scorer.js'
 import type {CallerSession} from '../services/session.js'
-import {Solver} from '../services/solver.js'
+import {Covers, Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
 import {
   observationOfWidth,
@@ -79,6 +80,7 @@ export type SettleServices =
   | ProjectComponents
   | ScorerFactory
   | Solver
+  | Covers
   | Stabiliser
 
 const CATALOGUED = 200
@@ -197,6 +199,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     candidates: yield* Candidates,
     scorer: yield* ScorerFactory,
     solver: yield* Solver,
+    covers: (yield* Covers).completions,
     stabiliser: yield* Stabiliser,
   }
   const target = {route: input.page.route, design: input.design}
@@ -346,9 +349,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     traceId: span === null ? null : span.traceId,
     widthProbes: measured.probes,
   }
+  const absorbed = {design: designUnits(left), page: pageUnits(first.dom)}
+  const canonical = {
+    design: absorbedUnits('fom-fom', absorbed.design),
+    page: absorbedUnits('dom-dom', absorbed.page),
+  }
   const nodes = [
-    ...seenDesign(left),
-    ...seenPage(first.dom, readAppearance(first.cssom)),
+    ...seenDesign(left, unitKeys(absorbed.design)),
+    ...seenPage(first.dom, readAppearance(first.cssom), unitKeys(absorbed.page)),
     ...seenStyles(first.cssom),
     ...seenStamped({stamps: first.stamps, route: input.page.route}),
   ]
@@ -367,8 +375,20 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     ...target,
     mapping: reviveMapping({
       ...persistMapping(concluded),
-      edges: [...concluded.edges, ...stampings.edges, ...related.edges],
-      standings: [...concluded.standings, ...stampings.standings, ...related.standings],
+      edges: [
+        ...concluded.edges,
+        ...stampings.edges,
+        ...related.edges,
+        ...canonical.design.edges,
+        ...canonical.page.edges,
+      ],
+      standings: [
+        ...concluded.standings,
+        ...stampings.standings,
+        ...related.standings,
+        ...canonical.design.standings,
+        ...canonical.page.standings,
+      ],
     }),
     observation,
     interval,
@@ -389,6 +409,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     revision: settled.value.revision,
     observation,
     edges: settled.value.edges.length,
+    designUnitsAbsorbed: absorbed.design.length,
+    pageUnitsAbsorbed: absorbed.page.length,
     complete: settled.complete && measured.complete,
     paired: true,
   })

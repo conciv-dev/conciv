@@ -1,8 +1,9 @@
+import {edgeCoverStage} from './cover.js'
 import {iouNearness, measureNearness, modalOffset, votedOffset} from './geometry.js'
 import {greedySolver} from './greedy.js'
 import {measuredPairing} from './measured.js'
 import {assignmentSolver} from './solver.js'
-import {makeStrategies, type Stage, type Strategies} from './strategies.js'
+import {makeStrategies, type Completion, type Stage, type Strategies} from './strategies.js'
 import {treePairing} from './tree-match.js'
 
 const FLAT_ASSIGNMENT = 'flat-assignment'
@@ -32,10 +33,20 @@ const votedCentreOffset: Stage<'nearness'> = {
   use: votedOffset,
 }
 
+export const EDGE_COVER = edgeCoverStage.name
+
+const edgeCover: Completion<'assignment'> = {slot: 'assignment', ...edgeCoverStage}
+
 export const designStrategies = (): Strategies =>
   makeStrategies({
     staged: {nearness: [modalCentreOffset, votedCentreOffset], assignment: [], text: [], structure: []},
-    before: {nearness: [{how: 'before', stage: modalCentreOffset}], assignment: [], text: [], structure: []},
+    completions: {nearness: [], assignment: [edgeCover], text: [], structure: []},
+    before: {
+      nearness: [{how: 'before', stage: modalCentreOffset}],
+      assignment: [{how: 'after', completion: edgeCover}],
+      text: [],
+      structure: [],
+    },
     registered: {
       nearness: [
         {
