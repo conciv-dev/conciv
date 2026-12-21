@@ -7,7 +7,7 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {Ballot, Edge} from '../../src/model/edge.js'
 import {edgeStanding, persistMapping, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
-import type {RunFacts} from '../../src/model/run.js'
+import type {RunFacts, RunScored} from '../../src/model/run.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
@@ -409,6 +409,7 @@ describe('the mapping the store keeps', () => {
         yield* store.scored({
           ...TARGET,
           revision: first,
+          pairs: 4,
           scored: {
             deltasReported: 5,
             deltasHonoured: 3,
@@ -445,6 +446,35 @@ describe('the mapping the store keeps', () => {
     ])
     expect(apart.thin.results.map((row) => row.revision)).toEqual([apart.first])
     expect(apart.reported.results.map((row) => row.revision)).toEqual([apart.first])
+  })
+
+  it('leaves the counts of a run alone when the scoring covered only part of the pairs it wrote', async () => {
+    const part = await inTemporaryStore((store) =>
+      Effect.gen(function* () {
+        const revision = yield* store.write(wrote(MAPPING))
+        const some: RunScored = {
+          deltasReported: 9,
+          deltasHonoured: 9,
+          deltasViolated: 0,
+          deltasAdvisory: 0,
+          pins: 0,
+          unpaired: 0,
+        }
+        yield* store.scored({...TARGET, revision, pairs: 2, scored: some})
+        const regional = yield* store.runsWhere({...TARGET})
+        yield* store.scored({...TARGET, revision, pairs: 4, scored: some})
+        const whole = yield* store.runsWhere({...TARGET})
+        const unknown = yield* store.runsWhere({...TARGET, where: 'deltasReported > 0'})
+        return {regional, whole, unknown}
+      }),
+    )
+    expect(part.regional.results.map((row) => [row.deltasReported, row.deltasHonoured, row.scoredPins])).toEqual([
+      [null, null, null],
+    ])
+    expect(part.whole.results.map((row) => [row.deltasReported, row.deltasHonoured, row.scoredPins])).toEqual([
+      [9, 9, 0],
+    ])
+    expect(part.unknown.total).toBe(1)
   })
 
   it('answers a predicate over a run column no row carries with no rows instead of a failure', async () => {

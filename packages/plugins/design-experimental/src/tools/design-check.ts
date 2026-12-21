@@ -91,7 +91,12 @@ const scoreRun = (input: {
   if (input.mapping === null) return Effect.succeed(null)
   const scored = readScored({mapping: input.mapping, complete: input.complete, deltas: input.deltas})
   return Effect.as(
-    input.store.scored({...input.target, revision: input.mapping.revision, scored: readRunScored(scored)}),
+    input.store.scored({
+      ...input.target,
+      revision: input.mapping.revision,
+      pairs: input.mapping.standings.length,
+      scored: readRunScored(scored),
+    }),
     scored,
   )
 }

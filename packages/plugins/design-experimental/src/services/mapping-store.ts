@@ -27,7 +27,7 @@ export type MappingStore = {
   readonly ballotsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<BallotFacts>, DesignError>
   readonly runsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<StoredRun>, DesignError>
   readonly scored: (
-    input: MappingTarget & {readonly revision: Revision; readonly scored: RunScored},
+    input: MappingTarget & {readonly revision: Revision; readonly pairs: number; readonly scored: RunScored},
   ) => Effect.Effect<void, DesignError>
   readonly calibration: (
     input: MappingTarget & {readonly bands: readonly number[]; readonly revision?: Revision},

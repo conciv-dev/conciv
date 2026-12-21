@@ -646,6 +646,12 @@ export const mappingStoreLayer = (project: string) =>
         Effect.gen(function* () {
           const target = yield* findTarget(db, project, input)
           if (target === null) return
+          const written = yield* db
+            .select({pairs: count(edges.seq)})
+            .from(edges)
+            .where(and(eq(edges.target, target), eq(edges.revision, input.revision)))
+            .pipe(Effect.mapError(storeFailed))
+          if ((written[0]?.pairs ?? 0) !== input.pairs) return
           yield* db
             .update(runs)
             .set({
