@@ -1,7 +1,8 @@
 import {Effect, FileSystem, Layer} from 'effect'
 import {parseSync} from 'oxc-parser'
-import type {JSXOpeningElement} from 'oxc-parser'
-import {isAbsolute, relative, sep} from 'node:path'
+import type {JSXOpeningElement, Program} from 'oxc-parser'
+import {isAbsolute, join, relative, sep} from 'node:path'
+import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {KeyedFile, KeyedOpening, Opening} from '../model/opening.js'
 import {MappingStore} from '../services/mapping-store.js'
@@ -16,9 +17,12 @@ import {
   insertAt,
   lineMappings,
   moduleFile,
+  packageName,
   parseOpenings,
+  readImports,
   readOpenings,
   stampedCode,
+  type Imports,
   type Stamp,
 } from './stamp-machine.js'
 
@@ -26,7 +30,7 @@ const MAP_VERSION = 3
 
 const NOTHING = 0
 
-const parseModule = (file: string, code: string): Effect.Effect<readonly JSXOpeningElement[], DesignError> =>
+const parseModule = (file: string, code: string): Effect.Effect<Program, DesignError> =>
   Effect.try({
     try: () => parseSync(file, code, {sourceType: 'module', lang: file.endsWith('.tsx') ? 'tsx' : 'jsx'}),
     catch: (cause) => designErrors.UNPARSED({file, detail: String(cause)}),
@@ -34,20 +38,58 @@ const parseModule = (file: string, code: string): Effect.Effect<readonly JSXOpen
     Effect.flatMap((parsed) => {
       const [error] = parsed.errors
       return error === undefined
-        ? Effect.succeed(parseOpenings(parsed.program))
+        ? Effect.succeed(parsed.program)
         : Effect.fail(designErrors.UNPARSED({file, detail: error.message}))
     }),
   )
 
-type Authored = {readonly text: string; readonly nodes: readonly JSXOpeningElement[]}
+type Read = {readonly text: string; readonly nodes: readonly JSXOpeningElement[]; readonly imports: Imports}
+
+const readModule = (text: string, program: Program): Read => ({
+  text,
+  nodes: parseOpenings(program),
+  imports: readImports(program),
+})
 
 const readAuthored = (file: string, expected: number) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => null))
     if (text === null) return null
-    const nodes = yield* parseModule(file, text).pipe(Effect.orElseSucceed(() => null))
-    return nodes === null || nodes.length !== expected ? null : ({text, nodes} satisfies Authored)
+    const program = yield* parseModule(file, text).pipe(Effect.orElseSucceed(() => null))
+    if (program === null) return null
+    const read = readModule(text, program)
+    return read.nodes.length === expected ? read : null
+  })
+
+const MANIFEST = 'package.json'
+
+const MODULES = 'node_modules'
+
+const ManifestSchema = z.object({version: z.string().min(1).optional()})
+
+const learnVersions = (input: {
+  readonly root: string
+  readonly imports: Imports
+  readonly known: Map<string, string | null>
+}) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const names = [
+      ...new Set(
+        Object.values(input.imports).flatMap((specifier) => {
+          const name = packageName(specifier)
+          return name === null || input.known.has(name) ? [] : [name]
+        }),
+      ),
+    ]
+    yield* Effect.forEach(names, (name) =>
+      fs.readFileString(join(input.root, MODULES, name, MANIFEST)).pipe(
+        Effect.flatMap((text) => Effect.try(() => ManifestSchema.parse(JSON.parse(text)).version ?? null)),
+        Effect.orElseSucceed(() => null),
+        Effect.map((version) => void input.known.set(name, version)),
+      ),
+    )
   })
 
 const insideRoot = (root: string, file: string): boolean => {
@@ -64,7 +106,9 @@ const keyedFile = (input: {
   openings: Object.fromEntries(
     input.openings.flatMap((opening, index): readonly (readonly [number, KeyedOpening])[] => {
       const key = input.keys[index]
-      return key === undefined ? [] : [[index, {key, tag: opening.tag, text: opening.text, props: opening.props}]]
+      return key === undefined
+        ? []
+        : [[index, {key, tag: opening.tag, text: opening.text, props: opening.props, source: opening.source}]]
     }),
   ),
 })
@@ -94,16 +138,26 @@ const planStamps = (input: {
 const stamper = Effect.gen(function* () {
   const store = yield* MappingStore
   const fs = yield* FileSystem.FileSystem
+  const versions = new Map<string, string | null>()
   return {
     transform: (input) =>
       Effect.gen(function* () {
         const file = moduleFile(input.file)
         if (file === null) return null
-        const nodes = yield* parseModule(file, input.code).pipe(Effect.orElseSucceed(() => null))
-        if (nodes === null || nodes.length === NOTHING) return null
+        const program = yield* parseModule(file, input.code).pipe(Effect.orElseSucceed(() => null))
+        if (program === null) return null
+        const given = readModule(input.code, program)
+        const {nodes} = given
+        if (nodes.length === NOTHING) return null
         const named = insideRoot(input.root, file) ? relative(input.root, file) : file
-        const authored = yield* readAuthored(file, nodes.length)
-        const openings = readOpenings(authored?.text ?? input.code, authored?.nodes ?? nodes)
+        const read = (yield* readAuthored(file, nodes.length)) ?? given
+        yield* learnVersions({root: input.root, imports: read.imports, known: versions})
+        const openings = readOpenings({
+          code: read.text,
+          nodes: read.nodes,
+          imports: read.imports,
+          version: (pkg) => versions.get(pkg) ?? null,
+        })
         const before = yield* store.openings(named)
         const carried = carryKeys(
           {hash: digest(openings.map((opening) => opening.text)), file: named, before, after: openings},

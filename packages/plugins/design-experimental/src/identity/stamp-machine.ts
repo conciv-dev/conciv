@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import {Visitor} from 'oxc-parser'
 import type {JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
-import type {PropShape, Props} from '../model/nodes.js'
+import type {PropShape, Props, Source} from '../model/nodes.js'
 import type {Opening} from '../model/opening.js'
 import {KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
 
@@ -18,6 +18,14 @@ const NO_ARGUMENTS = 0
 const LIST_PROP = 'key'
 
 const BREAKS_LINE = /[\r\n]/u
+
+const PATH_SPECIFIER = /^[./]/u
+
+const ALIAS_SPECIFIER = /^[~#]/u
+
+const SCOPE_MARK = '@'
+
+const SCOPE_MARK_ALONE = 1
 
 export const digest = (parts: readonly string[]): string =>
   createHash('shake256', {outputLength: DIGEST_BYTES}).update(JSON.stringify(parts)).digest('base64url')
@@ -37,6 +45,47 @@ export const hostElement = (name: JSXElementName): boolean => {
   if (name.type !== 'JSXIdentifier') return false
   const first = name.name.charAt(0)
   return first !== first.toUpperCase()
+}
+
+export type Imports = Readonly<Record<string, string>>
+
+export const readImports = (program: Program): Imports =>
+  Object.fromEntries(
+    program.body.flatMap((statement): readonly (readonly [string, string])[] =>
+      statement.type === 'ImportDeclaration' && statement.importKind !== 'type' && statement.source.value !== ''
+        ? statement.specifiers.flatMap((specifier) =>
+            specifier.type === 'ImportSpecifier' && specifier.importKind === 'type'
+              ? []
+              : [[specifier.local.name, statement.source.value] as const],
+          )
+        : [],
+    ),
+  )
+
+export const packageName = (specifier: string): string | null => {
+  if (PATH_SPECIFIER.test(specifier) || ALIAS_SPECIFIER.test(specifier)) return null
+  const [first, second] = specifier.split('/')
+  if (first === undefined || first === '') return null
+  if (!first.startsWith(SCOPE_MARK)) return first
+  return first.length > SCOPE_MARK_ALONE && second !== undefined && second !== '' ? `${first}/${second}` : null
+}
+
+const importedName = (name: JSXElementName): string | null => {
+  if (name.type === 'JSXIdentifier') return name.name
+  return name.type === 'JSXMemberExpression' ? importedName(name.object) : null
+}
+
+const readSource = (input: {
+  readonly name: JSXElementName
+  readonly imports: Imports
+  readonly version: (pkg: string) => string | null
+}): Source | null => {
+  if (hostElement(input.name)) return null
+  const local = importedName(input.name)
+  const specifier = local === null ? undefined : input.imports[local]
+  if (specifier === undefined) return null
+  const pkg = packageName(specifier)
+  return {specifier, pkg, version: pkg === null ? null : input.version(pkg)}
 }
 
 const attributeName = (attribute: JSXAttribute): string =>
@@ -92,17 +141,23 @@ export const placeAt = (
   return {line: index + FIRST_LINE, column: offset - (starts[index] ?? 0) + FIRST_COLUMN}
 }
 
-export const readOpenings = (code: string, nodes: readonly JSXOpeningElement[]): readonly Opening[] => {
-  const starts = lineStarts(code)
-  return nodes.map((node): Opening => {
+export const readOpenings = (input: {
+  readonly code: string
+  readonly nodes: readonly JSXOpeningElement[]
+  readonly imports: Imports
+  readonly version: (pkg: string) => string | null
+}): readonly Opening[] => {
+  const starts = lineStarts(input.code)
+  return input.nodes.map((node): Opening => {
     const {line, column} = placeAt(starts, node.start)
     return {
-      tag: code.slice(node.name.start, node.name.end),
-      text: code.slice(node.start, node.end),
+      tag: input.code.slice(node.name.start, node.name.end),
+      text: input.code.slice(node.start, node.end),
       line,
       column,
       declared: declaredKey(node),
       props: readProps(node),
+      source: readSource({name: node.name, imports: input.imports, version: input.version}),
     }
   })
 }

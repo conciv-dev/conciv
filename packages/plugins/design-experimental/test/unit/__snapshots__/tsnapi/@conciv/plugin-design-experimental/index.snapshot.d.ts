@@ -397,6 +397,7 @@ export type KeyedOpening = {
   readonly tag: string;
   readonly text: string;
   readonly props: Props;
+  readonly source: Source | null;
 };
 export type KeyInput = Hashed & {
   readonly file: string;
@@ -488,6 +489,7 @@ export type Opening = {
   readonly column: number;
   readonly declared: string | null;
   readonly props: Props;
+  readonly source: Source | null;
 };
 export type OpenTabId = Parameters<OpenTabs['byId']>[0];
 export type OpenTabs = Pick<BrowserTabDomain, 'byId'>;
@@ -710,6 +712,11 @@ export type Solver = (_: {
   readonly refuse: RefusalPrice;
   readonly deadline: Deadline;
 }) => Effect$1.Effect<Answer<Pairings>, DesignError>;
+export type Source = {
+  readonly specifier: string;
+  readonly pkg: string | null;
+  readonly version: string | null;
+};
 export type SourceMap = {
   readonly version: number;
   readonly mappings: string;
@@ -722,6 +729,7 @@ export type SrcNode = Identified & {
   readonly site: string;
   readonly component: string;
   readonly props: Props;
+  readonly source: Source | null;
   readonly children: readonly SrcNode[];
 };
 export type Stabiliser = (_: {
@@ -5532,7 +5540,12 @@ export declare const readMargin: (input: {
   readonly best: number;
   readonly second: number;
 }) => number;
-export declare const readOpenings: (code: string, nodes: readonly JSXOpeningElement[]) => readonly Opening[];
+export declare const readOpenings: (input: {
+  readonly code: string;
+  readonly nodes: readonly JSXOpeningElement[];
+  readonly imports: Imports;
+  readonly version: (pkg: string) => string | null;
+}) => readonly Opening[];
 export declare const readPageRef: (input: {
   readonly page: PageRef | null;
   readonly tabId: OpenTabId | null;
@@ -7631,6 +7644,7 @@ declare const FigmaBrowser: Context.Service<FigmaBrowser, FigmaBrowser>;
 type Held = Aligned & {
   readonly key: string;
 };
+type Imports = Readonly<Record<string, string>>;
 type MappingTarget = {
   readonly route: string;
   readonly design: DesignRef;

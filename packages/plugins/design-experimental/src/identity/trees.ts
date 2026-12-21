@@ -124,6 +124,7 @@ export const readSrcTree = (input: {
       site,
       component: opening?.tag ?? first.stamp.tag,
       props: opening?.props ?? NO_PROPS,
+      source: opening?.source ?? null,
     }
     const node: SrcNode = {key: site, fingerprint: mintFingerprint(content), ...content, children}
     byKey[site] = node
@@ -133,7 +134,7 @@ export const readSrcTree = (input: {
     const grown = grow(site, new Set())
     return grown === null ? [] : [grown]
   })
-  const rootContent = {site: input.route, component: DOCUMENT, props: NO_PROPS}
+  const rootContent = {site: input.route, component: DOCUMENT, props: NO_PROPS, source: null}
   const root: SrcNode = {key: input.route, fingerprint: mintFingerprint(rootContent), ...rootContent, children: tops}
   byKey[input.route] = root
   return {root, byKey}
