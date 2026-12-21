@@ -10,10 +10,12 @@ import {FigmaBrowser} from './services/figma-browser.js'
 import {stamperLayer} from './identity/stamper.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
+import {blendNearness, foldFraming} from './pairing/geometry.js'
 import {designStrategies} from './pairing/registry.js'
 import {chosenScorer} from './pairing/scorer.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
-import {readChosen, type Strategies} from './pairing/strategies.js'
+import {blendedParts, readFramings, nameComposition, readChosen, type Compositions} from './pairing/strategies.js'
+import {compositionsFrom, pairingOptions} from './pairing/composition.js'
 import {ladderResolverLayer} from './resolve/ladder-resolver.js'
 import {designShotsLayer} from './shots/design-shots.js'
 import {pageShotsLayer} from './shots/page-shots.js'
@@ -43,15 +45,20 @@ import {designQueryTool} from './tools/design-query.js'
 import {makeTargets} from './tools/targets.js'
 import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
 
-const pairingLayer = (strategies: Strategies) =>
+const pairingLayer = (compositions: Compositions) =>
   Layer.mergeAll(
     Layer.succeed(Candidates)(nearestCandidates),
     Layer.succeed(ScorerFactory)(
-      chosenScorer({text: strategies.byDefault('text').use, nearness: strategies.byDefault('nearness').use}),
+      chosenScorer({
+        text: compositions.text[0].strategy.use,
+        nearness: blendNearness(blendedParts(compositions.nearness)),
+        frame: foldFraming(readFramings(compositions.nearness)),
+        shown: nameComposition(compositions.nearness),
+      }),
     ),
-    Layer.succeed(Solver)(strategies.byDefault('assignment').use),
+    Layer.succeed(Solver)(compositions.assignment[0].strategy.use),
     Layer.succeed(Stabiliser)(bandStabiliser),
-    Layer.succeed(ChosenStrategies)(readChosen(strategies)),
+    Layer.succeed(ChosenStrategies)(readChosen(compositions)),
   )
 
 const start = Effect.fn('design-experimental.start')(function* (ctx: PluginContext) {
@@ -60,8 +67,13 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const harvest = yield* Ref.make<BundlerHarvest>(new Map())
   const strategies = designStrategies()
   const ranking = yield* Effect.orDie(rankingOptions(ctx.options))
+  const configured = yield* Effect.orDie(pairingOptions(ctx.options))
+  const compositions = yield* Effect.orDie(compositionsFrom({strategies, configured}))
   yield* Log.debug('design registered the strategies every slot can be swapped for', {
-    strategies: strategies.listed.map((one) => `${one.slot}:${one.name}${one.byDefault ? ' (default)' : ''}`),
+    strategies: strategies.listed.map(
+      (one) => `${one.slot}:${one.stage ? 'stage:' : ''}${one.name}${one.byDefault ? ' (default)' : ''}`,
+    ),
+    composed: Object.entries(readChosen(compositions)).map(([slot, name]) => `${slot}:${name}`),
   })
   const browser = asksForBrowser(ctx.options)
     ? yield* Effect.orDie(
@@ -86,7 +98,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       Layer.mergeAll(
         store,
         componentsCatalogLayer({storage: ctx.storage, ranking}),
-        pairingLayer(strategies),
+        pairingLayer(compositions),
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(store)),
         browserMeasurerLayer(ctx),
         pageShotsLayer(ctx),

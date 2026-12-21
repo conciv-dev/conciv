@@ -157,6 +157,7 @@ describe('the pairing inputs', () => {
     const strategies = designStrategies()
 
     expect(strategies.listed.filter((one) => one.byDefault).map((one) => `${one.slot}:${one.name}`)).toEqual([
+      'nearness:modal-centre-offset',
       'nearness:normalized-gaussian-wasserstein',
       'assignment:jonker-volgenant',
       'text:blind',
@@ -173,6 +174,13 @@ describe('the pairing inputs', () => {
     expect(strategies.named('assignment', 'jonker-volgenant')?.cites).toContain('Jonker')
     expect(strategies.named('nearness', 'intersection-over-union')?.cites).toContain('Jaccard')
     expect(strategies.named('assignment', 'nothing-registered')).toBeNull()
+    expect(strategies.readStages('nearness').map((one) => one.name)).toEqual([
+      'modal-centre-offset',
+      'voted-centre-offset',
+    ])
+    expect(strategies.readStages('assignment')).toEqual([])
+    expect(strategies.namedStage('nearness', 'voted-centre-offset')?.cites).toContain('Lowe')
+    expect(strategies.namedStage('nearness', 'nothing-registered')).toBeNull()
 
     const leaf = dom('1', [])
     const top = dom('0', [leaf])

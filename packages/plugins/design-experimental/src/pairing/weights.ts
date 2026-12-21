@@ -1,13 +1,17 @@
 import type {Tolerances} from '../model/nodes.js'
 import type {Candidacy} from '../services/candidates.js'
 import {
-  fitShift,
+  KEPT_FRAMING,
   KEPT_NEARNESS,
   measureOverlap,
   measureSpread,
+  NO_SHIFT,
   readDelta,
+  shiftBox,
+  type Framing,
   type Nearness,
   type Shift,
+  type Vote,
 } from './geometry.js'
 import {drawPairs, SAMPLES} from './noise.js'
 import {address, type Sided} from './sides.js'
@@ -46,7 +50,7 @@ export const readRaw = (input: {
   return {
     geometry:
       (input.nearness({left: left.box, right: right.box, shift: input.shift, scale: input.scale}) +
-        measureOverlap(left.box, right.box)) /
+        measureOverlap(left.box, shiftBox(right.box, input.shift))) /
       READINGS,
     text: input.reading.text(input.left, input.right),
     label: input.reading.label(input.left, input.right),
@@ -90,6 +94,7 @@ const bestRaw = (totals: Raw, next: Raw): Raw => ({
 
 export type Fitted = {
   readonly shift: Shift
+  readonly vote: Vote
   readonly scale: number
   readonly chance: Raw
   readonly agreement: Raw
@@ -174,6 +179,7 @@ export const fitTermsWith = (input: {
   readonly rules: Tolerances
   readonly strategy: TextStrategy
   readonly nearness: Nearness
+  readonly frame: Framing
 }): FittedText => {
   const {left, right, candidacy} = input
   const rightByAddress = new Map(right.map((sided) => [address(sided.ref), sided]))
@@ -184,7 +190,8 @@ export const fitTermsWith = (input: {
       return other === undefined ? [] : [readDelta({left: one.placement.box, right: other.placement.box})]
     }),
   )
-  const shift = fitShift(deltas, input.rules.lengthPx)
+  const vote = input.frame({deltas, bin: input.rules.lengthPx, from: NO_SHIFT})
+  const {shift} = vote
   const reading = readsText({
     strategy: input.strategy,
     left,
@@ -194,7 +201,7 @@ export const fitTermsWith = (input: {
   const {nearness} = input
   const chance = readChance({left, right, shift, scale, reading, nearness})
   const agreement = readAgreement({left, rightByAddress, candidacy, shift, scale, reading, nearness})
-  return {shift, scale, chance, agreement, weights: readWeights(agreement, chance), reading}
+  return {shift, vote, scale, chance, agreement, weights: readWeights(agreement, chance), reading}
 }
 
 export const fitTerms = (input: {
@@ -202,4 +209,4 @@ export const fitTerms = (input: {
   readonly right: readonly Sided[]
   readonly candidacy: Candidacy
   readonly rules: Tolerances
-}): Fitted => fitTermsWith({...input, strategy: KEPT_TEXT, nearness: KEPT_NEARNESS})
+}): Fitted => fitTermsWith({...input, strategy: KEPT_TEXT, nearness: KEPT_NEARNESS, frame: KEPT_FRAMING})
