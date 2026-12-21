@@ -1908,3 +1908,25 @@ every hint in place and every test on hints green.
 Two rules follow. A scorer that accepts a family of property names reads the same family, never one
 member of it. And an observation that could not be read says so as unread, so that the difference between
 "the page agrees" and "we could not see the page" stays visible in the only field that carries it.
+
+## An amount is honoured by its length, and grouping is a different claim
+
+A `pad` hint and a `gap` hint each state an amount: a token the project names, a count of its spacing unit, or
+`none` where the design states the absence of a length. A `relation` amount (`equal`, `tight` and the rest) states
+no length at all; it states how the spacing reads against its neighbours.
+
+Those are two different claims and only one of them is about pixels. The delta machine scored both through
+`grouping`, which asks whether the inset dominates the gap — `around === 0 ? inside === 0 : inside * RATIO <= around`
+— and answers `agrees` whenever both sides fall on the same side of that test. A design stating no padding and a page
+rendering 32px of it both group, so the check reported `honoured: 32px` against a hint whose own text says `none`.
+The page was deviated, the hint was right, and the verdict told the agent the page was fine.
+
+So: an amount is honoured by its length. Where a `pad` side or a `gap` carries a token, a unit count or `none`, the
+observed computed length is compared against the length the amount names, within the measured tolerance, and a
+difference beyond it is `violated` however the two sides group. Where the amount carries a relation, grouping is the
+whole of the claim and stays exactly as it is. `none` names zero; it is a claim about the design, so a page that
+renders a length against it differs.
+
+Grouping does not go away and is not demoted. It still decides a relation amount, and it still makes an inset
+`unstated` where either side paints a region, because a painted edge is not a content edge. It simply stops standing
+in for a measurement nobody made.
