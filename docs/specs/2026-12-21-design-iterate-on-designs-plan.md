@@ -102,11 +102,19 @@ test and reports nothing, which reads exactly like "this page has no such proble
 
 - [x] `fom-dom` (settle), `fom-com` (components), `com-dom` and `com-src` (stamps), `fom-fom` and `dom-dom`
       (canonical units and wrappers, minted with the kind as an argument).
-- [ ] `fom-src` — `namePairing` exists in `pairing/pair.ts` and is unit-tested. Nothing calls `runPairing` with
-      this kind. A design node to a component definition is currently only reachable by composing `fom-com` with
-      `com-src`; decide whether the direct kind earns its place or goes.
-- [ ] `dom-cssom` — `joinPairing` exists and is unit-tested, and nothing calls it either. The page-to-styles
-      relation is currently carried as `appearance` on an observation instead. Same decision: produce it or drop it.
+      Diagnosed 2026-12-21: nothing is broken. `runPairing` is called exactly once in the product, at
+      `src/pairing/settle.ts:295`, with `kind: 'fom-dom'`; every other call site is a test. The dispatcher in
+      `src/pairing/pair.ts` handles eight kinds and one caller asks for one. Both missing inputs are already built and
+      sitting unused for pairing: the SRC tree at `settle.ts:106`, built only to write `objects` rows, and
+      `first.cssom`, used only for appearance and styles.
+
+Both kinds are needed and neither is deleted — the maintainer withdrew the produce-or-delete framing:
+
+- [ ] `fom-src` — a design node to a component DEFINITION. The composition of `fom-com` and `com-src` only
+      reaches a definition that has an instance on the page, so it cannot answer the case this product exists
+      for: a design node naming a component the page has not built yet. Only the direct edge carries that.
+- [ ] `dom-cssom` — the attribution of a painted pixel to the rule that painted it, which `appearance` cannot
+      be, being the computed result. It is also the prerequisite for the `painted-by` hint kind.
 
 ### Research shortlist, §1.1–§1.11
 
