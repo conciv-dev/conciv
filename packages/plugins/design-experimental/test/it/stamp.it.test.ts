@@ -1,18 +1,22 @@
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {Effect, Layer} from 'effect'
+import {Effect, Layer, type Schema} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {componentsCatalogLayer, type ComponentStorage} from '../../src/components/components-catalog.js'
 import {stamperLayer} from '../../src/identity/stamper.js'
 import {readSrcTree, stampEdges} from '../../src/identity/trees.js'
 import {KEY_ATTRIBUTE, SITE_ATTRIBUTE, type PageStamp} from '../../src/page/stamps.js'
+import {Components} from '../../src/services/components.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import {Stamper} from '../../src/services/stamper.js'
 import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
 
 describe('the identity a stamped file mints and keeps', () => {
+  const LISTED = 10
+
   const STAMPED = new RegExp(`${KEY_ATTRIBUTE}="(?<key>[^"]+)" ${SITE_ATTRIBUTE}="(?<site>[^"]+)"`, 'gu')
 
   const asPage = (code: string): readonly PageStamp[] => {
@@ -31,23 +35,32 @@ describe('the identity a stamped file mints and keeps', () => {
     }))
   }
 
+  const heldStorage = (): ComponentStorage => {
+    const held = new Map<string, Schema.Json>()
+    return {
+      get: (key) => Effect.sync(() => held.get(key)),
+      set: (key, value) => Effect.sync(() => void held.set(key, value)),
+    }
+  }
+
   const inProject = <Value>(
     use: (input: {
       readonly stamper: Stamper
       readonly store: MappingStore
+      readonly components: Components
       readonly root: string
     }) => Effect.Effect<Value, unknown>,
   ) => {
     const root = tempDir('design-stamp-')
     const layer = stamperLayer.pipe(
-      Layer.provideMerge(mappingStoreLayer(root)),
+      Layer.provideMerge(Layer.merge(mappingStoreLayer(root), componentsCatalogLayer({storage: heldStorage()}))),
       Layer.provideMerge(Layer.merge(storeDbLayer(join(root, 'store')), celLayer)),
       Layer.provide(NodeFileSystem.layer),
     )
     mkdirSync(join(root, 'src'))
     return Effect.runPromise(
-      Effect.all([Stamper, MappingStore]).pipe(
-        Effect.flatMap(([stamper, store]) => use({stamper, store, root})),
+      Effect.all([Stamper, MappingStore, Components]).pipe(
+        Effect.flatMap(([stamper, store, components]) => use({stamper, store, components, root})),
         Effect.provide(layer),
         Effect.scoped,
       ) as Effect.Effect<Value>,
@@ -160,5 +173,52 @@ describe('the identity a stamped file mints and keeps', () => {
     expect(read.after?.openings[3]?.key).toBe(read.before?.openings[3]?.key)
     expect(read.after?.openings[4]?.tag).toBe('a')
     expect(read.after?.openings[4]?.key).not.toBe(read.before?.openings[4]?.key)
+  })
+  it('lists what the walk read as a catalog to build from, the kit first with its version and import line, and keeps a mark on a name', async () => {
+    const read = await inProject(({stamper, components, root}) =>
+      Effect.gen(function* () {
+        const file = join(root, 'src', 'card.tsx')
+        writeFileSync(file, CARD)
+        installPackage(root, '@acme/ui', '2.1.0')
+        const before = yield* components.listed({limit: LISTED})
+        yield* stamper.transform({code: CARD, file, root})
+        const listed = yield* components.listed({limit: LISTED})
+        const shown = yield* components.shown('Badge')
+        yield* components.mark({name: 'Card', mark: 'prefer'})
+        const preferred = yield* components.listed({limit: LISTED})
+        yield* components.mark({name: 'Card', mark: null})
+        const cleared = yield* components.listed({limit: LISTED})
+        return {before, listed, shown, preferred, cleared}
+      }),
+    )
+
+    expect(read.before).toEqual({components: [], rest: 0, total: 0})
+    expect(read.listed.components.map((one) => one.name)).toEqual(['Badge', 'Card'])
+    expect(read.listed).toMatchObject({rest: 1, total: 3})
+    expect(read.listed.components[0]).toMatchObject({
+      tier: 'kit',
+      pkg: '@acme/ui',
+      version: '2.1.0',
+      file: null,
+      exported: 'Badge',
+      importLine: "import {Badge} from '@acme/ui'",
+      imports: 1,
+      renders: 1,
+      props: [{name: 'tone', kind: 'text', uses: 1}],
+      mark: null,
+    })
+    expect(read.listed.components[1]).toMatchObject({
+      tier: 'app',
+      pkg: null,
+      file: 'src/card.tsx',
+      exported: 'Card',
+      importLine: "import {Card} from 'src/card.tsx'",
+      renders: 0,
+    })
+    expect(read.shown.components.map((one) => one.name)).toEqual(['Badge'])
+    expect(read.shown).toMatchObject({rest: 2, total: 3})
+    expect(read.preferred.components.map((one) => one.name)).toEqual(['Card', 'Badge'])
+    expect(read.preferred.components[0]?.mark).toBe('prefer')
+    expect(read.cleared.components.map((one) => one.name)).toEqual(['Badge', 'Card'])
   })
 })

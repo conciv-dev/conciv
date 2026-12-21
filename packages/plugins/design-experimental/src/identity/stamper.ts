@@ -5,6 +5,8 @@ import {isAbsolute, join, relative, sep} from 'node:path'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {KeyedFile, KeyedOpening, Opening} from '../model/opening.js'
+import {readModuleComponents} from '../components/read-module.js'
+import {Components} from '../services/components.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Stamper, type SourceMap} from '../services/stamper.js'
 import {carryKeys} from './key-machine.js'
@@ -42,10 +44,16 @@ const parseModule = (file: string, code: string): Effect.Effect<Program, DesignE
     }),
   )
 
-type Read = {readonly text: string; readonly nodes: readonly JSXOpeningElement[]; readonly imports: Imports}
+type Read = {
+  readonly text: string
+  readonly program: Program
+  readonly nodes: readonly JSXOpeningElement[]
+  readonly imports: Imports
+}
 
 const readModule = (text: string, program: Program): Read => ({
   text,
+  program,
   nodes: parseOpenings(program),
   imports: readImports(program),
 })
@@ -136,6 +144,7 @@ const planStamps = (input: {
 
 const stamper = Effect.gen(function* () {
   const store = yield* MappingStore
+  const components = yield* Components
   const fs = yield* FileSystem.FileSystem
   const versions = new Map<string, string | null>()
   return {
@@ -157,6 +166,9 @@ const stamper = Effect.gen(function* () {
           imports: read.imports,
           version: (pkg) => versions.get(pkg) ?? null,
         })
+        yield* components.record(
+          readModuleComponents({file: named, program: read.program, nodes: read.nodes, openings}),
+        )
         const before = yield* store.openings(named)
         const carried = carryKeys(
           {hash: digest(openings.map((opening) => opening.text)), file: named, before, after: openings},
@@ -171,5 +183,5 @@ const stamper = Effect.gen(function* () {
   } satisfies Stamper
 })
 
-export const stamperLayer: Layer.Layer<Stamper, never, MappingStore | FileSystem.FileSystem> =
+export const stamperLayer: Layer.Layer<Stamper, never, MappingStore | Components | FileSystem.FileSystem> =
   Layer.effect(Stamper)(stamper)

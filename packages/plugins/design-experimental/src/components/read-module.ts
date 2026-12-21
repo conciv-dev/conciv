@@ -1,0 +1,140 @@
+import type {JSXOpeningElement, Program, Span} from 'oxc-parser'
+import {packageName} from '../identity/stamp-machine.js'
+import type {Props} from '../model/nodes.js'
+import type {Opening} from '../model/opening.js'
+
+export const DEFAULT_EXPORT = 'default'
+
+const MEMBER_MARK = '.'
+
+const FIRST_CHARACTER = 0
+
+export type DeclaredComponent = {
+  readonly name: string
+  readonly exported: string
+}
+
+export type UsedComponent = {
+  readonly name: string
+  readonly exported: string
+  readonly specifier: string
+  readonly pkg: string | null
+  readonly version: string | null
+  readonly props: Props
+}
+
+export type ImportedComponent = {
+  readonly name: string
+  readonly exported: string
+  readonly specifier: string
+  readonly pkg: string | null
+}
+
+export type ModuleComponents = {
+  readonly file: string
+  readonly declared: readonly DeclaredComponent[]
+  readonly used: readonly UsedComponent[]
+  readonly imported: readonly ImportedComponent[]
+}
+
+const componentName = (name: string): boolean => {
+  const first = name.charAt(FIRST_CHARACTER)
+  return first !== '' && first === first.toUpperCase() && first !== first.toLowerCase()
+}
+
+const rootTag = (tag: string): string => tag.split(MEMBER_MARK)[FIRST_CHARACTER] ?? tag
+
+const writtenName = (name: {readonly type: string}): string | null => {
+  if (name.type === 'Identifier') return 'name' in name && typeof name.name === 'string' ? name.name : null
+  return 'value' in name && typeof name.value === 'string' ? name.value : null
+}
+
+const importedComponents = (program: Program): readonly ImportedComponent[] =>
+  program.body.flatMap((statement): readonly ImportedComponent[] => {
+    if (statement.type !== 'ImportDeclaration') return []
+    if (statement.importKind === 'type' || statement.source.value === '') return []
+    const specifier = statement.source.value
+    const pkg = packageName(specifier)
+    return statement.specifiers.flatMap((each): readonly ImportedComponent[] => {
+      if (each.type === 'ImportNamespaceSpecifier') return []
+      if (each.type === 'ImportSpecifier' && each.importKind === 'type') return []
+      const name = each.local.name
+      if (!componentName(name)) return []
+      const exported = each.type === 'ImportSpecifier' ? writtenName(each.imported) : DEFAULT_EXPORT
+      return exported === null ? [] : [{name, exported, specifier, pkg}]
+    })
+  })
+
+const holdsMarkup = (span: Span, nodes: readonly JSXOpeningElement[]): boolean =>
+  nodes.some((node) => node.start >= span.start && node.end <= span.end)
+
+const namedComponents = (
+  declaration: NonNullable<Extract<Program['body'][number], {type: 'ExportNamedDeclaration'}>['declaration']>,
+  nodes: readonly JSXOpeningElement[],
+): readonly DeclaredComponent[] => {
+  if (declaration.type === 'FunctionDeclaration') {
+    const name = declaration.id?.name ?? null
+    return name !== null && componentName(name) && holdsMarkup(declaration, nodes) ? [{name, exported: name}] : []
+  }
+  if (declaration.type !== 'VariableDeclaration') return []
+  return declaration.declarations.flatMap((declarator): readonly DeclaredComponent[] => {
+    if (declarator.id.type !== 'Identifier' || declarator.init === null) return []
+    const name = declarator.id.name
+    return componentName(name) && holdsMarkup(declarator, nodes) ? [{name, exported: name}] : []
+  })
+}
+
+const defaultComponent = (
+  declaration: Extract<Program['body'][number], {type: 'ExportDefaultDeclaration'}>['declaration'],
+  nodes: readonly JSXOpeningElement[],
+): readonly DeclaredComponent[] => {
+  const named = 'id' in declaration ? (declaration.id?.name ?? null) : null
+  return named !== null && componentName(named) && holdsMarkup(declaration, nodes)
+    ? [{name: named, exported: DEFAULT_EXPORT}]
+    : []
+}
+
+const declaredComponents = (program: Program, nodes: readonly JSXOpeningElement[]): readonly DeclaredComponent[] =>
+  program.body.flatMap((statement): readonly DeclaredComponent[] => {
+    if (statement.type === 'ExportNamedDeclaration') {
+      return statement.declaration === null ? [] : namedComponents(statement.declaration, nodes)
+    }
+    return statement.type === 'ExportDefaultDeclaration' ? defaultComponent(statement.declaration, nodes) : []
+  })
+
+const usedComponents = (input: {
+  readonly openings: readonly Opening[]
+  readonly imported: readonly ImportedComponent[]
+}): readonly UsedComponent[] => {
+  const byName = new Map(input.imported.map((each) => [each.name, each] as const))
+  return input.openings.flatMap((opening): readonly UsedComponent[] => {
+    if (opening.source === null) return []
+    const name = rootTag(opening.tag)
+    const known = byName.get(name)
+    return [
+      {
+        name,
+        exported: known?.exported ?? name,
+        specifier: opening.source.specifier,
+        pkg: opening.source.pkg,
+        version: opening.source.version,
+        props: opening.props,
+      },
+    ]
+  })
+}
+
+export const readModuleComponents = (input: {
+  readonly file: string
+  readonly program: Program
+  readonly nodes: readonly JSXOpeningElement[]
+  readonly openings: readonly Opening[]
+}): ModuleComponents => {
+  const imported = importedComponents(input.program)
+  return {
+    file: input.file,
+    declared: declaredComponents(input.program, input.nodes),
+    used: usedComponents({openings: input.openings, imported}),
+    imported,
+  }
+}

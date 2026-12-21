@@ -2,6 +2,7 @@ import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {Context, Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
+import {componentsCatalogLayer} from './components/components-catalog.js'
 import {figmaApiLayerFor, figmaDesignSourceLayer, asksForBrowser, browserProfile} from './figma/design-source.js'
 import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
 import {FigmaBrowser} from './services/figma-browser.js'
@@ -20,6 +21,7 @@ import {DesignShots} from './services/design-shots.js'
 import {PageShots} from './services/page-shots.js'
 import {ChosenStrategies} from './services/chosen.js'
 import {CheckScorer} from './services/check-scorer.js'
+import {Components} from './services/components.js'
 import {ScorerFactory} from './services/scorer.js'
 import {Resolver} from './services/resolver.js'
 import {Solver} from './services/solver.js'
@@ -34,6 +36,7 @@ import type {BundlerHarvest} from './vocabulary/css-harvest.js'
 import {cssHarvestHooks} from './vocabulary/harvest-hooks.js'
 import {projectVocabularyLayer} from './vocabulary/project-vocabulary.js'
 import {designCheckTool} from './tools/design-check.js'
+import {designComponentsTool} from './tools/design-components.js'
 import {designGetTool} from './tools/design-get.js'
 import {designQueryTool} from './tools/design-query.js'
 import {makeTargets} from './tools/targets.js'
@@ -69,12 +72,13 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
   )
   const services: Context.Context<
-    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | PageShots | DesignShots
+    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | Components | PageShots | DesignShots
   > = yield* Layer.build(
     Layer.provideMerge(
       stamperLayer,
       Layer.mergeAll(
         store,
+        componentsCatalogLayer({storage: ctx.storage}),
         pairingLayer(strategies),
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(store)),
         browserMeasurerLayer(ctx),
@@ -100,6 +104,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     editor.add(designGetTool({services, tabs, targets}))
     editor.add(designCheckTool({services, tabs, targets}))
     editor.add(designQueryTool({services, targets}))
+    editor.add(designComponentsTool({services}))
   })
 })
 

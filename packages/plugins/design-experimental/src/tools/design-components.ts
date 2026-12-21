@@ -1,0 +1,56 @@
+import * as Tool from '@conciv/protocol/schema/tool'
+import {Context, Effect} from 'effect'
+import {z} from 'zod'
+import {Components} from '../services/components.js'
+import {ComponentCatalogSchema} from '../model/component.js'
+import {toolFailure} from './tool-error.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+
+const MAX_COMPONENTS = 200
+
+const LISTED_BY_DEFAULT = 60
+
+export const ComponentsInputSchema = z.object({
+  show: z.string().min(1).nullish(),
+  prefer: z.string().min(1).nullish(),
+  doNotUse: z.string().min(1).nullish(),
+  clear: z.string().min(1).nullish(),
+  limit: z.number().int().positive().max(MAX_COMPONENTS).nullish(),
+})
+
+export type ComponentsInput = z.infer<typeof ComponentsInputSchema>
+
+export const ComponentsOutputSchema = ComponentCatalogSchema
+
+export type ComponentsOutput = z.infer<typeof ComponentsOutputSchema>
+
+const DESCRIPTION =
+  'Lists the components this project already has, read from the modules the dev server builds, so a page is built from them instead of from new ones. The kit comes first (a component imported from a package, with its version), then the project own components, and rest counts the components not listed. Each carries its name, the file and export it comes from, the import line to write, the props its call sites pass with how often, and how often it is imported and rendered. The import line of a kit component names its package, and the import line of a project component names its file from the project root, so make that path relative to the file being written. show gives one component by name with every prop; prefer, doNotUse and clear mark a component by name and the mark lasts between sessions and ranks the lists. A project with no components answers with an empty catalog. Call this before writing a new component.'
+
+const asked = (value: string | null | undefined): string | null => value ?? null
+
+export const designComponentsTool = (input: {
+  readonly services: Context.Context<Components>
+}): Tool.Info<typeof ComponentsInputSchema, typeof ComponentsOutputSchema> => ({
+  name: 'components',
+  description: DESCRIPTION,
+  options: DESIGN_TOOL_OPTIONS,
+  input: ComponentsInputSchema,
+  output: ComponentsOutputSchema,
+  execute: (args) =>
+    Effect.gen(function* () {
+      const components = yield* Components
+      const prefer = asked(args.prefer)
+      const doNotUse = asked(args.doNotUse)
+      const clear = asked(args.clear)
+      const show = asked(args.show)
+      if (prefer !== null) yield* components.mark({name: prefer, mark: 'prefer'})
+      if (doNotUse !== null) yield* components.mark({name: doNotUse, mark: 'do-not-use'})
+      if (clear !== null) yield* components.mark({name: clear, mark: null})
+      const catalog =
+        show === null
+          ? yield* components.listed({limit: args.limit ?? LISTED_BY_DEFAULT})
+          : yield* components.shown(show)
+      return {output: ComponentsOutputSchema.parse(catalog)}
+    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure)),
+})
