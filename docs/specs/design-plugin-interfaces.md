@@ -1771,3 +1771,47 @@ what the vocabulary cannot name yet, and what tells a caller the vocabulary has 
 It is also not a replacement for the eleven hint kinds that have no emitter. A shadow that differs should
 eventually be an `effect` hint with a token; until it is, the image is how anyone learns the shadow is
 wrong at all.
+
+### This was built once, and most of it should be taken rather than rewritten
+
+The plugin that this one replaces had a working image pipeline, and the newest design branch before this
+one (`origin/feat/design-sources`) still carries it. Read it before writing anything:
+
+- `packages/plugins/design/src/raster/raster.ts` — a `Raster` over raw `{width, height, data}` pixels with
+  `crop`, a `background` that takes the median RGB of a region while excluding its edges, and PNG read and
+  write through `pngjs`. The edge exclusion is the part worth noticing: it is how you read what colour a
+  region _is_ without the anti-aliased boundary dragging the answer.
+- `packages/plugins/design/src/check/image-machine.ts` — the comparison, as a machine with three levels,
+  each with its own diff phase: **files** (an image asset the design states against the one the page
+  loaded), **shots** (a node rendered on its own), and **screen** (the whole region). Candidates carry the
+  node, its box, the asset and the shot; the result is a per-node mismatch ratio plus a mask.
+- `pixelmatch` and `pngjs`, both already in the catalog.
+- `check_log.image_mismatch`, a `Record<string, number>` of per-node ratios.
+
+Three levels rather than one is the insight to keep. A whole-screen diff tells you almost nothing — a
+single shifted header makes every pixel below it differ — while a per-node shot comparison answers the
+question an agent asks, and an asset comparison catches the case where the page loaded a different file
+entirely, which no amount of geometry or style reading can see.
+
+What that pipeline did **not** do is keep the images. Only the ratios were persisted, so a past run could
+say a node differed by 7% and nobody could ever look at it again. That is the same fault as a run that
+cannot be explained after the page changed, which the node tables exist to fix.
+
+### An image is a file, and the store holds a reference to it
+
+The bytes do not go in the database. A screenshot is hundreds of kilobytes and a run produces one per
+compared node; a store that holds them stops being queryable and starts being a blob archive.
+
+- The images are written under the plugin's own storage directory, beside the database that references
+  them, and are **content-addressed**: the name is the digest of the bytes. Two runs that rendered the
+  same node write one file, which matters because most nodes do not change between runs.
+- A row holds the reference: the digest, the byte length, and the dimensions — enough to find the file, to
+  know it is the file it claims to be, and to show it without opening it.
+- Three images are referenced per compared node: what the page rendered, what the design renders, and the
+  mask of where they differ. The mask is what makes a finding reviewable rather than a number.
+- A reference whose file is missing is **unread**, stated as such, never treated as agreement — the same
+  rule every other reading in this document follows. Images are the one kind of fact a cleanup can delete
+  out from under a row, so this case is real rather than theoretical.
+- Deleting images is a separate concern from deleting rows, and nothing in this document requires them to
+  be kept forever. A run whose images are gone is still a readable run; it is only no longer a reviewable
+  one.
