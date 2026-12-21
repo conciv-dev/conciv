@@ -2098,3 +2098,32 @@ a stale record does.
 
 Reclaiming runs when the engine starts and as a bounded step after a write, never on a timer nobody asked for, and
 on demand from the CLI, which can also report what a reclaim would take before it takes it.
+
+## The design answers at every width, and a frame is evidence rather than the mechanism
+
+A design states sizing intent, and intent is a function of width: an auto-layout frame with its gap, its padding and
+its per-child fixed, hug and fill is a layout that can be evaluated at any width at all. So a design with one frame
+is already responsive, and the design answers at every width by evaluating that intent — never by choosing a picture
+drawn near it.
+
+This corrects an earlier reading of the same problem, which said a design ref names a set of frames and a page
+interval is checked against the frame whose range contains it. That makes the number of frames decide whether the
+design can answer, which is backwards: a single frame would then answer at one width and be silent everywhere else,
+although its own auto-layout says exactly what it does elsewhere.
+
+A frame is an observation of the design at a width, and more of them is more evidence, not a different mechanism:
+
+- one frame gives the continuum, and every sizing conclusion drawn from it alone is a prior rather than a
+  measurement, because one layout cannot distinguish a real constraint from a coincidence
+- two frames at different widths separate what is fixed from what fills
+- three or four separate linear growth from a clamp
+- k breakpoints need k+1 frames to straddle them, because a discontinuity is only visible from both sides
+
+Where a drawn frame and the evaluated design disagree at that frame's own width, the disagreement is the finding.
+If the design states a reflow that explains it, the discontinuity is intended and the stated threshold is what the
+page is checked against. If nothing states it, the design is telling us something its auto-layout does not say, and
+that is reported rather than reconciled: an evaluation corrected silently by a second drawing would hide exactly the
+intent we are trying to read.
+
+So the mechanism never changes with the number of frames. The design is evaluated; the frames say how much of the
+evaluation is measured rather than assumed, and every finding says which of the two it rested on.
