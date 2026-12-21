@@ -23,7 +23,12 @@ export const pausedClock = Effect.gen(function* () {
     ...base,
     sleep: (duration) => sleeping.open.pipe(Effect.andThen(woken.await), Effect.andThen(base.adjust(duration))),
   }
-  return {sleeping: sleeping.await, wake: woken.open, provide: Effect.provideService(Clock.Clock, clock)}
+  return {
+    sleeping: sleeping.await,
+    slept: () => sleeping.isOpen(),
+    wake: woken.open,
+    provide: Effect.provideService(Clock.Clock, clock),
+  }
 })
 
 const logs = LogSettings.layer(effectiveLogs({env: {}, project: {}, global: {}, config: {level: 'off'}}), {
