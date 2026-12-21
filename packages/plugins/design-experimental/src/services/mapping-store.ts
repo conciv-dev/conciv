@@ -1,4 +1,5 @@
 import {Context, type Effect} from 'effect'
+import type {ObservedRoute} from '../components/route-seeds.js'
 import type {DesignError} from '../errors/errors.js'
 import type {Mapping, Revision, Seen} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
@@ -12,6 +13,7 @@ export type MappingTarget = {readonly route: string; readonly design: DesignRef}
 export type MappingStore = {
   readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>
   readonly designFor: (route: string) => Effect.Effect<DesignRef | null, DesignError>
+  readonly observedRoutes: () => Effect.Effect<readonly ObservedRoute[], DesignError>
   readonly write: (
     input: MappingTarget & {
       readonly mapping: Mapping

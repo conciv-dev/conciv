@@ -36,7 +36,24 @@ export {readPageHash, readTreeHash} from './identity/hashes.js'
 export * from './identity/site-machine.js'
 export {stamperLayer, type ModuleResolve} from './identity/stamper.js'
 export {componentsCatalogLayer, type ComponentStorage} from './components/components-catalog.js'
-export {listedCatalog, readCatalog, shownComponent, type ComponentMarks} from './components/rank.js'
+export {
+  listedCatalog,
+  readCatalog,
+  shownComponent,
+  type CatalogReading,
+  type ComponentMarks,
+} from './components/rank.js'
+export {
+  catalogSeeds,
+  seededRoutes,
+  NO_ROUTE_COMPONENT,
+  NO_ROUTE_KNOWLEDGE,
+  type DeclaredRoute,
+  type ObservedRoute,
+  type RouteReading,
+  type RouteSeed,
+} from './components/route-seeds.js'
+export {routeReader, unseededRoutes, type RouteReader} from './components/route-sources.js'
 export {identityKey, identityName, rankComponents, rankingOptions, readRanking} from './components/ranking.js'
 export {readModuleComponents, type ModuleComponents, type ResolvedFiles} from './components/read-module.js'
 export * from './model/component.js'

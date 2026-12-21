@@ -35,14 +35,14 @@ export type Ranking = z.infer<typeof RankingSchema>
 export const ComponentRankSchema = z.strictObject({
   score: z.number().finite().nonnegative(),
   usedBy: z.number().int().nonnegative(),
-  routes: z.number().int().nonnegative(),
+  routes: z.number().int().nonnegative().nullable(),
 })
 
 export type ComponentRank = z.infer<typeof ComponentRankSchema>
 
 export const ComponentSchema = z.strictObject({
   name: z.string().min(1),
-  role: ComponentRoleSchema,
+  role: ComponentRoleSchema.nullable(),
   tier: ComponentTierSchema.nullable(),
   specifier: z.string().min(1),
   pkg: z.string().nullable(),
@@ -68,12 +68,30 @@ export const UnresolvedSchema = z.strictObject({
 
 export type Unresolved = z.infer<typeof UnresolvedSchema>
 
+export const SeedModeSchema = z.enum(['uniform', 'personalized'])
+
+export type SeedMode = z.infer<typeof SeedModeSchema>
+
+export const SeedSourceSchema = z.enum(['declared', 'observed'])
+
+export type SeedSource = z.infer<typeof SeedSourceSchema>
+
+export const CatalogSeedsSchema = z.strictObject({
+  mode: SeedModeSchema,
+  source: SeedSourceSchema.nullable(),
+  routes: z.array(z.string().min(1)),
+  unseeded: z.string().nullable(),
+})
+
+export type CatalogSeeds = z.infer<typeof CatalogSeedsSchema>
+
 export const ComponentCatalogSchema = z.strictObject({
   components: z.array(ComponentSchema),
   rest: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
   unresolved: z.array(UnresolvedSchema),
   ranking: RankingSchema,
+  seeds: CatalogSeedsSchema,
 })
 
 export type ComponentCatalog = z.infer<typeof ComponentCatalogSchema>

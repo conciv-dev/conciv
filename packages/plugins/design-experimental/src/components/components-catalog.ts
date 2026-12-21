@@ -5,6 +5,7 @@ import {ComponentMarkSchema, type ComponentMark, type Ranking} from '../model/co
 import {ProjectComponents} from '../services/components.js'
 import {listedCatalog, shownComponent, readUnresolved, type ComponentMarks} from './rank.js'
 import type {ModuleComponents} from './read-module.js'
+import type {RouteReader} from './route-sources.js'
 
 const MARKS_KEY = 'components/marks'
 
@@ -61,6 +62,7 @@ const sayUnresolved = (modules: readonly ModuleComponents[]): Effect.Effect<void
 export const componentsCatalogLayer = (input: {
   readonly storage: ComponentStorage
   readonly ranking: Ranking
+  readonly routes: RouteReader
 }): Layer.Layer<ProjectComponents> =>
   Layer.effect(ProjectComponents)(
     Effect.gen(function* () {
@@ -70,17 +72,19 @@ export const componentsCatalogLayer = (input: {
       return {
         record: (module) => Ref.update(walked, (held) => new Map(held).set(module.file, module)),
         listed: (asked) =>
-          Effect.all([modules(), readMarks(input.storage)]).pipe(
+          Effect.all([modules(), readMarks(input.storage), input.routes()]).pipe(
             Effect.tap(([read]) => sayUnresolved(read)),
-            Effect.map(([read, marks]) =>
-              listedCatalog({modules: read, marks, ranking: input.ranking, limit: asked.limit}),
+            Effect.map(([read, marks, reading]) =>
+              listedCatalog({modules: read, marks, ranking: input.ranking, reading, limit: asked.limit}),
             ),
             Effect.withSpan('design.catalog'),
           ),
         shown: (name) =>
-          Effect.all([modules(), readMarks(input.storage)]).pipe(
+          Effect.all([modules(), readMarks(input.storage), input.routes()]).pipe(
             Effect.tap(([read]) => sayUnresolved(read)),
-            Effect.map(([read, marks]) => shownComponent({modules: read, marks, ranking: input.ranking, name})),
+            Effect.map(([read, marks, reading]) =>
+              shownComponent({modules: read, marks, ranking: input.ranking, reading, name}),
+            ),
             Effect.withSpan('design.catalog'),
           ),
         mark: (asked) => writeMark({storage: input.storage, name: asked.name, mark: asked.mark}),

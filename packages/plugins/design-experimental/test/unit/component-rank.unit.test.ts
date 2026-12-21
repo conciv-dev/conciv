@@ -2,9 +2,20 @@ import {describe, expect, it} from 'vitest'
 import {listedCatalog} from '../../src/components/rank.js'
 import {readRanking} from '../../src/components/ranking.js'
 import type {ModuleComponents} from '../../src/components/read-module.js'
+import {
+  NO_ROUTE_COMPONENT,
+  NO_ROUTE_KNOWLEDGE,
+  type DeclaredRoute,
+  type ObservedRoute,
+  type RouteReading,
+} from '../../src/components/route-seeds.js'
 
 describe('the order the component catalog answers in', () => {
   const LISTED = 20
+
+  const NOTHING = 0
+
+  const ONE = 1
 
   const RANKING = readRanking({})
 
@@ -69,8 +80,16 @@ describe('the order the component catalog answers in', () => {
     }),
   ]
 
-  const read = (modules: readonly ModuleComponents[]) =>
-    listedCatalog({modules, marks: {}, ranking: RANKING, limit: LISTED})
+  const declared = (routes: readonly DeclaredRoute[]): RouteReading => ({source: 'declared', declared: routes})
+
+  const observed = (routes: readonly ObservedRoute[]): RouteReading => ({source: 'observed', observed: routes})
+
+  const unknown = (reason: string): RouteReading => ({source: null, unseeded: reason})
+
+  const HOME = declared([{path: '/', kind: 'page', file: 'src/routes/home.tsx'}])
+
+  const read = (modules: readonly ModuleComponents[], reading: RouteReading = HOME) =>
+    listedCatalog({modules, marks: {}, ranking: RANKING, reading, limit: LISTED})
 
   it('ranks a component one card on a route renders once above one a dead route renders five times', () => {
     const listed = read(PROJECT)
@@ -111,9 +130,16 @@ describe('the order the component catalog answers in', () => {
     const empty = read([])
     const routeless = read([walked({file: 'src/card.tsx', declared: ['Card']})])
 
-    expect(empty).toEqual({components: [], rest: 0, total: 0, unresolved: [], ranking: RANKING})
+    expect(empty).toEqual({
+      components: [],
+      rest: 0,
+      total: 0,
+      unresolved: [],
+      ranking: RANKING,
+      seeds: {mode: 'uniform', source: null, routes: [], unseeded: NO_ROUTE_COMPONENT},
+    })
     expect(routeless.components.map((one) => one.name)).toEqual(['Card'])
-    expect(routeless.components[0]?.rank).toEqual({score: 1, usedBy: 0, routes: 0})
+    expect(routeless.components[0]?.rank).toEqual({score: 1, usedBy: 0, routes: null})
   })
 
   it('lists a component whose import never resolved with the specifier it could not place', () => {
@@ -144,6 +170,73 @@ describe('the order the component catalog answers in', () => {
     expect(() => readRanking({ranking: {dampingFactor: 0.9}})).toThrow()
     expect(() => readRanking({ranking: {damping: 2}})).toThrow()
     expect(readRanking({figmaDesktopServer: true, ranking: {damping: 0.5}}).damping).toBe(0.5)
+  })
+
+  it('ranks on the component graph alone when nothing states the routes, and makes no page and part split', () => {
+    const listed = read(PROJECT, unknown(NO_ROUTE_KNOWLEDGE))
+    const button = listed.components.find((one) => one.name === 'Button')
+    const panel = listed.components.find((one) => one.name === 'Panel')
+
+    expect(listed.seeds).toEqual({mode: 'uniform', source: null, routes: [], unseeded: NO_ROUTE_KNOWLEDGE})
+    expect(listed.components.every((one) => one.role === null)).toBe(true)
+    expect(listed.components.every((one) => one.rank.routes === null)).toBe(true)
+    expect(button?.rank.score).toBeGreaterThan(NOTHING)
+    expect(button?.rank.score).toBeGreaterThan(panel?.rank.score ?? ONE)
+  })
+
+  it('seeds the ranking from the files the route manifest names and says they declared it', () => {
+    const listed = read(PROJECT)
+
+    expect(listed.seeds).toEqual({mode: 'personalized', source: 'declared', routes: ['/'], unseeded: null})
+    expect(listed.components.map((one) => [one.name, one.role])).toEqual([
+      ['Button', 'part'],
+      ['Legacy', 'part'],
+      ['Card', 'part'],
+      ['Panel', 'part'],
+      ['Home', 'page'],
+    ])
+  })
+
+  it('seeds the ranking from the components a measured page rendered when no plugin declares the routes', () => {
+    const listed = read(PROJECT, observed([{route: '/', components: ['Home']}]))
+
+    expect(listed.seeds).toEqual({mode: 'personalized', source: 'observed', routes: ['/'], unseeded: null})
+    expect(listed.components.find((one) => one.name === 'Home')?.role).toBe('page')
+    expect(listed.components.find((one) => one.name === 'Legacy')?.rank).toEqual({score: 0, usedBy: 1, routes: 0})
+  })
+
+  it('leaves a layout out of the seed set so it does not outrank the pages it wraps', () => {
+    const wrapped: readonly ModuleComponents[] = [
+      walked({
+        file: 'src/routes/root.tsx',
+        declared: ['Shell'],
+        imported: [local('Home', '@/home', 'src/routes/home.tsx')],
+        used: [local('Home', '@/home', 'src/routes/home.tsx')],
+      }),
+      walked({file: 'src/routes/home.tsx', declared: ['Home'], imported: [kit('Button')], used: [kit('Button')]}),
+    ]
+    const listed = read(
+      wrapped,
+      declared([
+        {path: '/', kind: 'layout', file: 'src/routes/root.tsx'},
+        {path: '/home', kind: 'page', file: 'src/routes/home.tsx'},
+      ]),
+    )
+    const shell = listed.components.find((one) => one.name === 'Shell')
+    const button = listed.components.find((one) => one.name === 'Button')
+
+    expect(listed.seeds).toEqual({mode: 'personalized', source: 'declared', routes: ['/home'], unseeded: null})
+    expect(shell?.role).toBe('part')
+    expect(shell?.rank.score).toBe(0)
+    expect(button?.rank.score).toBeGreaterThan(NOTHING)
+  })
+
+  it('states the reason the seeds are unknown instead of guessing when the route manifest could not be read', () => {
+    const unreadable = 'src/routeTree.gen.ts could not be read'
+    const listed = read(PROJECT, unknown(unreadable))
+
+    expect(listed.seeds).toEqual({mode: 'uniform', source: null, routes: [], unseeded: unreadable})
+    expect(listed.components.every((one) => one.rank.routes === null)).toBe(true)
   })
 
   it('gives the same order and the same scores every run of the same modules', () => {

@@ -4348,6 +4348,9 @@ importers:
 
   packages/plugins/design-experimental:
     dependencies:
+      '@conciv/plugin-tanstack':
+        specifier: workspace:^
+        version: link:../tanstack
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol

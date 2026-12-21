@@ -6,6 +6,8 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {componentsCatalogLayer, type ComponentStorage} from '../../src/components/components-catalog.js'
 import {readRanking} from '../../src/components/ranking.js'
+import {NO_ROUTE_KNOWLEDGE} from '../../src/components/route-seeds.js'
+import {unseededRoutes} from '../../src/components/route-sources.js'
 import {stamperLayer} from '../../src/identity/stamper.js'
 import {readSrcTree, stampEdges} from '../../src/identity/trees.js'
 import {KEY_ATTRIBUTE, SITE_ATTRIBUTE, type PageStamp} from '../../src/page/stamps.js'
@@ -64,7 +66,7 @@ describe('the identity a stamped file mints and keeps', () => {
       Layer.provideMerge(
         Layer.merge(
           mappingStoreLayer(root),
-          componentsCatalogLayer({storage: heldStorage(), ranking: readRanking({})}),
+          componentsCatalogLayer({storage: heldStorage(), ranking: readRanking({}), routes: unseededRoutes}),
         ),
       ),
       Layer.provideMerge(Layer.merge(storeDbLayer(join(root, 'store')), celLayer)),
@@ -269,9 +271,10 @@ describe('the identity a stamped file mints and keeps', () => {
     )
 
     expect(read.components.map((one) => [one.name, one.role])).toEqual([
-      ['Card', 'part'],
-      ['Home', 'page'],
+      ['Card', null],
+      ['Home', null],
     ])
+    expect(read.seeds).toEqual({mode: 'uniform', source: null, routes: [], unseeded: NO_ROUTE_KNOWLEDGE})
     expect(read).toMatchObject({rest: 0, total: 2})
     expect(read.components[0]).toMatchObject({
       tier: 'app',
@@ -280,13 +283,13 @@ describe('the identity a stamped file mints and keeps', () => {
       specifier: 'src/components/ui/card.tsx',
       importLine: "import {Card} from 'src/components/ui/card.tsx'",
       renders: 1,
-      rank: {usedBy: 1, routes: 1},
+      rank: {usedBy: 1, routes: null},
     })
     expect(read.components[1]).toMatchObject({
       tier: 'app',
-      role: 'page',
+      role: null,
       file: 'src/routes/home.tsx',
-      rank: {routes: 1},
+      rank: {routes: null},
     })
   })
   it('says which specifier it could not read as a package or a path instead of filing its components as a tier', async () => {

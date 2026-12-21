@@ -1,10 +1,11 @@
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
-import {and, count, countDistinct, desc, eq, gte, isNotNull, lte, sql} from 'drizzle-orm'
+import {and, count, countDistinct, desc, eq, gte, isNotNull, isNull, lte, sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
+import type {ObservedRoute} from '../components/route-seeds.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {edgeModels, SOLVED_KIND} from '../model/edge.js'
 import {mintFingerprint} from '../model/fingerprint.js'
@@ -553,6 +554,35 @@ export const mappingStoreLayer = (project: string) =>
             Effect.map(([found]) => (found === undefined ? null : {file: found.file, node: found.node})),
           )
 
+      const observedRoutes: MappingStore['observedRoutes'] = () =>
+        db
+          .selectDistinct({route: targets.route, name: observations.name})
+          .from(observations)
+          .innerJoin(objects, eq(observations.object, objects.id))
+          .innerJoin(targets, eq(objects.target, targets.id))
+          .where(
+            and(
+              eq(targets.project, project),
+              eq(objects.model, 'com'),
+              isNull(observations.parentKey),
+              isNotNull(observations.name),
+            ),
+          )
+          .orderBy(targets.route, observations.name)
+          .pipe(
+            Effect.map((rows) => {
+              const held = new Map<string, string[]>()
+              for (const row of rows) {
+                if (row.name === null) continue
+                const components = held.get(row.route) ?? []
+                held.set(row.route, components)
+                components.push(row.name)
+              }
+              return [...held.entries()].map(([route, components]): ObservedRoute => ({route, components}))
+            }),
+            Effect.mapError(storeFailed),
+          )
+
       const seen: MappingStore['seen'] = (input) =>
         Effect.gen(function* () {
           const target = yield* findTarget(db, project, input)
@@ -876,6 +906,7 @@ export const mappingStoreLayer = (project: string) =>
         write,
         seen,
         designFor,
+        observedRoutes,
         openings: readOpenings,
         keep,
         edgesWhere,

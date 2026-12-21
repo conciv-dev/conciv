@@ -4,6 +4,7 @@ import {Context, Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
 import {componentsCatalogLayer} from './components/components-catalog.js'
 import {rankingOptions} from './components/ranking.js'
+import {routeReader} from './components/route-sources.js'
 import {figmaApiLayerFor, figmaDesignSourceLayer, asksForBrowser, browserProfile} from './figma/design-source.js'
 import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
 import {FigmaBrowser} from './services/figma-browser.js'
@@ -96,9 +97,13 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
         ).pipe(Effect.map((held) => Context.get(held, FigmaBrowser))),
       )
     : null
-  const store = mappingStoreLayer(ctx.location.directory).pipe(
-    Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
-  )
+  const stored = yield* Layer.build(
+    mappingStoreLayer(ctx.location.directory).pipe(
+      Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
+    ),
+  ).pipe(Effect.provideContext(platform), Effect.orDie)
+  const store = Layer.succeedContext(stored)
+  const routes = routeReader({rpc: ctx.rpc, store: Context.get(stored, MappingStore)})
   const resolve = (asked: {readonly specifier: string; readonly importer: string}) =>
     ctx.bundler.resolve(asked.specifier, asked.importer).pipe(
       Effect.map((resolved) => resolved.id),
@@ -111,7 +116,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       stamperLayer({resolve}),
       Layer.mergeAll(
         store,
-        componentsCatalogLayer({storage: ctx.storage, ranking}),
+        componentsCatalogLayer({storage: ctx.storage, ranking, routes}),
         pairingLayer(compositions),
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(store)),
         browserMeasurerLayer(ctx),
@@ -130,7 +135,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       transform: (code, id) => stamper.transform({code, file: id, root: ctx.location.project.directory}),
     })
   })
-  const targets = yield* makeTargets(Context.get(services, MappingStore))
+  const targets = yield* makeTargets(Context.get(stored, MappingStore))
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
