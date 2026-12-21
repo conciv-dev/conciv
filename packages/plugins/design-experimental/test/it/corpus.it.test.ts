@@ -33,6 +33,12 @@ describe('the labelled corpus', () => {
     expect(main?.tag).toBe('main')
     expect(main?.children).toHaveLength(6)
 
+    const tagged = pages.find((page) => page.page === 'chal1-figma4')
+    const stacked = tagged?.left.byKey['54:8622']
+    const scrolled = tagged?.left.byKey['54:8712']
+    expect(stacked && 'reflow' in stacked ? stacked.reflow : null).toEqual({kind: 'stack', minChildWidth: 210})
+    expect(scrolled && 'reflow' in scrolled ? scrolled.reflow : null).toEqual({kind: 'scroll', minChildWidth: null})
+
     const sides = await loadPageSides('chal1-figma')
     expect(Object.keys(sides.dom.byKey)).toHaveLength(162)
     expect(sides.styles.byKey['1']?.properties).toEqual({

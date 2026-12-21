@@ -2,17 +2,19 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
-import type {
-  AutoLayout,
-  CssomNode,
-  DomNode,
-  FomAnchor,
-  FomConstraints,
-  FomGrowth,
-  FomKind,
-  FomNode,
-  FomSizing,
-  Mark,
+import {
+  readReflowStatement,
+  ReflowStatementSchema,
+  type AutoLayout,
+  type CssomNode,
+  type DomNode,
+  type FomAnchor,
+  type FomConstraints,
+  type FomGrowth,
+  type FomKind,
+  type FomNode,
+  type FomSizing,
+  type Mark,
 } from '../model/nodes.js'
 import type {Insets} from '../model/geometry.js'
 import type {Color, FomPaint, FomPaintStop} from '../model/paint.js'
@@ -86,6 +88,7 @@ const FomRowSchema = z.object({
   text: z.string().optional(),
   font: FontSchema.optional(),
   layout: LayoutSchema.optional(),
+  reflow: ReflowStatementSchema.optional(),
   sizing: SizingSchema.optional(),
   constraints: ConstraintsSchema.optional(),
   grow: z.number().optional(),
@@ -342,6 +345,7 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
         text: readTextRun(row),
         fills: (row.fills ?? []).flatMap(readPaint),
         autoLayout: readAutoLayout(row),
+        reflow: readReflowStatement(row.reflow),
         sizing: readSizing(row),
         constraints: readConstraints(row),
         variables: {},

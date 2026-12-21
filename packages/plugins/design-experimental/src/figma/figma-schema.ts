@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {ReflowStatementSchema} from '../model/nodes.js'
 
 const Finite = z.number().finite()
 
@@ -51,6 +52,7 @@ const FigmaNodeSchema = z.object({
   style: FigmaStyleSchema.optional(),
   fills: z.array(FigmaPaintSchema).optional(),
   layoutMode: z.string().optional(),
+  reflow: ReflowStatementSchema.optional(),
   layoutWrap: z.string().optional(),
   itemSpacing: Finite.optional(),
   paddingTop: Finite.optional(),

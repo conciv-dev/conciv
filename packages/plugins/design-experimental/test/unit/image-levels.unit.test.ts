@@ -164,6 +164,7 @@ describe('three levels of looking attribute a difference to the node whose box o
       text: null,
       fills: [{layer: 'image', source: STATED, fit: 'cover', repeat: false}],
       autoLayout: null,
+      reflow: null,
       sizing: null,
       constraints: null,
       variables: {},

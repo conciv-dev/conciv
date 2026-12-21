@@ -4,12 +4,13 @@ import {readDifference, readDomParents, readWords, type Ancestry} from '../check
 import type {Escape} from './escape.js'
 import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
+import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import type {Text} from './text.js'
 import type {Paint, Type} from './type.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode, FomReflow} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
@@ -177,6 +178,96 @@ const readFlow = (input: {readonly target: Ref; readonly design: Ref; readonly l
   align: input.layout.align,
   justify: input.layout.justify,
 })
+
+const SCROLLS: readonly string[] = ['scroll', 'auto']
+
+const WHITESPACE = /\s+/u
+
+const scrollsSideways = (style: CssomNode | null): boolean => {
+  const held = style?.properties
+  if (held === undefined) return false
+  const [sideways] = (held['overflow-x'] ?? held['overflow'] ?? '').trim().split(WHITESPACE)
+  return sideways !== undefined && SCROLLS.includes(sideways)
+}
+
+const readLines = (boxes: readonly Box[]): number => {
+  const tops = boxes.map((box) => box.y).toSorted((left, right) => left - right)
+  return tops.reduce((held, top, at) => {
+    const above = tops[at - 1]
+    return above === undefined || top - above > lengthPx ? held + ONCE : held
+  }, NOTHING)
+}
+
+const childrenWithArea = (dom: DomNode): readonly DomNode[] => dom.children.filter(hasArea)
+
+export const readArrangement = (input: {
+  readonly dom: DomNode
+  readonly style: CssomNode | null
+}): Arrangement | null => {
+  if (scrollsSideways(input.style)) return 'scroll'
+  const boxes = childrenWithArea(input.dom).map((child) => child.box)
+  if (boxes.length < EDGES) return null
+  const lines = readLines(boxes)
+  if (lines === boxes.length) return 'column'
+  return lines === ONCE ? 'row' : 'wrap'
+}
+
+export const fitsEveryChild = (input: {readonly dom: DomNode; readonly minChildWidth: number | null}): boolean => {
+  const min = input.minChildWidth
+  if (min === null) return true
+  const count = childrenWithArea(input.dom).length
+  return count === NOTHING || count * min <= input.dom.box.w
+}
+
+const BECOMES: Readonly<Record<FomReflow['kind'], Arrangement>> = {stack: 'column', wrap: 'wrap', scroll: 'scroll'}
+
+const whyItReads = (input: {
+  readonly reflow: FomReflow
+  readonly arranges: Arrangement
+  readonly width: number
+  readonly count: number
+  readonly roomy: boolean
+}): string => {
+  const {kind, minChildWidth} = input.reflow
+  if (!input.roomy)
+    return `the design states ${kind} once a child would go under ${minChildWidth}px, and at ${input.width}px the page lays its children out as a ${input.arranges}`
+  if (minChildWidth === null)
+    return `the design states ${kind} without the width it holds from, so no measured width tells ${kind} from the ${input.arranges} the page lays out`
+  return `at ${input.width}px every one of the ${input.count} children still keeps ${minChildWidth}px, so this width is consistent with ${kind} and does not establish it, and the ${ARRANGEMENTS.length} arrangements are indistinguishable here`
+}
+
+const readReflow = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly reflow: FomReflow
+  readonly dom: DomNode
+  readonly style: CssomNode | null
+}): readonly Hint[] => {
+  const arranges = readArrangement({dom: input.dom, style: input.style})
+  if (arranges === null) return []
+  const becomes = BECOMES[input.reflow.kind]
+  const roomy = fitsEveryChild({dom: input.dom, minChildWidth: input.reflow.minChildWidth})
+  if (!roomy && arranges === becomes) return []
+  const {minChildWidth} = input.reflow
+  const hint: Reflow = {
+    kind: 'reflow',
+    target: input.target,
+    design: input.design,
+    on: 'container',
+    at: minChildWidth === null ? null : Math.round(minChildWidth),
+    becomes,
+    arranges,
+    order: null,
+    why: whyItReads({
+      reflow: input.reflow,
+      arranges,
+      width: input.dom.box.w,
+      count: childrenWithArea(input.dom).length,
+      roomy,
+    }),
+  }
+  return [hint]
+}
 
 const readGap = (input: {
   readonly reading: HintReading
@@ -563,6 +654,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
+      ...(node.reflow === null ? [] : readReflow({target, design, reflow: node.reflow, dom, style})),
     ]
     const container =
       layout === null

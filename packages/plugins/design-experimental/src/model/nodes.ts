@@ -29,6 +29,21 @@ export type AutoLayout = {
   readonly grow: boolean
 }
 
+export const ReflowStatementSchema = z.object({
+  kind: z.enum(['stack', 'wrap', 'scroll']),
+  minChildWidth: z.number().positive().optional(),
+})
+
+export type ReflowStatement = z.infer<typeof ReflowStatementSchema>
+
+export type FomReflow = {
+  readonly kind: ReflowStatement['kind']
+  readonly minChildWidth: number | null
+}
+
+export const readReflowStatement = (stated: ReflowStatement | undefined): FomReflow | null =>
+  stated === undefined ? null : {kind: stated.kind, minChildWidth: stated.minChildWidth ?? null}
+
 export type FomGrowth = 'fixed' | 'hug' | 'fill'
 
 export type FomSizing = {readonly h: FomGrowth; readonly v: FomGrowth}
@@ -44,6 +59,7 @@ export type FomNode = Identified & {
   readonly text: TextRun | null
   readonly fills: readonly FomPaint[]
   readonly autoLayout: AutoLayout | null
+  readonly reflow: FomReflow | null
   readonly sizing: FomSizing | null
   readonly constraints: FomConstraints | null
   readonly variables: Readonly<Record<string, string>>

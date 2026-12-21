@@ -20,6 +20,7 @@ describe('the Figma desktop server is a second design source', () => {
       text: null,
       fills: [],
       autoLayout: null,
+      reflow: null,
       sizing: null,
       constraints: null,
       variables: {},
