@@ -130,3 +130,114 @@ module body runs.
 **Not measured.** A dependency reached from outside the app's own scripts. `isAppModule` claims only scripts under the
 project root and outside `node_modules`, so a dependency pulled in by something else has no injected import above it;
 that case was not constructed.
+
+## Q4 — can a file written inside a Turbopack loader be read by the engine in the same run?
+
+**Measured in** `apps/examples/nextjs-app`, with the built loader patched to write
+`<project>/.conciv-probe/loader.json` on every call — a run id, the pid, a count of loader invocations, a timestamp,
+the last resource it saw, and the run id it found in any file already there. The reader was an external `cat` and
+`stat` on the same filesystem the dev server process sees, which answers what a plain-file reader in the engine would
+see; nothing was read from inside the engine process itself.
+
+Cold start, `.next` removed, first page load:
+
+```json
+{
+  "runId": "1797814687640-85052",
+  "pid": 85052,
+  "invocations": 12,
+  "writtenAt": "2026-12-21T00:58:39.345Z",
+  "lastResource": "…/apps/examples/nextjs-app/app/probe-module.ts",
+  "sawPrevious": "1797814687640-85052"
+}
+```
+
+Second page load, same server: the file is byte-identical — `invocations` still 12, `writtenAt` unchanged. The
+loader did not run again.
+
+Same server, file deleted, third load with a changed query string: the file is **not** recreated
+(`cat: …/loader.json: No such file or directory`).
+
+Dev server restarted with `.next` kept, file still deleted, page served `http 200`: the file is **not** recreated —
+`.conciv-probe/` is an empty directory dated from the cold run.
+
+**Conclusion.** Within one cold run the publication works: the loader writes and a reader on the engine side can read
+it immediately. Across anything else it does not. Turbopack serves cached loader output, so a second load in the same
+server, and a restart with `.next` kept, both produce a page with no loader call at all — and therefore no file. An
+engine-side reader cannot rely on a file a lifted hook writes: it is present only until the cache is warm, and absent
+with no signal after that. A design that publishes a hook's result back to the engine needs the engine to own the
+write, or to treat a missing file as normal and recompute.
+
+**Not measured.** Whether `turbopack.rules` carries a cache key that could be varied to force the loader to re-run,
+and the webpack (non-Turbopack) Next path.
+
+## Q5 — does one emitted hook module behave identically under both paths?
+
+**Measured** with one hook file shared by both sides (`transform(code, id)` prepending
+`globalThis.__hookMarker = <id>;`) and one input file whose 109 bytes are byte-identical in both apps
+(`probe-module.ts`). The built Vite-side `addPrelude` and the built Turbopack loader were patched to load that same
+file, apply it before the prelude import, and record what they received and emitted.
+
+Turbopack, for `app/probe-module.ts`:
+
+```json
+{
+  "side": "turbopack",
+  "id": "…/apps/examples/nextjs-app/app/probe-module.ts",
+  "hookError": null,
+  "codeLength": 109,
+  "codeHead": "export const PROBE = 'conciv-hook-probe'\n\nexport function probeValue(): string {\n  return `${PROBE}:value`\n}\n",
+  "outHead": "import \"conciv-early/app\"\nglobalThis.__hookMarker = \"…/app/probe-module.ts\";\nexport const PROBE = 'conciv-hook-probe'…"
+}
+```
+
+Vite, for `src/probe-module.ts`:
+
+```json
+{
+  "side": "vite",
+  "id": "…/e2e/vite-react/src/probe-module.ts",
+  "hookError": null,
+  "codeLength": 109,
+  "codeHead": "export const PROBE = 'conciv-hook-probe'\n\nexport function probeValue(): string {\n  return `${PROBE}:value`\n}\n",
+  "outHead": "import \"conciv-early/early-boom\"\nimport \"conciv-early/plugin-viewport\"\nimport \"conciv-early/app\"\nglobalThis.__hookMarker = \"…/src/probe-module.ts\"…"
+}
+```
+
+and the module Vite served, showing its own TypeScript transform running after the hook:
+
+```js
+import '/node_modules/conciv-early/early-boom.js?v=b5624077'
+import '/node_modules/conciv-early/plugin-viewport.js?v=b5624077'
+import '/node_modules/conciv-early/app.js?v=b5624077'
+globalThis.__hookMarker = '…/e2e/vite-react/src/probe-module.ts'
+export const PROBE = 'conciv-hook-probe'
+```
+
+What agrees, character for character once the path is substituted: the id shape (an absolute path, no query, on both),
+the code the hook receives (109 bytes of raw TypeScript, before any other transform, on both — our Vite part is
+`enforce: 'pre'`, and the loader runs on the raw file), and the hook's own output.
+
+What differs:
+
+- **Calls per module.** Vite called the hook once each for four app scripts (`main.tsx`, `probe-module.ts`,
+  `App.tsx`, `viewport-probe.ts`). Turbopack called it 16 times over five files — `instrumentation.ts` eight times,
+  the others twice each — because every configured prelude is its own loader pass and each graph (server, client)
+  compiles separately.
+- **Composition.** Vite applies every prelude specifier in one pass, so one hook call sees them all. Turbopack chains
+  one loader per specifier, each receiving the previous pass's output, so a hook that inserts a line inserts it once
+  per pass.
+- **Loading the hook.** On Turbopack a top-level `await import()` of an ESM hook made the loader module unloadable and
+  Next reported `MODULE_UNPARSABLE: Could not parse module '[project]/apps/examples/nextjs-app/instrumentation.ts',
+  file not found` for the resource. Moving the ESM `await import()` **inside** an async loader function worked: 16
+  records, `hookError: null` on every one, page `http 200`. So the loader function may be async and Turbopack awaits
+  it; only the loader module's own top level may not.
+
+**Conclusion.** The same emitted hook module does behave identically where it matters — same id shape, same input
+text, same output — so one lifted transform can serve both paths, provided it is loaded from inside the loader
+function rather than at its module top level, and provided it tolerates being called several times per module and
+once per prelude on the Turbopack side. Idempotence is a requirement of the shape, not an optimisation.
+
+**Not measured.** A hook that needs the _post_-transform code (both paths gave it the raw source), a hook returning a
+promise of its own, the webpack and rspack adapters of the same part, and whether Turbopack's loader order is stable
+when several loaders are attached by different rules.
