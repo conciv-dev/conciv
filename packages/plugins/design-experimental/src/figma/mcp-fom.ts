@@ -1,6 +1,6 @@
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box} from '../model/geometry.js'
-import type {FomNode} from '../model/nodes.js'
+import type {FomEffect, FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import type {McpStyles} from './mcp-context.js'
 import {readMcpFacts} from './mcp-facts.js'
@@ -19,6 +19,8 @@ const NONE = 0
 const VARIANT = /^(?<name>[^=]+)=(?<value>.*)$/u
 
 const EMPTY: McpStyles = {classes: [], text: null}
+
+const NO_EFFECTS: readonly FomEffect[] = []
 
 const readVariants = (name: string): Readonly<Record<string, string>> => {
   const parts = name.split(',').map((part) => part.trim())
@@ -54,6 +56,9 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
     text: facts.text,
     fills: facts.fills,
+    stroke: null,
+    effects: NO_EFFECTS,
+    opacity: null,
     autoLayout: facts.autoLayout,
     reflow: null,
     sizing: null,

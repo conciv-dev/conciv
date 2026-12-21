@@ -23,3 +23,5 @@ export const EffectSchema = z.strictObject({
   design: RefSchema,
   layers: z.array(EffectLayerSchema),
 })
+
+export type Effect = z.infer<typeof EffectSchema>

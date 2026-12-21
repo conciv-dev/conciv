@@ -1,16 +1,28 @@
 import {RelationSchema, type Absent, type Spaced} from './amount.js'
-import {paintProperty, readDesignFill, readPageFill, scoreColor} from '../check/color-scorer.js'
+import {paintProperty, readDesignFill, readPageFill, readLab, scoreColor} from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import type {Escape} from './escape.js'
 import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
+import type {Effect} from './effect.js'
+import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type} from './type.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
+import {CHANNEL_MAX, type Color, type Components, type Surface} from '../model/paint.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import type {AutoLayout, CssomNode, DomNode, FomNode, FomReflow} from '../model/nodes.js'
+import type {
+  AutoLayout,
+  CssomNode,
+  DomNode,
+  FomEffect,
+  FomNode,
+  FomReflow,
+  FomShadow,
+  FomStroke,
+} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
@@ -70,6 +82,8 @@ export type Span = {readonly start: number; readonly size: number}
 type Amounted = {readonly amount: Spaced} | {readonly escape: Escape}
 
 const ABSENT: Absent = 'none'
+
+const drawn = (amount: Spaced): amount is Exclude<Spaced, Absent> => amount !== ABSENT
 
 type Placed = {readonly node: FomNode; readonly dom: DomNode}
 
@@ -612,6 +626,266 @@ const readPaint = (input: {
   return [paint]
 }
 
+const EDGE: Surface = 'text-or-edge'
+
+const BORDER_WIDTH = 'border-width'
+
+const BORDER_COLOR = 'border-color'
+
+const BOX_SHADOW = 'box-shadow'
+
+const STROKE_SIDES: Readonly<Record<InsetSide, StrokeSide>> = {
+  top: 'top',
+  right: 'end',
+  bottom: 'bottom',
+  left: 'start',
+}
+
+const readComponents = (color: Color): Components => ({
+  r: color.r / CHANNEL_MAX,
+  g: color.g / CHANNEL_MAX,
+  b: color.b / CHANNEL_MAX,
+  a: color.a,
+})
+
+const strokeColour = (stroke: FomStroke): Color | null => {
+  for (const paint of stroke.paints) if (paint.layer === 'solid') return paint.color
+  return null
+}
+
+const statedWeight = (stroke: FomStroke, side: InsetSide): number => stroke.sides?.[side] ?? stroke.weight
+
+type PageStroke = {readonly widths: Insets; readonly colours: Readonly<Record<InsetSide, string | null>>}
+
+const sideWidth = (style: CssomNode, side: InsetSide): number | null => {
+  const painted = style.properties[`border-${side}-width`]
+  return painted === undefined ? null : readLengthPx(painted)
+}
+
+const sideColour = (style: CssomNode, side: InsetSide): string | null =>
+  style.properties[`border-${side}-color`] ?? null
+
+const readPageStroke = (style: CssomNode | null): PageStroke | null => {
+  if (style === null) return null
+  const top = sideWidth(style, 'top')
+  const right = sideWidth(style, 'right')
+  const bottom = sideWidth(style, 'bottom')
+  const left = sideWidth(style, 'left')
+  if (top === null || right === null || bottom === null || left === null) return null
+  const colours = {
+    top: sideColour(style, 'top'),
+    right: sideColour(style, 'right'),
+    bottom: sideColour(style, 'bottom'),
+    left: sideColour(style, 'left'),
+  }
+  return {widths: {top, right, bottom, left}, colours}
+}
+
+const strokeUnread = (input: {readonly target: Ref; readonly design: Ref; readonly stroke: FomStroke}): Escape =>
+  escapes({
+    target: input.target,
+    design: input.design,
+    property: BORDER_WIDTH,
+    px: input.stroke.weight,
+    why: `the design states a ${input.stroke.weight}px stroke and the page was not read for ${BORDER_WIDTH} or ${BORDER_COLOR}, so neither a departure nor an agreement is established here`,
+  })
+
+const colourDeparts = (input: {readonly stroke: FomStroke; readonly page: PageStroke}): boolean => {
+  const colour = strokeColour(input.stroke)
+  if (colour === null) return false
+  const edges = INSET_SIDES.flatMap((side) => {
+    const painted = input.page.colours[side]
+    return input.page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
+  })
+  return edges.some(
+    (painted) => scoreColor({design: readComponents(colour), page: painted, surface: EDGE}) === 'differs',
+  )
+}
+
+type StrokeAsk = {readonly reading: HintReading; readonly target: Ref; readonly design: Ref}
+
+const askLength = (ask: StrokeAsk, property: string, px: number): Amounted | null =>
+  readAmounted({
+    resolved: ask.reading.resolver.resolve({
+      value: {property, px},
+      dialect: ask.reading.dialect,
+      unit: ask.reading.unit,
+    }),
+    target: ask.target,
+    design: ask.design,
+    property,
+  })
+
+type StrokeSides = {readonly sides: Stroke['sides']} | {readonly escape: Escape}
+
+const askStrokeSides = (ask: StrokeAsk, stroke: FomStroke): StrokeSides => {
+  const held = stroke.sides
+  if (held === null) return {sides: []}
+  const asked = INSET_SIDES.filter((side) => held[side] > NO_LENGTH && held[side] !== stroke.weight)
+  const amounted = asked.map((side) => ({side, amount: askLength(ask, BORDER_WIDTH, held[side])}))
+  const [refused] = amounted.flatMap((one) =>
+    one.amount !== null && 'escape' in one.amount ? [one.amount.escape] : [],
+  )
+  if (refused !== undefined) return {escape: refused}
+  return {
+    sides: amounted.flatMap((one) => {
+      if (one.amount === null || 'escape' in one.amount) return []
+      const weight = one.amount.amount
+      return drawn(weight) ? [{side: STROKE_SIDES[one.side], weight}] : []
+    }),
+  }
+}
+
+const readStroke = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | null
+}): readonly Hint[] => {
+  const {stroke} = input.node
+  if (stroke === null) return []
+  const unread = () => [strokeUnread({target: input.target, design: input.design, stroke})]
+  const page = readPageStroke(input.style)
+  if (page === null) return unread()
+  const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > lengthPx)
+  if (!weights && !colourDeparts({stroke, page})) return []
+  const colour = strokeColour(stroke)
+  if (colour === null) return unread()
+  const ask: StrokeAsk = {reading: input.reading, target: input.target, design: input.design}
+  const weight = askLength(ask, BORDER_WIDTH, stroke.weight)
+  const named = readAmounted({
+    resolved: input.reading.resolver.resolve({
+      value: {property: BORDER_COLOR, color: readComponents(colour)},
+      dialect: input.reading.dialect,
+      unit: input.reading.unit,
+    }),
+    target: input.target,
+    design: input.design,
+    property: BORDER_COLOR,
+  })
+  if (weight === null || named === null) return []
+  if ('escape' in weight) return [weight.escape]
+  if ('escape' in named) return [named.escape]
+  if (!drawn(weight.amount) || typeof named.amount === 'string') return []
+  const sides = askStrokeSides(ask, stroke)
+  if ('escape' in sides) return [sides.escape]
+  const hint: Stroke = {
+    kind: 'stroke',
+    target: input.target,
+    design: input.design,
+    align: stroke.align,
+    weight: weight.amount,
+    color: named.amount,
+    sides: sides.sides,
+  }
+  return [hint]
+}
+
+const SHADOW_LENGTHS = /(-?\d+(?:\.\d+)?)px/gu
+
+const SHADOW_COLOUR = /(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^)]*\)|#[0-9a-fA-F]{3,8}/u
+
+const NO_SHADOW = 'none'
+
+const SHADOW_PARTS = 3
+
+const readShadows = (effects: readonly FomEffect[]): readonly FomShadow[] =>
+  effects.flatMap((effect) => ('blur' in effect ? [effect] : []))
+
+type PageShadow = {readonly lengths: readonly number[]; readonly colour: string | null}
+
+const NOTHING_CAST: PageShadow = {lengths: [], colour: null}
+
+const castShadow = (value: string): PageShadow | null => {
+  const lengths = [...value.matchAll(SHADOW_LENGTHS)].map((found) => Number(found[1]))
+  if (lengths.length < SHADOW_PARTS) return null
+  return {lengths, colour: SHADOW_COLOUR.exec(value)?.[0] ?? null}
+}
+
+const readPageShadow = (input: {readonly style: CssomNode | null; readonly layer: string}): PageShadow | string => {
+  const stated = input.style?.properties[BOX_SHADOW]
+  if (stated === undefined)
+    return `the design states a ${input.layer} and the page was not read for ${BOX_SHADOW}, so neither a departure nor an agreement is established here`
+  if (stated.trim() === NO_SHADOW) return NOTHING_CAST
+  return (
+    castShadow(stated) ??
+    `the design states a ${input.layer} and the page answers ${BOX_SHADOW} with "${stated.trim()}", which no measured offset could be read from`
+  )
+}
+
+const shadowDeparts = (input: {readonly shadow: FomShadow; readonly page: PageShadow}): boolean => {
+  const {lengths} = input.page
+  if (lengths.length < SHADOW_PARTS) return true
+  const stated = [input.shadow.x, input.shadow.y, input.shadow.blur, input.shadow.spread]
+  if (stated.some((px, at) => Math.abs(px - (lengths[at] ?? NO_LENGTH)) > lengthPx)) return true
+  const {colour} = input.page
+  if (colour === null || readLab(colour) === null) return false
+  return scoreColor({design: readComponents(input.shadow.color), page: colour, surface: EDGE}) === 'differs'
+}
+
+type Named = {readonly token: string; readonly as: string}
+
+const tokened = (resolved: Resolved): Named | null =>
+  resolved.tier === 'token' ? {token: resolved.token, as: resolved.authored} : null
+
+type ShadowTokens = {
+  readonly x: Named
+  readonly y: Named
+  readonly blur: Named
+  readonly spread: Named
+  readonly color: Named
+}
+
+const readShadowTokens = (input: {readonly reading: HintReading; readonly shadow: FomShadow}): ShadowTokens | null => {
+  const {dialect, unit, resolver} = input.reading
+  const length = (px: number) => tokened(resolver.resolve({value: {property: BOX_SHADOW, px}, dialect, unit}))
+  const x = length(input.shadow.x)
+  const y = length(input.shadow.y)
+  const blur = length(input.shadow.blur)
+  const spread = length(input.shadow.spread)
+  const color = tokened(
+    resolver.resolve({
+      value: {property: BOX_SHADOW, color: readComponents(input.shadow.color)},
+      dialect,
+      unit,
+    }),
+  )
+  if (x === null || y === null || blur === null || spread === null || color === null) return null
+  return {x, y, blur, spread, color}
+}
+
+const whyNoShadowToken = (input: {readonly reading: HintReading; readonly shadow: FomShadow}): string => {
+  const {dialect, unit, resolver} = input.reading
+  const refused = resolver.resolve({value: {property: BOX_SHADOW, px: input.shadow.blur}, dialect, unit})
+  if (refused.tier === 'escape') return refused.why
+  return `the project names no token a ${input.shadow.layer} can state its blur of ${input.shadow.blur}px and its colour with`
+}
+
+const readEffect = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | null
+}): readonly Hint[] => {
+  const [shadow] = readShadows(input.node.effects)
+  if (shadow === undefined) return []
+  const unsaid = {target: input.target, design: input.design, property: BOX_SHADOW, px: shadow.blur}
+  const page = readPageShadow({style: input.style, layer: shadow.layer})
+  if (typeof page === 'string') return [escapes({...unsaid, why: page})]
+  if (!shadowDeparts({shadow, page})) return []
+  const named = readShadowTokens({reading: input.reading, shadow})
+  if (named === null) return [escapes({...unsaid, why: whyNoShadowToken({reading: input.reading, shadow})})]
+  const hint: Effect = {
+    kind: 'effect',
+    target: input.target,
+    design: input.design,
+    layers: [{layer: shadow.layer, x: named.x, y: named.y, blur: named.blur, spread: named.spread, color: named.color}],
+  }
+  return [hint]
+}
+
 export const readHints = (reading: HintReading): readonly Hint[] => {
   const keys = keysOfTree(reading.design)
   const partnered = new Map(
@@ -653,6 +927,8 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const typed = [
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
+      ...readStroke({reading, target, design, node, style}),
+      ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
       ...(node.reflow === null ? [] : readReflow({target, design, reflow: node.reflow, dom, style})),
     ]
