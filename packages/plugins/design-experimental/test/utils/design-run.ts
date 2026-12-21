@@ -14,6 +14,7 @@ import type {Hint} from '../../src/hints/hint.js'
 import type {Counts, Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Edge} from '../../src/model/edge.js'
+import {mintFingerprint} from '../../src/model/fingerprint.js'
 import {readComTree, stampEdges} from '../../src/identity/trees.js'
 import {
   edgeStanding,
@@ -198,11 +199,24 @@ const edited = (measured: Measured, route: string, edit: Edit): Measured => {
   return grown === null ? measured : {...measured, dom: grown}
 }
 
-const shifted = (node: DomNode, dx: number, dy: number, dw: number, dh: number): DomNode => ({
+const reprinted = (node: DomNode): DomNode => ({
   ...node,
-  box: {x: node.box.x + dx, y: node.box.y + dy, w: node.box.w + dw, h: node.box.h + dh},
-  children: node.children.map((child) => shifted(child, dx, dy, NONE, NONE)),
+  fingerprint: mintFingerprint({
+    tag: node.tag,
+    box: node.box,
+    text: node.text,
+    marks: node.marks,
+    role: node.role,
+    label: node.label,
+  }),
 })
+
+const shifted = (node: DomNode, dx: number, dy: number, dw: number, dh: number): DomNode =>
+  reprinted({
+    ...node,
+    box: {x: node.box.x + dx, y: node.box.y + dy, w: node.box.w + dw, h: node.box.h + dh},
+    children: node.children.map((child) => shifted(child, dx, dy, NONE, NONE)),
+  })
 
 const movedChildren = (node: DomNode, restyle: Restyle): readonly DomNode[] => {
   if (restyle.moves === 'inset')
@@ -371,33 +385,66 @@ const runDesign = (input: RunInput) =>
     } satisfies RunRecord
   })
 
-export const sweepDesign = (input: {
+export type Scenario = {
+  readonly named: string
+  readonly deviation: Deviation
+}
+
+export type Differential = {
+  readonly named: string
+  readonly baseline: RunRecord
+  readonly deviated: RunRecord
+}
+
+const runIn = (input: {
   readonly project: string
   readonly directory: string
   readonly run: RunInput
-  readonly deviations: readonly (Deviation | null)[]
-  readonly keep?: (record: RunRecord) => void
-}): Promise<readonly RunRecord[]> => {
+  readonly deviation: Deviation | null
+}) => {
   const services = Layer.merge(
     corpusSettleServices({project: input.project, directory: input.directory}),
     storeDbLayer(join(input.directory, 'store')).pipe(Layer.provide(NodeFileSystem.layer)),
   )
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      const records: RunRecord[] = []
-      for (const deviation of input.deviations) {
-        const record = yield* runDesign(input.run).pipe(
-          Effect.provideService(Measurer, deviatedMeasurer(deviation)),
-          Effect.provide(services),
-          Effect.scoped,
-        )
-        input.keep?.(record)
-        records.push(record)
-      }
-      return records
-    }).pipe(Effect.orDie),
+  return runDesign(input.run).pipe(
+    Effect.provideService(Measurer, deviatedMeasurer(input.deviation)),
+    Effect.provide(services),
+    Effect.scoped,
   )
 }
+
+export const baselineDesign = (input: {
+  readonly project: string
+  readonly directory: string
+  readonly run: RunInput
+}): Promise<RunRecord> => Effect.runPromise(runIn({...input, deviation: null}).pipe(Effect.orDie))
+
+export const sweepDesign = (input: {
+  readonly project: string
+  readonly directory: string
+  readonly run: RunInput
+  readonly scenarios: readonly Scenario[]
+  readonly keep?: (record: RunRecord) => void
+}): Promise<readonly Differential[]> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const differentials: Differential[] = []
+      for (const [at, scenario] of input.scenarios.entries()) {
+        const directory = join(input.directory, `scenario-${String(at)}`)
+        const baseline = yield* runIn({project: input.project, directory, run: input.run, deviation: null})
+        input.keep?.(baseline)
+        const against = yield* runIn({
+          project: input.project,
+          directory,
+          run: input.run,
+          deviation: scenario.deviation,
+        })
+        input.keep?.(against)
+        differentials.push({named: scenario.named, baseline, deviated: against})
+      }
+      return differentials
+    }).pipe(Effect.orDie),
+  )
 
 export type Move = {
   readonly design: string
