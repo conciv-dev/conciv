@@ -39,7 +39,15 @@ export type StoreDatabase = Effect.Success<typeof makeStoreDb>
 
 export const StoreDb = Context.Service<StoreDatabase>('@conciv/plugin-design-experimental/store/StoreDb')
 
-export const storeFailed = (cause: {readonly message: string}) => designErrors.STORE({detail: cause.message})
+const SAID_CAUSES = 4
+
+const readChain = (cause: unknown, depth: number): readonly string[] => {
+  if (depth === SAID_CAUSES || !(cause instanceof Error)) return []
+  return [cause.message, ...readChain(cause.cause, depth + 1)]
+}
+
+export const storeFailed = (cause: {readonly message: string}) =>
+  designErrors.STORE({detail: [...new Set(readChain(cause, 0))].join(': ') || cause.message})
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 

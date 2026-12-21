@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {contentMoved, keysKnown, printsMoved} from '../../src/model/mapping.js'
-import {readElementKey, readPairedElements, readSides, recordKeys, recordRun, recordSeen} from '../utils/design-run.js'
+import {readElementKey, readPairedElements, readSides, recordKeys, recordRun, recordSeen} from '../utils/page-run.js'
 import {makePlan, renderPricing} from '../utils/pricing-fixture.js'
 
 describe('the keys a run recorded survive an insertion and an edit, and both send the page back to pairing', () => {

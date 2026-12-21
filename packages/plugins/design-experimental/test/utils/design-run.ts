@@ -1,8 +1,7 @@
 import {join} from 'node:path'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {eq} from 'drizzle-orm'
-import {Effect, Layer} from 'effect'
+import {Effect} from 'effect'
 import {applyEdit} from '../../src/bench/edits.js'
 import {coverageScorer} from '../../src/check/check-scorer.js'
 import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
@@ -13,106 +12,21 @@ import {readHints} from '../../src/hints/hint-reader.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Counts, Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
-import type {Edge} from '../../src/model/edge.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
-import {readComTree, stampEdges} from '../../src/identity/trees.js'
-import {
-  edgeStanding,
-  readPairedFingerprints,
-  reviveMapping,
-  seenAt,
-  type Mapping,
-  type Revision,
-  type Seen,
-  type Standing,
-} from '../../src/model/mapping.js'
+import {edgeStanding, type Mapping, type Revision, type Standing} from '../../src/model/mapping.js'
 import type {AnyNode, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import {readCssom} from '../../src/page/cssom-reader.js'
-import {readDom} from '../../src/page/dom-reader.js'
-import {readKeyedElements, type KeyedElement} from '../../src/page/keys.js'
-import {readStamps} from '../../src/page/stamp-reader.js'
 import {settleTarget} from '../../src/pairing/settle.js'
 import {GET_DEADLINE, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
 import type {Edit} from '../../src/services/bench.js'
 import {Measurer} from '../../src/services/measurer.js'
-import {storeDbLayer, StoreDb} from '../../src/store/mapping-store.js'
-import {runs} from '../../src/store/store-schema.js'
+import {StoreDb} from '../../src/store/mapping-store.js'
+import {runs, settings} from '../../src/store/store-schema.js'
 import {RegionSchema, type DesignRef, type Region, type Verdict} from '../../src/tools/schemas.js'
 import {readScored} from '../../src/tools/standings.js'
 import {corpusSettleServices} from './corpus-settle.js'
-
-const CONTEXT = {project: 'p', session: 's', page: 'page', route: '/pricing'}
-
-const FIRST_RUN = 1
-
-const REVISION = 'r1'
-
-export const readSides = (host: HTMLElement) => ({
-  left: readComTree({stamps: readStamps({root: host}), openings: [], context: CONTEXT}),
-  right: readDom({root: host}),
-  styles: readCssom({element: host}),
-})
-
-const matched = (edges: readonly Edge[], fingerprints: Mapping['fingerprints']): Mapping =>
-  reviveMapping({
-    edges,
-    standings: edges.map((edge) => ({at: edgeStanding(edge), standing: {state: 'matched', edge, runs: FIRST_RUN}})),
-    revision: REVISION,
-    fingerprints,
-  })
-
-export const recordRun = (host: HTMLElement): Mapping => {
-  const edges = stampEdges(readStamps({root: host})).filter((edge) => edge.kind === 'com-dom')
-  const mapping = matched(edges, null)
-  return matched(edges, readPairedFingerprints({mapping, ...readSides(host)}))
-}
-
-export const recordKeys = (keys: readonly string[]): Mapping =>
-  matched(
-    keys.map((key, at) => ({
-      kind: 'fom-dom',
-      left: {model: 'fom', key: `${String(at)}:1`},
-      right: {model: 'dom', key},
-      relation: 'equivalent',
-      reason: {by: 'declared'},
-      confidence: 1,
-      margin: 1,
-      pinned: false,
-      moved: null,
-    })),
-    null,
-  )
-
-export const recordSeen = (host: HTMLElement): Seen =>
-  Object.fromEntries(
-    Object.entries(readSides(host).right.byKey).flatMap(([key, node]) =>
-      node.fingerprint === null ? [] : [[seenAt({model: 'dom', key}), node.fingerprint]],
-    ),
-  )
-
-const collectElements = (keyed: KeyedElement, into: Map<string, HTMLElement>): void => {
-  into.set(keyed.key, keyed.element)
-  for (const child of keyed.children) collectElements(child, into)
-}
-
-const elementsByKey = (host: HTMLElement): ReadonlyMap<string, HTMLElement> => {
-  const elements = new Map<string, HTMLElement>()
-  collectElements(readKeyedElements(host), elements)
-  return elements
-}
-
-export const readPairedElements = (mapping: Mapping, host: HTMLElement): readonly (HTMLElement | null)[] => {
-  const elements = elementsByKey(host)
-  return mapping.edges.map((edge) => elements.get(edge.right.key) ?? null)
-}
-
-export const readElementKey = (host: HTMLElement, element: HTMLElement): string => {
-  const found = [...elementsByKey(host).entries()].find(([, kept]) => kept === element)
-  return found?.[0] ?? ''
-}
 
 const CORPUS_TAB = 'tab_corpus'
 
@@ -153,7 +67,7 @@ export type Target = {
   readonly fact: string
 }
 
-export type RunRow = typeof runs.$inferSelect
+export type RunRow = Omit<typeof settings.$inferSelect, 'id'> & typeof runs.$inferSelect
 
 export type Touched = {
   readonly named: string
@@ -446,6 +360,7 @@ const runDesign = (input: RunInput) =>
       page: {route: input.route, tab: CORPUS_TAB},
       region: null,
       widths: PAGE_WIDTHS,
+      boundaries: [],
       deadline: GET_DEADLINE,
     })
     const design = settled.design
@@ -460,7 +375,20 @@ const runDesign = (input: RunInput) =>
     const measured: readonly Measured[] =
       page === null || cssom === null
         ? []
-        : [{width: Math.round(page.root.box.w), dom: page, cssom, stamps: settled.stamps}]
+        : [
+            {
+              width: Math.round(page.root.box.w),
+              interval: settled.readings[0]?.interval ?? {
+                from: Math.round(page.root.box.w),
+                to: Math.round(page.root.box.w),
+                fromEdge: 'range',
+                toEdge: 'range',
+              },
+              dom: page,
+              cssom,
+              stamps: settled.stamps,
+            },
+          ]
     const [first] = measured
     const hints =
       page === null
@@ -480,10 +408,12 @@ const runDesign = (input: RunInput) =>
         ? []
         : deltaMachine(deltaInput({design, page: first, mapping, hints, observed: measured, region}), null).deltas
     const scored = readScored({mapping, complete: settled.complete, deltas})
-    const row = (yield* db
+    const held = (yield* db
       .select()
       .from(runs)
+      .innerJoin(settings, eq(settings.id, runs.settings))
       .where(eq(runs.id, Number(mapping.revision))))[0]
+    const row: RunRow | undefined = held === undefined ? undefined : {...held.settings, ...held.runs}
     if (row === undefined) return yield* Effect.fail(designErrors.STORE({detail: 'no run row names this revision'}))
     const taken = new Set(mapping.edges.map((edge) => edge.right.key))
     return {
@@ -541,10 +471,7 @@ const runIn = (input: {
   readonly run: RunInput
   readonly deviation: Deviation | null
 }) => {
-  const services = Layer.merge(
-    corpusSettleServices({project: input.project, directory: input.directory}),
-    storeDbLayer(join(input.directory, 'store')).pipe(Layer.provide(NodeFileSystem.layer)),
-  )
+  const services = corpusSettleServices({project: input.project, directory: input.directory})
   return runDesign(input.run).pipe(
     Effect.provideService(Measurer, deviatedMeasurer(input.deviation)),
     Effect.provide(services),
