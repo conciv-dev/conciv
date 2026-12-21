@@ -56,6 +56,7 @@ describe('three levels of looking attribute a difference to the node whose box o
     tag: 'div',
     box,
     text: null,
+    rendered: null,
     marks: [],
     role: null,
     label: null,

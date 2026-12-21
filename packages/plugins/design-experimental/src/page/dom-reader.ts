@@ -16,6 +16,11 @@ const readText = (element: HTMLElement): string | null => {
   return own === '' ? null : own
 }
 
+const readRendered = (element: HTMLElement): string | null => {
+  const whole = (element.textContent ?? '').replace(/\s+/gu, ' ').trim()
+  return whole === '' ? null : whole
+}
+
 const readMarks = (element: HTMLElement): readonly Mark[] => {
   if (element instanceof HTMLImageElement)
     return [
@@ -58,6 +63,7 @@ export const readDom: DomReader = (input) => {
       tag: element.tagName.toLowerCase(),
       box: readBox(element),
       text: readText(element),
+      rendered: readRendered(element),
       marks: readMarks(element),
       role: element.getAttribute('role'),
       label: element.getAttribute('aria-label'),

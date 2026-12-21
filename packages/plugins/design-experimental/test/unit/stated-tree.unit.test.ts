@@ -71,6 +71,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     tag: 'div',
     box: {x: input.x, y: input.y, w: input.w, h: input.h},
     text: null,
+    rendered: null,
     marks: [],
     role: null,
     label: null,

@@ -28,15 +28,16 @@ export const readDomParents = (tree: Tree<DomNode>): Ancestry => {
   return held
 }
 
-const subtreeTexts = (dom: DomNode): readonly string[] => [
-  ...(dom.text === null ? [] : [dom.text]),
-  ...dom.children.flatMap(subtreeTexts),
-]
+const sparse = (text: string): string => text.normalize('NFC').replaceAll(/\s+/gu, NO_TEXT)
+
+const subtreeLetters = (dom: DomNode): number =>
+  sparse(dom.text ?? NO_TEXT).length + dom.children.reduce((held, child) => held + subtreeLetters(child), NOTHING)
 
 const readPageText = (dom: DomNode): string | null => {
   if (dom.children.length === NOTHING) return collapse(dom.text ?? NO_TEXT)
-  const written = subtreeTexts(dom)
-  return written.length === NOTHING ? null : collapse(written.join(' '))
+  const whole = collapse(dom.rendered ?? NO_TEXT)
+  if (whole === NO_TEXT) return null
+  return sparse(whole).length < subtreeLetters(dom) ? null : whole
 }
 
 const readRendered = (input: {

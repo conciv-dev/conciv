@@ -69,6 +69,7 @@ describe('a colour the design states is read against the colour the page paints'
     tag: 'div',
     box: {x: 0, y: 0, w: 600, h: 72},
     text: null,
+    rendered: null,
     marks: [],
     role: null,
     label: null,

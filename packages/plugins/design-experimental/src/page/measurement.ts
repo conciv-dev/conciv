@@ -25,6 +25,7 @@ const DomNodeSchema = z.strictObject({
   tag: z.string().min(1),
   box: BoxSchema,
   text: z.string().nullable(),
+  rendered: z.string().nullable(),
   marks: z.array(MarkSchema),
   role: z.string().nullable(),
   label: z.string().nullable(),
