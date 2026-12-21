@@ -86,9 +86,13 @@ const SPACING_PROPERTY = /^(?:gap|row-gap|column-gap|padding|margin|inset)(?:-|$
 const COLOUR_PROPERTY =
   /^(?:color|background-color|border-color|border-(?:top|right|bottom|left|block|inline)(?:-start|-end)?-color|outline-color)$/
 
+const TYPE_PROPERTY = /^font(?:-size)?$/
+
 const SPACING_ROLE: readonly TokenRole[] = ['spacing']
 
 const COLOUR_ROLE: readonly TokenRole[] = ['color']
+
+const TYPE_ROLE: readonly TokenRole[] = ['type']
 
 export const readLengthPx = (value: string): number | null => {
   const read = LENGTH.exec(value.trim())
@@ -99,9 +103,10 @@ export const readLengthPx = (value: string): number | null => {
   return per === undefined ? null : Number(amount) * per
 }
 
-const rolesOfProperty = (property: string): readonly TokenRole[] => [
+export const readRoles = (property: string): readonly TokenRole[] => [
   ...(SPACING_PROPERTY.test(property) ? SPACING_ROLE : []),
   ...(COLOUR_PROPERTY.test(property) ? COLOUR_ROLE : []),
+  ...(TYPE_PROPERTY.test(property) ? TYPE_ROLE : []),
 ]
 
 const schemeOfCondition = (condition: string): TokenScheme => {
@@ -247,7 +252,7 @@ const rolesByName = (uses: readonly Use[]): ReadonlyMap<string, readonly TokenRo
   const held = new Map<string, Set<TokenRole>>()
   for (const use of uses) {
     const roles = held.get(use.name) ?? new Set<TokenRole>()
-    for (const role of rolesOfProperty(use.property)) roles.add(role)
+    for (const role of readRoles(use.property)) roles.add(role)
     held.set(use.name, roles)
   }
   return new Map([...held].map(([name, roles]) => [name, [...roles]]))
@@ -310,7 +315,7 @@ export const readDialect = (harvest: CssHarvest): Dialect => {
     (entry) =>
       ({
         ...entry,
-        roles: rolesOfProperty(entry.property),
+        roles: readRoles(entry.property),
         px: pixelsOfValue(entry.value, pixelsOfToken),
       }) satisfies UtilityEntry,
   )

@@ -15,6 +15,7 @@ export type Stated = {
   readonly property: string
   readonly spacing: {readonly design: Spacing; readonly page: Spacing} | null
   readonly inset: {readonly design: Spacing; readonly page: Spacing} | null
+  readonly size: {readonly design: number; readonly page: number} | null
   readonly separation: {readonly design: number; readonly page: number; readonly apart: number} | null
 }
 

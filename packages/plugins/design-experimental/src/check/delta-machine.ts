@@ -1,5 +1,6 @@
 import type {Escape} from '../hints/escape.js'
 import type {Flow, Gap, Pad} from '../hints/flow.js'
+import {FONT_SIZE} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
@@ -107,6 +108,8 @@ const GAP_PROPERTIES: Readonly<Record<Gap['axis'], readonly string[]>> = {
 
 const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left']
 
+const TYPE_PROPERTIES: readonly string[] = [FONT_SIZE, 'font']
+
 const observedIn = (style: CssomNode, properties: readonly string[]): string | null =>
   properties.map((property) => style.properties[property]).find((value) => value !== undefined) ?? null
 
@@ -130,6 +133,16 @@ const grouping = (input: {
   verdict: VERDICTS[input.agreement],
   observed: observedIn(input.style, input.properties),
   alternatives: input.agreement === 'unstated' ? ONE : GROUPINGS,
+})
+
+const sized = (input: {
+  readonly agreement: Agreement
+  readonly style: CssomNode
+  readonly extent: number
+}): Outcome => ({
+  verdict: VERDICTS[input.agreement],
+  observed: observedIn(input.style, TYPE_PROPERTIES),
+  alternatives: input.agreement === 'unstated' ? ONE : bandsAcross(input.extent),
 })
 
 const AGREEMENT_RANK: Readonly<Record<Agreement, number>> = {unstated: 0, agrees: 1, differs: 2}
@@ -174,6 +187,12 @@ const score = (input: {
       agreement: padAgreement({hint, agreements: input.agreements, target: input.target}),
       style,
       properties: PAD_PROPERTIES,
+    })
+  if (hint.kind === 'type')
+    return sized({
+      agreement: agreementAt({agreements: input.agreements, key: input.target, property: FONT_SIZE}),
+      style,
+      extent,
     })
   if (hint.kind === 'fill' || hint.kind === 'align') return unscored(style, NO_PROPERTIES)
   return ABSENT

@@ -6,7 +6,7 @@ export type TokenScheme = 'light' | 'dark' | 'any'
 
 export type TokenSource = 'parsed' | 'cssom' | 'bundler'
 
-export type TokenRole = 'spacing' | 'color'
+export type TokenRole = 'spacing' | 'color' | 'type'
 
 export type TokenEntry = {
   readonly name: string

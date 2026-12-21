@@ -1,12 +1,14 @@
 import {Layer} from 'effect'
 import type {Relation} from '../hints/amount.js'
-import type {Dialect, Resolved, TokenEntry, UtilityEntry} from '../model/dialect.js'
+import type {Dialect, Resolved, TokenEntry, TokenRole, UtilityEntry} from '../model/dialect.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
-import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {readLengthPx, readRoles} from '../vocabulary/css-harvest.js'
 import {countsWhole, type Unit} from './unit-fit.js'
 
 const NO_LENGTH = 0
+
+const NO_ROLES = 0
 
 export const PROPOSED_UNIT = '--space'
 
@@ -27,8 +29,14 @@ type Length = {
   readonly unit: Unit | null
 }
 
-const spacingTokens = (dialect: Dialect): readonly TokenEntry[] =>
-  dialect.tokens.filter((token) => token.roles.includes('spacing'))
+const SPACING: TokenRole = 'spacing'
+
+const namedTokens = (input: Length): readonly TokenEntry[] => {
+  const roles = readRoles(input.property)
+  return input.dialect.tokens.filter((token) => token.roles.some((role) => roles.includes(role)))
+}
+
+const countsSpacing = (property: string): boolean => readRoles(property).includes(SPACING)
 
 const nearerTo = (px: number) => (best: Nearest | null, entry: TokenEntry) => {
   const at = readLengthPx(entry.value)
@@ -38,7 +46,7 @@ const nearerTo = (px: number) => (best: Nearest | null, entry: TokenEntry) => {
 }
 
 const nearestToken = (input: Length): Nearest | null =>
-  spacingTokens(input.dialect).reduce<Nearest | null>(nearerTo(input.px), null)
+  namedTokens(input).reduce<Nearest | null>(nearerTo(input.px), null)
 
 const resolveToken = (input: Length): Resolved | null => {
   const nearest = nearestToken(input)
@@ -60,6 +68,7 @@ const resolveUtility = (input: Length): Resolved | null => {
 }
 
 const resolveScale = (input: Length): Resolved | null => {
+  if (!countsSpacing(input.property)) return null
   const {scale} = input.dialect
   if (scale === null) return null
   const multiple = countsWhole({spacing: input.px, base: scale.px})
@@ -67,6 +76,7 @@ const resolveScale = (input: Length): Resolved | null => {
 }
 
 const resolveMultiple = (input: Length): Resolved | null => {
+  if (!countsSpacing(input.property)) return null
   const {unit} = input
   if (unit === null) return null
   const multiple = countsWhole({spacing: input.px, base: unit.base})
@@ -75,15 +85,22 @@ const resolveMultiple = (input: Length): Resolved | null => {
     : {tier: 'unit', multiple, declaration: {name: PROPOSED_UNIT, value: `${unit.base}px`}}
 }
 
+const UNNAMED_ROLE = 'matching'
+
+const roleWord = (input: Length): string => {
+  const roles = readRoles(input.property)
+  return roles.length === NO_ROLES ? UNNAMED_ROLE : roles.join(' or ')
+}
+
 const whyNoAmount = (input: Length): string => {
-  if (input.unit !== null)
+  const counted = countsSpacing(input.property)
+  if (input.unit !== null && counted)
     return `${input.px}px for ${input.property} is no whole multiple of the ${input.unit.base}px unit the design is built on`
-  if (spacingTokens(input.dialect).length === NO_LENGTH)
-    return `the project names no spacing token and the design has no unit worth proposing, so ${input.property} has none to use`
   const nearest = nearestToken(input)
-  return nearest === null
-    ? `the project names no spacing token, so ${input.property} has none to use`
-    : `${input.px}px for ${input.property} is ${nearest.off}px off ${nearest.entry.name}, the nearest token the project has`
+  if (nearest !== null)
+    return `${input.px}px for ${input.property} is ${nearest.off}px off ${nearest.entry.name}, the nearest token the project has`
+  const unproposed = counted ? ' and the design has no unit worth proposing' : ''
+  return `the project names no ${roleWord(input)} token${unproposed}, so ${input.property} has none to use`
 }
 
 const resolveLength = (input: Length): Resolved =>

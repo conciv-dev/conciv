@@ -2,6 +2,7 @@ import {RelationSchema, type Amount} from './amount.js'
 import type {Escape} from './escape.js'
 import type {Align, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
+import type {Type} from './type.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
@@ -394,6 +395,57 @@ const readAlign = (input: {
   return [align]
 }
 
+export const FONT_SIZE = 'font-size'
+
+const readTypeSize = (style: CssomNode | null): number | null => {
+  const value = style?.properties[FONT_SIZE]
+  return value === undefined ? null : readLengthPx(value)
+}
+
+const readType = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | null
+}): readonly Hint[] => {
+  const stated = input.node.text?.typography.size
+  const built = readTypeSize(input.style)
+  if (stated === undefined || built === null || Math.abs(built - stated) <= lengthPx) return []
+  const amounted = readAmounted({
+    resolved: input.reading.resolver.resolve({
+      value: {property: FONT_SIZE, px: stated},
+      dialect: input.reading.dialect,
+      unit: input.reading.unit,
+    }),
+    target: input.target,
+    design: input.design,
+    property: FONT_SIZE,
+  })
+  if ('escape' in amounted) return [amounted.escape]
+  const {amount} = amounted
+  if (typeof amount === 'string')
+    return [
+      escapes({
+        target: input.target,
+        design: input.design,
+        property: FONT_SIZE,
+        px: stated,
+        why: `the project answers ${FONT_SIZE} with ${amount}, a relation, and a type step is a token`,
+      }),
+    ]
+  const type: Type = {
+    kind: 'type',
+    target: input.target,
+    design: input.design,
+    token: amount,
+    measure: null,
+    lines: null,
+    trim: null,
+  }
+  return [type]
+}
+
 export const readHints = (reading: HintReading): readonly Hint[] => {
   const keys = keysOfTree(reading.design)
   const partnered = new Map(
@@ -430,6 +482,8 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const {node, dom, ref: target, design} = found
     const layout = node.autoLayout
     const children = placedChildren(node)
+    const style = reading.cssom?.byKey[dom.key] ?? null
+    const typed = readType({reading, target, design, node, style})
     const container =
       layout === null
         ? []
@@ -443,20 +497,13 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               children,
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
             }),
-            ...readPad({
-              reading,
-              target,
-              design,
-              dom,
-              style: reading.cssom?.byKey[dom.key] ?? null,
-              layout,
-              children,
-            }),
+            ...readPad({reading, target, design, dom, style, layout, children}),
           ]
     const owner = parents.get(key)
     const parent = owner === undefined ? null : place(owner)
-    if (parent === null) return container
+    if (parent === null) return [...typed, ...container]
     return [
+      ...typed,
       ...container,
       ...readFill({reading, target, design, node, dom, parent}),
       ...readAlign({target, design, node, dom, parent, siblings: placedChildren(parent.node)}),
