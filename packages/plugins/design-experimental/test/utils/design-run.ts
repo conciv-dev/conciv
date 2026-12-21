@@ -156,6 +156,7 @@ export type Target = {
 export type RunRow = typeof runs.$inferSelect
 
 export type Touched = {
+  readonly named: string
   readonly page: string | null
   readonly subtree: readonly string[]
   readonly inside: readonly Move[]
@@ -556,7 +557,12 @@ export const sweepDesign = (input: {
         })
         const against: RunRecord = {
           ...settled,
-          touched: touchedBy(baseline, settled, deviatedPage(scenario.deviation)),
+          touched: touchedBy({
+            baseline,
+            against: settled,
+            named: scenario.named,
+            page: deviatedPage(scenario.deviation),
+          }),
         }
         input.keep?.(against)
         differentials.push({named: scenario.named, baseline, deviated: against})
@@ -612,12 +618,18 @@ const deviatedPage = (deviation: Deviation): string | null => {
   return key === '' ? null : key
 }
 
-const touchedBy = (baseline: RunRecord, against: RunRecord, page: string | null): Touched => {
-  const subtree = readSubtree(baseline, page)
+const touchedBy = (input: {
+  readonly baseline: RunRecord
+  readonly against: RunRecord
+  readonly named: string
+  readonly page: string | null
+}): Touched => {
+  const subtree = readSubtree(input.baseline, input.page)
   const within = new Set(subtree)
-  const moves = movedBetween(baseline, against)
+  const moves = movedBetween(input.baseline, input.against)
   return {
-    page,
+    named: input.named,
+    page: input.page,
     subtree,
     inside: moves.filter((move) => within.has(move.page)),
     outside: moves.filter((move) => !within.has(move.page)),
@@ -632,7 +644,7 @@ const movedLines = (where: string, moves: readonly Move[]): readonly string[] =>
 
 const touchedLines = (touched: Touched | null): readonly string[] => {
   if (touched === null) return []
-  if (touched.page === null) return ['touched nothing, the scenario deviated nothing']
+  if (touched.page === null) return [`touched nothing, the ${touched.named} scenario deviated nothing`]
   return [
     `touched ${touched.page}, subtree ${touched.subtree.join(' ')}`,
     ...movedLines('inside', touched.inside),

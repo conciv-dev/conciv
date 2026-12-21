@@ -92,9 +92,12 @@ describe('the check reports where the page departs from the design it was built 
     for (const {named, baseline: held, deviated} of differentials) {
       const page = pages.get(named) ?? ''
       expect.soft(held.revision, `${named} did not settle its own baseline first`).toBe('1')
+      const recorded = deviated.touched?.page ?? null
+      const wanted = page === '' ? null : page
+      expect.soft(recorded, `${named}: recorded no touched subtree, so the scenario deviated nothing`).not.toBeNull()
       expect
-        .soft(deviated.touched?.page ?? null, `${named} recorded no touched subtree`)
-        .toBe(page === '' ? null : page)
+        .soft(recorded, `${named}: touched page ${recorded ?? 'none'} is not the target page ${wanted ?? 'none'}`)
+        .toBe(wanted)
       expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
       expect.soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${page}`).toEqual([])
     }
