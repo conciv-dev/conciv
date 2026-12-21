@@ -2040,12 +2040,26 @@ what another branch concluded. Nothing is kept out of anything; what the separat
 honest attribution, not isolation.
 
 ```
-checkouts(id, path, repo, branch, head, dirty, parent, created, last_seen, state)
+checkouts(id, path, repo, parent, created, last_seen, state)
+runs(..., checkout, branch, head, dirty, ...)
 ```
 
-`targets`, `objects`, `observations`, `edges`, `ballots` and `runs` each carry a `checkout`, and `targets` is unique
-on `(checkout, route, designFile, designNode)`. `designs` and `images` carry none: a design is nobody's, keyed by
-file, node and version, and an image by the hash of its bytes.
+`targets` carries a `checkout` and is unique on `(checkout, route, designFile, designNode)`, which is what enforces
+the separation; `runs` carries one too, because a run must stay attributable after its target is reclaimed. Nothing
+else carries it. `objects`, `observations`, `edges` and `ballots` all hang off a target and inherit the checkout
+through it, and a column they could derive is a column that can disagree with what it was derived from — a row whose
+checkout contradicts its target's would silently split or merge a page's history and nothing would catch it.
+Retention sweeps join through the target, which costs nothing in a batch.
+
+A composite index is only usable from its leftmost column, so `checkout` leads every index it appears in.
+
+The branch, the head commit and whether the tree was dirty are properties of a run, not of a checkout: a checkout's
+branch changes whenever someone switches, so a branch stored beside the path would describe today rather than the run
+it is quoted for. `checkouts` holds only what is stable about the place — where it is, which repository, what it
+branched from, whether it still exists.
+
+`designs` and `images` carry no checkout at all: a design is nobody's, keyed by file, node and version, and an image
+by the hash of its bytes.
 
 The id is minted once and kept in the checkout itself, never derived from the path. A path-derived id turns a moved
 or renamed folder into a new checkout, which is the cold start arriving by another door. The path, branch, head and
