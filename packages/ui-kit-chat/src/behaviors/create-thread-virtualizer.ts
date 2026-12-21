@@ -134,17 +134,21 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     (readerInput.state() === 'touched' || readerInput.state() === 'holding') &&
     (!liveAtEnd() || untrack(() => reader.direction) === 'backward')
 
+  const pinsToEnd = (element: HTMLElement): boolean =>
+    liveAtEnd() || stillOnTheLanding(element) || (landedOffset === undefined && untrack(() => reader.travel) === 0)
+
   const landOnEnd = (): void => {
     if (readerWentSomewhere() || readerInput.state() === 'gliding-to-end') return
     const element = config.scrollElement()
-    if (!element?.isConnected || config.count() === 0) return
+    if (!element?.isConnected || config.count() === 0 || !pinsToEnd(element)) return
     pinToEnd(element)
   }
 
   const returnToEnd = (): void => {
     instance.cancelScroll()
     readerInput.settle()
-    landOnEnd()
+    const element = config.scrollElement()
+    if (element?.isConnected && config.count() > 0) pinToEnd(element)
   }
 
   const glideToEnd = (): void => {
