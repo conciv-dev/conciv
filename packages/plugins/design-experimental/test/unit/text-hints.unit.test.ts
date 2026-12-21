@@ -97,10 +97,65 @@ describe('the words a design states are read against the words the page renders'
     return {root, byKey: {'0': root, '1': child}}
   }
 
+  const renderedAcross = (said: {readonly first: string; readonly second: string}) => {
+    const first: DomNode = {
+      key: '2',
+      fingerprint: null,
+      tag: 'em',
+      box: {x: 16, y: 16, w: 90, h: 40},
+      text: said.first,
+      marks: [],
+      role: null,
+      label: null,
+      children: [],
+    }
+    const second: DomNode = {
+      key: '3',
+      fingerprint: null,
+      tag: 'strong',
+      box: {x: 110, y: 16, w: 106, h: 40},
+      text: said.second,
+      marks: [],
+      role: null,
+      label: null,
+      children: [],
+    }
+    const link: DomNode = {
+      key: '1',
+      fingerprint: null,
+      tag: 'a',
+      box: {x: 16, y: 16, w: 200, h: 40},
+      text: null,
+      marks: [],
+      role: null,
+      label: null,
+      children: [first, second],
+    }
+    const root: DomNode = {
+      key: '0',
+      fingerprint: null,
+      tag: 'div',
+      box: {x: 0, y: 0, w: 600, h: 72},
+      text: null,
+      marks: [],
+      role: null,
+      label: null,
+      children: [link],
+    }
+    return {root, byKey: {'0': root, '1': link, '2': first, '3': second}}
+  }
+
+  const styled = (key: string): CssomNode => ({
+    key,
+    fingerprint: null,
+    declarations: [],
+    properties: {},
+    container: null,
+  })
+
   const bare = () => {
-    const root: CssomNode = {key: '0', fingerprint: null, declarations: [], properties: {}, container: null}
-    const span: CssomNode = {key: '1', fingerprint: null, declarations: [], properties: {}, container: null}
-    return {root, byKey: {'0': root, '1': span}}
+    const root = styled('0')
+    return {root, byKey: {'0': root, '1': styled('1'), '2': styled('2'), '3': styled('3')}}
   }
 
   const NO_STAMPS: readonly PageStamp[] = []
@@ -127,6 +182,48 @@ describe('the words a design states are read against the words the page renders'
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const design = designed({content: input.says, case: input.case})
     const page = rendered(input.renders)
+    const cssom = bare()
+    const measured: Measured = {width: 1280, dom: page, cssom, stamps: NO_STAMPS}
+    const hints = readHints({
+      design,
+      page,
+      cssom,
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+    const stated = readStated({design, page: measured, mapping})
+    const deltas = deltaMachine(
+      {
+        hash: 'one',
+        agreements: scoreAgreements(stated),
+        stated,
+        hints,
+        observed: [measured],
+        pairs: edges,
+        region: REGION,
+      },
+      null,
+    ).deltas
+    return {
+      hints: hints.filter((hint) => hint.kind === 'text'),
+      deltas: deltas.filter((delta) => delta.hint.kind === 'text'),
+    }
+  }
+
+  const readAcross = (input: {
+    readonly says: string
+    readonly case: TextCase
+    readonly first: string
+    readonly second: string
+    readonly at: string
+  }) => {
+    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', input.at)]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const design = designed({content: input.says, case: input.case})
+    const page = renderedAcross({first: input.first, second: input.second})
     const cssom = bare()
     const measured: Measured = {width: 1280, dom: page, cssom, stamps: NO_STAMPS}
     const hints = readHints({
@@ -202,5 +299,35 @@ describe('the words a design states are read against the words the page renders'
 
     expect(built.hints).toMatchObject([{difference: 'placeholder', says: 'Julia Huang', renders: ''}])
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: ''}])
+  })
+
+  it('says nothing where the element renders the stated words across its children rather than in itself', () => {
+    const built = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Huang', at: '1'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('reads a container against the words of its whole subtree, rather than leaving it unread', () => {
+    const built = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Hwang', at: '1'})
+
+    expect(built.hints).toMatchObject([
+      {kind: 'text', says: 'JULIA HUANG', renders: 'Julia Hwang', difference: 'different-words'},
+    ])
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Julia Hwang'}])
+  })
+
+  it('says nothing where the pairing lands on one fragment and an ancestor renders the whole stated run', () => {
+    const built = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Huang', at: '3'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('still reports a difference against the paired fragment where no ancestor renders the stated run', () => {
+    const built = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Hwang', at: '3'})
+
+    expect(built.hints).toMatchObject([{kind: 'text', renders: 'Hwang', difference: 'different-words'}])
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Hwang'}])
   })
 })
