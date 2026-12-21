@@ -23,6 +23,7 @@ import {
 } from '@tanstack/solid-virtual'
 
 const NEAR_START_VIEWPORTS = 3
+const LANDING_CORRECTIONS = 8
 const GLIDE_VIEWPORTS = 2
 const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
 
@@ -98,6 +99,7 @@ export type ThreadVirtualizer = {
 
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
   let landedOffset: number | undefined
+  let corrections = 0
   let lastReaderTop = 0
   const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
 
@@ -130,15 +132,29 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     !liveAtEnd() &&
     (readerInput.state() === 'touched' || readerInput.state() === 'holding')
 
+  const endOffset = (): number | undefined => {
+    const lastIndex = config.count() - 1
+    return lastIndex < 0 ? undefined : instance.getOffsetForIndex(lastIndex, 'end')?.[0]
+  }
+
   const landOnEnd = (): void => {
     if (readerWentSomewhere()) return
-    const lastIndex = config.count() - 1
-    if (lastIndex < 0) return
     const element = config.scrollElement()
     if (!element?.isConnected) return
-    const target = instance.getOffsetForIndex(lastIndex, 'end')
-    if (!target) return
-    landAt(element, target[0])
+    instance._willUpdate()
+    const target = endOffset()
+    if (target === undefined) return
+    corrections = LANDING_CORRECTIONS
+    landAt(element, target)
+  }
+
+  const correctLanding = (): void => {
+    if (corrections <= 0 || !landingIsOurs()) return
+    const element = config.scrollElement()
+    const target = endOffset()
+    if (!element?.isConnected || target === undefined || target <= (landedOffset ?? 0)) return
+    corrections -= 1
+    landAt(element, target)
   }
 
   const returnToEnd = (): void => {
@@ -354,6 +370,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       virtualItems.every((item) => instance.itemSizeCache.has(item.key) || untrack(() => config.exactAt(item.index))),
     )
     syncAtEnd()
+    correctLanding()
   }
 
   const update = () => {
