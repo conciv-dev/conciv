@@ -581,7 +581,7 @@ export function splitSetup(code: string, lang: Lang): Range | undefined {
   return propertyNamed(defined, 'setup')
 }
 
-export function pageHooksSource(code: string, lang: Lang, id: string): string | undefined {
+export function pageHooksSource(code: string, lang: Lang, id: string, exported: boolean): string | undefined {
   const {program, defined} = parsedDefinition(code, lang)
   const {hooks} = readHooks(code, lang)
 
@@ -598,7 +598,7 @@ export function pageHooksSource(code: string, lang: Lang, id: string): string | 
   return [
     ...keptFor(code, program.body, hooks.injected),
     '',
-    `export const definition = {${declared}injected: [${functions.join(', ')}]}`,
+    `${exported ? 'export ' : ''}const definition = {${declared}injected: [${functions.join(', ')}]}`,
     '',
     `if (typeof document !== 'undefined') {`,
     `  const hooks = (window.${PAGE_HOOKS_GLOBAL} ??= {})`,

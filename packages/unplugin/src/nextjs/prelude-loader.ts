@@ -1,5 +1,5 @@
 import {resolve} from 'node:path'
-import {addPrelude, halfSource, isAppModule, withInlinedSource} from '../core/prelude.js'
+import {addPrelude, asInlineBlock, halfSource, isAppModule, withInlinedSource} from '../core/prelude.js'
 
 type Options = {
   specifiers: readonly string[]
@@ -18,5 +18,5 @@ export default function concivPrelude(this: {getOptions: () => Options; resource
 
   if (inline === undefined || entry === undefined || resolve(path) !== resolve(entry)) return injected
 
-  return inline.reduce((text, file) => withInlinedSource(text, halfSource(file)), injected)
+  return inline.reduce((text, file) => withInlinedSource(text, asInlineBlock(halfSource(file))), injected)
 }

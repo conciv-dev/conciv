@@ -95,6 +95,16 @@ export function addPrelude(code: string, specifiers: readonly string[]): string 
   return specifiers.toReversed().reduce(withRuntimeImport, code)
 }
 
+export function inlineHalfPath(file: string): string {
+  return join(dirname(file), `${basename(file, '.js')}.inline.js`)
+}
+
+export function asInlineBlock(source: string): string {
+  if (source === '') return ''
+
+  return ['{', 'const runConcivHooks = () => {', source.trimEnd(), '}', 'runConcivHooks()', '}', ''].join('\n')
+}
+
 export function withInlinedSource(code: string, source: string): string {
   if (source === '') return code
 

@@ -8,7 +8,7 @@ import getPort from 'get-port'
 import {z} from 'zod'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {readHostLogs, startHostLog} from './host-log.js'
-import {bundlerHalves, hooksAliasId, pageHalves} from './prelude.js'
+import {bundlerHalves, hooksAliasId, inlineHalfPath, pageHalves} from './prelude.js'
 import {concivStateDir} from '@conciv/home/state-dir'
 import type * as Boot from './boot.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
@@ -83,7 +83,7 @@ function hooksAliases(halves: readonly PageHalf[], root: string, inlined: readon
     halves.map((half) => {
       const path = fromRoot(root, half.file)
 
-      if (path.startsWith('..') && !inlined.includes(half.file)) {
+      if (path.startsWith('..') && !inlined.includes(inlineHalfPath(half.file))) {
         log.warn({
           message:
             "a plugin's hooks resolve outside the app, so on Turbopack they run after the app's framework and may miss what they instrument",
@@ -126,14 +126,16 @@ function inliningLoaders(halves: readonly PageHalf[], root: string): readonly Pr
   if (halves.length === 0) return []
 
   const entry = findClientEntry(root)
-  const inline = halves.filter((half) => half.builtin)
+  const inlinable = halves.filter((half) => half.builtin).map((half) => inlineHalfPath(half.file))
+  const inline = inlinable.filter((file) => existsSync(file))
 
-  if (entry === undefined || inline.length === 0) return preludeLoaders(halves, root)
+  if (entry === undefined || inline.length !== inlinable.length || inline.length === 0)
+    return preludeLoaders(halves, root)
 
   const loader = fileURLToPath(new URL(PRELUDE_LOADER_FILE, import.meta.url))
   const specifiers = halves.filter((half) => !half.builtin).map((half) => hooksAliasId(half.name))
 
-  return [{loader, options: {specifiers, root, inline: inline.map((half) => half.file), entry}}]
+  return [{loader, options: {specifiers, root, inline, entry}}]
 }
 
 async function bundlerLoaders(plugins: ConcivConfig['plugins'], root: string): Promise<readonly BundlerLoader[]> {

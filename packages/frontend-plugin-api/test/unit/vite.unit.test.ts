@@ -104,6 +104,12 @@ describe('building a plugin', () => {
     expect(half).toContain('loop-event')
     expect(half).toContain('param-default-event')
     expect(half).toContain('install-ran')
+
+    const inline = readFileSync(join(root, 'dist/runtime-entry.inline.js'), 'utf8')
+
+    expect(inline).toContain('install-ran')
+    expect(inline).not.toContain('export ')
+    expect(half).toContain('export ')
   })
 
   it('a build that no longer declares hooks drops the halves it emitted before', async () => {
@@ -111,11 +117,13 @@ describe('building a plugin', () => {
 
     mkdirSync(join(root, 'dist'), {recursive: true})
     writeFileSync(join(root, 'dist/runtime-entry.js'), 'export const definition = {}\n')
+    writeFileSync(join(root, 'dist/runtime-entry.inline.js'), 'const definition = {}\n')
     writeFileSync(join(root, 'dist/bundler-hooks.js'), 'export default () => {}\n')
 
     await built(root)
 
     expect(existsSync(join(root, 'dist/runtime-entry.js'))).toBe(false)
+    expect(existsSync(join(root, 'dist/runtime-entry.inline.js'))).toBe(false)
     expect(existsSync(join(root, 'dist/bundler-hooks.js'))).toBe(false)
   })
 

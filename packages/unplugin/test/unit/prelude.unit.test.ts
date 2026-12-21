@@ -1,5 +1,12 @@
 import {describe, expect, it} from 'vitest'
-import {addPrelude, withInlinedSource, withRuntimeImport} from '../../src/core/prelude.js'
+import {join} from 'node:path'
+import {
+  addPrelude,
+  asInlineBlock,
+  inlineHalfPath,
+  withInlinedSource,
+  withRuntimeImport,
+} from '../../src/core/prelude.js'
 
 describe('prepending a plugin half to a module the app loads', () => {
   const HOOKS = 'virtual:conciv-hooks/app'
@@ -55,5 +62,13 @@ describe('prepending a plugin half to a module the app loads', () => {
     expect(withInlinedSource(inlined, source)).toBe(inlined)
     expect(withInlinedSource('export const a = 1\n', '')).toBe('export const a = 1\n')
     expect(withInlinedSource('export const a = 1\n', 'globalThis.__half = 1')).toBe(`${source}export const a = 1\n`)
+
+    expect(asInlineBlock('var e = 1\n')).toBe(
+      ['{', 'const runConcivHooks = () => {', 'var e = 1', '}', 'runConcivHooks()', '}', ''].join('\n'),
+    )
+    expect(asInlineBlock('')).toBe('')
+    expect(inlineHalfPath(join('plugin', 'dist', 'runtime-entry.js'))).toBe(
+      join('plugin', 'dist', 'runtime-entry.inline.js'),
+    )
   })
 })

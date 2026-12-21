@@ -90,6 +90,10 @@ function named(root: string, file: string): string {
   return relative.startsWith('..') ? file : relative
 }
 
+function inlineHooksFile(hooksFile: string): string {
+  return path.join(path.dirname(hooksFile), `${path.basename(hooksFile, '.js')}.inline.js`)
+}
+
 async function buildPageHooks(root: string, entry: string, hooksFile: string, source: string): Promise<void> {
   const id = path.join(path.dirname(entry), PAGE_HOOKS_ENTRY)
   const names = named(root, hooksFile)
@@ -154,7 +158,12 @@ export async function emitPageHooks(options: PageHooksOptions): Promise<void> {
   const problem = hooksProblem(code, lang)
 
   if (problem !== undefined) throw new Error(`${entry}: ${problem}`)
-  if (!injectsOnPage(code, lang)) return void rmSync(hooksFile, {force: true})
+
+  if (!injectsOnPage(code, lang)) {
+    rmSync(hooksFile, {force: true})
+
+    return void rmSync(inlineHooksFile(hooksFile), {force: true})
+  }
 
   const {ids, problem: unread} = engineIds(options.root, entry)
 
@@ -167,11 +176,19 @@ export async function emitPageHooks(options: PageHooksOptions): Promise<void> {
       }`,
     )
 
-  const source = pageHooksSource(code, lang, ids[0] ?? '')
+  const id = ids[0] ?? ''
+  const source = pageHooksSource(code, lang, id, true)
+  const inline = pageHooksSource(code, lang, id, false)
+  const inlineFile = inlineHooksFile(hooksFile)
 
-  if (source === undefined) return void rmSync(hooksFile, {force: true})
+  if (source === undefined || inline === undefined) {
+    rmSync(hooksFile, {force: true})
+
+    return void rmSync(inlineFile, {force: true})
+  }
 
   await buildPageHooks(options.root, entry, hooksFile, source)
+  await buildPageHooks(options.root, entry, inlineFile, inline)
 }
 
 async function buildBundlerHooks(root: string, entry: string, hooksFile: string, source: string): Promise<void> {
@@ -319,7 +336,10 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
         const bundler = bundlerHooksSource(resolved.source, lang)
 
         if (bundler === undefined) {
-          rmSync(path.resolve(resolved.root, hooksFile), {force: true})
+          const page = path.resolve(resolved.root, hooksFile)
+
+          rmSync(page, {force: true})
+          rmSync(inlineHooksFile(page), {force: true})
           rmSync(path.resolve(resolved.root, bundlerFile), {force: true})
 
           return

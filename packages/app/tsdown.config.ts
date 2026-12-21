@@ -19,4 +19,13 @@ export default defineConfig([
     fixedExtension: false,
     deps: {alwaysBundle: () => true, onlyBundle: false, onlyImport: []},
   },
+  {
+    entry: ['src/runtime-entry.inline.ts'],
+    platform: 'browser',
+    tsconfig: 'tsconfig.build.json',
+    dts: false,
+    clean: false,
+    fixedExtension: false,
+    deps: {alwaysBundle: () => true, onlyBundle: false, onlyImport: []},
+  },
 ])
