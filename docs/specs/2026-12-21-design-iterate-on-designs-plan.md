@@ -59,6 +59,66 @@ it themselves.
 - [ ] One answer at one altitude, naming the component rather than a DOM key where a component is known.
 - [ ] `places` and the `place` hint kind are two vocabularies for the same thing; one goes. (lane `dxplacedupe`)
 
+## The inventory of what is declared and not built
+
+Counted on 2026-12-21 by walking the code. This is capability that is specced, typed or half-built and does not
+run. It is kept apart from the path above because the path says what order to work in and this says what the work
+is. Each line is the same shape: something declares it, and nothing asks for it.
+
+### Hint kinds — 8 of 18 have no emitter
+
+`HintSchema` declares 18. Ten are emitted by `hint-reader.ts`. A kind with no emitter typechecks, passes every
+test and reports nothing, which reads exactly like "this page has no such problem".
+
+- [ ] `stroke`, `effect` — in flight (`dxstroke`). These two also affect rendered pixels.
+- [ ] `place` — not a missing reader but a second vocabulary for what `places` already answers; in flight
+      (`dxplacedupe`) to be removed rather than implemented.
+- [ ] `bleed` — unassigned
+- [ ] `control` — unassigned
+- [ ] `media` — unassigned
+- [ ] `painted-by` — unassigned
+- [ ] `setup` — unassigned
+
+### Edge kinds — 2 of 8 have no producer
+
+- [x] `fom-dom` (settle), `fom-com` (components), `com-dom` and `com-src` (stamps), `fom-fom` and `dom-dom`
+      (canonical units and wrappers, minted with the kind as an argument).
+- [ ] `fom-src` — `namePairing` exists in `pairing/pair.ts` and is unit-tested. Nothing calls `runPairing` with
+      this kind. A design node to a component definition is currently only reachable by composing `fom-com` with
+      `com-src`; decide whether the direct kind earns its place or goes.
+- [ ] `dom-cssom` — `joinPairing` exists and is unit-tested, and nothing calls it either. The page-to-styles
+      relation is currently carried as `appearance` on an observation instead. Same decision: produce it or drop it.
+
+### Research shortlist, §1.1–§1.11
+
+- [x] §1.5 translation voting, §1.6 affine wrapper costs, §1.8 edge cover — landed 2026-12-21.
+- [ ] §1.6 PRANK
+- [ ] §1.8 HOG levels
+
+### Store
+
+- [ ] `checkouts` table — specced in full, unbuilt.
+- [ ] Retention for `ballots`, `observations` and `designs` — specced, unbuilt; follows `dxassets` because it
+      shares the sweep.
+- [ ] Object-id re-derivation per model: `fom` by design, `dom` and `com` by route. `src` is done.
+
+### Thesis caveats still open
+
+- [ ] The `relation` amount is uncovered: no channel deviates one, so nothing observes whether a relation amount
+      reports a departure. Gap and padding amounts are now scored by length, and only a relation still reaches
+      grouping.
+- [ ] Font size pairs to page key 6, a marked-up fragment of the text run the design states, so a finding there
+      reads the size the fragment inherits rather than the size the whole run renders.
+- [x] Locality for gap and fill was vacuous when the thesis was first proved; gap is now 17 of 51 page nodes and
+      padding 9, where gap was 39.
+
+### Testing
+
+- [ ] The image pass has no end-to-end test, because no test-reachable door can produce a design picture.
+      `dxshoot` unblocks this by giving the corpus one.
+- [ ] 33 exports are reachable from a test and from nothing else, against the repo's own rule that a test reaches
+      the product through the rpc, the plugin API or the config.
+
 ## In flight
 
 Five lanes, dispatched 2026-12-21, each owning named files so they cannot collide:
