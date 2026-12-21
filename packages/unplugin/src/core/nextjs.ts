@@ -62,13 +62,15 @@ async function preludeLoaders(plugins: ConcivConfig['plugins'], root: string): P
 }
 
 function preludeRules(use: readonly PreludeLoader[]): Record<string, unknown> | undefined {
-  return use.length === 0 ? undefined : Object.fromEntries(PRELUDE_GLOBS.map((glob) => [glob, [...use]]))
+  const chain = use.toReversed()
+
+  return use.length === 0 ? undefined : Object.fromEntries(PRELUDE_GLOBS.map((glob) => [glob, [...chain]]))
 }
 
 function addPreludeRule(config: WebpackConfig, use: readonly PreludeLoader[]): void {
   try {
     const module = config.module ?? {}
-    module.rules = [...(module.rules ?? []), {test: PRELUDE_TEST, use: [...use].reverse()}]
+    module.rules = [...(module.rules ?? []), {test: PRELUDE_TEST, use: [...use]}]
     config.module = module
   } catch (error) {
     log.error({
