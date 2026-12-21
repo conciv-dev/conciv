@@ -1,6 +1,8 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
+import {heldCorrespondence, type Correspondence} from '../components/fom-com.js'
 import {designErrors} from '../errors/errors.js'
+import type {ComponentCatalog} from '../model/component.js'
 import {SOLVED_KIND} from '../model/edge.js'
 import {readAppearance} from '../model/appearance.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
@@ -27,6 +29,7 @@ import {wrapperKind} from './wrappers.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
 import {ChosenStrategies} from '../services/chosen.js'
+import {ProjectComponents} from '../services/components.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer, type Reading} from '../services/measurer.js'
@@ -73,9 +76,12 @@ export type SettleServices =
   | DesignSource
   | MappingStore
   | Measurer
+  | ProjectComponents
   | ScorerFactory
   | Solver
   | Stabiliser
+
+const CATALOGUED = 200
 
 const WRAPPER_KIND = wrapperKind(SOLVED_KIND)
 
@@ -103,18 +109,6 @@ const UNMEASURED: Revision = 'unmeasured'
 const UNWRITTEN: Revision = 'unwritten'
 
 const NOTHING_LEFT = 0
-
-const NOTHING_UNSERVED = 0
-
-const sayUnserved = (input: {readonly route: string; readonly design: string}, unserved: readonly Unserved[]) =>
-  unserved.length === NOTHING_UNSERVED
-    ? Effect.void
-    : Log.warn('design could not measure the page at every width the design states', {
-        route: input.route,
-        design: input.design,
-        unserved: unserved.map((one) => `${one.width}: ${one.reason}`),
-        instead: unserved.map((one) => one.instead),
-      })
 
 const sayUnreached = (
   target: {readonly route: string; readonly design: DesignRef},
@@ -155,6 +149,29 @@ const answeredWithoutDesign = (input: {
   }
 }
 
+const NOTHING_DROPPED = 0
+
+const sayRelated = (input: {
+  readonly route: string
+  readonly design: string
+  readonly catalogue: ComponentCatalog
+  readonly related: Correspondence
+}) =>
+  Effect.gen(function* () {
+    if (input.related.dropped.length > NOTHING_DROPPED)
+      yield* Log.warn('design kept a component correspondence out of the store because no producer named its node', {
+        route: input.route,
+        design: input.design,
+        dropped: input.related.dropped,
+      })
+    yield* Log.debug('design related the design to the components this project renders', {
+      route: input.route,
+      design: input.design,
+      components: input.catalogue.components.length,
+      related: input.related.edges.length,
+    })
+  })
+
 const MIN_DESIGN_WIDTH = 240
 
 const MAX_DESIGN_WIDTH = 4000
@@ -174,6 +191,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const source = yield* DesignSource
   const measurer = yield* Measurer
   const store = yield* MappingStore
+  const components = yield* ProjectComponents
   const strategies = yield* ChosenStrategies
   const pairing = {
     candidates: yield* Candidates,
@@ -205,7 +223,6 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
   })
   const measuredAt = yield* Clock.currentTimeMillis
-  yield* sayUnserved({route: input.page.route, design: input.design.file}, measured.unserved)
   const recorded = yield* store.read(target)
   const stored = mappingOfKind(recorded, SOLVED_KIND)
   const explained = readRecordedWrappers(recorded)
@@ -335,23 +352,27 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     ...seenStyles(first.cssom),
     ...seenStamped({stamps: first.stamps, route: input.page.route}),
   ]
-  const stampings = heldStampings({stamps: first.stamps, anchored: new Set(nodes.map((node) => seenAt(node)))})
+  const anchored = new Set(nodes.map((node) => seenAt(node)))
+  const stampings = heldStampings({stamps: first.stamps, anchored})
   if (stampings.dropped.length > NOTHING_STAMPED)
     yield* Log.warn('design kept a stamped correspondence out of the store because no producer named its node', {
       route: input.page.route,
       design: input.design.file,
       dropped: stampings.dropped,
     })
+  const catalogue = yield* components.listed({limit: CATALOGUED})
+  const related = heldCorrespondence({design: left, components: catalogue.components, anchored})
+  yield* sayRelated({route: input.page.route, design: input.design.file, catalogue, related})
   const revision = yield* store.write({
     ...target,
     mapping: reviveMapping({
       ...persistMapping(concluded),
-      edges: [...concluded.edges, ...stampings.edges],
-      standings: [...concluded.standings, ...stampings.standings],
+      edges: [...concluded.edges, ...stampings.edges, ...related.edges],
+      standings: [...concluded.standings, ...stampings.standings, ...related.standings],
     }),
     observation,
     interval,
-    nodes,
+    nodes: [...nodes, ...related.nodes],
     run,
   })
   const settled = {...paired.value, value: reviveMapping({...persistMapping(concluded), revision})}

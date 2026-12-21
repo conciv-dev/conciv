@@ -1,9 +1,10 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import type {Score} from '../model/edge.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Scorer, ScorerFactory} from '../services/scorer.js'
-import {KEPT_NEARNESS, type Nearness} from './geometry.js'
+import {KEPT_FRAMING, KEPT_NEARNESS, type Framing, type Nearness} from './geometry.js'
 import {readLineage} from './settled.js'
 import {parentCredit, readExplained, readNesting} from './wrappers.js'
 import {readPlaced, type Sided} from './sides.js'
@@ -11,6 +12,8 @@ import {KEPT_TEXT, type TextStrategy} from './text.js'
 import {fitTermsWith, readRaw, TERM_NAMES} from './weights.js'
 
 export const STRUCTURE_WEIGHT = 1
+
+const KEPT_NEARNESS_SHOWN = 'modal-centre-offset>normalized-gaussian-wasserstein'
 
 const ONE_DESCENDANT = 1
 
@@ -20,12 +23,17 @@ const NOT_SETTLED = 0
 
 const sameRef = (one: Ref, other: Ref) => one.model === other.model && one.key === other.key
 
-export type Chosen = {readonly text: TextStrategy; readonly nearness: Nearness}
+export type Chosen = {
+  readonly text: TextStrategy
+  readonly nearness: Nearness
+  readonly frame: Framing
+  readonly shown: string
+}
 
 export const chosenScorer =
   (chosen: Chosen): ScorerFactory =>
   (input) =>
-    Effect.sync((): Scorer => {
+    Effect.gen(function* fit() {
       const left = readPlaced(input.left)
       const right = readPlaced(input.right)
       const fitted = fitTermsWith({
@@ -35,6 +43,16 @@ export const chosenScorer =
         rules: input.rules,
         strategy: chosen.text,
         nearness: chosen.nearness,
+        frame: chosen.frame,
+      })
+      yield* Log.info('design voted on the offset between the two frames before it scored any geometry', {
+        nearness: chosen.shown,
+        shifted: fitted.vote.took,
+        shiftX: fitted.vote.shift.x,
+        shiftY: fitted.vote.shift.y,
+        voted: fitted.vote.voted,
+        against: fitted.vote.against,
+        deltas: fitted.vote.of,
       })
       const lineage = readLineage(input.right)
       const nesting = readNesting({side: right, lineage})
@@ -42,7 +60,7 @@ export const chosenScorer =
       const sided = new WeakMap<AnyNode, Sided>()
       for (const one of [...left, ...right]) sided.set(one.node, one)
 
-      return ({left: one, right: other, context}): Score => {
+      const scorer: Scorer = ({left: one, right: other, context}): Score => {
         const scoredLeft = sided.get(one)
         const scoredRight = sided.get(other)
         if (scoredLeft === undefined || scoredRight === undefined) return {total: 0, terms: {}}
@@ -79,9 +97,10 @@ export const chosenScorer =
         const total = Object.values(terms).reduce((sum, value) => sum + value, 0)
         return {total, terms}
       }
+      return scorer
     })
 
 export const textScorer = (strategy: TextStrategy): ScorerFactory =>
-  chosenScorer({text: strategy, nearness: KEPT_NEARNESS})
+  chosenScorer({text: strategy, nearness: KEPT_NEARNESS, frame: KEPT_FRAMING, shown: KEPT_NEARNESS_SHOWN})
 
 export const measuredScorer: ScorerFactory = textScorer(KEPT_TEXT)

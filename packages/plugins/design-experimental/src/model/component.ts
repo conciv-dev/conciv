@@ -9,6 +9,10 @@ export const ComponentTierSchema = z.enum(['kit', 'app'])
 
 export type ComponentTier = z.infer<typeof ComponentTierSchema>
 
+export const ComponentRoleSchema = z.enum(['part', 'page'])
+
+export type ComponentRole = z.infer<typeof ComponentRoleSchema>
+
 export const ComponentPropSchema = z.strictObject({
   name: PropShapeSchema.shape.name,
   kind: PropShapeSchema.shape.kind,
@@ -38,6 +42,7 @@ export type ComponentRank = z.infer<typeof ComponentRankSchema>
 
 export const ComponentSchema = z.strictObject({
   name: z.string().min(1),
+  role: ComponentRoleSchema,
   tier: ComponentTierSchema.nullable(),
   specifier: z.string().min(1),
   pkg: z.string().nullable(),
@@ -55,10 +60,19 @@ export const ComponentSchema = z.strictObject({
 
 export type Component = z.infer<typeof ComponentSchema>
 
+export const UnresolvedSchema = z.strictObject({
+  specifier: z.string().min(1),
+  file: z.string().min(1),
+  reason: z.string().min(1),
+})
+
+export type Unresolved = z.infer<typeof UnresolvedSchema>
+
 export const ComponentCatalogSchema = z.strictObject({
   components: z.array(ComponentSchema),
   rest: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
+  unresolved: z.array(UnresolvedSchema),
   ranking: RankingSchema,
 })
 

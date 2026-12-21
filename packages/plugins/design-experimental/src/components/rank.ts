@@ -4,14 +4,18 @@ import type {
   ComponentMark,
   ComponentProp,
   ComponentRank,
+  ComponentRole,
   ComponentTier,
   Ranking,
+  Unresolved,
 } from '../model/component.js'
 import type {PropShape} from '../model/nodes.js'
-import {identityKey, identityName, rankComponents} from './ranking.js'
+import {identityKey, identityName, pageComponents, rankComponents} from './ranking.js'
 import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
 
 const MAX_LISTED_PROPS = 6
+
+const MAX_LISTED_UNRESOLVED = 20
 
 const NONE = 0
 
@@ -22,6 +26,8 @@ const RELATIVE_MARK = '.'
 const TIER_ORDER: readonly ComponentTier[] = ['kit', 'app']
 
 const UNPLACED = TIER_ORDER.length
+
+const ROLE_ORDER: readonly ComponentRole[] = ['part', 'page']
 
 const MARK_ORDER: readonly (ComponentMark | null)[] = ['prefer', null, 'do-not-use']
 
@@ -127,12 +133,14 @@ const componentFrom = (input: {
   readonly one: Accrued
   readonly mark: ComponentMark | null
   readonly rank: ComponentRank
+  readonly role: ComponentRole
 }): Component => {
   const {one} = input
   const specifier = specifierFor(one)
   const tier = tierFor(one)
   return {
     name: one.name,
+    role: input.role,
     tier,
     specifier,
     pkg: one.pkg,
@@ -153,6 +161,7 @@ const ranked = (components: readonly Component[]): readonly Component[] =>
   [...components].toSorted(
     (first, second) =>
       MARK_ORDER.indexOf(first.mark) - MARK_ORDER.indexOf(second.mark) ||
+      ROLE_ORDER.indexOf(first.role) - ROLE_ORDER.indexOf(second.role) ||
       tierPlace(first.tier) - tierPlace(second.tier) ||
       second.rank.score - first.rank.score ||
       second.renders - first.renders ||
@@ -165,7 +174,19 @@ const shortened = (component: Component): Component => ({
   props: component.props.slice(NONE, MAX_LISTED_PROPS),
 })
 
+const KEY_MARK = '#'
+
 const NO_RANK: ComponentRank = {score: NONE, usedBy: NONE, routes: NONE}
+
+export const readUnresolved = (modules: readonly ModuleComponents[]): readonly Unresolved[] => {
+  const held = new Map<string, Unresolved>()
+  for (const module of modules)
+    for (const one of module.unresolved) held.set(`${one.file}${KEY_MARK}${one.specifier}`, one)
+  return [...held.values()]
+}
+
+const listedUnresolved = (modules: readonly ModuleComponents[]): Unresolved[] =>
+  readUnresolved(modules).slice(NONE, MAX_LISTED_UNRESOLVED)
 
 export const readCatalog = (input: {
   readonly modules: readonly ModuleComponents[]
@@ -175,9 +196,15 @@ export const readCatalog = (input: {
   const held = new Map<string, Accrued>()
   for (const module of input.modules) accrueModule(held, module)
   const ranks = rankComponents({modules: input.modules, ranking: input.ranking, nodes: [...held.keys()]})
+  const pages = pageComponents(input.modules)
   return ranked(
     [...held.entries()].map(([key, one]) =>
-      componentFrom({one, mark: input.marks[one.name] ?? null, rank: ranks.get(key) ?? NO_RANK}),
+      componentFrom({
+        one,
+        mark: input.marks[one.name] ?? null,
+        rank: ranks.get(key) ?? NO_RANK,
+        role: pages.has(key) ? 'page' : 'part',
+      }),
     ),
   )
 }
@@ -194,6 +221,7 @@ export const listedCatalog = (input: {
     components: components.map(shortened),
     rest: all.length - components.length,
     total: all.length,
+    unresolved: listedUnresolved(input.modules),
     ranking: input.ranking,
   }
 }
@@ -210,5 +238,11 @@ export const shownComponent = (input: {
     all.find((component) => component.name === input.name) ??
     all.find((component) => component.name.toLowerCase() === wanted)
   const components = found === undefined ? [] : [found]
-  return {components, rest: all.length - components.length, total: all.length, ranking: input.ranking}
+  return {
+    components,
+    rest: all.length - components.length,
+    total: all.length,
+    unresolved: listedUnresolved(input.modules),
+    ranking: input.ranking,
+  }
 }

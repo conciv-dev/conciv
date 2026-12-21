@@ -45,6 +45,7 @@ describe('the order the component catalog answers in', () => {
     declared: (input.declared ?? []).map((name) => ({name, exported: name})),
     imported: (input.imported ?? []).map((each) => ({...each, exported: each.name})),
     used: (input.used ?? []).map(rendered),
+    unresolved: [],
   })
 
   const PROJECT: readonly ModuleComponents[] = [
@@ -76,7 +77,13 @@ describe('the order the component catalog answers in', () => {
     const button = listed.components.find((one) => one.name === 'Button')
     const legacy = listed.components.find((one) => one.name === 'Legacy')
 
-    expect(listed.components.map((one) => one.name)).toEqual(['Button', 'Legacy', 'Home', 'Card', 'Panel'])
+    expect(listed.components.map((one) => [one.name, one.role])).toEqual([
+      ['Button', 'part'],
+      ['Legacy', 'part'],
+      ['Card', 'part'],
+      ['Panel', 'part'],
+      ['Home', 'page'],
+    ])
     expect(button?.rank).toEqual({score: expect.any(Number), usedBy: 1, routes: 1})
     expect(button?.renders).toBe(1)
     expect(legacy?.renders).toBe(5)
@@ -104,7 +111,7 @@ describe('the order the component catalog answers in', () => {
     const empty = read([])
     const routeless = read([walked({file: 'src/card.tsx', declared: ['Card']})])
 
-    expect(empty).toEqual({components: [], rest: 0, total: 0, ranking: RANKING})
+    expect(empty).toEqual({components: [], rest: 0, total: 0, unresolved: [], ranking: RANKING})
     expect(routeless.components.map((one) => one.name)).toEqual(['Card'])
     expect(routeless.components[0]?.rank).toEqual({score: 1, usedBy: 0, routes: 0})
   })
@@ -119,9 +126,12 @@ describe('the order the component catalog answers in', () => {
       }),
     ])
 
-    expect(listed.components.map((one) => one.name)).toEqual(['Home', 'Ghost'])
+    expect(listed.components.map((one) => [one.name, one.role])).toEqual([
+      ['Ghost', 'part'],
+      ['Home', 'page'],
+    ])
     expect(listed).toMatchObject({rest: 0, total: 2})
-    expect(listed.components[1]).toMatchObject({
+    expect(listed.components[0]).toMatchObject({
       tier: null,
       file: null,
       pkg: null,

@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
 import {corpusBench} from '../../src/bench/bench.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
-import {KEPT_NEARNESS, measureNearness, measureOverlap} from '../../src/pairing/geometry.js'
+import {KEPT_FRAMING, KEPT_NEARNESS, measureNearness, measureOverlap} from '../../src/pairing/geometry.js'
 import {CANDIDATES_KEPT} from '../../src/pairing/pair.js'
 import {textScorer} from '../../src/pairing/scorer.js'
 import {address, readPlaced, type Sided} from '../../src/pairing/sides.js'
@@ -115,7 +115,15 @@ export const measurePage = async (input: {
   const [score] = report.perPage
   if (score === undefined) throw new Error(`the bench scored no page for ${page.page}`)
   const right = readPlaced(page.right)
-  const fitted = fitTermsWith({left, right, candidacy, rules: MEASURED_TOLERANCES, strategy, nearness: KEPT_NEARNESS})
+  const fitted = fitTermsWith({
+    left,
+    right,
+    candidacy,
+    rules: MEASURED_TOLERANCES,
+    strategy,
+    nearness: KEPT_NEARNESS,
+    frame: KEPT_FRAMING,
+  })
   return {
     score,
     recall: held / page.gold.length,

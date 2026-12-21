@@ -1,5 +1,6 @@
 import type {JSXOpeningElement, Program, Span} from 'oxc-parser'
-import {packageName} from '../identity/stamp-machine.js'
+import {packageName, pathSpecifier} from '../identity/stamp-machine.js'
+import type {Unresolved} from '../model/component.js'
 import type {Props} from '../model/nodes.js'
 import type {Opening} from '../model/opening.js'
 
@@ -37,6 +38,21 @@ export type ModuleComponents = {
   readonly declared: readonly DeclaredComponent[]
   readonly used: readonly UsedComponent[]
   readonly imported: readonly ImportedComponent[]
+  readonly unresolved: readonly Unresolved[]
+}
+
+const sayUnresolved = (specifier: string): string =>
+  `${specifier} names neither a package nor a path, so the components it imports were read with no package and no file of their own`
+
+const unresolvedImports = (input: {
+  readonly file: string
+  readonly imported: readonly ImportedComponent[]
+}): readonly Unresolved[] => {
+  const held = new Map<string, Unresolved>()
+  for (const each of input.imported)
+    if (each.pkg === null && !pathSpecifier(each.specifier))
+      held.set(each.specifier, {specifier: each.specifier, file: input.file, reason: sayUnresolved(each.specifier)})
+  return [...held.values()]
 }
 
 const componentName = (name: string): boolean => {
@@ -143,5 +159,6 @@ export const readModuleComponents = (input: {
     declared: declaredComponents(input.program, input.nodes),
     used: usedComponents({openings: input.openings, imported, files: input.files}),
     imported,
+    unresolved: unresolvedImports({file: input.file, imported}),
   }
 }

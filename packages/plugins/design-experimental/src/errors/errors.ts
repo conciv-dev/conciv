@@ -71,6 +71,12 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The ranking block in the plugin options holds a key it does not know, or a number outside its bounds.',
     fix: 'Fix the ranking block in the conciv config, then start the dev server again.',
   },
+  COMPOSITION_REFUSED: {
+    status: 400,
+    message: ({slot, detail}: {slot: string; detail: string}) => `the ${slot} composition was refused: ${detail}`,
+    why: 'The pairing block in the plugin options names a strategy or a stage the registry does not hold, or composes them a way the slot cannot run.',
+    fix: 'Fix the pairing block in the conciv config against the strategies the start-up log lists, then start the dev server again.',
+  },
   DEADLINE_PASSED: {
     status: 504,
     message: ({ms}: {ms: number}) => `the stage ran past its deadline of ${ms}ms`,
