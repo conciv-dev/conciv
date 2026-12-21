@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {HintSchema} from '../hints/hint.js'
+import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {UnreadSchema} from '../model/tree.js'
 
@@ -18,6 +19,20 @@ export type DesignRef = z.infer<typeof DesignRefSchema>
 export const PageRefSchema = z.object({tab: z.string().trim().min(1), route: z.string().min(1)})
 
 export type PageRef = z.infer<typeof PageRefSchema>
+
+export const SourcePlaceSchema = z.strictObject({
+  file: z.string().trim().min(1),
+  line: z.number().int().positive(),
+  column: z.number().int().nonnegative(),
+  component: z.string().trim().min(1),
+  props: z.array(PropShapeSchema),
+})
+
+export type SourcePlace = z.infer<typeof SourcePlaceSchema>
+
+export const SourcedTargetSchema = z.strictObject({target: RefSchema, source: SourcePlaceSchema.nullable()})
+
+export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
 
 export const PastedSchema = z.unknown()
 
@@ -42,6 +57,7 @@ export const GetOutputSchema = z
     design: DesignRefSchema,
     regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
     hints: z.array(HintSchema),
+    places: z.array(SourcedTargetSchema),
     unpaired: z.array(RefSchema),
     pins: z.number().int().nonnegative(),
     complete: z.boolean(),
@@ -61,6 +77,7 @@ export const CheckOutputSchema = z
     region: RegionSchema,
     verdict: VerdictSchema,
     hints: z.array(HintSchema),
+    places: z.array(SourcedTargetSchema),
     honoured: z.array(RefSchema),
     unpaired: z.array(RefSchema),
     complete: z.boolean(),

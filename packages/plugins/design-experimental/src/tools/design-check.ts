@@ -19,8 +19,9 @@ import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import type {SettleServices} from '../pairing/settle.js'
-import {readPageRef, type OpenTabs} from './page.js'
+import {readPageRef, type OpenTabs, type PageStamps} from './page.js'
 import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type Region} from './schemas.js'
+import {readPlaces} from './source-place.js'
 import {readScored, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
@@ -78,6 +79,7 @@ export const designCheckTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
   readonly tabs: OpenTabs
   readonly targets: Targets
+  readonly stamps: PageStamps
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
   name: 'check',
   description: DESCRIPTION,
@@ -132,10 +134,19 @@ export const designCheckTool = (input: {
               observed: measured.value,
               region: args.region,
             })
+      const violated = violatedHints(deltas)
+      const places = yield* readPlaces({
+        hints: violated,
+        session: context.sessionId,
+        page,
+        stamps: input.stamps,
+        openings: store.openings,
+      })
       const output: CheckOutput = {
         region: args.region,
         verdict: mapping === null ? 'not-yet' : scorer.verdict(readScored({mapping, complete, deltas})),
-        hints: [...violatedHints(deltas)],
+        hints: [...violated],
+        places: [...places],
         honoured: [...honouredRefs(deltas)],
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
         complete,

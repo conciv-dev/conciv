@@ -1,9 +1,18 @@
 import type {BrowserTabDomain} from '@conciv/backend-plugin-api/effect/plugin'
 import {Effect} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import type {PageStamp} from '../page/stamps.js'
+import type {Deadline} from '../model/tree.js'
+import type {CallerSession} from '../services/session.js'
 import {PageRefSchema, type PageRef} from './schemas.js'
 
 export type OpenTabs = Pick<BrowserTabDomain, 'byId'>
+
+export type PageStamps = (input: {
+  readonly session: CallerSession
+  readonly page: PageRef
+  readonly deadline: Deadline
+}) => Effect.Effect<readonly PageStamp[], DesignError>
 
 export type OpenTabId = Parameters<OpenTabs['byId']>[0]
 

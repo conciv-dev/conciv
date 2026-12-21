@@ -155,6 +155,7 @@ export var placeAt /* const */
 export var PlacedSchema /* const */
 export var placeInstances /* const */
 export var PlaceSchema /* const */
+export var PropShapeSchema /* const */
 export var QueryInputSchema /* const */
 export var QueryOutputSchema /* const */
 export var QuerySchema /* const */
@@ -175,10 +176,12 @@ export var readPageStamps /* const */
 export var readPairedFingerprints /* const */
 export var readPins /* const */
 export var readPlacement /* const */
+export var readPlaces /* const */
 export var readProps /* const */
 export var readRevision /* const */
 export var readScored /* const */
 export var readSettled /* const */
+export var readSourcePlaces /* const */
 export var readSrcTree /* const */
 export var readStamps /* const */
 export var readStatedSpacings /* const */
@@ -200,6 +203,8 @@ export var SetupSchema /* const */
 export var SideSchema /* const */
 export var SITE_ATTRIBUTE /* const */
 export var Solver /* const */
+export var SourcedTargetSchema /* const */
+export var SourcePlaceSchema /* const */
 export var SpacingToleranceSchema /* const */
 export var Stabiliser /* const */
 export var stampedCode /* const */

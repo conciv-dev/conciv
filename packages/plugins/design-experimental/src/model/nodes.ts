@@ -73,9 +73,15 @@ export type CssomNode = Identified & {
   readonly container: ContainerContext | null
 }
 
+export const PropShapeSchema = z.strictObject({
+  name: z.string().min(1),
+  kind: z.enum(['token', 'text', 'enum', 'boolean', 'node']),
+  values: z.array(z.string()),
+})
+
 export type PropShape = {
   readonly name: string
-  readonly kind: 'token' | 'text' | 'enum' | 'boolean' | 'node'
+  readonly kind: z.infer<typeof PropShapeSchema>['kind']
   readonly values: readonly string[]
 }
 

@@ -501,6 +501,11 @@ export type Page<Row> = {
 export type PageRef = z.infer<typeof PageRefSchema>;
 export type PageScore = z.infer<typeof PageScoreSchema>;
 export type PageStamp = z.infer<typeof PageStampSchema>;
+export type PageStamps = (input: {
+  readonly session: CallerSession;
+  readonly page: PageRef;
+  readonly deadline: Deadline;
+}) => Effect$1.Effect<readonly PageStamp[], DesignError>;
 export type Paint = z.infer<typeof PaintSchema>;
 export type PaintedBy = z.infer<typeof PaintedBySchema>;
 export type PaintLayer = z.infer<typeof PaintLayerSchema>;
@@ -716,6 +721,8 @@ export type SourceMap = {
   readonly names: string[];
   readonly sources: string[];
 };
+export type SourcedTarget = z.infer<typeof SourcedTargetSchema>;
+export type SourcePlace = z.infer<typeof SourcePlaceSchema>;
 export type SpacingTolerance = z.infer<typeof SpacingToleranceSchema>;
 export type Specificity = readonly [number, number, number];
 export type SrcNode = Identified & {
@@ -2053,6 +2060,35 @@ export declare const CheckOutputSchema: z.ZodObject<{
     px: z.ZodNumber;
     why: z.ZodString;
   }, z.core.$strict>], "kind">>;
+  places: z.ZodArray<z.ZodObject<{
+    target: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    source: z.ZodNullable<z.ZodObject<{
+      file: z.ZodString;
+      line: z.ZodNumber;
+      column: z.ZodNumber;
+      component: z.ZodString;
+      props: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        kind: z.ZodEnum<{
+          token: "token";
+          text: "text";
+          enum: "enum";
+          boolean: "boolean";
+          node: "node";
+        }>;
+        values: z.ZodArray<z.ZodString>;
+      }, z.core.$strict>>;
+    }, z.core.$strict>>;
+  }, z.core.$strict>>;
   honoured: z.ZodArray<z.ZodObject<{
     model: z.ZodEnum<{
       com: "com";
@@ -4124,6 +4160,35 @@ export declare const GetOutputSchema: z.ZodObject<{
     px: z.ZodNumber;
     why: z.ZodString;
   }, z.core.$strict>], "kind">>;
+  places: z.ZodArray<z.ZodObject<{
+    target: z.ZodObject<{
+      model: z.ZodEnum<{
+        com: "com";
+        cssom: "cssom";
+        dom: "dom";
+        fom: "fom";
+        src: "src";
+      }>;
+      key: z.ZodString;
+    }, z.core.$strip>;
+    source: z.ZodNullable<z.ZodObject<{
+      file: z.ZodString;
+      line: z.ZodNumber;
+      column: z.ZodNumber;
+      component: z.ZodString;
+      props: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        kind: z.ZodEnum<{
+          token: "token";
+          text: "text";
+          enum: "enum";
+          boolean: "boolean";
+          node: "node";
+        }>;
+        values: z.ZodArray<z.ZodString>;
+      }, z.core.$strict>>;
+    }, z.core.$strict>>;
+  }, z.core.$strict>>;
   unpaired: z.ZodArray<z.ZodObject<{
     model: z.ZodEnum<{
       com: "com";
@@ -5360,6 +5425,17 @@ export declare const PlaceSchema: z.ZodObject<{
     key: z.ZodString;
   }, z.core.$strip>>;
 }, z.core.$strict>;
+export declare const PropShapeSchema: z.ZodObject<{
+  name: z.ZodString;
+  kind: z.ZodEnum<{
+    token: "token";
+    text: "text";
+    enum: "enum";
+    boolean: "boolean";
+    node: "node";
+  }>;
+  values: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
 export declare const QueryInputSchema: z.ZodObject<{
   from: z.ZodEnum<{
     ballots: "ballots";
@@ -5543,6 +5619,13 @@ export declare const readPageStamps: (ctx: Pages, input: {
 export declare const readPairedFingerprints: (sides: PairedSides) => Fingerprints | null;
 export declare const readPins: (mapping: Mapping) => number;
 export declare const readPlacement: (node: AnyNode) => Placement | null;
+export declare const readPlaces: (input: {
+  readonly hints: readonly Hint[];
+  readonly session: CallerSession;
+  readonly page: PageRef;
+  readonly stamps: PageStamps;
+  readonly openings: (file: string) => Effect$1.Effect<KeyedFile | null, DesignError>;
+}) => Effect$1.Effect<readonly SourcedTarget[], DesignError>;
 export declare const readProps: (node: JSXOpeningElement) => Props;
 export declare const readRevision: (db: StoreDatabase, target: number, revision: number) => Effect$1.Effect<Mapping, DesignError>;
 export declare const readScored: (input: {
@@ -5555,6 +5638,12 @@ export declare const readSettled: (input: {
   readonly right: Lineage;
   readonly edges: readonly Edge[];
 }) => Settled;
+export declare const readSourcePlaces: (input: {
+  readonly hints: readonly Hint[];
+  readonly stamps: readonly PageStamp[];
+  readonly openings: readonly KeyedFile[];
+  readonly route: string;
+}) => readonly SourcedTarget[];
 export declare const readSrcTree: (input: {
   readonly stamps: readonly PageStamp[];
   readonly openings: readonly KeyedFile[];
@@ -5857,6 +5946,52 @@ export declare const SideSchema: z.ZodEnum<{
 }>;
 export declare const SITE_ATTRIBUTE: string;
 export declare const Solver: Context.Service<Solver, Solver>;
+export declare const SourcedTargetSchema: z.ZodObject<{
+  target: z.ZodObject<{
+    model: z.ZodEnum<{
+      com: "com";
+      cssom: "cssom";
+      dom: "dom";
+      fom: "fom";
+      src: "src";
+    }>;
+    key: z.ZodString;
+  }, z.core.$strip>;
+  source: z.ZodNullable<z.ZodObject<{
+    file: z.ZodString;
+    line: z.ZodNumber;
+    column: z.ZodNumber;
+    component: z.ZodString;
+    props: z.ZodArray<z.ZodObject<{
+      name: z.ZodString;
+      kind: z.ZodEnum<{
+        token: "token";
+        text: "text";
+        enum: "enum";
+        boolean: "boolean";
+        node: "node";
+      }>;
+      values: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
+  }, z.core.$strict>>;
+}, z.core.$strict>;
+export declare const SourcePlaceSchema: z.ZodObject<{
+  file: z.ZodString;
+  line: z.ZodNumber;
+  column: z.ZodNumber;
+  component: z.ZodString;
+  props: z.ZodArray<z.ZodObject<{
+    name: z.ZodString;
+    kind: z.ZodEnum<{
+      token: "token";
+      text: "text";
+      enum: "enum";
+      boolean: "boolean";
+      node: "node";
+    }>;
+    values: z.ZodArray<z.ZodString>;
+  }, z.core.$strict>>;
+}, z.core.$strict>;
 export declare const SpacingToleranceSchema: z.ZodObject<{
   groupingWinsByRatio: z.ZodString;
   outrankedBy: z.ZodLiteral<"containment">;
