@@ -5,8 +5,8 @@ import {eq} from 'drizzle-orm'
 import {Effect, Layer} from 'effect'
 import {applyEdit} from '../../src/bench/edits.js'
 import {coverageScorer} from '../../src/check/check-scorer.js'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readAgreements} from '../../src/check/stated-tree.js'
+import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
+import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer} from '../../src/corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
 import {readHints} from '../../src/hints/hint-reader.js'
@@ -158,6 +158,7 @@ export type RunRow = typeof runs.$inferSelect
 export type Touched = {
   readonly named: string
   readonly page: string | null
+  readonly departs: Finding['verdict']
   readonly subtree: readonly string[]
   readonly pageNodes: number
   readonly inside: readonly Move[]
@@ -256,8 +257,10 @@ const RUN_GAPS: readonly string[] = [
   'stages: the timings are the ones settleTarget wrote, so measureMs times reading a recording, not a browser',
   'unpairedRight: counted by the harness from the page tree, because no standing is kept for the page side',
   'fill: the paint kind wants a colour token and this run carries no dialect, so a repaint reports through the escape tier and never as a paint hint',
-  'padding: the channel is reported through the escape tier alone and the baseline carries no pad hint at all, so a run of this test observes nothing about the pad agreement, nothing about the zero-area filter and nothing about the whole-inset rejection in readPad',
-  'retext and font size: both pair to the page key 6, a marked-up fragment of the text run the design states, so a finding there says the compared strings differ and not that the page renders the wrong words',
+  'padding: a stated zero the page already agrees with is deliberately not emitted, so an undeviated page carries no pad hint by design and not by defect, and this run reaches the pad path only once a deviation creates one, observing nothing of the zero-area filter and nothing of the whole-inset rejection in readPad',
+  'gap: the design states a 24px gap that resolves to an escape, so every gap finding here is scored by the escape tier, which compares lengths; a token amount and none are now compared by length too, and only a relation still reaches grouping, a path no run of this test takes, so a run observes nothing about whether gap reports a departure once its amount is a relation',
+  'font size: the channel pairs to the page key 6, a marked-up fragment of the text run the design states, so a finding there reads the size that fragment inherits and not the size the whole run renders',
+  'mixed content: readText in dom-reader joins the text nodes an element holds itself before readPageText appends the text of its children, so Hello <b>world</b> again reconstructs as Hello again world and a mixed run still reports a difference; carrying document order through the harvest is the fix and is out of scope',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
 ]
 
@@ -410,6 +413,26 @@ export type RunInput = {
   readonly by: RunBy
 }
 
+const deltaInput = (input: {
+  readonly design: Tree<FomNode>
+  readonly page: Measured
+  readonly mapping: Mapping
+  readonly hints: readonly Hint[]
+  readonly observed: readonly Measured[]
+  readonly region: Region
+}): DeltaInput => {
+  const stated = readStated({design: input.design, page: input.page, mapping: input.mapping})
+  return {
+    hash: `${input.page.dom.root.key}:${input.region.key}:${input.mapping.revision}`,
+    agreements: scoreAgreements(stated),
+    stated,
+    hints: input.hints,
+    observed: input.observed,
+    pairs: input.mapping.edges,
+    region: input.region,
+  }
+}
+
 const runDesign = (input: RunInput) =>
   Effect.gen(function* () {
     const db = yield* StoreDb
@@ -452,17 +475,7 @@ const runDesign = (input: RunInput) =>
     const deltas =
       first === undefined
         ? []
-        : deltaMachine(
-            {
-              hash: `${first.dom.root.key}:${region.key}:${mapping.revision}`,
-              agreements: readAgreements({design, page: first, mapping}),
-              hints,
-              observed: measured,
-              pairs: mapping.edges,
-              region,
-            },
-            null,
-          ).deltas
+        : deltaMachine(deltaInput({design, page: first, mapping, hints, observed: measured, region}), null).deltas
     const scored = readScored({mapping, complete: settled.complete, deltas})
     const row = (yield* db
       .select()
@@ -510,6 +523,7 @@ const runDesign = (input: RunInput) =>
 export type Scenario = {
   readonly named: string
   readonly deviation: Deviation
+  readonly departs: Finding['verdict']
 }
 
 export type Differential = {
@@ -568,6 +582,7 @@ export const sweepDesign = (input: {
             against: settled,
             named: scenario.named,
             page: deviatedPage(scenario.deviation),
+            departs: scenario.departs,
           }),
         }
         input.keep?.(`${scenario.named} deviated`, against)
@@ -583,6 +598,7 @@ export type Move = {
   readonly kind: Hint['kind']
   readonly before: string | null
   readonly after: string | null
+  readonly verdict: Finding['verdict'] | null
 }
 
 const stated = (finding: Finding): string => `${finding.verdict}:${finding.observed ?? 'unstated'}`
@@ -601,7 +617,16 @@ export const movedBetween = (baseline: RunRecord, against: RunRecord): readonly 
     if (said === says) return []
     const named = one ?? other
     if (named === undefined) return []
-    return [{design: named.design, page: named.page, kind: named.kind, before: said, after: says}]
+    return [
+      {
+        design: named.design,
+        page: named.page,
+        kind: named.kind,
+        before: said,
+        after: says,
+        verdict: other?.verdict ?? null,
+      },
+    ]
   })
 }
 
@@ -632,6 +657,7 @@ const touchedBy = (input: {
   readonly against: RunRecord
   readonly named: string
   readonly page: string | null
+  readonly departs: Finding['verdict']
 }): Touched => {
   const subtree = readSubtree(input.baseline, input.page)
   const within = new Set(subtree)
@@ -639,6 +665,7 @@ const touchedBy = (input: {
   return {
     named: input.named,
     page: input.page,
+    departs: input.departs,
     subtree,
     pageNodes: countPageNodes(input.baseline.parents),
     inside: moves.filter((move) => within.has(move.page)),
@@ -656,7 +683,7 @@ const touchedLines = (touched: Touched | null): readonly string[] => {
   if (touched === null) return []
   if (touched.page === null) return [`touched nothing, the ${touched.named} scenario deviated nothing`]
   return [
-    `touched ${touched.page}, subtree ${String(touched.subtree.length)} of ${String(touched.pageNodes)} page nodes: ${touched.subtree.join(' ')}`,
+    `touched ${touched.page} asking for ${touched.departs}, subtree ${String(touched.subtree.length)} of ${String(touched.pageNodes)} page nodes: ${touched.subtree.join(' ')}`,
     ...movedLines('inside', touched.inside),
     ...movedLines('outside', touched.outside),
   ]

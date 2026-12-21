@@ -10,6 +10,7 @@ import {
   sweepDesign,
   type Channel,
   type Deviation,
+  type Finding,
   type RunRecord,
   type Scenario,
 } from '../utils/design-run.js'
@@ -22,6 +23,8 @@ describe('the check reports where the page departs from the design it was built 
   const DESIGN: DesignRef = {file: 'figma3-tagged-nodes', node: '0:1'}
 
   const BEYOND_BASELINE = '2'
+
+  const DEPARTS: Finding['verdict'] = 'violated'
 
   const retext = (page: string): Deviation => ({
     edit: {does: 'retext', side: 'right', target: {model: 'dom', key: page}, to: 'Nothing like what it said'},
@@ -59,6 +62,11 @@ describe('the check reports where the page departs from the design it was built 
       .filter((move) => move.page === page)
       .map((move) => `${move.kind} ${move.before ?? 'none'} -> ${move.after ?? 'none'}`)
 
+  const misreadAt = (record: RunRecord, baseline: RunRecord, page: string): readonly string[] =>
+    movedBetween(baseline, record)
+      .filter((move) => move.page === page && move.verdict !== DEPARTS)
+      .map((move) => `${move.kind} ${move.verdict ?? 'no verdict'}`)
+
   it('settles one corpus target as its own baseline, then reports for each of a retext, a padding, a gap, a font size and a fill whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched', async () => {
     const baseline = await baselineDesign({
       project: PROJECT,
@@ -83,6 +91,7 @@ describe('the check reports where the page departs from the design it was built 
     const scenarios: readonly Scenario[] = baseline.targets.map((target) => ({
       named: target.channel,
       deviation: deviations[target.channel](target.page ?? ''),
+      departs: DEPARTS,
     }))
     const differentials = await sweepDesign({
       project: PROJECT,
@@ -102,6 +111,13 @@ describe('the check reports where the page departs from the design it was built 
         .soft(recorded, `${named}: touched page ${recorded ?? 'none'} is not the target page ${wanted ?? 'none'}`)
         .toBe(wanted)
       expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
+      const misread = misreadAt(deviated, held, page)
+      expect
+        .soft(
+          misread,
+          `${named}: the deviated node reports ${misread.join(' ') || 'nothing but a departure'} rather than a departure`,
+        )
+        .toEqual([])
       expect.soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${page}`).toEqual([])
     }
 
