@@ -125,7 +125,13 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     syncAtEnd()
   }
 
+  const readerWentSomewhere = (): boolean =>
+    landedOffset === undefined &&
+    !liveAtEnd() &&
+    (readerInput.state() === 'touched' || readerInput.state() === 'holding')
+
   const landOnEnd = (): void => {
+    if (readerWentSomewhere()) return
     const lastIndex = config.count() - 1
     if (lastIndex < 0) return
     const element = config.scrollElement()
