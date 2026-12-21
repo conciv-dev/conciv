@@ -8,8 +8,10 @@ import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import type {Box} from '../../src/model/geometry.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {KeyedFile} from '../../src/model/opening.js'
+import type {Tree} from '../../src/model/tree.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
@@ -215,6 +217,108 @@ describe('the check reads a built region against the design it came from', () =>
     ])
     expect(readSourcePlaces({hints: built.hints, stamps: [], openings: [], route: '/'})).toEqual([
       {target: {model: 'dom', key: '0'}, source: null},
+    ])
+  })
+
+  const framed = (layout: AutoLayout, children: readonly FomNode[]): Tree<FomNode> => {
+    const frame: FomNode = {...card, autoLayout: layout, children: [...children]}
+    return {
+      root: frame,
+      byKey: {'0:1': frame, ...Object.fromEntries(children.map((child, at) => [`0:${at + 2}`, child]))},
+    }
+  }
+
+  const sized = (key: string, box: Box): FomNode => ({...slot(key, box.x, box.w), box})
+
+  const boxed = (key: string, box: Box): DomNode => ({...element(key, box.x, box.w), box})
+
+  const showing = (children: readonly DomNode[]): Tree<DomNode> => {
+    const top: DomNode = {...root, children: [...children]}
+    return {root: top, byKey: {'0': top, ...Object.fromEntries(children.map((child) => [child.key, child]))}}
+  }
+
+  const styled = (properties: Readonly<Record<string, string>>): CssomNode => ({
+    key: '0',
+    fingerprint: null,
+    declarations: Object.entries(properties).map(([property, value]) => declared(property, value)),
+    properties,
+    container: null,
+  })
+
+  const PAGE: Tree<DomNode> = {root, byKey: {'0': root, '1': left, '2': right}}
+
+  const FLEX_ROW = {display: 'flex', 'flex-direction': 'row'} as const
+
+  const readsFrom = (one: {
+    readonly design: Tree<FomNode>
+    readonly page: Tree<DomNode>
+    readonly style: CssomNode
+  }) => {
+    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r3', fingerprints: null})
+    const built: Measured = {
+      width: 1280,
+      dom: one.page,
+      cssom: {root: one.style, byKey: {'0': one.style, '1': bare('1'), '2': bare('2')}},
+      stamps: STAMPS,
+    }
+    return readHints({
+      design: one.design,
+      page: one.page,
+      cssom: built.cssom,
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+  }
+
+  const STATES_NOTHING: AutoLayout = {
+    axis: 'row',
+    gap: 0,
+    padding: {top: 0, right: 0, bottom: 0, left: 0},
+    align: 'center',
+    justify: 'start',
+    wrap: false,
+    grow: false,
+  }
+
+  it('says none where the design states a zero the page disagrees with, says nothing at all where the page already agrees with that zero, and keeps a stated zero apart from a side it asks nothing about', () => {
+    const agreed = readsFrom({
+      design: framed(STATES_NOTHING, [
+        sized('one', {x: 0, y: 0, w: 300, h: 72}),
+        sized('two', {x: 300, y: 0, w: 300, h: 72}),
+      ]),
+      page: showing([boxed('1', {x: 0, y: 0, w: 300, h: 72}), boxed('2', {x: 300, y: 0, w: 300, h: 72})]),
+      style: styled({...FLEX_ROW}),
+    })
+
+    expect(agreed.map((hint) => hint.kind)).toEqual(['flow'])
+
+    const disagreed = readsFrom({design: framed(STATES_NOTHING, [first, second]), page: PAGE, style: styled(FLEX_ROW)})
+
+    expect(disagreed.filter((hint) => hint.kind === 'escape')).toEqual([])
+    expect(disagreed.filter((hint) => hint.kind === 'gap')).toMatchObject([{amount: 'none', axis: 'row'}])
+    expect(disagreed.filter((hint) => hint.kind === 'pad')).toMatchObject([
+      {top: null, right: null, bottom: null, left: 'none'},
+    ])
+
+    const mixed = readsFrom({
+      design: framed(
+        {...STATES_NOTHING, gap: 16, padding: {top: 0, right: 16, bottom: 0, left: 16}, align: 'stretch'},
+        [first, second],
+      ),
+      page: PAGE,
+      style: styled(FLEX_ROW),
+    })
+
+    expect(mixed.filter((hint) => hint.kind === 'escape')).toEqual([])
+    expect(mixed.filter((hint) => hint.kind === 'pad')).toMatchObject([
+      {top: 'none', right: null, bottom: 'none', left: null},
+    ])
+    expect(mixed.filter((hint) => hint.kind === 'gap')).toMatchObject([
+      {amount: {token: '--space-4', as: 'var(--space-4)'}},
     ])
   })
 

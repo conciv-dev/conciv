@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {AmountSchema, RelationSchema} from './amount.js'
+import {RelationSchema, SpacedSchema} from './amount.js'
 
 export const FlowSchema = z.strictObject({
   kind: z.literal('flow'),
@@ -18,7 +18,7 @@ export const GapSchema = z.strictObject({
   kind: z.literal('gap'),
   target: RefSchema,
   design: RefSchema,
-  amount: AmountSchema,
+  amount: SpacedSchema,
   axis: z.enum(['both', 'row', 'column']),
 })
 
@@ -28,10 +28,10 @@ export const PadSchema = z.strictObject({
   kind: z.literal('pad'),
   target: RefSchema,
   design: RefSchema,
-  top: AmountSchema.nullable(),
-  right: AmountSchema.nullable(),
-  bottom: AmountSchema.nullable(),
-  left: AmountSchema.nullable(),
+  top: SpacedSchema.nullable(),
+  right: SpacedSchema.nullable(),
+  bottom: SpacedSchema.nullable(),
+  left: SpacedSchema.nullable(),
 })
 
 export type Pad = z.infer<typeof PadSchema>

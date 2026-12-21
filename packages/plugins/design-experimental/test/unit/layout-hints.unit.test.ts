@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {AlignSchema, BleedSchema, FlowSchema, GapSchema} from '../../src/hints/flow.js'
+import {AlignSchema, BleedSchema, FlowSchema, GapSchema, PadSchema} from '../../src/hints/flow.js'
 import {ReflowSchema} from '../../src/hints/reflow.js'
 
 describe('the layout hints', () => {
@@ -16,13 +16,23 @@ describe('the layout hints', () => {
     expect(FlowSchema.safeParse(hint).success).toBe(true)
   })
 
-  it('refuses a gap in pixels, refuses a gap that smuggles a margin past the vocabulary, and names no margin hint at all', async () => {
+  it('refuses a gap in pixels, takes the absence of a length as none while refusing a zero written as a length, keeps a side the hint asks nothing about apart from a side stated as none, refuses a gap that smuggles a margin past the vocabulary, and names no margin hint at all', async () => {
     const target = {model: 'dom', key: 'n1'}
     const design = {model: 'fom', key: 'n1'}
     expect(GapSchema.safeParse({kind: 'gap', target, design, amount: 16, axis: 'both'}).success).toBe(false)
     const amount = {token: 'space.4', as: 'gap-4'}
     expect(GapSchema.safeParse({kind: 'gap', target, design, amount, axis: 'both'}).success).toBe(true)
     expect(GapSchema.safeParse({kind: 'gap', target, design, amount, axis: 'both', margin: 8}).success).toBe(false)
+    expect(GapSchema.safeParse({kind: 'gap', target, design, amount: 'none', axis: 'both'}).success).toBe(true)
+    expect(GapSchema.safeParse({kind: 'gap', target, design, amount: '0', axis: 'both'}).success).toBe(false)
+    expect(GapSchema.safeParse({kind: 'gap', target, design, amount: '0px', axis: 'both'}).success).toBe(false)
+    expect(
+      PadSchema.safeParse({kind: 'pad', target, design, top: 'none', right: null, bottom: 'none', left: amount})
+        .success,
+    ).toBe(true)
+    expect(
+      PadSchema.safeParse({kind: 'pad', target, design, top: 0, right: null, bottom: null, left: null}).success,
+    ).toBe(false)
     const module = await import('../../src/hints/flow.js')
     expect(Object.keys(module).some((name) => name.toLowerCase().includes('margin'))).toBe(false)
   })

@@ -1,4 +1,4 @@
-import {RelationSchema, type Amount} from './amount.js'
+import {RelationSchema, type Absent, type Spaced} from './amount.js'
 import {paintProperty, readDesignFill, readPageFill, scoreColor} from '../check/color-scorer.js'
 import {readDifference, readWords} from '../check/text-scorer.js'
 import type {Escape} from './escape.js'
@@ -66,7 +66,9 @@ export type HintReading = {
 
 export type Span = {readonly start: number; readonly size: number}
 
-type Amounted = {readonly amount: Amount} | {readonly escape: Escape}
+type Amounted = {readonly amount: Spaced} | {readonly escape: Escape}
+
+const ABSENT: Absent = 'none'
 
 type Placed = {readonly node: FomNode; readonly dom: DomNode}
 
@@ -109,25 +111,29 @@ const escapes = (input: {
   readonly why: string
 }) => ({kind: 'escape', ...input}) satisfies Escape
 
-const authoredCount = (input: {readonly name: string; readonly multiple: number}): string => {
-  if (input.multiple === NOTHING) return '0'
-  return input.multiple === ONCE ? `var(${input.name})` : `calc(var(${input.name}) * ${input.multiple})`
-}
+const authoredCount = (input: {readonly name: string; readonly multiple: number}): string =>
+  input.multiple === ONCE ? `var(${input.name})` : `calc(var(${input.name}) * ${input.multiple})`
+
+const written = (form: string): boolean => form.trim() !== ''
 
 const readAmounted = (input: {
   readonly resolved: Resolved
   readonly target: Ref
   readonly design: Ref
   readonly property: string
-}): Amounted => {
+}): Amounted | null => {
   const {resolved} = input
-  if (resolved.tier === 'token') return {amount: {token: resolved.token, as: resolved.authored}}
-  if (resolved.tier === 'utility') return {amount: {token: resolved.className, as: resolved.className}}
+  if (resolved.tier === 'token')
+    return written(resolved.authored) ? {amount: {token: resolved.token, as: resolved.authored}} : null
+  if (resolved.tier === 'utility')
+    return written(resolved.className) ? {amount: {token: resolved.className, as: resolved.className}} : null
   if (resolved.tier === 'unit') {
     const {name} = resolved.declaration
+    if (resolved.multiple === NOTHING) return null
     return {amount: {token: name, as: authoredCount({name, multiple: resolved.multiple})}}
   }
-  if (resolved.tier === 'escape')
+  if (resolved.tier === 'escape') {
+    if (resolved.px === NO_LENGTH) return null
     return {
       escape: escapes({
         target: input.target,
@@ -137,20 +143,12 @@ const readAmounted = (input: {
         why: resolved.why,
       }),
     }
-  const relation = RelationSchema.safeParse(resolved.value)
-  if (relation.success) return {amount: relation.data}
-  return {
-    escape: escapes({
-      target: input.target,
-      design: input.design,
-      property: input.property,
-      px: NO_LENGTH,
-      why: `${input.property} reads as ${resolved.value}, which an amount cannot carry`,
-    }),
   }
+  const relation = RelationSchema.safeParse(resolved.value)
+  return relation.success ? {amount: relation.data} : null
 }
 
-const countsTheUnit = (amount: Amount): boolean => typeof amount !== 'string' && amount.token === PROPOSED_UNIT
+const countsTheUnit = (amount: Spaced): boolean => typeof amount !== 'string' && amount.token === PROPOSED_UNIT
 
 const countsFromTheUnit = (hint: Hint): boolean => {
   if (hint.kind === 'gap') return countsTheUnit(hint.amount)
@@ -192,6 +190,12 @@ const readGap = (input: {
   if (wanted === null || input.children.length < EDGES) return []
   const observed = readSmallestGap(input.children.map((child) => along(child.dom.box, input.layout.axis)))
   if (observed !== null && Math.abs(observed - wanted) <= lengthPx) return []
+  const axis = input.layout.wrap ? 'both' : input.layout.axis
+  const statesAGap = (amount: Spaced): readonly Hint[] => {
+    const gap: Gap = {kind: 'gap', target: input.target, design: input.design, amount, axis}
+    return [gap]
+  }
+  if (wanted === NO_LENGTH) return statesAGap(ABSENT)
   const property = input.layout.axis === 'row' ? 'column-gap' : 'row-gap'
   const amounted = readAmounted({
     resolved: input.reading.resolver.resolve({
@@ -203,16 +207,10 @@ const readGap = (input: {
     design: input.design,
     property,
   })
+  if (amounted === null) return []
   const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - wanted) <= lengthPx
   if ('escape' in amounted && !sharesItsParentsGap) return [amounted.escape]
-  const gap: Gap = {
-    kind: 'gap',
-    target: input.target,
-    design: input.design,
-    amount: 'escape' in amounted ? 'equal' : amounted.amount,
-    axis: input.layout.wrap ? 'both' : input.layout.axis,
-  }
-  return [gap]
+  return statesAGap('escape' in amounted ? 'equal' : amounted.amount)
 }
 
 type Ends = {readonly leading: InsetSide; readonly trailing: InsetSide}
@@ -317,22 +315,27 @@ const readPad = (input: {
   const asked = INSET_SIDES.flatMap((side: InsetSide) => {
     const observed = observedPad({style: input.style, side, insets, tellable})
     if (observed === null || Math.abs(observed - wanted[side]) <= lengthPx) return []
-    return [[side, resolve(`padding-${side}`, wanted[side])] as const]
+    const amounted: Amounted | null =
+      wanted[side] === NO_LENGTH ? {amount: ABSENT} : resolve(`padding-${side}`, wanted[side])
+    return [[side, amounted] as const]
   })
   if (asked.length === NOTHING_ASKED) return []
-  const refused = asked.flatMap(([, amounted]) => ('escape' in amounted ? [amounted.escape] : []))
+  const refused = asked.flatMap(([, amounted]) => (amounted !== null && 'escape' in amounted ? [amounted.escape] : []))
   if (refused.length > NOTHING_ASKED) return refused
-  const sides = Object.fromEntries(
-    asked.flatMap(([side, amounted]) => ('escape' in amounted ? [] : [[side, amounted.amount] as const])),
-  ) as Partial<Record<InsetSide, Pad['top']>>
+  const sides = new Map<InsetSide, Spaced>(
+    asked.flatMap(([side, amounted]) =>
+      amounted === null || 'escape' in amounted ? [] : [[side, amounted.amount] as const],
+    ),
+  )
+  if (sides.size === NOTHING_ASKED) return []
   const pad: Pad = {
     kind: 'pad',
     target: input.target,
     design: input.design,
-    top: sides.top ?? null,
-    right: sides.right ?? null,
-    bottom: sides.bottom ?? null,
-    left: sides.left ?? null,
+    top: sides.get('top') ?? null,
+    right: sides.get('right') ?? null,
+    bottom: sides.get('bottom') ?? null,
+    left: sides.get('left') ?? null,
   }
   return [pad]
 }
@@ -433,6 +436,7 @@ const readType = (input: {
     design: input.design,
     property: FONT_SIZE,
   })
+  if (amounted === null) return []
   if ('escape' in amounted) return [amounted.escape]
   const {amount} = amounted
   if (typeof amount === 'string')
