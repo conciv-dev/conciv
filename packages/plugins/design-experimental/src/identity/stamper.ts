@@ -11,9 +11,7 @@ import {carryKeys} from './key-machine.js'
 import {
   declaredKey,
   declaredList,
-  declaresSite,
   digest,
-  hostElement,
   insertAt,
   lineMappings,
   moduleFile,
@@ -21,6 +19,7 @@ import {
   parseOpenings,
   readImports,
   readOpenings,
+  stampable,
   stampedCode,
   type Imports,
   type Stamp,
@@ -124,7 +123,7 @@ const planStamps = (input: {
     const opening = input.openings[index]
     const key = input.keys[index]
     if (opening === undefined || key === undefined) return []
-    if (!hostElement(node.name) || declaresSite(node)) return []
+    if (!stampable(node)) return []
     return [
       {
         at: insertAt(node),

@@ -31,7 +31,6 @@ export {
   declaredList,
   declaresSite,
   digest,
-  hostElement,
   insertAt,
   JSX_EXTENSIONS,
   lineMappings,
@@ -41,6 +40,7 @@ export {
   placeAt,
   readOpenings,
   readProps,
+  stampable,
   stampedCode,
   type Stamp,
 } from './identity/stamp-machine.js'

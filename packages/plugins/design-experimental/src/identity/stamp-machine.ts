@@ -17,6 +17,8 @@ const NO_ARGUMENTS = 0
 
 const LIST_PROP = 'key'
 
+const FRAGMENT = 'Fragment'
+
 const BREAKS_LINE = /[\r\n]/u
 
 const PATH_SPECIFIER = /^[./]/u
@@ -111,6 +113,13 @@ export const declaredList = (node: JSXOpeningElement, code: string): string | nu
 }
 
 export const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
+
+const fragmentName = (name: JSXElementName): boolean =>
+  name.type === 'JSXIdentifier'
+    ? name.name === FRAGMENT
+    : name.type === 'JSXMemberExpression' && name.property.name === FRAGMENT
+
+export const stampable = (node: JSXOpeningElement): boolean => !fragmentName(node.name) && !declaresSite(node)
 
 const propKind = (attribute: JSXAttribute): PropShape['kind'] => {
   const {value} = attribute

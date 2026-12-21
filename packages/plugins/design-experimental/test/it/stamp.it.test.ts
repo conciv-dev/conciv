@@ -80,7 +80,7 @@ describe('the identity a stamped file mints and keeps', () => {
     mkdirSync(directory, {recursive: true})
     writeFileSync(join(directory, 'package.json'), JSON.stringify({name: pkg, version}))
   }
-  it('stamps every host opening with a key and a site, and the site the element carries is the SRC node it joins to', async () => {
+  it('stamps every opening, component as well as host, with a key and a site that is the SRC node it joins to', async () => {
     const read = await inProject(({stamper, store, root}) =>
       Effect.gen(function* () {
         const file = join(root, 'src', 'card.tsx')
@@ -96,18 +96,21 @@ describe('the identity a stamped file mints and keeps', () => {
     const stamps = asPage(code)
     const src = readSrcTree({stamps, openings: read.kept === null ? [] : [read.kept], route: '/'})
     const edges = stampEdges(stamps)
-    const [section, paragraph] = stamps
+    const [section, badge, price, paragraph] = stamps
 
-    expect(stamps).toHaveLength(4)
+    expect(stamps).toHaveLength(6)
     expect(code).toContain('data-conciv-list={feature}')
     expect(section?.site).toBe('src/card.tsx:6:5')
+    expect(badge?.site).toBe('src/card.tsx:7:7')
+    expect(price?.site).toBe('src/card.tsx:8:7')
     expect(paragraph?.site).toBe('src/card.tsx:9:7')
+    expect(code).toMatch(/<Badge tone="sale" data-conciv-key="[^"]+" data-conciv-site="src\/card\.tsx:7:7"/u)
     expect(src.byKey['src/card.tsx:6:5']).toMatchObject({
       component: 'section',
       props: [{name: 'className', kind: 'text', values: []}],
       source: null,
     })
-    expect(src.byKey['src/card.tsx:6:5']?.children.map((child) => child.component)).toEqual(['p', 'ul', 'li'])
+    expect(src.byKey['src/card.tsx:7:7']).toMatchObject({component: 'Badge'})
     expect(read.kept?.openings[1]).toMatchObject({
       tag: 'Badge',
       source: {specifier: '@acme/ui', pkg: '@acme/ui', version: '2.1.0'},
@@ -152,6 +155,8 @@ describe('the identity a stamped file mints and keeps', () => {
     expect(Object.keys(read.before?.openings ?? {})).toHaveLength(6)
     expect(Object.keys(read.after?.openings ?? {})).toHaveLength(7)
     expect(read.after?.openings[0]?.key).toBe(read.before?.openings[0]?.key)
+    expect(read.after?.openings[1]?.tag).toBe('Badge')
+    expect(read.after?.openings[1]?.key).toBe(read.before?.openings[1]?.key)
     expect(read.after?.openings[3]?.key).toBe(read.before?.openings[3]?.key)
     expect(read.after?.openings[4]?.tag).toBe('a')
     expect(read.after?.openings[4]?.key).not.toBe(read.before?.openings[4]?.key)

@@ -1357,10 +1357,14 @@ purpose.
 
 The page does not have to answer this question, because the bundler already answered it. The stamping
 runs as a bundler transform, on every module the dev server serves, so a changed file is re-stamped by
-the same HMR pass that reloads it; nothing globs the source and nothing watches it twice. Every host
-element in a module that still has JSX is stamped with `data-conciv-key` and `data-conciv-site`. A
-component opening is not stamped, because a component's props are not DOM attributes; the component's
-own module is compiled too, so the stamp lands on the host element at its root instead. The key is
+the same HMR pass that reloads it; nothing globs the source and nothing watches it twice. Every opening
+in a module that still has JSX is stamped with `data-conciv-key` and `data-conciv-site`, a component
+opening as well as a host element. A component's props are not DOM attributes, so a component opening's
+stamp reaches the page only where the component forwards unknown props to its root element, which is what
+the kit components do; a component that keeps them renders nothing extra and its element falls back to the
+path. Where a forwarded stamp reaches an element the stamping already gave a stamp of its own, the
+element's own stamp wins: the transform writes its attributes after every attribute the opening carries,
+the spread included, and of two identical attributes JSX takes the last. The key is
 carried across an edit rather than recomputed: `carryKeys`
 aligns the file's previous openings against its new ones, by text and then by tag, hands each surviving
 opening the key it already had, and remints only where a key would be taken twice, which is a copy. The
@@ -1398,10 +1402,11 @@ fingerprint of the node a run actually paired, and there is nowhere to keep one 
 row. Once there is, the staleness guard compares the stored fingerprint against the one now at that key
 and sends the page back to pairing, which is what every other staleness path in this plugin already does.
 
-Stopping the residue existing at all is the separate, larger change: stamp component openings too and rely
-on the prop forwarding the kit components already do, which reaches a dependency's root element but not
-its inside, or assign keys to the remainder at measure time from the stamped ancestor. Neither is built,
-and neither is needed to stop answering wrongly.
+Stamping component openings shrinks that residue rather than ending it: prop forwarding reaches a
+dependency's root element but not its inside, and a component that does not forward leaves its element
+unstamped. What is left is the inside of a pre-compiled dependency, which has no opening to stamp;
+assigning keys to that remainder at measure time from the stamped ancestor is unbuilt, and is not needed
+to stop answering wrongly.
 
 **The position is already stamped, and it is the current one.** `data-conciv-site` carries
 `file:line:column`, written by the same transform that writes the key, so the element on the page names
