@@ -1,35 +1,38 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect, Layer} from 'effect'
+import {Effect} from 'effect'
 import {FigmaApi, refName} from '../figma/figma-api.js'
-import {DesignShots, type Exported} from '../services/design-shots.js'
+import type {DesignSource, Exported} from '../services/design-source.js'
 import type {DesignRef} from '../tools/schemas.js'
 
 export const FIGMA_REST_DOOR = 'the Figma REST API'
 
 const LATE = 'it did not export the node inside the budget this call gave it'
 
-const unreached = (input: {readonly ref: DesignRef; readonly scale: number}, reason: string) =>
+export type Shoot = DesignSource['shoot']
+
+export const unreachedShot = (input: {
+  readonly door: string
+  readonly ref: DesignRef
+  readonly scale: number
+  readonly reason: string
+}): Effect.Effect<Exported> =>
   Effect.as(
     Log.warn('design could not export a design node as an image, the door it asked is stated unreached', {
-      door: FIGMA_REST_DOOR,
+      door: input.door,
       ref: refName(input.ref),
       scale: input.scale,
-      reason,
+      reason: input.reason,
     }),
-    {unreached: {door: FIGMA_REST_DOOR, reason}} satisfies Exported,
+    {unreached: {door: input.door, reason: input.reason}} satisfies Exported,
   )
 
-export const figmaDesignShots = (api: FigmaApi): DesignShots => ({
-  export: (input) =>
+export const figmaShoot = (api: FigmaApi): Shoot => {
+  const unreached = (input: {readonly ref: DesignRef; readonly scale: number}, reason: string) =>
+    unreachedShot({door: FIGMA_REST_DOOR, ref: input.ref, scale: input.scale, reason})
+  return (input) =>
     api.image(input.ref, input.scale).pipe(
       Effect.map((shot): Exported => ({shot})),
       Effect.catch((cause) => unreached(input, cause.message)),
       Effect.timeoutOrElse({duration: input.deadline.ms, orElse: () => unreached(input, LATE)}),
-    ),
-})
-
-export const designShotsLayer: Layer.Layer<DesignShots, never, FigmaApi> = Layer.effect(DesignShots)(
-  Effect.gen(function* () {
-    return figmaDesignShots(yield* FigmaApi)
-  }),
-)
+    )
+}

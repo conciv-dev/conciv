@@ -4,6 +4,7 @@ import {Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors} from '../../src/errors/errors.js'
 import type {FigmaMcp, McpTool} from '../../src/figma/mcp-server.js'
+import {ONE_PIXEL_PNG} from './shots.js'
 
 const RecordedSchema = z.record(
   z.string(),
@@ -14,6 +15,7 @@ const PARTS: Readonly<Record<McpTool, string>> = {
   get_metadata: 'metadata',
   get_design_context: 'context',
   get_variable_defs: 'variables',
+  get_screenshot: 'screenshot',
 }
 
 export const buttonRef = {file: 'the open document', node: '2423:2754'}
@@ -26,6 +28,13 @@ export const recordedMcp = (): FigmaMcp => {
       Effect.succeed(
         (recorded[PARTS[tool]]?.content ?? []).flatMap((part) => (part.text === undefined ? [] : [part.text])),
       ),
+  }
+}
+
+export const picturingMcp = (): FigmaMcp => {
+  const answering = recordedMcp()
+  return {
+    call: (tool, node) => (tool === 'get_screenshot' ? Effect.succeed([ONE_PIXEL_PNG]) : answering.call(tool, node)),
   }
 }
 

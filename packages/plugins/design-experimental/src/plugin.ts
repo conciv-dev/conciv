@@ -25,10 +25,8 @@ import {
 } from './pairing/strategies.js'
 import {compositionsFrom, pairingOptions} from './pairing/composition.js'
 import {ladderResolverLayer} from './resolve/ladder-resolver.js'
-import {designShotsLayer} from './shots/design-shots.js'
 import {pageShotsLayer} from './shots/page-shots.js'
 import {Candidates} from './services/candidates.js'
-import {DesignShots} from './services/design-shots.js'
 import {ImageStore} from './services/images.js'
 import {PageShots} from './services/page-shots.js'
 import {ChosenStrategies} from './services/chosen.js'
@@ -113,15 +111,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       Effect.orElseSucceed(() => null),
     )
   const services: Context.Context<
-    | SettleServices
-    | CheckScorer
-    | Resolver
-    | Vocabulary
-    | Stamper
-    | ProjectComponents
-    | PageShots
-    | DesignShots
-    | ImageStore
+    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | ProjectComponents | PageShots | ImageStore
   > = yield* Layer.build(
     Layer.provideMerge(
       stamperLayer({resolve}),
@@ -132,7 +122,6 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(Layer.merge(store, figmaApi))),
         browserMeasurerLayer(ctx),
         pageShotsLayer(ctx),
-        designShotsLayer.pipe(Layer.provide(figmaApi)),
         imageStoreLayer(path.join(ctx.storage.directory, 'store')).pipe(Layer.provide(store)),
         checkScorerLayer,
         ladderResolverLayer,

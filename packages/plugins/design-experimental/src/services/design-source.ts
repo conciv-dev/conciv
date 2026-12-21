@@ -1,13 +1,21 @@
 import {Context, Effect, Result} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
-import {DESIGN_SOURCE_DOOR, NOTHING_UNREACHED, type Tree, type Unreached} from '../model/tree.js'
+import type {Shot} from '../model/shot.js'
+import {DESIGN_SOURCE_DOOR, NOTHING_UNREACHED, type Deadline, type Tree, type Unreached} from '../model/tree.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
+
+export type Exported = {readonly shot: Shot} | {readonly unreached: Unreached}
 
 export type DesignSource = {
   readonly read: (
     input: {readonly ref: DesignRef} | {readonly pasted: Pasted},
   ) => Effect.Effect<Tree<FomNode>, DesignError>
+  readonly shoot: (input: {
+    readonly ref: DesignRef
+    readonly scale: number
+    readonly deadline: Deadline
+  }) => Effect.Effect<Exported>
 }
 
 export const DesignSource = Context.Service<DesignSource>('@conciv/plugin-design-experimental/services/DesignSource')

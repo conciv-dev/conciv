@@ -7,7 +7,7 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {cachedFigmaApi, mintRender, readNodesDocument, type FigmaApi} from '../../src/figma/figma-api.js'
 import type {Shot} from '../../src/model/shot.js'
-import {figmaDesignShots} from '../../src/shots/design-shots.js'
+import {figmaShoot} from '../../src/shots/design-shots.js'
 import {readDesignThroughStore} from '../../src/store/design-cache.js'
 import {StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
 import {ONE_PIXEL_PNG, SHOT_DEADLINE} from '../utils/shots.js'
@@ -67,10 +67,10 @@ describe('the picture Figma renders of a design node', () => {
       const db = yield* StoreDb
       yield* readDesignThroughStore({api: input.api, db, ref: DESIGN})
       const cached = yield* cachedFigmaApi({api: input.api, db, directory: input.storage})
-      const shots = figmaDesignShots(cached)
+      const shoot = figmaShoot(cached)
       return yield* Effect.forEach(
         Array.from({length: input.reads}, () => DESIGN),
-        (ref) => shots.export({ref, scale: SCALE, deadline: SHOT_DEADLINE}),
+        (ref) => shoot({ref, scale: SCALE, deadline: SHOT_DEADLINE}),
       )
     }).pipe(
       Effect.provide(storeDbLayer(input.storage).pipe(Layer.provideMerge(NodeFileSystem.layer))),

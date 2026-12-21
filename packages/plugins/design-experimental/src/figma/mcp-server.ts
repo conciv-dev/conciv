@@ -17,12 +17,14 @@ const OPTIONAL_DEADLINE = '5 seconds'
 
 const TextPartSchema = z.object({type: z.literal('text'), text: z.string()})
 
+const ImagePartSchema = z.object({type: z.literal('image'), data: z.string(), mimeType: z.string()})
+
 const ReplySchema = z.object({
-  content: z.array(z.union([TextPartSchema, z.object({type: z.string()}).loose()])),
+  content: z.array(z.union([TextPartSchema, ImagePartSchema, z.object({type: z.string()}).loose()])),
   isError: z.boolean().optional(),
 })
 
-export type McpTool = 'get_metadata' | 'get_design_context' | 'get_variable_defs'
+export type McpTool = 'get_metadata' | 'get_design_context' | 'get_variable_defs' | 'get_screenshot'
 
 export type FigmaMcp = {
   readonly call: (tool: McpTool, node: string) => Effect.Effect<readonly string[], DesignError>
@@ -42,8 +44,12 @@ const lostSession = (cause: unknown): boolean => spoken(cause).includes(SESSION_
 
 const closedConnection = (cause: unknown): boolean => spoken(cause).includes(CONNECTION_CLOSED)
 
-const texts = (reply: z.infer<typeof ReplySchema>): readonly string[] =>
-  reply.content.flatMap((part) => ('text' in part && typeof part.text === 'string' ? [part.text] : []))
+const carried = (part: z.infer<typeof ReplySchema>['content'][number]): readonly string[] => {
+  if ('text' in part && typeof part.text === 'string') return [part.text]
+  return 'data' in part && typeof part.data === 'string' ? [part.data] : []
+}
+
+const texts = (reply: z.infer<typeof ReplySchema>): readonly string[] => reply.content.flatMap(carried)
 
 const readReply = (tool: McpTool, raw: unknown): Effect.Effect<readonly string[], DesignError> => {
   const parsed = ReplySchema.safeParse(raw)
@@ -53,12 +59,10 @@ const readReply = (tool: McpTool, raw: unknown): Effect.Effect<readonly string[]
   return Effect.succeed(texts(parsed.data))
 }
 
-const callArguments = (node: string) => ({
-  nodeId: node,
-  clientLanguages: 'typescript',
-  clientFrameworks: 'unknown',
-  excludeScreenshot: true,
-})
+const callArguments = (tool: McpTool, node: string) =>
+  tool === 'get_screenshot'
+    ? {nodeId: node, clientLanguages: 'typescript', clientFrameworks: 'unknown'}
+    : {nodeId: node, clientLanguages: 'typescript', clientFrameworks: 'unknown', excludeScreenshot: true}
 
 const closed = (client: Client) => Effect.promise(() => client.close()).pipe(Effect.ignore)
 
@@ -85,7 +89,7 @@ const called = (
   node: string,
 ): Effect.Effect<readonly string[], DesignError> =>
   Effect.tryPromise({
-    try: () => client.callTool({name: tool, arguments: callArguments(node)}),
+    try: () => client.callTool({name: tool, arguments: callArguments(tool, node)}),
     catch: (cause) => cause,
   }).pipe(
     Effect.catch((cause) => refused(door, client, tool, cause)),

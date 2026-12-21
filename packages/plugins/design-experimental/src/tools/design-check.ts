@@ -16,7 +16,6 @@ import type {PageStamp} from '../page/stamps.js'
 import type {Tree} from '../model/tree.js'
 import {CHECK_DEADLINE, MEASURED_TOLERANCES, PAGE_WIDTHS, PIXELS_DEADLINE} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
-import {DesignShots} from '../services/design-shots.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
 import {PageShots} from '../services/page-shots.js'
@@ -133,9 +132,7 @@ const honouredRefs = (deltas: readonly Delta[]): readonly Ref[] => {
 }
 
 export const designCheckTool = (input: {
-  readonly services: Context.Context<
-    SettleServices | CheckScorer | Resolver | Vocabulary | PageShots | DesignShots | ImageStore
-  >
+  readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary | PageShots | ImageStore>
   readonly tabs: OpenTabs
   readonly targets: Targets
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({

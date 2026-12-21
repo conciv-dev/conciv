@@ -23,7 +23,7 @@ describe('a design door that never answers', () => {
 
   const BUDGET = {ms: 10_500}
 
-  const silent: DesignSource = {read: () => Effect.never}
+  const silent: DesignSource = {read: () => Effect.never, shoot: () => Effect.never}
 
   it('is abandoned while the call still has the budget to measure the page, and the answer names the door it gave up on', async () => {
     const settled = await Effect.runPromise(

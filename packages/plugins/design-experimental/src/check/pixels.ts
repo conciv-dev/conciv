@@ -7,13 +7,13 @@ import type {Deadline, Tree} from '../model/tree.js'
 import {comparePixels} from '../raster/compare.js'
 import {decodeImage} from '../raster/decode.js'
 import {CHANNELS, writePng, type Pixels} from '../raster/raster.js'
-import {DesignShots} from '../services/design-shots.js'
+import {DesignSource} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
 import {PageShots} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
 import type {Revision} from '../model/mapping.js'
 import type {AssetRole as LookRole} from '../model/row.js'
-import type {DesignRef, Looked, LookedDifference, LookLevel, PageRef, Region} from '../tools/schemas.js'
+import type {DesignRef, Looked, LookedDifference, LookedUnread, LookLevel, PageRef, Region} from '../tools/schemas.js'
 import {readImageLevels, readPairedFrames, type Look} from './image-levels.js'
 import type {Bitmap, Compare, Mask} from './renders.js'
 
@@ -30,6 +30,8 @@ const ALPHA = 3
 const PAGE_DOOR = 'the page'
 
 const UNPAIRED = 'the region under check is not paired to a node this page renders'
+
+const KEPT_NOTHING = 'the comparison was made and neither picture could be kept for it'
 
 const UNRENDERED = 'the page no longer renders the node the region is paired to'
 
@@ -110,7 +112,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   const node = dom.byKey[target.key]
   if (node === undefined) return yield* said(nothingLooked({reason: UNRENDERED, at: target}), at)
   const shots = yield* PageShots
-  const exports = yield* DesignShots
+  const source = yield* DesignSource
   const kept = yield* ImageStore
   const taken = yield* Effect.result(
     shots.read({
@@ -123,7 +125,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   )
   if (Result.isFailure(taken))
     return yield* said(nothingLooked({reason: `${PAGE_DOOR}: ${taken.failure.message}`, at: target}), at)
-  const exported = yield* exports.export({
+  const exported = yield* source.shoot({
     ref: {file: input.design.file, node: region.key},
     scale: SHOT_SCALE,
     deadline: input.deadline,
@@ -163,7 +165,15 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
             }),
     }),
   )
-  if (Result.isFailure(held)) return yield* said(nothingLooked({reason: held.failure.message, at: target}), at)
+  if (Result.isFailure(held))
+    yield* Log.warn('design compared the two pictures and could not keep them, so the answer names no digest', {
+      ...at,
+      cause: held.failure.message,
+    })
+  const digests = Result.isFailure(held) ? null : held.success
+  const unkept: readonly LookedUnread[] = Result.isFailure(held)
+    ? [{level: SHOT, at: target, reason: `${KEPT_NOTHING}: ${held.failure.message}`}]
+    : []
   const swept = yield* Effect.result(kept.sweep({plan: false}))
   if (Result.isFailure(swept))
     yield* Log.warn('design could not sweep its assets after the check wrote two more, the check answers anyway', {
@@ -188,11 +198,11 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   })
   return yield* said(
     {
-      page: held.success.page.digest,
-      design: held.success.design.digest,
+      page: digests?.page.digest ?? null,
+      design: digests?.design.digest ?? null,
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
-      unread: looking.unread.map((one) => ({...one})),
+      unread: [...looking.unread.map((one) => ({...one})), ...unkept],
     },
     at,
   )

@@ -136,6 +136,8 @@ const lookedThatTookNoShotSaysWhy = (looked: {
   unread: readonly unknown[]
 }) => (looked.page !== null && looked.design !== null) || looked.unread.length > 0
 
+export type LookedUnread = z.infer<typeof LookedUnreadSchema>
+
 export const LookedSchema = z
   .strictObject({
     page: z.string().min(1).nullable(),

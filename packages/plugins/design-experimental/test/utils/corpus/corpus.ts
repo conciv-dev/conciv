@@ -451,6 +451,13 @@ const readDomRows = async (page: string): Promise<readonly DomRow[]> => {
 const readFomRows = async (design: string): Promise<readonly FomRow[]> =>
   FomFileSchema.parse(await readJson(`${design}.json`)).nodes
 
+const SHOTS_UNDER = 'shots/'
+
+const recordedShotFile = (name: string): string => `${corpusDirectory}${SHOTS_UNDER}${name}.png`
+
+export const loadRecordedShot = async (name: string): Promise<Uint8Array> =>
+  new Uint8Array(await readFile(recordedShotFile(name)))
+
 export const readFomDocument = (document: unknown): Tree<FomNode> => fomTree(FomFileSchema.parse(document).nodes)
 
 export const loadDesignTree = async (design: string): Promise<Tree<FomNode>> => fomTree(await readFomRows(design))

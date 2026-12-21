@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest'
 import {designErrors} from '../../src/errors/errors.js'
 import type {FigmaApi} from '../../src/figma/figma-api.js'
 import {readPngSize, type Shot} from '../../src/model/shot.js'
-import {figmaDesignShots, FIGMA_REST_DOOR} from '../../src/shots/design-shots.js'
+import {figmaShoot, FIGMA_REST_DOOR} from '../../src/shots/design-shots.js'
 import {pageShots, type PageDoor} from '../../src/shots/page-shots.js'
 import {ONE_PIXEL_PNG, openShotTab, SHOT_DEADLINE, SHOT_PAGE, SHOT_REGION, SHOT_SESSION} from '../utils/shots.js'
 
@@ -83,7 +83,7 @@ describe('a design node, as Figma renders it', () => {
 
   it('comes back as PNG bytes at the scale it was asked for, and names that scale', async () => {
     const served = await Effect.runPromise(
-      figmaDesignShots(exporting()).export({ref: DESIGN, scale: ASKED, deadline: SHOT_DEADLINE}),
+      figmaShoot(exporting())({ref: DESIGN, scale: ASKED, deadline: SHOT_DEADLINE}),
     )
 
     expect(served).toMatchObject({shot: {width: 1, height: 1, scale: ASKED}})
@@ -92,7 +92,7 @@ describe('a design node, as Figma renders it', () => {
 
   it('is stated unreached, with the door named and the reason it gave, when that door cannot export it', async () => {
     const refused = await Effect.runPromise(
-      figmaDesignShots(refusing()).export({ref: DESIGN, scale: ASKED, deadline: SHOT_DEADLINE}),
+      figmaShoot(refusing())({ref: DESIGN, scale: ASKED, deadline: SHOT_DEADLINE}),
     )
 
     expect(refused).toEqual({

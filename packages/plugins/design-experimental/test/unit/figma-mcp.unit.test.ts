@@ -6,7 +6,9 @@ import {mcpDesignSource} from '../../src/figma/mcp-design-source.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {DesignSource} from '../../src/services/design-source.js'
-import {buttonRef, recordedMcp, silentContextMcp} from '../utils/figma-mcp.js'
+import {buttonRef, picturingMcp, recordedMcp, silentContextMcp} from '../utils/figma-mcp.js'
+import {SHOT_DEADLINE} from '../utils/shots.js'
+import {FIGMA_DESKTOP_DOOR} from '../../src/figma/mcp-design-source.js'
 
 describe('the Figma desktop server is a second design source', () => {
   const button = buttonRef
@@ -29,10 +31,34 @@ describe('the Figma desktop server is a second design source', () => {
     },
     byKey: {},
   }
-  const restSource: DesignSource = {read: () => Effect.succeed(restTree)}
+  const ONE_TO_ONE = 1
+  const restShot = {bytes: new Uint8Array([1]), width: 2, height: 2, scale: ONE_TO_ONE}
+  const restSource: DesignSource = {
+    read: () => Effect.succeed(restTree),
+    shoot: () => Effect.succeed({shot: restShot}),
+  }
   const absentServer: DesignSource = {
     read: () => Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: 'the Figma desktop server'})),
+    shoot: () => Effect.succeed({unreached: {door: 'the Figma desktop server', reason: 'it did not answer'}}),
   }
+
+  it('pictures a design node through get_screenshot, so the desktop door answers its own picture', async () => {
+    const pictured = await Effect.runPromise(
+      mcpDesignSource(picturingMcp()).shoot({ref: button, scale: ONE_TO_ONE, deadline: SHOT_DEADLINE}),
+    )
+
+    expect(pictured).toMatchObject({shot: {width: 1, height: 1, scale: ONE_TO_ONE}})
+  })
+
+  it('states the desktop door unreached, by name, when get_screenshot sends back no image', async () => {
+    const refused = await Effect.runPromise(
+      mcpDesignSource(recordedMcp()).shoot({ref: button, scale: ONE_TO_ONE, deadline: SHOT_DEADLINE}),
+    )
+
+    expect(refused).toEqual({
+      unreached: {door: FIGMA_DESKTOP_DOOR, reason: expect.stringContaining('get_screenshot')},
+    })
+  })
 
   it('builds a FOM from what the Dev Mode server answers, carrying the design its own variable names', async () => {
     const tree = await Effect.runPromise(mcpDesignSource(recordedMcp()).read({ref: button}))
