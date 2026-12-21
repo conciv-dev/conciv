@@ -1490,9 +1490,25 @@ One table for all five models rather than five tables: they share almost no colu
 mean five near-identical write paths and a union in every read, and the facts a predicate names are
 common to all of them. What is particular to a model stays in json, where nothing queries into it.
 
-A revision is the transform hash the identity machines already carry, not a counter, so a run records
-which build of the source it measured and a reader can ask whether two runs saw the same code before
-asking why they disagreed.
+**A revision identifies one stored state of a target, and nothing else.** It is minted per write, in
+order, so that two runs over the same page are two revisions and the earlier one keeps its rows. An
+earlier draft of this document said a revision is the transform hash the identity machines carry; that was
+wrong on the facts. The only such hash is per file, is never persisted, and covers the text of JSX
+openings alone, so a changed hook or stylesheet leaves it identical.
+
+It is worth saying why a content hash is the wrong choice here, because it is the tempting one. A write
+replaces the rows at its revision: it deletes that revision's edges and ballots and upserts its
+observations. Under a hash of what was measured, a change that moves boxes but not identities — a padding,
+a gap, a font size, a fill, which is every change the differential thesis test makes — lands on the same
+revision and overwrites the baseline it was meant to be compared against. The baseline would be destroyed
+silently rather than the write refused, and the one test this plugin exists to pass could not be written.
+A content hash is a cache key; a store needs a history key.
+
+The questions a content hash would have answered are answered by columns on the run instead: the page's
+shape hash and the design's content hash sit beside each other on the row, so "did the page's structure
+change" and "did the design change" are both a predicate away. Whether two runs saw the same _source_ is
+not answered yet, and is deliberately left unanswered: aggregating per-file digests over whatever the dev
+server happened to transform would be a confidently wrong answer, and nothing has asked the question.
 
 ### A standing belongs to an edge, not to a node
 
