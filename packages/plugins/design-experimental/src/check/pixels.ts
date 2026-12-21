@@ -6,14 +6,16 @@ import type {Ref} from '../model/ref.js'
 import type {Deadline, Tree} from '../model/tree.js'
 import {comparePixels} from '../raster/compare.js'
 import {decodeImage} from '../raster/decode.js'
-import {CHANNELS} from '../raster/raster.js'
+import {CHANNELS, writePng, type Pixels} from '../raster/raster.js'
 import {DesignShots} from '../services/design-shots.js'
 import {ImageStore} from '../services/images.js'
 import {PageShots} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
+import type {Revision} from '../model/mapping.js'
+import type {AssetRole as LookRole} from '../model/row.js'
 import type {DesignRef, Looked, LookedDifference, LookLevel, PageRef, Region} from '../tools/schemas.js'
 import {readImageLevels, readPairedFrames, type Look} from './image-levels.js'
-import type {Compare, Mask} from './renders.js'
+import type {Bitmap, Compare, Mask} from './renders.js'
 
 const SHOT: LookLevel = 'shot'
 
@@ -32,6 +34,18 @@ const UNPAIRED = 'the region under check is not paired to a node this page rende
 const UNRENDERED = 'the page no longer renders the node the region is paired to'
 
 const EMPTY_MASK: Mask = {width: NOTHING, height: NOTHING, differs: new Uint8Array(NOTHING)}
+
+const PAGE_ROLE: LookRole = 'page'
+
+const DESIGN_ROLE: LookRole = 'design'
+
+const DIFFERENCE_ROLE: LookRole = 'difference'
+
+const differingPixels = (input: {
+  readonly page: Bitmap
+  readonly design: Bitmap
+  readonly deltaE2000: number
+}): Pixels | null => comparePixels(input)?.mask ?? null
 
 export const maskedBy =
   (deltaE2000: number): Compare =>
@@ -82,15 +96,17 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   readonly page: PageRef
   readonly design: DesignRef
   readonly region: Region
+  readonly revision: Revision | null
   readonly target: Ref | null
   readonly dom: Tree<DomNode> | null
   readonly pairs: readonly Edge[]
   readonly tolerances: Tolerances
   readonly deadline: Deadline
 }) {
-  const {dom, region, target} = input
+  const {dom, region, revision, target} = input
   const at = {route: input.page.route, design: input.design.file, region: region.key}
-  if (target === null || dom === null) return yield* said(nothingLooked({reason: UNPAIRED, at: region}), at)
+  if (target === null || dom === null || revision === null)
+    return yield* said(nothingLooked({reason: UNPAIRED, at: region}), at)
   const node = dom.byKey[target.key]
   if (node === undefined) return yield* said(nothingLooked({reason: UNRENDERED, at: target}), at)
   const shots = yield* PageShots
@@ -126,13 +142,34 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     }),
   )
   if (Result.isFailure(decoded)) return yield* said(nothingLooked({reason: decoded.failure.message, at: target}), at)
+  const difference = differingPixels({
+    page: decoded.success.page,
+    design: decoded.success.design,
+    deltaE2000: input.tolerances.color.provisionalTextAndEdgeDeltaE2000,
+  })
+  const names = (role: LookRole) => ({of: 'run', role, run: revision, region: region.key}) as const
   const held = yield* Effect.result(
     Effect.all({
-      page: kept.keep({bytes: page.bytes, width: page.width, height: page.height}),
-      design: kept.keep({bytes: shot.bytes, width: shot.width, height: shot.height}),
+      page: kept.keep({bytes: page.bytes, width: page.width, height: page.height, name: names(PAGE_ROLE)}),
+      design: kept.keep({bytes: shot.bytes, width: shot.width, height: shot.height, name: names(DESIGN_ROLE)}),
+      difference:
+        difference === null
+          ? Effect.succeed(null)
+          : kept.keep({
+              bytes: writePng(difference),
+              width: difference.width,
+              height: difference.height,
+              name: names(DIFFERENCE_ROLE),
+            }),
     }),
   )
   if (Result.isFailure(held)) return yield* said(nothingLooked({reason: held.failure.message, at: target}), at)
+  const swept = yield* Effect.result(kept.sweep({plan: false}))
+  if (Result.isFailure(swept))
+    yield* Log.warn('design could not sweep its assets after the check wrote two more, the check answers anyway', {
+      ...at,
+      cause: swept.failure.message,
+    })
   const look: Look = {
     level: SHOT,
     at: target,

@@ -5,6 +5,7 @@ import type {Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import type {Model, Ref} from '../model/ref.js'
+import type {AssetRole} from '../model/row.js'
 
 export const targets = sqliteTable(
   'targets',
@@ -243,6 +244,7 @@ export const images = sqliteTable('images', {
   bytes: integer('bytes').notNull(),
   width: integer('width').notNull(),
   height: integer('height').notNull(),
+  reclaimed: integer('reclaimed'),
   at: integer('at').notNull(),
 })
 
@@ -259,17 +261,32 @@ export const designs = sqliteTable(
   (table) => [primaryKey({columns: [table.file, table.node, table.version]})],
 )
 
-export const shots = sqliteTable(
-  'shots',
+export const assets = sqliteTable(
+  'assets',
   {
-    file: text('file').notNull(),
-    node: text('node').notNull(),
-    render: text('render').notNull(),
-    scale: real('scale').notNull(),
+    seq: integer('seq').primaryKey({autoIncrement: true}),
     digest: text('digest')
       .notNull()
       .references(() => images.digest),
+    role: text('role').$type<AssetRole>().notNull(),
+    run: integer('run').references(() => runs.id),
+    region: text('region'),
+    file: text('file'),
+    node: text('node'),
+    render: text('render'),
+    scale: real('scale'),
+    reclaimed: integer('reclaimed'),
     at: integer('at').notNull(),
   },
-  (table) => [primaryKey({columns: [table.file, table.node, table.render, table.scale]})],
+  (table) => [
+    uniqueIndex('assets_of_run').on(table.run, table.region, table.role),
+    uniqueIndex('assets_exported').on(table.file, table.node, table.render, table.scale),
+    index('assets_digest').on(table.digest),
+    check('assets_of_a_run', sql`(${table.run} is null) = (${table.region} is null)`),
+    check(
+      'assets_of_an_export',
+      sql`(${table.file} is null) = (${table.node} is null) and (${table.file} is null) = (${table.render} is null) and (${table.file} is null) = (${table.scale} is null)`,
+    ),
+    check('assets_named', sql`${table.run} is not null or ${table.file} is not null`),
+  ],
 )

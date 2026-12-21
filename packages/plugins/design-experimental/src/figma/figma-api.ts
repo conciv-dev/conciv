@@ -1,4 +1,4 @@
-import {Cache, Context, Data, Effect, FileSystem, Layer, Redacted} from 'effect'
+import {Cache, Context, Data, Effect, FileSystem, Layer, Redacted, Result} from 'effect'
 import {z} from 'zod'
 import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
 import {Log} from '@conciv/backend-plugin-api/effect'
@@ -196,10 +196,18 @@ export const cachedFigmaApi = (input: {
     const fetched = (picture: Picture) =>
       Effect.gen(function* () {
         const shot = yield* api.image({file: picture.file, node: picture.node}, picture.scale)
-        const kept = yield* onDisk(keepShot({db, directory, ...picture, shot})).pipe(Effect.orElseSucceed(() => null))
+        const kept = yield* Effect.result(onDisk(keepShot({db, directory, ...picture, shot})))
+        if (Result.isFailure(kept))
+          yield* Log.warn(
+            'design rendered a design node and could not keep that picture, the next call renders again',
+            {
+              ...picture,
+              cause: kept.failure.message,
+            },
+          )
         yield* Log.info('design asked Figma to render a design node, no store held that picture', {
           ...picture,
-          image: kept,
+          image: Result.isSuccess(kept) ? kept.success : null,
         })
         return shot
       })
@@ -208,8 +216,14 @@ export const cachedFigmaApi = (input: {
       timeToLive: MEMORY_LIFE,
       lookup: (picture: Picture): Effect.Effect<Shot, DesignError> =>
         Effect.gen(function* () {
-          const held = yield* onDisk(readShot({db, directory, ...picture})).pipe(Effect.orElseSucceed(() => null))
-          if (held === null) return yield* fetched(picture)
+          const held = yield* onDisk(readShot({db, directory, ...picture}))
+          if (held.state === 'unheld') {
+            yield* Log.debug('design held no picture of this design node and asks Figma for one', {
+              ...picture,
+              why: held.why,
+            })
+            return yield* fetched(picture)
+          }
           yield* Log.info('design served a design node picture the store already held', {
             ...picture,
             image: held.digest,

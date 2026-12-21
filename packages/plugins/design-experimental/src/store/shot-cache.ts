@@ -1,18 +1,24 @@
-import {and, desc, eq, isNotNull} from 'drizzle-orm'
-import {Clock, Effect, FileSystem} from 'effect'
+import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
+import {Effect, FileSystem} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {FigmaNode} from '../figma/figma-schema.js'
 import type {Shot} from '../model/shot.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {keepImage, readImage} from './images.js'
 import {storeFailed, type StoreDatabase} from './mapping-store.js'
-import {designs, shots} from './store-schema.js'
+import {assets, designs} from './store-schema.js'
 
-export type HeldShot = {readonly shot: Shot; readonly digest: string}
+export type ShotRead =
+  | {readonly state: 'held'; readonly shot: Shot; readonly digest: string}
+  | {readonly state: 'unheld'; readonly why: string}
+
+const EXPORT_ROLE = 'design'
 
 const ONE_ROW = 1
 
 const READS_SEARCHED = 8
+
+const NO_ROW = 'no asset names this file, node, render and scale'
 
 const holds = (node: FigmaNode, id: string): boolean =>
   node.id === id || (node.children ?? []).some((child) => holds(child, id))
@@ -25,7 +31,7 @@ const covers = (
 export const readRenderKey = (input: {
   readonly db: StoreDatabase
   readonly ref: DesignRef
-}): Effect.Effect<string | null> =>
+}): Effect.Effect<string | null, DesignError> =>
   Effect.gen(function* () {
     const {db, ref} = input
     const rows = yield* db
@@ -34,7 +40,7 @@ export const readRenderKey = (input: {
       .where(and(eq(designs.file, ref.file), isNotNull(designs.render)))
       .orderBy(desc(designs.at))
       .limit(READS_SEARCHED)
-      .pipe(Effect.orElseSucceed(() => []))
+      .pipe(Effect.mapError(storeFailed))
     const named = rows.find((row) => row.node === ref.node)
     if (named !== undefined) return named.render
     return rows.find((row) => covers(row.document, ref.node))?.render ?? null
@@ -47,20 +53,29 @@ export const readShot = (input: {
   readonly node: string
   readonly render: string
   readonly scale: number
-}): Effect.Effect<HeldShot | null, DesignError, FileSystem.FileSystem> =>
+}): Effect.Effect<ShotRead, DesignError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const {db, directory, file, node, render, scale} = input
     const rows = yield* db
-      .select({digest: shots.digest})
-      .from(shots)
-      .where(and(eq(shots.file, file), eq(shots.node, node), eq(shots.render, render), eq(shots.scale, scale)))
+      .select({digest: assets.digest})
+      .from(assets)
+      .where(
+        and(
+          eq(assets.file, file),
+          eq(assets.node, node),
+          eq(assets.render, render),
+          eq(assets.scale, scale),
+          isNull(assets.reclaimed),
+        ),
+      )
       .limit(ONE_ROW)
       .pipe(Effect.mapError(storeFailed))
     const row = rows[0]
-    if (row === undefined) return null
+    if (row === undefined) return {state: 'unheld', why: NO_ROW}
     const read = yield* readImage({db, directory, digest: row.digest})
-    if (read.state === 'unread') return null
+    if (read.state === 'unread') return {state: 'unheld', why: read.why}
     return {
+      state: 'held',
       shot: {bytes: read.bytes, width: read.ref.width, height: read.ref.height, scale},
       digest: read.ref.digest,
     }
@@ -77,12 +92,13 @@ export const keepShot = (input: {
 }): Effect.Effect<string, DesignError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const {db, directory, file, node, render, scale, shot} = input
-    const kept = yield* keepImage({db, directory, bytes: shot.bytes, width: shot.width, height: shot.height})
-    const at = yield* Clock.currentTimeMillis
-    yield* db
-      .insert(shots)
-      .values({file, node, render, scale, digest: kept.digest, at})
-      .onConflictDoNothing()
-      .pipe(Effect.mapError(storeFailed))
+    const kept = yield* keepImage({
+      db,
+      directory,
+      bytes: shot.bytes,
+      width: shot.width,
+      height: shot.height,
+      name: {of: 'export', role: EXPORT_ROLE, file, node, render, scale},
+    })
     return kept.digest
   })

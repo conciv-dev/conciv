@@ -15,6 +15,7 @@ import type {KeyedFile} from '../model/opening.js'
 import {
   ordered,
   paged,
+  type AssetFacts,
   type BallotFacts,
   type Banded,
   type Change,
@@ -31,7 +32,18 @@ import {migrations} from './migrations.gen.js'
 import {CHECKOUT_SCOPED, objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
 import {intervalOfObservation, observationOfWidth, type SeenNode} from './seen.js'
-import {ballots, edges, objects, observations, openings, runs, settings, targets} from './store-schema.js'
+import {
+  assets,
+  ballots,
+  edges,
+  images,
+  objects,
+  observations,
+  openings,
+  runs,
+  settings,
+  targets,
+} from './store-schema.js'
 
 const makeStoreDb = makeWithDefaults()
 
@@ -359,6 +371,34 @@ const runWindow = (input: Query) => [
   input.until === undefined ? undefined : lte(runs.at, input.until),
   input.revision === undefined ? undefined : eq(runs.id, namedRun(input.revision)),
 ]
+
+const assetWindow = (input: Query) => [
+  input.since === undefined ? undefined : gte(assets.at, input.since),
+  input.until === undefined ? undefined : lte(assets.at, input.until),
+  input.revision === undefined ? undefined : eq(assets.run, namedRun(input.revision)),
+]
+
+const assetFacts = (row: {
+  readonly asset: typeof assets.$inferSelect
+  readonly width: number
+  readonly height: number
+  readonly bytes: number
+}): AssetFacts => ({
+  seq: row.asset.seq,
+  digest: row.asset.digest,
+  role: row.asset.role,
+  revision: row.asset.run === null ? null : nameRun(row.asset.run),
+  region: row.asset.region,
+  file: row.asset.file,
+  node: row.asset.node,
+  render: row.asset.render,
+  scale: row.asset.scale,
+  width: row.width,
+  height: row.height,
+  bytes: row.bytes,
+  reclaimed: row.asset.reclaimed,
+  at: row.asset.at,
+})
 
 const pairsOfRows = (rows: readonly EdgeWrite[]): RunPairs => ({
   matched: rows.filter((row) => row.state === 'matched').length,
@@ -845,6 +885,20 @@ export const mappingStoreLayer = (project: string) =>
           )
         })
 
+      const assetsWhere: MappingStore['assetsWhere'] = (input) =>
+        Effect.gen(function* () {
+          const found = yield* scope(input)
+          if (found === null) return {results: [], total: 0, next: null}
+          const rows = yield* db
+            .select({asset: assets, width: images.width, height: images.height, bytes: images.bytes})
+            .from(assets)
+            .innerJoin(runs, eq(assets.run, runs.id))
+            .innerJoin(images, eq(assets.digest, images.digest))
+            .where(and(eq(runs.target, found.target), ...assetWindow(input)))
+            .pipe(Effect.mapError(storeFailed))
+          return yield* selected(rows.map(assetFacts), found.program, input)
+        })
+
       const scored: MappingStore['scored'] = (input) =>
         Effect.gen(function* () {
           const target = yield* findTarget(db, project, input)
@@ -930,6 +984,7 @@ export const mappingStoreLayer = (project: string) =>
         ballotsWhere,
         runsWhere,
         observationsWhere,
+        assetsWhere,
         scored,
         calibration,
         moved,
