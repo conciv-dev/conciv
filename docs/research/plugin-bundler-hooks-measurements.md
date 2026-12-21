@@ -354,3 +354,193 @@ count is per module per plugin, so anything chatty needs a cache in the worker.
 loader can call a procedure needing the engine token, which is not in `CONCIV_OPTIONS`); a write that changes engine
 state; the webpack (non-Turbopack) Next path; and whether the port in `CONCIV_OPTIONS` can go stale when the engine
 picks a different port than the config recorded.
+
+## Q7 — can a loader call an authenticated engine procedure?
+
+The engine authenticates an rpc caller with a token it mints at start and writes to `<project>/.conciv/server.json`
+alongside the port; the CLI reads exactly that (`packages/cli/src/engine-origin.ts`, `discoveredEngine`), and
+`makeRpcClient(origin, {token})` puts it in the `conciv_auth_token` query parameter. `/health` is in `OPEN_PATHS`
+(`engine-login.ts:35`); everything else is gated.
+
+**Measured in** `apps/examples/nextjs-app`. The built Next config was patched to read that file where it runs and pass
+the token to the loader through the same `turbopack.rules` options that already carry the specifier; the built loader
+was patched to call the real `sessions.list` procedure through the real `@conciv/client`, three ways — with the
+config's token, with no token, and with the token it read from `.conciv/server.json` itself at loader time.
+
+```
+--- call 5  page.tsx  conciv-early/app
+    configToken cc5c3a56… | tokenOnDiskNow 9cf7bbde… | sameToken False
+    sessionsListWithConfigToken -> {"ok": false, "name": "MalformedResponseError", "message": "unauthorized"}
+    sessionsListNoToken         -> {"ok": false, "name": "MalformedResponseError", "message": "unauthorized"}
+    sessionsListWithDiskToken   -> {"ok": true,  "result": "{\"sessions\":[],\"next\":null}"}
+```
+
+The config-time reads, all three from the same cold run, against the token the engine wrote afterwards:
+
+```
+2026-12-21T01:36:05.864Z  next.config read token cc5c3a56…
+2026-12-21T01:36:08.960Z  next.config read token cc5c3a56…
+2026-12-21T01:36:23.869Z  next.config read token cc5c3a56…
+engine of this run wrote   9cf7bbde…     (port 25017 both times)
+```
+
+**Conclusion.** Yes — a loader can call an authenticated procedure and the engine answers it, but **not with a
+credential handed down from the config**. The engine mints a new token every start and `withConciv` runs before that
+start, so the config can only read the previous run's token, which the engine refuses as `unauthorized` exactly as it
+refuses no token at all. The credential has to be read at loader time from `.conciv/server.json`, which works, and
+which means the loader needs filesystem access to the project rather than a value in its options. The port is stable
+across restarts (25017 both times) and comes through `CONCIV_OPTIONS`; the token is not in `CONCIV_OPTIONS` at all.
+
+**Not measured.** Whether a token could be pinned by configuration so the config and the engine agree, and whether the
+engine would accept a token minted by the config before boot; both are design changes, not readings.
+
+## Q8 — can a loader write engine state?
+
+Two real writes were tried from inside the loader with the live token, no procedure invented.
+
+`logs.write`, the procedure the widget's own log writer uses, was **accepted**:
+
+```
+WRITE OK on call 5 layout.tsx -> {"ok": true, "result": "{\"ok\":true}"} | marker q8-write-1797817053801
+```
+
+but could not be proved to have landed: `logs.query({text: marker})` and an unfiltered `logs.query({limit: 300})`
+from a second process both returned `0` rows, and the marker appears nowhere in the dev server's output
+(`grep -c "$MARKER" /tmp/q8.log` → `0`). Since the unfiltered query also returned nothing, the query path in this app
+answers nothing at all, so this proves neither that the write landed nor that it did not.
+
+`sessions.create` was then used instead, because its effect is readable through `sessions.list`:
+
+```
+CREATE OK on call 5 layout.tsx -> {"sessionId":"ses_d69beab1fffeEWTmaHaJ953wFV","session":{"id":"ses_d69beab1fffeEWTmaHaJ953wFV","title":"New session",…}}
+```
+
+and from a **second process**, against the same engine:
+
+```json
+{
+  "pid": 55786,
+  "port": 25017,
+  "count": 6,
+  "ids": [
+    "ses_d69bea9d1ffepPM38I8FIt1TYn",
+    "ses_d69bea9e9fferqcqEhtziUwzj5",
+    "ses_d69beaaa1ffexQzx8HqALneaIp",
+    "ses_d69beaab3ffehIU3Uvx3NqHO05",
+    "ses_d69beaad7ffenSCTR4VASFesin",
+    "ses_d69beab1fffeEWTmaHaJ953wFV"
+  ]
+}
+```
+
+**Conclusion.** Yes — a loader can write engine state through an authenticated procedure, and the write lands and is
+visible to another process. The six sessions in that listing are the cost made visible: one per loader call that got
+past the window, from a single page load of a three-file app.
+
+**Not measured.** Whether `logs.write` landed (the read-back path answered nothing in this app), and any write that
+needs a session or an approval.
+
+## Q9 — what a hook that tolerates the window loses
+
+Same cold runs as Q7, with every loader call probing the engine, grouped by server start:
+
+```
+run A, start 1 | 8 calls
+   in-window (engine refused): ['instrumentation.ts']   4 calls
+   after window:               ['layout.tsx', 'page.tsx']  4 calls
+run A, start 2 | 2 calls
+   in-window: []  0 calls      after window: ['instrumentation-client.ts']  2 calls
+
+run B, start 1 | 4 calls       in-window: ['instrumentation.ts']  4 calls, after window: none
+run B, start 2 | 10 calls      in-window: ['instrumentation.ts']  4 calls
+                               after window: ['layout.tsx', 'page.tsx', 'instrumentation-client.ts']  6 calls
+```
+
+**Conclusion.** Exactly one module transforms inside the window — `instrumentation.ts` — and it takes four of the ten
+loader calls, two preludes over two graph compilations. It does **not** transform again later in the same run. So a
+publish-on-transform design silently drops precisely one file, and it is the file that starts the widget and boots the
+engine: the module a publisher would most want to know about. Everything else in the app's graph transforms after the
+engine is up.
+
+**Not measured.** An app with more modules in the instrumentation graph, where the window would cover more than one
+file, and whether an HMR edit of `instrumentation.ts` re-transforms it inside a later window.
+
+## Q10 — can anything tell a warm build from a skipped publication?
+
+**Measured** across four starts of the same app with the loader file untouched between them.
+
+```
+cold start (.next removed), page load      → 14 loader calls
+restart, .next kept, nothing touched       → 14 loader calls
+restart, .next kept, nothing touched       →  0 loader calls      (page still http 200)
+```
+
+The build output, read after the start that made zero calls:
+
+```sh
+$ grep -rl 'conciv-early' apps/examples/nextjs-app/.next | wc -l
+24
+```
+
+and the only thing naming the loader anywhere in `.next` is a server chunk carrying the config
+(`[root-of-the-server]__1zge2g2svssbx._.js` and its map), which is present whether or not the loader ran.
+
+**Conclusion.** Nothing distinguishes them, and the readings are worse than that: whether a given restart runs the
+loader is not predictable from the outside — the same "restart with `.next` kept" produced 14 calls once and 0 the
+next time. The output cannot tell the cases apart because the _effect_ survives in the cache: the injected import is
+in 24 files of the warm build, so the page behaves identically while the loader's side effects did not happen. The
+engine has no record either, since a loader run leaves nothing behind (Q4). **A publish design cannot detect that a
+publication was skipped**, which means it cannot be made safe by retry or by warning — only by not requiring the
+publication.
+
+**Not measured.** What exactly invalidates Turbopack's loader cache, beyond the earlier finding that editing the
+loader file does; and whether a Turbopack trace (`--internal-trace`) records loader invocations in a form the engine
+could read.
+
+## Q11 — the webpack path on Next
+
+```sh
+rm -rf .next
+CONCIV_HOME=/tmp/q11-home pnpm exec next dev --webpack --port 31800   # twice, advisory exit first
+curl -s --max-time 240 http://localhost:31800/        # webpack load: http 200 in 7.15s
+```
+
+```
+loader calls on webpack: wc: /tmp/q10-loader.ndjson: open: No such file or directory   (never ran)
+grep -rl "conciv-early" .next/static   → nothing
+grep -c "conciv-early" page.html       → 0
+```
+
+**Conclusion.** On `next dev --webpack` the prelude does not arrive at all: the loader is attached only through
+`turbopack.rules`, and `withConciv`'s webpack hook does nothing but alias the edge entries and reorder
+instrumentation. The app still serves and the widget still starts, because `instrumentation-client.ts` imports it
+directly, but no early half reaches the app's module graph and no lifted hook runs. Cold and warm are the same there:
+zero either way.
+
+**Not measured.** Whether attaching the unplugin's own webpack adapter inside `withConciv` would fix it; that is an
+implementation, not a reading.
+
+## Q12 — rspack, rollup and esbuild
+
+A one-file app at `/tmp/q12` (`src/app.ts`, `export const appModule = 'q12'`) built programmatically with each
+adapter from `packages/unplugin/dist`, with `plugins: ['<repo>/packages/plugins/viewport']`.
+
+```json
+{"bundler": "rollup",
+ "code": "import 'conciv-early/viewport';\nimport 'conciv-early/app';\n\nconst appModule = 'q12';\n\nexport { appModule };\n"}
+
+{"bundler": "esbuild",
+ "code": "// src/app.ts\nimport \"conciv-early/viewport\";\nimport \"conciv-early/app\";\nvar appModule = \"q12\";\nexport {\n  appModule\n};\n"}
+
+{"bundler": "rspack", "errors": 0,
+ "code": "(() => {\n\"use strict\";\nvar __webpack_modules__ = ({\n\"./node_modules/conciv-early/app.js\"(…) {\n… bippy/dist/rdt-hook.js …"}
+```
+
+**Conclusion.** All three inject. Rollup and esbuild put both prelude imports at the top of the app module; rspack goes
+further and resolves and bundles `node_modules/conciv-early/app.js` — the page plugin's bippy hook — into the output
+with zero errors, which is the only one of the three where the early half is proven to be in the bundle rather than
+merely imported.
+
+**Not measured.** Any of the three in dev/watch mode, their behaviour with the built-in's half when the app is not in
+this monorepo, and whether an unresolved `conciv-early/*` specifier (rollup and esbuild had it external here) would
+fail a real app's build rather than warn.
