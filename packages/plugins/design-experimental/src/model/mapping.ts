@@ -131,7 +131,7 @@ export const contentMoved = (sides: PaintedSides): boolean => {
   if (was === null) return true
   const now = counted([
     ...[...Object.values(sides.left.byKey), ...Object.values(sides.right.byKey)].map((node) => node.fingerprint),
-    ...Object.values(readAppearance(sides.styles)),
+    ...printsPainted(sides),
   ])
   return Object.entries(was).some(([print, times]) => (now[print] ?? NONE) < times)
 }
