@@ -649,6 +649,7 @@ describe('quick terminal', () => {
     await user.click(composer)
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
     expect(document.body).toHaveFocus()
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
@@ -895,9 +896,19 @@ describe('pop out', () => {
 
     const user = userEvent.setup()
     render(() => <p>The host page</p>)
+    render(() => <input aria-label="A host field" />)
+    const popped = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
+    await expect.element(popped).not.toBeVisible()
+    const hostField = screen.getByRole('textbox', {name: 'A host field'})
+    hostField.focus()
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(popped).toBeVisible()
+
     await user.click(await screen.findByRole('link', {name: 'Pop out again'}))
     await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
+    expect(hostField).not.toHaveFocus()
     await user.click(screen.getByText('The host page'))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
 

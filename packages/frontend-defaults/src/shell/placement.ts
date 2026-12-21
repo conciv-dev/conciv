@@ -211,9 +211,8 @@ function createPlacement(): Placement {
           held = widget ? hostFocusTarget(widget) : null
           return
         }
-        const restore = release()
         if (panel.closeKeepsFocus() || landingKeepsFocus()) return
-        const timer = setTimeout(restore)
+        const timer = setTimeout(release())
         onCleanup(() => clearTimeout(timer))
       },
       {defer: true},
