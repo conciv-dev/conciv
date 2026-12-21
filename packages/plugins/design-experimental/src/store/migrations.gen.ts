@@ -109,5 +109,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797815063000,
     "hash": "adfdd944e5b99665147ec436b6bfdf8227d1a5cb9a80ae5ed3643f16f53bcef8",
     "name": "20261221010423_run_id_only"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `images` (\n\t`digest` text PRIMARY KEY,\n\t`bytes` integer NOT NULL,\n\t`width` integer NOT NULL,\n\t`height` integer NOT NULL,\n\t`at` integer NOT NULL\n);\n"
+    ],
+    "bps": true,
+    "folderMillis": 1797822044000,
+    "hash": "c00412d7de7f50da36b19a8c5cc710188c7c96930dd482b969aabd2c5798f699",
+    "name": "20261221030044_images_as_files"
   }
 ]

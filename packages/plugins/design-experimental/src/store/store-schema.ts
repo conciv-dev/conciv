@@ -173,6 +173,14 @@ export const openings = sqliteTable(
   (table) => [primaryKey({columns: [table.project, table.file]})],
 )
 
+export const images = sqliteTable('images', {
+  digest: text('digest').primaryKey(),
+  bytes: integer('bytes').notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  at: integer('at').notNull(),
+})
+
 export const designs = sqliteTable(
   'designs',
   {

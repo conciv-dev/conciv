@@ -48,6 +48,17 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.',
     fix: 'Check the plugin storage directory is writable, then call the tool again.',
   },
+  IMAGE_UNREADABLE: {
+    message: ({file, detail}: {file: string; detail: string}) => `the image ${file} could not be read: ${detail}`,
+    why: 'The referenced file is gone or unreadable, or the decoder it needs could not be loaded.',
+    fix: 'Capture the page and export the design node again, then call design_check again.',
+  },
+  IMAGE_FORMAT: {
+    message: ({file, format}: {file: string; format: string}) =>
+      `the image ${file} is ${format}, which could not be decoded`,
+    why: 'The bytes are in a format the decoder refuses, or they are not an image at all.',
+    fix: 'Re-export the image as PNG, JPEG, WebP, GIF, BMP, TIFF or HEIF, then call design_check again.',
+  },
   DEADLINE_PASSED: {
     status: 504,
     message: ({ms}: {ms: number}) => `the stage ran past its deadline of ${ms}ms`,
