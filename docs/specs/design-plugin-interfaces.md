@@ -1707,3 +1707,67 @@ set by the bench against the corpus and labelled as provisional until it is. The
 removed rather than left as a field no code can honour. The reason it has not been calibrated already is
 the open defect behind it: the example page is written entirely in `oklch()`, which the colour reader
 returns as unstated, so fill scoring is blind on the one page the thesis measures.
+
+## A pixel is a signal too, and it is attributed to a node or it is not reported
+
+Everything above compares _stated_ facts: a design node says 32 and an element's computed style says 24.
+That is the cheap, exact signal and it is the right one to lead with. It is also incomplete. A page can
+agree with its design on every property this plugin reads and still look wrong — a shadow the vocabulary
+has no kind for, a glyph that renders differently, an image that loads at the wrong crop, an overlap no
+box comparison catches because both boxes are where they should be. The page and the design are both
+things you can _look at_, and declining to look is leaving the most direct evidence unread.
+
+So the rendered image is a third reading, beside the design's facts and the page's facts.
+
+### What it compares
+
+A region of the page as the browser rendered it, against the same region of the design as Figma renders
+it. Both are already available: the page is captured through the capture the agent already uses, and a
+Figma node exports as an image through the same doors the design facts come through. Neither needs a new
+integration.
+
+### A difference belongs to a node, or it is unattributed
+
+This is the part that makes it useful rather than a screenshot-comparison toy. A pixel difference on its
+own is a coloured blob with coordinates; what an agent can act on is _which node_ differs. Both sides
+already carry a box for every node, so a region of difference resolves to the smallest node whose box
+contains it — on the page side through the `dom` tree, on the design side through the `fom` tree — and the
+pairing already says which of those two are the same thing.
+
+- A difference inside a paired node's box is reported against that node, so it joins the hints the caller
+  already gets for that element, with a file and a line beside it.
+- A difference that falls inside **no** paired node is reported as **unattributed**, with its box, and is
+  never pushed onto the nearest node. An unattributed region is a real and useful finding: it means
+  something is rendering that the pairing does not know about, which is exactly the case a stated-fact
+  comparison cannot see at all.
+- A difference spanning several paired nodes is reported against each, not against their ancestor. The
+  ancestor is where a reader looks when the children all differ, and the levels already express that.
+
+### Why the threshold is not a pixel count
+
+Two renderings of the same thing differ in thousands of pixels for reasons nobody cares about:
+anti-aliasing, subpixel positioning, font hinting, a one-unit rounding in a gradient. A count, or a
+percentage, says nothing about whether a person would see it.
+
+The tolerance this document already states is the right one here too, applied to the image rather than to a
+pair of colour values: a difference is reported when it would not be expected by chance, which is the
+a-contrario rule the tolerances already carry for every other channel. In practice that means the
+comparison runs on a perceptually filtered image — which is where the spatial filter this document once
+declared for colour values genuinely belongs. It was removed from the colour tolerance because a declared
+colour has no pixels to filter; the image comparison is the place it is meant for, and it returns here
+rather than being reinvented.
+
+The same discipline as everywhere else: a region whose difference is below the threshold states nothing,
+and a region that could not be captured or exported is unread and said so, never silently treated as
+agreement.
+
+### What this is not
+
+It is not the primary signal and must not become one. A pixel difference says _that_ something differs,
+never _what to change_ — it cannot say `gap-8`, and an agent handed a diff image learns less than one
+handed a property and a line number. The stated-fact comparison keeps leading; the image is what catches
+what the vocabulary cannot name yet, and what tells a caller the vocabulary has a hole.
+
+It is also not a replacement for the eleven hint kinds that have no emitter. A shadow that differs should
+eventually be an `effect` hint with a token; until it is, the image is how anyone learns the shadow is
+wrong at all.
