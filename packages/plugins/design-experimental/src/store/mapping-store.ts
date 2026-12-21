@@ -255,6 +255,7 @@ const runFacts = (row: StoredRunRow): StoredRun => ({
   route: row.route,
   designFile: row.designFile,
   designNode: row.designNode,
+  widthProbes: row.widthProbes,
   designHash: row.designHash,
   pageHash: row.pageHash,
   strategyNearness: row.nearness,

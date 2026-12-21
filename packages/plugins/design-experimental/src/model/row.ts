@@ -118,7 +118,7 @@ export const StoredRunSchema = z.object({
   pairMs: z.number().int(),
   totalMs: z.number().int(),
   traceId: z.string().min(1).nullable(),
-  widthProbes: z.number().int().nonnegative(),
+  widthProbes: z.number().int().positive().nullable(),
 })
 
 export type StoredRun = z.infer<typeof StoredRunSchema>

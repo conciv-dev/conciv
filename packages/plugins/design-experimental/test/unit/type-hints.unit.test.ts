@@ -146,7 +146,13 @@ describe('a typography the design states is read against the type the page rende
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const design = designed(input.size)
     const cssom = styled(input.properties)
-    const measured: Measured = {width: 1280, dom: page, cssom, stamps: NO_STAMPS}
+    const measured: Measured = {
+      width: 1280,
+      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      dom: page,
+      cssom,
+      stamps: NO_STAMPS,
+    }
     const hints = readHints({
       design,
       page,

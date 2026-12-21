@@ -110,7 +110,7 @@ export const runs = sqliteTable('runs', {
   pairMs: integer('pair_ms').notNull(),
   totalMs: integer('total_ms').notNull(),
   traceId: text('trace_id'),
-  widthProbes: integer('width_probes').notNull().default(0),
+  widthProbes: integer('width_probes'),
   at: integer('at').notNull(),
 })
 
