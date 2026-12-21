@@ -9,6 +9,14 @@ export const UnreadSchema = z.object({facts: z.array(UnreadFactSchema).min(1), r
 
 export type Unread = z.infer<typeof UnreadSchema>
 
+export const UnservedSchema = z.object({
+  width: z.number().int().positive(),
+  instead: z.number().int().positive().nullable(),
+  reason: z.string().min(1),
+})
+
+export type Unserved = z.infer<typeof UnservedSchema>
+
 export type Tree<N> = {
   readonly root: N
   readonly byKey: Readonly<Record<string, N>>

@@ -1,5 +1,6 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
+import {designErrors} from '../errors/errors.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
 import {
   contentMoved,
@@ -14,9 +15,9 @@ import {
 import type {DomNode, FomNode} from '../model/nodes.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
-import type {Answer, Deadline, Tree} from '../model/tree.js'
+import type {Answer, Deadline, Tree, Unserved} from '../model/tree.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
-import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from './tolerances.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
 import {ChosenStrategies} from '../services/chosen.js'
 import {DesignSource} from '../services/design-source.js'
@@ -41,6 +42,7 @@ export type SettleInput = {
 
 export type SettleAnswer = Answer<Mapping> & {
   readonly paired: boolean
+  readonly unserved: readonly Unserved[]
   readonly design: Tree<FomNode>
   readonly page: Tree<DomNode> | null
   readonly stamps: readonly PageStamp[]
@@ -63,6 +65,18 @@ const UNMEASURED: Revision = 'unmeasured'
 const UNWRITTEN: Revision = 'unwritten'
 
 const NOTHING_LEFT = 0
+
+const NOTHING_UNSERVED = 0
+
+const sayUnserved = (input: {readonly route: string; readonly design: string}, unserved: readonly Unserved[]) =>
+  unserved.length === NOTHING_UNSERVED
+    ? Effect.void
+    : Log.warn('design could not measure the page at every width the design states', {
+        route: input.route,
+        design: input.design,
+        unserved: unserved.map((one) => `${one.width}: ${one.reason}`),
+        instead: unserved.map((one) => one.instead),
+      })
 
 const emptyMapping = (previous: Mapping | null): Mapping =>
   reviveMapping({edges: [], standings: [], revision: previous?.revision ?? UNMEASURED, fingerprints: null})
@@ -93,7 +107,13 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     stabiliser: yield* Stabiliser,
   }
   const target = {route: input.page.route, design: input.design}
-  const left = yield* source.read(input.document === null ? {ref: input.design} : {pasted: input.document})
+  const designMs = Math.max(NOTHING_LEFT, input.deadline.ms - MEASURE_RESERVE.ms)
+  const left = yield* source.read(input.document === null ? {ref: input.design} : {pasted: input.document}).pipe(
+    Effect.timeoutOrElse({
+      duration: designMs,
+      orElse: () => Effect.fail(designErrors.DEADLINE_PASSED({ms: designMs})),
+    }),
+  )
   const readAt = yield* Clock.currentTimeMillis
   const widths = designWidths(left, input.widths)
   const measured = yield* measurer.read({
@@ -104,6 +124,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
   })
   const measuredAt = yield* Clock.currentTimeMillis
+  yield* sayUnserved({route: input.page.route, design: input.design.file}, measured.unserved)
   const stored = yield* store.read(target)
   const [first] = measured.value
   if (first === undefined) {
@@ -118,6 +139,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       complete: false,
       pending: measured.pending,
       paired: false,
+      unserved: measured.unserved,
       design: left,
       page: null,
       stamps: NO_STAMPS,
@@ -143,6 +165,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       complete: measured.complete,
       pending: measured.pending,
       paired: false,
+      unserved: measured.unserved,
       design: left,
       page: first.dom,
       stamps: first.stamps,
@@ -180,6 +203,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       complete: false,
       pending: measured.pending,
       paired: false,
+      unserved: measured.unserved,
       design: left,
       page: first.dom,
       stamps: first.stamps,
@@ -230,6 +254,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     complete: settled.complete && measured.complete,
     pending: [...settled.pending, ...measured.pending],
     paired: true,
+    unserved: measured.unserved,
     design: left,
     page: first.dom,
     stamps: first.stamps,

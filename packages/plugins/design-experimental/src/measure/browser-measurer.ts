@@ -6,19 +6,24 @@ import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Answer, Deadline, Tree} from '../model/tree.js'
+import type {Deadline, Tree, Unserved} from '../model/tree.js'
 import {MEASURE_OPERATION, MeasurementSchema, type Measurement} from '../page/measurement.js'
 import {STAMPS_OPERATION, StampingSchema, type PageStamp} from '../page/stamps.js'
-import {Measurer} from '../services/measurer.js'
+import {Measurer, type Reading} from '../services/measurer.js'
 import type {CallerSession} from '../services/session.js'
 import type {PageRef} from '../tools/schemas.js'
 
 export type Pages = Pick<PluginContext, 'rpc' | 'browserTabs'>
 
-const NOTHING_MISSED = 0
+const NOTHING_UNSERVED = 0
+
+const UNANSWERED = 'the page did not answer inside the time this call had left to measure it'
 
 const pendingWidths = (widths: readonly number[]): readonly Ref[] =>
   widths.map((width) => ({model: 'dom', key: `width:${width}`}))
+
+const unansweredWidths = (widths: readonly number[]): readonly Unserved[] =>
+  widths.map((width) => ({width, instead: null, reason: UNANSWERED}))
 
 const readDomTree = (root: DomNode): Tree<DomNode> => {
   const byKey: Record<string, DomNode> = {}
@@ -70,7 +75,12 @@ const browserMeasurer = (ctx: Pages): Measurer => ({
           Effect.timeoutOption(input.deadline.ms),
         )
       if (Option.isNone(answered))
-        return {value: [], complete: false, pending: pendingWidths(input.widths)} satisfies Answer<readonly Measured[]>
+        return {
+          value: [],
+          complete: false,
+          pending: pendingWidths(input.widths),
+          unserved: unansweredWidths(input.widths),
+        } satisfies Reading
       const reading = MeasurementSchema.safeParse(answered.value)
       if (!reading.success) return yield* Effect.fail(unreadable(input.page, z.prettifyError(reading.error)))
       const measured = readMeasured(reading.data)
@@ -78,9 +88,10 @@ const browserMeasurer = (ctx: Pages): Measurer => ({
         return yield* Effect.fail(unreadable(input.page, 'the page sent styles with no root element'))
       return {
         value: measured,
-        complete: reading.data.missed.length === NOTHING_MISSED,
-        pending: pendingWidths(reading.data.missed),
-      } satisfies Answer<readonly Measured[]>
+        complete: reading.data.unserved.length === NOTHING_UNSERVED,
+        pending: [],
+        unserved: reading.data.unserved,
+      } satisfies Reading
     }),
 })
 

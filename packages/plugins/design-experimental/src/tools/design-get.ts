@@ -82,6 +82,7 @@ export const designGetTool = (input: {
         pins: readPins(settled.value),
         complete: settled.complete,
         pending: [...settled.pending],
+        unserved: [...settled.unserved],
         unread: settled.design.unread ?? null,
       }
       return {output: GetOutputSchema.parse(output)}

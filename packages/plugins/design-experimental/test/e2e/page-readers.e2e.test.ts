@@ -39,14 +39,16 @@ describe('the readers tell a declared zero from a property the page never declar
 })
 
 describe('a width the page cannot be shown at is reported, never guessed', () => {
-  test('with no viewport plugin to show it, a phone width is measured nowhere and comes back as missed, so the engine reports it pending', async () => {
+  test('with no viewport plugin to show it, a phone width comes back unserved with the reason it could not be served, and the page is still measured at the width it already has', async () => {
     const asked = 390
     const before = document.documentElement.clientWidth
 
     const measurement = await measurePage({widths: [asked]}, {operations: [], signal: new AbortController().signal})
 
-    expect(measurement.measured).toEqual([])
-    expect(measurement.missed).toEqual([asked])
+    expect(measurement.unserved).toMatchObject([
+      {width: asked, instead: before, reason: expect.stringContaining('no viewport operation')},
+    ])
+    expect(measurement.measured.map((one) => one.width)).toEqual([before])
     expect(document.documentElement.clientWidth).toBe(before)
   })
 })
