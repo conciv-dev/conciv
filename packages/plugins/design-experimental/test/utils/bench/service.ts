@@ -1,11 +1,11 @@
-import {Context, type Effect} from 'effect'
+import type {Effect} from 'effect'
 import {z} from 'zod'
-import type {DesignError} from '../errors/errors.js'
-import type {EdgeKind} from '../model/edge.js'
-import type {AnyNode, CssomNode} from '../model/nodes.js'
-import {RefSchema} from '../model/ref.js'
-import type {Tree} from '../model/tree.js'
-import type {Pairing} from './pair.js'
+import type {DesignError} from '../../../src/errors/errors.js'
+import type {EdgeKind} from '../../../src/model/edge.js'
+import type {AnyNode, CssomNode} from '../../../src/model/nodes.js'
+import {RefSchema} from '../../../src/model/ref.js'
+import type {Tree} from '../../../src/model/tree.js'
+import type {Pairing} from '../../../src/services/pair.js'
 
 const CountSchema = z.number().int().nonnegative()
 
@@ -20,8 +20,6 @@ export const GoldLinkSchema = z.strictObject({
 export type GoldLink = z.infer<typeof GoldLinkSchema>
 
 export const SideSchema = z.enum(['left', 'right'])
-
-export type Side = z.infer<typeof SideSchema>
 
 export const EditSchema = z.discriminatedUnion('does', [
   z.strictObject({does: z.literal('rename'), side: SideSchema, target: RefSchema, to: z.string().trim().min(1)}),
@@ -92,8 +90,6 @@ export const PairedPageSchema = z.strictObject({
   challenger: PlacedSchema,
 })
 
-export type PairedPage = z.infer<typeof PairedPageSchema>
-
 export const ContestSchema = z.strictObject({
   pages: z.array(PairedPageSchema).readonly(),
   won: CountSchema,
@@ -111,5 +107,3 @@ export type Bench = {
   }) => Effect.Effect<Report, DesignError>
   readonly compare: (input: {readonly base: Report; readonly challenger: Report}) => Effect.Effect<Contest, DesignError>
 }
-
-export const Bench = Context.Service<Bench>('@conciv/plugin-design-experimental/services/Bench')

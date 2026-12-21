@@ -1,8 +1,8 @@
 import {Effect, Layer} from 'effect'
-import {designErrors} from '../errors/errors.js'
-import type {FomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
-import {DesignSource} from '../services/design-source.js'
+import {designErrors} from '../../../src/errors/errors.js'
+import type {FomNode} from '../../../src/model/nodes.js'
+import type {Tree} from '../../../src/model/tree.js'
+import {DesignSource} from '../../../src/services/design-source.js'
 import {CORPUS_PAGES, loadDesignTree, readFomDocument} from './corpus.js'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))

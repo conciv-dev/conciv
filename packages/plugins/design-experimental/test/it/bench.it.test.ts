@@ -1,14 +1,14 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {corpusBench} from '../../src/bench/bench.js'
-import {applyEdit} from '../../src/bench/edits.js'
+import {corpusBench} from '../utils/bench/bench.js'
+import {applyEdit} from '../utils/bench/edits.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
 import {readPlaced} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
-import type {Edit} from '../../src/services/bench.js'
-import {loadCorpusPage} from '../../src/corpus/corpus.js'
+import type {Edit} from '../utils/bench/service.js'
+import {loadCorpusPage} from '../utils/corpus/corpus.js'
 
 describe('the bench', () => {
   it('counts every outcome apart, repeats itself, and flips only where a rename or a wrap moved a pair', async () => {

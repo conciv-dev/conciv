@@ -1,5 +1,4 @@
 export {Anchor} from './anchor.js'
-export {Bench} from './bench.js'
 export {Candidates} from './candidates.js'
 export {ChosenStrategies} from './chosen.js'
 export {Carrier} from './carrier.js'

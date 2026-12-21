@@ -1,8 +1,8 @@
 import {Effect, Layer, Option} from 'effect'
-import {designErrors} from '../errors/errors.js'
-import type {Unserved} from '../model/tree.js'
-import {Measurer, type Reading} from '../services/measurer.js'
-import type {PageRef} from '../tools/schemas.js'
+import {designErrors} from '../../../src/errors/errors.js'
+import type {Unserved} from '../../../src/model/tree.js'
+import {Measurer, type Reading} from '../../../src/services/measurer.js'
+import type {PageRef} from '../../../src/tools/schemas.js'
 import {CORPUS_PAGES, loadPageSides} from './corpus.js'
 
 const NOTHING_UNSERVED = 0

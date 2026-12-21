@@ -1,5 +1,5 @@
 import {Effect} from 'effect'
-import {corpusBench} from '../../src/bench/bench.js'
+import {corpusBench} from './bench/bench.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {KEPT_FRAMING, KEPT_NEARNESS, measureNearness, measureOverlap} from '../../src/pairing/geometry.js'
 import {CANDIDATES_KEPT} from '../../src/pairing/pair.js'
@@ -10,9 +10,9 @@ import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import type {TextStrategy} from '../../src/pairing/text.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {fitTermsWith, TERM_NAMES, type FittedText} from '../../src/pairing/weights.js'
-import type {Edit, LabelledPage, PageScore} from '../../src/services/bench.js'
+import type {Edit, LabelledPage, PageScore} from './bench/service.js'
 import type {Candidacy} from '../../src/services/candidates.js'
-import {loadCorpus} from '../../src/corpus/corpus.js'
+import {loadCorpus} from './corpus/corpus.js'
 import {measureDependence, type Dependence, type Sample} from './dependence.js'
 
 export const REFERENCE_RATE: Readonly<Record<string, number>> = {
