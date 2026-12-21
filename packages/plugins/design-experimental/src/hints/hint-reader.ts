@@ -12,6 +12,7 @@ import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
+import {hasArea} from '../pairing/placement.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import type {Unit} from '../resolve/unit-fit.js'
@@ -278,8 +279,15 @@ const observedPad = (input: {
   const stated = statedPad(input.style, input.side)
   if (stated !== null) return stated
   if (input.insets === null || !input.tellable.has(input.side)) return null
-  const inset = input.insets[input.side]
-  return inset < -lengthPx ? null : inset
+  return input.insets[input.side]
+}
+
+const containsItsChildren = (insets: Insets): boolean => INSET_SIDES.every((side) => insets[side] >= -lengthPx)
+
+const readContainedInsets = (outer: Box, inner: Box | null): Insets | null => {
+  if (inner === null) return null
+  const insets = readInsets(outer, inner)
+  return containsItsChildren(insets) ? insets : null
 }
 
 const readPad = (input: {
@@ -292,9 +300,8 @@ const readPad = (input: {
 }): readonly Hint[] => {
   const wanted = input.layout.padding
   if (wanted === null) return []
-  const inside = input.dom.children
-  const inner = hugs(inside.map((child) => child.box))
-  const insets = inner === null ? null : readInsets(input.dom.box, inner)
+  const inside = input.dom.children.filter(hasArea)
+  const insets = readContainedInsets(input.dom.box, hugs(inside.map((child) => child.box)))
   const tellable = sidesTheBoxesCanTell({layout: input.layout, inside: inside.length})
   const resolve = (property: string, px: number) =>
     readAmounted({

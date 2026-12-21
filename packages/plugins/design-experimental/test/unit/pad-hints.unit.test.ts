@@ -237,6 +237,32 @@ describe('a padding is read from what the page states, side by side', () => {
     ).toEqual([])
   })
 
+  it('leaves a child with no area out of the hug, so a hidden element parked at the page origin asks nothing of any side', () => {
+    expect(
+      read({
+        padding: EVEN,
+        children: [
+          {x: 0, y: 0, w: 0, h: 0},
+          {x: 16, y: 16, w: 568, h: 40},
+        ],
+        properties: {},
+      }),
+    ).toEqual([])
+  })
+
+  it('asks nothing of the side opposite a child that escapes the box, because the boxes that overflow one side describe no content edge at all', () => {
+    expect(
+      read({
+        padding: EVEN,
+        children: [
+          {x: 16, y: -10, w: 200, h: 50},
+          {x: 300, y: 40, w: 284, h: 20},
+        ],
+        properties: {},
+      }),
+    ).toEqual([])
+  })
+
   it('asks nothing of a side whose children reach outside the box, because a negative inset is not a padding', () => {
     expect(
       read({
