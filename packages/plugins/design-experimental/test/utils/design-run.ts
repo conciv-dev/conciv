@@ -172,6 +172,7 @@ export type RunRecord = {
   readonly facts: RunRow
   readonly paired: boolean
   readonly complete: boolean
+  readonly edges: number
   readonly matched: number
   readonly tentative: number
   readonly lost: number
@@ -474,6 +475,7 @@ const runDesign = (input: RunInput) =>
       facts: row,
       paired: settled.paired,
       complete: settled.complete,
+      edges: mapping.edges.length,
       matched: standing(mapping, 'matched'),
       tentative: standing(mapping, 'tentative'),
       lost: standing(mapping, 'lost'),
@@ -540,7 +542,7 @@ export const sweepDesign = (input: {
   readonly directory: string
   readonly run: RunInput
   readonly scenarios: readonly Scenario[]
-  readonly keep?: (record: RunRecord) => void
+  readonly keep?: (label: string, record: RunRecord) => void
 }): Promise<readonly Differential[]> =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -548,7 +550,7 @@ export const sweepDesign = (input: {
       for (const [at, scenario] of input.scenarios.entries()) {
         const directory = join(input.directory, `scenario-${String(at)}`)
         const baseline = yield* runIn({project: input.project, directory, run: input.run, deviation: null})
-        input.keep?.(baseline)
+        input.keep?.(`${scenario.named} baseline`, baseline)
         const settled = yield* runIn({
           project: input.project,
           directory,
@@ -564,7 +566,7 @@ export const sweepDesign = (input: {
             page: deviatedPage(scenario.deviation),
           }),
         }
-        input.keep?.(against)
+        input.keep?.(`${scenario.named} deviated`, against)
         differentials.push({named: scenario.named, baseline, deviated: against})
       }
       return differentials
@@ -654,17 +656,19 @@ const touchedLines = (touched: Touched | null): readonly string[] => {
 
 export const formatRun = (record: RunRecord): string =>
   [
-    `${record.design.file} ${record.design.node} at ${record.route}, ${record.verdict}`,
+    `run ${record.design.file} ${record.design.node} at ${record.route}, ${record.verdict}`,
     `revision ${record.revision} by ${record.by}, paired ${String(record.paired)}`,
     `slots nearness=${record.facts.nearness} assignment=${record.facts.assignment} text=${record.facts.textStrategy} structure=${record.facts.structure}`,
     `alignmentPx=${record.facts.alignmentPx} lengthPx=${record.facts.lengthPx} flatAreaDeltaE2000=${record.facts.flatAreaDeltaE2000}`,
     `design ${record.facts.designHash.slice(0, 12)} page ${record.facts.pageHash.slice(0, 12)}`,
-    `paired matched=${record.matched} tentative=${record.tentative} lost=${record.lost} orphan=${record.orphan} unpaired=${record.unpairedLeft}/${record.unpairedRight}`,
+    `solve edges=${record.edges} matched=${record.matched} tentative=${record.tentative} lost=${record.lost} orphan=${record.orphan} unpaired=${record.unpairedLeft}/${record.unpairedRight} complete=${String(record.complete)}`,
     `scored much=${record.counts.much} noticeably=${record.counts.noticeably} pins=${record.counts.pins} other=${record.counts.other}`,
     `hints ${Object.entries(record.hints)
       .map(([kind, count]) => `${kind}=${count}`)
       .join(' ')}`,
-    ...record.findings.map((finding) => `  ${finding.design}/${finding.page} ${finding.kind}: ${stated(finding)}`),
+    ...record.findings.map(
+      (finding) => `  finding ${finding.design}/${finding.page} ${finding.kind}: ${stated(finding)}`,
+    ),
     ...touchedLines(record.touched),
     ...record.targets.map(
       (target) =>
@@ -672,3 +676,14 @@ export const formatRun = (record: RunRecord): string =>
     ),
     ...record.gaps.map((gap) => `  gap ${gap}`),
   ].join('\n')
+
+const RECORD_MARK = 'DESIGN-RUN'
+
+export const printRecord = (label: string, record: RunRecord): void => {
+  console.log(
+    formatRun(record)
+      .split('\n')
+      .map((line) => `${RECORD_MARK} ${label} | ${line.trimStart()}`)
+      .join('\n'),
+  )
+}

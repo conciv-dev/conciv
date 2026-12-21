@@ -6,6 +6,7 @@ import {
   CHANNELS,
   formatRun,
   movedBetween,
+  printRecord,
   sweepDesign,
   type Channel,
   type Deviation,
@@ -64,6 +65,7 @@ describe('the check reports where the page departs from the design it was built 
       directory: tempDir('design-thesis-baseline-'),
       run: {route: ROUTE, design: DESIGN, by: 'test'},
     })
+    printRecord('baseline', baseline)
     expect(baseline.paired).toBe(true)
     expect(baseline.revision).toBe('1')
     expect(baseline.facts.structure).toBe('flat-assignment')
@@ -87,6 +89,7 @@ describe('the check reports where the page departs from the design it was built 
       directory: tempDir('design-thesis-deviated-'),
       run: {route: ROUTE, design: DESIGN, by: 'test'},
       scenarios,
+      keep: printRecord,
     })
 
     for (const {named, baseline: held, deviated} of differentials) {
