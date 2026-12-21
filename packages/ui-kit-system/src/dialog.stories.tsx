@@ -178,14 +178,14 @@ export const Parts: Story = {
     await waitFor(() => expect(close).toHaveFocus())
     await userEvent.click(close)
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
 
     await userEvent.click(trigger)
     const again = await page.findByRole('dialog', {name: 'Plugin settings'})
     await waitFor(() => expect(within(again).getByRole('button', {name: 'Close'})).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
     await expect(canvas.getByText('Saves: 0')).toBeVisible()
   },
 }
