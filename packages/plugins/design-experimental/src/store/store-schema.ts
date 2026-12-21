@@ -45,6 +45,8 @@ export const observations = sqliteTable(
     width: integer('width').notNull(),
     widthFrom: integer('width_from').notNull(),
     widthTo: integer('width_to').notNull(),
+    widthFromEdge: text('width_from_edge').notNull().default('range'),
+    widthToEdge: text('width_to_edge').notNull().default('range'),
     parentKey: text('parent_key'),
     name: text('name'),
     boxX: real('box_x'),
@@ -108,6 +110,7 @@ export const runs = sqliteTable('runs', {
   pairMs: integer('pair_ms').notNull(),
   totalMs: integer('total_ms').notNull(),
   traceId: text('trace_id'),
+  widthProbes: integer('width_probes').notNull().default(0),
   at: integer('at').notNull(),
 })
 

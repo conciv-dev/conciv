@@ -1,4 +1,8 @@
-export type IntervalEdge = 'range' | 'declared' | 'declared-unproved' | 'bisected'
+import {z} from 'zod'
+
+export const IntervalEdgeSchema = z.enum(['range', 'declared', 'declared-unproved', 'bisected'])
+
+export type IntervalEdge = z.infer<typeof IntervalEdgeSchema>
 
 export type WidthRange = {readonly from: number; readonly to: number}
 

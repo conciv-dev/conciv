@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {readFingerprint, UnservedSchema} from '../model/tree.js'
+import {IntervalEdgeSchema} from './intervals.js'
 import {PageStampSchema} from './stamps.js'
 
 export const MEASURE_OPERATION = 'design-experimental.measure'
@@ -72,8 +73,6 @@ const TakenSchema = z.discriminatedUnion('how', [
 ])
 
 export type Taken = z.infer<typeof TakenSchema>
-
-const IntervalEdgeSchema = z.enum(['range', 'declared', 'declared-unproved', 'bisected'])
 
 const IntervalSchema = z.strictObject({
   from: z.number().int().positive(),

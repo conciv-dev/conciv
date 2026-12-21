@@ -194,7 +194,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     } satisfies SettleAnswer
   }
   const observation = observationOfWidth(first.width)
-  const interval = {width: Math.round(first.width), from: first.interval.from, to: first.interval.to}
+  const interval = {width: Math.round(first.width), ...first.interval}
   const seen = yield* store.seen(target)
   const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
   const previous = known ? stored : null
@@ -285,6 +285,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       totalMs: pairedAt - startedAt,
     },
     traceId: span === null ? null : span.traceId,
+    widthProbes: measured.probes,
   }
   const revision = yield* store.write({
     ...target,
@@ -302,6 +303,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     pageNodes: Object.keys(first.dom.byKey).length,
     width: first.width,
     interval: `${String(interval.from)}-${String(interval.to)}`,
+    intervalEdges: `${interval.fromEdge}/${interval.toEdge}`,
     intervals: measured.value.length,
     probes: measured.probes,
     revision: settled.value.revision,
