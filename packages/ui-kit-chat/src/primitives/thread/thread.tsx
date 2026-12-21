@@ -195,6 +195,7 @@ function VirtualMessages(props: {
   }
   const virtualizer = createThreadVirtualizer({
     scrollElement: () => props.internal.element(),
+    rowList: () => spacer(),
     count: turnCount,
     keyAt: (index) => items()[index]?.key,
     estimateSizeAt: (index) => settledEstimate(index)?.height ?? ROW_ESTIMATE_PX,

@@ -23,7 +23,6 @@ import {
 } from '@tanstack/solid-virtual'
 
 const NEAR_START_VIEWPORTS = 3
-const LANDING_CORRECTIONS = 8
 const GLIDE_VIEWPORTS = 2
 const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
 
@@ -69,6 +68,7 @@ function observeAncestry(observer: MutationObserver, element: HTMLElement, obser
 
 export type ThreadVirtualizerConfig = {
   scrollElement: Accessor<HTMLElement | undefined>
+  rowList: Accessor<HTMLElement | undefined>
   count: Accessor<number>
   keyAt: (index: number) => string | undefined
   estimateSizeAt: (index: number) => number
@@ -99,7 +99,6 @@ export type ThreadVirtualizer = {
 
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
   let landedOffset: number | undefined
-  let corrections = 0
   let lastReaderTop = 0
   const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
 
@@ -119,9 +118,12 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     setReader({scrolling: false})
   }
 
-  const landAt = (element: HTMLElement, offset: number): void => {
-    writeScroll(offset, 'auto')
+  const pinToEnd = (element: HTMLElement): void => {
+    if (element.scrollHeight - element.clientHeight - element.scrollTop > SCROLL_END_THRESHOLD_PX) {
+      element.scrollTop = element.scrollHeight
+    }
     landedOffset = element.scrollTop
+    lastReaderTop = landedOffset
     instance.scrollOffset = landedOffset
     restingAnchor = {mode: 'resume-following'}
     syncAtEnd()
@@ -132,29 +134,11 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     !liveAtEnd() &&
     (readerInput.state() === 'touched' || readerInput.state() === 'holding')
 
-  const endOffset = (): number | undefined => {
-    const lastIndex = config.count() - 1
-    return lastIndex < 0 ? undefined : instance.getOffsetForIndex(lastIndex, 'end')?.[0]
-  }
-
   const landOnEnd = (): void => {
-    if (readerWentSomewhere()) return
+    if (readerWentSomewhere() || readerInput.state() === 'gliding-to-end') return
     const element = config.scrollElement()
-    if (!element?.isConnected) return
-    instance._willUpdate()
-    const target = endOffset()
-    if (target === undefined) return
-    corrections = LANDING_CORRECTIONS
-    landAt(element, target)
-  }
-
-  const correctLanding = (): void => {
-    if (corrections <= 0 || !landingIsOurs()) return
-    const element = config.scrollElement()
-    const target = endOffset()
-    if (!element?.isConnected || target === undefined || target <= (landedOffset ?? 0)) return
-    corrections -= 1
-    landAt(element, target)
+    if (!element?.isConnected || config.count() === 0) return
+    pinToEnd(element)
   }
 
   const returnToEnd = (): void => {
@@ -353,13 +337,13 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (start !== undefined) untrack(config.onNearStart)
   }
 
-  const onViewportResized = (): void => {
+  const onThreadResized = (): void => {
     const element = config.scrollElement()
-    if (!element?.isConnected || readerInput.state() === 'holding' || !stillOnTheLanding(element)) {
+    if (!element?.isConnected || readerInput.state() === 'holding' || !landingIsOurs()) {
       syncAtEnd()
       return
     }
-    landAt(element, element.scrollHeight - element.clientHeight)
+    pinToEnd(element)
   }
 
   const sync = () => {
@@ -370,7 +354,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       virtualItems.every((item) => instance.itemSizeCache.has(item.key) || untrack(() => config.exactAt(item.index))),
     )
     syncAtEnd()
-    correctLanding()
   }
 
   const update = () => {
@@ -391,7 +374,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   createEffect(() => {
     const element = config.scrollElement()
-    createResizeObserver(element, onViewportResized)
+    createResizeObserver(() => [element, config.rowList()], onThreadResized)
     if (element) {
       lastReaderTop = element.scrollTop
       makeEventListener(element, 'scroll', onScrolled, {passive: true})
