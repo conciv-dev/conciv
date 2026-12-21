@@ -1,5 +1,5 @@
 import {Show} from 'solid-js'
-import {Panel, Plugin, Slot, usePanel} from '@conciv/frontend-plugin-api'
+import {Panel, Plugin, SettingsPage, Slot, usePanel} from '@conciv/frontend-plugin-api'
 import type {ShellPlugin} from './mount-shell.js'
 
 export const ledgerPlugin: ShellPlugin = {
@@ -12,6 +12,11 @@ export const ledgerPlugin: ShellPlugin = {
         region: 'pane',
         list: () => [{id: 'ledger', title: 'Ledger', pinned: true}],
         render: () => <LedgerPanel />,
+      })
+      ctx.add(SettingsPage, {
+        id: 'ledger',
+        title: 'Ledger settings',
+        render: () => <p>The ledger settings page</p>,
       })
       ctx.add(Slot, {
         at: 'page.overlay',
@@ -26,6 +31,9 @@ export const ledgerPlugin: ShellPlugin = {
                 </button>
                 <button type="button" onClick={() => ctx.layout.hide(key, session())}>
                   Hide ledger
+                </button>
+                <button type="button" onClick={() => ctx.layout.settings('ledger')}>
+                  Open the ledger settings
                 </button>
                 <button type="button" onClick={() => ctx.layout.draft('Set up the project')}>
                   Draft the setup

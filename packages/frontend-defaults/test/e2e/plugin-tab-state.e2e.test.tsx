@@ -12,7 +12,7 @@ import {choosePlace} from '../utils/launcher-place.js'
 import {PANE_SESSION} from '../utils/sample-data.js'
 
 describe('a plugin works the layout', () => {
-  test('its tab is open while listed once the widget opens, visible while active in the open widget, and closed while the widget is closed, and a draft it opens starts a new session whose composer holds the prompt, unsent, and hiding its tab leaves a minimized widget minimized', async () => {
+  test('its tab is open while listed once the widget opens, visible while active in the open widget, and closed while the widget is closed, and a draft it opens starts a new session whose composer holds the prompt, unsent, hiding its tab leaves a minimized widget minimized, and the settings page it opens from a minimized settings screen shows the widget again', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     await mountShell({engine, initialEntries: ['/'], plugins: [ledgerPlugin]})
@@ -59,6 +59,14 @@ describe('a plugin works the layout', () => {
     await user.click(screen.getByRole('button', {name: 'Hide ledger'}))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.getByText('Ledger: closed')).toBeVisible()
+
+    await user.click(screen.getByRole('button', {name: 'Open the ledger settings'}))
+    expect(await screen.findByText('The ledger settings page')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Close chat'}))
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Open the ledger settings'}))
+    expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    expect(screen.getByText('The ledger settings page')).toBeVisible()
   })
 
   test('the user turns reduced motion off while the widget is open: its tab stays open, never opening; a drawer that closes says closing, then closed, and opening, then open, and a panel closed right after it leaves the dock ends closed', async () => {
