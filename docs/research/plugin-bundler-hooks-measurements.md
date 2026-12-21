@@ -603,3 +603,72 @@ merely imported.
 **Not measured.** Any of the three in dev/watch mode, their behaviour with the built-in's half when the app is not in
 this monorepo, and whether an unresolved `@conciv/hooks/*` specifier (rollup and esbuild had it external here) would
 fail a real app's build rather than warn.
+
+## Q13 — can a Turbopack app import an injected module by a path inside the app root?
+
+Q6 and the spike recorded that an absolute path **outside** the app root fails, a `virtual:` id is external, and
+`resolveAlias` maps a specifier to a specifier — the three findings that make `@conciv/unplugin` manufacture a package
+in the app's `node_modules`. Nobody had tried a path **inside** the root.
+
+**Measured in** `e2e/nextjs`, with probe modules written to `.conciv/hooks/` — the state directory
+(`CONCIV_STATE_DIR` in `@conciv/types/state-types`), which the repo already gitignores (`.gitignore:17 .conciv/`) and
+whose own `.gitignore` ignores everything in it. Each probe pushes its name onto `globalThis.__insideRoot`; the
+imports were written into `instrumentation-client.ts` (at the app root, so a relative specifier is `./…`) and into
+`app/probes.tsx` (one level down, so `../…`), and a browser read the global back after a page load. Servers on
+port 31802, `rm -rf .next` before each start.
+
+### Turbopack (`next dev`)
+
+| shape                        | specifier                                             | build  | evaluated |
+| ---------------------------- | ----------------------------------------------------- | ------ | --------- |
+| relative, same directory     | `./.conciv/hooks/probe-relative.js`                   | yes    | **yes**   |
+| relative, one level down     | `../.conciv/hooks/probe-loader.js`                    | yes    | **yes**   |
+| server-relative              | `/.conciv/hooks/probe-rootpath.js`                    | yes    | **yes**   |
+| absolute inside the app root | `/Users/…/e2e/nextjs/.conciv/hooks/probe-absolute.js` | **no** | —         |
+
+The absolute one fails the module it is written into:
+
+```
+⨯ ./e2e/nextjs/instrumentation-client.ts
+Error: Module not found: Can't resolve '/Users/…/e2e/nextjs/.conciv/hooks/probe-absolute.js'
+```
+
+so the earlier finding generalises: Turbopack refuses an absolute filesystem path whether or not it is inside the app
+root. With that import removed, the other three resolved and the page reported
+`["relative", "rootpath", "loader"]` — all three modules actually ran.
+
+### webpack (`next dev --webpack`)
+
+All four shapes build and evaluate, the absolute one included: `["relative", "absolute", "rootpath", "loader"]`.
+
+### The server-relative shape is Next's own convention
+
+Not guessed. Next's webpack config says so where it sets `resolve.roots`:
+
+```js
+// Resolve server-relative imports (e.g. `/styles/foo`) from the app
+// directory. Webpack defaults this to `context`; Rspack needs it explicit.
+```
+
+so `/x` is resolved from the app directory, and the readout above shows Turbopack honours the same shape.
+
+### The dot-directory does not bite
+
+`.conciv/` is resolved and evaluated by both bundlers, and a change to a probe inside it is picked up: editing
+`probe-relative.js` between page loads moved the reported value from `relative-v2` to `relative-v3` on webpack and
+again on Turbopack. What is worth knowing anyway: that directory also holds the engine's database, socket record and
+lock, so build inputs would sit beside runtime state, and its own `.gitignore` ignores everything, so a half written
+there is invisible to git by default rather than by the host's choice.
+
+**Conclusion. Yes** — a path inside the app root works, under two shapes, and the staged `@conciv/hooks` package can be
+replaced by either: the server-relative `/<dir>/<plugin>.js`, which is identical text for every module and is Next's
+documented convention on both bundlers, or a relative specifier, which both injectors can compute because each knows
+the module it is transforming (`id` in the unplugin transform, `resourcePath` in the loader). The absolute path must
+not be used: Turbopack refuses it. Replacing the staging removes the four defects recorded against it — clobbering a
+real package of that name, two plugins colliding on a basename, two dev servers pruning each other's files, and a
+read-only or PnP tree getting nothing.
+
+**Not measured.** The same shapes on Vite, rollup, esbuild and rspack, where the injection already works through a
+package specifier; `next build` rather than `next dev`; and whether a server-relative import resolves when the app
+sets a `turbopack.root` above the project, which is the case this repo's monorepo hits for Turbopack's own root
+inference.
