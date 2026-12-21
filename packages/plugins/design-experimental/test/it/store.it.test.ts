@@ -41,6 +41,8 @@ describe('the mapping the store keeps', () => {
 
   const OBSERVATION = 'w1280'
 
+  const OBSERVED_WIDTH = 1280
+
   const RUN_NEVER_WRITTEN = 9999
 
   const RUN: RunFacts = {
@@ -129,7 +131,6 @@ describe('the mapping the store keeps', () => {
     fingerprint,
     appearance,
     unitKey: null,
-    facts: null,
   })
 
   const NODES: readonly SeenNode[] = [
@@ -275,7 +276,10 @@ describe('the mapping the store keeps', () => {
           .select()
           .from(observations)
           .where(eq(observations.object, objectId({target: {project: PROJECT, ...TARGET}, model: 'dom', key: '1'})))
-        const edgeRows = yield* db.select().from(edges).where(eq(edges.leftKey, 'a'))
+        const edgeRows = yield* db
+          .select()
+          .from(edges)
+          .where(eq(edges.leftObject, objectId({target: {project: PROJECT, ...TARGET}, model: 'fom', key: 'a'})))
         return {rows, sightings, edgeRows, seen: yield* store.seen(TARGET)}
       }),
     )
@@ -290,7 +294,7 @@ describe('the mapping the store keeps', () => {
       'fom:c',
       'fom:d',
     ])
-    expect(kept.sightings.map((row) => [row.observation, row.fingerprint, row.boxW])).toEqual([[OBSERVATION, 'd1', 10]])
+    expect(kept.sightings.map((row) => [row.width, row.fingerprint, row.boxW])).toEqual([[OBSERVED_WIDTH, 'd1', 10]])
     expect(kept.edgeRows.map((row) => row.rightObject)).toEqual([derived])
     expect(kept.seen['dom:1']).toBe('d1')
   })
@@ -302,7 +306,11 @@ describe('the mapping the store keeps', () => {
         const first = yield* db.select().from(objects).where(eq(objects.key, 'a'))
         const again = yield* store.write(wrote(MAPPING))
         const second = yield* db.select().from(objects).where(eq(objects.key, 'a'))
-        const rows = yield* db.select().from(edges).where(eq(edges.leftKey, 'a')).orderBy(edges.seq)
+        const rows = yield* db
+          .select()
+          .from(edges)
+          .where(eq(edges.leftObject, objectId({target: {project: PROJECT, ...TARGET}, model: 'fom', key: 'a'})))
+          .orderBy(edges.seq)
         const runRows = yield* db.select().from(runs).orderBy(runs.id)
         const settingsRows = yield* db.select().from(settings)
         return {once, again, first, second, rows, runRows, settingsRows}
@@ -771,13 +779,13 @@ describe('the mapping the store keeps', () => {
           leftObject: row?.leftObject ?? '',
           rightObject: row?.rightObject ?? '',
         }
+        const unpaired = (key: string) => objectId({target: {project: PROJECT, ...TARGET}, model: 'dom', key})
         const halfEdge = yield* Effect.exit(
           db.insert(edges).values({
             ...anchored,
+            leftObject: unpaired('1'),
             at: 0,
             kind: 'fom-dom',
-            leftKey: 'z',
-            rightKey: '9',
             state: 'matched',
             runs: 1,
             missing: 0,
@@ -791,11 +799,10 @@ describe('the mapping the store keeps', () => {
         const unknownRun = yield* Effect.exit(
           db.insert(edges).values({
             ...anchored,
+            leftObject: unpaired('2'),
             revision: RUN_NEVER_WRITTEN,
             at: 0,
             kind: 'fom-dom',
-            leftKey: 'y',
-            rightKey: '8',
             state: 'matched',
             runs: 1,
             missing: 0,
