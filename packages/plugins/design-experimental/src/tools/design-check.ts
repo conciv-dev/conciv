@@ -1,7 +1,7 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {deltaMachine} from '../check/delta-machine.js'
-import {readAgreements} from '../check/stated-tree.js'
+import {readStated, scoreAgreements} from '../check/stated-tree.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
@@ -67,11 +67,12 @@ const readDeltas = (input: {
 }): readonly Delta[] => {
   if (input.page === null) return NO_DELTAS
   const hash = `${input.page.dom.root.key}:${input.region.key}:${input.mapping.revision}`
-  const agreements = readAgreements({design: input.design, page: input.page, mapping: input.mapping})
+  const stated = readStated({design: input.design, page: input.page, mapping: input.mapping})
   return deltaMachine(
     {
       hash,
-      agreements,
+      agreements: scoreAgreements(stated),
+      stated,
       hints: input.hints,
       observed: input.observed,
       pairs: input.mapping.edges,
