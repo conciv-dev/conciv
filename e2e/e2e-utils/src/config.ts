@@ -1,6 +1,7 @@
 import {delimiter, dirname, join} from 'node:path'
 import {defineConfig, devices, type PlaywrightTestConfig, type ReporterDescription} from '@playwright/test'
 import getPort from 'get-port'
+import {concivStateDir} from '@conciv/home/state-dir'
 import {e2ePluginCopyDir, e2eStateDir} from './dev-endpoint.js'
 
 export type E2EApp =
@@ -152,6 +153,7 @@ export type AlsoRun = {
   name: string
   command: (port: number, coldStart: string) => string
   home: string
+  stateRoot: string
   timeout?: number
   env?: Record<string, string>
 }
@@ -170,11 +172,13 @@ export async function e2eConfig(
 ): Promise<ReturnType<typeof defineConfig>> {
   const home = runConcivHome(opts.dir)
   const copies = [...copyPlugins(opts.dir, opts.pluginCopies ?? []), ...writeFakeClis(opts.dir, opts.fakeClis ?? [])]
-  const prepare = [freshFolder(e2eStateDir(opts.dir)), ...copies].join(' && ')
   const path = pathWithOnly(opts.dir, opts.fakeClis ?? [])
   const port = await e2ePort(app)
   const {alsoRun} = opts
   const second = alsoRun === undefined ? undefined : {...alsoRun, port: await e2ePort(`${app}-${alsoRun.name}`)}
+  const shared = e2eStateDir(opts.dir)
+  const share = second === undefined ? freshFolder(shared) : `mkdir -p '${shared}'`
+  const prepare = [share, ...copies].join(' && ')
   const first = serverEntry({
     configDir: opts.dir,
     prepare,
@@ -182,7 +186,11 @@ export async function e2eConfig(
     port,
     env: {...home, ...path},
   })
-  const browsers = appProjects(opts.browserSettings ?? [])
+  const stateDir = concivStateDir(opts.dir)
+  const browsers = appProjects(opts.browserSettings ?? []).map((project) => ({
+    ...project,
+    metadata: {stateDir, concivHome: home.CONCIV_HOME},
+  }))
   if (second === undefined) {
     return defineConfig({
       testDir: './test',
@@ -219,6 +227,7 @@ export async function e2eConfig(
         name: second.name,
         testIgnore: [PACKED_SPECS, ...Object.values(BROWSER_SETTING_PROJECTS).map((one) => one.testMatch)],
         use: {...devices['Desktop Chrome'], baseURL: `http://localhost:${second.port}`},
+        metadata: {stateDir: concivStateDir(join(opts.dir, second.stateRoot)), concivHome: second.home},
       },
     ],
   })

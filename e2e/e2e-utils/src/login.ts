@@ -25,8 +25,18 @@ function refuseOtherEngine(stateFile: string, recordedPort: number, servedOrigin
   )
 }
 
+export function testStateDir(projectDir: string): string {
+  const stateDir: unknown = test.info().project.metadata['stateDir']
+  return typeof stateDir === 'string' ? stateDir : concivStateDir(projectDir)
+}
+
+export function testConcivHome(): string | undefined {
+  const home: unknown = test.info().project.metadata['concivHome']
+  return typeof home === 'string' ? home : undefined
+}
+
 export function recordedEngineBase(projectDir: string, servedOrigin?: string): RecordedEngine {
-  const stateFile = join(concivStateDir(projectDir), 'server.json')
+  const stateFile = join(testStateDir(projectDir), 'server.json')
   const recorded = RecordedEngineSchema.parse(JSON.parse(readFileSync(stateFile, 'utf8')))
   if (servedOrigin !== undefined) refuseOtherEngine(stateFile, recorded.port, servedOrigin)
   return {base: `http://127.0.0.1:${recorded.port}`, token: recorded.token}

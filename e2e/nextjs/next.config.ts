@@ -5,10 +5,12 @@ import {e2ePluginCopyDir} from '@internal/e2e-utils/dev-endpoint'
 
 const distDir = process.env.CONCIV_E2E_DIST_DIR
 const stateRoot = process.env.CONCIV_E2E_STATE_ROOT
+const tsconfigPath = process.env.CONCIV_E2E_TSCONFIG
 
 const nextConfig: NextConfig = {
   experimental: {agentUpgrade: false},
   ...(distDir === undefined ? {} : {distDir}),
+  ...(tsconfigPath === undefined ? {} : {typescript: {tsconfigPath}}),
 }
 
 export default withConciv(nextConfig, {

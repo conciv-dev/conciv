@@ -17,8 +17,13 @@ export default await e2eConfig('nextjs', {
   alsoRun: {
     name: 'webpack',
     home: WEBPACK_HOME,
+    stateRoot: WEBPACK_STATE,
     timeout: WEBPACK_SERVER_TIMEOUT,
     command: (port) => `rm -rf ${WEBPACK_DIST} ${WEBPACK_STATE} && pnpm exec next dev --webpack --port ${port}`,
-    env: {CONCIV_E2E_DIST_DIR: WEBPACK_DIST, CONCIV_E2E_STATE_ROOT: WEBPACK_STATE},
+    env: {
+      CONCIV_E2E_DIST_DIR: WEBPACK_DIST,
+      CONCIV_E2E_STATE_ROOT: WEBPACK_STATE,
+      CONCIV_E2E_TSCONFIG: 'tsconfig.webpack.json',
+    },
   },
 })
