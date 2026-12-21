@@ -1,0 +1,206 @@
+import {describe, expect, it} from 'vitest'
+import {readHints} from '../../src/hints/hint-reader.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {Edge} from '../../src/model/edge.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import type {Box, Insets} from '../../src/model/geometry.js'
+import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {Region} from '../../src/tools/schemas.js'
+
+describe('a padding is read from what the page states, side by side', () => {
+  const REGION: Region = {model: 'fom', key: '0:1'}
+
+  const DIALECT: Dialect = {
+    tokens: [
+      {
+        name: '--space-0',
+        value: '0px',
+        scheme: 'any',
+        condition: '',
+        roles: ['spacing'],
+        source: 'tokens.css',
+        from: 'parsed',
+      },
+      {
+        name: '--space-4',
+        value: '16px',
+        scheme: 'any',
+        condition: '',
+        roles: ['spacing'],
+        source: 'tokens.css',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
+  const slot = (key: string, box: Box): FomNode => ({
+    key,
+    fingerprint: null,
+    name: key,
+    kind: 'text',
+    box,
+    text: null,
+    fills: [],
+    autoLayout: null,
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    children: [],
+  })
+
+  const designed = (padding: Insets) => {
+    const one = slot('one', {x: 16, y: 16, w: 200, h: 40})
+    const other = slot('two', {x: 232, y: 16, w: 352, h: 40})
+    const frame: FomNode = {
+      key: 'card',
+      fingerprint: null,
+      name: 'Card',
+      kind: 'frame',
+      box: {x: 0, y: 0, w: 600, h: 72},
+      text: null,
+      fills: [],
+      autoLayout: {
+        axis: 'row',
+        gap: null,
+        padding,
+        align: 'stretch',
+        justify: 'start',
+        wrap: false,
+        grow: false,
+      },
+      sizing: null,
+      constraints: null,
+      variables: {},
+      variants: {},
+      children: [one, other],
+    }
+    return {root: frame, byKey: {'0:1': frame, '0:2': one, '0:3': other}}
+  }
+
+  const element = (key: string, box: Box): DomNode => ({
+    key,
+    fingerprint: null,
+    tag: 'div',
+    box,
+    text: null,
+    marks: [],
+    role: null,
+    label: null,
+    children: [],
+  })
+
+  const built = (one: Box, other: Box) => {
+    const left = element('1', one)
+    const right = element('2', other)
+    const bare = element('0', {x: 0, y: 0, w: 600, h: 72})
+    const root: DomNode = {...bare, children: [left, right]}
+    return {root, byKey: {'0': root, '1': left, '2': right}}
+  }
+
+  const styled = (properties: Readonly<Record<string, string>>) => {
+    const bare = (key: string): CssomNode => ({
+      key,
+      fingerprint: null,
+      declarations: [],
+      properties: {},
+      container: null,
+    })
+    const root: CssomNode = {key: '0', fingerprint: null, declarations: [], properties, container: null}
+    return {root, byKey: {'0': root, '1': bare('1'), '2': bare('2')}}
+  }
+
+  const pairedTo = (fom: string, dom: string): Edge => ({
+    kind: 'fom-dom',
+    left: {model: 'fom', key: fom},
+    right: {model: 'dom', key: dom},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  })
+
+  const standing = (edge: Edge): StandingEntry => ({
+    at: edgeStanding(edge),
+    standing: {state: 'matched', edge, runs: 2},
+  })
+
+  const read = (input: {
+    readonly padding: Insets
+    readonly children: readonly [Box, Box]
+    readonly properties: Readonly<Record<string, string>>
+  }) => {
+    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const [one, other] = input.children
+    return readHints({
+      design: designed(input.padding),
+      page: built(one, other),
+      cssom: styled(input.properties),
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    }).filter((hint) => hint.kind === 'pad')
+  }
+
+  const EVEN: Insets = {top: 16, right: 16, bottom: 16, left: 16}
+
+  const NONE: Insets = {top: 0, right: 0, bottom: 0, left: 0}
+
+  it('asks for the padding-left it can read off a row packed at its start and says nothing about the padding-right, which is free space', () => {
+    expect(
+      read({
+        padding: EVEN,
+        children: [
+          {x: 40, y: 16, w: 200, h: 40},
+          {x: 260, y: 16, w: 140, h: 40},
+        ],
+        properties: {},
+      }),
+    ).toMatchObject([
+      {
+        kind: 'pad',
+        target: {model: 'dom', key: '0'},
+        top: null,
+        right: null,
+        bottom: null,
+        left: {token: '--space-4', as: 'var(--space-4)'},
+      },
+    ])
+  })
+
+  it('takes the padding the page states over the inset its children happen to leave', () => {
+    expect(
+      read({
+        padding: EVEN,
+        children: [
+          {x: 16, y: 16, w: 200, h: 40},
+          {x: 350, y: 16, w: 234, h: 40},
+        ],
+        properties: {'padding-left': '48px'},
+      }),
+    ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: {token: '--space-4'}}])
+  })
+
+  it('reports a design that states no padding at all against a page that has one', () => {
+    expect(
+      read({
+        padding: NONE,
+        children: [
+          {x: 0, y: 0, w: 300, h: 72},
+          {x: 300, y: 0, w: 300, h: 72},
+        ],
+        properties: {'padding-left': '16px'},
+      }),
+    ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: {token: '--space-0'}}])
+  })
+})

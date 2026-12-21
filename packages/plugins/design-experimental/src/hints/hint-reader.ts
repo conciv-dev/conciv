@@ -5,7 +5,7 @@ import type {Hint} from './hint.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import type {Axis, Box, Insets} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import type {AutoLayout, DomNode, FomNode} from '../model/nodes.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
@@ -13,6 +13,7 @@ import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import type {Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
 import type {Region} from '../tools/schemas.js'
+import {readLengthPx} from '../vocabulary/css-harvest.js'
 
 const NO_LENGTH = 0
 
@@ -50,6 +51,7 @@ export const readRegionKeys = (tree: Tree<FomNode>, region: Region): ReadonlySet
 export type HintReading = {
   readonly design: Tree<FomNode>
   readonly page: Tree<DomNode>
+  readonly cssom: Tree<CssomNode> | null
   readonly mapping: Mapping
   readonly dialect: Dialect
   readonly resolver: Resolver
@@ -212,20 +214,87 @@ const PAD_SIDES = ['top', 'right', 'bottom', 'left'] as const
 
 type PadSide = (typeof PAD_SIDES)[number]
 
+type Ends = {readonly leading: PadSide; readonly trailing: PadSide}
+
+const SIDES_OF_AXIS: Readonly<Record<Axis, Ends>> = {
+  row: {leading: 'left', trailing: 'right'},
+  column: {leading: 'top', trailing: 'bottom'},
+}
+
+const CROSS_AXIS: Readonly<Record<Axis, Axis>> = {row: 'column', column: 'row'}
+
+type Packed = {readonly leading: boolean; readonly trailing: boolean}
+
+const PACKED_AT_NEITHER_END: Packed = {leading: false, trailing: false}
+
+const PACKED_BY_JUSTIFY: Readonly<Record<Flow['justify'], Packed>> = {
+  start: {leading: true, trailing: false},
+  end: {leading: false, trailing: true},
+  center: PACKED_AT_NEITHER_END,
+  between: {leading: true, trailing: true},
+  around: PACKED_AT_NEITHER_END,
+}
+
+const PACKED_BY_ALIGN: Readonly<Record<Flow['align'], Packed>> = {
+  start: {leading: true, trailing: false},
+  end: {leading: false, trailing: true},
+  center: PACKED_AT_NEITHER_END,
+  stretch: {leading: true, trailing: true},
+  baseline: PACKED_AT_NEITHER_END,
+}
+
+const packedAlongTheAxis = (input: {readonly layout: AutoLayout; readonly children: readonly Placed[]}): Packed =>
+  input.layout.justify === 'between' && input.children.length < EDGES
+    ? PACKED_BY_JUSTIFY.start
+    : PACKED_BY_JUSTIFY[input.layout.justify]
+
+const sidesTheBoxesCanTell = (input: {
+  readonly layout: AutoLayout
+  readonly children: readonly Placed[]
+}): ReadonlySet<PadSide> => {
+  const main = SIDES_OF_AXIS[input.layout.axis]
+  const cross = SIDES_OF_AXIS[CROSS_AXIS[input.layout.axis]]
+  const lengthwise = packedAlongTheAxis(input)
+  const crosswise = input.layout.wrap ? PACKED_AT_NEITHER_END : PACKED_BY_ALIGN[input.layout.align]
+  return new Set<PadSide>([
+    ...(lengthwise.leading ? [main.leading] : []),
+    ...(lengthwise.trailing ? [main.trailing] : []),
+    ...(crosswise.leading ? [cross.leading] : []),
+    ...(crosswise.trailing ? [cross.trailing] : []),
+  ])
+}
+
+const statedPad = (style: CssomNode | null, side: PadSide): number | null => {
+  const value = style?.properties[`padding-${side}`]
+  return value === undefined ? null : readLengthPx(value)
+}
+
+const observedPad = (input: {
+  readonly style: CssomNode | null
+  readonly side: PadSide
+  readonly insets: Insets | null
+  readonly tellable: ReadonlySet<PadSide>
+}): number | null => {
+  const stated = statedPad(input.style, input.side)
+  if (stated !== null) return stated
+  if (input.insets === null || !input.tellable.has(input.side)) return null
+  return input.insets[input.side]
+}
+
 const readPad = (input: {
   readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
-  readonly node: FomNode
   readonly dom: DomNode
+  readonly style: CssomNode | null
   readonly layout: AutoLayout
   readonly children: readonly Placed[]
 }): readonly Hint[] => {
   const wanted = input.layout.padding
   if (wanted === null) return []
   const inner = hugs(input.children.map((child) => child.dom.box))
-  if (inner === null) return []
-  const observed = readInsets(input.dom.box, inner)
+  const insets = inner === null ? null : readInsets(input.dom.box, inner)
+  const tellable = sidesTheBoxesCanTell({layout: input.layout, children: input.children})
   const resolve = (property: string, px: number) =>
     readAmounted({
       resolved: input.reading.resolver.resolve({
@@ -237,11 +306,11 @@ const readPad = (input: {
       design: input.design,
       property,
     })
-  const asked = PAD_SIDES.flatMap((side: PadSide) =>
-    Math.abs(observed[side] - wanted[side]) <= lengthPx
-      ? []
-      : [[side, resolve(`padding-${side}`, wanted[side])] as const],
-  )
+  const asked = PAD_SIDES.flatMap((side: PadSide) => {
+    const observed = observedPad({style: input.style, side, insets, tellable})
+    if (observed === null || Math.abs(observed - wanted[side]) <= lengthPx) return []
+    return [[side, resolve(`padding-${side}`, wanted[side])] as const]
+  })
   if (asked.length === NOTHING_ASKED) return []
   const refused = asked.flatMap(([, amounted]) => ('escape' in amounted ? [amounted.escape] : []))
   if (refused.length > NOTHING_ASKED) return refused
@@ -378,7 +447,15 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               children,
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
             }),
-            ...readPad({reading, target, design, node, dom, layout, children}),
+            ...readPad({
+              reading,
+              target,
+              design,
+              dom,
+              style: reading.cssom?.byKey[dom.key] ?? null,
+              layout,
+              children,
+            }),
           ]
     const owner = parents.get(key)
     const parent = owner === undefined ? null : place(owner)

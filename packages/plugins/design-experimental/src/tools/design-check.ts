@@ -119,6 +119,7 @@ export const designCheckTool = (input: {
           : readHints({
               design: tree,
               page: built,
+              cssom: first?.cssom ?? null,
               mapping,
               dialect,
               resolver,
