@@ -672,3 +672,103 @@ read-only or PnP tree getting nothing.
 package specifier; `next build` rather than `next dev`; and whether a server-relative import resolves when the app
 sets a `turbopack.root` above the project, which is the case this repo's monorepo hits for Turbopack's own root
 inference.
+
+## Q14 — can a plugin's half reach the app through a stub in our own installed package, rewritten by our loader?
+
+The staged `@conciv/hooks` package writes into the app's `node_modules`. This asks whether the same delivery works
+with a stub file that ships inside a package the app already installs, whose contents our Turbopack/webpack loader
+replaces with the plugin's real half at build time — nothing written into the app.
+
+**Measured in** `e2e/nextjs`, Next 16.4.3, port 31802, `rm -rf .next` before each start. Four stub files
+`dist/hooks/{a,b,c,x}.js`, each pushing a label onto `globalThis.__probe`; a throwaway loader logging
+`resourcePath`/`resourceQuery`/`resource` and replacing matched content with a `replaced:<id>` push; imports written
+into `instrumentation-client.ts`; a browser read the global back.
+
+### 1. Does a bare specifier into an installed dependency subpath resolve and evaluate?
+
+Only from a package the app itself declares, and only when the file is declared side-effectful.
+
+| specifier                     | package is a declared dependency of the app | Turbopack               | webpack                 |
+| ----------------------------- | ------------------------------------------- | ----------------------- | ----------------------- |
+| `@conciv/it/hooks/a.js`       | yes                                         | resolves, **evaluates** | resolves, **evaluates** |
+| `@conciv/unplugin/hooks/a.js` | no                                          | **build fails**         | resolves, evaluates     |
+
+Turbopack's refusal:
+
+```
+⨯ ./e2e/nextjs/instrumentation-client.ts:3:1
+Error: Module not found: Can't resolve '@conciv/unplugin/hooks/a.js'
+```
+
+with the page at http 500 and `Error: Cannot find module '@conciv/unplugin/hooks/a.js'` thrown in the browser.
+webpack resolved the same specifier to `packages/unplugin/dist/hooks/a.js` although no `node_modules/@conciv/unplugin`
+exists on any ancestor of the app — the only directory holding it is pnpm's hidden flat store
+`node_modules/.pnpm/node_modules/@conciv/unplugin`. That is an artefact of this monorepo's install, not something an
+installed app would have, so a specifier into a package the app does not depend on is not usable. The stub must live in
+a package the app depends on: in this repo that is `@conciv/it`, the package the app's config imports `withConciv`
+from, not `@conciv/unplugin` behind it.
+
+### The `sideEffects` allowlist decides whether the import survives at all
+
+`@conciv/it` declares `"sideEffects": ["./dist/plugin/nextjs/widget.js"]`, which makes every other file in the package
+side-effect-free. With `./dist/hooks/*` absent from that list:
+
+| bundler   | loader ran             | module evaluated |
+| --------- | ---------------------- | ---------------- |
+| Turbopack | **no**                 | no               |
+| webpack   | yes, on all four files | **no**           |
+
+In both cases `globalThis.__probe` came back with the importing module's own marker alone, **no error and no warning** —
+the bare import is dropped silently. Adding `./dist/hooks/*` to `sideEffects` made both bundlers evaluate it. This is
+what the staged package's `"sideEffects": true` was buying, and any stub shape has to keep it.
+
+### 2. Does our loader get invoked for a file inside `node_modules`?
+
+Yes, on both bundlers, with no exclusion to work around. The rule used glob `*.js` with
+`condition: {path: /hooks[\\/][a-z]\.js/}` on Turbopack and `{test: …}` on webpack. What the loader saw:
+
+```json
+{
+  "resourcePath": "/…/node_modules/.pnpm/@conciv+it@file+packages+it_…/node_modules/@conciv/it/dist/hooks/a.js",
+  "resourceQuery": "",
+  "resource": "/…/dist/hooks/a.js",
+  "bytes": 46
+}
+```
+
+`resourcePath` is the file's real path in the pnpm store, not the app-facing symlink path.
+
+### 3. Can the loader replace the content entirely?
+
+Yes. The page evaluated only the replacements — `["replaced:a:", "replaced:b:", "replaced:c:", "replaced:q:?id=q"]` —
+and never a `stub:` label, on both bundlers.
+
+### 4. Per-plugin identity
+
+Three ids gave three distinct `resourcePath`s, so one rule serves all of them. A query is preserved, not stripped:
+`/hooks/x.js?id=q` arrived as `resourceQuery: "?id=q"` and `resource: ".../x.js?id=q"` with `resourcePath` still
+`x.js`, on both bundlers. So identity can be carried either by the path or by the query.
+
+Evaluation order followed the import order (`a, b, c, q`) even though the loader ran on the four files in another order
+(`b, x, a, c`) — loader scheduling does not decide the order the halves run in.
+
+### 5. `next dev --webpack`
+
+Every readout above is reported per bundler; the only difference is the undeclared-dependency row in §1 and the
+loader-ran column in the `sideEffects` table.
+
+### 6. Explicit exports or a wildcard
+
+A wildcard is enough on both: `"./hooks/*": "./dist/hooks/*"` in `exports`, and `"./dist/hooks/*"` in `sideEffects`,
+resolved and evaluated all four files on Turbopack and on webpack. No explicit per-file entry was needed.
+
+**Conclusion. Yes** — the staged package in the app's `node_modules` can be replaced by a stub inside one of our own
+packages rewritten by our loader, under this shape: the stub lives in the package the app already depends on
+(`@conciv/it`, not `@conciv/unplugin`), is reached by a wildcard subpath export, **is listed in that package's
+`sideEffects`** or the import is dropped without a word, and carries the plugin id either in its path or in a query.
+Nothing is written into the app.
+
+**Not measured.** `next build` rather than `next dev`; the same shape on Vite, rollup, esbuild and rspack, which have a
+resolver and so do not need a stub at all; how many stub files a package must ship for an app with more plugins than
+stubs; and whether a published `@conciv/it` would need the stub directory in its `files` list, which this probe got for
+free from the workspace install.
