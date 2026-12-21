@@ -44,7 +44,7 @@ One of two identical records, one per loader worker:
 — the loader runs in a child process of the dev server.
 
 Works in the loader: synchronous `readFileSync` of a path inside a plugin's package (113,456 bytes of viewport's
-emitted early half), `import.meta.url` resolving to the loader's own file, `createRequire(import.meta.url)`,
+emitted hooks half), `import.meta.url` resolving to the loader's own file, `createRequire(import.meta.url)`,
 `process.cwd()` as the app directory, and `process.env.CONCIV_OPTIONS`, so the resolved config does cross into the
 worker.
 
@@ -61,23 +61,23 @@ engine must be computed in the config, where resolution works, and passed to the
 
 ## Q2 — does `enforce` order the injected page code?
 
-**Measured in** `e2e/vite-react` with two injecting plugins, `@conciv/plugin-viewport` and the `early-boom` fixture.
-Each early half pushes its position into `globalThis.__order` (patched in the gitignored build artifact and in the
+**Measured in** `e2e/vite-react` with two injecting plugins, `@conciv/plugin-viewport` and the `hook-boom` fixture.
+Each hooks half pushes its position into `globalThis.__order` (patched in the gitignored build artifact and in the
 untracked `.conciv-e2e` plugin copy). Server started on 31801 with
 `pnpm exec vite --port 31801 --strictPort --force`; the page was read with a throwaway Playwright script in `/tmp`.
 
-| run | change                                                          | `globalThis.__order`                                                                                                     |
-| --- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| A   | baseline, config order `viewport … early-boom`, both `'pre'`    | `early-boom:module, early-boom:beforeRegister, viewport:module, viewport:beforeRegister, probe-dep:module, app:main.tsx` |
-| B   | early-boom's emitted `definition.enforce` → `'post'`            | identical to A, and identical again on a second page load in the same server                                             |
-| C   | config entries reversed (`early-boom … viewport`), both `'pre'` | `viewport:module, viewport:beforeRegister, early-boom:module, early-boom:beforeRegister, probe-dep:module, app:main.tsx` |
+| run | change                                                         | `globalThis.__order`                                                                                                   |
+| --- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| A   | baseline, config order `viewport … hook-boom`, both `'pre'`    | `hook-boom:module, hook-boom:beforeRegister, viewport:module, viewport:beforeRegister, probe-dep:module, app:main.tsx` |
+| B   | hook-boom's emitted `definition.enforce` → `'post'`            | identical to A, and identical again on a second page load in the same server                                           |
+| C   | config entries reversed (`hook-boom … viewport`), both `'pre'` | `viewport:module, viewport:beforeRegister, hook-boom:module, hook-boom:beforeRegister, probe-dep:module, app:main.tsx` |
 
 The transformed app module in run C shows the mechanism:
 
 ```js
-import '/node_modules/conciv-early/plugin-viewport.js?v=ac7d51f3'
-import '/node_modules/conciv-early/early-boom.js?v=ac7d51f3'
-import '/node_modules/conciv-early/app.js?v=ac7d51f3'
+import '/node_modules/conciv-hooks/plugin-viewport.js?v=ac7d51f3'
+import '/node_modules/conciv-hooks/hook-boom.js?v=ac7d51f3'
+import '/node_modules/conciv-hooks/app.js?v=ac7d51f3'
 ```
 
 **Conclusion.** `enforce` does not order injected page code at all: flipping it to `'post'` changed nothing, because
@@ -87,10 +87,10 @@ What breaks the tie is config order, reversed, with the built-in always last: `p
 prepend puts its line on top, so the last specifier is evaluated first. It is deterministic and stable — identical
 across two loads in one server and across runs with the same config. Unlike the old engine-list path it is controlled
 in one place, so making `enforce` decide would be a sort in `prelude.ts` over the `definition.enforce` each emitted
-early half already exports. The present fold puts the built-in's early half — the page plugin's React bridge — last
+hooks half already exports. The present fold puts the built-in's hooks — the page plugin's React bridge — last
 of the three.
 
-**Not measured.** Ordering between two early halves that both want to patch the same global; only their evaluation
+**Not measured.** Ordering between two plugins whose hooks both want to patch the same global; only their evaluation
 order was read.
 
 ## Q3 — does the prelude beat code inside an optimized dependency?
@@ -102,8 +102,8 @@ confirmed pre-bundled from the page's own resource timings.
 ```json
 "probeDep": {
   "viewportHandle": true,
-  "earlyMarkers": ["early-boom", "viewport", "conciv.page"],
-  "orderBefore": ["early-boom:module", "early-boom:beforeRegister",
+  "hookMarkers": ["hook-boom", "viewport", "conciv.page"],
+  "orderBefore": ["hook-boom:module", "hook-boom:beforeRegister",
                   "viewport:module", "viewport:beforeRegister", "probe-dep:module"]
 },
 "optimizedProbe": ["http://localhost:31801/node_modules/.vite/deps/probe-dep.js?v=b02ebd0d"]
@@ -112,19 +112,19 @@ confirmed pre-bundled from the page's own resource timings.
 The served `src/main.tsx`, which is why:
 
 ```js
-import '/node_modules/conciv-early/early-boom.js?v=58a30607'
-import '/node_modules/conciv-early/plugin-viewport.js?v=58a30607'
-import '/node_modules/conciv-early/app.js?v=58a30607'
+import '/node_modules/conciv-hooks/hook-boom.js?v=58a30607'
+import '/node_modules/conciv-hooks/plugin-viewport.js?v=58a30607'
+import '/node_modules/conciv-hooks/app.js?v=58a30607'
 import {seenAtModuleScope} from '/node_modules/.vite/deps/probe-dep.js?v=b02ebd0d'
 import __vite__cjsImport4_react from '/node_modules/.vite/deps/react.js?v=684d189b'
 import __vite__cjsImport5_reactDom_client from '/node_modules/.vite/deps/react-dom_client.js?v=1fa0f67c'
 ```
 
-**Conclusion.** The early half wins. An optimized dependency's chunk never passes through the transform and does not
+**Conclusion.** The half the page loads wins. An optimized dependency's chunk never passes through the transform and does not
 have to: the injected imports are prepended to the app module that imports it and sit ahead of every dependency
-import in the rewritten source, so by ESM evaluation order all three early halves have run before the optimized
+import in the rewritten source, so by ESM evaluation order all three halves have run before the optimized
 dependency's body. The same readout settles something stronger, never measured on Vite before: React itself is
-imported after the early halves in that module, so the page plugin's bridge does get its hook in before React's
+imported after those halves in that module, so the page plugin's bridge does get its hook in before React's
 module body runs.
 
 **Not measured.** A dependency reached from outside the app's own scripts. `isAppModule` claims only scripts under the
@@ -187,7 +187,7 @@ Turbopack, for `app/probe-module.ts`:
   "hookError": null,
   "codeLength": 109,
   "codeHead": "export const PROBE = 'conciv-hook-probe'\n\nexport function probeValue(): string {\n  return `${PROBE}:value`\n}\n",
-  "outHead": "import \"conciv-early/app\"\nglobalThis.__hookMarker = \"…/app/probe-module.ts\";\nexport const PROBE = 'conciv-hook-probe'…"
+  "outHead": "import \"conciv-hooks/app\"\nglobalThis.__hookMarker = \"…/app/probe-module.ts\";\nexport const PROBE = 'conciv-hook-probe'…"
 }
 ```
 
@@ -200,16 +200,16 @@ Vite, for `src/probe-module.ts`:
   "hookError": null,
   "codeLength": 109,
   "codeHead": "export const PROBE = 'conciv-hook-probe'\n\nexport function probeValue(): string {\n  return `${PROBE}:value`\n}\n",
-  "outHead": "import \"conciv-early/early-boom\"\nimport \"conciv-early/plugin-viewport\"\nimport \"conciv-early/app\"\nglobalThis.__hookMarker = \"…/src/probe-module.ts\"…"
+  "outHead": "import \"conciv-hooks/hook-boom\"\nimport \"conciv-hooks/plugin-viewport\"\nimport \"conciv-hooks/app\"\nglobalThis.__hookMarker = \"…/src/probe-module.ts\"…"
 }
 ```
 
 and the module Vite served, showing its own TypeScript transform running after the hook:
 
 ```js
-import '/node_modules/conciv-early/early-boom.js?v=b5624077'
-import '/node_modules/conciv-early/plugin-viewport.js?v=b5624077'
-import '/node_modules/conciv-early/app.js?v=b5624077'
+import '/node_modules/conciv-hooks/hook-boom.js?v=b5624077'
+import '/node_modules/conciv-hooks/plugin-viewport.js?v=b5624077'
+import '/node_modules/conciv-hooks/app.js?v=b5624077'
 globalThis.__hookMarker = '…/e2e/vite-react/src/probe-module.ts'
 export const PROBE = 'conciv-hook-probe'
 ```
@@ -268,12 +268,12 @@ Yes — the loader worker inherits the config's environment whole, and the port 
 ### 2. Does a fetch from inside the loader get an answer?
 
 ```
-5 layout.tsx                | spec: conciv-early/app             | ok: True | status: 200 | ms: 6
-6 layout.tsx                | spec: conciv-early/plugin-viewport | ok: True | status: 200 | ms: 1
-7 page.tsx                  | spec: conciv-early/app             | ok: True | status: 200 | ms: 1
-8 page.tsx                  | spec: conciv-early/plugin-viewport | ok: True | status: 200 | ms: 0
-9 instrumentation-client.ts | spec: conciv-early/app             | ok: True | status: 200 | ms: 2
-10 instrumentation-client.ts| spec: conciv-early/plugin-viewport | ok: True | status: 200 | ms: 2
+5 layout.tsx                | spec: conciv-hooks/app             | ok: True | status: 200 | ms: 6
+6 layout.tsx                | spec: conciv-hooks/plugin-viewport | ok: True | status: 200 | ms: 1
+7 page.tsx                  | spec: conciv-hooks/app             | ok: True | status: 200 | ms: 1
+8 page.tsx                  | spec: conciv-hooks/plugin-viewport | ok: True | status: 200 | ms: 0
+9 instrumentation-client.ts | spec: conciv-hooks/app             | ok: True | status: 200 | ms: 2
+10 instrumentation-client.ts| spec: conciv-hooks/plugin-viewport | ok: True | status: 200 | ms: 2
 
 body: {"ok":true,"harness":"claude","id":"eng_29628aa0b0014kHFK7mwYaa944"}
 ```
@@ -368,7 +368,7 @@ was patched to call the real `sessions.list` procedure through the real `@conciv
 config's token, with no token, and with the token it read from `.conciv/server.json` itself at loader time.
 
 ```
---- call 5  page.tsx  conciv-early/app
+--- call 5  page.tsx  conciv-hooks/app
     configToken cc5c3a56… | tokenOnDiskNow 9cf7bbde… | sameToken False
     sessionsListWithConfigToken -> {"ok": false, "name": "MalformedResponseError", "message": "unauthorized"}
     sessionsListNoToken         -> {"ok": false, "name": "MalformedResponseError", "message": "unauthorized"}
@@ -478,7 +478,7 @@ restart, .next kept, nothing touched       →  0 loader calls      (page still 
 The build output, read after the start that made zero calls:
 
 ```sh
-$ grep -rl 'conciv-early' apps/examples/nextjs-app/.next | wc -l
+$ grep -rl 'conciv-hooks' apps/examples/nextjs-app/.next | wc -l
 24
 ```
 
@@ -507,14 +507,14 @@ curl -s --max-time 240 http://localhost:31800/        # webpack load: http 200 i
 
 ```
 loader calls on webpack: wc: /tmp/q10-loader.ndjson: open: No such file or directory   (never ran)
-grep -rl "conciv-early" .next/static   → nothing
-grep -c "conciv-early" page.html       → 0
+grep -rl "conciv-hooks" .next/static   → nothing
+grep -c "conciv-hooks" page.html       → 0
 ```
 
 **Conclusion.** On `next dev --webpack` the prelude does not arrive at all: the loader is attached only through
 `turbopack.rules`, and `withConciv`'s webpack hook does nothing but alias the edge entries and reorder
 instrumentation. The app still serves and the widget still starts, because `instrumentation-client.ts` imports it
-directly, but no early half reaches the app's module graph and no lifted hook runs. Cold and warm are the same there:
+directly, but no plugin's hooks reach the app's module graph and no lifted hook runs. Cold and warm are the same there:
 zero either way.
 
 **Not measured.** Whether attaching the unplugin's own webpack adapter inside `withConciv` would fix it; that is an
@@ -544,36 +544,36 @@ The two bundlers compose a loader chain in opposite directions, which the first 
 specifier list in its natural order, webpack produced:
 
 ```
-order in the client chunk: conciv-early/app, conciv-early/plugin-viewport
-window.__concivEarly:      ["conciv.page", "viewport"]
+order in the client chunk: conciv-hooks/app, conciv-hooks/plugin-viewport
+window.__concivHooks:      ["conciv.page", "viewport"]
 ```
 
 while Turbopack, measured in the same app on the same commit, produced the reverse, which is also what the Vite fold
 gives:
 
 ```
-window.__concivEarly:      ["viewport", "conciv.page"]     reactRenderers: 3
+window.__concivHooks:      ["viewport", "conciv.page"]     reactRenderers: 3
 ```
 
 So the webpack `use` array is reversed. After that, with `next dev --webpack`:
 
 ```
 cold (.next removed), http 200 in 6.90s
-  order in .next/dev/static/chunks/main-app.js: conciv-early/plugin-viewport, conciv-early/app
-  window.__concivEarly: ["viewport", "conciv.page"]   errors: none
+  order in .next/dev/static/chunks/main-app.js: conciv-hooks/plugin-viewport, conciv-hooks/app
+  window.__concivHooks: ["viewport", "conciv.page"]   errors: none
   window.__concivViewport: present     reactRenderers: 2     pageErrors: []
   files carrying the specifier: 6, including .next/dev/server/app/page.js,
     .next/dev/server/instrumentation.js, .next/dev/server/edge-instrumentation.js,
-    .next/dev/server/vendor-chunks/conciv-early.js and .next/dev/static/chunks/main-app.js
+    .next/dev/server/vendor-chunks/conciv-hooks.js and .next/dev/static/chunks/main-app.js
 
 warm (.next kept), http 200 in 3.47s
-  window.__concivEarly: ["viewport", "conciv.page"]   errors: none
+  window.__concivHooks: ["viewport", "conciv.page"]   errors: none
   window.__concivViewport: present     reactRenderers: 2     pageErrors: []
 ```
 
 **Conclusion.** The webpack path now injects the same specifiers in the same order as Turbopack, cold and warm, with
 both the built-in's half and the configured plugin's half recording themselves and React registering with the bridge.
-Unlike Turbopack, webpack resolves and bundles the early halves into a vendor chunk, so the early code is in the
+Unlike Turbopack, webpack resolves and bundles the plugins' hooks into a vendor chunk, so that code is in the
 output rather than merely imported.
 
 **Still not measured.** `next build` on either bundler, and whether the webpack rule's `test` covers every extension
@@ -586,20 +586,20 @@ adapter from `packages/unplugin/dist`, with `plugins: ['<repo>/packages/plugins/
 
 ```json
 {"bundler": "rollup",
- "code": "import 'conciv-early/viewport';\nimport 'conciv-early/app';\n\nconst appModule = 'q12';\n\nexport { appModule };\n"}
+ "code": "import 'conciv-hooks/viewport';\nimport 'conciv-hooks/app';\n\nconst appModule = 'q12';\n\nexport { appModule };\n"}
 
 {"bundler": "esbuild",
- "code": "// src/app.ts\nimport \"conciv-early/viewport\";\nimport \"conciv-early/app\";\nvar appModule = \"q12\";\nexport {\n  appModule\n};\n"}
+ "code": "// src/app.ts\nimport \"conciv-hooks/viewport\";\nimport \"conciv-hooks/app\";\nvar appModule = \"q12\";\nexport {\n  appModule\n};\n"}
 
 {"bundler": "rspack", "errors": 0,
- "code": "(() => {\n\"use strict\";\nvar __webpack_modules__ = ({\n\"./node_modules/conciv-early/app.js\"(…) {\n… bippy/dist/rdt-hook.js …"}
+ "code": "(() => {\n\"use strict\";\nvar __webpack_modules__ = ({\n\"./node_modules/conciv-hooks/app.js\"(…) {\n… bippy/dist/rdt-hook.js …"}
 ```
 
 **Conclusion.** All three inject. Rollup and esbuild put both prelude imports at the top of the app module; rspack goes
-further and resolves and bundles `node_modules/conciv-early/app.js` — the page plugin's bippy hook — into the output
-with zero errors, which is the only one of the three where the early half is proven to be in the bundle rather than
+further and resolves and bundles `node_modules/conciv-hooks/app.js` — the page plugin's bippy hook — into the output
+with zero errors, which is the only one of the three where the hooks half is proven to be in the bundle rather than
 merely imported.
 
 **Not measured.** Any of the three in dev/watch mode, their behaviour with the built-in's half when the app is not in
-this monorepo, and whether an unresolved `conciv-early/*` specifier (rollup and esbuild had it external here) would
+this monorepo, and whether an unresolved `conciv-hooks/*` specifier (rollup and esbuild had it external here) would
 fail a real app's build rather than warn.

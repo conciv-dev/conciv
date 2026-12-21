@@ -250,7 +250,7 @@ export function splitSetup(code: string, lang: Lang): Range | undefined {
   return propertyNamed(defined, 'setup')
 }
 
-export function appGraphSource(code: string, lang: Lang, id: string): string | undefined {
+export function pageHooksSource(code: string, lang: Lang, id: string): string | undefined {
   const {program, defined} = parsedDefinition(code, lang)
 
   if (defined === undefined) return undefined
@@ -264,7 +264,7 @@ export function appGraphSource(code: string, lang: Lang, id: string): string | u
 
   references(before.value, [new Set()], referenced)
 
-  const early = code.slice(before.value.start, before.value.end)
+  const hooks = code.slice(before.value.start, before.value.end)
   const enforce = propertyNamed(defined, 'enforce')
   const declared = enforce === undefined ? '' : `enforce: ${code.slice(enforce.value.start, enforce.value.end)}, `
   const key = JSON.stringify(id)
@@ -272,16 +272,16 @@ export function appGraphSource(code: string, lang: Lang, id: string): string | u
   return [
     ...keptSource(code, expanded(referenced, bindings), bindings),
     '',
-    `export const definition = {${declared}beforeRegister: ${early}}`,
+    `export const definition = {${declared}beforeRegister: ${hooks}}`,
     '',
     `if (typeof document !== 'undefined') {`,
-    '  const early = (window.__concivEarly ??= {})',
+    '  const hooks = (window.__concivHooks ??= {})',
     '',
     '  try {',
     '    definition.beforeRegister({})',
-    `    early[${key}] = {}`,
+    `    hooks[${key}] = {}`,
     '  } catch (error) {',
-    `    early[${key}] = {error}`,
+    `    hooks[${key}] = {error}`,
     '  }',
     '}',
     '',

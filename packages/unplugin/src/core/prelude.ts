@@ -8,21 +8,21 @@ import type {UnpluginOptions} from 'unplugin'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {isScriptModule} from './plugin-bundlers.js'
 
-const EARLY_NAME = 'runtime-entry.js'
+const HOOKS_NAME = 'runtime-entry.js'
 
-const EARLY_DIR = 'dist'
+const HOOKS_DIR = 'dist'
 
-const EARLY_PACKAGE = 'conciv-early'
+const HOOKS_PACKAGE = 'conciv-hooks'
 
 const LEADING_DIRECTIVE = /^\s*(['"])use [a-z-]+\1;?[^\S\n]*\n/u
 
-const EARLY_MANIFEST = `${JSON.stringify(
-  {name: EARLY_PACKAGE, private: true, type: 'module', sideEffects: true, exports: {'./*': './*.js'}},
+const HOOKS_MANIFEST = `${JSON.stringify(
+  {name: HOOKS_PACKAGE, private: true, type: 'module', sideEffects: true, exports: {'./*': './*.js'}},
   null,
   2,
 )}\n`
 
-export {EARLY_PACKAGE}
+export {HOOKS_PACKAGE}
 
 function isAppModule(id: string, root: string): boolean {
   if (id.startsWith('\0')) return false
@@ -40,7 +40,7 @@ export function withRuntimeImport(code: string, specifier: string): string {
   return body.startsWith(line) ? code : `${directive}${line}${body}`
 }
 
-type Early = {readonly file: string; readonly name: string}
+type Hooks = {readonly file: string; readonly name: string}
 
 function isPathEntry(entry: string): boolean {
   return entry.startsWith('.') || entry.startsWith('file://') || isAbsolute(entry)
@@ -51,8 +51,8 @@ function entryPath(entry: string, root: string): string {
   return entry.startsWith('.') || isAbsolute(entry) ? resolve(root, entry) : entry
 }
 
-function earlyIn(directory: string): Early | undefined {
-  const file = join(directory, EARLY_DIR, EARLY_NAME)
+function hooksIn(directory: string): Hooks | undefined {
+  const file = join(directory, HOOKS_DIR, HOOKS_NAME)
 
   return existsSync(file) ? {file, name: basename(directory)} : undefined
 }
@@ -66,7 +66,7 @@ async function pluginDirectory(entry: string, root: string): Promise<string | un
     return dirname(await resolvePackageJSON(path, {url: root}))
   } catch (error) {
     log.error({
-      message: 'a configured plugin could not be read, so no early half of its reaches the page',
+      message: 'a configured plugin could not be read, so no hooks of its reach the page',
       action: 'unplugin',
       entry,
       error,
@@ -76,20 +76,20 @@ async function pluginDirectory(entry: string, root: string): Promise<string | un
   }
 }
 
-async function pluginEarly(entry: string, root: string): Promise<Early | undefined> {
+async function pluginHooks(entry: string, root: string): Promise<Hooks | undefined> {
   const directory = await pluginDirectory(entry, root)
 
-  return directory === undefined ? undefined : earlyIn(directory)
+  return directory === undefined ? undefined : hooksIn(directory)
 }
 
-function builtinEarly(): Early | undefined {
+function builtinHooks(): Hooks | undefined {
   try {
     const mount = fileURLToPath(import.meta.resolve('@conciv/app'))
 
-    return earlyIn(dirname(dirname(mount)))
+    return hooksIn(dirname(dirname(mount)))
   } catch (error) {
     log.error({
-      message: 'the app the widget mounts could not be read, so no early half of a built-in reaches the page',
+      message: 'the app the widget mounts could not be read, so no hooks of a built-in reach the page',
       action: 'unplugin',
       error,
     })
@@ -98,18 +98,18 @@ function builtinEarly(): Early | undefined {
   }
 }
 
-async function staged({file, name}: Early, root: string): Promise<string | undefined> {
-  const directory = join(root, 'node_modules', EARLY_PACKAGE)
+async function staged({file, name}: Hooks, root: string): Promise<string | undefined> {
+  const directory = join(root, 'node_modules', HOOKS_PACKAGE)
 
   try {
     await mkdir(directory, {recursive: true})
-    await writeFile(join(directory, 'package.json'), EARLY_MANIFEST)
+    await writeFile(join(directory, 'package.json'), HOOKS_MANIFEST)
     await copyFile(file, join(directory, `${name}.js`))
 
-    return `${EARLY_PACKAGE}/${name}`
+    return `${HOOKS_PACKAGE}/${name}`
   } catch (error) {
     log.error({
-      message: 'a plugin early half could not be staged for the app, so it does not reach the page',
+      message: "a plugin's hooks could not be staged for the app, so they do not reach the page",
       action: 'unplugin',
       file,
       error,
@@ -121,8 +121,8 @@ async function staged({file, name}: Early, root: string): Promise<string | undef
 
 export async function preludeSpecifiers(plugins: ConcivConfig['plugins'], root: string): Promise<readonly string[]> {
   const entries = (plugins ?? []).map((plugin) => (typeof plugin === 'string' ? plugin : plugin[0]))
-  const early = [builtinEarly(), ...(await Promise.all(entries.map((entry) => pluginEarly(entry, root))))]
-  const specifiers = await Promise.all(early.map((found) => (found === undefined ? undefined : staged(found, root))))
+  const halves = [builtinHooks(), ...(await Promise.all(entries.map((entry) => pluginHooks(entry, root))))]
+  const specifiers = await Promise.all(halves.map((found) => (found === undefined ? undefined : staged(found, root))))
 
   return specifiers.filter((specifier) => specifier !== undefined)
 }

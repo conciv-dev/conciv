@@ -63,7 +63,7 @@ test.describe('overriding a prop of a live React component of the vite react hos
   })
 })
 
-test.describe('a plugin whose early half throws on the vite react host page', () => {
+test.describe('a plugin whose hook throws on the vite react host page', () => {
   test.use({signedIn: false})
 
   test('the page still works, the widget still opens, the other plugins still set up, and the failure is reported', async ({
@@ -71,7 +71,7 @@ test.describe('a plugin whose early half throws on the vite react host page', ()
   }) => {
     const failures = collectFailures(page)
 
-    await loginWidget(page, '/?early=boom')
+    await loginWidget(page, '/?hook=boom')
 
     await expect(page.getByRole('heading', {name: 'Get started'})).toBeVisible()
     await page.getByRole('button', {name: 'Count is 0'}).click()
@@ -81,12 +81,12 @@ test.describe('a plugin whose early half throws on the vite react host page', ()
 
     await expect(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     await expect(page.getByText('live line first')).toBeVisible()
-    await expect(page.getByText('early boom still set up')).toBeVisible()
+    await expect(page.getByText('hook boom still set up')).toBeVisible()
 
     const log = e2eServerLog(e2eConfigDir(test.info().config.configFile), Number(new URL(page.url()).port))
     const reported = () => readFileSync(log, 'utf8').replaceAll(/\u001b\[\d+m/gu, '')
-    await expect.poll(reported).toContain('the plugin could not start early')
-    expect(reported()).toContain('plugin: early-boom')
+    await expect.poll(reported).toContain("the plugin's hooks failed on the page")
+    expect(reported()).toContain('plugin: hook-boom')
     expect(failures.pageErrors).toEqual([])
   })
 })

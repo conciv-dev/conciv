@@ -2,13 +2,13 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, test} from 'vitest'
 
-describe('the early entry the host page loads before its own modules', () => {
+describe('the hooks entry the host page loads before its own modules', () => {
   test('it is one self-contained file with no import of its own, and carries no Solid, Effect, zod or plugin API', () => {
     const entry = readFileSync(fileURLToPath(new URL('../../dist/runtime-entry.js', import.meta.url)), 'utf8')
     const bundled = [...entry.matchAll(/^\/\/ (\S+)$/gm)].map((match) => match[1] ?? '')
 
     expect(bundled.filter((source) => source.includes('/node_modules/'))).not.toEqual([])
-    expect(bundled.filter((source) => source.endsWith('__conciv-app-graph.tsx'))).not.toEqual([])
+    expect(bundled.filter((source) => source.endsWith('__conciv-page-hooks.tsx'))).not.toEqual([])
 
     expect([...entry.matchAll(/(?:^|[;{}\s])import\s*[("'{*]/g)].map((match) => match[0])).toEqual([])
     expect(

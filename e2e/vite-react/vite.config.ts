@@ -14,7 +14,7 @@ export default defineConfig({
         './node_modules/@conciv/plugin-viewport',
         pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'live-line')).href,
         pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'host-controls')).href,
-        pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'early-boom')).href,
+        pathToFileURL(e2ePluginCopyDir(import.meta.dirname, 'hook-boom')).href,
       ],
     }),
   ],

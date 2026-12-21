@@ -2,19 +2,19 @@ import {instrument} from 'bippy'
 
 declare global {
   interface Window {
-    __concivEarly?: Record<string, {error?: unknown}>
+    __concivHooks?: Record<string, {error?: unknown}>
   }
 }
 
 const PLUGIN = 'conciv.page'
 
 if (typeof document !== 'undefined') {
-  const early = (window.__concivEarly ??= {})
+  const hooks = (window.__concivHooks ??= {})
 
   try {
     instrument({})
-    early[PLUGIN] = {}
+    hooks[PLUGIN] = {}
   } catch (error) {
-    early[PLUGIN] = {error}
+    hooks[PLUGIN] = {error}
   }
 }

@@ -72,7 +72,7 @@ function addPreludeRule(config: WebpackConfig, use: readonly PreludeLoader[]): v
     config.module = module
   } catch (error) {
     log.error({
-      message: 'the early half of a plugin could not be added to the webpack build, so no early code reaches the page',
+      message: "a plugin's hooks could not be added to the webpack build, so they do not reach the page",
       action: 'unplugin',
       error,
     })

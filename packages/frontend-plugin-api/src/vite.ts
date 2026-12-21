@@ -2,7 +2,7 @@ import {isBuiltin} from 'node:module'
 import path from 'node:path'
 import {build, type Environment, type Plugin} from 'vite'
 import solid from 'vite-plugin-solid'
-import {appGraphSource, splitSetup, type Lang} from './early-split.js'
+import {pageHooksSource, splitSetup, type Lang} from './split-hooks.js'
 import {pluginSharedModules, pluginWindowModules} from './modules.js'
 
 export interface ExperimentalOptions {
@@ -15,17 +15,17 @@ const provided: readonly string[] = [...pluginSharedModules, ...pluginWindowModu
 
 const DEFAULT_ENTRY = 'src/plugin-experimental.tsx'
 
-const EARLY_QUERY = 'conciv-early'
+const HOOKS_QUERY = 'conciv-hooks'
 
 const SETUP_QUERY = 'conciv-setup'
 
 const SPLIT_SETUP = '__splitSetup'
 
-const DEFAULT_APP_FILE = 'dist/runtime-entry.js'
+const DEFAULT_HOOKS_FILE = 'dist/runtime-entry.js'
 
-const APP_ENTRY = '__conciv-app-graph.tsx'
+const PAGE_HOOKS_ENTRY = '__conciv-page-hooks.tsx'
 
-const APP_GRAPH_MODULES = /^(effect|solid-js|zod|@conciv)([/]|$)/u
+const REFUSED_MODULES = /^(effect|solid-js|zod|@conciv)([/]|$)/u
 
 function langOf(file: string): Lang {
   const extension = path.extname(file)
@@ -52,8 +52,8 @@ function afterComma(code: string, end: number): number {
   return rest.trimStart().startsWith(',') ? end + spaces + 1 : end
 }
 
-async function buildAppGraph(root: string, entry: string, appFile: string, source: string): Promise<void> {
-  const id = path.join(path.dirname(entry), APP_ENTRY)
+async function buildPageHooks(root: string, entry: string, hooksFile: string, source: string): Promise<void> {
+  const id = path.join(path.dirname(entry), PAGE_HOOKS_ENTRY)
 
   await build({
     configFile: false,
@@ -61,21 +61,21 @@ async function buildAppGraph(root: string, entry: string, appFile: string, sourc
     logLevel: 'warn',
     define: {'process.env.NODE_ENV': '"production"'},
     build: {
-      outDir: path.dirname(appFile),
+      outDir: path.dirname(hooksFile),
       emptyOutDir: false,
-      lib: {entry: id, formats: ['es'], fileName: () => path.basename(appFile)},
+      lib: {entry: id, formats: ['es'], fileName: () => path.basename(hooksFile)},
       rolldownOptions: {output: {codeSplitting: false}},
     },
     plugins: [
       {
-        name: 'conciv-app-graph',
+        name: 'conciv-page-hooks',
         enforce: 'pre',
         resolveId(source: string) {
           if (source === id) return id
 
-          if (APP_GRAPH_MODULES.test(source))
+          if (REFUSED_MODULES.test(source))
             this.error(
-              `${source} cannot be part of ${path.basename(appFile)}: the host page loads it before conciv exists`,
+              `${source} cannot be part of ${path.basename(hooksFile)}: the host page loads it before conciv exists`,
             )
         },
         load: (loaded: string) => (loaded === id ? source : undefined),
@@ -85,12 +85,12 @@ async function buildAppGraph(root: string, entry: string, appFile: string, sourc
 }
 
 function splitEntry(file: string): string {
-  const early = JSON.stringify(`${file}?${EARLY_QUERY}`)
+  const hooks = JSON.stringify(`${file}?${HOOKS_QUERY}`)
   const setup = JSON.stringify(`${file}?${SETUP_QUERY}`)
   const stub = JSON.stringify(`the conciv app loads this plugin's setup through ${SPLIT_SETUP}`)
 
   return [
-    `import definition from ${early}`,
+    `import definition from ${hooks}`,
     `export const ${SPLIT_SETUP} = () => import(${setup}).then((chunk) => chunk.default.setup)`,
     `export default {...definition, setup: () => {throw new Error(${stub})}}`,
     '',
@@ -107,7 +107,7 @@ function splitEntry(file: string): string {
  *
  * A definition that declares `beforeRegister` is split: the entry keeps the declarations and exports `__splitSetup`,
  * which the app awaits to get the real `setup` out of its own chunk, so the declarations load without the setup's
- * code. The same source also emits `appFile`, the half the host page's own bundler serves, in a build of its own:
+ * code. The same source also emits the half the host page's own bundler serves, in a build of its own:
  * `enforce`, `beforeRegister` and only what that function reaches, bundled into one file with no import left in it,
  * because the engine serves it as the body of one virtual module and a chunk specifier the app cannot resolve takes
  * the whole page down. It calls `beforeRegister` guarded and records the call under `id` on the page, so the app
@@ -126,7 +126,7 @@ function splitEntry(file: string): string {
 export function experimental(options: ExperimentalOptions = {}): Plugin[] {
   const outFile = options.outFile ?? 'dist/plugin-experimental.cjs'
   const inClient = (environment: Pick<Environment, 'name'>): boolean => environment.name === 'client'
-  const appFile = DEFAULT_APP_FILE
+  const hooksFile = DEFAULT_HOOKS_FILE
   const resolved = {entry: options.entry ?? DEFAULT_ENTRY, root: process.cwd(), source: ''}
 
   return [
@@ -176,7 +176,7 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
 
         const setup = splitSetup(code, langOf(resolved.entry))
 
-        if (query !== EARLY_QUERY) {
+        if (query !== HOOKS_QUERY) {
           resolved.source = code
 
           return setup === undefined ? undefined : {code: splitEntry(resolved.entry), map: null}
@@ -189,15 +189,17 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
       },
       async closeBundle() {
         const source =
-          resolved.source === '' ? undefined : appGraphSource(resolved.source, langOf(resolved.entry), options.id ?? '')
+          resolved.source === ''
+            ? undefined
+            : pageHooksSource(resolved.source, langOf(resolved.entry), options.id ?? '')
 
         if (source === undefined) return
         if (options.id === undefined)
           this.error(
-            `${resolved.entry} declares beforeRegister, so experimental() needs the plugin's id to build ${appFile}`,
+            `${resolved.entry} declares beforeRegister, so experimental() needs the plugin's id to build ${hooksFile}`,
           )
 
-        await buildAppGraph(resolved.root, resolved.entry, path.resolve(resolved.root, appFile), source)
+        await buildPageHooks(resolved.root, resolved.entry, path.resolve(resolved.root, hooksFile), source)
       },
       resolveId(source) {
         if (provided.includes(source) || isBuiltin(source)) return {id: source, external: true}

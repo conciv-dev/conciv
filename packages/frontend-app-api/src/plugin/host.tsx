@@ -53,7 +53,7 @@ import {
   type PluginDialogEffect,
   type PluginDialogEvent,
 } from './dialog-machine'
-import {drainEarlyRegister} from './early'
+import {drainPageHooks} from './page-hooks'
 import {PluginArea} from './plugin-area'
 import {PluginLoader} from './plugin-loader'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
@@ -544,12 +544,17 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
   }
 
   const register = (effect: Extract<PluginHostEffect<Instance>, {type: 'register'}>) => {
-    const early = drainEarlyRegister(effect.id)
+    const ran = drainPageHooks(effect.id)
 
-    if (early.error !== undefined)
-      log.error({message: 'the plugin could not start early', action: 'plugin', plugin: effect.id, error: early.error})
+    if (ran.error !== undefined)
+      log.error({
+        message: "the plugin's hooks failed on the page",
+        action: 'plugin',
+        plugin: effect.id,
+        error: ran.error,
+      })
 
-    if (early.ran) return
+    if (ran.ran) return
 
     effect.definition.beforeRegister?.(input.plugin?.(effect.id)?.options ?? input.options?.(effect.id) ?? {})
   }

@@ -71,38 +71,50 @@ with `<body>` as the scroll container — rewrites every readable stylesheet's s
 probe iframe, and answers the page's own measurements for the device. The mechanism and its evidence are in
 [the spike appendix](#appendix-the-spike).
 
-It reaches the page through `ctx.bundler`, with no core change:
+It reaches the page because the plugin's definition declares it, and the build splits that definition in two:
 
 ```ts
-yield *
-  ctx.bundler.transform((editor) =>
-    editor.add({
-      resolveId: (id) => Effect.succeed(id === RUNTIME_ID ? RESOLVED : null),
-      load: (id) => Effect.succeed(id === RESOLVED ? runtimeSource : null),
-      transform: (code, id) => Effect.succeed(claims(id) ? `import ${JSON.stringify(RUNTIME_ID)}\n${code}` : null),
-    }),
-  )
+export default Plugin.define({
+  enforce: 'pre',
+  beforeRegister: () => install(),
+  setup(ctx) { … },
+})
 ```
 
-`BundlerDomain` is `packages/backend-plugin-api/src/effect/bundler.ts:22-39`. The unplugin registers these as a
-Vite plugin named `conciv:plugins`, `enforce: 'pre'`, `apply: 'serve'`
-(`packages/unplugin/src/index.ts:179-185` → `packages/unplugin/src/core/plugin-bundlers.ts:11-23`). The engine
-chains every plugin's `transform` in order and takes the first non-null `resolveId`/`load`
-(`packages/backend-app-api/src/core/plugin.ts:101-137`, `:467-477`).
+`experimental()` (`packages/frontend-plugin-api/src/vite.ts`) emits two artifacts from that one source: the widget
+half, which keeps `setup` in a chunk the widget fetches on demand, and `dist/runtime-entry.js`, the half the host
+page loads — `enforce`, `beforeRegister` and only what that function reaches, bundled into one file with no import
+left in it, calling `beforeRegister` inside a `try`/`catch` and recording the call under the plugin's id on
+`window.__concivHooks`, which the app drains when it registers the plugin (so the error is reported and the
+function runs once).
 
-Four consequences, all read rather than assumed:
+`@conciv/unplugin` delivers that file to the app's own module graph, the same way for every bundler
+(`packages/unplugin/src/core/prelude.ts`): it stages each configured plugin's emitted file as
+`node_modules/conciv-hooks/<name>.js` with a `sideEffects: true` manifest, then prepends
+`import "conciv-hooks/<name>"` to every app module it claims — through unplugin's own transform on Vite, webpack,
+rspack, rollup and esbuild, and through a Turbopack loader on Next
+(`packages/unplugin/src/nextjs/prelude-loader.ts`). The staging exists because Turbopack resolves a package
+specifier and nothing else: an absolute path outside the app root fails, a `virtual:` id is treated as an external
+module, and `turbopack.resolveAlias` maps a specifier to another specifier rather than to a file.
+
+Consequences, all read rather than assumed:
 
 - **It is a module, not a classic script.** ESM evaluates imports before the body and ours is first, so it runs
   ahead of the app's module graph. It does not beat a module the app puts in `<head>` before its entry, nor a
   blocking classic script.
-- **HTML is out of reach.** The hooks are gated to a running engine and `isScriptModule(id)` —
-  `''`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts` (`index.ts:168`,
-  `plugin-bundlers.ts:4-9`). There is no `transformIndexHtml` for a plugin.
-- **A hook that throws disables the plugin**, by design: `BUNDLER_HOOK_FAILED`, then "Plugin disabled after
-  transform failed" (`plugin.ts:165-181`, `:449-465`). The transform is a string prepend — no parse, no I/O.
-- **`ctx.bundler.config()` cannot name the entry.** `BundlerConfig` is `{root, base, mode, aliases, plugins}`
-  (`packages/types/src/bundler-types.ts:3-10`), so the import is prepended to every claimed module and
-  deduplicated by the module system.
+- **HTML is out of reach.** Injection is gated to `isScriptModule(id)` — `''`, `.js`, `.jsx`, `.mjs`, `.cjs`,
+  `.ts`, `.tsx`, `.mts`, `.cts` (`plugin-bundlers.ts:4-9`) — to modules inside the app's root, and never to
+  `node_modules`. There is no `transformIndexHtml` for a plugin.
+- **A throw in the plugin's hook costs one feature, not the app.** Unguarded it kills the client graph: the
+  server-rendered HTML stays on screen with no hydration, no client module, no widget, and links falling back to
+  full page loads. The emitted entry's `try`/`catch` is what makes the same failure cost the plugin alone, and the
+  app reports it on register — a `console.error` before the widget exists reaches nothing conciv can see.
+- **The import names no entry**, so it is prepended to every claimed module and deduplicated by the module system.
+- **The staged copy is taken when the config is evaluated.** A plugin rebuilt while the dev server runs serves the
+  copy from start time, and restarting the engine alone does not refresh it — the dev server has to restart.
+- **A directory plugin gets no hooks half.** The file is found by resolving the plugin entry's own
+  `package.json`, so a plugin under `conciv/plugins/<name>` resolves to the app's manifest, where no
+  `dist/runtime-entry.js` exists, and nothing is injected.
 
 **Measure before trusting:** Vite pre-bundles `node_modules`, and those chunks may not pass through the hook. An
 app whose earliest code lives in an optimized dep would run before the runtime. `spike/order.mjs` is the
