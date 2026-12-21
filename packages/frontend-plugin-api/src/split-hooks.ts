@@ -242,6 +242,15 @@ function propertyNamed(defined: Defined, name: string) {
   return property?.type === 'Property' ? property : undefined
 }
 
+export function declaredId(code: string, lang: Lang): string | undefined {
+  const {defined} = parsedDefinition(code, lang)
+  const property = defined === undefined ? undefined : propertyNamed(defined, 'id')
+
+  return property?.value.type === 'Literal' && typeof property.value.value === 'string'
+    ? property.value.value
+    : undefined
+}
+
 export function splitSetup(code: string, lang: Lang): Range | undefined {
   const {defined} = parsedDefinition(code, lang)
 

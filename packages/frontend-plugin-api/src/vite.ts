@@ -1,14 +1,14 @@
+import {readdirSync, readFileSync} from 'node:fs'
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
 import {build, type Environment, type Plugin} from 'vite'
 import solid from 'vite-plugin-solid'
-import {pageHooksSource, splitSetup, type Lang} from './split-hooks.js'
+import {declaredId, pageHooksSource, splitSetup, type Lang} from './split-hooks.js'
 import {pluginSharedModules, pluginWindowModules} from './modules.js'
 
 export interface ExperimentalOptions {
   readonly entry?: string
   readonly outFile?: string
-  readonly id?: string
 }
 
 const provided: readonly string[] = [...pluginSharedModules, ...pluginWindowModules]
@@ -33,6 +33,23 @@ function langOf(file: string): Lang {
   if (extension === '.jsx') return 'jsx'
   if (extension === '.ts' || extension === '.mts' || extension === '.cts') return 'ts'
   return 'js'
+}
+
+function sourceFiles(directory: string): readonly string[] {
+  const entries = readdirSync(directory, {recursive: true, withFileTypes: true})
+
+  return entries
+    .filter((entry) => entry.isFile() && /\.[cm]?[jt]sx?$/u.test(entry.name))
+    .map((entry) => path.join(entry.parentPath, entry.name))
+}
+
+function engineIds(root: string, entry: string): readonly string[] {
+  const directory = path.dirname(entry)
+  const found = sourceFiles(directory)
+    .filter((file) => file !== entry)
+    .map((file) => declaredId(readFileSync(file, 'utf8'), langOf(file)))
+
+  return [...new Set(found.filter((id) => id !== undefined))].sort()
 }
 
 function fileOf(id: string): string {
@@ -188,16 +205,20 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
         return {code: code.slice(0, setup.start) + code.slice(afterComma(code, setup.end)), map: null}
       },
       async closeBundle() {
-        const source =
-          resolved.source === ''
-            ? undefined
-            : pageHooksSource(resolved.source, langOf(resolved.entry), options.id ?? '')
+        if (resolved.source === '' || splitSetup(resolved.source, langOf(resolved.entry)) === undefined) return
+
+        const ids = engineIds(resolved.root, resolved.entry)
+
+        if (ids.length !== 1)
+          this.error(
+            `${resolved.entry} declares beforeRegister, so ${hooksFile} is keyed by the id the plugin's engine part declares, and ${
+              ids.length === 0 ? 'no source beside it declares one' : `these declare one: ${ids.join(', ')}`
+            }`,
+          )
+
+        const source = pageHooksSource(resolved.source, langOf(resolved.entry), ids[0] ?? '')
 
         if (source === undefined) return
-        if (options.id === undefined)
-          this.error(
-            `${resolved.entry} declares beforeRegister, so experimental() needs the plugin's id to build ${hooksFile}`,
-          )
 
         await buildPageHooks(resolved.root, resolved.entry, path.resolve(resolved.root, hooksFile), source)
       },

@@ -35,6 +35,20 @@ describe('building a plugin', () => {
     ])
   })
 
+  it('a definition that declares beforeRegister without an engine part to take its id from fails the build', async () => {
+    await expect(
+      build({
+        root: fileURLToPath(new URL('../fixtures/bundles/hooks-without-id', import.meta.url)),
+        configFile: false,
+        logLevel: 'silent',
+        plugins: experimental(),
+        build: {write: false},
+      }),
+    ).rejects.toThrow(
+      /declares beforeRegister, so dist\/runtime-entry\.js is keyed by the id the plugin's engine part declares, and no source beside it declares one/,
+    )
+  })
+
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {
     await expect(
       build({
