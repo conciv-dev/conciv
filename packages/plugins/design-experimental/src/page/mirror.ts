@@ -25,7 +25,11 @@ const FRAME_STYLE = 'border:0'
 
 const FRAME_SANDBOX = 'allow-same-origin'
 
-const STRIPPED = `script, style, link, noscript, template, ${CONCIV_UI}`
+const STRIPPED = `script, style, noscript, template, ${CONCIV_UI}`
+
+const LINKS = 'link'
+
+const STYLESHEET = 'stylesheet'
 
 const FIELDS = 'input, textarea'
 
@@ -123,18 +127,41 @@ const quiet = async (root: HTMLElement): Promise<boolean> => {
   }
 }
 
-const sheetText = (): {readonly css: string; readonly unread: number} => {
+const ruleText = (sheet: CSSStyleSheet): string | null => {
+  try {
+    return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
+  } catch {
+    return null
+  }
+}
+
+const relinks = (node: Node | null): boolean =>
+  node instanceof HTMLLinkElement && node.relList.contains(STYLESHEET) && !node.hasAttribute('disabled')
+
+const sheetText = (): {
+  readonly css: string
+  readonly read: ReadonlySet<Node>
+  readonly unrelinked: number
+} => {
   const sheets = [...document.styleSheets, ...document.adoptedStyleSheets]
-  const read = sheets.map((sheet) => {
-    try {
-      return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
-    } catch {
-      return null
-    }
-  })
+  const parts = sheets.map((sheet) => ({node: sheet.ownerNode, css: ruleText(sheet)}))
   return {
-    css: read.filter((text) => text !== null).join('\n'),
-    unread: read.filter((text) => text === null).length,
+    css: parts.flatMap((part) => (part.css === null ? [] : [part.css])).join('\n'),
+    read: new Set(parts.flatMap((part) => (part.css !== null && part.node !== null ? [part.node] : []))),
+    unrelinked: parts.filter((part) => part.css === null && !relinks(part.node)).length,
+  }
+}
+
+const stripLinks = (input: {
+  readonly from: ParentNode
+  readonly to: ParentNode
+  readonly read: ReadonlySet<Node>
+}): void => {
+  const live = Array.from(input.from.querySelectorAll<HTMLLinkElement>(LINKS))
+  for (const [at, element] of Array.from(input.to.querySelectorAll<HTMLLinkElement>(LINKS)).entries()) {
+    const source = live[at]
+    if (relinks(element) && source !== undefined && !input.read.has(source)) continue
+    element.remove()
   }
 }
 
@@ -152,9 +179,10 @@ const copyFields = (input: {readonly from: ParentNode; readonly to: ParentNode})
 const laidOut = (): {readonly html: string; readonly scripts: number; readonly stylesheets: number} => {
   const clone = document.documentElement.cloneNode(true)
   const sheet = sheetText()
-  if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: sheet.unread}
+  if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: sheet.unrelinked}
   copyFields({from: document.documentElement, to: clone})
   const scripts = clone.querySelectorAll('script').length
+  stripLinks({from: document.documentElement, to: clone, read: sheet.read})
   for (const element of clone.querySelectorAll(STRIPPED)) element.remove()
   const head = clone.querySelector('head') ?? clone
   const style = document.createElement('style')
@@ -162,7 +190,7 @@ const laidOut = (): {readonly html: string; readonly scripts: number; readonly s
   const base = document.createElement('base')
   base.setAttribute('href', document.baseURI)
   head.prepend(base, style)
-  return {html: `<!doctype html>${clone.outerHTML}`, scripts, stylesheets: sheet.unread}
+  return {html: `<!doctype html>${clone.outerHTML}`, scripts, stylesheets: sheet.unrelinked}
 }
 
 const mirrorLimits = (input: {
