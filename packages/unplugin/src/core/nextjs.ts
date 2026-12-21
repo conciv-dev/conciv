@@ -74,7 +74,24 @@ function fromRoot(root: string, file: string): string {
 }
 
 function hooksAliases(halves: readonly PageHalf[], root: string): Record<string, string> {
-  return Object.fromEntries(halves.map((half) => [hooksAliasId(half.name), fromRoot(root, half.file)]))
+  return Object.fromEntries(
+    halves.map((half) => {
+      const path = fromRoot(root, half.file)
+
+      if (path.startsWith('..')) {
+        log.warn({
+          message:
+            "a plugin's hooks resolve outside the app, so on Turbopack they run after the app's framework and may miss what they instrument",
+          action: 'unplugin',
+          plugin: half.name,
+          file: half.file,
+          path,
+        })
+      }
+
+      return [hooksAliasId(half.name), path]
+    }),
+  )
 }
 
 function preludeLoaders(halves: readonly PageHalf[], root: string): readonly PreludeLoader[] {

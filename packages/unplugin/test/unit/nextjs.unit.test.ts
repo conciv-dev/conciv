@@ -23,7 +23,7 @@ describe('withConciv', () => {
     condition: {not: {path: expect.any(RegExp)}},
   }
 
-  const hooksAlias = {'conciv-hooks/app': expect.stringContaining('/dist/runtime-entry.js')}
+  const hooksAlias = {'conciv-hooks/app': expect.stringMatching(/^\.\.?\/.*dist\/runtime-entry\.js$/u)}
 
   const builtinRules = {rules: Object.fromEntries(SCRIPT_GLOBS.map((glob) => [glob, [builtinRule]]))}
 

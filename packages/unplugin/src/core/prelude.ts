@@ -17,6 +17,10 @@ const BUNDLER_EXPORT = './bundler-hooks'
 
 const HOOKS_DIR = 'dist'
 
+const WIDGET_PACKAGE = '@conciv/app'
+
+const HOST_PACKAGE = '@conciv/it'
+
 const HOOKS_PREFIX = 'conciv-hooks/'
 
 const VIRTUAL_PREFIX = `virtual:${HOOKS_PREFIX}`
@@ -214,26 +218,53 @@ async function pluginHalves(entry: string, root: string): Promise<Halves> {
   return directory === undefined ? {page: undefined, bundler: undefined} : halvesIn(directory, entry)
 }
 
-function builtinHalves(): Halves {
+async function packageDirectory(name: string, url: string): Promise<string | undefined> {
   try {
-    const mount = fileURLToPath(import.meta.resolve('@conciv/app'))
-
-    return halvesIn(dirname(dirname(mount)), '@conciv/app')
-  } catch (error) {
-    log.error({
-      message: 'the app the widget mounts could not be read, so no hooks of a built-in reach the page',
-      action: 'unplugin',
-      error,
-    })
-
-    return {page: undefined, bundler: undefined}
+    return dirname(await resolvePackageJSON(name, {url}))
+  } catch {
+    return undefined
   }
+}
+
+function besideThisPackage(): string | undefined {
+  try {
+    return dirname(dirname(fileURLToPath(import.meta.resolve(WIDGET_PACKAGE))))
+  } catch {
+    return undefined
+  }
+}
+
+async function widgetDirectory(root: string): Promise<string | undefined> {
+  const host = await packageDirectory(HOST_PACKAGE, root)
+  const bases = host === undefined ? [root] : [root, host]
+
+  for (const base of bases) {
+    const found = await packageDirectory(WIDGET_PACKAGE, base)
+
+    if (found !== undefined) return found
+  }
+
+  return besideThisPackage()
+}
+
+async function builtinHalves(root: string): Promise<Halves> {
+  const directory = await widgetDirectory(root)
+
+  if (directory !== undefined) return halvesIn(directory, WIDGET_PACKAGE)
+
+  log.error({
+    message: 'the app the widget mounts could not be read, so no hooks of a built-in reach the page',
+    action: 'unplugin',
+    root,
+  })
+
+  return {page: undefined, bundler: undefined}
 }
 
 async function resolvedHalves(plugins: ConcivConfig['plugins'], root: string): Promise<readonly Halves[]> {
   const entries = (plugins ?? []).map((plugin) => (typeof plugin === 'string' ? plugin : plugin[0]))
 
-  return [builtinHalves(), ...(await Promise.all(entries.map((entry) => pluginHalves(entry, root))))]
+  return [await builtinHalves(root), ...(await Promise.all(entries.map((entry) => pluginHalves(entry, root))))]
 }
 
 function byEnforce(halves: readonly (Hooks | undefined)[]): readonly Hooks[] {
