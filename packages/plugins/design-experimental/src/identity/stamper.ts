@@ -6,7 +6,7 @@ import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {KeyedFile, KeyedOpening, Opening} from '../model/opening.js'
 import {readModuleComponents} from '../components/read-module.js'
-import {Components} from '../services/components.js'
+import {ProjectComponents} from '../services/components.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Stamper, type SourceMap} from '../services/stamper.js'
 import {carryKeys} from './key-machine.js'
@@ -144,7 +144,7 @@ const planStamps = (input: {
 
 const stamper = Effect.gen(function* () {
   const store = yield* MappingStore
-  const components = yield* Components
+  const components = yield* ProjectComponents
   const fs = yield* FileSystem.FileSystem
   const versions = new Map<string, string | null>()
   return {
@@ -183,5 +183,5 @@ const stamper = Effect.gen(function* () {
   } satisfies Stamper
 })
 
-export const stamperLayer: Layer.Layer<Stamper, never, MappingStore | Components | FileSystem.FileSystem> =
+export const stamperLayer: Layer.Layer<Stamper, never, MappingStore | ProjectComponents | FileSystem.FileSystem> =
   Layer.effect(Stamper)(stamper)
