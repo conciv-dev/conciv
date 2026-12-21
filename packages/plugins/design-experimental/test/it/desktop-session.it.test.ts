@@ -1,7 +1,7 @@
-import {Effect} from 'effect'
+import {Effect, Fiber} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {connectDevMode} from '../../src/figma/mcp-server.js'
-import {devModeServer, makeSessions} from '../utils/dev-mode-server.js'
+import {devModeServer, makeHeld, makeSessions} from '../utils/dev-mode-server.js'
 
 describe('the Figma desktop server drops the session conciv holds', () => {
   const NODE = '1:2'
@@ -29,5 +29,31 @@ describe('the Figma desktop server drops the session conciv holds', () => {
     expect(sessions.issued()).toHaveLength(TWO_SESSIONS)
 
     held.server.close()
+  })
+
+  it('answers a call that was in flight when the door replaced the client under it, rather than losing it to our own close', async () => {
+    const sessions = makeSessions()
+    const gate = makeHeld()
+    const open = await devModeServer(sessions, gate)
+
+    const read = await Effect.runPromise(
+      Effect.gen(function* () {
+        const mcp = yield* connectDevMode(open.url)
+        gate.holdNext()
+        const waiting = yield* Effect.forkChild(mcp.call('get_metadata', NODE))
+        yield* Effect.promise(() => gate.reached)
+        sessions.drop()
+        const replacing = yield* mcp.call('get_metadata', NODE)
+        gate.release()
+        const inFlight = yield* Fiber.join(waiting)
+        return {replacing, inFlight}
+      }).pipe(Effect.scoped, Effect.orDie),
+    )
+
+    expect(read.replacing).toEqual(['the open document'])
+    expect(read.inFlight).toEqual(['the open document'])
+    expect(sessions.issued()).toHaveLength(TWO_SESSIONS)
+
+    open.server.close()
   })
 })

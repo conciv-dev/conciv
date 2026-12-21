@@ -32,11 +32,15 @@ export const DEV_MODE_SERVER = DEV_MODE_URL
 
 const SESSION_GONE = '-32002'
 
+const CONNECTION_CLOSED = '-32000'
+
 const unreachable = (detail: string) => designErrors.SOURCE_UNREACHABLE({ref: `the Figma desktop server: ${detail}`})
 
 const spoken = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
 
 const lostSession = (cause: unknown): boolean => spoken(cause).includes(SESSION_GONE)
+
+const closedConnection = (cause: unknown): boolean => spoken(cause).includes(CONNECTION_CLOSED)
 
 const texts = (reply: z.infer<typeof ReplySchema>): readonly string[] =>
   reply.content.flatMap((part) => ('text' in part && typeof part.text === 'string' ? [part.text] : []))
@@ -56,24 +60,41 @@ const callArguments = (node: string) => ({
   excludeScreenshot: true,
 })
 
-const called = (client: Client, tool: McpTool, node: string): Effect.Effect<readonly string[], DesignError> =>
+const closed = (client: Client) => Effect.promise(() => client.close()).pipe(Effect.ignore)
+
+const LOST_SESSION_CODE = designErrors.FIGMA_SESSION_LOST().code
+
+type Door = {readonly server: string; readonly slot: Ref.Ref<Client>; readonly alone: Semaphore.Semaphore}
+
+const replaced = (door: Door, used: Client): Effect.Effect<boolean> =>
+  Effect.map(Ref.get(door.slot), (held) => held !== used)
+
+const refused = (door: Door, used: Client, tool: McpTool, cause: unknown): Effect.Effect<never, DesignError> =>
+  Effect.flatMap(replaced(door, used), (gone) =>
+    Effect.fail(
+      lostSession(cause) || (gone && closedConnection(cause))
+        ? designErrors.FIGMA_SESSION_LOST()
+        : unreachable(`${tool} failed: ${spoken(cause)}`),
+    ),
+  )
+
+const called = (
+  door: Door,
+  client: Client,
+  tool: McpTool,
+  node: string,
+): Effect.Effect<readonly string[], DesignError> =>
   Effect.tryPromise({
     try: () => client.callTool({name: tool, arguments: callArguments(node)}),
-    catch: (cause) =>
-      lostSession(cause) ? designErrors.FIGMA_SESSION_LOST() : unreachable(`${tool} failed: ${spoken(cause)}`),
+    catch: (cause) => cause,
   }).pipe(
+    Effect.catch((cause) => refused(door, client, tool, cause)),
     Effect.timeoutOrElse({
       duration: tool === 'get_design_context' ? OPTIONAL_DEADLINE : CALL_DEADLINE,
       orElse: () => Effect.fail(unreachable(`${tool} did not answer`)),
     }),
     Effect.flatMap((raw) => readReply(tool, raw)),
   )
-
-const closed = (client: Client) => Effect.promise(() => client.close()).pipe(Effect.ignore)
-
-const LOST_SESSION_CODE = designErrors.FIGMA_SESSION_LOST().code
-
-type Door = {readonly server: string; readonly slot: Ref.Ref<Client>; readonly alone: Semaphore.Semaphore}
 
 const reopened = (door: Door, stale: Client): Effect.Effect<Client, DesignError> =>
   door.alone.withPermits(1)(
@@ -83,9 +104,9 @@ const reopened = (door: Door, stale: Client): Effect.Effect<Client, DesignError>
       yield* Log.warn('the Figma desktop server dropped the session conciv held, it opens another and calls again', {
         server: door.server,
       })
-      yield* closed(stale)
       const fresh = yield* opened(door.server)
       yield* Ref.set(door.slot, fresh)
+      yield* closed(stale)
       return fresh
     }),
   )
@@ -93,10 +114,10 @@ const reopened = (door: Door, stale: Client): Effect.Effect<Client, DesignError>
 const devModeMcp = (door: Door): FigmaMcp => ({
   call: (tool, node) =>
     Effect.flatMap(Ref.get(door.slot), (client) =>
-      called(client, tool, node).pipe(
+      called(door, client, tool, node).pipe(
         Effect.catchIf(
           (error) => error.code === LOST_SESSION_CODE,
-          () => Effect.flatMap(reopened(door, client), (fresh) => called(fresh, tool, node)),
+          () => Effect.flatMap(reopened(door, client), (fresh) => called(door, fresh, tool, node)),
         ),
       ),
     ),
