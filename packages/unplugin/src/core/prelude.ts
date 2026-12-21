@@ -3,7 +3,7 @@ import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
 import {resolvePackageJSON} from 'pkg-types'
-import type {UnpluginOptions} from 'unplugin'
+import type {UnpluginContextMeta, UnpluginOptions} from 'unplugin'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {isScriptModule} from './plugin-bundlers.js'
 
@@ -344,7 +344,13 @@ function servedSource(file: string): string {
   return source
 }
 
-export function concivPrelude(plugins: ConcivConfig['plugins'], root: string): UnpluginOptions {
+const SCHEMELESS_FRAMEWORKS: readonly string[] = ['webpack', 'rspack']
+
+export function concivPrelude(
+  plugins: ConcivConfig['plugins'],
+  root: string,
+  framework: UnpluginContextMeta['framework'],
+): UnpluginOptions {
   const halves = pageHalves(plugins, root)
   const claims = (id: string) => isAppModule(id, root)
   const named = async (id: string, prefix: string) => {
@@ -354,12 +360,11 @@ export function concivPrelude(plugins: ConcivConfig['plugins'], root: string): U
 
     return (await halves).find((half) => half.name === name)
   }
+  const specifier = (half: Hooks) =>
+    SCHEMELESS_FRAMEWORKS.includes(framework) ? half.file : `${VIRTUAL_PREFIX}${half.name}`
   const transform = async (code: string, id: string) => {
     if (!claims(id)) return null
-    const injected = addPrelude(
-      code,
-      (await halves).map((half) => `${VIRTUAL_PREFIX}${half.name}`),
-    )
+    const injected = addPrelude(code, (await halves).map(specifier))
 
     return injected === code ? null : injected
   }

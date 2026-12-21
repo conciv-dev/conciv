@@ -103,7 +103,7 @@ function reportStartFailure(error: unknown): never {
 }
 
 export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<ConcivConfig | undefined> {
-  return createUnplugin<ConcivConfig | undefined>((options = {}) => {
+  return createUnplugin<ConcivConfig | undefined>((options = {}, meta) => {
     const hostLog = startHostLog(options, process.cwd())
     const askedPort = options.port ?? CONCIV_DEFAULT_PORT
     const state: {slot: EngineSlot} = {slot: {stage: 'idle'}}
@@ -186,7 +186,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
         vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
       },
-      concivPrelude(options.enabled === false ? [] : options.plugins, process.cwd()),
+      concivPrelude(options.enabled === false ? [] : options.plugins, process.cwd(), meta.framework),
       concivBundlerHooks(bundlerHalves(options.enabled === false ? [] : options.plugins, process.cwd())),
       {name: 'conciv:server-gate', vite: serverGate},
     ]
