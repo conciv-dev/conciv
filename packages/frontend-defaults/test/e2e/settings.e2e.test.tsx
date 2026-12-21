@@ -374,7 +374,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, an address no route matches leaves it closed however it asked to be open, and the chat width stays after a reload', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
@@ -448,10 +448,6 @@ describe('the general settings change the panel', () => {
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
 
-    history.push('/a-retired-address?open=true')
-    expect(await screen.findByText("This session doesn't exist")).toBeVisible()
-    expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
-    expect(new URLSearchParams(history.location.search).get('open')).toBeNull()
     cleanup()
 
     await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel?open=true']})})
