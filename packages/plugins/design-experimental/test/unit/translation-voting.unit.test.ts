@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
-import {compositionsFrom} from '../../src/pairing/composition.js'
+import {compositionsFrom, pairingOptions} from '../../src/pairing/composition.js'
 import {blendNearness, foldFraming, modalOffset, votedOffset, type Shift} from '../../src/pairing/geometry.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, MODAL_OFFSET, VOTED_OFFSET} from '../../src/pairing/registry.js'
@@ -68,17 +68,15 @@ describe('the offset a page and a design share', () => {
     const pairWith = (input: {readonly stage: string | null; readonly offset: number}) =>
       Effect.gen(function* pair() {
         const strategies = designStrategies()
-        const compositions = yield* compositionsFrom({
-          strategies,
-          options: {
-            pairing: {
-              nearness: [
-                ...(input.stage === null ? [] : [{before: input.stage}]),
-                {use: 'normalized-gaussian-wasserstein'},
-              ],
-            },
+        const configured = yield* pairingOptions({
+          pairing: {
+            nearness: [
+              ...(input.stage === null ? [] : [{before: input.stage}]),
+              {use: 'normalized-gaussian-wasserstein'},
+            ],
           },
         })
+        const compositions = yield* compositionsFrom({strategies, configured})
         return yield* runPairing({
           kind: 'fom-dom',
           left: designTree(),
@@ -142,11 +140,12 @@ describe('the offset a page and a design share', () => {
     expect(paired(flush.value.edges)).toEqual(['a->ea', 'b->eb', 'c->ec', 'page->e'])
 
     const strategies = designStrategies()
-    const kept = await Effect.runPromise(compositionsFrom({strategies, options: {}}))
+    const kept = await Effect.runPromise(
+      Effect.flatMap(pairingOptions({}), (configured) => compositionsFrom({strategies, configured})),
+    )
     const voted = await Effect.runPromise(
-      compositionsFrom({
-        strategies,
-        options: {
+      Effect.flatMap(
+        pairingOptions({
           pairing: {
             nearness: [
               {before: VOTED_OFFSET},
@@ -154,8 +153,9 @@ describe('the offset a page and a design share', () => {
               {blend: 'intersection-over-union', weight: 0.25},
             ],
           },
-        },
-      }),
+        }),
+        (configured) => compositionsFrom({strategies, configured}),
+      ),
     )
 
     expect(readChosen(kept)).toEqual({
@@ -168,20 +168,20 @@ describe('the offset a page and a design share', () => {
       `${VOTED_OFFSET}>0.75*normalized-gaussian-wasserstein+0.25*intersection-over-union`,
     )
 
-    const unknown = await Effect.runPromise(
-      Effect.flip(compositionsFrom({strategies, options: {pairing: {nearness: [{before: 'no-such-stage'}]}}})),
-    )
-    const blended = await Effect.runPromise(
-      Effect.flip(
-        compositionsFrom({strategies, options: {pairing: {assignment: [{blend: 'greedy-nearest-first', weight: 1}]}}}),
-      ),
-    )
-    const unnamed = await Effect.runPromise(
-      Effect.flip(compositionsFrom({strategies, options: {pairing: {text: [{use: 'shouting'}]}}})),
-    )
+    const refused = (pairing: unknown) =>
+      Effect.runPromise(
+        Effect.flip(
+          Effect.flatMap(pairingOptions({pairing}), (configured) => compositionsFrom({strategies, configured})),
+        ),
+      )
+    const unknown = await refused({nearness: [{before: 'no-such-stage'}]})
+    const blended = await refused({assignment: [{blend: 'greedy-nearest-first', weight: 1}]})
+    const unnamed = await refused({text: [{use: 'shouting'}]})
+    const shapeless = await refused({nearness: [{before: 'voted-centre-offset', weight: 2}]})
 
     expect(unknown.message).toContain('no stage named no-such-stage is registered')
     expect(blended.message).toContain('this slot takes one strategy')
     expect(unnamed.message).toContain('no strategy named shouting is registered')
+    expect(shapeless.message).toContain('the nearness composition was refused')
   })
 })

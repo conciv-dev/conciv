@@ -15,7 +15,7 @@ import {designStrategies} from './pairing/registry.js'
 import {chosenScorer} from './pairing/scorer.js'
 import {bandStabiliser} from './pairing/stabiliser.js'
 import {blendedParts, readFramings, nameComposition, readChosen, type Compositions} from './pairing/strategies.js'
-import {compositionsFrom} from './pairing/composition.js'
+import {compositionsFrom, pairingOptions} from './pairing/composition.js'
 import {ladderResolverLayer} from './resolve/ladder-resolver.js'
 import {designShotsLayer} from './shots/design-shots.js'
 import {pageShotsLayer} from './shots/page-shots.js'
@@ -67,7 +67,8 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const harvest = yield* Ref.make<BundlerHarvest>(new Map())
   const strategies = designStrategies()
   const ranking = yield* Effect.orDie(rankingOptions(ctx.options))
-  const compositions = yield* Effect.orDie(compositionsFrom({strategies, options: ctx.options}))
+  const configured = yield* Effect.orDie(pairingOptions(ctx.options))
+  const compositions = yield* Effect.orDie(compositionsFrom({strategies, configured}))
   yield* Log.debug('design registered the strategies every slot can be swapped for', {
     strategies: strategies.listed.map(
       (one) => `${one.slot}:${one.stage ? 'stage:' : ''}${one.name}${one.byDefault ? ' (default)' : ''}`,

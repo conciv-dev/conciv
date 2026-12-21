@@ -30,7 +30,7 @@ const PairingOptionsSchema = z.looseObject({pairing: PairingSchema.optional()})
 
 type ConfiguredStep = z.infer<typeof StepSchema>
 
-type ConfiguredPairing = z.infer<typeof PairingSchema>
+export type ConfiguredPairing = z.infer<typeof PairingSchema>
 
 const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
 
@@ -38,6 +38,12 @@ const readConfigured = (options: unknown): ConfiguredPairing =>
   PairingSchema.parse(PairingOptionsSchema.parse(options ?? {}).pairing ?? {})
 
 const refuse = (slot: Slot, detail: string) => designErrors.COMPOSITION_REFUSED({slot, detail})
+
+export const pairingOptions = (options: unknown): Effect.Effect<ConfiguredPairing, DesignError> =>
+  Effect.try({
+    try: () => readConfigured(options),
+    catch: (cause) => refuse('nearness', readDetail(cause)),
+  })
 
 const readStep = <S extends Slot>(input: {
   readonly slot: S
@@ -97,14 +103,10 @@ const readSingle = <S extends Slot>(input: {
 
 export const compositionsFrom = (input: {
   readonly strategies: Strategies
-  readonly options: unknown
+  readonly configured: ConfiguredPairing
 }): Effect.Effect<Compositions, DesignError> =>
   Effect.gen(function* read() {
-    const {strategies} = input
-    const configured = yield* Effect.try({
-      try: () => readConfigured(input.options),
-      catch: (cause) => refuse('nearness', readDetail(cause)),
-    })
+    const {strategies, configured} = input
     const kept = defaultCompositions(strategies)
     return {
       nearness:
