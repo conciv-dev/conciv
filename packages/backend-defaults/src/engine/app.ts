@@ -92,7 +92,6 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
-import type {SessionCaller} from './api/call-session.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
@@ -528,13 +527,6 @@ function publishRunEnd(sessionId: SessionId, run: RunLifecycle, interrupted: 'us
       return bus.publish(SessionEvent.Execution.Interrupted, {sessionID, reason: interrupted})
     return Effect.void
   }).pipe(Effect.asVoid)
-}
-
-async function mcpSessionId(rows: RowScope, caller: SessionCaller): Promise<SessionId> {
-  if (caller.header !== null) return caller.header
-  if (caller.nativeId !== null)
-    return (await ensureAgentRow(rows, {nativeId: caller.nativeId, harnessKind: caller.harnessKind})).id
-  return anonymousExternalRow(rows)
 }
 
 export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
@@ -1090,8 +1082,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
-    sessionFor: async (caller) => runtime.forSession(await mcpSessionId(rows, caller)),
     forSession: (sessionId) => runtime.forSession(sessionId),
+    agentSession: async (ref) => (await ensureAgentRow(rows, ref)).id,
+    anonymousSession: () => anonymousExternalRow(rows),
+    engine: {harnessKind: rows.harnessKind, cwd: rows.cwd},
     tabRows: (only) => readTabRows(tabRowDeps, only),
     tabOpen: (tabId) =>
       pluginHost.runUnit(
@@ -1300,12 +1294,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 async function ensureConfiguredRows(rows: RowScope, cfg: ResolvedConcivConfig): Promise<void> {
   const {sessionId, harnessSessionId} = cfg
   if (harnessSessionId !== undefined) {
-    await ensureAgentRow(rows, {nativeId: harnessSessionId, harnessKind: null}).catch((error: unknown) => {
-      throw engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({
-        harnessSessionId,
-        ...causeFrom(error),
-      })
-    })
+    await ensureAgentRow(rows, {harnessKind: rows.harnessKind, cwd: rows.cwd, nativeId: harnessSessionId}).catch(
+      (error: unknown) => {
+        throw engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({
+          harnessSessionId,
+          ...causeFrom(error),
+        })
+      },
+    )
   }
   if (sessionId !== undefined) {
     await ensureRow(rows, sessionId).catch((error: unknown) => {

@@ -24,7 +24,6 @@ import type {
   HarnessListPage,
   HarnessSessionMeta,
   HarnessSessionPage,
-  InitHarnessId,
 } from '@conciv/types/harness-types'
 import {SessionId as SessionIdMaker} from '@conciv/protocol/schema/session-id'
 import {anchorKey, chatMetadata, chatRuns, TRANSCRIPT_NAMESPACE} from '../../db/run-schema.js'
@@ -347,14 +346,7 @@ export async function setMetadata(store: RowStore, id: SessionId, metadata: Sess
   await store.run(store.db.update(sessions).set({metadata, updatedAt: Date.now()}).where(eq(sessions.id, id)))
 }
 
-export type AgentCaller = {nativeId: HarnessSessionId; harnessKind: InitHarnessId | null}
-
-export async function ensureAgentRow(scope: RowScope, caller: AgentCaller): Promise<SessionRecord> {
-  const ref: NativeSessionRef = {
-    harnessKind: caller.harnessKind ?? scope.harnessKind,
-    cwd: scope.cwd,
-    nativeId: caller.nativeId,
-  }
+export async function ensureAgentRow(scope: RowScope, ref: NativeSessionRef): Promise<SessionRecord> {
   const existing = await rowByNativeRef(scope, ref)
   if (existing) return existing
   return claimNativeRow(scope, {ref, origin: 'agent'})

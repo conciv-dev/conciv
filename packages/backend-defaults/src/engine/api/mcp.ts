@@ -25,6 +25,7 @@ import {
   failedReply,
   openCodeSession,
   refusedReply,
+  resolveCaller,
   type CallDeps,
   type CallKind,
   type CallRequest,
@@ -114,11 +115,12 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   })
 }
 
-async function engineTools(deps: CallDeps, catalog: ToolCatalog, request: CallRequest) {
+async function engineTools(deps: CallDeps, call: {catalog: ToolCatalog; request: CallRequest}) {
+  const {catalog, request} = call
   const inSession: InSession = (named, kind, run) =>
-    admit(deps, request, named, kind)
+    admit(deps, {request, target: named, kind})
       .then(async (admitted) =>
-        typeof admitted === 'string' ? refusedReply(admitted) : run(await openCodeSession(deps, admitted, request)),
+        typeof admitted === 'string' ? refusedReply(admitted) : run(await openCodeSession(deps, {admitted, request})),
       )
       .catch((error: unknown) => {
         deps.runtime.logInUnit('mcp.request', Log.warn('[mcp] a tool call failed outside its tool', {cause: error}))
@@ -184,14 +186,21 @@ const app = new Hono<{Variables: McpVars}>().post('/', (c) =>
 
 async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> {
   if (loopbackHostAllowlist(raw.headers.get('host')).length === 0) return new Response('forbidden host', {status: 403})
+  const header = (name: string): string | null => raw.headers.get(name)
+  const trace = callTrace(header, deps.ids)
+  const clientSession = nativeIdFromHeaders(raw.headers)
   const request: CallRequest = {
-    header: sessionIdFromHeaders(raw.headers),
-    nativeId: nativeIdFromHeaders(raw.headers),
-    trace: callTrace((name) => raw.headers.get(name), deps.ids),
+    caller: resolveCaller(deps, {
+      session: sessionIdFromHeaders(raw.headers),
+      nativeId: clientSession,
+      hub: trace.hub,
+    }),
+    clientSession,
+    trace,
     signal: raw.signal,
   }
   const catalog = await deps.catalog()
-  const {tools, unavailable} = await engineTools(deps, catalog, request)
+  const {tools, unavailable} = await engineTools(deps, {catalog, request})
   const refused = await unavailableCall(raw, unavailable)
   if (refused !== null) return Response.json(refused)
   const server = createMCPServer({
