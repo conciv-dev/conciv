@@ -129,6 +129,31 @@ describe('building a plugin', () => {
     expect(existsSync(join(root, 'dist/bundler-hooks.js'))).toBe(false)
   })
 
+  it('a plugin whose engine part declares hooks loads its declarations without the setup, behind __splitSetup', async () => {
+    const output = await build({
+      root: fixture('hooks-module-scope'),
+      configFile: false,
+      logLevel: 'silent',
+      plugins: experimental({entry: 'src/plugin-experimental.js', engine: 'src/plugin.js'}),
+      build: {write: false},
+    })
+
+    expect(output).toMatchObject([
+      {
+        output: expect.arrayContaining([
+          expect.objectContaining({
+            type: 'chunk',
+            fileName: 'plugin-experimental.cjs',
+            isEntry: true,
+            exports: expect.arrayContaining(['__splitSetup']),
+            code: expect.not.stringContaining('setup()'),
+          }),
+          expect.objectContaining({type: 'chunk', isDynamicEntry: true, code: expect.stringContaining('setup()')}),
+        ]),
+      },
+    ])
+  })
+
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {
     await expect(built(fixture('bundles-effect'), 'src/plugin-experimental.js')).rejects.toThrow(
       'effect/Schema is not a module the conciv app provides to plugins: effect, @conciv/frontend-plugin-api, @conciv/protocol/schema/rpc, zod, @conciv/errors, solid-js, solid-js/web, solid-js/store, @conciv/client, @conciv/frontend-plugin-api/page, @conciv/frontend-plugin-api/grab',

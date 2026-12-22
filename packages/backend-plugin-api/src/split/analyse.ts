@@ -576,7 +576,7 @@ export function hooksProblem(code: string, lang: Lang): string | undefined {
 export function splitSetup(code: string, lang: Lang): Range | undefined {
   const {defined} = parsedDefinition(code, lang)
 
-  if (defined === undefined || readHooks(code, lang).hooks === undefined) return undefined
+  if (defined === undefined) return undefined
 
   return propertyNamed(defined, 'setup')
 }
