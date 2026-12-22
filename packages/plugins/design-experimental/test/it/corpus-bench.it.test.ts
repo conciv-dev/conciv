@@ -11,6 +11,10 @@ describe('the matcher keeps its measured rate on a corpus page', () => {
     expect(measured.score.page).toBe('chal1-figma3')
     expect(readOldRate(measured.score.placed)).toBeGreaterThan(REFERENCE_RATE['chal1-figma3'] ?? 1)
     expect(measured.recall).toBeGreaterThan(0.87)
-    expect(measured.fitted.weights.geometry).toBeGreaterThan(measured.fitted.weights.family)
+    const familyPointCeiling = 0.3
+    const saysNothing = 0
+    const familyPoint = measured.fitted.weights.family / measured.fitted.weights.geometry
+    expect(familyPoint).toBeGreaterThan(saysNothing)
+    expect(familyPoint).toBeLessThan(familyPointCeiling)
   })
 })
