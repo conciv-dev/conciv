@@ -24,6 +24,7 @@ describe('the tool schemas', () => {
       pixels: {
         page: null,
         design: null,
+        compared: null,
         differences: [],
         unattributed: [],
         unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
@@ -33,6 +34,24 @@ describe('the tool schemas', () => {
     expect(
       CheckOutputSchema.safeParse({...output, pixels: {...output.pixels, unread: []}}).success,
       'a comparison that took no shot and gives no reason is refused',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {
+          ...output.pixels,
+          differences: [
+            {
+              level: 'shot',
+              target: {model: 'dom', key: '1'},
+              design: {model: 'fom', key: '0:3'},
+              box: {x: 0, y: 0, w: 8, h: 5},
+              expectedByChance: 0,
+            },
+          ],
+        },
+      }).success,
+      'a difference standing on a comparison the answer states no region for is refused',
     ).toBe(false)
     expect(CheckOutputSchema.safeParse({...output, verdict: 'done', complete: true}).success).toBe(false)
     expect(CheckOutputSchema.safeParse({...output, intervals: undefined}).success).toBe(false)

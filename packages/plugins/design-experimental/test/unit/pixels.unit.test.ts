@@ -28,9 +28,9 @@ describe('the mask the pixel pass hands the levels', () => {
     expect(mask.differs[(SPOT.y * SIDE + SPOT.x) | NONE]).toBe(DIFFERS)
   })
 
-  it('covers no pixels at all when the two sides are not the same size, rather than agreeing', () => {
+  it('covers the square the two sides share when they are not the same size, and marks every pixel of it the design does not paint', () => {
     const mask = compare(flat({side: SIDE, colour: FILL}), flat({side: SIDE + DIFFERS, colour: WHITE}))
-    expect({width: mask.width, height: mask.height}).toEqual({width: NONE, height: NONE})
-    expect(counted(mask.differs)).toBe(NONE)
+    expect({width: mask.width, height: mask.height}).toEqual({width: SIDE, height: SIDE})
+    expect(counted(mask.differs)).toBe(SIDE * SIDE)
   })
 })

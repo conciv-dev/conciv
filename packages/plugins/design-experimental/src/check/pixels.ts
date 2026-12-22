@@ -6,7 +6,7 @@ import type {Ref} from '../model/ref.js'
 import type {Deadline, Tree} from '../model/tree.js'
 import {comparePixels} from '../raster/compare.js'
 import {decodeImage} from '../raster/decode.js'
-import {CHANNELS, writePng, type Pixels} from '../raster/raster.js'
+import {CHANNELS, writePng} from '../raster/raster.js'
 import {DesignSource} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
 import {PageShots} from '../services/page-shots.js'
@@ -15,7 +15,7 @@ import type {Revision} from '../model/mapping.js'
 import type {AssetRole as LookRole} from '../model/row.js'
 import type {DesignRef, Looked, LookedDifference, LookedUnread, LookLevel, PageRef, Region} from '../tools/schemas.js'
 import {readImageLevels, readPairedFrames, type Look} from './image-levels.js'
-import type {Bitmap, Compare, Mask} from './renders.js'
+import type {Compare, Mask} from './renders.js'
 
 const SHOT: LookLevel = 'shot'
 
@@ -43,12 +43,6 @@ const DESIGN_ROLE: LookRole = 'design'
 
 const DIFFERENCE_ROLE: LookRole = 'difference'
 
-const differingPixels = (input: {
-  readonly page: Bitmap
-  readonly design: Bitmap
-  readonly deltaE2000: number
-}): Pixels | null => comparePixels(input)?.mask ?? null
-
 export const maskedBy =
   (deltaE2000: number): Compare =>
   (page, design) => {
@@ -64,6 +58,7 @@ export const maskedBy =
 const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}): Looked => ({
   page: null,
   design: null,
+  compared: null,
   differences: [],
   unattributed: [],
   unread: [{level: SHOT, at: input.at, reason: input.reason}],
@@ -86,6 +81,7 @@ const said = (
       region: at.region,
       pageShot: looked.page,
       designShot: looked.design,
+      compared: looked.compared,
       differences: perLevel(looked.differences),
       unattributed: looked.unattributed.length,
       unread: looked.unread.map((one) => `${one.level}: ${one.reason}`),
@@ -144,7 +140,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     }),
   )
   if (Result.isFailure(decoded)) return yield* said(nothingLooked({reason: decoded.failure.message, at: target}), at)
-  const difference = differingPixels({
+  const difference = comparePixels({
     page: decoded.success.page,
     design: decoded.success.design,
     deltaE2000: input.tolerances.color.provisionalTextAndEdgeDeltaE2000,
@@ -158,9 +154,9 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
         difference === null
           ? Effect.succeed(null)
           : kept.keep({
-              bytes: writePng(difference),
-              width: difference.width,
-              height: difference.height,
+              bytes: writePng(difference.mask),
+              width: difference.mask.width,
+              height: difference.mask.height,
               name: names(DIFFERENCE_ROLE),
             }),
     }),
@@ -200,6 +196,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     {
       page: digests?.page.digest ?? null,
       design: digests?.design.digest ?? null,
+      compared: difference === null ? null : {region: difference.region, outside: difference.outside},
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
       unread: [...looking.unread.map((one) => ({...one})), ...unkept],

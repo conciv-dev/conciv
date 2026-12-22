@@ -1,7 +1,24 @@
+import {Buffer} from 'node:buffer'
+import {join} from 'node:path'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {SessionId} from '@conciv/protocol/schema/session-id'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Effect, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {readPixels} from '../../src/check/pixels.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {DesignRef} from '../../src/tools/schemas.js'
+import type {Edge} from '../../src/model/edge.js'
+import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {DesignSource} from '../../src/services/design-source.js'
+import {PageShots} from '../../src/services/page-shots.js'
+import {pageShots, type PageDoor} from '../../src/shots/page-shots.js'
+import {imageStoreLayer} from '../../src/store/images.js'
+import {storeDbLayer} from '../../src/store/mapping-store.js'
+import {RegionSchema, type DesignRef} from '../../src/tools/schemas.js'
+import {corpusDesignSource} from '../utils/corpus/design-source.js'
+import {loadPageSides, loadRecordedShotShortened} from '../utils/corpus/corpus.js'
+import {SHOT_DEADLINE} from '../utils/shots.js'
 import {
   baselineDesign,
   CHANNELS,
@@ -399,5 +416,113 @@ describe('a gap the project authors in a bracket is expressed, and one it author
       'a hint the vocabulary cannot express does not take the answer down with it',
     ).toBeGreaterThan(0)
     expect(raw.findings, 'the answer still reports the findings beside the unexpressible hint').not.toHaveLength(0)
+  })
+})
+
+describe('the check compares a page region with a design node of another height over the region the two share, and states what lay outside it', () => {
+  const SHOT_HEIGHT = 5
+
+  const RECORDED_SIDE = 8
+
+  const PATCH = 4
+
+  const NONE = 0
+
+  const SCALE = 1
+
+  const ROUTE = '/chal1-figma3'
+
+  const DESIGN: DesignRef = {file: 'figma3-tagged-nodes', node: '0:3'}
+
+  const PAGE = {route: ROUTE, tab: BrowserTab.shape.id.parse('tab_9535e222-f724-48ac-8009-4c90c14ac2ed')}
+
+  const TARGET = {model: 'dom', key: '1'} as const
+
+  const RECORDED_PAGE = 'chal1-figma3-1'
+
+  const RECORDED_DESIGN = 'figma3-tagged-nodes-0-3'
+
+  const NO_PAIRS: readonly Edge[] = []
+
+  const session = SessionId.make('ses_corpus')
+
+  const recordedPageDoor = (bytes: Uint8Array): PageDoor => ({
+    byId: () =>
+      Effect.succeed({
+        id: PAGE.tab,
+        url: `https://app.test${ROUTE}`,
+        title: 'Corpus',
+        focused: true,
+        visible: true,
+      }),
+    operate: () =>
+      Effect.succeed({image: Buffer.from(bytes).toString('base64'), scale: SCALE, devicePixelRatio: SCALE}),
+  })
+
+  const looked = (directory: string, page: Uint8Array) =>
+    Effect.gen(function* lookAtTheRegion() {
+      const sides = yield* Effect.promise(() => loadPageSides('chal1-figma3'))
+      return yield* readPixels({
+        session,
+        page: PAGE,
+        design: DESIGN,
+        region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
+        target: TARGET,
+        dom: sides.dom,
+        revision: '1',
+        pairs: NO_PAIRS,
+        tolerances: MEASURED_TOLERANCES,
+        deadline: SHOT_DEADLINE,
+      })
+    }).pipe(
+      Effect.provideService(PageShots, pageShots(recordedPageDoor(page))),
+      Effect.provideService(DesignSource, corpusDesignSource),
+      Effect.provide(
+        imageStoreLayer(join(directory, 'store')).pipe(
+          Layer.provideMerge(storeDbLayer(join(directory, 'store'))),
+          Layer.provideMerge(NodeFileSystem.layer),
+        ),
+      ),
+      Effect.scoped,
+      Effect.orDie,
+    )
+
+  it('reports no departure when the shorter page region carries the design node own recorded pixels, and a departure inside the shared region when it carries the page own, naming on both runs the region compared and the band of the design that fell outside it', async () => {
+    const asTheDesignRenders = await loadRecordedShotShortened({name: RECORDED_DESIGN, height: SHOT_HEIGHT})
+    const asThePageRenders = await loadRecordedShotShortened({name: RECORDED_PAGE, height: SHOT_HEIGHT})
+
+    const baseline = await Effect.runPromise(looked(tempDir('design-thesis-pixels-baseline-'), asTheDesignRenders))
+    const deviated = await Effect.runPromise(looked(tempDir('design-thesis-pixels-deviated-'), asThePageRenders))
+
+    const compared = {
+      region: {x: 0, y: 0, w: RECORDED_SIDE, h: SHOT_HEIGHT},
+      outside: {page: NONE, design: RECORDED_SIDE * (RECORDED_SIDE - SHOT_HEIGHT)},
+    }
+    expect(
+      baseline.compared,
+      'a page region and a design node of different heights are compared over the region they share, and the answer says how much of the design lay outside it',
+    ).toEqual(compared)
+    expect(deviated.compared).toEqual(compared)
+
+    expect(
+      [...baseline.differences, ...baseline.unattributed],
+      'two recordings of the same design node depart nowhere over the region they share',
+    ).toEqual([])
+
+    const departures = [...deviated.differences, ...deviated.unattributed]
+    expect(departures, 'the page recording departs from the design recording inside the region they share').not.toEqual(
+      [],
+    )
+    expect(departures.reduce((total, one) => total + one.box.w * one.box.h, NONE)).toBeGreaterThanOrEqual(PATCH)
+    expect(
+      departures.filter(
+        (one) =>
+          one.box.x < NONE ||
+          one.box.y < NONE ||
+          one.box.x + one.box.w > compared.region.w ||
+          one.box.y + one.box.h > compared.region.h,
+      ),
+      'no departure is reported outside the region the answer says was compared',
+    ).toEqual([])
   })
 })
