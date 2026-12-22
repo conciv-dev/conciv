@@ -19,8 +19,8 @@ import {storeDbLayer} from '../../src/store/mapping-store.js'
 import {RegionSchema, type DesignRef, type Region} from '../../src/tools/schemas.js'
 import {corpusDesignSource} from '../utils/corpus/design-source.js'
 import {heldToTheRatchet} from '../utils/grade/ratchet.js'
-import {loadPageSides, loadRecordedShotShortened} from '../utils/corpus/corpus.js'
-import {SHOT_DEADLINE} from '../utils/shots.js'
+import {loadRecordedShotShortened} from '../utils/corpus/corpus.js'
+import {pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
 import {
   AGREEING_RADIUS,
   baselineDesign,
@@ -609,7 +609,6 @@ describe('the check compares a page region with a design node of another height 
 
   const looked = (directory: string, page: Uint8Array, statedWidth: number = STATED) =>
     Effect.gen(function* lookAtTheRegion() {
-      const sides = yield* Effect.promise(() => loadPageSides('chal1-figma3'))
       return yield* readPixels({
         session,
         page: PAGE,
@@ -617,7 +616,7 @@ describe('the check compares a page region with a design node of another height 
         region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
         statedWidth,
         target: TARGET,
-        dom: sides.dom,
+        dom: pageWhoseRegionIs(TARGET.key, {x: 0, y: 0, w: RECORDED_SIDE, h: SHOT_HEIGHT}),
         revision: '1',
         pairs: NO_PAIRS,
         tolerances: MEASURED_TOLERANCES,

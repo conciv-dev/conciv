@@ -208,9 +208,12 @@ export const TolerancesSchema = z
 
 export type Tolerances = z.infer<typeof TolerancesSchema>
 
+export type TakenFrom = 'live' | 'mirrored'
+
 export type Measured = {
   readonly width: number
   readonly interval: WidthRun
+  readonly taken: TakenFrom
   readonly dom: Tree<DomNode>
   readonly cssom: Tree<CssomNode>
   readonly stamps: readonly PageStamp[]

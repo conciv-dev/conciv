@@ -1,6 +1,9 @@
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {Effect} from 'effect'
+import type {Box} from '../../src/model/geometry.js'
+import type {DomNode} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
 
 export const ONE_PIXEL_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -23,3 +26,19 @@ export const openShotTab = () =>
     focused: true,
     visible: true,
   })
+
+export const pageWhoseRegionIs = (key: string, box: Box): Tree<DomNode> => {
+  const root: DomNode = {
+    key,
+    fingerprint: null,
+    tag: 'main',
+    box,
+    text: null,
+    rendered: null,
+    marks: [],
+    role: null,
+    label: null,
+    children: [],
+  }
+  return {root, byKey: {[key]: root}}
+}

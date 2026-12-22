@@ -147,6 +147,7 @@ export const PicturedSchema = z.discriminatedUnion('pictured', [
     page: DigestSchema,
     design: DigestSchema,
     difference: DigestSchema,
+    alike: z.boolean(),
   }),
   z.strictObject({pictured: z.literal('unread'), reason: z.string().min(1)}),
 ])

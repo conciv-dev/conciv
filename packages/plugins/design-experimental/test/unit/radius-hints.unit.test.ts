@@ -116,6 +116,7 @@ describe('a corner radius the design states is read against the corners the page
     const measured: Measured = {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: page,
       cssom,
       stamps: NO_STAMPS,

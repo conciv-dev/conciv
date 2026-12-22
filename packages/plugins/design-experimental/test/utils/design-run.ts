@@ -879,6 +879,7 @@ const runDesign = (spoken: Spoken) =>
                 fromEdge: 'range',
                 toEdge: 'range',
               },
+              taken: 'live',
               dom: page,
               cssom,
               stamps: settled.stamps,

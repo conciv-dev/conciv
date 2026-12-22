@@ -97,6 +97,7 @@ describe('a pixel the design states a paint for, which the page element does not
     const measured: Measured = {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: page,
       cssom,
       stamps: NO_STAMPS,

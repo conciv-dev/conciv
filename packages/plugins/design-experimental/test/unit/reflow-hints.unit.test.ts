@@ -129,6 +129,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
     const measured: Measured = {
       width: input.width,
       interval: {from: input.width, to: input.width, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: page,
       cssom,
       stamps: [],

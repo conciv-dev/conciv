@@ -20,10 +20,10 @@ import {celLayer} from '../../src/store/cel.js'
 import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
 import {RegionSchema} from '../../src/tools/schemas.js'
 import {CORPUS_DOOR, corpusDesignSource} from '../utils/corpus/design-source.js'
-import {loadPageSides, loadRecordedShot} from '../utils/corpus/corpus.js'
+import {loadRecordedShot} from '../utils/corpus/corpus.js'
 import {pageShots, type PageDoor} from '../../src/shots/page-shots.js'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {SHOT_DEADLINE} from '../utils/shots.js'
+import {pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
 
 describe('the image pass, with the design side read through the corpus door', () => {
   const SCALE = 1
@@ -61,9 +61,7 @@ describe('the image pass, with the design side read through the corpus door', ()
 
   const looked = (directory: string, page: Uint8Array) =>
     Effect.gen(function* () {
-      const sides = yield* Effect.promise(() => loadPageSides('chal1-figma3'))
-      const target = sides.dom.byKey[TARGET.key]
-      expect(target).toBeDefined()
+      const dom = pageWhoseRegionIs(TARGET.key, {x: 0, y: 0, w: SIDE, h: SIDE})
       return yield* readPixels({
         session,
         page: PAGE,
@@ -71,7 +69,7 @@ describe('the image pass, with the design side read through the corpus door', ()
         region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
         statedWidth: STATED,
         target: {model: 'dom', key: TARGET.key},
-        dom: sides.dom,
+        dom,
         revision: '1',
         pairs: [],
         tolerances: MEASURED_TOLERANCES,
@@ -160,6 +158,8 @@ describe('the page comes down to the scale the design door exported at, rather t
   const AGREEING_SHARE = 0.05
 
   const DEPARTING_SHARE = 0.25
+
+  const TWICE = 2
 
   const ROUTE = '/chal1-figma3'
 
@@ -275,11 +275,11 @@ describe('the page comes down to the scale the design door exported at, rather t
   const looked = (input: {
     readonly directory: string
     readonly block: 'before' | 'after'
+    readonly wide: number
     readonly askedOfTheDesign: number[]
     readonly askedOfThePage: number[]
   }) =>
     Effect.gen(function* lookAtTheRegion() {
-      const sides = yield* Effect.promise(() => loadPageSides('chal1-figma3'))
       const store = yield* MappingStore
       const revision = yield* store.write({
         ...STORED,
@@ -296,7 +296,7 @@ describe('the page comes down to the scale the design door exported at, rather t
         region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
         statedWidth: STATED_WIDE,
         target: TARGET,
-        dom: sides.dom,
+        dom: pageWhoseRegionIs(TARGET.key, {x: 0, y: 0, w: input.wide, h: STATED_WIDE}),
         revision,
         pairs: PAIRED,
         tolerances: MEASURED_TOLERANCES,
@@ -334,6 +334,7 @@ describe('the page comes down to the scale the design door exported at, rather t
       looked({
         directory: tempDir('design-thesis-pixels-down-agreeing-'),
         block: 'before',
+        wide: STATED_WIDE,
         askedOfTheDesign,
         askedOfThePage,
       }),
@@ -376,6 +377,7 @@ describe('the page comes down to the scale the design door exported at, rather t
           page: expect.any(String),
           design: expect.any(String),
           difference: expect.any(String),
+          alike: true,
         },
       },
     ])
@@ -383,6 +385,10 @@ describe('the page comes down to the scale the design door exported at, rather t
     expect(
       agreed?.pictured === 'crops' && agreed.page === agreed.design,
       'a page that renders what the design states crops to the same bytes on both sides, which content addressing keeps as one picture rather than two',
+    ).toBe(true)
+    expect(
+      agreed?.pictured === 'crops' && agreed.alike,
+      'the finding says in a word that its two crops are one picture, rather than leaving a reader to compare two digests by eye',
     ).toBe(true)
     expect(
       agreeing.kept,
@@ -400,6 +406,7 @@ describe('the page comes down to the scale the design door exported at, rather t
       looked({
         directory: tempDir('design-thesis-pixels-down-departing-'),
         block: 'after',
+        wide: STATED_WIDE,
         askedOfTheDesign: [],
         askedOfThePage: [],
       }),
@@ -422,6 +429,10 @@ describe('the page comes down to the scale the design door exported at, rather t
     ).toBeGreaterThanOrEqual(DEPARTING_SHARE)
     const departed = pair?.pictures
     expect(
+      departed?.pictured === 'crops' && departed.alike,
+      'two crops a reader would open as evidence of a difference are not the same picture here, and the answer says so in the same word it says the opposite with',
+    ).toBe(false)
+    expect(
       departed?.pictured === 'crops' && departed.page !== departed.design,
       'a page that renders the block elsewhere crops to bytes the design side does not, so the two crops a reader opens are two different pictures',
     ).toBe(true)
@@ -429,5 +440,34 @@ describe('the page comes down to the scale the design door exported at, rather t
       departed?.pictured === 'crops' && agreed?.pictured === 'crops' && departed.difference !== agreed.difference,
       'the crop of the difference between the two sides is a picture of this departure, not of the agreement the same node showed when the page rendered what the design states',
     ).toBe(true)
+  })
+
+  it('crops nothing, and says why, when the reading the boxes come from describes the page at another width than the picture it took', async () => {
+    const elsewhere = await Effect.runPromise(
+      looked({
+        directory: tempDir('design-thesis-pixels-another-width-'),
+        block: 'before',
+        wide: STATED_WIDE * TWICE,
+        askedOfTheDesign: [],
+        askedOfThePage: [],
+      }),
+    )
+
+    expect(
+      elsewhere.looked.unread,
+      'a reading taken at another width names boxes that fall nowhere in this picture, so the pass crops nothing and names both widths rather than cropping somewhere wrong',
+    ).toEqual([
+      {
+        level: SHOT_LEVEL,
+        at: TARGET,
+        reason: expect.stringContaining(`${String(CEILING)} pixels wide`),
+      },
+    ])
+    expect(elsewhere.looked.pairs, 'nothing was cropped, so no pair carries a picture').toEqual([])
+    expect(
+      elsewhere.looked.compared,
+      'a comparison whose boxes name no part of the picture is no comparison at all',
+    ).toBeNull()
+    expect(elsewhere.kept, 'a pass that compared nothing keeps no picture of it either').toEqual([])
   })
 })
