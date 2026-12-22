@@ -94,8 +94,12 @@ const EXCLUDED = 1
 
 const TEXT_KIND: FomKind = 'text'
 
-const TEXT_LEFT_OUT =
-  'every pixel inside the box of a node that draws its own text was left out of the comparison, on the page side and on the design side alike, because Figma hints glyphs its own way and the browser the operating system\u2019s, so type stated identically still differs at every glyph edge; whatever is painted behind that text was left out with it, and what each side states about its type is compared in the type channel instead'
+const WHY_TEXT_IS_LEFT_OUT =
+  'because Figma hints glyphs its own way and the browser the operating system\u2019s, so type stated identically still differs at every glyph edge, and what each side states about its type is compared in the type channel instead'
+
+const GLYPHS_THE_PAGE_STATED = `the boxes the page stated for the glyphs of each node\u2019s own text were left out of the comparison, and nothing more of the nodes that hold them, so what is painted behind that text was still weighed; on the design side the box of each text node was left out whole, which is all Figma states. Both were left out ${WHY_TEXT_IS_LEFT_OUT}`
+
+const BOXES_OF_THE_ELEMENTS = `the page stated no glyph boxes for at least one node that draws its own text, so the whole box of each such node was left out of the comparison, which leaves out whatever is painted behind that text along with it; where the page did state glyph boxes only those were left out, and on the design side the box of each text node was left out whole. All were left out ${WHY_TEXT_IS_LEFT_OUT}`
 
 const DESIGN_UNREAD =
   'the design side of this region was not read here, so no node of it is known to draw text and nothing was left out of the comparison on either side'
@@ -432,6 +436,8 @@ export type SideFrame = {
 const readNode = <Node extends {readonly key: string}>(tree: Tree<Node>, key: string): Node | undefined =>
   tree.root.key === key ? tree.root : tree.byKey[key]
 
+type DrawnText = {readonly box: Box; readonly stated: 'glyphs' | 'element'}
+
 const readEveryNode = <Node extends {readonly children: readonly Node[]}>(node: Node): readonly Node[] => [
   node,
   ...node.children.flatMap(readEveryNode),
@@ -449,13 +455,19 @@ export const readTextRegions = (input: {
   const region = readNode(tree, input.region)
   if (region === undefined) return {read: 'unread', reason: REGION_UNSTATED}
   const designOrigin = {x: region.box.x, y: region.box.y}
-  const onThePage = Object.values(input.dom.byKey)
-    .filter((node) => node.text !== null)
-    .map((node) => scaleBox(node.box, input.origin, input.scale))
+  const drawn = Object.values(input.dom.byKey).flatMap((node): readonly DrawnText[] => {
+    if (node.textBoxes !== null) return node.textBoxes.map((box) => ({box, stated: 'glyphs'}) as const)
+    return node.text === null ? [] : [{box: node.box, stated: 'element'}]
+  })
+  const onThePage = drawn.map((one) => scaleBox(one.box, input.origin, input.scale))
   const inTheDesign = readEveryNode(region)
     .filter((node) => node.kind === TEXT_KIND)
     .map((node) => scaleBox(node.box, designOrigin, input.scale))
-  return {read: 'boxes', inPicture: [...onThePage, ...inTheDesign], reason: TEXT_LEFT_OUT}
+  return {
+    read: 'boxes',
+    inPicture: [...onThePage, ...inTheDesign],
+    reason: drawn.some((one) => one.stated === 'element') ? BOXES_OF_THE_ELEMENTS : GLYPHS_THE_PAGE_STATED,
+  }
 }
 
 export const readSideFrames = (input: {
