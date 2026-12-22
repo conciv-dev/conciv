@@ -7,6 +7,12 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The Figma REST call failed, or the attached design was not readable.',
     fix: 'Check the Figma link, then call design_get again, or pass the design as a parsed value.',
   },
+  LINK_UNREAD: {
+    status: 400,
+    message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,
+    why: 'A design is either a file key, which names a design the store already holds, or a Figma URL, which names the node in its node-id. A link with no readable node names neither, and reading it as the document root would state a design the call never gave and pair the page against the whole document.',
+    fix: 'Pass the Figma URL of the frame, with its node-id and no quotes around it, then call design_get again.',
+  },
   NAMED_NO_FRAME: {
     status: 400,
     message: 'the call named no design frame to read the page against',

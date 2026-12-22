@@ -47,14 +47,23 @@ const NO_STYLES: Readonly<Record<string, McpStyles>> = {}
 
 const CODE_TOOL_FACTS: readonly UnreadFact[] = ['text', 'fills', 'autoLayout']
 
-const BOUNDED =
-  'get_design_context was still reading the open document when the bound this door puts on it ran out, so the design was read from get_metadata and get_variable_defs alone; the design is thin because the call was cut short, not because the node states nothing'
+const STRUCTURE_ALONE = 'so the design was read from get_metadata and get_variable_defs alone'
 
-const REFUSED =
-  'get_design_context refused the node, so the design was read from get_metadata and get_variable_defs alone'
+const BOUNDED = `get_design_context was still reading the open document when the bound this door puts on it ran out, ${STRUCTURE_ALONE}; the design is thin because the call was cut short, not because the node states nothing`
 
-const UNREADABLE =
-  'get_design_context answered with no readable code, so the design was read from get_metadata and get_variable_defs alone'
+const REFUSED = `get_design_context refused the node, ${STRUCTURE_ALONE}`
+
+const UNREADABLE = `get_design_context answered with no content at all, ${STRUCTURE_ALONE}`
+
+const sayUnshaped = (shape: string): string =>
+  `get_design_context answered a <${shape}> tree, which this door reads as structure and not as the code it asks that call for, ${STRUCTURE_ALONE}`
+
+const sayUnparsed = (detail: string): string =>
+  `get_design_context answered code the parser refused, ${STRUCTURE_ALONE}; the first thing it refused is: ${detail}`
+
+const UNASKED = `get_design_context states one node as code and this design names the document root, which is what a Figma link that names no node resolves to, so this door did not ask it, ${STRUCTURE_ALONE}`
+
+const DOCUMENT_ROOT = '0:0'
 
 const CONTEXT_CALL: McpTool = 'get_design_context'
 
@@ -83,11 +92,26 @@ const spelling = (defs: readonly string[]): Readonly<Record<string, string>> =>
     }),
   )
 
-const styledBy = (code: string): Readonly<Record<string, McpStyles>> | null => {
-  if (code.trimStart().startsWith(XML_ANSWER)) return null
+type Styled =
+  | {readonly read: 'styles'; readonly styles: Readonly<Record<string, McpStyles>>}
+  | {readonly read: 'nothing'}
+  | {readonly read: 'shape'; readonly shape: string}
+  | {readonly read: 'unparsed'; readonly detail: string}
+
+const OPENING_TAG = /^<\s*(?<tag>[^\s/>]+)/u
+
+const UNNAMED_SHAPE = 'tree whose opening tag it could not name'
+
+const readShapeName = (code: string): string => OPENING_TAG.exec(code.trimStart())?.groups?.tag ?? UNNAMED_SHAPE
+
+const styledBy = (code: string): Styled => {
+  if (code.trim() === '') return {read: 'nothing'}
+  if (code.trimStart().startsWith(XML_ANSWER)) return {read: 'shape', shape: readShapeName(code)}
   const parsed = parseSync('design-context.tsx', code, {sourceType: 'module', lang: 'tsx'})
   const [error] = parsed.errors
-  return error === undefined ? readMcpStyles(parsed.program, code) : null
+  return error === undefined
+    ? {read: 'styles', styles: readMcpStyles(parsed.program, code)}
+    : {read: 'unparsed', detail: error.message}
 }
 
 type Coded = {readonly styles: Readonly<Record<string, McpStyles>> | null; readonly unread: Unread | null}
@@ -109,22 +133,28 @@ const refusedIt = (detail: string): Unread => ({
   reason: `${REFUSED}; it said: ${detail}`,
 })
 
-const unreadable = (): Unread => ({
-  ...unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL),
-  how: 'unreadable',
-  reason: UNREADABLE,
-})
+const unasked = (): Unread => ({...unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL), how: 'unasked', reason: UNASKED})
+
+const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>): Unread => {
+  const said = unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL)
+  if (styled.read === 'nothing') return {...said, how: 'unreadable', reason: UNREADABLE}
+  if (styled.read === 'shape') return {...said, how: 'unshaped', shape: styled.shape, reason: sayUnshaped(styled.shape)}
+  return {...said, how: 'unparsed', detail: styled.detail, reason: sayUnparsed(styled.detail)}
+}
 
 const readCode = (mcp: FigmaMcp, node: string): Effect.Effect<Coded> =>
   Effect.gen(function* readContext() {
+    if (node === DOCUMENT_ROOT) return {styles: null, unread: unasked()}
     const asked = yield* Effect.result(mcp.call(CONTEXT_CALL, node))
     if (Result.isFailure(asked))
       return {
         styles: null,
         unread: asked.failure.code === BOUNDED_CODE ? boundedOut() : refusedIt(asked.failure.message),
       }
-    const styles = styledBy(asked.success[0] ?? '')
-    return {styles, unread: styles === null ? unreadable() : null}
+    const styled = styledBy(asked.success[0] ?? '')
+    return styled.read === 'styles'
+      ? {styles: styled.styles, unread: null}
+      : {styles: null, unread: nothingItCouldRead(styled)}
   })
 
 const FRESHLY_READ: Served = {door: FIGMA_DESKTOP_DOOR, read: 'fresh', age: JUST_READ}

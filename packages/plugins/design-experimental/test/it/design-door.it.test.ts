@@ -1,7 +1,7 @@
 import {join} from 'node:path'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {Effect} from 'effect'
+import {Effect, Result} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {CORPUS_TAB} from '../utils/corpus/measurer.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -13,7 +13,10 @@ import {PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {DesignSource} from '../../src/services/design-source.js'
 import {readDesignThroughStore, VERSION_DOOR} from '../../src/store/design-cache.js'
 import {StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
+import {readDesignRefs} from '../../src/tools/design-link.js'
+import {GetInputSchema} from '../../src/tools/schemas.js'
 import {corpusSettleServices} from '../utils/corpus-settle.js'
+import {designToolsFor} from '../utils/grade/through-tools.js'
 
 describe('a design door that never answers', () => {
   const PROJECT = '/repo'
@@ -112,5 +115,59 @@ describe('a design the store already holds, on a token the Figma API has rate li
     expect(served.again.unreached).toMatchObject([
       {door: VERSION_DOOR, reason: expect.stringContaining('without a version check')},
     ])
+  })
+})
+
+describe('a design that is a file key, and a design that is a link naming no node', () => {
+  const ONE_QUOTE = 1
+
+  const FRAME_LINK = 'https://www.figma.com/design/OeGlUQ32uOTCQS1uxqMzTL/playground?node-id=2547-18348'
+
+  const QUOTED_LINK = `"${FRAME_LINK}"`
+
+  const NODELESS_LINK = 'https://www.figma.com/design/OeGlUQ32uOTCQS1uxqMzTL/playground'
+
+  const CORPUS_KEY = 'figma3-tagged-nodes'
+
+  const ANY_PAGE = {tab: CORPUS_TAB, route: '/pricing-01'}
+
+  it('refuses the link by name instead of reading the whole document, and still reads a file key as the design the store holds', async () => {
+    const refused = await Effect.runPromise(
+      Effect.gen(function* ask() {
+        const {caller, get} = yield* designToolsFor({directory: tempDir('design-unlinked-')})
+        return yield* Effect.result(
+          get.execute(
+            GetInputSchema.parse({design: QUOTED_LINK, page: ANY_PAGE, region: null, document: null}),
+            caller,
+          ),
+        )
+      }).pipe(Effect.scoped),
+    )
+
+    expect(Result.isFailure(refused), 'a link no node can be read from is refused rather than answered').toBe(true)
+    expect(
+      Result.isFailure(refused) ? refused.failure.message : null,
+      'the refusal names the design it was handed, so a caller sees the quotes it passed rather than the word undefined',
+    ).toBe(`the design ${QUOTED_LINK} is a link no Figma node can be read from`)
+
+    expect(
+      readDesignRefs([QUOTED_LINK, NODELESS_LINK]),
+      'a link with its node-id quoted away and a link that carries no node-id are both links no node can be read from',
+    ).toEqual({refs: [], unlinked: [QUOTED_LINK, NODELESS_LINK]})
+
+    expect(
+      readDesignRefs(FRAME_LINK),
+      'the same link unquoted reads the file and the node the caller meant, so the refusal is about the link and not about the frame',
+    ).toEqual({refs: [{file: 'OeGlUQ32uOTCQS1uxqMzTL', node: '2547:18348'}], unlinked: []})
+
+    expect(
+      readDesignRefs(CORPUS_KEY),
+      'a file key is not a link and names a design the store already holds, so it reads as that design at its document root and is never refused',
+    ).toEqual({refs: [{file: CORPUS_KEY, node: '0:0'}], unlinked: []})
+
+    expect(
+      QUOTED_LINK.slice(ONE_QUOTE, -ONE_QUOTE),
+      'the quoted link this case refuses is the frame link with quotes around it and nothing else',
+    ).toBe(FRAME_LINK)
   })
 })

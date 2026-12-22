@@ -6,7 +6,18 @@ import {mcpDesignSource} from '../../src/figma/mcp-design-source.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {DesignSource} from '../../src/services/design-source.js'
-import {buttonRef, picturingMcp, recordedMcp, silentContextMcp} from '../utils/figma-mcp.js'
+import {
+  brokenContextMcp,
+  buttonRef,
+  CODE_THE_PARSER_REFUSES,
+  documentRef,
+  documentRootMcp,
+  emptyContextMcp,
+  picturingMcp,
+  recordedMcp,
+  shapedContextMcp,
+  silentContextMcp,
+} from '../utils/figma-mcp.js'
 import {SHOT_DEADLINE} from '../utils/shots.js'
 import {FIGMA_DESKTOP_DOOR} from '../../src/figma/mcp-server.js'
 
@@ -158,6 +169,77 @@ describe('the Figma desktop server is a second design source', () => {
       reflow: null,
       sizing: null,
       constraints: null,
+    })
+  })
+
+  it('tells a shape it does not read from code it cannot parse and from no answer at all, naming the shape and the first thing the parser refused', async () => {
+    const shaped = await Effect.runPromise(mcpDesignSource(shapedContextMcp()).read({ref: button}))
+    const [shapedSaid] =
+      shaped.unread?.filter((said) => said.call === 'get_design_context' && said.how !== 'uncarried') ?? []
+
+    expect(
+      shapedSaid,
+      'the design context answered the metadata tree instead of code, so the door names that tree rather than calling the answer unreadable',
+    ).toEqual({
+      facts: ['text', 'fills', 'autoLayout'],
+      how: 'unshaped',
+      shape: 'document',
+      door: FIGMA_DESKTOP_DOOR,
+      call: 'get_design_context',
+      reason: expect.stringContaining('<document> tree'),
+    })
+
+    const broken = await Effect.runPromise(mcpDesignSource(brokenContextMcp()).read({ref: button}))
+    const [brokenSaid] =
+      broken.unread?.filter((said) => said.call === 'get_design_context' && said.how !== 'uncarried') ?? []
+
+    expect(brokenSaid?.how, 'code the parser refused is a different answer from a shape this door does not read').toBe(
+      'unparsed',
+    )
+    expect(
+      brokenSaid !== undefined && 'detail' in brokenSaid ? brokenSaid.detail : null,
+      'the door carries what the parser said, so a reader can see what in the answer it refused',
+    ).toEqual(expect.any(String))
+    expect(
+      CODE_THE_PARSER_REFUSES,
+      'the code this case feeds the door really is code the parser cannot finish',
+    ).toContain('<div')
+
+    const empty = await Effect.runPromise(mcpDesignSource(emptyContextMcp()).read({ref: button}))
+    const [emptySaid] =
+      empty.unread?.filter((said) => said.call === 'get_design_context' && said.how !== 'uncarried') ?? []
+
+    expect(
+      emptySaid,
+      'a call that answered nothing at all is unreadable, which no longer stands for the two answers above',
+    ).toEqual({
+      facts: ['text', 'fills', 'autoLayout'],
+      how: 'unreadable',
+      door: FIGMA_DESKTOP_DOOR,
+      call: 'get_design_context',
+      reason: expect.stringContaining('no content at all'),
+    })
+
+    expect(
+      [shaped.root.autoLayout, broken.root.autoLayout, empty.root.autoLayout],
+      'none of the three reads an auto-layout, because all three lost the call that carries it',
+    ).toEqual([null, null, null])
+  })
+
+  it('does not ask get_design_context about the document root, and says it did not ask', async () => {
+    const tree = await Effect.runPromise(mcpDesignSource(documentRootMcp()).read({ref: documentRef}))
+
+    expect(tree.root.key, 'the structure of the document root is still read from get_metadata').toBe('0:0')
+    expect(
+      tree.unread?.map((said) => said.how),
+      'get_design_context states one node as code, so this door declines the document root rather than asking and reporting the answer; the door this case holds fails that call, so an answer of refused would mean it asked',
+    ).toEqual(['uncarried', 'uncarried', 'unasked'])
+    expect(tree.unread?.at(-1)).toEqual({
+      facts: ['text', 'fills', 'autoLayout'],
+      how: 'unasked',
+      door: FIGMA_DESKTOP_DOOR,
+      call: 'get_design_context',
+      reason: expect.stringContaining('names no node'),
     })
   })
 

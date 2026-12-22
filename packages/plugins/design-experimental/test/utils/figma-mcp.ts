@@ -48,6 +48,36 @@ export const boundedContextMcp = (): FigmaMcp => {
   }
 }
 
+const DOCUMENT_METADATA = [
+  '<document id="0:0" name="Document" x="0" y="0" width="0" height="0">',
+  '  <canvas id="0:1" name="Page 1" x="0" y="0" width="0" height="0" />',
+  '</document>',
+].join('\n')
+
+export const documentRef = {file: 'the open document', node: '0:0'}
+
+export const CODE_THE_PARSER_REFUSES = 'export const Broken = () => <div className="p-4"'
+
+export const documentRootMcp = (): FigmaMcp => ({
+  call: (tool) =>
+    tool === 'get_design_context'
+      ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: 'get_design_context was asked for the document root'}))
+      : Effect.succeed(tool === 'get_metadata' ? [DOCUMENT_METADATA] : []),
+})
+
+const answeringContextWith = (answer: readonly string[]): FigmaMcp => {
+  const answering = recordedMcp()
+  return {
+    call: (tool, node) => (tool === 'get_design_context' ? Effect.succeed(answer) : answering.call(tool, node)),
+  }
+}
+
+export const shapedContextMcp = (): FigmaMcp => answeringContextWith([DOCUMENT_METADATA])
+
+export const brokenContextMcp = (): FigmaMcp => answeringContextWith([CODE_THE_PARSER_REFUSES])
+
+export const emptyContextMcp = (): FigmaMcp => answeringContextWith([])
+
 export const silentContextMcp = (): FigmaMcp => {
   const answering = recordedMcp()
   return {

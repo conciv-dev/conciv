@@ -85,6 +85,21 @@ const servicesFor = (input: {
   ).pipe(Layer.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)))
 }
 
+export const designToolsFor = (input: {
+  readonly directory: string
+  readonly pairing?: Pairing
+  readonly chosen?: ChosenStrategies
+}) =>
+  Effect.gen(function* build() {
+    const services = yield* Layer.build(servicesFor(input))
+    const targets = yield* makeTargets(Context.get(services, MappingStore))
+    return {
+      get: designGetTool({services, tabs: openTabs, targets}),
+      check: designCheckTool({services, tabs: openTabs, targets}),
+      caller: callerContext(),
+    }
+  })
+
 export const askedThroughTools = (input: {
   readonly pair: PlaygroundPair
   readonly directory: string
@@ -92,11 +107,8 @@ export const askedThroughTools = (input: {
   readonly chosen?: ChosenStrategies
 }): Effect.Effect<ToolAnswers, Error> =>
   Effect.gen(function* ask() {
-    const services = yield* Layer.build(servicesFor(input))
-    const targets = yield* makeTargets(Context.get(services, MappingStore))
+    const {check, get} = yield* designToolsFor(input)
     const page = {tab: input.pair.tab, route: input.pair.route}
-    const get = designGetTool({services, tabs: openTabs, targets})
-    const check = designCheckTool({services, tabs: openTabs, targets})
     const asked = yield* get.execute(
       GetInputSchema.parse({design: designLink(input.pair), page, region: null, document: null}),
       callerContext(),
