@@ -7,6 +7,8 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {readPixels} from '../../src/check/pixels.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {DomNode, FomNode} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
 import {edgeStanding, reviveMapping, type Mapping} from '../../src/model/mapping.js'
 import type {RunFacts} from '../../src/model/run.js'
 import type {SeenNode} from '../../src/store/seen.js'
@@ -23,7 +25,7 @@ import {CORPUS_DOOR, corpusDesignSource} from '../utils/corpus/design-source.js'
 import {loadRecordedShot} from '../utils/corpus/corpus.js'
 import {pageShots, type PageDoor} from '../../src/shots/page-shots.js'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
+import {designWhoseRegionIs, pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
 
 describe('the image pass, with the design side read through the corpus door', () => {
   const SCALE = 1
@@ -69,6 +71,7 @@ describe('the image pass, with the design side read through the corpus door', ()
         region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
         statedWidth: STATED,
         target: {model: 'dom', key: TARGET.key},
+        fom: null,
         dom,
         revision: '1',
         pairs: [],
@@ -272,12 +275,33 @@ describe('the page comes down to the scale the design door exported at, rather t
     },
   })
 
+  const pageThatOnlyRendersOneToOne = (block: 'before' | 'after'): PageDoor => ({
+    byId: () =>
+      Effect.succeed({
+        id: PAGE.tab,
+        url: `https://app.test${ROUTE}`,
+        title: 'Corpus',
+        focused: true,
+        visible: true,
+      }),
+    operate: () =>
+      Effect.succeed({
+        image: Buffer.from(painted({scale: ONE_TO_ONE, block})).toString('base64'),
+        scale: ONE_TO_ONE,
+        devicePixelRatio: ONE_TO_ONE,
+      }),
+  })
+
   const looked = (input: {
     readonly directory: string
     readonly block: 'before' | 'after'
     readonly wide: number
     readonly askedOfTheDesign: number[]
     readonly askedOfThePage: number[]
+    readonly door?: PageDoor
+    readonly fom?: Tree<FomNode>
+    readonly dom?: Tree<DomNode>
+    readonly pairs?: readonly Edge[]
   }) =>
     Effect.gen(function* lookAtTheRegion() {
       const store = yield* MappingStore
@@ -296,9 +320,10 @@ describe('the page comes down to the scale the design door exported at, rather t
         region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
         statedWidth: STATED_WIDE,
         target: TARGET,
-        dom: pageWhoseRegionIs(TARGET.key, {x: 0, y: 0, w: input.wide, h: STATED_WIDE}),
+        fom: input.fom ?? null,
+        dom: input.dom ?? pageWhoseRegionIs(TARGET.key, {x: 0, y: 0, w: input.wide, h: STATED_WIDE}),
         revision,
-        pairs: PAIRED,
+        pairs: input.pairs ?? PAIRED,
         tolerances: MEASURED_TOLERANCES,
         deadline: SHOT_DEADLINE,
       })
@@ -309,11 +334,15 @@ describe('the page comes down to the scale the design door exported at, rather t
           {field: 'role', dir: 'asc'},
         ],
       })
-      return {looked: looking, kept: rows.results.map((row) => [row.picturedNode, row.role, row.digest] as const)}
+      return {
+        looked: looking,
+        kept: rows.results.map((row) => [row.picturedNode, row.role, row.digest] as const),
+        sized: rows.results.map((row) => [row.picturedNode, row.role, row.width, row.height] as const),
+      }
     }).pipe(
       Effect.provideService(
         PageShots,
-        pageShots(pageThatRendersAtTheScaleItIsAsked({asked: input.askedOfThePage, block: input.block})),
+        pageShots(input.door ?? pageThatRendersAtTheScaleItIsAsked({asked: input.askedOfThePage, block: input.block})),
       ),
       Effect.provideService(DesignSource, doorAtItsOwnCeiling(input.askedOfTheDesign)),
       Effect.provide(
@@ -439,6 +468,98 @@ describe('the page comes down to the scale the design door exported at, rather t
     expect(
       departed?.pictured === 'crops' && agreed?.pictured === 'crops' && departed.difference !== agreed.difference,
       'the crop of the difference between the two sides is a picture of this departure, not of the agreement the same node showed when the page rendered what the design states',
+    ).toBe(true)
+  })
+
+  it('cuts each side at its own box, and says why there is no difference between them, when the page cannot render at the scale the design was exported at', async () => {
+    const QUARTER = {x: HALF * HALF, y: HALF * HALF, w: HALF * HALF, h: HALF * HALF}
+
+    const INNER_PAGE = {model: 'dom', key: 'inner'} as const
+
+    const INNER_DESIGN = {model: 'fom', key: '0:4'} as const
+
+    const inside: Edge = {
+      kind: 'fom-dom',
+      left: INNER_DESIGN,
+      right: INNER_PAGE,
+      relation: 'equivalent',
+      reason: {by: 'vote', ballots: []},
+      confidence: 0.9,
+      margin: 0.5,
+      pinned: false,
+      moved: null,
+    }
+
+    const sided = (block: 'before' | 'after', directory: string) =>
+      looked({
+        directory: tempDir(directory),
+        block,
+        wide: STATED_WIDE,
+        askedOfTheDesign: [],
+        askedOfThePage: [],
+        door: pageThatOnlyRendersOneToOne(block),
+        dom: pageWhoseRegionIs(TARGET.key, {x: 0, y: 0, w: STATED_WIDE, h: STATED_WIDE}, [
+          {key: INNER_PAGE.key, box: QUARTER},
+        ]),
+        fom: designWhoseRegionIs(DESIGN.node, {x: 0, y: 0, w: STATED_WIDE, h: STATED_WIDE}, [
+          {key: INNER_DESIGN.key, box: QUARTER},
+        ]),
+        pairs: [...PAIRED, inside],
+      })
+
+    const agreeing = await Effect.runPromise(sided('before', 'design-thesis-pixels-sides-agreeing-'))
+
+    expect(
+      agreeing.looked.compared,
+      'the page answers at one to one and the design picture covers its frame at another scale, so pixel n of one is not pixel n of the other and no comparison is stated',
+    ).toBe(null)
+    expect(agreeing.looked.pairs, 'a pair carries no pixel counts when no comparison stands behind them').toEqual([])
+    expect(
+      agreeing.looked.unread,
+      'the level a comparison was not made at names the pair it was not made for and says why in both widths',
+    ).toEqual([{level: SHOT_LEVEL, at: TARGET, reason: expect.stringContaining('not compared')}])
+    expect(
+      agreeing.looked.sides[0],
+      'the finding carries the two sides it is about cut apart, each at its own box, and the reason they were never compared',
+    ).toEqual({
+      target: TARGET,
+      design: {model: 'fom', key: DESIGN.node},
+      box: expect.objectContaining({x: 0, y: 0}),
+      pictures: {
+        pictured: 'sides',
+        page: expect.any(String),
+        design: expect.any(String),
+        reason: expect.stringContaining('not compared'),
+      },
+    })
+    const cut = agreeing.looked.sides[0]?.pictures
+    expect(
+      cut?.pictured === 'sides' && cut.design === agreeing.looked.design,
+      'the design side is cut at the design box in design pixels, so a pair that spans the whole region is the picture of the region itself rather than a rectangle of the page box read into it',
+    ).toBe(true)
+    const within = agreeing.looked.sides[1]?.pictures
+    expect(
+      within?.pictured,
+      'a pair inside the region is cut at its own box on both sides, where the page box falls outside the design picture altogether and only the design box names a part of it',
+    ).toBe('sides')
+    expect(
+      agreeing.sized.filter(([node]) => node === INNER_PAGE.key),
+      'the two sides of that pair are kept under the node they picture, the page side as many pixels as the page box covers in the page picture and the design side as many as the design box covers in the design picture, and no difference is kept because none was made',
+    ).toEqual([
+      [INNER_PAGE.key, 'design', QUARTER.w * AT_THE_CEILING, QUARTER.h * AT_THE_CEILING],
+      [INNER_PAGE.key, 'page', QUARTER.w, QUARTER.h],
+    ])
+
+    const departing = await Effect.runPromise(sided('after', 'design-thesis-pixels-sides-departing-'))
+
+    const moved = departing.looked.sides[0]?.pictures
+    expect(
+      cut?.pictured === 'sides' && moved?.pictured === 'sides' && moved.page !== cut.page,
+      'a page that renders the block elsewhere cuts to other bytes, so the page side is a picture of this page and not of a box nobody read',
+    ).toBe(true)
+    expect(
+      cut?.pictured === 'sides' && moved?.pictured === 'sides' && moved.design === cut.design,
+      'the design side does not move when the page does, because the two sides are cut from two pictures and only one of them changed',
     ).toBe(true)
   })
 

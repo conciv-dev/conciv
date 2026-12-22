@@ -5,7 +5,7 @@ import type {Deadline} from '../model/tree.js'
 import type {PageRef} from '../tools/schemas.js'
 import type {CallerSession} from './session.js'
 
-export type PageShot = Shot & {readonly devicePixelRatio: number}
+export type PageShot = Shot & {readonly devicePixelRatio: number | null}
 
 export type PageShots = {
   readonly read: (input: {

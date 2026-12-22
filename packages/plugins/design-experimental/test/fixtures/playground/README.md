@@ -46,8 +46,22 @@ playground tab is served the recording covering a width it asked for.
 Settling these four pairs reproduces the design and page hashes the live runs wrote (`Izuw0Q`/`x7B-GQ` for
 `/pricing-02` at 1440, and so on) and the violated counts the document states: 32, 29, 23 and 31.
 
-## Not recorded here
+## The pictures
 
-No pictures. The desktop door exports a node at the scale the open document renders it and the measured runs
-compared pictures at two different scales, which the document counts a tool defect; nothing in these recordings
-carries a picture, so every `pixels` field of a graded run reads `unread` and says so.
+`2547-18355.export.png`, `2547-18348.export.png`, `2547-18347.export.png` and `2547-18354.export.png` are the
+pictures the design door exported for the four nodes, and `pricing-02-1440.shot.png`, `pricing-01-1440.shot.png`,
+`pricing-01-375.shot.png` and `pricing-02-375.shot.png` are the pictures the page sent of the region each run
+checked. Both halves are the bytes of the four runs the measurements above were copied out of, taken in the same
+sessions, which is why the boxes of a recorded reading name parts of the picture beside it.
+
+Each page picture carries a `.shot.json` of two facts of its own run: `key`, the page node the picture is of, read
+from that run's `fom-dom` edge for the region, and `scale`, the scale the page rasterised it at, which is one in all
+four and is the width of the picture over the width of that node's box in the reading. A check that asks for
+another node is told which node the recording pictures rather than served a picture of something else.
+
+## What the pictures cannot do
+
+They cannot be compared. The design door exports a node with its long side capped at 1024, so the four exports
+cover their frames at 0.711x, 0.757x, 0.711x and 0.501x, while every page picture was taken at 1x. Pixel n of one
+is not pixel n of the other, so a graded run states no comparison and no difference: it cuts each side at its own
+box instead, and every finding carries the two crops and the sentence saying why there is no third.

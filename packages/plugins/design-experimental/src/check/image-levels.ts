@@ -321,6 +321,45 @@ const pairedFrames = (input: {
     return [{frame: {target: pair.right, design: pair.left, box: page.box}, page}]
   })
 
+export type SideFrame = {
+  readonly target: Ref
+  readonly design: Ref
+  readonly box: Box
+  readonly inPage: Box
+  readonly inDesign: Box
+}
+
+const readNode = <Node extends {readonly key: string}>(tree: Tree<Node>, key: string): Node | undefined =>
+  tree.root.key === key ? tree.root : tree.byKey[key]
+
+export const readSideFrames = (input: {
+  readonly frames: readonly Framed[]
+  readonly origin: Point
+  readonly pageScale: number
+  readonly fom: Tree<FomNode> | null
+  readonly region: string
+  readonly designScale: number
+}): readonly SideFrame[] => {
+  const tree = input.fom
+  if (tree === null) return []
+  const region = readNode(tree, input.region)
+  if (region === undefined) return []
+  const origin = {x: region.box.x, y: region.box.y}
+  return input.frames.flatMap((frame): readonly SideFrame[] => {
+    const design = readNode(tree, frame.design.key)
+    if (design === undefined) return []
+    return [
+      {
+        target: frame.target,
+        design: frame.design,
+        box: frame.box,
+        inPage: scaleBox(frame.box, input.origin, input.pageScale),
+        inDesign: scaleBox(design.box, origin, input.designScale),
+      },
+    ]
+  })
+}
+
 export const readPairedFrames = (input: {
   readonly pairs: readonly Edge[]
   readonly dom: Tree<DomNode>

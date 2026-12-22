@@ -10,7 +10,7 @@ import {readStoredDesign} from '../../../src/store/design-cache.js'
 import {StoreDb, type StoreDatabase} from '../../../src/store/mapping-store.js'
 import type {DesignRef} from '../../../src/tools/schemas.js'
 import {livePairOfDesign, readLiveDesign} from '../live/live-pair.js'
-import {playgroundPairOfDesign, readPlaygroundDesign} from '../playground/playground-pair.js'
+import {loadPlaygroundExport, playgroundPairOfDesign, readPlaygroundDesign} from '../playground/playground-pair.js'
 import {CORPUS_PAGES, loadDesignTree, loadRecordedShot, readFomDocument} from './corpus.js'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
@@ -39,6 +39,11 @@ const NOT_A_PNG = 'the recording it holds for that node is not a PNG'
 
 const recordedShotName = (ref: DesignRef): string => `${ref.file}-${ref.node.replaceAll(':', '-')}`
 
+const recordedExport = (ref: DesignRef): Promise<Uint8Array> => {
+  const playground = playgroundPairOfDesign(ref)
+  return playground === null ? loadRecordedShot(recordedShotName(ref)) : loadPlaygroundExport(playground)
+}
+
 const shootRecorded = (input: {
   readonly ref: DesignRef
   readonly scale: number
@@ -47,7 +52,7 @@ const shootRecorded = (input: {
   const unreached = (reason: string) => unreachedShot({door: CORPUS_DOOR, ref: input.ref, scale: input.scale, reason})
   if (input.scale !== RECORDED_SCALE) return unreached(SCALED)
   return Effect.tryPromise({
-    try: () => loadRecordedShot(recordedShotName(input.ref)),
+    try: () => recordedExport(input.ref),
     catch: (cause) => readDetail(cause),
   }).pipe(
     Effect.flatMap((bytes) => {

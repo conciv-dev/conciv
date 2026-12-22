@@ -1,7 +1,7 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, Result} from 'effect'
 import type {Edge} from '../model/edge.js'
-import type {DomNode, Tolerances} from '../model/nodes.js'
+import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Shot} from '../model/shot.js'
 import type {Deadline, Tree} from '../model/tree.js'
@@ -11,12 +11,29 @@ import {CHANNELS, createRaster, writePng, type Pixels} from '../raster/raster.js
 import {DesignSource} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
 import type {ImageRef} from '../store/images.js'
-import {PageShots} from '../services/page-shots.js'
+import {PageShots, type PageShot} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
 import type {Revision} from '../model/mapping.js'
 import type {AssetRole as LookRole} from '../model/row.js'
-import type {DesignRef, Looked, LookedDifference, LookLevel, PageRef, Pictured, Region} from '../tools/schemas.js'
-import {readImageLevels, readPairedFrames, type Look, type PairReading} from './image-levels.js'
+import type {
+  DesignRef,
+  Looked,
+  LookedDifference,
+  LookedSide,
+  LookLevel,
+  PageRef,
+  Pictured,
+  Region,
+} from '../tools/schemas.js'
+import {
+  readImageLevels,
+  readPairedFrames,
+  readSideFrames,
+  type Framed,
+  type Look,
+  type PairReading,
+  type SideFrame,
+} from './image-levels.js'
 import type {Compare, Mask} from './renders.js'
 
 const SHOT: LookLevel = 'shot'
@@ -182,6 +199,167 @@ const keepCrops = (input: {
     }
   })
 
+const comparedLooked = (input: {
+  readonly store: ImageStore
+  readonly at: Said
+  readonly region: Region
+  readonly revision: Revision
+  readonly target: Ref
+  readonly origin: {readonly x: number; readonly y: number}
+  readonly taken: {readonly page: Shot; readonly design: Shot}
+  readonly pictures: {readonly page: Pixels; readonly design: Pixels}
+  readonly frames: readonly Framed[]
+  readonly designScale: number
+  readonly tolerances: Tolerances
+}): Effect.Effect<Looked> =>
+  Effect.gen(function* compareThem() {
+    const {at, designScale, pictures, region, revision, store, tolerances} = input
+    const deltaE2000 = tolerances.color.provisionalTextAndEdgeDeltaE2000
+    const difference = comparePixels({page: pictures.page, design: pictures.design, deltaE2000})
+    const digests = yield* keepPictures({
+      store,
+      at,
+      region,
+      revision,
+      page: input.taken.page,
+      design: input.taken.design,
+      difference,
+    })
+    const look: Look = {
+      level: SHOT,
+      at: input.target,
+      origin: input.origin,
+      frames: input.frames,
+      taken: {
+        took: 'rendered',
+        page: {bitmap: pictures.page, scale: designScale},
+        design: {bitmap: pictures.design, scale: designScale},
+      },
+    }
+    const looking = readImageLevels({looks: [look], compare: maskedBy(deltaE2000), tolerances})
+    const cropped =
+      difference === null
+        ? []
+        : yield* Effect.forEach(looking.readings, (reading) =>
+            Effect.map(
+              keepCrops({
+                store,
+                at,
+                region,
+                revision,
+                pictures: {page: pictures.page, design: pictures.design, difference: difference.mask},
+                reading,
+              }),
+              (held) => ({reading, pictures: held}),
+            ),
+          )
+    return {
+      page: digests?.page.digest ?? null,
+      design: digests?.design.digest ?? null,
+      compared:
+        difference === null
+          ? null
+          : {
+              region: difference.region,
+              outside: difference.outside,
+              scale: designScale,
+              differing: difference.differing,
+            },
+      differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
+      unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
+      sides: [],
+      pairs: cropped.map(({reading, pictures: held}) => ({
+        level: reading.level,
+        target: reading.target,
+        design: reading.design,
+        box: reading.box,
+        pixels: reading.pixels,
+        differing: reading.differing,
+        pictures: held,
+      })),
+      unread: looking.unread.map((one) => ({...one})),
+    }
+  })
+
+type Took = {readonly page: PageShot; readonly design: Shot; readonly designScale: number} | {readonly refused: string}
+
+const takeBothPictures = (input: {
+  readonly session: CallerSession
+  readonly page: PageRef
+  readonly design: DesignRef
+  readonly region: Region
+  readonly key: string
+  readonly statedWidth: number
+  readonly deadline: Deadline
+}): Effect.Effect<Took, never, PageShots | DesignSource> =>
+  Effect.gen(function* takeThem() {
+    const shots = yield* PageShots
+    const source = yield* DesignSource
+    const exported = yield* source.shoot({
+      ref: {file: input.design.file, node: input.region.key},
+      scale: SHOT_SCALE,
+      statedWidth: input.statedWidth,
+      deadline: input.deadline,
+    })
+    if ('unreached' in exported) return {refused: `${exported.unreached.door}: ${exported.unreached.reason}`}
+    const designScale = exported.shot.width / input.statedWidth
+    const taken = yield* Effect.result(
+      shots.read({
+        session: input.session,
+        page: input.page,
+        key: input.key,
+        scale: designScale,
+        deadline: input.deadline,
+      }),
+    )
+    return Result.isFailure(taken)
+      ? {refused: `${PAGE_DOOR}: ${taken.failure.message}`}
+      : {page: taken.success, design: exported.shot, designScale}
+  })
+
+const cutApart = (input: {
+  readonly store: ImageStore
+  readonly at: Said
+  readonly region: Region
+  readonly revision: Revision
+  readonly target: Ref
+  readonly taken: {readonly page: Shot; readonly design: Shot}
+  readonly pictures: {readonly page: Pixels; readonly design: Pixels}
+  readonly frames: readonly SideFrame[]
+  readonly reason: string
+}): Effect.Effect<Looked> =>
+  Effect.gen(function* cutThem() {
+    const {at, region, revision, store} = input
+    const kept = yield* keepPictures({
+      store,
+      at,
+      region,
+      revision,
+      page: input.taken.page,
+      design: input.taken.design,
+      difference: null,
+    })
+    const sides = yield* keepSides({
+      store,
+      at,
+      region,
+      revision,
+      pictures: input.pictures,
+      frames: input.frames,
+      reason: input.reason,
+    })
+    return {
+      page: kept?.page.digest ?? null,
+      design: kept?.design.digest ?? null,
+      compared: null,
+      differences: [],
+      unattributed: [],
+      pairs: [],
+      sides: [...sides],
+      unread: [{level: SHOT, at: input.target, reason: input.reason}],
+    }
+  })
+
 const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}): Looked => ({
   page: null,
   design: null,
@@ -189,8 +367,63 @@ const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}
   differences: [],
   unattributed: [],
   pairs: [],
+  sides: [],
   unread: [{level: SHOT, at: input.at, reason: input.reason}],
 })
+
+const keepSides = (input: {
+  readonly store: ImageStore
+  readonly at: Said
+  readonly region: Region
+  readonly revision: Revision
+  readonly pictures: {readonly page: Pixels; readonly design: Pixels}
+  readonly frames: readonly SideFrame[]
+  readonly reason: string
+}): Effect.Effect<readonly LookedSide[]> =>
+  Effect.forEach(input.frames, (frame) =>
+    Effect.gen(function* keepOne() {
+      const named = {target: frame.target, design: frame.design, box: frame.box}
+      const page = createRaster(input.pictures.page).crop(frame.inPage)
+      const design = createRaster(input.pictures.design).crop(frame.inDesign)
+      if (page.width === NOTHING || design.width === NOTHING || page.height === NOTHING || design.height === NOTHING)
+        return {...named, pictures: {pictured: 'unread', reason: UNCROPPED} satisfies Pictured}
+      const names = (role: LookRole) =>
+        ({
+          of: 'run',
+          role,
+          run: input.revision,
+          region: input.region.key,
+          picturedNode: frame.target.key,
+        }) as const
+      const held = yield* Effect.result(
+        Effect.all({
+          page: input.store.keep({bytes: page.png(), width: page.width, height: page.height, name: names(PAGE_ROLE)}),
+          design: input.store.keep({
+            bytes: design.png(),
+            width: design.width,
+            height: design.height,
+            name: names(DESIGN_ROLE),
+          }),
+        }),
+      )
+      if (Result.isFailure(held)) {
+        yield* Log.warn(
+          'design cut the two sides of a pair apart and could not keep them, so the finding there carries no picture',
+          {...input.at, node: frame.target.key, cause: held.failure.message},
+        )
+        return {...named, pictures: {pictured: 'unread', reason: held.failure.message} satisfies Pictured}
+      }
+      return {
+        ...named,
+        pictures: {
+          pictured: 'sides',
+          page: held.success.page.digest,
+          design: held.success.design.digest,
+          reason: input.reason,
+        } satisfies Pictured,
+      }
+    }),
+  )
 
 const perLevel = (differences: readonly LookedDifference[]): readonly string[] => {
   const counted = new Map<LookLevel, number>()
@@ -228,6 +461,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   readonly revision: Revision | null
   readonly target: Ref | null
   readonly dom: Tree<DomNode> | null
+  readonly fom: Tree<FomNode> | null
   readonly pairs: readonly Edge[]
   readonly tolerances: Tolerances
   readonly deadline: Deadline
@@ -240,44 +474,30 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   if (node === undefined) return yield* said(nothingLooked({reason: UNRENDERED, at: target}), at)
   if (statedWidth === null || statedWidth <= NOTHING)
     return yield* said(nothingLooked({reason: UNSTATED, at: region}), at)
-  const shots = yield* PageShots
-  const source = yield* DesignSource
   const store = yield* ImageStore
-  const exported = yield* source.shoot({
-    ref: {file: input.design.file, node: region.key},
-    scale: SHOT_SCALE,
+  const both = yield* takeBothPictures({
+    session: input.session,
+    page: input.page,
+    design: input.design,
+    region,
+    key: target.key,
     statedWidth,
     deadline: input.deadline,
   })
-  if ('unreached' in exported)
-    return yield* said(
-      nothingLooked({reason: `${exported.unreached.door}: ${exported.unreached.reason}`, at: target}),
-      at,
-    )
-  const {shot} = exported
-  const designScale = shot.width / statedWidth
-  const taken = yield* Effect.result(
-    shots.read({
-      session: input.session,
-      page: input.page,
-      key: target.key,
-      scale: designScale,
-      deadline: input.deadline,
-    }),
-  )
-  if (Result.isFailure(taken))
-    return yield* said(nothingLooked({reason: `${PAGE_DOOR}: ${taken.failure.message}`, at: target}), at)
-  const page = taken.success
+  if ('refused' in both) return yield* said(nothingLooked({reason: both.refused, at: target}), at)
+  const {designScale, page} = both
+  const shot = both.design
   const pageScale = page.scale
-  if (!atOneScale(pageScale, designScale))
+  const uncomparable = !atOneScale(pageScale, designScale)
+    ? sayScales({page, design: shot, statedWidth, pageScale, designScale})
+    : null
+  const shownAt = uncomparable === null ? designScale : pageScale
+  if (!atOneScale(page.width, node.box.w * shownAt))
     return yield* said(
-      nothingLooked({reason: sayScales({page, design: shot, statedWidth, pageScale, designScale}), at: target}),
-      at,
-    )
-  const framed = node.box.w * designScale
-  if (!atOneScale(page.width, framed))
-    return yield* said(
-      nothingLooked({reason: sayUnframed({picture: page.width, box: framed, scale: designScale}), at: target}),
+      nothingLooked({
+        reason: sayUnframed({picture: page.width, box: node.box.w * shownAt, scale: shownAt}),
+        at: target,
+      }),
       at,
     )
   const decoded = yield* Effect.result(
@@ -287,78 +507,42 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     }),
   )
   if (Result.isFailure(decoded)) return yield* said(nothingLooked({reason: decoded.failure.message, at: target}), at)
-  const difference = comparePixels({
-    page: decoded.success.page,
-    design: decoded.success.design,
-    deltaE2000: input.tolerances.color.provisionalTextAndEdgeDeltaE2000,
-  })
-  const digests = yield* keepPictures({
-    store,
-    at,
-    region,
-    revision,
-    page,
-    design: shot,
-    difference,
-  })
-  const look: Look = {
-    level: SHOT,
-    at: target,
-    origin: {x: node.box.x, y: node.box.y},
-    frames: readPairedFrames({pairs: input.pairs, dom}),
-    taken: {
-      took: 'rendered',
-      page: {bitmap: decoded.success.page, scale: designScale},
-      design: {bitmap: decoded.success.design, scale: designScale},
-    },
-  }
-  const looking = readImageLevels({
-    looks: [look],
-    compare: maskedBy(input.tolerances.color.provisionalTextAndEdgeDeltaE2000),
-    tolerances: input.tolerances,
-  })
-  const cropped =
-    difference === null
-      ? []
-      : yield* Effect.forEach(looking.readings, (reading) =>
-          Effect.map(
-            keepCrops({
-              store,
-              at,
-              region,
-              revision,
-              pictures: {page: decoded.success.page, design: decoded.success.design, difference: difference.mask},
-              reading,
-            }),
-            (pictures) => ({reading, pictures}),
-          ),
-        )
+  if (uncomparable !== null)
+    return yield* said(
+      yield* cutApart({
+        store,
+        at,
+        region,
+        revision,
+        target,
+        taken: {page, design: shot},
+        pictures: decoded.success,
+        frames: readSideFrames({
+          frames: readPairedFrames({pairs: input.pairs, dom}),
+          origin: {x: node.box.x, y: node.box.y},
+          pageScale,
+          fom: input.fom,
+          region: region.key,
+          designScale,
+        }),
+        reason: uncomparable,
+      }),
+      at,
+    )
   return yield* said(
-    {
-      page: digests?.page.digest ?? null,
-      design: digests?.design.digest ?? null,
-      compared:
-        difference === null
-          ? null
-          : {
-              region: difference.region,
-              outside: difference.outside,
-              scale: designScale,
-              differing: difference.differing,
-            },
-      differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
-      unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
-      pairs: cropped.map(({reading, pictures}) => ({
-        level: reading.level,
-        target: reading.target,
-        design: reading.design,
-        box: reading.box,
-        pixels: reading.pixels,
-        differing: reading.differing,
-        pictures,
-      })),
-      unread: looking.unread.map((one) => ({...one})),
-    },
+    yield* comparedLooked({
+      store,
+      at,
+      region,
+      revision,
+      target,
+      origin: {x: node.box.x, y: node.box.y},
+      taken: {page, design: shot},
+      pictures: decoded.success,
+      frames: readPairedFrames({pairs: input.pairs, dom}),
+      designScale,
+      tolerances: input.tolerances,
+    }),
     at,
   )
 })

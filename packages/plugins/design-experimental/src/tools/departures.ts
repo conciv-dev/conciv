@@ -2,6 +2,7 @@ import {HintSchema, type Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
 import type {Revision} from '../model/mapping.js'
+import type {Ref} from '../model/ref.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {
   BallotsBehind,
@@ -83,15 +84,23 @@ const namesTheNode = (input: {
 }): boolean =>
   input.difference.design?.key === input.design || (input.page !== null && input.difference.target?.key === input.page)
 
+const sayUncompared = (unread: Looked['unread']): string =>
+  unread.length === NOTHING
+    ? UNCOMPARED
+    : `${UNCOMPARED}: ${unread.map((one) => `${one.level} at ${one.at?.key ?? 'nowhere'}: ${one.reason}`).join('; ')}`
+
 const whatThePicturesHold = (input: {
   readonly looked: Looked
   readonly design: string
   readonly page: string | null
 }): Pictured => {
-  if (input.looked.compared === null) return {pictured: 'unread', reason: UNCOMPARED}
-  const held = input.looked.pairs.find(
-    (pair) => pair.design.key === input.design && (input.page === null || pair.target.key === input.page),
-  )
+  const names = (one: {readonly design: Ref; readonly target: Ref}): boolean =>
+    one.design.key === input.design && (input.page === null || one.target.key === input.page)
+  if (input.looked.compared === null) {
+    const cut = input.looked.sides.find(names)
+    return cut?.pictures ?? {pictured: 'unread', reason: sayUncompared(input.looked.unread)}
+  }
+  const held = input.looked.pairs.find(names)
   return held?.pictures ?? {pictured: 'unread', reason: UNPICTURED}
 }
 

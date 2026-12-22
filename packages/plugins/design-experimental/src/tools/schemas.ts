@@ -149,6 +149,12 @@ export const PicturedSchema = z.discriminatedUnion('pictured', [
     difference: DigestSchema,
     alike: z.boolean(),
   }),
+  z.strictObject({
+    pictured: z.literal('sides'),
+    page: DigestSchema,
+    design: DigestSchema,
+    reason: z.string().min(1),
+  }),
   z.strictObject({pictured: z.literal('unread'), reason: z.string().min(1)}),
 ])
 
@@ -163,6 +169,15 @@ export const LookedPairSchema = z.strictObject({
   differing: z.number().int().nonnegative(),
   pictures: PicturedSchema,
 })
+
+const LookedSideSchema = z.strictObject({
+  target: RefSchema,
+  design: RefSchema,
+  box: LookedBoxSchema,
+  pictures: PicturedSchema,
+})
+
+export type LookedSide = z.infer<typeof LookedSideSchema>
 
 const lookedThatComparedNothingSaysWhy = (looked: {compared: unknown; unread: readonly unknown[]}) =>
   looked.compared !== null || looked.unread.length > 0
@@ -180,6 +195,9 @@ const LookedComparedSchema = z.strictObject({
 const pairsStandOnAComparison = (looked: {compared: unknown; pairs: readonly unknown[]}) =>
   looked.compared !== null || looked.pairs.length === 0
 
+const sidesStandOnTwoPicturesNobodyCompared = (looked: {compared: unknown; sides: readonly unknown[]}) =>
+  looked.compared === null || looked.sides.length === 0
+
 const differenceNamesTheRegionItWasFoundIn = (looked: {
   compared: unknown
   differences: readonly unknown[]
@@ -194,6 +212,7 @@ export const LookedSchema = z
     differences: z.array(LookedDifferenceSchema),
     unattributed: z.array(LookedDifferenceSchema),
     pairs: z.array(LookedPairSchema),
+    sides: z.array(LookedSideSchema),
     unread: z.array(LookedUnreadSchema),
   })
   .refine(
@@ -203,6 +222,10 @@ export const LookedSchema = z
   .refine(
     pairsStandOnAComparison,
     'a pair the answer reports pixels for stands on a comparison the answer states, rather than on none',
+  )
+  .refine(
+    sidesStandOnTwoPicturesNobodyCompared,
+    'a side crop is what a finding carries when the two pictures were not compared, so an answer that states a comparison carries its pairs instead',
   )
   .refine(
     differenceNamesTheRegionItWasFoundIn,
