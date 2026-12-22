@@ -8,7 +8,7 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {keepImage, readImage, sweepImages} from '../../src/store/images.js'
 import {StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
 import {assets, images} from '../../src/store/store-schema.js'
-import {MEASURED_RETENTION} from '../../src/pairing/retention.js'
+import {ASSET_RETENTION} from '../../src/pairing/retention.js'
 import {writePng} from '../../src/raster/raster.js'
 import {INK, flat} from '../utils/raster-fixture.js'
 
@@ -74,14 +74,14 @@ describe('the images a run keeps', () => {
       Effect.gen(function* () {
         const ref = yield* keepImage({db, directory, bytes, width: SIDE, height: SIDE, name: NAMED})
         yield* db.delete(assets).where(eq(assets.digest, ref.digest))
-        const inside = yield* sweepImages({db, directory, retention: MEASURED_RETENTION, plan: false})
+        const inside = yield* sweepImages({db, directory, retention: ASSET_RETENTION, plan: false})
         const held = yield* readImage({db, directory, digest: ref.digest})
         const now = yield* Clock.currentTimeMillis
         yield* db
           .update(images)
-          .set({at: now - MEASURED_RETENTION.graceMs - 1})
+          .set({at: now - ASSET_RETENTION.graceMs - 1})
           .where(eq(images.digest, ref.digest))
-        const past = yield* sweepImages({db, directory, retention: MEASURED_RETENTION, plan: false})
+        const past = yield* sweepImages({db, directory, retention: ASSET_RETENTION, plan: false})
         const gone = yield* readImage({db, directory, digest: ref.digest})
         return {digest: ref.digest, inside, held, past, gone}
       }),
@@ -106,9 +106,9 @@ describe('the images a run keeps', () => {
         const now = yield* Clock.currentTimeMillis
         yield* db
           .update(images)
-          .set({at: now - MEASURED_RETENTION.graceMs - 1})
+          .set({at: now - ASSET_RETENTION.graceMs - 1})
           .where(eq(images.digest, ref.digest))
-        const plan = yield* sweepImages({db, directory, retention: MEASURED_RETENTION, plan: true})
+        const plan = yield* sweepImages({db, directory, retention: ASSET_RETENTION, plan: true})
         const still = yield* readImage({db, directory, digest: ref.digest})
         return {digest: ref.digest, plan, still}
       }),

@@ -153,6 +153,13 @@ export const StoredRunSchema = z.object({
   totalMs: z.number().int(),
   traceId: z.string().min(1).nullable(),
   widthProbes: z.number().int().positive().nullable(),
+  checkout: z.string().min(1).nullable(),
+  branch: z.string().min(1).nullable(),
+  head: z.string().min(1).nullable(),
+  dirty: z.boolean().nullable(),
+  treeUnread: z.string().min(1).nullable(),
+  ballotsReclaimed: z.number().int().nonnegative().nullable(),
+  observationsReclaimed: z.number().int().nonnegative().nullable(),
 })
 
 export type StoredRun = z.infer<typeof StoredRunSchema>

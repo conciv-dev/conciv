@@ -1,6 +1,8 @@
 import {Context, type Effect} from 'effect'
 import type {ObservedRoute} from '../components/route-seeds.js'
 import type {DesignError} from '../errors/errors.js'
+import type {ComparabilityOutput} from '../store/checkout-machine.js'
+import type {RevisionTable, StoreSwept} from '../store/keeping.js'
 import type {Mapping, Revision, Seen} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
@@ -39,6 +41,11 @@ export type MappingStore = {
   ) => Effect.Effect<Revision, DesignError>
   readonly recorded: (input: {readonly route: string}) => Effect.Effect<Recorded | null, DesignError>
   readonly sweepReadings: (input: {readonly plan: boolean}) => Effect.Effect<Swept, DesignError>
+  readonly sweepKept: (input: {readonly plan: boolean}) => Effect.Effect<StoreSwept, DesignError>
+  readonly reclaimedRows: (input: {
+    readonly revision: Revision
+    readonly of: RevisionTable
+  }) => Effect.Effect<number | null, DesignError>
   readonly seen: (input: MappingTarget) => Effect.Effect<Seen, DesignError>
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
@@ -55,7 +62,7 @@ export type MappingStore = {
   ) => Effect.Effect<readonly Banded[], DesignError>
   readonly moved: (
     input: MappingTarget & {readonly from: Revision; readonly to: Revision},
-  ) => Effect.Effect<readonly Change[], DesignError>
+  ) => Effect.Effect<{readonly changes: readonly Change[]; readonly comparability: ComparabilityOutput}, DesignError>
 }
 
 export const MappingStore = Context.Service<MappingStore>('@conciv/plugin-design-experimental/services/MappingStore')

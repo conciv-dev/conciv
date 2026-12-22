@@ -391,5 +391,33 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797932429000,
     "hash": "5b5cd90a93ba8578951e4ceb077af917e80e614dd1a28dd3aa7919172c0b8766",
     "name": "20261222094029_objects_are_the_identity_spine"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `checkouts` (\n\t`checkout_id` text PRIMARY KEY,\n\t`path` text NOT NULL,\n\t`repo` text,\n\t`parent` text,\n\t`created` integer NOT NULL,\n\t`last_seen` integer NOT NULL,\n\t`state` text NOT NULL\n);\n",
+      "\nCREATE UNIQUE INDEX `checkouts_path` ON `checkouts` (`path`);",
+      "\nCREATE INDEX `checkouts_state` ON `checkouts` (`state`,`last_seen`);",
+      "\nINSERT INTO `checkouts` (`checkout_id`, `path`, `repo`, `parent`, `created`, `last_seen`, `state`)\nSELECT lower(hex(randomblob(16))), `targets`.`project`, NULL, NULL,\n\tcoalesce(min(`runs`.`at`), cast(strftime('%s', 'now') as integer) * 1000),\n\tcoalesce(max(`runs`.`at`), cast(strftime('%s', 'now') as integer) * 1000),\n\t'live'\nFROM `targets` LEFT JOIN `runs` ON `runs`.`target_id` = `targets`.`target_id`\nGROUP BY `targets`.`project`;",
+      "\nALTER TABLE `runs` ADD `checkout` text;",
+      "\nALTER TABLE `runs` ADD `branch` text;",
+      "\nALTER TABLE `runs` ADD `head` text;",
+      "\nALTER TABLE `runs` ADD `dirty` integer;",
+      "\nALTER TABLE `runs` ADD `tree_unread` text;",
+      "\nALTER TABLE `runs` ADD `ballots_reclaimed` integer;",
+      "\nALTER TABLE `runs` ADD `observations_reclaimed` integer;",
+      "\nUPDATE `runs` SET `checkout` = (\n\tSELECT `checkouts`.`checkout_id` FROM `targets`\n\tJOIN `checkouts` ON `checkouts`.`path` = `targets`.`project`\n\tWHERE `targets`.`target_id` = `runs`.`target_id`\n);",
+      "\nCREATE INDEX `runs_checkout` ON `runs` (`checkout`,`at`);",
+      "\nCREATE TABLE `__new_designs` (\n\t`file` text NOT NULL,\n\t`node` text NOT NULL,\n\t`version` text,\n\t`render` text,\n\t`document` text,\n\t`reclaimed` integer,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `designs_pk` PRIMARY KEY(`file`, `node`, `version`),\n\tCONSTRAINT \"designs_reclaimed\" CHECK((\"document\" is null) = (\"reclaimed\" is not null))\n);\n",
+      "\nINSERT INTO `__new_designs`(`file`, `node`, `version`, `render`, `document`, `reclaimed`, `at`) SELECT `file`, `node`, `version`, `render`, `document`, NULL, `at` FROM `designs`;",
+      "\nDROP TABLE `designs`;",
+      "\nALTER TABLE `__new_designs` RENAME TO `designs`;",
+      "\nCREATE UNIQUE INDEX `designs_version` ON `designs` (`file`,`node`,coalesce(\"version\", ''));",
+      "\nCREATE INDEX `designs_render` ON `designs` (`file`,`render`);",
+      "\nCREATE INDEX `designs_at` ON `designs` (`at`);\n"
+    ],
+    "bps": true,
+    "folderMillis": 1797935192000,
+    "hash": "306bf756d5f2f5739a37920f333e5464b8b6f38ef5edd86577b765db627f96a8",
+    "name": "20261222102632_the_store_keeps_what_a_month_needs"
   }
 ]

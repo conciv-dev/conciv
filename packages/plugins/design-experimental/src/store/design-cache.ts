@@ -1,6 +1,6 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Result} from 'effect'
-import {and, desc, eq, isNull} from 'drizzle-orm'
+import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
 import type {FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
@@ -23,6 +23,10 @@ import {designs} from './store-schema.js'
 export const VERSION_DOOR = 'the Figma version call'
 
 export const FACTS_DOOR = 'the design read'
+
+export const DESIGN_STORE_DOOR = 'the design the store held'
+
+const RECLAIMED = 'it was reclaimed by the sweep at'
 
 const UNVERSIONED =
   'it did not answer, so the design the store already held was served without a version check rather than read again'
@@ -50,11 +54,20 @@ const readDesignAtVersion = (db: StoreDatabase, ref: DesignKey, version: string)
     const rows = yield* db
       .select()
       .from(designs)
-      .where(and(eq(designs.file, ref.file), eq(designs.node, ref.node), eq(designs.version, version)))
+      .where(
+        and(
+          eq(designs.file, ref.file),
+          eq(designs.node, ref.node),
+          eq(designs.version, version),
+          isNotNull(designs.document),
+        ),
+      )
       .limit(1)
       .pipe(Effect.orElseSucceed(() => []))
     const [row] = rows
-    return row === undefined ? null : {document: row.document, version: row.version, at: row.at}
+    return row === undefined || row.document === null
+      ? null
+      : {document: row.document, version: row.version, at: row.at}
   })
 
 const readNewestDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<HeldDesign | null> =>
@@ -62,12 +75,26 @@ const readNewestDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<Held
     const rows = yield* db
       .select()
       .from(designs)
-      .where(and(eq(designs.file, ref.file), eq(designs.node, ref.node)))
+      .where(and(eq(designs.file, ref.file), eq(designs.node, ref.node), isNotNull(designs.document)))
       .orderBy(desc(designs.at))
       .limit(1)
       .pipe(Effect.orElseSucceed(() => []))
     const [row] = rows
-    return row === undefined ? null : {document: row.document, version: row.version, at: row.at}
+    return row === undefined || row.document === null
+      ? null
+      : {document: row.document, version: row.version, at: row.at}
+  })
+
+const readReclaimedDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<number | null> =>
+  Effect.gen(function* () {
+    const rows = yield* db
+      .select({reclaimed: designs.reclaimed})
+      .from(designs)
+      .where(and(eq(designs.file, ref.file), eq(designs.node, ref.node), isNotNull(designs.reclaimed)))
+      .orderBy(desc(designs.reclaimed))
+      .limit(1)
+      .pipe(Effect.orElseSucceed(() => []))
+    return rows[0]?.reclaimed ?? null
   })
 
 export const readStoredDesign = (input: {
@@ -97,7 +124,7 @@ const keepCachedDesign = (input: {
       .pipe(Effect.orElseSucceed(() => undefined))
     yield* db
       .insert(designs)
-      .values({file: ref.file, node: ref.node, version, render, document, at})
+      .values({file: ref.file, node: ref.node, version, render, document, reclaimed: null, at})
       .pipe(Effect.orElseSucceed(() => undefined))
   })
 
@@ -137,9 +164,23 @@ export const readDesignThroughStore = (input: {
         node: ref.node,
         version,
       })
+    const reclaimed = kept === null ? yield* readReclaimedDesign(db, ref) : null
     const read = yield* api.nodes(ref)
     yield* keepCachedDesign({db, ref, document: read.document, render: read.render, version})
-    return {document: read.document, unreached: NOTHING_UNREACHED, served: FRESHLY_READ}
+    if (reclaimed !== null)
+      yield* Log.info('the design the store held was reclaimed by the sweep, so Figma was read again', {
+        file: ref.file,
+        node: ref.node,
+        reclaimed,
+      })
+    return {
+      document: read.document,
+      unreached:
+        reclaimed === null
+          ? NOTHING_UNREACHED
+          : [{door: DESIGN_STORE_DOOR, reason: `${RECLAIMED} ${String(reclaimed)}`}],
+      served: FRESHLY_READ,
+    }
   })
 
 export const readFilledDesign = (input: {
@@ -152,7 +193,11 @@ export const readFilledDesign = (input: {
     const {unread} = tree
     if (unread === undefined) return tree
     const held = yield* readNewestDesign(db, ref)
-    if (held === null) return tree
+    if (held === null) {
+      const reclaimed = yield* readReclaimedDesign(db, ref)
+      if (reclaimed === null) return tree
+      return keepUnreached(tree, [{door: DESIGN_STORE_DOOR, reason: `${RECLAIMED} ${String(reclaimed)}`}])
+    }
     if (held.document.nodes[ref.node] === undefined) return tree
     const frame = pickFrame(held.document, ref.node)
     if (frame === null) return tree
