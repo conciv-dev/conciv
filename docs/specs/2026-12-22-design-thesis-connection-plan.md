@@ -26,11 +26,14 @@ Three things follow from that, and they are the whole plan:
 |                                                | count    |
 | ---------------------------------------------- | -------- |
 | hint kinds declared and emitting               | 17 of 17 |
-| hint kinds proved by a thesis channel          | 16 of 17 |
+| hint kinds proved by a thesis channel          | 15 of 17 |
 | hint kinds proved at all                       | 17 of 17 |
 | edge kinds the pipeline asks for               | 8 of 8   |
 | `src/` files unreachable from the plugin entry | 0        |
-| tests                                          | 258      |
+| tests                                          | 330      |
+| graded: findings judged real, still reported   | 83 of 85 |
+| graded: findings judged false, still reported  | 18 of 27 |
+| departures naming a component file, real pair  | 66       |
 
 Fifteen channels pass: `retext`, `padding`, `gap`, `font size`, `fill`, `control`, `flow`, `reflow`,
 `paint`, `align`, `media`, `bleed`, `stroke`, `effect`, `painted-by`. Each is a design node stating a
