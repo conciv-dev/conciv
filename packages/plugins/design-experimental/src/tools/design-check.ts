@@ -81,11 +81,15 @@ const NO_DEPARTURES: readonly Departure[] = []
 const regionTarget = (mapping: Mapping, region: Region): Ref | null =>
   mapping.edges.find((edge) => edge.kind === 'fom-dom' && edge.left.key === region.key)?.right ?? null
 
+const statedWidth = (tree: Tree<FomNode>, region: Region): number | null =>
+  (tree.root.key === region.key ? tree.root : tree.byKey[region.key])?.box.w ?? null
+
 const askPixels = (input: {
-  readonly held: {readonly mapping: Mapping; readonly built: Tree<DomNode>} | null
+  readonly held: {readonly mapping: Mapping; readonly built: Tree<DomNode>; readonly tree: Tree<FomNode>} | null
   readonly region: Region
 }) => ({
   region: input.region,
+  statedWidth: input.held === null ? null : statedWidth(input.held.tree, input.region),
   revision: input.held?.mapping.revision ?? null,
   target: input.held === null ? null : regionTarget(input.held.mapping, input.region),
   dom: input.held?.built ?? null,

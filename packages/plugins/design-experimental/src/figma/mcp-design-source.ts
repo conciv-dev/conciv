@@ -24,6 +24,8 @@ const ONE_TO_ONE = 1
 
 const SCALED = 'it exports a node at the scale the open document renders it, and at no other scale'
 
+const ONE_PIXEL = 1
+
 const NOT_A_PNG = 'get_screenshot answered with something that is not a PNG'
 
 const LATE = 'get_screenshot did not answer inside the budget this call gave it'
@@ -146,6 +148,19 @@ const readShot = (raw: string): Shot | null => {
   return size === null ? null : {bytes, width: size.width, height: size.height, scale: ONE_TO_ONE}
 }
 
+const sayCapped = (input: {readonly shot: Shot; readonly statedWidth: number; readonly scale: number}): string =>
+  `it exported the node ${String(input.shot.width)} pixels wide where the frame it states is ${String(input.statedWidth)} wide at ${String(input.scale)}x, so this door fits a node to a ceiling of its own rather than the scale this call asked for`
+
+const capped = (input: {
+  readonly shot: Shot
+  readonly statedWidth: number | null
+  readonly scale: number
+}): string | null => {
+  const {scale, shot, statedWidth} = input
+  if (statedWidth === null) return null
+  return Math.abs(shot.width - statedWidth * scale) <= ONE_PIXEL ? null : sayCapped({shot, statedWidth, scale})
+}
+
 const shootDesign = (mcp: FigmaMcp, input: Parameters<DesignSource['shoot']>[0]): Effect.Effect<Exported> => {
   const unreached = (reason: string) =>
     unreachedShot({door: FIGMA_DESKTOP_DOOR, ref: input.ref, scale: input.scale, reason})
@@ -153,7 +168,9 @@ const shootDesign = (mcp: FigmaMcp, input: Parameters<DesignSource['shoot']>[0])
   return mcp.call('get_screenshot', readNodeId(input.ref)).pipe(
     Effect.flatMap((answered) => {
       const shot = readShot(answered[0] ?? '')
-      return shot === null ? unreached(NOT_A_PNG) : Effect.succeed<Exported>({shot})
+      if (shot === null) return unreached(NOT_A_PNG)
+      const ceiling = capped({shot, statedWidth: input.statedWidth, scale: input.scale})
+      return ceiling === null ? Effect.succeed<Exported>({shot}) : unreached(ceiling)
     }),
     Effect.catch((cause) => unreached(cause.message)),
     Effect.timeoutOrElse({duration: input.deadline.ms, orElse: () => unreached(LATE)}),

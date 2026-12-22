@@ -31,6 +31,8 @@ describe('the image pass, with the design side read through the corpus door', ()
 
   const SIDE = 8
 
+  const STATED = SIDE
+
   const PATCH = 4
 
   const session = SessionId.make('ses_corpus')
@@ -60,6 +62,7 @@ describe('the image pass, with the design side read through the corpus door', ()
         page: PAGE,
         design: DESIGN,
         region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
+        statedWidth: STATED,
         target: {model: 'dom', key: TARGET.key},
         dom: sides.dom,
         revision: '1',
@@ -82,7 +85,7 @@ describe('the image pass, with the design side read through the corpus door', ()
 
   it('answers the picture the corpus recorded for a design node, at the scale it was recorded at', async () => {
     const pictured = await Effect.runPromise(
-      corpusDesignSource.shoot({ref: DESIGN, scale: SCALE, deadline: SHOT_DEADLINE}),
+      corpusDesignSource.shoot({ref: DESIGN, scale: SCALE, statedWidth: STATED, deadline: SHOT_DEADLINE}),
     )
 
     expect(pictured).toMatchObject({shot: {width: SIDE, height: SIDE, scale: SCALE}})
@@ -90,7 +93,12 @@ describe('the image pass, with the design side read through the corpus door', ()
 
   it('states the corpus door unreached, by name, for a design node it recorded no picture of', async () => {
     const refused = await Effect.runPromise(
-      corpusDesignSource.shoot({ref: {...DESIGN, node: '0:999'}, scale: SCALE, deadline: SHOT_DEADLINE}),
+      corpusDesignSource.shoot({
+        ref: {...DESIGN, node: '0:999'},
+        scale: SCALE,
+        statedWidth: STATED,
+        deadline: SHOT_DEADLINE,
+      }),
     )
 
     expect(refused).toMatchObject({unreached: {door: CORPUS_DOOR}})

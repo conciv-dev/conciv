@@ -83,7 +83,7 @@ describe('a design node, as Figma renders it', () => {
 
   it('comes back as PNG bytes at the scale it was asked for, and names that scale', async () => {
     const served = await Effect.runPromise(
-      figmaShoot(exporting())({ref: DESIGN, scale: ASKED, deadline: SHOT_DEADLINE}),
+      figmaShoot(exporting())({ref: DESIGN, scale: ASKED, statedWidth: null, deadline: SHOT_DEADLINE}),
     )
 
     expect(served).toMatchObject({shot: {width: 1, height: 1, scale: ASKED}})
@@ -92,7 +92,7 @@ describe('a design node, as Figma renders it', () => {
 
   it('is stated unreached, with the door named and the reason it gave, when that door cannot export it', async () => {
     const refused = await Effect.runPromise(
-      figmaShoot(refusing())({ref: DESIGN, scale: ASKED, deadline: SHOT_DEADLINE}),
+      figmaShoot(refusing())({ref: DESIGN, scale: ASKED, statedWidth: null, deadline: SHOT_DEADLINE}),
     )
 
     expect(refused).toEqual({
