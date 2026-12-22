@@ -9,7 +9,7 @@ describe('the tolerance set', () => {
     lengthPx: 2,
     angleDegrees: 1.5,
     areaOverlapPercent: '5%',
-    color: {flatAreaDeltaE2000: 1, provisionalTextAndEdgeDeltaE2000: 2.3},
+    color: {flatAreaDeltaE2000: 1, provisionalTextAndEdgeDeltaE2000: 2.3, boundNotationDeltaE2000: 3.5},
     spacing: {groupingWinsByRatio: '3 / 2', outrankedBy: 'containment'},
     pairingNearestRatio: 0.8,
     asymmetry: {missingCost: 3, extraCost: 1},

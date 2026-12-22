@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest'
+import {deltaE2000, readComponents, readLab, type Lab} from '../../src/check/color-scorer.js'
 import {deltaMachine} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {readHints} from '../../src/hints/hint-reader.js'
@@ -6,14 +7,16 @@ import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
-import type {FomPaint} from '../../src/model/paint.js'
+import type {Color, FomPaint} from '../../src/model/paint.js'
 import type {PageStamp} from '../../src/page/stamps.js'
-import {NO_DIALECT} from '../../src/pairing/tolerances.js'
+import {MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
 
 describe('a colour the design states is read against the colour the page paints', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
+
+  const ORIGIN: Lab = {lightness: 0, a: 0, b: 0}
 
   const DIALECT: Dialect = {
     tokens: [
@@ -253,6 +256,114 @@ describe('a colour the design states is read against the colour the page paints'
     expect(unnamed.deltas).toEqual([])
     expect(named.hints).toEqual([])
     expect(named.deltas).toEqual([])
+  })
+
+  const BLUE_500 = '--color-blue-500'
+
+  const MUTED = '--muted-foreground'
+
+  const TAILWIND_FOUR: Dialect = {
+    tokens: [
+      {
+        name: BLUE_500,
+        value: 'oklch(0.623 0.214 259.815)',
+        scheme: 'any',
+        condition: '',
+        roles: ['color'],
+        source: 'tokens.css',
+        from: 'parsed',
+      },
+      {
+        name: MUTED,
+        value: 'oklch(0.556 0 0)',
+        scheme: 'any',
+        condition: '',
+        roles: ['color'],
+        source: 'tokens.css',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
+  const KIT_BLUE: Color = {r: 59, g: 130, b: 246, a: 1, token: null}
+
+  const KIT_GRAY: Color = {r: 75, g: 85, b: 99, a: 1, token: null}
+
+  const BLUE_VARIABLE = 'other-colors/blue/blue-500-10'
+
+  const GRAY_VARIABLE = 'gray/gray-500'
+
+  const TINTED_BLUE = 'oklab(0.623 -0.0378409 -0.210628 / 0.1)'
+
+  const RENDERED_MUTED = 'oklch(0.556 0 0)'
+
+  const boundTo = (colour: Color, variable: string | null): readonly FomPaint[] => [
+    {layer: 'solid', color: {...colour, token: variable}},
+  ]
+
+  const apart = (design: Color, renders: string): number =>
+    deltaE2000(readLab(readComponents(design)) ?? ORIGIN, readLab(renders) ?? ORIGIN)
+
+  it('says nothing where a bound fill and the page are one notation of one token apart, and still departs where the same two colours are bound to nothing', () => {
+    const {flatAreaDeltaE2000, boundNotationDeltaE2000} = MEASURED_TOLERANCES.color
+    const drift = apart(KIT_BLUE, TINTED_BLUE)
+
+    expect(
+      drift,
+      'a notation of a token is further off than the flat floor, which is why distance alone reads it as a departure',
+    ).toBeGreaterThan(flatAreaDeltaE2000)
+    expect(
+      drift,
+      'and no further off than the floor a binding is measured at, which is why the binding settles it',
+    ).toBeLessThanOrEqual(boundNotationDeltaE2000)
+
+    const bound = read({
+      fills: boundTo(KIT_BLUE, BLUE_VARIABLE),
+      properties: {'background-color': TINTED_BLUE},
+      dialect: TAILWIND_FOUR,
+    })
+
+    expect(bound.hints).toEqual([])
+    expect(bound.deltas).toEqual([])
+
+    const unbound = read({
+      fills: boundTo(KIT_BLUE, null),
+      properties: {'background-color': TINTED_BLUE},
+      dialect: TAILWIND_FOUR,
+    })
+
+    expect(unbound.hints).toMatchObject([
+      {kind: 'escape', property: 'background-color', departure: {renders: TINTED_BLUE, suspect: 'design'}},
+    ])
+    expect(unbound.deltas).toMatchObject([{honoured: 'violated', observed: TINTED_BLUE}])
+  })
+
+  it('still departs where a bound fill is further off than one notation of one token, and names the variable and the floor it was measured at', () => {
+    const {boundNotationDeltaE2000} = MEASURED_TOLERANCES.color
+
+    expect(
+      apart(KIT_GRAY, RENDERED_MUTED),
+      'two design systems that name a colour alike state different colours, and that distance is what a binding must not swallow',
+    ).toBeGreaterThan(boundNotationDeltaE2000)
+
+    const built = read({
+      fills: boundTo(KIT_GRAY, GRAY_VARIABLE),
+      properties: {'background-color': RENDERED_MUTED},
+      dialect: TAILWIND_FOUR,
+    })
+    const [escaped] = built.hints
+    const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+
+    expect(why, 'the remedy is the variable the design bound, not the hex it happens to state').toContain(GRAY_VARIABLE)
+    expect(
+      why,
+      'and the answer says which floor the two were measured at, so the reader can tell a binding was read',
+    ).toContain(`compared at ${String(boundNotationDeltaE2000)} delta E`)
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED_MUTED}])
   })
 
   it('says nothing where the page has no colour to read, rather than reporting a difference against nothing', () => {

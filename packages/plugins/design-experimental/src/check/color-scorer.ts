@@ -3,7 +3,7 @@ import type {AnyNode, CssomNode} from '../model/nodes.js'
 import type {Agreement} from '../model/stated.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 
-const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000} = MEASURED_TOLERANCES.color
+const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000, boundNotationDeltaE2000} = MEASURED_TOLERANCES.color
 
 export type ColorValue = string | Components
 
@@ -503,7 +503,7 @@ const readSolid = (paints: readonly FomPaint[]): Color | null => {
   return null
 }
 
-export type DesignFill = {readonly color: Components; readonly surface: Surface}
+export type DesignFill = {readonly color: Components; readonly surface: Surface; readonly variable: string | null}
 
 const HEX_DIGITS = 2
 
@@ -520,14 +520,37 @@ export const readSolidComponents = (paints: readonly FomPaint[]): Components | n
   return solid === null ? null : readComponents(solid)
 }
 
+export const readSolidBinding = (paints: readonly FomPaint[]): string | null => readSolid(paints)?.token ?? null
+
 export const readDesignFill = (node: AnyNode): DesignFill | null => {
   if (!('fills' in node)) return null
-  const color = readSolidComponents(node.fills)
-  return color === null ? null : {color, surface: node.text === null ? 'flat' : 'text-or-edge'}
+  const solid = readSolid(node.fills)
+  if (solid === null) return null
+  return {
+    color: readComponents(solid),
+    surface: node.text === null ? 'flat' : 'text-or-edge',
+    variable: solid.token,
+  }
 }
 
 export const readPageFill = (styles: CssomNode | undefined, surface: Surface): string | null =>
   styles?.properties[paintProperty(surface)] ?? null
+
+export type PaintComparison = {
+  readonly design: ColorValue
+  readonly page: ColorValue
+  readonly surface: Surface
+  readonly variable: string | null
+}
+
+export const scorePaint = (input: PaintComparison): Agreement => {
+  const measured = scoreColor(input)
+  if (measured !== 'differs' || input.variable === null) return measured
+  const design = readLab(input.design)
+  const page = readLab(input.page)
+  if (design === null || page === null) return measured
+  return deltaE2000(design, page) <= boundNotationDeltaE2000 ? 'agrees' : 'differs'
+}
 
 export const scoreColor = (input: {
   readonly design: ColorValue

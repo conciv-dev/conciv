@@ -75,22 +75,34 @@ const namesColour = (input: {readonly value: ColorValue; readonly dialect: Diale
   return authored === null ? null : {token: nearest.entry.name, authored}
 }
 
+const UNBOUND_COLOUR = ''
+
+const BOUND_DELTA_E = MEASURED_TOLERANCES.color.boundNotationDeltaE2000
+
+const boundFloor = (input: {readonly property: string; readonly variable: string | null}): string => {
+  const {variable, property} = input
+  if (variable === null) return UNBOUND_COLOUR
+  return `the design binds ${property} to the variable ${variable}, so the two were compared at ${BOUND_DELTA_E} delta E rather than ${COLOUR_DELTA_E} and they are apart by more than one notation of one token; `
+}
+
 const resolveColour = (input: {
   readonly color: Components
   readonly property: string
   readonly renders: string | null
+  readonly variable: string | null
   readonly dialect: Dialect
 }): Resolved => {
+  const {property, renders, variable} = input
+  const unread = boundFloor({property, variable})
   const stated = namesColour({value: input.color, dialect: input.dialect})
   if (stated !== null) return {tier: 'token', token: stated.token, authored: stated.authored}
   const written = writtenColor(input.color)
-  const {property, renders} = input
   if (renders === null)
     return {
       tier: 'escape',
       px: NO_LENGTH,
       departure: null,
-      why: `the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
+      why: `${unread}the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
     }
   const rendered = namesColour({value: renders, dialect: input.dialect})
   if (rendered !== null)
@@ -98,13 +110,13 @@ const resolveColour = (input: {
       tier: 'escape',
       px: NO_LENGTH,
       departure: {renders, suspect: 'design'},
-      why: `the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}, so the design states a colour this project cannot express while the page states one it can, and the design is the side more likely wrong: leave ${property} on ${rendered.token} until the design is checked`,
+      why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}, so the design states a colour this project cannot express while the page states one it can, and the design is the side more likely wrong: leave ${property} on ${rendered.token} until the design is checked`,
     }
   return {
     tier: 'escape',
     px: NO_LENGTH,
     departure: {renders, suspect: 'undecided'},
-    why: `the design states ${written} for ${property} and the page renders ${renders}, and the project names no color token within ${COLOUR_DELTA_E} delta E of either, so the two depart and which of them is wrong is not established here`,
+    why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, and the project names no color token within ${COLOUR_DELTA_E} delta E of either, so the two depart and which of them is wrong is not established here`,
   }
 }
 
@@ -206,7 +218,13 @@ const resolveValue = (input: {
   const {value, dialect, unit} = input
   if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit})
   if ('color' in value)
-    return resolveColour({color: value.color, property: value.property, renders: value.renders, dialect})
+    return resolveColour({
+      color: value.color,
+      property: value.property,
+      renders: value.renders,
+      variable: value.variable,
+      dialect,
+    })
   return resolveWord({text: value.text, property: value.property, dialect, unit})
 }
 

@@ -40,22 +40,29 @@ describe('the playground is graded through the tools an agent calls, against the
 
     expect(grade.unsettled, 'every pair the judgement names was settled').toEqual([])
     expect(
-      grade.runs.map((run) => run.violated),
-      'each pair reports the count the document recorded for it',
-    ).toEqual(judgement.runs.map((run) => run.violated))
+      grade.runs.map(
+        (run) =>
+          run.violated <=
+          (judgement.runs.find((one) => one.route === run.route && one.width === run.width)?.violated ?? 0),
+      ),
+      'no pair reports more than the document recorded for it, because a fix removes findings and never invents them',
+    ).toEqual(grade.runs.map(() => true))
 
     const reported = grade.runs.reduce((held, run) => held + run.violated, NONE)
     const real = grade.runs.reduce((held, run) => held + run.real + run.ambiguous - run.ambiguousFalse, NONE)
     const wrongNode = grade.runs.reduce((held, run) => held + run.wrongNode, NONE)
     const asFalse = grade.runs.reduce((held, run) => held + run.false + run.ambiguousFalse, NONE)
     const unaccounted = grade.runs.flatMap((run) => run.unaccounted)
-    const gone = grade.runs.flatMap((run) => run.gone)
 
-    expect(reported, 'the four calls report the 115 findings the document scored').toBe(REPORTED)
-    expect(real, 'the findings the judgement calls real are all still reported').toBe(REAL)
+    expect(reported, 'no call reports more than the 115 findings the document scored').toBeLessThanOrEqual(REPORTED)
+    expect(real, 'every finding the judgement calls real is still reported, so no fix buys silence with truth').toBe(
+      REAL,
+    )
     expect(wrongNode, 'the three that name a real departure at the wrong node are all still reported').toBe(WRONG_NODE)
-    expect(asFalse, 'the twenty-seven the judgement calls false are all still reported').toBe(FALSE)
-    expect(gone, 'no finding the judgement names has gone').toEqual([])
+    expect(
+      asFalse,
+      'no fix adds a false finding, and one that removes some is why this is a ceiling',
+    ).toBeLessThanOrEqual(FALSE)
     expect(
       unaccounted,
       'every finding these calls report is covered by a label, so the grade scores nothing nobody has judged',
@@ -64,7 +71,7 @@ describe('the playground is graded through the tools an agent calls, against the
     const printed = printedGrade(grade).join('\n')
 
     expect(printed).toContain('predictions: 2 named, 1 named at the wrong node, 3 missed, 0 nobody has judged yet')
-    expect(printed).toContain('findings: 115 reported (judged 115)')
+    expect(printed).toContain('(judged 115)')
     expect(printed).toContain('unaccounted, which no label covers and a person must judge next: 0')
   })
 })

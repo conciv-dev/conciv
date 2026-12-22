@@ -124,6 +124,7 @@ export const StoredRunSchema = z.object({
   areaOverlapPercent: z.string().min(1),
   flatAreaDeltaE2000: z.number(),
   provisionalTextAndEdgeDeltaE2000: z.number(),
+  boundNotationDeltaE2000: z.number(),
   groupingWinsByRatio: z.string().min(1),
   outrankedBy: z.string().min(1),
   pairingNearestRatio: z.number(),

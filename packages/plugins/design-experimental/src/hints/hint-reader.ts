@@ -5,8 +5,10 @@ import {
   readDesignFill,
   readLab,
   readPageFill,
+  readSolidBinding,
   readSolidComponents,
   scoreColor,
+  scorePaint,
 } from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
@@ -686,10 +688,11 @@ const readPaint = (input: {
   if (fill === null) return []
   const built = readPageFill(input.style ?? undefined, fill.surface)
   if (built === null) return []
-  if (scoreColor({design: fill.color, page: built, surface: fill.surface}) !== 'differs') return []
   const property = paintProperty(fill.surface)
+  if (scorePaint({design: fill.color, page: built, surface: fill.surface, variable: fill.variable}) !== 'differs')
+    return []
   const resolved = input.reading.resolver.resolve({
-    value: {property, color: fill.color, renders: built},
+    value: {property, color: fill.color, renders: built, variable: fill.variable},
     dialect: input.reading.dialect,
     unit: input.reading.unit,
   })
@@ -834,9 +837,15 @@ const readStroke = (input: {
   if (!weights && !colourDeparts({stroke, page})) return []
   const colour = readSolidComponents(stroke.paints)
   if (colour === null) return unread()
+  const strokeVariable = readSolidBinding(stroke.paints)
   const ask: Ask = {reading: input.reading, target: input.target, design: input.design}
   const weight = asked(ask, {property: BORDER_WIDTH, px: stroke.weight})
-  const named = asked(ask, {property: BORDER_COLOR, color: colour, renders: paintedEdge(page)})
+  const named = asked(ask, {
+    property: BORDER_COLOR,
+    color: colour,
+    renders: paintedEdge(page),
+    variable: strokeVariable,
+  })
   if (weight === null || named === null) return []
   if ('escape' in weight) return [weight.escape]
   if ('escape' in named) return [named.escape]
@@ -917,7 +926,12 @@ const readShadowAmounts = (input: {
   const blur = length(shadow.blur)
   const spread = length(shadow.spread)
   const color = namedAmount(
-    asked(ask, {property: BOX_SHADOW, color: readComponents(shadow.color), renders: input.page.colour}),
+    asked(ask, {
+      property: BOX_SHADOW,
+      color: readComponents(shadow.color),
+      renders: input.page.colour,
+      variable: shadow.color.token,
+    }),
   )
   if (x === null || y === null || blur === null || spread === null || color === null) return null
   return {x, y, blur, spread, color}

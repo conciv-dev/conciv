@@ -1,4 +1,4 @@
-import {paintProperty, readDesignFill, readPageFill, readSolidComponents} from './color-scorer.js'
+import {paintProperty, readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from './color-scorer.js'
 import {scoreStated} from './spacing-scorer.js'
 import {readWords, TEXT_PROPERTY, type Ancestry} from './text-scorer.js'
 import {along, castShadow, FONT_SIZE, readSmallestGap} from '../hints/hint-reader.js'
@@ -181,7 +181,7 @@ const statedPaint = (input: {
       inset: null,
       size: null,
       separation: null,
-      paint: {design: fill.color, page: built, surface: fill.surface},
+      paint: {design: fill.color, page: built, surface: fill.surface, variable: fill.variable},
       words: null,
     },
   ]
@@ -225,7 +225,7 @@ const statedStroke = (input: {
         inset: null,
         size: null,
         separation: null,
-        paint: {design: colour, page: painted, surface: EDGE},
+        paint: {design: colour, page: painted, surface: EDGE, variable: readSolidBinding(stroke.paints)},
         words: null,
       },
     ]
