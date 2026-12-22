@@ -98,7 +98,8 @@ export type CallerAsk = {
 }
 
 export function resolveCaller(deps: CallDeps, ask: CallerAsk): CallerSession {
-  const open = async (): Promise<SessionScope> => {
+  const resolution: {opened: Promise<SessionScope> | null} = {opened: null}
+  const resolve = async (): Promise<SessionScope> => {
     if (ask.session !== null) return deps.forSession(ask.session)
     if (ask.nativeId === null) return deps.forSession(await deps.anonymousSession())
     return deps.forSession(
@@ -109,7 +110,10 @@ export function resolveCaller(deps: CallDeps, ask: CallerAsk): CallerSession {
       }),
     )
   }
-  return {bound: ask.hub === null && (ask.session !== null || ask.nativeId !== null), open}
+  return {
+    bound: ask.hub === null && (ask.session !== null || ask.nativeId !== null),
+    open: () => (resolution.opened ??= resolve()),
+  }
 }
 
 export type AdmissionAsk = {
