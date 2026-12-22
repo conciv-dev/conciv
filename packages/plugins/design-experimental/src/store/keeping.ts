@@ -33,7 +33,7 @@ const newestPerTarget = (held: readonly HeldRevision[], keep: number): ReadonlyS
   }
   const kept = new Set<number>()
   for (const mine of byTarget.values())
-    for (const one of mine.toSorted((first, second) => second.at - first.at).slice(NOTHING, keep))
+    for (const one of mine.toSorted((first, second) => second.revision - first.revision).slice(NOTHING, keep))
       kept.add(one.revision)
   return kept
 }
