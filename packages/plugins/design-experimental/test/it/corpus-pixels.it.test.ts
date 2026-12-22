@@ -7,6 +7,7 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {readPixels} from '../../src/check/pixels.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {Box} from '../../src/model/geometry.js'
 import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {edgeStanding, reviveMapping, type Mapping} from '../../src/model/mapping.js'
@@ -130,6 +131,14 @@ describe('the image pass, with the design side read through the corpus door', ()
       seen.compared?.differing,
       'the answer carries how many of the pixels it compared differ, not merely that it compared some',
     ).toBeGreaterThanOrEqual(PATCH)
+    expect(
+      seen.compared?.text,
+      'no design tree reached this pass, so the comparison says it does not know which of its pixels text covers rather than reporting that none of them do',
+    ).toMatchObject({left: 'unread'})
+    expect(
+      seen.pairs.every((one) => one.excluded === null),
+      'a pair of a comparison that could not read where text sits says so, rather than stating that nothing was left out of it',
+    ).toBe(true)
     expect([...seen.differences, ...seen.unattributed].length, 'the comparison still happened').toBeGreaterThan(0)
     expect(
       [...seen.differences, ...seen.unattributed].reduce((total, one) => total + one.box.w * one.box.h, 0),
@@ -401,6 +410,7 @@ describe('the page comes down to the scale the design door exported at, rather t
         box: expect.objectContaining({x: 0, y: 0}),
         pixels: CEILING * CEILING,
         differing: NONE,
+        excluded: null,
         pictures: {
           pictured: 'crops',
           page: expect.any(String),
@@ -469,6 +479,105 @@ describe('the page comes down to the scale the design door exported at, rather t
       departed?.pictured === 'crops' && agreed?.pictured === 'crops' && departed.difference !== agreed.difference,
       'the crop of the difference between the two sides is a picture of this departure, not of the agreement the same node showed when the page rendered what the design states',
     ).toBe(true)
+  })
+
+  it('leaves the box of a text node out of what it weighs, on the page side and the design side together, so a page whose only departure sits under type reports none and the answer says how much of itself it left out', async () => {
+    const QUARTER_SIDE = STATED_WIDE / HALF
+
+    const IN_THE_DESIGN: Box = {x: NONE, y: NONE, w: QUARTER_SIDE, h: QUARTER_SIDE}
+
+    const IN_THE_PAGE: Box = {x: QUARTER_SIDE, y: QUARTER_SIDE, w: QUARTER_SIDE, h: QUARTER_SIDE}
+
+    const LEFT_OUT_EACH_SIDE = (QUARTER_SIDE * AT_THE_CEILING) ** TWICE
+
+    const written: DomNode = {
+      key: 'inner-text',
+      fingerprint: null,
+      tag: 'p',
+      box: IN_THE_PAGE,
+      text: 'Starter',
+      rendered: 'Starter',
+      marks: [],
+      role: null,
+      label: null,
+      children: [],
+    }
+    const page: DomNode = {
+      ...written,
+      key: TARGET.key,
+      tag: 'main',
+      box: {x: NONE, y: NONE, w: STATED_WIDE, h: STATED_WIDE},
+      text: null,
+      rendered: null,
+      children: [written],
+    }
+    const typed: FomNode = {
+      key: '0:9',
+      fingerprint: null,
+      name: 'Headline',
+      kind: 'text',
+      box: IN_THE_DESIGN,
+      clips: null,
+      radius: null,
+      text: null,
+      fills: [],
+      stroke: null,
+      effects: [],
+      opacity: null,
+      autoLayout: null,
+      reflow: null,
+      sizing: null,
+      constraints: null,
+      variables: {},
+      variants: {},
+      children: [],
+    }
+    const frame: FomNode = {
+      ...typed,
+      key: DESIGN.node,
+      name: DESIGN.node,
+      kind: 'frame',
+      box: {x: NONE, y: NONE, w: STATED_WIDE, h: STATED_WIDE},
+      children: [typed],
+    }
+
+    const masked = await Effect.runPromise(
+      looked({
+        directory: tempDir('design-thesis-pixels-text-masked-'),
+        block: 'after',
+        wide: STATED_WIDE,
+        askedOfTheDesign: [],
+        askedOfThePage: [],
+        dom: {root: page, byKey: {[page.key]: page, [written.key]: written}},
+        fom: {root: frame, byKey: {[frame.key]: frame, [typed.key]: typed}},
+      }),
+    )
+
+    expect(
+      masked.looked.compared?.differing,
+      'the count of the whole frame still counts the whole frame, so the layer a reader is given today does not move',
+    ).toBe(LEFT_OUT_EACH_SIDE * TWICE)
+    expect(
+      masked.looked.compared?.text,
+      'the design states type over the block it paints and the page over the block it paints instead, so both boxes are left out and every differing pixel of this pair sat inside one of them',
+    ).toEqual({
+      left: 'out',
+      pixels: LEFT_OUT_EACH_SIDE * TWICE,
+      differing: LEFT_OUT_EACH_SIDE * TWICE,
+      reason: expect.stringContaining('left out of the comparison'),
+    })
+    expect(
+      masked.looked.pairs[0],
+      'the pair carries what was left out of it beside what was weighed in it, so a reader can tell a pair that agrees from one nothing was weighed against',
+    ).toMatchObject({
+      pixels: CEILING * CEILING - LEFT_OUT_EACH_SIDE * TWICE,
+      differing: NONE,
+      excluded: LEFT_OUT_EACH_SIDE * TWICE,
+    })
+    expect(
+      [...masked.looked.differences, ...masked.looked.unattributed],
+      'the pass reports no difference where every differing pixel sat under type, which is what the type channel settles instead',
+    ).toEqual([])
   })
 
   it('cuts each side at its own box, and says why there is no difference between them, when the page cannot render at the scale the design was exported at', async () => {

@@ -651,7 +651,11 @@ describe('the check compares a page region with a design node of another height 
     expect(
       baseline.compared,
       'a page region and a design node of different heights are compared over the region they share, and the answer says how much of the design lay outside it',
-    ).toEqual({...compared, differing: NONE})
+    ).toEqual({
+      ...compared,
+      differing: NONE,
+      text: {left: 'unread', reason: expect.stringContaining('the design side of this region was not read here')},
+    })
     expect(deviated.compared).toMatchObject(compared)
     expect(deviated.compared?.differing).toBeGreaterThanOrEqual(PATCH)
 
