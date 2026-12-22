@@ -41,7 +41,9 @@ const PAGE_HOOKS_ENTRY = '__conciv-page-hooks.tsx'
 
 const BUNDLER_HOOKS_ENTRY = '__conciv-bundler-hooks.tsx'
 
-const REFUSED_MODULES = /^(effect|solid-js|zod|@conciv)([/]|$)/u
+const PROVIDED_RUNTIMES = /^(effect|solid-js|zod)([/]|$)/u
+
+const CONCIV_RUNTIMES = /^@conciv\/(frontend-plugin-api|backend-plugin-api|client)([/]|$)/u
 
 function readLang(file: string): Lang {
   const extension = path.extname(file)
@@ -105,7 +107,12 @@ async function buildPageHooks(root: string, entry: string, hooksFile: string, so
               `${source} cannot be part of ${names}: what hooks injects runs in the host page, where no node: module exists`,
             )
 
-          if (REFUSED_MODULES.test(source))
+          if (PROVIDED_RUNTIMES.test(source))
+            this.error(
+              `${source} cannot be part of ${names}: the app provides one copy to every plugin, and a second copy in the host page's own graph is a second instance`,
+            )
+
+          if (CONCIV_RUNTIMES.test(source))
             this.error(`${source} cannot be part of ${names}: the host page loads it before conciv exists`)
         },
         load: (loaded: string) => (loaded === id ? source : undefined),

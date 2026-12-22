@@ -65,6 +65,9 @@ describe('building a plugin', () => {
     await expect(fails('hooks-node-import', 'src/plugin.tsx')).rejects.toThrow(
       'node:fs cannot be part of dist/runtime-entry.js: what hooks injects runs in the host page, where no node: module exists',
     )
+    await expect(fails('hooks-provided-runtime')).rejects.toThrow(
+      "solid-js cannot be part of dist/runtime-entry.js: the app provides one copy to every plugin, and a second copy in the host page's own graph is a second instance",
+    )
     await expect(fails('hooks-wrong-key')).rejects.toThrow(
       "defineBundlerHook declares a plugin's bundler side, which the build splits out of hooks, so it cannot be declared as bundler",
     )
