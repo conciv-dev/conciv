@@ -1,7 +1,28 @@
 import {foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
-import type {BrowserTabId, DraftItem, SessionId} from '@conciv/types/chat-types'
+import {isNull} from 'drizzle-orm'
+import type {BrowserTabId, DraftItem, HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
+
+export const sessionHarnesses = sqliteTable(
+  'session_harnesses',
+  {
+    sessionId: text('session_id')
+      .$type<SessionId>()
+      .notNull()
+      .references(() => sessions.id, {onDelete: 'cascade'}),
+    harnessKind: text('harness_kind').notNull(),
+    harnessSessionId: text('harness_session_id').$type<HarnessSessionId>().notNull(),
+    cwd: text('cwd').notNull(),
+    createdAt: integer('created_at').notNull(),
+    endedAt: integer('ended_at'),
+  },
+  (table) => [
+    uniqueIndex('session_harnesses_native_key_unique').on(table.harnessKind, table.cwd, table.harnessSessionId),
+    uniqueIndex('session_harnesses_open_unique').on(table.sessionId).where(isNull(table.endedAt)),
+    index('session_harnesses_session_idx').on(table.sessionId),
+  ],
+)
 
 type PersistedAttachment = {id: string; type: string; name: string; contentType: string; data: string}
 
