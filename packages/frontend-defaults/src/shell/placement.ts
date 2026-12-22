@@ -177,7 +177,6 @@ function createPlacement(): Placement {
   const api = createMemo(() => place.connect(service, service.normalize))
   let fab: HTMLButtonElement | undefined
   let held: HTMLElement | null = null
-  let pending = false
   onCleanup(() => {
     held = null
   })
@@ -194,11 +193,7 @@ function createPlacement(): Placement {
         tab.focus()
         return
       }
-      if (fab?.isConnected) {
-        fab.focus()
-        return
-      }
-      pending = true
+      if (fab?.isConnected) fab.focus()
     }
   }
   const landingKeepsFocus = useShellLanding(['quick', 'login', 'pip'])
@@ -209,7 +204,6 @@ function createPlacement(): Placement {
         const keepsFocus = panel.takeCloseKeepsFocus()
         const widget = panel.widget()
         if (open) {
-          pending = false
           held = widget ? hostFocusTarget(widget) : null
           return
         }
@@ -333,9 +327,6 @@ function createPlacement(): Placement {
     fab: () => fab,
     holdFab: (element: HTMLButtonElement | undefined) => {
       fab = element
-      if (!element || !pending) return
-      pending = false
-      element.focus()
     },
     layout,
     dock,
