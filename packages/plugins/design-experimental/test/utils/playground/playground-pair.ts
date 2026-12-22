@@ -109,6 +109,22 @@ const spelling = (defs: readonly string[]): Readonly<Record<string, string>> => 
   return Object.fromEntries(parsed)
 }
 
+const valued = (defs: readonly string[]): Readonly<Record<string, string>> => {
+  const parsed = defs.flatMap((text) => {
+    const read = z.record(z.string(), z.string()).safeParse(parsedJson(text))
+    return read.success ? Object.entries(read.data) : []
+  })
+  return Object.fromEntries(parsed)
+}
+
+export const readPlaygroundVariables = (
+  pair: PlaygroundPair,
+): Effect.Effect<Readonly<Record<string, string>>, DesignError> =>
+  Effect.tryPromise({
+    try: async () => valued(await readParts(pair, 'get_variable_defs')),
+    catch: (cause) => designErrors.UNPARSED({file: recordedName(pair, 'get_variable_defs'), detail: readDetail(cause)}),
+  })
+
 const styledBy = (code: string): Readonly<Record<string, McpStyles>> | null => {
   const parsed = parseSync(CONTEXT_FILE, code, {sourceType: 'module', lang: 'tsx'})
   const [error] = parsed.errors
