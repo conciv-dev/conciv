@@ -64,9 +64,14 @@ describe('a pair settled again from the reading a run recorded, with no browser 
     expect(live.settled.unserved).toEqual([])
     expect(replayed.settled.unserved).toEqual(live.settled.unserved)
 
+    expect(replayed.recorded?.state).toBe('read')
+    expect(replayed.recorded?.run).toBe(live.recorded?.run)
+
     expect(replayed.settled.value.edges).toEqual(live.settled.value.edges)
     expect(replayed.settled.value.standings).toEqual(live.settled.value.standings)
     expect(replayed.settled.value.revision).toEqual(live.settled.value.revision)
+    expect(replayed.settled.value.fingerprints).toEqual(live.settled.value.fingerprints)
+    expect(replayed.settled.value.edges.every((edge) => 'cover' in edge === (edge.cover !== undefined))).toBe(true)
   })
 
   it('says the store holds no reading of a route no run recorded, instead of settling from a default', async () => {

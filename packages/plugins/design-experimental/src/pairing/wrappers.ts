@@ -90,10 +90,9 @@ export const parentCredit = (input: {
   )
 }
 
-export const wrapperKind = (kind: EdgeKind): EdgeKind | null => {
-  const [, right] = edgeModels(kind)
-  return SAME_MODEL_KIND[right] ?? null
-}
+export const sameModelKind = (model: Model): EdgeKind | null => SAME_MODEL_KIND[model] ?? null
+
+export const wrapperKind = (kind: EdgeKind): EdgeKind | null => sameModelKind(edgeModels(kind)[1])
 
 export const readExplained = (edges: readonly Edge[]): ReadonlySet<string> =>
   new Set(edges.map((edge) => explainedAt(edge.left.key, edge.right.key)))

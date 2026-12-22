@@ -7,7 +7,7 @@ import type {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {designErrors} from '../errors/errors.js'
 import {MEASURE_OPERATION, MeasurementSchema} from '../page/measurement.js'
-import {Measurer} from '../services/measurer.js'
+import {Measurer, type Reading} from '../services/measurer.js'
 import type {CallerSession} from '../services/session.js'
 import type {PageRef} from '../tools/schemas.js'
 import {nothingRead, readingOfSaid, sayUnserved, unreadable} from './reading.js'
@@ -60,7 +60,8 @@ export const browserMeasurer = (door: MeasureDoor): Measurer => ({
       }
       const said = MeasurementSchema.safeParse(answered.value)
       if (!said.success) return yield* Effect.fail(unreadable(input.page, z.prettifyError(said.error)))
-      const reading = yield* readingOfSaid({page: input.page, said: said.data})
+      const grown = yield* readingOfSaid({page: input.page, said: said.data})
+      const reading: Reading = {...grown, said: said.data}
       yield* Log.debug('design measured the page across the widths its intervals were established at', {
         route: input.page.route,
         widths: reading.value.map((one) => one.width),

@@ -110,6 +110,5 @@ export const readingOfSaid = (input: {readonly page: PageRef; readonly said: Mea
       pending: [],
       unserved: input.said.unserved,
       probes: input.said.probes,
-      said: input.said,
-    } satisfies Reading
+    } satisfies Omit<Reading, 'said'>
   })

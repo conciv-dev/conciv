@@ -4,7 +4,7 @@ import {z} from 'zod'
 import type {WidthRun} from '../page/intervals.js'
 import {reclaimedReason} from '../store/readings.js'
 import {MappingStore} from '../services/mapping-store.js'
-import {Measurer} from '../services/measurer.js'
+import {Measurer, type Reading} from '../services/measurer.js'
 import {nothingRead, readingOfSaid, sayUnserved} from './reading.js'
 
 const RecordedPageOptionsSchema = z.looseObject({pageFromStore: z.boolean().optional()})
@@ -19,6 +19,8 @@ const UNRECORDED = 'no run in the store recorded a reading of this page, so ther
 const OUTSIDE = 'the reading the store holds of this page establishes no interval that covers this width'
 
 const NO_WIDTH_INSTEAD = null
+
+const HEARD_FROM_THE_STORE = null
 
 const covers = (interval: WidthRun, width: number): boolean => width >= interval.from && width <= interval.to
 
@@ -43,7 +45,7 @@ const recordedMeasurer = (store: MappingStore): Measurer => ({
       const held = recorded.said.measured
       const [first] = held
       const outside = input.widths.filter((width) => !held.some((one) => covers(one.interval, width)))
-      const reading = yield* readingOfSaid({
+      const grown = yield* readingOfSaid({
         page: input.page,
         said: {
           ...recorded.said,
@@ -57,6 +59,7 @@ const recordedMeasurer = (store: MappingStore): Measurer => ({
           ],
         },
       })
+      const reading: Reading = {...grown, said: HEARD_FROM_THE_STORE}
       yield* Log.info('design settled a page from the reading a run recorded instead of measuring the page again', {
         route: input.page.route,
         run: recorded.run,
