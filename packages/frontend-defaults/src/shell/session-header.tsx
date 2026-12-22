@@ -59,6 +59,8 @@ const SESSIONS_HOLD = 'sessions'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 
+const NEW_SESSION_LINK = linkOptions({to: '/panel'})
+
 function useSettingsLink(sessionId: () => string) {
   const exit = useSettingsExitLink()
   const fromView = useSettingsReturnView()
@@ -310,14 +312,16 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
               <Tooltip.Trigger
                 {...fadeProps({class: ROW_BUTTON})}
                 asChild={(triggerProps) => (
-                  <Button
-                    {...triggerProps({onClick: () => void newSession()})}
-                    variant="ghost"
-                    size="none"
-                    aria-label="New session"
+                  <Link
+                    {...NEW_SESSION_LINK}
+                    {...triggerProps({
+                      class: cn(buttonClass({variant: 'ghost', size: 'none'})),
+                      'aria-label': 'New session',
+                      onClick: () => announce('Started a new session'),
+                    })}
                   >
                     <Plus class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
+                  </Link>
                 )}
               />
               <Tooltip.Content>New session</Tooltip.Content>
