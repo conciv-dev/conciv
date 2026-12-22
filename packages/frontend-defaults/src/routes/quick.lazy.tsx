@@ -1,4 +1,4 @@
-import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
+import {createLazyFileRoute} from '@tanstack/solid-router'
 import {useQuery, useMutation, useQueryClient} from '@conciv/client'
 import type {SessionMeta} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
@@ -29,6 +29,7 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useSessions} from '../app/sessions-provider.js'
 import {usePageHost} from '../app/page-host-provider.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon'})
 
@@ -147,7 +148,7 @@ function QuickLayer(): JSX.Element {
   const sessions = useSessions()
   const layers = useLayers()
   const preferences = usePreferences()
-  const router = useRouter()
+  const {navigate} = useWidgetAddress('quick')
   const search = Route.useSearch()
   const onGutterDown = createGutterDrag()
   const context = Route.useRouteContext()
@@ -157,14 +158,12 @@ function QuickLayer(): JSX.Element {
   let rowEl: HTMLDivElement | undefined
 
   const exit = () => quickExitOptions(search().from)
-  const leave = () => void router.navigate(exit())
-  const navigateSearch = (ids: string[], focus: number) =>
-    router.navigate({to: '/quick', search: quickSearchFor(ids, focus)})
-  const setSearch = (ids: string[], focus: number) => void navigateSearch(ids, focus)
+  const leave = () => navigate(exit())
+  const navigateSearch = (ids: string[], focus: number) => navigate({to: '/quick', search: quickSearchFor(ids, focus)})
 
   const openPane = (sessionId: string): void => {
     const ids = [...paneIds(), sessionId]
-    setSearch(ids, ids.length - 1)
+    navigateSearch(ids, ids.length - 1)
     void sessions.refresh(sessionId)
     resetPaneFlex(rowEl)
   }
@@ -184,18 +183,18 @@ function QuickLayer(): JSX.Element {
       leave()
       return
     }
-    setSearch(remaining, Math.min(focusedIndex(), remaining.length - 1))
+    navigateSearch(remaining, Math.min(focusedIndex(), remaining.length - 1))
     resetPaneFlex(rowEl)
   }
 
   const focusPane = (index: number) => {
-    if (index !== search().focus) setSearch(paneIds(), index)
+    if (index !== search().focus) navigateSearch(paneIds(), index)
   }
 
-  const activatePane = (index: number, id: string) => {
+  const activatePane = async (index: number, id: string) => {
     const ids: string[] = [...paneIds()]
     ids[index] = id
-    return navigateSearch(ids, index)
+    await navigateSearch(ids, index)
   }
 
   const resize = createResizable({

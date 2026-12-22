@@ -2,10 +2,11 @@ import {onCleanup, onMount, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
-import {useRouter, type LinkOptions} from '@tanstack/solid-router'
+import type {LinkOptions} from '@tanstack/solid-router'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import type {Login} from './login-provider.js'
 import {Link} from '../lib/link.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const CODE_LENGTH = 6
 
@@ -23,7 +24,7 @@ const MESSAGES = {
 }
 
 export function LoginDialog(props: {login: Login; close: LinkOptions}): JSX.Element {
-  const router = useRouter()
+  const {navigate} = useWidgetAddress('login')
   onCleanup(useLayers().register(() => true, false))
   const ask = useMutation(() => props.login.requestCode)
   const exchange = useMutation(() => props.login.exchange)
@@ -44,7 +45,7 @@ export function LoginDialog(props: {login: Login; close: LinkOptions}): JSX.Elem
         title="Authorize conciv"
         open
         onOpenChange={(open) => {
-          if (!open) void router.navigate(props.close)
+          if (!open) navigate(props.close)
         }}
         dismissable
         footer={

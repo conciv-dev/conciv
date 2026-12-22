@@ -9,6 +9,7 @@ import {useRpc} from './engine-provider.js'
 import {createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {createPaneStatus} from './pane-status.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 export function createPaneSession(input: {
   sessionId: Accessor<string>
@@ -19,6 +20,7 @@ export function createPaneSession(input: {
   const queryClient = useQueryClient()
   const announce = useAnnounce()
   const router = useRouter()
+  const {navigate} = useWidgetAddress('pane')
 
   const chat = usePaneChat(input.sessionId)
 
@@ -53,12 +55,15 @@ export function createPaneSession(input: {
     {view: null, cls: ''},
   )
 
-  const newSession = () => router.navigate({to: '/panel'}).then(() => announce('Started a new session'))
+  const newSession = () =>
+    navigate({to: '/panel'}).then((arrived) => {
+      if (arrived) announce('Started a new session')
+    })
 
   const pane: PaneContextValue = {
     chatEntrance: () => chatEntrance().cls,
     attachments: makePendingAttachmentQueue(),
-    newSession: () => void newSession(),
+    newSession: () => newSession(),
     replaceSession: (sessionId) =>
       router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: (prev) => ({...prev, new: sessionId})}),
     chat,

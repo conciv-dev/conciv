@@ -85,6 +85,7 @@ import {
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
 import {usePageHost} from '../../app/page-host-provider.js'
+import {useWidgetAddress} from '../../lib/navigate.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -461,6 +462,7 @@ export function createPluginAttachment(apis: HostApis) {
   const connection = useConnected()
   const theme = useHostTheme()
   const router = useRouter()
+  const {navigate} = useWidgetAddress('plugin')
   const route = useRoutedSessions()
   const inSettings = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
   const engine = apis.engine
@@ -581,24 +583,25 @@ export function createPluginAttachment(apis: HostApis) {
     return moving ? 'opening' : shown
   }
 
+  const pluginOf = (key: string) => (isPluginView(key) ? key.slice(0, key.indexOf(':')) : undefined)
+
   const show = (key: string, session: SessionRef) =>
-    void router.navigate({
-      to: '/panel/$sessionId/$view',
-      params: {sessionId: session.id, view: key},
-      search: {open: true},
-    })
+    navigate(
+      {to: '/panel/$sessionId/$view', params: {sessionId: session.id, view: key}, search: {open: true}},
+      pluginOf(key),
+    )
 
   const showChat = (session: SessionRef) =>
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
 
-  const leaveToChat = (session: SessionRef) =>
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
+  const leaveToChat = (session: SessionRef, plugin?: string) =>
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}}, plugin)
 
   const open = (key: string, session: SessionRef) => located.hold(session, () => show(key, session))
 
   const hide = (key: string, session: SessionRef) =>
     located.hold(session, () => {
-      if (showsTab(key, session)) leaveToChat(session)
+      if (showsTab(key, session)) leaveToChat(session, pluginOf(key))
     })
 
   const closeAt = (key: string, session: SessionRef) => {
@@ -606,7 +609,7 @@ export function createPluginAttachment(apis: HostApis) {
 
     if (mounted) return mounted.close(key)
 
-    if (showsTab(key, session)) leaveToChat(session)
+    if (showsTab(key, session)) leaveToChat(session, pluginOf(key))
   }
 
   const close = (key: string, session: SessionRef) => located.hold(session, () => closeAt(key, session))
@@ -620,7 +623,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const openSession: Tabs['open'] = (session, options) => {
     if (session.server !== engine.id || !options?.focus) return
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
   }
 
   const shell: Omit<Tabs, 'move'> = {
@@ -632,9 +635,11 @@ export function createPluginAttachment(apis: HostApis) {
 
       if (index === -1) return
 
-      if (!shown.quick)
-        return void router.navigate({to: '/panel/$sessionId', params: {sessionId: key}, search: {open: true}})
-      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index)})
+      navigate(
+        shown.quick
+          ? {to: '/quick', search: quickSearchFor(shown.shown, index)}
+          : {to: '/panel/$sessionId', params: {sessionId: key}, search: {open: true}},
+      )
     },
     close: () => undefined,
   }

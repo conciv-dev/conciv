@@ -17,6 +17,7 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {Link} from '../lib/link.js'
 import {leaveOnEscape} from '../lib/escape.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const POPPED_OUT = 'fixed inset-0 pointer-events-auto bg-secondary color-base'
 
@@ -24,7 +25,8 @@ export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSessi
 
 function PipSession(): JSX.Element {
   const params = Route.useParams()
-  const navigate = Route.useNavigate()
+  const {navigate} = useWidgetAddress('pip')
+
   const settings = useSettings()
   const theme = useHostTheme()
   const {utils} = useRpc()
@@ -37,8 +39,8 @@ function PipSession(): JSX.Element {
       params: {sessionId: params().sessionId},
       search: {...search, open: true, new: row() === undefined ? params().sessionId : undefined},
     })
-  const returnInline = (search: {popOut?: 'lost'}) => void navigate({...inline(search), replace: true})
-  const escape = leaveOnEscape(() => void navigate(inline({})))
+  const returnInline = (search: {popOut?: 'lost'}) => navigate({...inline(search), replace: true})
+  const escape = leaveOnEscape(() => navigate(inline({})))
 
   onMount(() => {
     const opened = openPipWindow({title: 'conciv', theme})

@@ -30,6 +30,7 @@ import {PositionMenu} from './panel/position-menu.js'
 import type {Placement} from './placement.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -227,13 +228,17 @@ function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnTyp
 export function SessionHeader(props: {views: readonly StatusBarView[]; session: SessionMeta | undefined}): JSX.Element {
   const params = sessionRoute.useParams()
   const router = useRouter()
+  const {navigate, invalidate} = useWidgetAddress('session-header')
   const canGoBack = useCanGoBack()
   const pane = usePane()
   const announce = useAnnounce()
   const sessionMenu = useSessionMenu(() => params().sessionId)
   const pluginHost = usePluginHost()
   const coreItems = useCoreTitlebarItems()
-  const newSession = () => router.navigate({to: '/panel'}).then(() => announce('Started a new session'))
+  const newSession = () =>
+    navigate(NEW_SESSION_LINK).then((arrived) => {
+      if (arrived) announce('Started a new session')
+    })
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const popOut = usePopOut(() => params().sessionId)
@@ -251,7 +256,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
   const working = () => pane.chat().runInProgress()
   const reload = () => {
     if (chatShown()) return pane.refresh()
-    void router.invalidate()
+    invalidate()
   }
 
   return (
@@ -378,7 +383,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
                     activeId={() => params().sessionId}
                     session={props.session}
                     onActivate={sessionMenu.activate}
-                    onNewSession={() => void newSession()}
+                    onNewSession={() => newSession()}
                   />
                 </Suspense>
                 <div class="py-0.5">
@@ -437,6 +442,7 @@ function useSessionMenu(sessionId: () => string): {
   activate: (id: string) => Promise<void>
 } {
   const router = useRouter()
+  const {navigate} = useWidgetAddress('session-menu')
   const matchRoute = useMatchRoute()
   const canGoBack = useCanGoBack()
   const view = useMatch({
@@ -451,7 +457,7 @@ function useSessionMenu(sessionId: () => string): {
   const show = () => {
     const activeView = view()
     if (activeView === undefined) {
-      void router.navigate({
+      navigate({
         to: '/panel/$sessionId/options',
         params: {sessionId: sessionId()},
         search: true,
@@ -459,7 +465,7 @@ function useSessionMenu(sessionId: () => string): {
       })
       return
     }
-    void router.navigate({
+    navigate({
       to: '/panel/$sessionId/$view/options',
       params: {sessionId: sessionId(), view: activeView},
       search: true,
@@ -470,10 +476,10 @@ function useSessionMenu(sessionId: () => string): {
     if (openedInApp()) return router.history.back()
     const activeView = view()
     if (activeView === undefined) {
-      void router.navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
+      navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
       return
     }
-    void router.navigate({
+    navigate({
       to: '/panel/$sessionId/$view',
       params: {sessionId: sessionId(), view: activeView},
       search: true,

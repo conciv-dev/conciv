@@ -7,6 +7,7 @@ import {usePreferences} from '../app/preferences-provider.js'
 import {SCOPE_NAMES} from '../settings/scope-names.js'
 import {Link} from '../lib/link.js'
 import {Route as ResetRoute} from './panel._authed.$sessionId.settings.advanced.reset'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/advanced/reset')({
   component: ResetAllDialog,
@@ -15,7 +16,8 @@ export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/adv
 function ResetAllDialog(): JSX.Element {
   const preferences = usePreferences()
   const announce = useAnnounce()
-  const navigate = Route.useNavigate()
+  const {navigate} = useWidgetAddress('settings-reset')
+
   const search = Route.useSearch()
   const reset = useMutation(() => ({
     mutationFn: () => preferences.clear(search().scope),
@@ -24,7 +26,7 @@ function ResetAllDialog(): JSX.Element {
   }))
   const leave = (open: boolean) => {
     if (open) return
-    void navigate({to: '..'})
+    navigate({from: ResetRoute.fullPath, to: '..'})
   }
   return (
     <ConfirmDialog

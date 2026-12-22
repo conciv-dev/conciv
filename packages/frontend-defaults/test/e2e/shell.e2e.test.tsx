@@ -273,7 +273,6 @@ describe('a toolbar tooltip', () => {
     await browserUserEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-
     await browserUserEvent.unhover(attach)
     await browserUserEvent.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
     await browserUserEvent.tab()
@@ -282,7 +281,6 @@ describe('a toolbar tooltip', () => {
     await browserUserEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
     expect(attach).toHaveFocus()
-
     await browserUserEvent.hover(attach)
     await expect.element(page.getByRole('tooltip', {name: 'Add an attachment'})).toBeVisible()
     const fresh = screen.getByRole('link', {name: 'New session'})
