@@ -261,8 +261,8 @@ describe('the check reports where the page departs from the design it was built 
     align: BEYOND_BASELINE,
     media: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
     bleed: BEYOND_BASELINE,
-    stroke: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
-    effect: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
+    stroke: BEYOND_BASELINE,
+    effect: BEYOND_BASELINE,
   }
 
   type Proving = {
