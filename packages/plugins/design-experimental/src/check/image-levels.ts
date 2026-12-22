@@ -259,6 +259,9 @@ const countLeftOut = (mask: Mask, excluded: Uint8Array): LeftOut => {
   return {pixels, differing}
 }
 
+const sayNothingWasWeighed = (pixels: number): string =>
+  `the comparison covered ${String(pixels)} pixels and the boxes of text-bearing nodes covered every one of them, so nothing was weighed here and no difference in this region is either reported or ruled out`
+
 const sayWhatWasLeftOut = (look: Look, counted: LeftOut): LevelTextLeftOut =>
   look.text.read === 'unread'
     ? {level: look.level, at: look.at, left: 'unread', reason: look.text.reason}
@@ -364,8 +367,16 @@ const readLook = (input: {
     ]
   })
   const weighedPixels = pixels - leftOut.pixels
-  const rate = weighedPixels === NOTHING ? CERTAIN : countDiffering(weighed) / weighedPixels
-  const tests = look.frames.length + pixels
+  const leftOutSaid = sayWhatWasLeftOut(look, leftOut)
+  if (weighedPixels === NOTHING)
+    return {
+      differences: [],
+      readings,
+      text: [leftOutSaid],
+      unread: [{level: look.level, at: look.at, reason: sayNothingWasWeighed(pixels)}],
+    }
+  const rate = countDiffering(weighed) / weighedPixels
+  const tests = look.frames.length + weighedPixels
   const differences = claimDifferences({mask: weighed, frames: framed, boxes, owners, tallies}).flatMap(
     (claim): readonly LevelDifference[] => {
       const expectedByChance = readExpectedByChance({tests, pixels: claim.pixels, differing: claim.differing, rate})
@@ -381,7 +392,7 @@ const readLook = (input: {
       ]
     },
   )
-  return {differences, readings, text: [sayWhatWasLeftOut(look, leftOut)], unread: []}
+  return {differences, readings, text: [leftOutSaid], unread: []}
 }
 
 export const readImageLevels = (input: {

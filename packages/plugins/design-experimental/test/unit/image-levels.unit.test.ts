@@ -276,6 +276,40 @@ describe('three levels of looking attribute a difference to the node whose box o
     expect(read.read === 'unread' ? read.reason : '').toContain('was not read')
   })
 
+  it('states that nothing was weighed, rather than that nothing was found, where the boxes of text cover every pixel the comparison covered, and still carries the boxes of the pairs it read', () => {
+    const WHOLE: Box = {x: NONE, y: NONE, w: SIDE, h: SIDE}
+    const looked = look(sameScale(inside(LEFT), drawing([WHOLE])))
+
+    expect(
+      looked.unread,
+      'a comparison that weighed nothing is not a comparison that found nothing, so it says so in its own field instead of answering against a rate of one',
+    ).toEqual([
+      {
+        level: 'shot',
+        at: {model: 'fom', key: '1:0'},
+        reason: expect.stringContaining('nothing was weighed here'),
+      },
+    ])
+    expect(looked.differences, 'nothing was weighed, so nothing is reported').toEqual([])
+    expect(looked.text).toEqual([
+      {
+        level: 'shot',
+        at: {model: 'fom', key: '1:0'},
+        left: 'out',
+        pixels: SIDE * SIDE,
+        differing: LEFT.w * LEFT.h,
+        reason: 'the box of every node that draws its own text',
+      },
+    ])
+    expect(
+      looked.readings.map((reading) => [reading.target.key, reading.pixels, reading.excluded]),
+      'the pairs keep their boxes so their crops survive, each saying nothing was weighed in it and how much was left out of it',
+    ).toEqual([
+      ['left', NONE, LEFT.w * LEFT.h],
+      ['right', NONE, RIGHT.w * RIGHT.h],
+    ])
+  })
+
   it('names an asset candidate only where the page loaded a file the design does not state', () => {
     const STATED = '/art/hero.png'
     const mark = (source: string): Mark => ({kind: 'image', source, natural: {w: 30, h: 30}, decorative: false})
