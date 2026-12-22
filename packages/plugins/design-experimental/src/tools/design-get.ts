@@ -4,6 +4,7 @@ import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '.
 import type {Edge} from '../model/edge.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {readHints} from '../hints/hint-reader.js'
+import type {Hint} from '../hints/hint.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
@@ -11,6 +12,7 @@ import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
 import {readDesignRef} from './design-link.js'
+import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {GetInputSchema, GetOutputSchema, RegionSchema, type GetOutput, type IntervalFindings} from './schemas.js'
 import {readPlaces} from './source-place.js'
@@ -20,6 +22,8 @@ import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
 
 const NO_EDGES: readonly Edge[] = []
+
+const NO_HINTS: readonly Hint[] = []
 
 const DESCRIPTION =
   'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame.'
@@ -60,31 +64,36 @@ export const designGetTool = (input: {
       const intervals: readonly IntervalFindings[] = yield* Effect.sync(() =>
         tree === null
           ? []
-          : designAtIntervals({design: tree, readings: settled.readings}).map((at) => ({
-              interval: at.interval,
-              width: at.width,
-              unevaluable: [...at.unevaluable],
-              hints:
+          : designAtIntervals({design: tree, readings: settled.readings}).map((at) => {
+              const read =
                 at.design === null
-                  ? []
-                  : [
-                      ...comparedAt({
-                        hints: readHints({
-                          design: at.design,
-                          page: at.measured.dom,
-                          cssom: at.measured.cssom,
-                          mapping: settled.value,
-                          dialect,
-                          resolver,
-                          unit,
-                          region,
-                        }),
-                        unevaluable: at.unevaluable,
+                  ? NO_HINTS
+                  : comparedAt({
+                      hints: readHints({
+                        design: at.design,
+                        page: at.measured.dom,
+                        cssom: at.measured.cssom,
+                        mapping: settled.value,
+                        dialect,
+                        resolver,
+                        unit,
+                        region,
                       }),
-                    ],
-            })),
+                      unevaluable: at.unevaluable,
+                    })
+              const expressible = readExpressible(read)
+              return {
+                interval: at.interval,
+                width: at.width,
+                unevaluable: [...at.unevaluable],
+                hints: [...expressible.hints],
+                unexpressible: [...expressible.unexpressible],
+              }
+            }),
       ).pipe(Effect.withSpan('design.hints'))
       yield* sayUnevaluable(intervals)
+      const unexpressible = unionOfUnexpressible(intervals)
+      yield* sayUnexpressible(unexpressible)
       const hints = unionOfIntervals(intervals)
       const related = yield* store.read({route: page.route, design})
       const places = yield* readPlaces({
@@ -103,6 +112,7 @@ export const designGetTool = (input: {
           },
         ],
         hints: [...hints],
+        unexpressible: [...unexpressible],
         intervals: [...intervals],
         places: [...places],
         unpaired: [...readUnpaired(settled.value)],

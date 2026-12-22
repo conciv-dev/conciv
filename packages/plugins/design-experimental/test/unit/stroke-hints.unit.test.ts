@@ -277,7 +277,7 @@ describe('a border and a shadow the design states are read against the page', ()
         target: {model: 'dom', key: '0'},
         design: {model: 'fom', key: '0:1'},
         align: 'inside',
-        weight: {token: 'border', as: 'border'},
+        weight: {utility: 'border'},
         color: {token: '--border-subtle', as: 'var(--border-subtle)'},
         sides: [],
       },

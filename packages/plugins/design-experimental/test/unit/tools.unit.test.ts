@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {CheckInputSchema, CheckOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
 
 describe('the tool schemas', () => {
-  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses a complete answer that still lists pending work, and says which intervals it read even when it established none', () => {
+  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses a complete answer that still lists pending work, says which intervals it read even when it established none, and states every hint its vocabulary could not express rather than dropping it', () => {
     expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
     expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
     expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
@@ -11,6 +11,7 @@ describe('the tool schemas', () => {
       region: {model: 'fom', key: '100-1110'},
       verdict: 'not-yet',
       hints: [],
+      unexpressible: [],
       intervals: [],
       places: [],
       honoured: [],
@@ -43,10 +44,49 @@ describe('the tool schemas', () => {
             interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
             width: 600,
             hints: [],
+            unexpressible: [],
             unevaluable: [{key: '0:3', reason: 'it states no auto-layout anywhere'}],
           },
         ],
       }).success,
     ).toBe(true)
+
+    const said = {
+      kind: 'gap',
+      target: {model: 'dom', key: '4'},
+      design: {model: 'fom', key: '100-1114'},
+      reason:
+        'the vocabulary cannot express what this gap hint names: amount an authored form carries no absolute length',
+    }
+    expect(
+      CheckOutputSchema.safeParse({...output, unexpressible: [said]}).success,
+      'an answer states the hint its vocabulary could not express, beside the hints it could',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({...output, unexpressible: undefined}).success,
+      'an answer that drops a hint without saying so is refused, because the field it would be stated in is required',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({...output, unexpressible: [{...said, reason: ''}]}).success,
+      'a hint stated unexpressed says why, rather than going missing with no reason',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({...output, unexpressible: [{...said, amount: {utility: 'gap-[3px]'}}]}).success,
+      'a hint stated unexpressed carries no amount, so it can never read as an observation',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        intervals: [
+          {
+            interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
+            width: 600,
+            hints: [],
+            unevaluable: [],
+          },
+        ],
+      }).success,
+      'an interval that could express nothing it read says so too',
+    ).toBe(false)
   })
 })

@@ -57,6 +57,9 @@
   .gap-\[3px\] {
     gap: 3px;
   }
+  .w-\[368px\] {
+    width: 368px;
+  }
   .rounded-lg {
     border-radius: var(--radius-lg);
   }

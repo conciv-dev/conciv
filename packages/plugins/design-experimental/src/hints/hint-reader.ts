@@ -154,8 +154,7 @@ const readAmounted = (input: {
   const {resolved} = input
   if (resolved.tier === 'token')
     return written(resolved.authored) ? {amount: {token: resolved.token, as: resolved.authored}} : null
-  if (resolved.tier === 'utility')
-    return written(resolved.className) ? {amount: {token: resolved.className, as: resolved.className}} : null
+  if (resolved.tier === 'utility') return written(resolved.className) ? {amount: {utility: resolved.className}} : null
   if (resolved.tier === 'unit') {
     const {name} = resolved.declaration
     if (resolved.multiple === NOTHING) return null
@@ -177,7 +176,8 @@ const readAmounted = (input: {
   return relation.success ? {amount: relation.data} : null
 }
 
-const countsTheUnit = (amount: Spaced): boolean => typeof amount !== 'string' && amount.token === PROPOSED_UNIT
+const countsTheUnit = (amount: Spaced): boolean =>
+  typeof amount !== 'string' && 'token' in amount && amount.token === PROPOSED_UNIT
 
 const countsFromTheUnit = (hint: Hint): boolean => {
   if (hint.kind === 'gap') return countsTheUnit(hint.amount)
