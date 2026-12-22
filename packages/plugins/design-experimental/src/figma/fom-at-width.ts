@@ -200,18 +200,20 @@ const placeLines = (input: {
   readonly pad: Insets
   readonly gap: number
   readonly inner: number | null
+  readonly innerCross: number | null
   readonly justify: AutoLayout['justify']
   readonly align: AutoLayout['align']
 }): readonly FomNode[] => {
   const main = MAIN[input.axis]
   const cross = CROSS[input.axis]
   const placed: FomNode[] = []
+  const single = input.lines.length === ONE
   let crossAt = input.pad[LEADING[cross]]
   for (const line of input.lines) {
     const extent = lineExtent(line, input.gap, main)
     const slack = Math.max((input.inner ?? extent) - extent, NONE)
     const spread = input.justify === 'between' && line.length > ONE ? slack / (line.length - ONE) : NONE
-    const widest = crossExtent(line, cross)
+    const widest = single ? Math.max(input.innerCross ?? NONE, crossExtent(line, cross)) : crossExtent(line, cross)
     let mainAt = input.pad[LEADING[main]] + offsetFor(input.justify, slack)
     for (const sized of line) {
       const room = widest - sized.placed.box[cross]
@@ -268,6 +270,7 @@ const evaluateLaidOut = (input: {
     pad,
     gap,
     inner: room[main],
+    innerCross,
     justify: layout.justify,
     align: layout.align,
   })

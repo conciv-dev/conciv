@@ -175,6 +175,28 @@ describe('a design is laid out at a width it was not drawn at', () => {
     ])
   })
 
+  it('centres and ends a child across the width its parent was given rather than across the widest child on the line', () => {
+    const column = (align: AutoLayout['align']): Tree<FomNode> =>
+      readTree(
+        node(
+          'frame',
+          {x: 0, y: 0, w: 600, h: 80},
+          {
+            autoLayout: {...row, axis: 'column', align},
+            children: [node('only', {x: 188, y: 0, w: 224, h: 80})],
+          },
+        ),
+      )
+
+    const centred = evaluateFomAtWidth({tree: column('center'), width: 400})
+    const ended = evaluateFomAtWidth({tree: column('end'), width: 400})
+    const started = evaluateFomAtWidth({tree: column('start'), width: 400})
+
+    expect(readBoxes(centred.tree, ['only'])).toEqual([{x: 88, y: 0, w: 224, h: 80}])
+    expect(readBoxes(ended.tree, ['only'])).toEqual([{x: 176, y: 0, w: 224, h: 80}])
+    expect(readBoxes(started.tree, ['only'])).toEqual([{x: 0, y: 0, w: 224, h: 80}])
+  })
+
   it('moves a child onto a second line when the inner width no longer holds it', () => {
     const drawn = readTree(
       node(

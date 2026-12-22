@@ -25,7 +25,7 @@ const UNEXPRESSED =
   'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API reads all three'
 
 const UNTRUSTED =
-  'get_design_context does state a width and a height, and reading them makes a design one that is re-laid out at every width, which the check then reads departures off that the pairing used to drop: five times as many departures at a worse grade. The growth is left unread until that re-layout holds its grade, so this is a fact this door could state and does not, which is not a design that states no growth; the REST API reads it'
+  'get_design_context does state a growth word for every node it writes classes for, and the re-layout that reading it turns on is now measured: at the width a design was drawn at it places every node back where it was drawn, and away from that width a design states nothing unless it states a reflow rule, which this door never reads. What the growth is left unread for is the grade: stating it reports a fixed width the page departs from, and the judgement cannot yet tell those findings from the colour findings at the same nodes, while a 16px node still pairs to a 279px row. So this is a fact this door could state and does not, which is not a design that states no growth; the REST API reads it'
 
 const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
   {
