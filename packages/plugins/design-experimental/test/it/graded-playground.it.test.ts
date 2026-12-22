@@ -6,14 +6,6 @@ import {askedThroughTools} from '../utils/grade/through-tools.js'
 import {PLAYGROUND_PAIRS} from '../utils/playground/playground-pair.js'
 
 describe('the playground is graded through the tools an agent calls, against the judgement a person wrote', () => {
-  const REPORTED = 115
-
-  const REAL = 85
-
-  const WRONG_NODE = 3
-
-  const FALSE = 27
-
   const NONE = 0
 
   it('asks design_get and design_check for all four pairs, scores the departures they answer with, and reads the two fractions the document states while accounting for every finding', async () => {
@@ -36,6 +28,10 @@ describe('the playground is graded through the tools an agent calls, against the
     }
 
     const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+    const REPORTED = judgement.counted.violated
+    const REAL = judgement.counted.real
+    const WRONG_NODE = judgement.counted.wrongNode
+    const FALSE = judgement.counted.false
     const grade = gradedAgainst({judgement, runs})
 
     expect(grade.unsettled, 'every pair the judgement names was settled').toEqual([])

@@ -7,9 +7,9 @@
   },
   "counted": {
     "violated": 115,
-    "real": 85,
+    "real": 90,
     "wrongNode": 3,
-    "false": 27,
+    "false": 22,
     "predicted": 6,
     "named": 2,
     "namedAtTheWrongNode": 1,
@@ -27,7 +27,7 @@
     },
     {
       "number": 2,
-      "departure": "colour: shadcn neutrals against the kit’s gray ramp",
+      "departure": "colour: shadcn neutrals against the kit\u2019s gray ramp",
       "verdict": "named",
       "evidence": [
         {
@@ -82,7 +82,7 @@
       ],
       "wrongNode": [],
       "expressedBy": ["text"],
-      "note": "the lane’s cleanest result: a mobile-only departure reported at 375 and at no other width"
+      "note": "the lane\u2019s cleanest result: a mobile-only departure reported at 375 and at no other width"
     },
     {
       "number": 5,
@@ -126,7 +126,7 @@
         }
       ],
       "expressedBy": ["pad", "gap"],
-      "note": "the card gap is named exactly; the badge geometry is reported on the badge’s wrapper, and card padding and card radius are never mentioned"
+      "note": "the card gap is named exactly; the badge geometry is reported on the badge\u2019s wrapper, and card padding and card radius are never mentioned"
     }
   ],
   "runs": [
@@ -193,7 +193,7 @@
         },
         {
           "label": "wrong-node",
-          "mechanism": "the badge geometry reported on the badge’s wrapper",
+          "mechanism": "the badge geometry reported on the badge\u2019s wrapper",
           "why": "the badge itself measures pad=4px 12px and already matches the kit; the amount is stated of the wrapper one line up",
           "members": [
             {
@@ -208,7 +208,7 @@
         },
         {
           "label": "real",
-          "mechanism": "colour: the kit’s gray ramp against shadcn’s neutrals",
+          "mechanism": "colour: the kit\u2019s gray ramp against shadcn\u2019s neutrals",
           "why": "84 of the 85 real findings are this family, --foreground and --muted-foreground named exactly; --border and --primary are never named",
           "matches": {
             "kind": "escape",
@@ -359,7 +359,7 @@
         },
         {
           "label": "wrong-node",
-          "mechanism": "the badge geometry reported on the badge’s wrapper",
+          "mechanism": "the badge geometry reported on the badge\u2019s wrapper",
           "why": "the badge itself measures pad=4px 12px and already matches the kit; the amount is stated of the wrapper one line up",
           "members": [
             {
@@ -381,7 +381,7 @@
         },
         {
           "label": "real",
-          "mechanism": "colour: the kit’s gray ramp against shadcn’s neutrals",
+          "mechanism": "colour: the kit\u2019s gray ramp against shadcn\u2019s neutrals",
           "why": "84 of the 85 real findings are this family, --foreground and --muted-foreground named exactly; --border and --primary are never named",
           "matches": {
             "kind": "escape",
@@ -487,9 +487,9 @@
       "variant": "Pricing 01 / Desktop, Light",
       "violated": 23,
       "counted": {
-        "real": 16,
+        "real": 18,
         "wrongNode": 0,
-        "false": 7
+        "false": 5
       },
       "labels": [
         {
@@ -514,7 +514,7 @@
         {
           "label": "false",
           "mechanism": "alpha ignored on tinted backgrounds",
-          "why": "the page uses exactly the token the tool names at a transparency, and the tool compares against the token’s opaque base",
+          "why": "the page uses exactly the token the tool names at a transparency, and the tool compares against the token\u2019s opaque base",
           "members": [
             {
               "design": "2277:14561",
@@ -527,12 +527,9 @@
           ]
         },
         {
-          "label": "ambiguous",
+          "label": "real",
           "mechanism": "the dark circle behind the arrow icon, stated as a paint and as a colour both",
-          "why": "the document lists background-color #030712 -> oklch(0.145 0 0) among the real colour pairs and also counts the dark-circle paints at pricing-01.tsx:61 among the false; its per-run totals leave one of these findings per run inside the real total without naming which, so this group is transcribed as the document left it",
-          "counted": {
-            "false": 2
-          },
+          "why": "resolved by measurement rather than left split: the design states this circle as bg-[var(--other-colors/grey/primary,#030712)] and the page renders oklch(0.145 0 0), which the package's own readLab and deltaE2000 put 4.822 delta E apart -- above the flat floor of 1 and above the 2.3 a bound colour is measured at. It is the same colour pair the document lists among the real ones, and it is prediction 2 of the playground README, the kit's grey ramp against shadcn's neutrals. The document counted the pair real and its instances false, which is a contradiction in the transcription and not a property of the findings, so every member is real.",
           "members": [
             {
               "design": "2547:17601",
@@ -550,7 +547,7 @@
         },
         {
           "label": "real",
-          "mechanism": "colour: the kit’s gray ramp against shadcn’s neutrals",
+          "mechanism": "colour: the kit\u2019s gray ramp against shadcn\u2019s neutrals",
           "why": "84 of the 85 real findings are this family, --foreground and --muted-foreground named exactly; --border and --primary are never named",
           "matches": {
             "kind": "escape",
@@ -628,9 +625,9 @@
       "variant": "Pricing 01 / Mobile, Light",
       "violated": 31,
       "counted": {
-        "real": 23,
+        "real": 26,
         "wrongNode": 0,
-        "false": 8
+        "false": 5
       },
       "labels": [
         {
@@ -651,7 +648,7 @@
         {
           "label": "false",
           "mechanism": "alpha ignored on tinted backgrounds",
-          "why": "the page uses exactly the token the tool names at a transparency, and the tool compares against the token’s opaque base",
+          "why": "the page uses exactly the token the tool names at a transparency, and the tool compares against the token\u2019s opaque base",
           "members": [
             {
               "design": "2359:92",
@@ -675,12 +672,9 @@
           ]
         },
         {
-          "label": "ambiguous",
+          "label": "real",
           "mechanism": "the dark circle behind the arrow icon, stated as a paint and as a colour both",
-          "why": "the document lists background-color #030712 -> oklch(0.145 0 0) among the real colour pairs and also counts the dark-circle paints at pricing-01.tsx:61 among the false; its per-run totals leave one of these findings per run inside the real total without naming which, so this group is transcribed as the document left it",
-          "counted": {
-            "false": 3
-          },
+          "why": "resolved by measurement rather than left split: the design states this circle as bg-[var(--other-colors/grey/primary,#030712)] and the page renders oklch(0.145 0 0), which the package's own readLab and deltaE2000 put 4.822 delta E apart -- above the flat floor of 1 and above the 2.3 a bound colour is measured at. It is the same colour pair the document lists among the real ones, and it is prediction 2 of the playground README, the kit's grey ramp against shadcn's neutrals. The document counted the pair real and its instances false, which is a contradiction in the transcription and not a property of the findings, so every member is real.",
           "members": [
             {
               "design": "2682:18660",
@@ -725,7 +719,7 @@
         },
         {
           "label": "real",
-          "mechanism": "colour: the kit’s gray ramp against shadcn’s neutrals",
+          "mechanism": "colour: the kit\u2019s gray ramp against shadcn\u2019s neutrals",
           "why": "84 of the 85 real findings are this family, --foreground and --muted-foreground named exactly; --border and --primary are never named",
           "matches": {
             "kind": "escape",
