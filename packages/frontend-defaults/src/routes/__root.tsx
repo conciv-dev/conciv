@@ -18,6 +18,7 @@ import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
+import {AddressNotFound} from '../shell/session-not-found.js'
 import '../styles.css'
 import 'virtual:uno.css'
 
@@ -25,11 +26,12 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
   validateSearch: sessionPickerSearchSchema,
   search: {
     middlewares: [
-      stripSearchParams({sessionSearch: '', allProjects: false}),
+      stripSearchParams({open: false, sessionSearch: '', allProjects: false}),
       retainSearchParams(['open', 'sessionSearch', 'allProjects', 'core', 'settings']),
     ],
   },
   component: AppRoot,
+  notFoundComponent: AddressNotFound,
 })
 
 function AppRoot() {

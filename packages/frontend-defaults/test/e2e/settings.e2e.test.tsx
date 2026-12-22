@@ -374,7 +374,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, closes the panel with a page click, which leaves no open in the address while opening puts open=true there, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
@@ -419,9 +419,11 @@ describe('the general settings change the panel', () => {
 
     render(() => <p>The host page</p>)
     render(() => <input aria-label="A host field" />)
+    expect(new URLSearchParams(history.location.search).get('open')).toBe('true')
     await user.click(screen.getByText('The host page'))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+    expect(new URLSearchParams(history.location.search).has('open')).toBe(false)
 
     const hostField = screen.getByRole('textbox', {name: 'A host field'})
     hostField.focus()
@@ -447,6 +449,7 @@ describe('the general settings change the panel', () => {
     unsubscribe()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+
     cleanup()
 
     await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel?open=true']})})
@@ -499,12 +502,18 @@ describe('the general settings change the panel', () => {
     cleanup()
 
     await mountShell({
-      engine: shellEngine(createFakeEngine({handlers: {settings: {all: () => new Promise<never>(() => {})}}})),
+      engine: shellEngine(createFakeEngine({handlers: {settings: {changes: () => new Promise<never>(() => {})}}})),
       settings: {launcher: 'native', defaultOpen: true},
       initialEntries: ['/'],
     })
 
-    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    const openedWithoutPreferences = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await pressSettings(user)
+    expect(await within(openedWithoutPreferences).findByRole('progressbar')).toBeVisible()
+    expect(screen.queryByRole('combobox', {name: 'Launcher'})).not.toBeInTheDocument()
+    expect(openedWithoutPreferences).toBeVisible()
+    expect(screen.queryByRole('combobox', {name: 'Launcher'})).not.toBeInTheDocument()
+    expect(openedWithoutPreferences).toBeVisible()
   })
 })
 

@@ -8,10 +8,9 @@ import {loginSearchSchema} from '../lib/login-search-schemas.js'
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearchSchema,
   staticData: {shell: 'login'},
-  search: {middlewares: [stripSearchParams(['open'])]},
+  search: {middlewares: [stripSearchParams({open: false})]},
   beforeLoad: async ({context, search}) => {
-    if (search.open === true)
-      throw redirect({state: SYSTEM_MOVE, replace: true, to: '/login', search: {...search, open: undefined}})
+    if (search.open) throw redirect({state: SYSTEM_MOVE, replace: true, to: '/login', search: {...search, open: false}})
     if (await loggedIn(context)) throw redirect({state: SYSTEM_MOVE, href: search.redirect ?? '/panel?open=true'})
   },
   component: LoginRoute,
@@ -21,7 +20,7 @@ function LoginRoute(): JSX.Element {
   const login = useLogin()
   return (
     <Show when={login}>
-      {(current) => <LoginDialog login={current()} close={linkOptions({to: '/', search: {open: undefined}})} />}
+      {(current) => <LoginDialog login={current()} close={linkOptions({to: '/', search: {open: false}})} />}
     </Show>
   )
 }
