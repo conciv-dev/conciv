@@ -17,7 +17,7 @@ export type ReaderInputHandle = {
 }
 
 export type ReaderInputOptions = {
-  onInput?: () => void
+  onInput?: (event: Event) => void
   onWheel?: (event: WheelEvent, element: HTMLElement) => void
 }
 
@@ -27,19 +27,19 @@ export function createReaderInput(
 ): ReaderInputHandle {
   let input: ReaderInput = 'untouched'
 
-  const hold = (): void => {
-    options?.onInput?.()
+  const hold = (event: Event): void => {
+    options?.onInput?.(event)
     input = 'holding'
   }
   const release = (): void => {
     if (input === 'holding') input = 'touched'
   }
-  const note = (): void => {
-    options?.onInput?.()
+  const note = (event: Event): void => {
+    options?.onInput?.(event)
     if (input !== 'holding') input = 'touched'
   }
   const noteWheel = (event: WheelEvent, element: HTMLElement): void => {
-    note()
+    note(event)
     if (input === 'holding') return
     options?.onWheel?.(event, element)
   }

@@ -233,20 +233,27 @@ export function CodeBlockCopyButton(props: {
   )
 }
 
+const KEYS_TOWARD_END = ['End', 'PageDown', 'ArrowDown']
+
+function keyAsksForEnd(event: Event): boolean {
+  return event instanceof KeyboardEvent && KEYS_TOWARD_END.includes(event.key)
+}
+
 function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
   const {scroller, content} = view
   let pinned = true
+  const atEnd = () =>
+    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= SCROLL_END_THRESHOLD_PX ||
+    scroller.scrollHeight <= scroller.clientHeight
   const reader = createReaderInput(() => scroller, {
-    onInput: () => {
+    onInput: (event) => {
+      if (keyAsksForEnd(event) && atEnd()) return
       pinned = false
     },
     onWheel: (event, element) => {
       if (wheelReachesEnd(event, element)) pinned = true
     },
   })
-  const atEnd = () =>
-    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= SCROLL_END_THRESHOLD_PX ||
-    scroller.scrollHeight <= scroller.clientHeight
   createResizeObserver(
     () => (view.live() ? content : []),
     () => {

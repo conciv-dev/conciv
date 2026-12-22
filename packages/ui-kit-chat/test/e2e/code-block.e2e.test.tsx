@@ -31,4 +31,33 @@ describe('a reader takes the scroller of a live code block', () => {
     await expect.element(code.getByText(codeLine(30))).toBeInViewport()
     await expect.element(code.getByText(codeLine(40))).not.toBeInViewport()
   })
+
+  test('a reader at the newest line who presses for the end keeps following it, and a key that takes them away leaves them where it put them', async () => {
+    const [lineCount, setLineCount] = createSignal(30)
+    const lines = () => Array.from({length: lineCount()}, (_, offset) => codeLine(offset + 1))
+    render(() => (
+      <CodeBlock label="steps.ts" text={lines().join('\n')}>
+        <CodeBlockViewport live>
+          <For each={lines()}>{(line) => <div>{line}</div>}</For>
+        </CodeBlockViewport>
+      </CodeBlock>
+    ))
+    const code = page.getByRole('group', {name: 'steps.ts code'})
+    await expect.element(code.getByText(codeLine(30))).toBeInViewport()
+
+    await userEvent.tab()
+    await expect.element(code).toHaveFocus()
+    await userEvent.keyboard('{End}')
+    setLineCount(40)
+
+    await expect.element(code.getByText(codeLine(40))).toBeInViewport()
+
+    await userEvent.keyboard('{Home}')
+    await expect.element(code.getByText(codeLine(1))).toBeInViewport()
+    setLineCount(50)
+
+    await expect.element(code.getByText(codeLine(50))).toBeInTheDocument()
+    await expect.element(code.getByText(codeLine(1))).toBeInViewport()
+    await expect.element(code.getByText(codeLine(50))).not.toBeInViewport()
+  })
 })
