@@ -1,6 +1,11 @@
 import {Effect, Exit, Scope} from 'effect'
 import {Socket} from 'effect/socket'
-import {makeEngineConnection, type EngineConnection, type EngineConnectionSetup} from './engine-connection.js'
+import {
+  makeEngineConnection,
+  normalizeApiBase,
+  type EngineConnection,
+  type EngineConnectionSetup,
+} from './engine-connection.js'
 import {defaultEngineConnectionTimings, type EngineConnectionTimings} from './engine-connection-machine.js'
 
 export {
@@ -14,8 +19,10 @@ export {
   type TrustStatus,
 } from './engine-connection-machine.js'
 export {
+  engineTokenStorageKey,
   engineUnreachable,
   isEngineUnreachable,
+  normalizeApiBase,
   trustedAgain,
   type EngineConnection,
   type EngineConnectionSetup,
@@ -33,12 +40,6 @@ export type BrowserEngineConnection = EngineConnection & {readonly dispose: () =
 
 export type BrowserEngineConnectionOptions = Omit<EngineConnectionSetup, 'timings'> & {
   readonly timings?: Partial<EngineConnectionTimings>
-}
-
-export function normalizeApiBase(apiBase: string): string {
-  const url = new URL(apiBase === '' ? '/' : apiBase, typeof location === 'undefined' ? undefined : location.href)
-  const path = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname
-  return `${url.origin}${path}`
 }
 
 export function makeBrowserEngineConnection(

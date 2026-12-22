@@ -31,6 +31,10 @@ export function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
+export function browserId(token: string): string {
+  return tokenHash(token).slice(0, 8)
+}
+
 export function isMissingFile(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
@@ -94,7 +98,7 @@ export const grantBrowser = Effect.fn('core.home.grantBrowser')(function* (
   })
   const hash = tokenHash(token)
   const browsers = yield* trustedBrowserEntries(stateDir)
-  browsers.push({id: hash.slice(0, 8), hash, browser: requester.browser, origin: requester.origin, grantedAt})
+  browsers.push({id: browserId(token), hash, browser: requester.browser, origin: requester.origin, grantedAt})
   yield* persistBrowsers(stateDir, browsers)
   return token
 })

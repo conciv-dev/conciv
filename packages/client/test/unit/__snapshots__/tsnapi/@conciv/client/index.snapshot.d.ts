@@ -285,6 +285,7 @@ export declare function createClientSettings<T extends object = Record<string, u
 export declare function createConnectionState(_: string | undefined, _?: EngineConnectionTimings): ConnectionState;
 export declare function createSettingsStore<T extends object>(_: () => Promise<SettingsState>): SettingsStore<T>;
 export declare function engineOnline(): Accessor<boolean>;
+export declare function engineTokenStorageKey(_: string): string;
 export declare function engineTooOld(_: unknown): boolean;
 export declare function engineUnreachable(_: string): EngineUnreachable;
 export declare function isEngineUnreachable(_: unknown): value is EngineUnreachable;
