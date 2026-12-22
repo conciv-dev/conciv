@@ -811,8 +811,12 @@ describe('a colour the project cannot express is reported against the colour the
     ).toBe('design')
     expect(
       suspected.why,
-      'the remedy leaves the property on the token the page already renders rather than prescribing a token for the value the design states',
-    ).toContain(`leave ${PAINTS} on ${SURFACE}`)
+      'the token the page already renders is named, because the departure is between it and what the design states',
+    ).toContain(SURFACE)
+    expect(
+      suspected.why,
+      'and the remedy names the colour token the project would have to hold to state the design, rather than leaving the property where it is until somebody checks the design',
+    ).toContain('takes a color token of')
 
     const undecided = escapedIn(NAMED_BY_NEITHER)
     expect(undecided.departure?.renders ?? null, 'the same departure names the same page value').toBe(RENDERED)

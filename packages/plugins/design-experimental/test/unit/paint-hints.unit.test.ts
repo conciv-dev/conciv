@@ -188,7 +188,7 @@ describe('a colour the design states is read against the colour the page paints'
         design: {model: 'fom', key: '0:1'},
         property: 'background-color',
         departure: {renders: 'rgb(255, 255, 255)', suspect: 'undecided'},
-        why: 'the design states #111111 for background-color and the page renders rgb(255, 255, 255), and the project names no color token within 1 delta E of either, so the two depart and which of them is wrong is not established here',
+        why: 'the design states #111111 for background-color and the page renders rgb(255, 255, 255), which the project names no color token for either; the project names no color tokens at all, and stating #111111 here takes a color token of #111111 the project does not name, so the two depart and which of them is wrong is not established here',
       },
     ])
     expect(built.deltas).toMatchObject([
@@ -241,8 +241,42 @@ describe('a colour the design states is read against the colour the page paints'
     )
     expect(
       why,
-      'the design states a colour this project cannot express against a page that renders one it can, so the design is the side the answer suspects and the page is not told to chase it',
+      'the design states a colour outside any variable of its own against a page that renders a token, so the design is the side the answer suspects',
     ).toContain('the design is the side more likely wrong')
+    expect(
+      why,
+      'a reader is told what the project would have to name to state the design, not to leave the property where it is',
+    ).toContain('takes a color token of #252525 the project does not name')
+    expect(why, 'and the answer never tells a reader to wait for the design to be checked').not.toContain('leave')
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
+  })
+
+  const BOUND: readonly FomPaint[] = [{layer: 'solid', color: {r: 37, g: 37, b: 37, a: 1, token: 'ink/900'}}]
+
+  it('leaves which side is wrong unestablished where the design states its colour through a variable of its own, because a project that cannot express a value is no evidence that the design is wrong', () => {
+    const built = read({fills: BOUND, properties: {'background-color': RENDERED}, dialect: SHADCN})
+
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'escape',
+        design: {model: 'fom', key: '0:1'},
+        property: 'background-color',
+        departure: {renders: RENDERED, suspect: 'undecided'},
+      },
+    ])
+    const [escaped] = built.hints
+    const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+    expect(
+      why,
+      'the variable the design binds is named, because it is the thing the two sides disagree about',
+    ).toContain('ink/900')
+    expect(
+      why,
+      'the design states the colour as deliberately as the page states its token, so neither side is called the suspect',
+    ).toContain('which of them is wrong is not established here')
+    expect(why, 'and nothing claims the design is the side more likely wrong').not.toContain(
+      'the design is the side more likely wrong',
+    )
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
   })
 
