@@ -7,7 +7,7 @@ import {coverageScorer} from '../../src/check/check-scorer.js'
 import {readDesignRole} from '../../src/hints/control.js'
 import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
-import {corpusMeasurer} from './corpus/measurer.js'
+import {corpusMeasurer, CORPUS_TAB} from './corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
 import {
   along,
@@ -41,8 +41,6 @@ import {readExpressible, type Unexpressible} from '../../src/tools/expressible.j
 import {RegionSchema, type DesignRef, type Region, type Verdict} from '../../src/tools/schemas.js'
 import {readScored} from '../../src/tools/standings.js'
 import {corpusSettleServices} from './corpus-settle.js'
-
-const CORPUS_TAB = 'tab_corpus'
 
 const NONE = 0
 

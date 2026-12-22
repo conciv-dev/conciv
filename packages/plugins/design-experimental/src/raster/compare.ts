@@ -1,12 +1,17 @@
 import pixelmatch from 'pixelmatch'
-import {CHANNELS, type Pixels} from './raster.js'
+import type {Box} from '../model/geometry.js'
+import {CHANNELS, createRaster, type Pixels} from './raster.js'
 
 export type Difference = {
   readonly differing: number
   readonly compared: number
   readonly share: number
+  readonly region: Box
+  readonly outside: {readonly page: number; readonly design: number}
   readonly mask: Pixels
 }
+
+const NOTHING = 0
 
 const MAX_SQUARED_YIQ_DISTANCE = 35_215
 
@@ -19,20 +24,44 @@ const NEUTRAL_LEVELS_AT_FULL_THRESHOLD = Math.sqrt(MAX_SQUARED_YIQ_DISTANCE / SQ
 export const perceptualThreshold = (deltaE2000: number): number =>
   (deltaE2000 * SRGB_LEVELS_PER_DELTA_E2000_AT_MID_GREY) / NEUTRAL_LEVELS_AT_FULL_THRESHOLD
 
+export const sharedRegion = (input: {
+  readonly page: {readonly width: number; readonly height: number}
+  readonly design: {readonly width: number; readonly height: number}
+}): Box | null => {
+  const w = Math.min(input.page.width, input.design.width)
+  const h = Math.min(input.page.height, input.design.height)
+  return w <= NOTHING || h <= NOTHING ? null : {x: NOTHING, y: NOTHING, w, h}
+}
+
+const withinRegion = (pixels: Pixels, region: Box): Pixels =>
+  pixels.width === region.w && pixels.height === region.h ? pixels : createRaster(pixels).crop(region)
+
+const outsideRegion = (pixels: Pixels, region: Box): number => pixels.width * pixels.height - region.w * region.h
+
 export const comparePixels = (input: {
   readonly page: Pixels
   readonly design: Pixels
   readonly deltaE2000: number
 }): Difference | null => {
   const {page, design} = input
-  if (page.width !== design.width || page.height !== design.height) return null
-  const compared = page.width * page.height
-  const mask: Pixels = {width: page.width, height: page.height, data: new Uint8Array(compared * CHANNELS)}
-  if (compared === 0) return {differing: 0, compared, share: 0, mask}
-  const differing = pixelmatch(page.data, design.data, mask.data, page.width, page.height, {
-    threshold: perceptualThreshold(input.deltaE2000),
-    includeAA: false,
-    diffMask: true,
-  })
-  return {differing, compared, share: differing / compared, mask}
+  const region = sharedRegion({page, design})
+  if (region === null) return null
+  const compared = region.w * region.h
+  const mask: Pixels = {width: region.w, height: region.h, data: new Uint8Array(compared * CHANNELS)}
+  const differing = pixelmatch(
+    withinRegion(page, region).data,
+    withinRegion(design, region).data,
+    mask.data,
+    region.w,
+    region.h,
+    {threshold: perceptualThreshold(input.deltaE2000), includeAA: false, diffMask: true},
+  )
+  return {
+    differing,
+    compared,
+    share: differing / compared,
+    region,
+    outside: {page: outsideRegion(page, region), design: outsideRegion(design, region)},
+    mask,
+  }
 }

@@ -9,7 +9,7 @@ import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {Measurer} from '../../src/services/measurer.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import type {DesignRef} from '../../src/tools/schemas.js'
-import {corpusMeasurer} from '../utils/corpus/measurer.js'
+import {corpusMeasurer, CORPUS_TAB} from '../utils/corpus/measurer.js'
 import {corpusSettleServices} from '../utils/corpus-settle.js'
 
 describe('every edge kind the pipeline declares is produced by a run and answered for by the store', () => {
@@ -47,7 +47,7 @@ describe('every edge kind the pipeline declares is produced by a run and answere
           session: SessionId.make('ses_corpus'),
           design: DESIGN,
           document: null,
-          page: {route: ROUTE, tab: 'tab_corpus'},
+          page: {route: ROUTE, tab: CORPUS_TAB},
           region: null,
           widths: PAGE_WIDTHS,
           boundaries: [],

@@ -32,6 +32,48 @@ describe('comparing what the page rendered with what the design renders', () => 
     expect(marked).toHaveLength(BOX.w * BOX.h)
     expect(marked.every(({x, y}) => x >= BOX.x && x < BOX.x + BOX.w && y >= BOX.y && y < BOX.y + BOX.h)).toBe(true)
   })
+
+  const NARROW = 30
+
+  const TALL = 50
+
+  const NOTHING = 0
+
+  it('compares the region the two sides share from the corner they share, says what fell outside it on each side, and refuses outright when they share no region', () => {
+    const page = painted({side: SIDE, ground: WHITE, box: BOX, ink: INK})
+    const design = createRaster(painted({side: TALL, ground: WHITE, box: BOX, ink: OTHER_INK})).crop({
+      x: 0,
+      y: 0,
+      w: NARROW,
+      h: TALL,
+    })
+
+    const difference = comparePixels({page, design, deltaE2000})
+
+    expect(difference?.region, 'the shared region is the two boxes met at the corner they share').toEqual({
+      x: 0,
+      y: 0,
+      w: NARROW,
+      h: SIDE,
+    })
+    expect(difference?.compared).toBe(NARROW * SIDE)
+    expect(difference?.outside).toEqual({
+      page: SIDE * SIDE - NARROW * SIDE,
+      design: NARROW * TALL - NARROW * SIDE,
+    })
+    expect(difference?.differing, 'the patch inside the shared region differs and the rest agrees').toBe(BOX.w * BOX.h)
+    expect({width: difference?.mask.width, height: difference?.mask.height}).toEqual({width: NARROW, height: SIDE})
+
+    const shareNothing = comparePixels({
+      page,
+      design: createRaster(design).crop({x: 0, y: 0, w: NARROW, h: NOTHING}),
+      deltaE2000,
+    })
+
+    expect(shareNothing, 'a design the page shares no region with is refused, rather than agreeing over nothing').toBe(
+      null,
+    )
+  })
 })
 
 describe('the colour a region is', () => {

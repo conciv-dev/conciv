@@ -3,6 +3,7 @@ import {SessionId} from '@conciv/protocol/schema/session-id'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {CORPUS_TAB} from '../utils/corpus/measurer.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {designErrors} from '../../src/errors/errors.js'
 import type {FigmaApi} from '../../src/figma/figma-api.js'
@@ -17,7 +18,7 @@ import {corpusSettleServices} from '../utils/corpus-settle.js'
 describe('a design door that never answers', () => {
   const PROJECT = '/repo'
 
-  const PAGE = {route: '/chal1-figma3', tab: 'tab_corpus'}
+  const PAGE = {route: '/chal1-figma3', tab: CORPUS_TAB}
 
   const DESIGN = {file: 'figma3-tagged-nodes', node: '0:1'}
 

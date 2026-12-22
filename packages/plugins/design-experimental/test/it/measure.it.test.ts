@@ -1,6 +1,7 @@
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {CORPUS_TAB} from '../utils/corpus/measurer.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {settleTarget} from '../../src/pairing/settle.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
@@ -9,7 +10,7 @@ import {corpusSettleServices} from '../utils/corpus-settle.js'
 describe('a page the width the design states cannot be served at', () => {
   const PROJECT = '/repo'
 
-  const PAGE = {route: '/chal1-figma3', tab: 'tab_corpus'}
+  const PAGE = {route: '/chal1-figma3', tab: CORPUS_TAB}
 
   const DESIGN = {file: 'figma3-tagged-nodes', node: '0:1'}
 
