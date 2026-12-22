@@ -430,5 +430,16 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797938801000,
     "hash": "ac04ff5fa0b784492d8a2bc50fc2d3f41a437d155a5ff4d8940771da465c065a",
     "name": "20261222112641_a_bound_colour_has_its_own_floor"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `settings` ADD `band_scored` real DEFAULT 0 NOT NULL;",
+      "\nDROP INDEX `settings_content`;",
+      "\nCREATE UNIQUE INDEX `settings_content` ON `settings` (`strategy_nearness`,`strategy_assignment`,`strategy_text`,`strategy_structure`,`strategy_naming`,`channel_order`,`alignment_px`,`placement_percent_of_separation`,`length_px`,`angle_degrees`,`area_overlap_percent`,`flat_area_delta_e2000`,`provisional_text_and_edge_delta_e2000`,`bound_notation_delta_e2000`,`grouping_wins_by_ratio`,`outranked_by`,`pairing_nearest_ratio`,`missing_cost`,`extra_cost`,`wrapper_open_cost`,`wrapper_extend_cost`,`report_when_expected_by_chance_below`,`band_incumbent`,`band_margin`,`band_confidence`,`band_scored`,`band_mint`,`band_retire`);\n"
+    ],
+    "bps": true,
+    "folderMillis": 1797940379000,
+    "hash": "843faaab7427192744ad26efea707fc9b23d83a165ce18d7fa3b6ea0a4be4ba8",
+    "name": "20261222115259_a_reading_needs_a_confident_pair"
   }
 ]

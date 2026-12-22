@@ -499,6 +499,43 @@ describe('the check reads a built region against the design it came from', () =>
     ).toEqual(['f1', '2', 'never-measured'])
   })
 
+  const COLUMN = {display: 'flex', 'flex-direction': 'column'} as const
+
+  const CONFIDENT_ENOUGH_TO_SCORE = 0.9933
+
+  const THE_ROOT_THE_ASSIGNMENT_FORCED = 0.5162
+
+  it('states a departure only where the pairing is confident enough to be read against, so a reading taken on a pair the assignment forced says it is unconfident and reaches no verdict while the reading itself is kept', () => {
+    const confidently = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE}
+    const forced = {...pairedTo('0:2', '0'), confidence: THE_ROOT_THE_ASSIGNMENT_FORCED}
+    const edges: readonly Edge[] = [confidently, forced]
+    const hints = edges.map((edge) => flows({design: edge.left.key, target: '0'}))
+    const deltas = deltaMachine(
+      {
+        hash: 'confident',
+        agreements: {},
+        stated: {byPage: {}},
+        hints,
+        observed: [measure(styled(COLUMN))],
+        pairs: edges,
+        region: REGION,
+      },
+      null,
+    ).deltas
+
+    expect(
+      deltas.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
+      'a page laid out as a column departs from both design nodes stating a row, and the only thing between the one that reports it and the one that does not is the confidence the edge already carried',
+    ).toEqual([
+      ['0:1', 'confident', 'violated'],
+      ['0:2', 'unconfident', 'advisory'],
+    ])
+    expect(
+      deltas.map((delta) => delta.observed),
+      'the reading is kept on the unconfident one too, so a departure the pairing cannot be read against is still there to be read and is not filtered out of existence',
+    ).toEqual(['column', 'column'])
+  })
+
   const SPACED = {token: '--space-4', as: 'var(--space-4)'} as const
 
   const spacedStyle: CssomNode = {

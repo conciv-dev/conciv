@@ -20,6 +20,7 @@ export const MEASURED_BAND = {
   incumbent: 0.05,
   margin: 1 - MEASURED_TOLERANCES.pairingNearestRatio,
   confidence: 0.28,
+  scored: 0.77,
   mint: 1,
   retire: 2,
 }

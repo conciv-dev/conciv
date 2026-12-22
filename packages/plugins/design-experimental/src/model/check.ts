@@ -1,6 +1,11 @@
+import {z} from 'zod'
 import type {Hint} from '../hints/hint.js'
 import type {Edge} from './edge.js'
 import type {Ref} from './ref.js'
+
+export const StandsSchema = z.enum(['confident', 'unconfident'])
+
+export type Stands = z.infer<typeof StandsSchema>
 
 export type Address =
   | {readonly names: 'node'; readonly node: Ref}
@@ -11,6 +16,7 @@ export type Delta = {
   readonly pair: Edge
   readonly address: Address
   readonly hint: Hint
+  readonly stands: Stands
   readonly honoured: 'honoured' | 'violated' | 'advisory'
   readonly observed: string | null
   readonly commonRegion: Ref | null
