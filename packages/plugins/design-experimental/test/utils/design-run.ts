@@ -16,6 +16,7 @@ import {
   readHints,
   readImagePaint,
   readInsets,
+  readPagePartners,
   spokenBleed,
   statesMedia,
 } from '../../src/hints/hint-reader.js'
@@ -25,7 +26,7 @@ import type {Counts, Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
-import {edgeStanding, type Mapping, type Revision, type Standing} from '../../src/model/mapping.js'
+import type {Mapping, Revision, Standing} from '../../src/model/mapping.js'
 import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
@@ -237,8 +238,6 @@ const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   bleed: statedBleed,
 }
 
-const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
-
 type Descended = {readonly node: FomNode; readonly parent: FomNode | null; readonly frame: FomNode | null}
 
 const framedIn = (node: FomNode, frame: FomNode | null): FomNode | null => {
@@ -258,14 +257,7 @@ const readTargets = (input: {
   readonly cssom: Tree<CssomNode> | null
   readonly channels: readonly Channel[]
 }): readonly Target[] => {
-  const paired = new Map(
-    input.mapping.edges.flatMap((edge) => {
-      if (edge.kind !== 'fom-dom') return []
-      const standing = input.mapping.at(edgeStanding(edge))
-      if (standing === null || !PAIRED_STATES.includes(standing.state)) return []
-      return [[edge.left.key, edge.right.key] as const]
-    }),
-  )
+  const paired = new Map([...readPagePartners(input.mapping)].map(([key, partner]) => [key, partner.page.key] as const))
   const ordered = inDesignOrder(input.design.root, null, null)
   const laidOut = (key: string): Laid | null => {
     const at = paired.get(key)
@@ -315,7 +307,10 @@ const RUN_GAPS: readonly string[] = [
   'bleed: the frame a design edge is measured against is the nearest ancestor the design says clips its content, and the desktop door reads that fact for no node, so a bleed is read through the REST door and this recording alone and no run of this test observes a bleed read from a design the desktop answered',
   'bleed: the channel names the first design node in order that runs past its frame, Group 95, whose page box is the only one of its size on that page; a page whose design node pairs into a stack of boxes all the same size cannot host this channel, because the nudge that pulls one inside is also what breaks the tie the other way, which is what /chal1-figma4 does with its three 300x1200 sidebar boxes',
   'bleed: /chal1-figma is the only page in this corpus a falsifiable bleed channel can sit on, and the other eight were measured rather than assumed: figma2-nodes and figma3-tagged-nodes state no bleed at all, /chal1-figma4 and /tag2-figma4-3 pair the sidebar wrapper into page boxes that tie at 1.0000 and at 0.9508 with a margin of 0.0000, so the nudge breaks the tie rather than the bleed, the three -div fixtures hold no array of dom rows at all, and /tag2-figma5-2 states Ellipse 2 2.88px past the top and 3.03px past the left, which a tuck downward leaves bleeding on the left, and a stated both is read as honoured against any observed edge, so no tuck can make that page report a departure',
-  'bleed: tucking the hero art down 8px moves the smallest column gap between the hero section children from -1034px to -1100px, and that gap is the around of the page spacing of every node laid out under that section, so nothing moving outside the subtree rests on no gap and no pad hint being emitted at any of them; the six of the seven the gold names state no auto-layout and are paired at 0.9984 or better, while the nearest auto-layout design node reaches 0.0879 against any of the seven, so a run observes nothing of what this channel reports on a page whose bleeding node sits among auto-layout siblings',
+  'bleed: Group 95 carries three fom-dom edges, one voted onto the page box of its own size at a confidence of 0.9983 and a margin of 0.4964, and two carried from that vote onto the section above it and onto a sibling, so this channel is the one that reads whether a hint is read against the page node the pairing decided or against whichever carried edge the edge array happens to end with; eight of the twelve design nodes this page explains over several page nodes answered the latter before, and nothing but a box-reading hint shows the difference, so a run observes nothing about a carried edge the reader of a non-geometric hint happens to keep',
+  'bleed: the page lays three boxes of 0,4582 1440x268 out as siblings of one grid, and the implied group stating a column flow is voted onto the second of them by a margin the stabiliser recomputes from the modal centre offset of the whole page, so a tuck of 4, 8, 12 or 40px moves that vote to the first of the three and the flow finding with it, while 14 through 36 leaves it where it stands; the tuck is 24px for that reason and not because 24 says anything, and a run observes nothing of what this channel reports on a page whose deviation does break such a tie',
+  'bleed: tucking the hero art down 24px leaves the smallest separated column gap between the hero section children unread on both sides, because its children overlap along the row, so nothing moving outside the subtree rests on no gap and no pad hint reaching a verdict at any of them; the six of the seven the gold names state no auto-layout and are paired at 0.9984 or better, while the nearest auto-layout design node reaches 0.0879 against any of the seven, so a run observes nothing of what this channel reports on a page whose bleeding node sits among auto-layout siblings',
+  'gap: a smallest gap is now read among the children a row actually separates, so an implied group holding each row item beside the contents of that item reads the 30px it states rather than the 350px its flattened children overlap by; three such groups on /chal1-figma reported a departure against a page that declares no gap at all, naming nothing they observed, and the reading that replaced it is the gap the design states on the design side and the smallest separated gap on the page side, so a run observes nothing of a node that states no gap and whose children do separate, the only reading still measured on both sides',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
   'stroke and effect: the first node figma4-tagged-nodes states a stroke on is a zero-width divider and the first it states a shadow on may go unpaired, so both channels name the first stated node the page lays out, and a reader asked for an unplaced stroke is observed by nothing here',
   "stroke: the recorded page declares nothing at all, so readPageStroke reads no per-side width and every stroke finding here is the unread escape on border-width, scored by comparing one length against the stated weight; the stroke's colour, its sides and the whole readStroke token path are observed by no run of this test",

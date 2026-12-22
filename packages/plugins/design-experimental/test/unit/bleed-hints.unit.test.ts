@@ -3,7 +3,7 @@ import {deltaMachine} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
+import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
@@ -199,5 +199,45 @@ describe('a design edge that runs past its frame is read against the page that w
 
   it('says nothing where it cannot tell whether the parent clips, rather than measuring against the frame above it', () => {
     expect(read({design: RUNS_PAST, page: INSIDE, wrapper: null}).hints).toEqual([])
+  })
+
+  const carriedFrom = (input: {readonly fom: string; readonly dom: string; readonly anchor: string}): Edge => ({
+    ...pairedTo(input.fom, input.dom),
+    relation: 'contains',
+    reason: {by: 'carried', from: {model: 'dom', key: input.anchor}},
+    cover: {id: `fom:${input.fom}`, level: COVER_JOINED},
+  })
+
+  const anchoredOn = (fom: string, dom: string): Edge => ({
+    ...pairedTo(fom, dom),
+    relation: 'contains',
+    cover: {id: `fom:${fom}`, level: COVER_ANCHOR},
+  })
+
+  it('reads the design edge against the page box the pairing voted for, however many boxes the cover carried onto it and whichever of them the edges end with', () => {
+    const banner = slot('banner', RUNS_PAST)
+    const inside = element('3', INSIDE)
+    const frame: FomNode = {...slot('frame', FRAME), kind: 'frame', clips: true, children: [banner]}
+    const design: Tree<FomNode> = {root: frame, byKey: {'0:1': frame, '0:2': banner}}
+    const bleeding = element('1', RUNS_PAST)
+    const root: DomNode = {...element('0', FRAME), children: [bleeding, inside]}
+    const page: Tree<DomNode> = {root, byKey: {'0': root, '1': bleeding, '3': inside}}
+    const cssom = styled()
+    const edges = [anchoredOn('0:1', '0'), anchoredOn('0:2', '1'), carriedFrom({fom: '0:2', dom: '3', anchor: '1'})]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const hints = readHints({
+      design,
+      page,
+      cssom: {root: cssom.root, byKey: {...cssom.byKey, '3': cssom.byKey['1'] ?? cssom.root}},
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+
+    expect(hints.filter((hint) => hint.kind === 'bleed')).toMatchObject([
+      {kind: 'bleed', target: {model: 'dom', key: '1'}, design: {model: 'fom', key: '0:2'}, edge: 'inline'},
+    ])
   })
 })

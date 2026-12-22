@@ -79,7 +79,7 @@ describe('the check reports where the page departs from the design it was built 
     edit: {does: 'rename', side: 'right', target: {model: 'dom', key: page}, to: 'div'},
   })
 
-  const TUCKED_BY = 8
+  const TUCKED_BY = 24
 
   const pulledInside = (page: string): Deviation => ({
     restyle: {key: page, styles: [], moves: 'tuck', by: TUCKED_BY},

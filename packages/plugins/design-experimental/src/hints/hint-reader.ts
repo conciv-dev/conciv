@@ -14,6 +14,7 @@ import type {Paint, Type} from './type.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {CHANNEL_MAX, type Color, type Components, type FomPaint, type Surface} from '../model/paint.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
+import {COVER_ANCHOR, type Edge} from '../model/edge.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {
   AutoLayout,
@@ -48,6 +49,23 @@ const EDGES = 2
 const PERCENT = 100
 
 const PAIRED: readonly string[] = ['matched', 'tentative']
+
+const anchorsItsDesignNode = (edge: Edge): boolean => (edge.cover?.level ?? COVER_ANCHOR) === COVER_ANCHOR
+
+export type Partnered = {readonly design: Ref; readonly page: Ref}
+
+const partneredBy = (edge: Edge): readonly [string, Partnered] => [edge.left.key, {design: edge.left, page: edge.right}]
+
+export const readPagePartners = (mapping: Mapping): ReadonlyMap<string, Partnered> => {
+  const pairs = mapping.edges.filter((edge) => {
+    if (edge.kind !== 'fom-dom') return false
+    const standing = mapping.at(edgeStanding(edge))
+    return standing !== null && PAIRED.includes(standing.state)
+  })
+  const partners = new Map(pairs.filter((edge) => !anchorsItsDesignNode(edge)).map(partneredBy))
+  for (const edge of pairs.filter(anchorsItsDesignNode)) partners.set(...partneredBy(edge))
+  return partners
+}
 
 const SHARE_BAND = Number.parseFloat(MEASURED_TOLERANCES.areaOverlapPercent) / PERCENT
 
@@ -131,7 +149,8 @@ export const readSmallestGap = (sides: readonly Span[]): number | null => {
     const previous = ordered[at - 1]
     return previous === undefined ? [] : [side.start - (previous.start + previous.size)]
   })
-  return gaps.length === 0 ? null : Math.min(...gaps)
+  const apart = gaps.filter((gap) => gap >= -lengthPx)
+  return apart.length === 0 ? null : Math.min(...apart)
 }
 
 const escapes = (input: {
@@ -1032,14 +1051,11 @@ const readBleed = (input: {
 export const readHints = (reading: HintReading): readonly Hint[] => {
   const keys = keysOfTree(reading.design)
   const partnered = new Map(
-    reading.mapping.edges.flatMap((edge) => {
-      if (edge.kind !== 'fom-dom') return []
-      const standing = reading.mapping.at(edgeStanding(edge))
-      if (standing === null || !PAIRED.includes(standing.state)) return []
-      const dom = reading.page.byKey[edge.right.key]
-      const node = reading.design.byKey[edge.left.key]
+    [...readPagePartners(reading.mapping)].flatMap(([key, partner]) => {
+      const dom = reading.page.byKey[partner.page.key]
+      const node = reading.design.byKey[key]
       if (dom === undefined || node === undefined) return []
-      return [[edge.left.key, {node, dom, ref: edge.right, design: edge.left}] as const]
+      return [[key, {node, dom, ref: partner.page, design: partner.design}] as const]
     }),
   )
   const place = (node: FomNode): Placed | null => {
