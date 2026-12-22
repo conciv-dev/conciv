@@ -22,7 +22,7 @@ export function createShellShortcuts(): void {
       if (!revealed) leaveQuick()
       return
     }
-    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: router.latestLocation.href}})
+    void router.navigate({to: '/quick', search: {panes: [], focus: 0, open: false, from: router.latestLocation.href}})
   }
   createHotkeys(() => [
     ...preferences
