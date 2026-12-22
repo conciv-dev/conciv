@@ -3,16 +3,32 @@ import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/p
 import {Definition as PageDefinition} from '@conciv/protocol/page'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {Effect, Layer, Option} from 'effect'
+import type {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {designErrors} from '../errors/errors.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree, Unserved} from '../model/tree.js'
-import {MEASURE_OPERATION, MeasurementSchema, type Measurement} from '../page/measurement.js'
+import {MEASURE_OPERATION, MeasurementSchema, type Measurement, type WholeReading} from '../page/measurement.js'
+import {wholeIntervals} from '../page/reply.js'
 import {Measurer, type Reading} from '../services/measurer.js'
+import type {CallerSession} from '../services/session.js'
 import type {PageRef} from '../tools/schemas.js'
 
 export type Pages = Pick<PluginContext, 'rpc' | 'browserTabs'>
+
+type TabId = BrowserTab['id']
+
+export type MeasureDoor = {
+  readonly byId: (tabId: TabId) => Effect.Effect<BrowserTab, EvlogError>
+  readonly operate: (input: {
+    readonly sessionId: CallerSession
+    readonly tabId: TabId
+    readonly name: string
+    readonly input: {readonly widths: readonly number[]; readonly boundaries: readonly number[]}
+    readonly reading: boolean
+  }) => Effect.Effect<unknown, {readonly message: string}>
+}
 
 const NOTHING_UNSERVED = 0
 
@@ -46,8 +62,8 @@ const readCssomTree = (nodes: readonly CssomNode[], rootKey: string): Tree<Cssom
   return root === undefined ? null : {root, byKey}
 }
 
-const readMeasured = (reading: Measurement): readonly Measured[] | null => {
-  const measured = reading.measured.map((one): Measured | null => {
+const readMeasured = (readings: readonly WholeReading[]): readonly Measured[] | null => {
+  const measured = readings.map((one): Measured | null => {
     const cssom = readCssomTree(one.cssom, one.dom.key)
     return cssom === null
       ? null
@@ -94,17 +110,16 @@ const sayUnsettled = (input: {readonly route: string; readonly reading: Measurem
       })
 }
 
-const browserMeasurer = (ctx: Pages): Measurer => ({
+export const browserMeasurer = (door: MeasureDoor): Measurer => ({
   read: (input) =>
-    Effect.gen(function* () {
-      const tab = yield* findTab(ctx, input.page)
-      const answered = yield* ctx
-        .rpc(PageDefinition)
+    Effect.gen(function* settle() {
+      const tab = yield* findTab({browserTabs: {byId: door.byId}}, input.page)
+      const answered = yield* door
         .operate({
           sessionId: input.session,
           tabId: tab.id,
           name: MEASURE_OPERATION,
-          input: {widths: [...input.widths], boundaries: [...input.boundaries]},
+          input: {widths: input.widths, boundaries: input.boundaries},
           reading: true,
         })
         .pipe(
@@ -124,7 +139,9 @@ const browserMeasurer = (ctx: Pages): Measurer => ({
       }
       const reading = MeasurementSchema.safeParse(answered.value)
       if (!reading.success) return yield* Effect.fail(unreadable(input.page, z.prettifyError(reading.error)))
-      const measured = readMeasured(reading.data)
+      const whole = wholeIntervals(reading.data.measured)
+      if (whole.read === 'unstated') return yield* Effect.fail(unreadable(input.page, whole.detail))
+      const measured = readMeasured(whole.readings)
       if (measured === null)
         return yield* Effect.fail(unreadable(input.page, 'the page sent styles with no root element'))
       yield* sayUnserved({route: input.page.route, unserved: reading.data.unserved})
@@ -145,4 +162,13 @@ const browserMeasurer = (ctx: Pages): Measurer => ({
     }).pipe(Effect.withSpan('design.measure')),
 })
 
-export const browserMeasurerLayer = (ctx: Pages): Layer.Layer<Measurer> => Layer.succeed(Measurer)(browserMeasurer(ctx))
+export const browserMeasurerLayer = (ctx: Pages): Layer.Layer<Measurer> =>
+  Layer.succeed(Measurer)(
+    browserMeasurer({
+      byId: ctx.browserTabs.byId,
+      operate: (input) =>
+        ctx
+          .rpc(PageDefinition)
+          .operate({...input, input: {widths: [...input.input.widths], boundaries: [...input.input.boundaries]}}),
+    }),
+  )
