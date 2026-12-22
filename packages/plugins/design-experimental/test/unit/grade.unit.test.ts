@@ -15,6 +15,8 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     reason: 'this grade reads departures a test states, which no run kept a picture of',
   }
 
+  const NOT_COMPARED: Looked['compared'] = null
+
   const ROUTE = '/pricing-02'
 
   const WIDTH = 1440
@@ -130,7 +132,10 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       departs(flow(NOBODY_HAS_SEEN, 'd'), NOBODY_HAS_SEEN, 'd', 'column'),
     ])
 
-    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}]})
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
+    })
     const [run] = grade.runs
 
     expect(run).toBeDefined()
@@ -172,7 +177,10 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
     const departures = departuresFrom([departs(escape(HEADLINE, 'b', 'border-radius'), HEADLINE, 'b', '14px')])
 
-    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}]})
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
+    })
     const [run] = grade.runs
 
     expect(run?.real, 'a radius escape is not the colour family, even at a node that family lists').toBe(0)
@@ -191,7 +199,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
     const grade = gradedAgainst({
       judgement,
-      runs: [{route: TINTED_ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}],
+      runs: [{route: TINTED_ROUTE, width: WIDTH, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
     })
     const [run] = grade.runs
 
@@ -214,7 +222,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
     const grade = gradedAgainst({
       judgement,
-      runs: [{route: TINTED_ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}],
+      runs: [{route: TINTED_ROUTE, width: WIDTH, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
     })
     const [run] = grade.runs
 
@@ -238,7 +246,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
     const grade = gradedAgainst({
       judgement,
-      runs: [{route: TINTED_ROUTE, width: MOBILE, departures, pictures: NO_PICTURES}],
+      runs: [{route: TINTED_ROUTE, width: MOBILE, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
     })
     const [run] = grade.runs
 
@@ -263,7 +271,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
     const grade = gradedAgainst({
       judgement,
-      runs: [{route: TINTED_ROUTE, width: MOBILE, departures, pictures: NO_PICTURES}],
+      runs: [{route: TINTED_ROUTE, width: MOBILE, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
     })
     const [run] = grade.runs
 
@@ -291,10 +299,43 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       departs(escape(SEPARATOR, 'e', 'background-color'), SEPARATOR, 'e', 'oklch(0.922 0 0)'),
     ])
 
-    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}]})
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
+    })
     const [run] = grade.runs
 
     expect(run?.false, 'the separator paint is false by a label that names its node and no property at all').toBe(1)
     expect(run?.unaccounted, 'a label with no property orphans nothing').toEqual([])
+  })
+
+  it('states the scale the two pictures were compared at and how many of the pixels they share differ, and states nothing where they were never compared', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+    const departures = departuresFrom([
+      departs(escape(SEPARATOR, 'e', 'background-color'), SEPARATOR, 'e', 'oklch(0.922 0 0)'),
+    ])
+    const compared: Looked['compared'] = {
+      region: {x: 0, y: 0, w: 124, h: 170},
+      outside: {page: 0, design: 466_344},
+      scale: 1024 / 1440,
+      differing: 11_187,
+    }
+
+    const run = {route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}
+    const printed = printedGrade(gradedAgainst({judgement, runs: [{...run, compared}]})).join('\n')
+    const cutApart = printedGrade(gradedAgainst({judgement, runs: [{...run, compared: NOT_COMPARED}]})).join('\n')
+
+    expect(printed, 'a run that compared says so once, over the pairs that compared').toContain(
+      'compared pixel for pixel, at the one scale the two pictures came back at: 1 of 1 pairs',
+    )
+    expect(
+      printed,
+      'the line carries the scale, the shared region, the differing share and what fell outside it',
+    ).toContain(
+      '/pricing-02@1440 at 0.711x over 124 by 170 pixels: 11187 of 21080 differing, with 0 page pixels and 466344 design pixels outside what the two pictures share',
+    )
+    expect(cutApart, 'a run whose pictures were never compared reads as it did before the line existed').not.toContain(
+      'compared pixel for pixel',
+    )
   })
 })

@@ -48,6 +48,7 @@ describe('the playground is graded through the tools an agent calls, against the
         width: pair.width,
         departures: answers.check.departures,
         pictures: answers.check.pictures,
+        compared: answers.check.pixels.compared,
       })
     }
 

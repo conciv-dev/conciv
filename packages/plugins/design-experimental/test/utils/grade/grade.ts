@@ -3,7 +3,7 @@ import {join} from 'node:path'
 import {Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../../../src/errors/errors.js'
-import type {Departure, DepartureGroup, Pictured, PicturesHeld} from '../../../src/tools/schemas.js'
+import type {Departure, DepartureGroup, Looked, Pictured, PicturesHeld} from '../../../src/tools/schemas.js'
 import {fixturesAt} from '../corpus/corpus.js'
 
 const LabelSchema = z.enum(['real', 'wrong-node', 'false', 'ambiguous'])
@@ -100,6 +100,7 @@ export type GradedRun = {
   readonly width: number
   readonly departures: readonly DepartureGroup[]
   readonly pictures: PicturesHeld
+  readonly compared: Looked['compared']
 }
 
 export type Named = {
@@ -147,6 +148,7 @@ export type RunGrade = {
   readonly gone: readonly Named[]
   readonly unaccounted: readonly Uncovered[]
   readonly pictures: PicturesHeld
+  readonly compared: Looked['compared']
 }
 
 export type PredictionGrade = {
@@ -320,6 +322,7 @@ const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
     gone: goneFrom(judged, departures),
     unaccounted: uncoveredBy({judged, run}),
     pictures: run.pictures,
+    compared: run.compared,
   }
 }
 
@@ -415,6 +418,16 @@ const picturesLine = (run: RunGrade): string =>
       : `nowhere it can name: ${run.pictures.reason}`
   }`
 
+const THOUSANDTHS = 1000
+
+const roughly = (scale: number): string => String(Math.round(scale * THOUSANDTHS) / THOUSANDTHS)
+
+const comparedLine = (run: RunGrade, compared: NonNullable<RunGrade['compared']>): string =>
+  `  ${run.route}@${String(run.width)} at ${roughly(compared.scale)}x over ${String(compared.region.w)} by ${String(compared.region.h)} pixels: ${String(compared.differing)} of ${String(compared.region.w * compared.region.h)} differing, with ${String(compared.outside.page)} page pixels and ${String(compared.outside.design)} design pixels outside what the two pictures share`
+
+const comparedLines = (runs: readonly RunGrade[]): readonly string[] =>
+  runs.flatMap((run) => (run.compared === null ? [] : [comparedLine(run, run.compared)]))
+
 const predictionLine = (prediction: PredictionGrade): string =>
   `  ${String(prediction.number)} ${prediction.departure}: judged ${prediction.judged}, reads ${prediction.reads}${prediction.missing.length === NONE ? '' : ` (${prediction.missing.join(', ')})`}`
 
@@ -454,6 +467,7 @@ const ambiguityLine = (grade: Grade): string =>
 export const printedGrade = (grade: Grade): readonly string[] => {
   const unaccounted = grade.runs.flatMap((run) => run.unaccounted.map((one) => ({run, one})))
   const gone = grade.runs.flatMap((run) => run.gone.map((one) => ({run, one})))
+  const compared = comparedLines(grade.runs)
   return [
     `graded against ${grade.document}, which a person wrote after reading every finding`,
     '',
@@ -468,6 +482,13 @@ export const printedGrade = (grade: Grade): readonly string[] => {
     `findings carrying a picture of the node they are about: ${String(summed(grade.runs, (run) => run.pictured + run.sided))} of ${String(summed(grade.runs, (run) => run.violated))}, of which ${String(summed(grade.runs, (run) => run.pictured))} carry the three crops of a comparison and ${String(summed(grade.runs, (run) => run.sided))} carry the two sides apart, with the reason the pictures were not compared; a reader who can see nothing is told why`,
     ...unpicturedAcross(grade.runs).map((one) => `  ${String(one.places)} places: ${one.reason}`),
     ...grade.runs.map(picturesLine),
+    ...(compared.length === NONE
+      ? []
+      : [
+          '',
+          `compared pixel for pixel, at the one scale the two pictures came back at: ${String(compared.length)} of ${String(grade.runs.length)} pairs`,
+          ...compared,
+        ]),
     '',
     `gone, of the findings the judgement names: ${String(gone.length)}`,
     ...gone.map(
