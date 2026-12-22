@@ -15,9 +15,7 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/operations.js",
-    "./dist/runtime-entry.js",
-    "./dist/runtime-entry.inline.js"
+    "./dist/operations.js"
   ],
   "exports": {
     ".": {
@@ -36,9 +34,7 @@
       "types": "./dist/test-utils.d.ts",
       "import": "./dist/test-utils.js"
     },
-    "./package.json": "./package.json",
-    "./runtime-entry": "./dist/runtime-entry.js",
-    "./runtime-entry-inline": "./dist/runtime-entry.inline.js"
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build:css": "node scripts/build-css.ts",

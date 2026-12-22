@@ -2,8 +2,8 @@ import {fileURLToPath} from 'node:url'
 import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
 
-function builtHalf(specifier: string): string {
-  return fileURLToPath(import.meta.resolve(specifier))
+function pageHalf(name: string): string {
+  return fileURLToPath(new URL(name, import.meta.resolve('@internal/plugin-page/package.json')))
 }
 
 export default defineConfig({
@@ -13,9 +13,5 @@ export default defineConfig({
   dts: {dtsOnly: true},
   deps: {neverBundle: [/\?inline$/]},
   plugins: [solid()],
-  copy: [
-    {
-      from: [builtHalf('@internal/plugin-page/runtime-entry'), builtHalf('@internal/plugin-page/runtime-entry-inline')],
-    },
-  ],
+  copy: [{from: [pageHalf('dist/runtime-entry.js'), pageHalf('dist/runtime-entry.inline.js')]}],
 })
