@@ -118,6 +118,28 @@ describe('three levels of looking attribute a difference to the node whose box o
     reason: 'the box of every node that draws its own text',
   })
 
+  const designFrame = (key: string, box: Box): FomNode => ({
+    key,
+    fingerprint: null,
+    name: key,
+    kind: 'frame',
+    box,
+    clips: null,
+    radius: null,
+    text: null,
+    fills: [],
+    stroke: null,
+    effects: [],
+    opacity: null,
+    autoLayout: null,
+    reflow: null,
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    children: [],
+  })
+
   const look = (one: Look) => readImageLevels({looks: [one], compare: comparePixels, tolerances: MEASURED_TOLERANCES})
 
   it('reports a difference inside a paired node against that node', () => {
@@ -218,6 +240,54 @@ describe('three levels of looking attribute a difference to the node whose box o
       looked.readings.every((reading) => reading.excluded === null),
       'a pair states that it does not know what was left out of it, rather than that nothing was',
     ).toBe(true)
+  })
+
+  it('leaves out the boxes the page stated for the glyphs themselves, and nothing more of the element that holds them, and states that those are what it left out', () => {
+    const GLYPHS: Box = {x: 12, y: 14, w: 9, h: 6}
+    const written: DomNode = {...element('left', LEFT), text: 'Starter', textBoxes: [GLYPHS]}
+    const blank: DomNode = {...element('right', RIGHT), textBoxes: []}
+    const region = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
+
+    const read = readTextRegions({
+      dom: {root: dom.root, byKey: {page: dom.root, left: written, right: blank}},
+      fom: {root: region, byKey: {'1:0': region}},
+      region: '1:0',
+      origin: ORIGIN,
+      scale: ACTUAL_SIZE,
+    })
+
+    expect(
+      read.read === 'boxes' ? read.inPicture : [],
+      'the glyphs sit inside the element, so the element box is not what is left out, and a node that draws no text of its own contributes nothing rather than its box',
+    ).toEqual([GLYPHS])
+    expect(read.read === 'boxes' ? read.reason : '').toContain('the boxes the page stated for the glyphs')
+    expect(
+      read.read === 'boxes' ? read.reason : '',
+      'a reader of a run that narrowed to the glyphs is not told the whole element was left out',
+    ).not.toContain('stated no glyph boxes')
+  })
+
+  it('falls back to the box of each text-bearing element where the page stated no glyph boxes, and says that is what it left out instead', () => {
+    const unread: DomNode = {...element('left', LEFT), text: 'Starter', textBoxes: null}
+    const region = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
+
+    const read = readTextRegions({
+      dom: {root: dom.root, byKey: {page: dom.root, left: unread, right: element('right', RIGHT)}},
+      fom: {root: region, byKey: {'1:0': region}},
+      region: '1:0',
+      origin: ORIGIN,
+      scale: ACTUAL_SIZE,
+    })
+
+    expect(
+      read.read === 'boxes' ? read.inPicture : [],
+      'nobody read the glyph boxes of this node, so the whole box of the element it draws its text in is what is left out',
+    ).toEqual([LEFT])
+    expect(read.read === 'boxes' ? read.reason : '').toContain('stated no glyph boxes')
+    expect(
+      read.read === 'boxes' ? read.reason : '',
+      'the reason says the box of the element was left out, which is what makes this run the weaker evidence of the two',
+    ).toContain('whatever is painted behind that text')
   })
 
   it('names the box of every node that draws its own text on the page and of every text node the design region holds, each at the scale the pictures were taken at', () => {
