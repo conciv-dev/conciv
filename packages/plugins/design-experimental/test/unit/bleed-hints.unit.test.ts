@@ -128,6 +128,7 @@ describe('a design edge that runs past its frame is read against the page that w
     const measured: Measured = {
       width: 600,
       interval: {from: 600, to: 600, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: page,
       cssom,
       stamps: NO_STAMPS,

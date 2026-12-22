@@ -58,7 +58,14 @@ const readMeasured = (readings: readonly WholeReading[]): readonly Measured[] | 
     const cssom = readCssomTree(one.cssom, one.dom.key)
     return cssom === null
       ? null
-      : {width: one.width, interval: one.interval, dom: readDomTree(one.dom), cssom, stamps: one.stamps}
+      : {
+          width: one.width,
+          interval: one.interval,
+          taken: one.taken.how,
+          dom: readDomTree(one.dom),
+          cssom,
+          stamps: one.stamps,
+        }
   })
   return measured.includes(null) ? null : measured.filter((one) => one !== null)
 }

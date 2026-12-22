@@ -39,6 +39,9 @@ const UNPAIRED = 'the region under check is not paired to a node this page rende
 
 const UNRENDERED = 'the page no longer renders the node the region is paired to'
 
+const UNMIRRORED =
+  'the page answered with readings taken in a mirror of it at other widths and none of the page itself, so no reading names the boxes the pixels of a picture of this page fall in'
+
 const UNSTATED =
   'the design region states no width, so the scale of the picture exported for it cannot be established and the two pictures cannot be compared'
 
@@ -78,6 +81,9 @@ const sayScales = (input: {
   readonly designScale: number
 }): string =>
   `the page region is ${String(input.page.width)} by ${String(input.page.height)} pixels taken at ${roughly(input.pageScale)}x, and the design picture is ${String(input.design.width)} by ${String(input.design.height)} pixels of a frame that states ${String(input.statedWidth)} wide, which is ${roughly(input.designScale)}x; pixel n of one picture is not pixel n of the other, so the two were not compared`
+
+const sayUnframed = (input: {readonly picture: number; readonly box: number; readonly scale: number}): string =>
+  `the picture of the page region is ${String(input.picture)} pixels wide while the reading the boxes come from makes it ${String(Math.round(input.box))} at the ${roughly(input.scale)}x the design was exported at, so those boxes name no part of this picture and nothing was cropped at them`
 
 type Digests = {readonly page: ImageRef; readonly design: ImageRef}
 
@@ -172,6 +178,7 @@ const keepCrops = (input: {
       page: held.success.page.digest,
       design: held.success.design.digest,
       difference: held.success.difference.digest,
+      alike: held.success.page.digest === held.success.design.digest,
     }
   })
 
@@ -227,8 +234,8 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
 }) {
   const {dom, region, revision, statedWidth, target} = input
   const at = {route: input.page.route, design: input.design.file, region: region.key}
-  if (target === null || dom === null || revision === null)
-    return yield* said(nothingLooked({reason: UNPAIRED, at: region}), at)
+  if (target === null || revision === null) return yield* said(nothingLooked({reason: UNPAIRED, at: region}), at)
+  if (dom === null) return yield* said(nothingLooked({reason: UNMIRRORED, at: region}), at)
   const node = dom.byKey[target.key]
   if (node === undefined) return yield* said(nothingLooked({reason: UNRENDERED, at: target}), at)
   if (statedWidth === null || statedWidth <= NOTHING)
@@ -265,6 +272,12 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   if (!atOneScale(pageScale, designScale))
     return yield* said(
       nothingLooked({reason: sayScales({page, design: shot, statedWidth, pageScale, designScale}), at: target}),
+      at,
+    )
+  const framed = node.box.w * designScale
+  if (!atOneScale(page.width, framed))
+    return yield* said(
+      nothingLooked({reason: sayUnframed({picture: page.width, box: framed, scale: designScale}), at: target}),
       at,
     )
   const decoded = yield* Effect.result(

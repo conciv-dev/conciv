@@ -159,6 +159,7 @@ describe('a typography the design states is read against the type the page rende
     const measured: Measured = {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: page,
       cssom,
       stamps: NO_STAMPS,

@@ -133,6 +133,7 @@ describe('a size the design fixes is read against the box the page lays out, and
     const measured: Measured = {
       width: 375,
       interval: {from: 375, to: 375, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: page,
       cssom,
       stamps: NO_STAMPS,

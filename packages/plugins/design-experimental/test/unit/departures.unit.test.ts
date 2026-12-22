@@ -85,7 +85,13 @@ describe('a departure that says nothing says it in its own shape', () => {
         box: {x: 0, y: 0, w: 40, h: 20},
         pixels: 800,
         differing: 16,
-        pictures: {pictured: 'crops', page: 'page-crop', design: 'design-crop', difference: 'difference-crop'},
+        pictures: {
+          pictured: 'crops',
+          page: 'page-crop',
+          design: 'design-crop',
+          difference: 'difference-crop',
+          alike: false,
+        },
       },
     ],
     unread: [],
@@ -157,7 +163,13 @@ describe('a departure that says nothing says it in its own shape', () => {
     expect(clean?.pixels, 'a departure the pass looked at and found nothing in says nothing, and never unread').toEqual(
       {
         saw: 'nothing',
-        pictures: {pictured: 'crops', page: 'page-crop', design: 'design-crop', difference: 'difference-crop'},
+        pictures: {
+          pictured: 'crops',
+          page: 'page-crop',
+          design: 'design-crop',
+          difference: 'difference-crop',
+          alike: false,
+        },
       },
     )
 

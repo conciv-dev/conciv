@@ -218,6 +218,7 @@ describe('an image the design states is read against the box the page builds for
     const measured: Measured = {
       width: 600,
       interval: {from: 600, to: 600, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: page,
       cssom,
       stamps: NO_STAMPS,

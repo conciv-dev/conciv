@@ -109,6 +109,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     return {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       stamps: [],
       dom: {root, byKey: {root, card, aside, left, right}},
       cssom: {
@@ -198,6 +199,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     return {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       stamps: [],
       dom: {root, byKey: {root, card, aside, left, right}},
       cssom: {

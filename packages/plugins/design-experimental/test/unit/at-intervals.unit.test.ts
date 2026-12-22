@@ -89,6 +89,7 @@ describe('the design is read at every interval the page established', () => {
   const reading = (width: number, run: WidthRun): Measured => ({
     width,
     interval: run,
+    taken: 'live',
     dom: dom(width),
     cssom: cssom(),
     stamps: [],

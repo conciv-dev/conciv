@@ -240,6 +240,7 @@ describe('a border and a shadow the design states are read against the page', ()
     const measured: Measured = {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: page,
       cssom,
       stamps: [],

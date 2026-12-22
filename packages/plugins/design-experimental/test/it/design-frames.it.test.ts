@@ -195,6 +195,7 @@ describe('a design target is a frame per width, so each interval is read against
   }): Measured => ({
     width: said.width,
     interval: said.interval,
+    taken: 'live',
     dom: pageAtWidth({width: said.width, renders: said.renders}),
     cssom: styles(),
     stamps: [],

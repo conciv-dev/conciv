@@ -302,6 +302,7 @@ describe('the words a design states are read against the words the page renders'
     const measured: Measured = {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
       dom: input.page,
       cssom,
       stamps: NO_STAMPS,

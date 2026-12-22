@@ -66,7 +66,7 @@ describe('the tool schemas', () => {
           ...output.pixels,
           compared,
           unread: [],
-          pairs: [{...pair, pictures: {pictured: 'crops', page: 'a', design: 'b', difference: 'c'}}],
+          pairs: [{...pair, pictures: {pictured: 'crops', page: 'a', design: 'b', difference: 'c', alike: false}}],
         },
       }).success,
       'a pair the pass read carries the three crops it cut there, each named by the digest the store keeps it under',
