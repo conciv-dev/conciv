@@ -668,7 +668,23 @@ describe('quick terminal', () => {
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     const chat = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(within(chat).getByRole('button', {name: 'Back'}))
+    const terminalAgain = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    expect(terminalAgain).toBeVisible()
+
+    render(() => <input aria-label="A host field" />)
+    const hostField = screen.getByRole('textbox', {name: 'A host field'})
+    hostField.focus()
+    await user.keyboard(`{${mod}>}.{/${mod}}`)
+    const panelAgain = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    expect(panelAgain).toBeVisible()
+    await user.click(within(panelAgain).getByRole('textbox', {name: 'Message the conciv agent'}))
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    await user.keyboard(`{${mod}>}.{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    expect(hostField).toHaveFocus()
     cleanup()
 
     const stale = createMemoryHistory({
