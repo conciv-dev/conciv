@@ -16,6 +16,7 @@ import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {
   HarnessPermissionAsk,
   HarnessPermissionVerdict,
+  InitHarnessId,
   ServerHarness,
   ServerSessions,
   HarnessModel,
@@ -532,7 +533,7 @@ async function mcpSessionId(
   rows: RowScope,
   header: SessionId | null,
   nativeId: HarnessSessionId | null,
-  callerKind: string | null,
+  callerKind: InitHarnessId | null,
 ): Promise<SessionId> {
   if (header !== null) return header
   if (nativeId !== null) return (await ensureAgentRow(rows, nativeId, callerKind)).id

@@ -39,6 +39,7 @@ import {
   type ProgramSink,
 } from '../../code-mode-job.js'
 import {callerHarnessKind, type callTrace, type CallEnd} from './call-trace.js'
+import type {InitHarnessId} from '@conciv/types/harness-types'
 import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
 import type {TabRow} from './tab-rows.js'
 
@@ -56,7 +57,7 @@ export type CallDeps = {
   sessionFor: (
     header: SessionId | null,
     nativeId: HarnessSessionId | null,
-    callerKind?: string | null,
+    callerKind?: InitHarnessId | null,
   ) => Promise<SessionScope>
   forSession: (sessionId: SessionId) => SessionScope
   tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRow[]>

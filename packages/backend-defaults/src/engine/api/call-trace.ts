@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {generateMessageId, outsideCallMessageId, type OutsideCallMetadataSchema} from '@conciv/types/chat-message-types'
 import {ChatEventType, outsideCallEvent, type ChatEvent, type OutsideCallPhase} from '@conciv/types/chat-event-types'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
-import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
+import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {safeStringify} from '@conciv/protocol'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
@@ -110,7 +110,7 @@ function mirrorRun(run: CallRun, saved: boolean, sink: MirrorSink) {
   }
 }
 
-export function callerHarnessKind(client: string | null): string | null {
+export function callerHarnessKind(client: string | null): InitHarnessId | null {
   return CallerHarnessKindSchema.parse(client)
 }
 
