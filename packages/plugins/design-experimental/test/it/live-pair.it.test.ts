@@ -46,7 +46,7 @@ describe('the knob loop settles the recorded pair of a real design and a real pa
     expect(record.paired).toBe(true)
     expect(record.verdict).toBe('broken')
     expect(record.unreached).toEqual([])
-    expect(record.unread).toBe(null)
+    expect(record.unread).toEqual([])
     expect(record.unserved).toEqual([
       {width: 768, instead: 1280, reason: expect.stringContaining('probes left to pin')},
     ])

@@ -1,10 +1,11 @@
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box} from '../model/geometry.js'
-import type {FomEffect, FomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
+import type {FomNode} from '../model/nodes.js'
+import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import type {McpStyles} from './mcp-context.js'
 import {readMcpFacts} from './mcp-facts.js'
 import type {McpShape} from './mcp-metadata.js'
+import {FIGMA_DESKTOP_DOOR, type McpTool} from './mcp-server.js'
 
 export type McpAbsence = {
   readonly nodes: number
@@ -14,13 +15,40 @@ export type McpAbsence = {
 
 export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbsence}
 
+const CONTEXT_CALL: McpTool = 'get_design_context'
+
+const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints']
+
+const UNTRUSTED_FACTS: readonly UnreadFact[] = ['sizing']
+
+const UNEXPRESSED =
+  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API reads all three'
+
+const UNTRUSTED =
+  'get_design_context does state a width and a height, and reading them makes a design one that is re-laid out at every width, which the check then reads departures off that the pairing used to drop: five times as many departures at a worse grade. The growth is left unread until that re-layout holds its grade, so this is a fact this door could state and does not, which is not a design that states no growth; the REST API reads it'
+
+const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
+  {
+    facts: [...UNEXPRESSED_FACTS],
+    how: 'uncarried',
+    door: FIGMA_DESKTOP_DOOR,
+    call: CONTEXT_CALL,
+    reason: UNEXPRESSED,
+  },
+  {
+    facts: [...UNTRUSTED_FACTS],
+    how: 'uncarried',
+    door: FIGMA_DESKTOP_DOOR,
+    call: CONTEXT_CALL,
+    reason: UNTRUSTED,
+  },
+]
+
 const NONE = 0
 
 const VARIANT = /^(?<name>[^=]+)=(?<value>.*)$/u
 
 const EMPTY: McpStyles = {classes: [], text: null}
-
-const NO_EFFECTS: readonly FomEffect[] = []
 
 const readVariants = (name: string): Readonly<Record<string, string>> => {
   const parts = name.split(',').map((part) => part.trim())
@@ -54,12 +82,12 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     name: shape.name,
     kind: shape.kind,
     box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
-    clips: null,
+    clips: held === undefined ? null : facts.clips,
     radius: facts.radius,
     text: facts.text,
     fills: facts.fills,
-    stroke: null,
-    effects: NO_EFFECTS,
+    stroke: facts.stroke,
+    effects: facts.effects,
     opacity: null,
     autoLayout: facts.autoLayout,
     reflow: null,
@@ -86,7 +114,7 @@ export const readMcpDesign = (
   const byKey: Record<string, FomNode> = {}
   const tally: Tally = {nodes: NONE, withoutStyles: NONE, textWithoutContent: NONE}
   const root = grown(shape, {x: NONE, y: NONE, w: NONE, h: NONE}, {styles, names, origin: shape.box, byKey, tally})
-  return {tree: {root, byKey}, absence: {...tally}}
+  return {tree: keepUnread({root, byKey}, uncarriedByTheDesktopDoor()), absence: {...tally}}
 }
 
 const foundIn = (shapes: readonly McpShape[], node: string): McpShape | null => {

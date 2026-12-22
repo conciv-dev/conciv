@@ -36,7 +36,7 @@ import {mintFingerprint} from '../../src/model/fingerprint.js'
 import {CORNERS} from '../../src/model/geometry.js'
 import type {Mapping, Revision, Standing} from '../../src/model/mapping.js'
 import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, FomShadow, Measured} from '../../src/model/nodes.js'
-import type {Tree, Unread, Unreached, Unserved} from '../../src/model/tree.js'
+import {NOTHING_UNREAD, type Tree, type Unread, type Unreached, type Unserved} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
 import {GET_DEADLINE, MEASURED_TOLERANCES, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
@@ -296,7 +296,7 @@ export type RunRecord = {
   readonly unexpressible: readonly Unexpressible[]
   readonly unserved: readonly Unserved[]
   readonly unreached: readonly Unreached[]
-  readonly unread: Unread | null
+  readonly unread: readonly Unread[]
   readonly score: RunScore
   readonly verdict: Verdict
   readonly findings: readonly Finding[]
@@ -976,14 +976,14 @@ const runDesign = (spoken: Spoken) =>
       unexpressible: expressible.unexpressible,
       unserved: settled.unserved,
       unreached: settled.unreached,
-      unread: design.unread ?? null,
+      unread: design.unread ?? NOTHING_UNREAD,
       score: readRunScore({
         stood,
         verdicted,
         reach: {
           unserved: settled.unserved.length,
           unreached: settled.unreached.length,
-          unread: design.unread?.facts.length ?? NONE,
+          unread: (design.unread ?? NOTHING_UNREAD).flatMap((one) => one.facts).length,
           unexpressible: expressible.unexpressible.length,
         },
       }),
@@ -1292,7 +1292,7 @@ export const formatRun = (record: RunRecord): string =>
         `  unserved ${String(width.width)}px, served ${width.instead === null ? 'nothing instead' : `${String(width.instead)}px instead`}: ${width.reason}`,
     ),
     ...record.unreached.map((door) => `  unreached ${door.door}: ${door.reason}`),
-    ...(record.unread === null ? [] : [`  unread ${record.unread.facts.join(', ')}: ${record.unread.reason}`]),
+    ...record.unread.map((said) => `  unread ${said.how} ${said.facts.join(', ')}: ${said.reason}`),
     `across intervals=${record.across.intervals} hints=${record.across.hints} unevaluable=${record.across.unevaluable} ${Object.entries(
       record.across.kinds,
     )

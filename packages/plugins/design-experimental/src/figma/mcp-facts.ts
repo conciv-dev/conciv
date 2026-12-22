@@ -1,11 +1,14 @@
 import type {Flow} from '../hints/flow.js'
 import {readCornersBy, type Corners, type Insets} from '../model/geometry.js'
-import type {AutoLayout} from '../model/nodes.js'
+import type {AutoLayout, FomEffect, FomShadow, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
 
 export type McpFacts = {
+  readonly clips: boolean
+  readonly stroke: FomStroke | null
+  readonly effects: readonly FomEffect[]
   readonly autoLayout: AutoLayout | null
   readonly radius: Corners | null
   readonly fills: readonly FomPaint[]
@@ -57,6 +60,9 @@ const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   pl: ['paddingLeft'],
   bg: ['fills'],
   rounded: ['cornerRadius'],
+  border: ['strokes'],
+  shadow: ['boxShadow'],
+  'drop-shadow': ['boxShadow'],
   leading: ['lineHeight'],
   tracking: ['letterSpacing'],
 }
@@ -131,6 +137,10 @@ const namedBy = (classes: readonly string[], named: Readonly<Record<string, Flow
   return word === undefined ? null : (named[word] ?? null)
 }
 
+const CLIPPING: readonly string[] = ['overflow-clip', 'overflow-hidden']
+
+const readClips = (classes: readonly string[]): boolean => classes.some((word) => CLIPPING.includes(word))
+
 const readAutoLayout = (classes: readonly string[], styled: readonly Styled[]): AutoLayout | null => {
   if (!classes.includes('flex')) return null
   const justify = classes.find((one) => JUSTIFIES[one] !== undefined)
@@ -164,17 +174,77 @@ const hexColor = (text: string, token: string | null): Color | null => {
   return Number.isFinite(color.r + color.g + color.b) ? color : null
 }
 
-const readColor = (styled: readonly Styled[]): Color | null => {
-  const painted = styled.find((one) => one.property === 'fills')
+const readColor = (styled: readonly Styled[], property: string): Color | null => {
+  const painted = styled.find((one) => one.property === property)
   if (painted === undefined) return null
   if (painted.value.startsWith('#')) return hexColor(painted.value, painted.token)
   const keyword = KEYWORDS[painted.value]
   return keyword === undefined ? null : {...keyword, token: painted.token}
 }
 
-const readFills = (styled: readonly Styled[]): readonly FomPaint[] => {
-  const color = readColor(styled)
+const readPaints = (styled: readonly Styled[], property: string): readonly FomPaint[] => {
+  const color = readColor(styled, property)
   return color === null ? [] : [{layer: 'solid', color}]
+}
+
+const CAST: FomShadow['layer'] = 'drop-shadow'
+
+const SHADOW_PLACES = 3
+
+const NO_SPREAD = 0
+
+const readPaintWord = (word: string): Color | null => {
+  if (word.startsWith('#')) return hexColor(word, null)
+  return KEYWORDS[word] ?? null
+}
+
+const readCast = (written: string): FomShadow | null => {
+  const parts = written.split('_').filter((part) => part !== '')
+  const painted = parts.at(-1)
+  const color = painted === undefined ? null : readPaintWord(painted)
+  if (color === null) return null
+  const lengths = parts.slice(0, -1).map((part) => Number(part.replace('px', '')))
+  if (lengths.length < SHADOW_PLACES || lengths.some((length) => !Number.isFinite(length))) return null
+  const [x, y, blur, spread] = lengths
+  return {
+    layer: CAST,
+    x: x ?? NO_SPREAD,
+    y: y ?? NO_SPREAD,
+    blur: blur ?? NO_SPREAD,
+    spread: spread ?? NO_SPREAD,
+    color,
+  }
+}
+
+const readEffects = (styled: readonly Styled[]): readonly FomEffect[] =>
+  styled
+    .filter((one) => one.property === 'boxShadow')
+    .flatMap((one) => one.value.split(','))
+    .flatMap((written) => {
+      const cast = readCast(written)
+      return cast === null ? [] : [cast]
+    })
+
+const DRAWN_BY_THE_WORD = 1
+
+const BORDER_WEIGHT = /^border-(?<px>\d+)$/u
+
+const INSIDE: FomStroke['align'] = 'inside'
+
+const readStrokeWeight = (classes: readonly string[]): number | null => {
+  const numbered = classes.flatMap((word) => {
+    const found = BORDER_WEIGHT.exec(word)?.groups?.px
+    return found === undefined ? [] : [Number(found)]
+  })
+  const [weight] = numbered
+  if (weight !== undefined) return weight
+  return classes.includes('border') ? DRAWN_BY_THE_WORD : null
+}
+
+const readStroke = (classes: readonly string[], styled: readonly Styled[]): FomStroke | null => {
+  const weight = readStrokeWeight(classes)
+  if (weight === null) return null
+  return {align: INSIDE, weight, sides: null, paints: readPaints(styled, 'strokes')}
 }
 
 const readFamily = (styled: readonly Styled[]): string =>
@@ -212,9 +282,12 @@ const readVariables = (
 export const readMcpFacts = (styles: McpStyles, names: Readonly<Record<string, string>>): McpFacts => {
   const styled = styledWords(styles.classes)
   return {
+    clips: readClips(styles.classes),
+    stroke: readStroke(styles.classes, styled),
+    effects: readEffects(styled),
     autoLayout: readAutoLayout(styles.classes, styled),
     radius: readCorners(styled),
-    fills: readFills(styled),
+    fills: readPaints(styled, 'fills'),
     text: readText(styles, styled),
     variables: readVariables(styled, names),
   }

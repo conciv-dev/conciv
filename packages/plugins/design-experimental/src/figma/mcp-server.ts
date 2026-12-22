@@ -7,6 +7,8 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 
 const DEV_MODE_URL = 'http://127.0.0.1:3845/mcp'
 
+export const FIGMA_DESKTOP_DOOR = 'the Figma desktop server'
+
 const CLIENT = {name: 'conciv-design-experimental', version: '0.0.0'}
 
 const CONNECT_DEADLINE = '3 seconds'
@@ -36,7 +38,7 @@ const SESSION_GONE = '-32002'
 
 const CONNECTION_CLOSED = '-32000'
 
-const unreachable = (detail: string) => designErrors.SOURCE_UNREACHABLE({ref: `the Figma desktop server: ${detail}`})
+const unreachable = (detail: string) => designErrors.SOURCE_UNREACHABLE({ref: `${FIGMA_DESKTOP_DOOR}: ${detail}`})
 
 const spoken = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
 

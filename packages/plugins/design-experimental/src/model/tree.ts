@@ -1,7 +1,18 @@
 import {z} from 'zod'
 import type {Ref} from './ref.js'
 
-const UnreadFactSchema = z.enum(['text', 'fills', 'autoLayout'])
+const UnreadFactSchema = z.enum([
+  'text',
+  'fills',
+  'autoLayout',
+  'clips',
+  'stroke',
+  'effects',
+  'opacity',
+  'reflow',
+  'sizing',
+  'constraints',
+])
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>
 
@@ -16,6 +27,7 @@ export const UnreadSchema = z.discriminatedUnion('how', [
   z.object({...UNREAD_BY_A_DOOR, how: z.literal('bounded'), deadline: z.number().int().positive()}),
   z.object({...UNREAD_BY_A_DOOR, how: z.literal('refused')}),
   z.object({...UNREAD_BY_A_DOOR, how: z.literal('unreadable')}),
+  z.object({...UNREAD_BY_A_DOOR, how: z.literal('uncarried')}),
 ])
 
 export type Unread = z.infer<typeof UnreadSchema>
@@ -36,6 +48,8 @@ export const DESIGN_SOURCE_DOOR = 'the design source'
 
 export const NOTHING_UNREACHED: readonly Unreached[] = []
 
+export const NOTHING_UNREAD: readonly Unread[] = []
+
 export const ServedSchema = z.object({
   door: z.string().min(1),
   read: z.enum(['fresh', 'stored']),
@@ -48,16 +62,21 @@ export const JUST_READ = 0
 
 const NO_DOORS = 0
 
+const NOTHING_SAID = 0
+
 export type Tree<N> = {
   readonly root: N
   readonly byKey: Readonly<Record<string, N>>
-  readonly unread?: Unread
+  readonly unread?: readonly Unread[]
   readonly unreached?: readonly Unreached[]
   readonly served?: Served
 }
 
 export const keepServed = <N>(tree: Tree<N>, served: Served | undefined): Tree<N> =>
   served === undefined ? tree : {...tree, served}
+
+export const keepUnread = <N>(tree: Tree<N>, said: readonly Unread[]): Tree<N> =>
+  said.length === NOTHING_SAID ? tree : {...tree, unread: [...(tree.unread ?? []), ...said]}
 
 export const keepUnreached = <N>(tree: Tree<N>, doors: readonly Unreached[]): Tree<N> =>
   doors.length === NO_DOORS ? tree : {...tree, unreached: [...(tree.unreached ?? []), ...doors]}

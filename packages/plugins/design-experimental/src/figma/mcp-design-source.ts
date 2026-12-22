@@ -6,7 +6,16 @@ import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
 import {readPngSize, type Shot} from '../model/shot.js'
-import {JUST_READ, keepServed, type Served, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
+import {
+  JUST_READ,
+  keepServed,
+  keepUnread,
+  NOTHING_UNREAD,
+  type Served,
+  type Tree,
+  type Unread,
+  type UnreadFact,
+} from '../model/tree.js'
 import type {DesignSource, Exported} from '../services/design-source.js'
 import {unreachedShot} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
@@ -15,11 +24,9 @@ import {variableKey} from './mcp-facts.js'
 import {pickShape, readMcpDesign} from './mcp-fom.js'
 import {readMcpShapes} from './mcp-metadata.js'
 import {refName} from './figma-api.js'
-import {readCallBound, type FigmaMcp, type McpTool} from './mcp-server.js'
+import {FIGMA_DESKTOP_DOOR, readCallBound, type FigmaMcp, type McpTool} from './mcp-server.js'
 
 const CONTEXT_FILE = 'the design context the Figma desktop server sent'
-
-export const FIGMA_DESKTOP_DOOR = 'the Figma desktop server'
 
 const ONE_TO_ONE = 1
 
@@ -144,8 +151,7 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
       withoutStyles: design.absence.withoutStyles,
       textWithoutContent: design.absence.textWithoutContent,
     })
-    const served = keepServed(design.tree, FRESHLY_READ)
-    return coded.unread === null ? served : {...served, unread: coded.unread}
+    return keepServed(keepUnread(design.tree, coded.unread === null ? NOTHING_UNREAD : [coded.unread]), FRESHLY_READ)
   })
 
 const readShot = (raw: string, statedWidth: number): Shot | null => {

@@ -110,7 +110,7 @@ export const GetOutputSchema = z
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
-    unread: UnreadSchema.nullable(),
+    unread: z.array(UnreadSchema),
     served: ServedSchema.nullable(),
   })
   .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
@@ -353,7 +353,7 @@ export const CheckOutputSchema = z
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
-    unread: UnreadSchema.nullable(),
+    unread: z.array(UnreadSchema),
     served: ServedSchema.nullable(),
   })
   .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)

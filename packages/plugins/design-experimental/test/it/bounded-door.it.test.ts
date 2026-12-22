@@ -2,8 +2,8 @@ import {Effect, Fiber, Result} from 'effect'
 import {TestClock} from 'effect/testing'
 import {describe, expect, it} from 'vitest'
 import {designErrors} from '../../src/errors/errors.js'
-import {FIGMA_DESKTOP_DOOR, mcpDesignSource} from '../../src/figma/mcp-design-source.js'
-import {connectDevMode, CONTEXT_MS} from '../../src/figma/mcp-server.js'
+import {mcpDesignSource} from '../../src/figma/mcp-design-source.js'
+import {connectDevMode, CONTEXT_MS, FIGMA_DESKTOP_DOOR} from '../../src/figma/mcp-server.js'
 import {devModeServer, makeHeld, makeSessions} from '../utils/dev-mode-server.js'
 import {boundedContextMcp, buttonRef} from '../utils/figma-mcp.js'
 
@@ -38,14 +38,28 @@ describe('the Figma desktop server is still reading a cold file when the bound o
   it('reads the design from the calls that did answer and says the design context was bounded out with the deadline it hit, so a thin design is never read as a design that states nothing', async () => {
     const tree = await Effect.runPromise(mcpDesignSource(boundedContextMcp()).read({ref: buttonRef}).pipe(Effect.orDie))
 
-    expect(tree.unread).toMatchObject({
-      how: 'bounded',
-      deadline: CONTEXT_MS,
-      door: FIGMA_DESKTOP_DOOR,
-      call: 'get_design_context',
-      facts: ['text', 'fills', 'autoLayout'],
-    })
-    expect(tree.unread?.reason).toContain('cut short')
+    expect(tree.unread).toMatchObject([
+      {
+        how: 'uncarried',
+        door: FIGMA_DESKTOP_DOOR,
+        call: 'get_design_context',
+        facts: ['opacity', 'reflow', 'constraints'],
+      },
+      {
+        how: 'uncarried',
+        door: FIGMA_DESKTOP_DOOR,
+        call: 'get_design_context',
+        facts: ['sizing'],
+      },
+      {
+        how: 'bounded',
+        deadline: CONTEXT_MS,
+        door: FIGMA_DESKTOP_DOOR,
+        call: 'get_design_context',
+        facts: ['text', 'fills', 'autoLayout'],
+      },
+    ])
+    expect(tree.unread?.[2]?.reason).toContain('cut short')
     expect(tree.served).toEqual({door: FIGMA_DESKTOP_DOOR, read: 'fresh', age: 0})
     expect(Object.keys(tree.byKey).length).toBeGreaterThan(1)
   })

@@ -4,7 +4,7 @@ import {findingsAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at
 import {designErrors} from '../errors/errors.js'
 import type {Edge} from '../model/edge.js'
 import type {FomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
+import {NOTHING_UNREAD, type Tree} from '../model/tree.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
@@ -40,7 +40,7 @@ const regionOfFrame = (input: {
     : RegionSchema.parse({model: 'fom', key: input.frame.design.node})
 
 const DESCRIPTION =
-  'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame. served says which door answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in. unread says what the door that answered could not read: how is bounded when the call was cut short by the deadline it states, refused when the door said no, and unreadable when it answered with nothing a reader could use, so a thin design is never mistaken for a design that states nothing.'
+  'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame. served says which door answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in. unread says what the door that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a door that states nothing about it: how is bounded when the call was cut short by the deadline it states, refused when the door said no, unreadable when it answered with nothing a reader could use, and uncarried when the call answered in full and its answer does not carry that fact at all, which is how the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts the REST API reads. An empty list means the door that answered carried every fact it is asked for, so silence and agreement are different answers here.'
 
 export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
@@ -110,7 +110,7 @@ export const designGetTool = (input: {
         pending: [...settled.pending],
         unserved: [...settled.unserved],
         unreached: [...settled.unreached],
-        unread: settled.design?.unread ?? null,
+        unread: [...(settled.design?.unread ?? NOTHING_UNREAD)],
         served: settled.design?.served ?? null,
       }
       return {output: GetOutputSchema.parse(output)}

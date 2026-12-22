@@ -19,9 +19,9 @@ import {
 describe('what a Figma variable name finds in the project the design is checked against', () => {
   const PLAYGROUND_TOKENS = 19
 
-  const BOUND_VARIABLES = 43
+  const BOUND_VARIABLES = 46
 
-  const NAMING_NOTHING = 36
+  const NAMING_NOTHING = 37
 
   const NAMING_LENGTHS = 33
 
@@ -127,6 +127,8 @@ describe('what a Figma variable name finds in the project the design is checked 
       'card-foreground': '--card-foreground apart by 4.82',
       'muted-foreground': '--muted-foreground apart by 13.91',
       primary: '--primary apart by 5.93',
+      border: '--border apart by 2.1',
+      'outline-border': '--border apart by 2.1',
     })
 
     expect(
