@@ -44,7 +44,7 @@ import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
 
 const DESCRIPTION =
-  'Check one region of the page against the design it was built from: the stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done. addressed names every finding whose page address is not the node the pairing happened to pick: a finding on a node the pairing absorbed into a canonical unit names the unit and lists the page nodes that unit holds, because the member is arbitrary and the unit is the identity, and a finding whose unit could not be read says unread rather than naming the node as itself. departures is the join over the signals the other fields carry raw: one entry per hint read at an interval, naming the design node, the interval and width it was read at, the hint itself, what the check said about it (scored with the page node, the address, the verdict and what was observed, or absent with why no verdict was reached: unpaired when no pair names the design node and the page node together, untargeted when the hint names no page node, unscored when a pair names both and no width could be read), where it lives in source (source with the file, line, column and the component the import line names, unresolved when the page node carries no stamp, unsought when no place was looked up because the hint was not violated, untargeted when the hint names no page node), what the pixel pass saw at that node (differences, nothing when the pass compared and found none there, or unread with the reason it never compared), and the design_query call that reaches the ballots behind the pair, which are not inlined because they are long. A setup hint names no design node, so it is no departure and stays in hints alone. Call design_get first; a region outside a pairing it made comes back unpaired.'
+  'Check one region of the page against the design it was built from: the stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done. addressed names every finding whose page address is not the node the pairing happened to pick: a finding on a node the pairing absorbed into a canonical unit names the unit and lists the page nodes that unit holds, because the member is arbitrary and the unit is the identity, and a finding whose unit could not be read says unread rather than naming the node as itself. departures is the join over the signals the other fields carry raw: one entry per hint read at an interval, naming the design node, the interval and width it was read at, the hint itself, what the check said about it (scored with the page node, the address, the verdict and what was observed, or absent with why no verdict was reached: unpaired when no pair names the design node and the page node together, untargeted when the hint names no page node, unscored when a pair names both and no width could be read), where it lives in source (source with the file, line, column and the component the import line names, unresolved when the page node carries no stamp, unsought when no place was looked up because the hint was not violated, untargeted when the hint names no page node), what the pixel pass saw at that node (differences, nothing when the pass compared and found none there, or unread with the reason it never compared), how sure the pairing behind it was in pairing, which says for the fom-dom pair the verdict was read through in page and the fom-src pair its design node was named through in source what the confidence and margin of that pair were and whether it was scored, naming the test that decided it, or carried, naming the node it passed through and bounding the confidence at that hop, with null where no such pair names the design node at all, so a reader can sort the findings resting on a weak pair from the ones resting on a strong one without re-deriving them from edges, and the design_query call that reaches the ballots behind the pair, which are not inlined because they are long. A setup hint names no design node, so it is no departure and stays in hints alone. Call design_get first; a region outside a pairing it made comes back unpaired.'
 
 const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   edges: mapping.edges.filter((edge) => held.has(edge.left.key)),
@@ -181,6 +181,7 @@ export const designCheckTool = (input: {
         deadline: CHECK_DEADLINE,
       })
       const related = yield* store.read({route: page.route, design})
+      const correspondence = related?.edges ?? NO_EDGES
       const stored = mappingOfKind(related, SOLVED_KIND)
       const complete = measured.complete && measured.value.length > 0
       const [first] = measured.value
@@ -258,7 +259,7 @@ export const designCheckTool = (input: {
         hints: violated,
         stamps: first?.stamps ?? NO_STAMPS,
         route: page.route,
-        correspondence: related?.edges ?? NO_EDGES,
+        correspondence,
         openings: store.openings,
       })
       const departures =
@@ -269,6 +270,7 @@ export const designCheckTool = (input: {
               revision: held.mapping.revision,
               intervals: perInterval,
               pairs: held.mapping.edges,
+              named: correspondence,
               places,
               pixels,
             })

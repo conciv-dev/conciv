@@ -728,6 +728,7 @@ const runDesign = (spoken: Spoken) =>
         deltas,
       })),
       pairs: mapping.edges,
+      named: mapping.edges,
       places,
       pixels: TOOK_NO_SHOT,
     })
@@ -930,9 +931,18 @@ const sawInPixels = (pixels: Departure['pixels']): string => {
   return 'pixels unread'
 }
 
+const readAs = (pair: Departure['pairing']['page']): string => {
+  if (pair === null) return 'no pair'
+  const how = pair.read === 'carried' ? `carried through ${pair.through.key}` : `scored by ${pair.by}`
+  return `${how} at ${pair.confidence.toFixed(3)}/${pair.margin.toFixed(3)}`
+}
+
+const pairedBy = (pairing: Departure['pairing']): string =>
+  `pair page ${readAs(pairing.page)}, source ${readAs(pairing.source)}`
+
 const departureLine = (departure: Departure): string => {
   const {says} = departure
-  const where = `${placedIn(departure.place)}, ${sawInPixels(departure.pixels)}`
+  const where = `${placedIn(departure.place)}, ${sawInPixels(departure.pixels)}, ${pairedBy(departure.pairing)}`
   if (says.answered === 'absent')
     return `  departs ${departure.design.key} ${departure.hint.kind} at ${String(departure.width)}px: absent, ${says.because}, ${where}`
   const {address} = says

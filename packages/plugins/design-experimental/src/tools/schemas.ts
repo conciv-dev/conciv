@@ -230,6 +230,30 @@ const BallotsBehindSchema = z.strictObject({
 
 export type BallotsBehind = z.infer<typeof BallotsBehindSchema>
 
+const PairBehindSchema = z.discriminatedUnion('read', [
+  z.strictObject({
+    read: z.literal('scored'),
+    by: z.enum(['stamp', 'cascade', 'vote', 'name', 'declared']),
+    confidence: z.number(),
+    margin: z.number(),
+  }),
+  z.strictObject({
+    read: z.literal('carried'),
+    through: RefSchema,
+    confidence: z.number(),
+    margin: z.number(),
+  }),
+])
+
+export type PairBehind = z.infer<typeof PairBehindSchema>
+
+const PairingBehindSchema = z.strictObject({
+  page: PairBehindSchema.nullable(),
+  source: PairBehindSchema.nullable(),
+})
+
+export type PairingBehind = z.infer<typeof PairingBehindSchema>
+
 const DepartureSchema = z.strictObject({
   design: RefSchema,
   interval: WidthRunSchema,
@@ -238,6 +262,7 @@ const DepartureSchema = z.strictObject({
   says: SaidSchema,
   place: PlacedAtSchema,
   pixels: PixelEvidenceSchema,
+  pairing: PairingBehindSchema,
   ballots: BallotsBehindSchema,
 })
 

@@ -15,6 +15,9 @@ describe('one entry per departure carries the hint, the verdict, the place and w
 
   const NOTHING = 0
 
+  const howRead = (pair: NonNullable<Departure['pairing']['page']>) =>
+    pair.read === 'carried' ? `carried through ${pair.through.model}` : `scored by ${pair.by}`
+
   const scoredOnly = (departures: readonly Departure[]) =>
     departures.flatMap((departure) => (departure.says.answered === 'scored' ? [departure] : []))
 
@@ -54,6 +57,24 @@ describe('one entry per departure carries the hint, the verdict, the place and w
       departure === undefined ? null : departure.pixels.saw,
       'the entry says what the pixel pass saw at that node, or that it never looked',
     ).toBeTypeOf('string')
+    expect(
+      departure === undefined ? null : departure.pairing.page,
+      'the entry says how sure the pair the verdict was read through was, on the entry itself',
+    ).not.toBeNull()
+    expect(
+      scored.every((one) => one.pairing.page !== null),
+      'every scored departure on a real target reports the confidence and margin of the pair behind it',
+    ).toBe(true)
+    expect(
+      [...new Set(scored.flatMap((one) => (one.pairing.page === null ? [] : [howRead(one.pairing.page)])))].filter(
+        (how) => how === 'scored by name',
+      ),
+      'a layer name decides a naming pair and never the page pair a verdict was read through, so no entry reports the page pair as scored by name',
+    ).toEqual([])
+    expect(
+      scored.some((one) => one.pairing.page?.read === 'carried'),
+      'this target carries a page pair onto a second node, and the entry for it says carried rather than presenting the hop confidence as its own score',
+    ).toBe(true)
     expect(departure?.ballots.route).toBe(ROUTE)
     expect(departure?.ballots.where).toBe(`leftKey == ${JSON.stringify(departure?.design.key)}`)
 
