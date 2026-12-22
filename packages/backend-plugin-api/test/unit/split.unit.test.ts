@@ -34,7 +34,7 @@ describe('building a plugin', () => {
       root: fixture('panel-plugin'),
       configFile: false,
       logLevel: 'silent',
-      plugins: experimental(),
+      plugins: experimental({entry: 'src/plugin-experimental.jsx'}),
       build: {write: false},
     })
 
@@ -62,7 +62,7 @@ describe('building a plugin', () => {
   it('a declaration the build cannot deliver fails the build, naming the import and the property', async () => {
     const fails = (name: string, entry?: string) => split(fixture(name), entry)
 
-    await expect(fails('hooks-node-import', 'src/plugin.tsx')).rejects.toThrow(
+    await expect(fails('hooks-node-import')).rejects.toThrow(
       'node:fs cannot be part of dist/runtime-entry.js: what hooks injects runs in the host page, where no node: module exists',
     )
     await expect(fails('hooks-provided-runtime')).rejects.toThrow(
@@ -130,7 +130,7 @@ describe('building a plugin', () => {
   })
 
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {
-    await expect(built(fixture('bundles-effect'))).rejects.toThrow(
+    await expect(built(fixture('bundles-effect'), 'src/plugin-experimental.js')).rejects.toThrow(
       'effect/Schema is not a module the conciv app provides to plugins: effect, @conciv/frontend-plugin-api, @conciv/protocol/schema/rpc, zod, @conciv/errors, solid-js, solid-js/web, solid-js/store, @conciv/client, @conciv/frontend-plugin-api/page, @conciv/frontend-plugin-api/grab',
     )
   })
