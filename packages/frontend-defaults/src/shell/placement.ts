@@ -36,8 +36,7 @@ import {useLocalPersistence, usePreferences, useSettings} from '../app/preferenc
 export type Placement = {
   frame: (element: HTMLElement | undefined) => void
   element: Accessor<HTMLElement | undefined>
-  fab: Accessor<HTMLButtonElement | undefined>
-  holdFab: (element: HTMLButtonElement | undefined) => void
+  fab: Accessor<HTMLButtonElement | null>
   layout: LauncherLayout
   dock: DockHost
   size: PanelSize
@@ -176,7 +175,8 @@ function createPlacement(): Placement {
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
   const api = createMemo(() => place.connect(service, service.normalize))
-  let fab: HTMLButtonElement | undefined
+  const fab = (): HTMLButtonElement | null =>
+    dom.getLauncherEl(service.scope)?.querySelector<HTMLButtonElement>('[data-conciv-fab]') ?? null
   let held: HTMLElement | null = null
   onCleanup(() => {
     held = null
@@ -194,7 +194,7 @@ function createPlacement(): Placement {
         tab.focus()
         return
       }
-      if (fab?.isConnected) fab.focus()
+      fab()?.focus()
     }
   }
   const landingKeepsFocus = useShellLanding(['quick', 'login', 'pip'])
@@ -299,7 +299,7 @@ function createPlacement(): Placement {
   )
   const tabShown = createMemo(() => boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => boxes().launcher.shown)
-  const focusWhenShown = createReaction(() => (tabShown() ? dom.getTabEl(service.scope) : fab)?.focus())
+  const focusWhenShown = createReaction(() => (tabShown() ? dom.getTabEl(service.scope) : fab())?.focus())
   const whenPartShows = (docked: boolean) => focusWhenShown(docked ? tabShown : launcherVisible)
   const panelSize = createPanelSize({
     layout,
@@ -324,10 +324,7 @@ function createPlacement(): Placement {
   return {
     frame: (element: HTMLElement | undefined) => setPanelElement(element),
     element: panelElement,
-    fab: () => fab,
-    holdFab: (element: HTMLButtonElement | undefined) => {
-      fab = element
-    },
+    fab,
     layout,
     dock,
     size: panelSize,

@@ -1,4 +1,4 @@
-import {Show, Suspense, createMemo, createUniqueId, onCleanup, untrack, type JSX} from 'solid-js'
+import {Show, Suspense, createMemo, createUniqueId, untrack, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMediaQuery} from '@solid-primitives/media'
 import {usePanel, usePanelOpen} from '../lib/panel.js'
@@ -146,11 +146,7 @@ export function ShellFab(): JSX.Element {
           >
             <Tooltip.Trigger
               type="button"
-              ref={(element) => {
-                placement.holdFab(element)
-                onCleanup(() => placement.holdFab(undefined))
-                activateOnClick(element, () => void panel.verbs.toggle())
-              }}
+              ref={(element) => activateOnClick(element, () => void panel.verbs.toggle())}
               class={fabClass({towardStart: towardStart(), footer: place.footer()})}
               data-conciv-fab
               data-conciv-suppressed={suppressed()}
