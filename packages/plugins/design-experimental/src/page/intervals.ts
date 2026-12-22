@@ -25,7 +25,7 @@ export type IntervalSearch = {
 
 export type WidthPrint = (width: number) => Promise<string | null>
 
-export type Reading = {readonly interval: WidthRun; readonly width: number}
+type PlannedReading = {readonly interval: WidthRun; readonly width: number}
 
 export const WIDTH_RANGE: WidthRange = {from: 360, to: 1920}
 
@@ -171,7 +171,7 @@ export const readingPlan = (input: {
   readonly intervals: readonly WidthRun[]
   readonly asked: readonly number[]
   readonly live: number
-}): readonly Reading[] => {
+}): readonly PlannedReading[] => {
   const wanted = new Set(input.asked)
   return input.intervals
     .map((interval) => ({interval, width: readingWidth({interval, asked: input.asked, live: input.live})}))

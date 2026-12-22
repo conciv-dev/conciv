@@ -158,6 +158,7 @@ describe('the mapping the store keeps', () => {
     observation: OBSERVATION,
     nodes,
     run: RUN,
+    said: null,
   })
 
   const moveThin = (): Mapping => {

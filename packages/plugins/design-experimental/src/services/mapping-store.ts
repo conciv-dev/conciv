@@ -4,6 +4,9 @@ import type {DesignError} from '../errors/errors.js'
 import type {Mapping, Revision, Seen} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
+import type {Measurement} from '../page/measurement.js'
+import type {Swept} from './images.js'
+import type {Recorded} from '../store/readings.js'
 import type {SeenNode, WidthInterval} from '../store/seen.js'
 import type {
   AssetFacts,
@@ -31,8 +34,11 @@ export type MappingStore = {
       readonly interval?: WidthInterval
       readonly nodes: readonly SeenNode[]
       readonly run: RunFacts
+      readonly said: Measurement | null
     },
   ) => Effect.Effect<Revision, DesignError>
+  readonly recorded: (input: {readonly route: string}) => Effect.Effect<Recorded | null, DesignError>
+  readonly sweepReadings: (input: {readonly plan: boolean}) => Effect.Effect<Swept, DesignError>
   readonly seen: (input: MappingTarget) => Effect.Effect<Seen, DesignError>
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>

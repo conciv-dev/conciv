@@ -355,5 +355,15 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797898953000,
     "hash": "ee32ec1448f0d922801828fc41203744d236cb08913c0ee9822d846c8d8d633e",
     "name": "20261222002233_refused_by_the_band"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `readings` (\n\t`run_id` integer PRIMARY KEY,\n\t`measured` text,\n\t`unserved` text NOT NULL,\n\t`probes` integer NOT NULL,\n\t`bytes` integer NOT NULL,\n\t`reclaimed` integer,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `fk_readings_run_id_runs_run_id_fk` FOREIGN KEY (`run_id`) REFERENCES `runs`(`run_id`),\n\tCONSTRAINT \"readings_reclaimed\" CHECK((\"measured\" is null) = (\"reclaimed\" is not null))\n);\n",
+      "\nCREATE INDEX `readings_at` ON `readings` (`at`);"
+    ],
+    "bps": true,
+    "folderMillis": 1797930007000,
+    "hash": "e1aba82eed665ff9117aa7cb87e2f61c4ee14d084200480388fc32c0e0c641fd",
+    "name": "20261222090007_readings_of_a_run"
   }
 ]

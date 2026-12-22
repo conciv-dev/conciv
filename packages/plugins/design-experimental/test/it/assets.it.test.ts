@@ -99,6 +99,7 @@ describe('the pictures a run kept', () => {
           observation: 'w1280',
           nodes: [node('fom', 'a'), node('dom', '1')],
           run: RUN,
+          said: null,
         })
         const run = Number.parseInt(revision, 10)
         yield* db.insert(images).values([

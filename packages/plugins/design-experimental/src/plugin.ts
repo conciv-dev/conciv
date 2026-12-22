@@ -10,6 +10,7 @@ import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
 import {FigmaBrowser} from './services/figma-browser.js'
 import {stamperLayer} from './identity/stamper.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
+import {asksForRecordedPage, PAGE_FROM_STORE_OPTION, recordedMeasurerLayer} from './measure/recorded-measurer.js'
 import {nearestCandidates} from './pairing/candidates.js'
 import {blendNearness, foldFraming} from './pairing/geometry.js'
 import {kindMatchers} from './pairing/pair.js'
@@ -126,6 +127,12 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   ).pipe(Effect.provideContext(platform), Effect.orDie)
   const store = Layer.succeedContext(stored)
   const figmaApi = figmaApiLayerFor(ctx).pipe(Layer.provide(store))
+  const fromStore = asksForRecordedPage(ctx.options)
+  if (fromStore)
+    yield* Log.info('the project asked for the page reading its runs recorded, no browser is measured', {
+      option: PAGE_FROM_STORE_OPTION,
+    })
+  const measure = fromStore ? recordedMeasurerLayer.pipe(Layer.provide(store)) : browserMeasurerLayer(ctx)
   const routes = routeReader({rpc: ctx.rpc, store: Context.get(stored, MappingStore)})
   const resolve = (asked: {readonly specifier: string; readonly importer: string}) =>
     ctx.bundler.resolve(asked.specifier, asked.importer).pipe(
@@ -142,7 +149,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
         componentsCatalogLayer({storage: ctx.storage, ranking, routes}),
         pairingLayer({compositions, strategies}),
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(Layer.merge(store, figmaApi))),
-        browserMeasurerLayer(ctx),
+        measure,
         pageShotsLayer(ctx),
         imageStoreLayer(path.join(ctx.storage.directory, 'store')).pipe(Layer.provide(store)),
         checkScorerLayer,
@@ -162,6 +169,11 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   if (Result.isFailure(swept))
     yield* Log.warn('design could not sweep its assets as it started, it starts anyway', {
       cause: swept.failure.message,
+    })
+  const sweptReadings = yield* Effect.result(Context.get(stored, MappingStore).sweepReadings({plan: false}))
+  if (Result.isFailure(sweptReadings))
+    yield* Log.warn('design could not sweep the page readings its runs recorded as it started, it starts anyway', {
+      cause: sweptReadings.failure.message,
     })
   const targets = yield* makeTargets(Context.get(stored, MappingStore))
   const tabs = {byId: ctx.browserTabs.byId}

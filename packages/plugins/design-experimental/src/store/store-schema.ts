@@ -4,8 +4,10 @@ import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
 import type {BandTest, Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
+import type {StatedInterval} from '../page/measurement.js'
 import type {Model, Ref} from '../model/ref.js'
 import type {AssetRole} from '../model/row.js'
+import type {Unserved} from '../model/tree.js'
 
 export const targets = sqliteTable(
   'targets',
@@ -299,5 +301,24 @@ export const assets = sqliteTable(
       sql`(${table.file} is null) = (${table.node} is null) and (${table.file} is null) = (${table.render} is null) and (${table.file} is null) = (${table.scale} is null)`,
     ),
     check('assets_named', sql`${table.run} is not null or ${table.file} is not null`),
+  ],
+)
+
+export const readings = sqliteTable(
+  'readings',
+  {
+    run: integer('run_id')
+      .primaryKey()
+      .references(() => runs.id),
+    measured: text('measured', {mode: 'json'}).$type<readonly StatedInterval[]>(),
+    unserved: text('unserved', {mode: 'json'}).$type<readonly Unserved[]>().notNull(),
+    probes: integer('probes').notNull(),
+    bytes: integer('bytes').notNull(),
+    reclaimed: integer('reclaimed'),
+    at: integer('at').notNull(),
+  },
+  (table) => [
+    index('readings_at').on(table.at),
+    check('readings_reclaimed', sql`(${table.measured} is null) = (${table.reclaimed} is not null)`),
   ],
 )

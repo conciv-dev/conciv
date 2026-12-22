@@ -519,6 +519,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     interval,
     nodes: [...nodes, ...related.nodes],
     run,
+    said: measured.said,
   })
   const settled = {...paired.value, value: reviveMapping({...persistMapping(concluded), revision})}
   yield* Log.info('design paired a target and wrote what it concluded', {
@@ -531,6 +532,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     intervalEdges: `${interval.fromEdge}/${interval.toEdge}`,
     intervals: measured.value.length,
     probes: measured.probes,
+    recorded: measured.said !== null,
     revision: settled.value.revision,
     observation,
     edges: settled.value.edges.length,
