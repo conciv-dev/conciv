@@ -150,7 +150,7 @@ export interface PageHooksOptions {
  * await emitPageHooks({root: import.meta.dirname, entry: 'src/renderer.tsx'})
  * ```
  */
-export async function emitPageHooks(options: PageHooksOptions): Promise<void> {
+async function emitPageHooks(options: PageHooksOptions): Promise<void> {
   const entry = path.resolve(options.root, options.entry)
   const hooksFile = path.resolve(options.root, options.outFile ?? DEFAULT_HOOKS_FILE)
   const lang = langOf(entry)
@@ -189,6 +189,32 @@ export async function emitPageHooks(options: PageHooksOptions): Promise<void> {
 
   await buildPageHooks(options.root, entry, hooksFile, source)
   await buildPageHooks(options.root, entry, inlineFile, inline)
+}
+
+export interface PageHooksPlugin {
+  readonly name: string
+  readonly closeBundle: () => Promise<void>
+}
+
+/**
+ * A build plugin that emits the halves of a plugin's page hooks once the bundle it is given closes. It is the emitter
+ * `experimental()` runs, for a package whose browser part is built by rolldown rather than by Vite: the declarations
+ * and every function the definition hands to `ctx.inject`, with only the bindings those reach, keyed by the id the
+ * plugin's engine part declares.
+ *
+ * @param options - The plugin's root, the source its definition lives in, and the file to write.
+ * @returns A plugin for a rolldown or Vite build; a definition that injects nothing writes no file.
+ *
+ * @example
+ * ```ts
+ * export default defineConfig({plugins: [pageHooks({root: import.meta.dirname, entry: 'src/renderer.tsx'})]})
+ * ```
+ */
+export function pageHooks(options: PageHooksOptions): PageHooksPlugin {
+  return {
+    name: 'conciv-page-hooks-emit',
+    closeBundle: () => emitPageHooks(options),
+  }
 }
 
 async function buildBundlerHooks(root: string, entry: string, hooksFile: string, source: string): Promise<void> {

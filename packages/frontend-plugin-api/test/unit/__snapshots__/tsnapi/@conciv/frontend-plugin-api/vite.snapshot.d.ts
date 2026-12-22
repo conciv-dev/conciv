@@ -11,9 +11,13 @@ export interface PageHooksOptions {
   readonly entry: string;
   readonly outFile?: string;
 }
+export interface PageHooksPlugin {
+  readonly name: string;
+  readonly closeBundle: () => Promise<void>;
+}
 // #endregion
 
 // #region Functions
-export declare function emitPageHooks(_: PageHooksOptions): Promise<void>;
 export declare function experimental(_?: ExperimentalOptions): Plugin[];
+export declare function pageHooks(_: PageHooksOptions): PageHooksPlugin;
 // #endregion

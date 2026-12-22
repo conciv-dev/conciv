@@ -42,7 +42,7 @@
   },
   "scripts": {
     "build:css": "node scripts/build-css.ts",
-    "build": "pnpm run build:css && tsdown && node scripts/build-page-hooks.ts",
+    "build": "pnpm run build:css && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
