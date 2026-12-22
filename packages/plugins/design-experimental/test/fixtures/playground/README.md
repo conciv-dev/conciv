@@ -79,7 +79,7 @@ the design's own scale, which is why a live run compares and answers a differenc
 These four recordings predate that: each was taken at 1x and `playground-shots.ts` hands back the one scale it
 holds, whatever scale the check asks for. A recording cannot be re-rasterised — bringing a 1x picture down to
 0.711x resamples pixels that were drawn at another size, which measures the resampler and not the page — so the
-fix is to record them again, through the same capture path, with the scale of the export beside each:
+two sides stand apart at the scales they were taken at:
 
 | pair              | taken at 1x | at the export's scale | pixels |
 | ----------------- | ----------- | --------------------- | ------ |
@@ -88,8 +88,41 @@ fix is to record them again, through the same capture path, with the scale of th
 | `pricing-02-1440` | 1440x949    | 0.711x, 1024x675      | 50.6%  |
 | `pricing-02-375`  | 375x2099    | 0.501x, 188x1052      | 25.1%  |
 
-Re-recording costs the repository nothing: the four pictures are 536 KB today over 3.97 M pixels, and at the
-export scales they cover 1.84 M pixels, so the half of each picture that goes is bytes the repository stops
-carrying. The run has to be taken the way these were — the browser at the pair's own width, the design door
-reached for the export the scale is read from — and until it is, a graded finding carries its two sides cut apart
-rather than a comparison nobody should trust.
+Until a run is taken the way these were — the browser at the pair's own width, the design door reached for the
+export the scale is read from — a graded finding carries its two sides cut apart rather than a comparison nobody
+should trust. That the capture honours the scale it is asked for is proved on its own, away from these
+recordings, by `test/e2e/shot.e2e.test.ts`: a real browser, a real element, `shotPage` asked for half scale and
+answering a PNG at half the element's size. The grade replays; the camera is exercised there.
+
+## These four page pictures duplicate bytes the store already holds
+
+Every run writes its pictures to its store — `assets` and `images`, bytes content-addressed under
+`store/images/<digest>.png` — and a grade run writes them too. The four `.shot.png` here are byte for byte the
+four `role = 'page'` rows a grade run writes, digest for digest:
+
+| pair              | digest, in this folder and in the store of every grade run         |
+| ----------------- | ------------------------------------------------------------------ |
+| `pricing-01-1440` | `33f666c4979f20d6fda593b0e1dbf0967a8bc9ac0a5bb956b92d2c088b1d1064` |
+| `pricing-01-375`  | `04786c7ab6883c250e85f65222b5188595b1eec97ffa07c6ef91e3cc09bc00f3` |
+| `pricing-02-1440` | `6c2148bb05ca4dbd4dd7ee59bb6737c6341012d8e6bf9a652ded44de0cad7c44` |
+| `pricing-02-375`  | `b30b168c65561c8d42d1b77559e3419a2f50d44805cab5ba2c38f5ecaf9c5c87` |
+
+So the bytes are a duplicate. The store is still not where the grade can read them from, for four reasons, and
+the third and fourth hold even for a store committed into the repository:
+
+- the store a grade run reads is the store it just made. `scripts/grade.ts` calls
+  `mkdtempSync(join(tmpdir(), 'design-grade-'))` once per pair, and `through-tools.ts` hands that directory to
+  `imageStoreLayer` and to `storeDbLayer`. It is empty at the moment the camera is asked.
+- inside a run the store is downstream of the camera, never upstream: `readPixels` calls `takeBothPictures`, and
+  `keepPictures` writes the `page` row only after it comes back. A run cannot read its own picture as its input.
+- the store does not record the scale a page picture was taken at. `assets.scale` is null for every row of a run,
+  by the `assets_of_an_export` check in `src/store/store-schema.ts` — `(file is null) = (scale is null)` — and a
+  run asset names no file. No column of `runs` holds it either, and `Shot.scale` is required. Dividing the
+  picture's width by the node's box instead would make `readPixels`' own scale guard tautological, and a channel
+  that cannot fail is worse than no channel.
+- the store does not record which page node a region picture is of. `keepPictures` names it with
+  `picturedNode: null`; only the crops of a pair carry a node.
+
+Those last two are the two facts each `.shot.json` holds, and they are the reason it is not a duplicate of
+anything. What these eight files stand in for is the engine's page door, `src/shots/page-shots.ts` — a browser
+tab with an authorized widget, at the pair's own width — and not a picture any store could hand back.
