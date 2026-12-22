@@ -187,8 +187,10 @@ const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly
 
 const uncoveredBy = (judged: JudgedRun, groups: readonly DepartureGroup[]): readonly Uncovered[] =>
   groups.flatMap((group): readonly Uncovered[] => {
-    const seen = group.seen.map((departure) => namedBy(departure, readLabel(judged, departure)))
-    return seen.every((one) => one.label === null) ? [{kind: group.cause.kind, seen}] : []
+    const seen = group.seen
+      .map((departure) => namedBy(departure, readLabel(judged, departure)))
+      .filter((one) => one.label === null)
+    return seen.length === NONE ? [] : [{kind: group.cause.kind, seen}]
   })
 
 const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {

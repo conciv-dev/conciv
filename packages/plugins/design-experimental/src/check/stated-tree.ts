@@ -1,7 +1,16 @@
 import {paintProperty, readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from './color-scorer.js'
 import {scoreStated} from './spacing-scorer.js'
 import {readWords, TEXT_PROPERTY, type Ancestry} from './text-scorer.js'
-import {along, castShadow, cornerProperty, FONT_SIZE, readPageCorners, readSmallestGap} from '../hints/hint-reader.js'
+import {
+  along,
+  castShadow,
+  cornerProperty,
+  FIXED_AXES,
+  fixesTheAxis,
+  FONT_SIZE,
+  readPageCorners,
+  readSmallestGap,
+} from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
@@ -191,6 +200,32 @@ const statedRadius = (input: {
   })
 }
 
+const statedFixed = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly dom: DomNode
+}): readonly Stated[] =>
+  FIXED_AXES.flatMap((one): readonly Stated[] =>
+    fixesTheAxis({node: input.node, parent: input.parent, axis: one})
+      ? [
+          {
+            design: input.design,
+            page: input.page,
+            channel: 'length',
+            property: one.axis,
+            spacing: null,
+            inset: null,
+            size: {design: input.node.box[one.dim], page: input.dom.box[one.dim]},
+            separation: null,
+            paint: null,
+            words: null,
+          },
+        ]
+      : [],
+  )
+
 const statedPaint = (input: {
   readonly design: Ref
   readonly page: Ref
@@ -379,6 +414,13 @@ export const readStated = (reading: StatedReading): StatedTree => {
       ...statedWords({design: edge.left, page: edge.right, node, dom, parents: pageParents}),
       ...statedStroke({design: edge.left, page: edge.right, node, style}),
       ...statedRadius({design: edge.left, page: edge.right, node, style}),
+      ...statedFixed({
+        design: edge.left,
+        page: edge.right,
+        node,
+        parent: designParents.get(edge.left.key) ?? null,
+        dom,
+      }),
       ...statedShadow({design: edge.left, page: edge.right, node, style}),
     ]
     const axis = node.autoLayout?.axis

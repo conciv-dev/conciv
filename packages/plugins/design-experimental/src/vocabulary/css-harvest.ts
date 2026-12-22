@@ -90,6 +90,8 @@ const TYPE_PROPERTY = /^font(?:-size)?$/
 
 const RADIUS_PROPERTY = /^border-(?:(?:top|bottom)-(?:left|right)-)?radius$/
 
+const SIZE_PROPERTY = /^(?:(?:min|max)-)?(?:width|height|inline-size|block-size)$/
+
 const SPACING_ROLE: readonly TokenRole[] = ['spacing']
 
 const COLOUR_ROLE: readonly TokenRole[] = ['color']
@@ -97,6 +99,8 @@ const COLOUR_ROLE: readonly TokenRole[] = ['color']
 const TYPE_ROLE: readonly TokenRole[] = ['type']
 
 const RADIUS_ROLE: readonly TokenRole[] = ['radius']
+
+const SIZE_ROLE: readonly TokenRole[] = ['size']
 
 export const readLengthPx = (value: string): number | null => {
   const read = LENGTH.exec(value.trim())
@@ -112,6 +116,7 @@ export const readRoles = (property: string): readonly TokenRole[] => [
   ...(COLOUR_PROPERTY.test(property) ? COLOUR_ROLE : []),
   ...(TYPE_PROPERTY.test(property) ? TYPE_ROLE : []),
   ...(RADIUS_PROPERTY.test(property) ? RADIUS_ROLE : []),
+  ...(SIZE_PROPERTY.test(property) ? SIZE_ROLE : []),
 ]
 
 const schemeOfCondition = (condition: string): TokenScheme => {

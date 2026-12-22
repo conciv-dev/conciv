@@ -22,11 +22,14 @@ import {heldToTheRatchet} from '../utils/grade/ratchet.js'
 import {loadPageSides, loadRecordedShotShortened} from '../utils/corpus/corpus.js'
 import {SHOT_DEADLINE} from '../utils/shots.js'
 import {
+  AGREEING_RADIUS,
   baselineDesign,
+  CHANNEL_DIALECTS,
   CHANNELS,
   deviatedPage,
   formatRun,
   movedBetween,
+  narrowed,
   printRecord,
   spokenDialect,
   sweepDesign,
@@ -128,8 +131,6 @@ describe('the check reports where the page departs from the design it was built 
     },
   })
 
-  const AGREEING_RADIUS = '20px'
-
   const DEPARTING_RADIUS = '32px'
 
   const reshaped = (page: string): Deviation => ({
@@ -148,6 +149,7 @@ describe('the check reports where the page departs from the design it was built 
 
   const grounds: Readonly<Record<Channel, readonly Styling[]>> = {
     retext: NO_GROUND,
+    'fixed size': NO_GROUND,
     padding: NO_GROUND,
     gap: NO_GROUND,
     'font size': NO_GROUND,
@@ -168,6 +170,7 @@ describe('the check reports where the page departs from the design it was built 
   const deviations: Readonly<Record<Channel, (page: string, parents: Readonly<Record<string, string>>) => Deviation>> =
     {
       retext,
+      'fixed size': narrowed,
       padding: padded,
       gap: spread,
       'font size': smaller,
@@ -185,109 +188,9 @@ describe('the check reports where the page departs from the design it was built 
       'painted-by': (page, parents) => paintedNearer(parents[page] ?? ''),
     }
 
-  const INK: Dialect = spokenDialect({
-    tokens: [
-      {
-        name: '--ink',
-        value: '#000000',
-        scheme: 'any',
-        condition: '',
-        roles: ['color'],
-        source: 'the channel that proves the paint reader',
-        from: 'parsed',
-      },
-    ],
-    utilities: [],
-  })
-
-  const WRITTEN_WIDTH = 0.6
-
-  const EDGE_COLOURS: readonly string[] = ['#aeb9e1', '#343b4f', '#7e89ac', '#0b1739', '#e9eaf3', '#05c168']
-
-  const EDGES: Dialect = spokenDialect({
-    tokens: EDGE_COLOURS.map((value, at) => ({
-      name: `--edge-${String(at)}`,
-      value,
-      scheme: 'any' as const,
-      condition: '',
-      roles: ['color' as const],
-      source: 'the channel that proves a stroke is scored',
-      from: 'parsed' as const,
-    })),
-    utilities: [
-      {
-        className: 'border',
-        property: 'border-width',
-        value: `${String(WRITTEN_WIDTH)}px`,
-        condition: '',
-        roles: ['spacing'],
-        px: WRITTEN_WIDTH,
-        source: 'the channel that proves a stroke is scored',
-      },
-    ],
-  })
-
-  const CAST_LENGTHS: readonly number[] = [0, 8, 28]
-
-  const SHADES: Dialect = spokenDialect({
-    tokens: [
-      {
-        name: '--shade',
-        value: '#010511',
-        scheme: 'any',
-        condition: '',
-        roles: ['color'],
-        source: 'the channel that proves an effect is scored',
-        from: 'parsed',
-      },
-    ],
-    utilities: CAST_LENGTHS.map((px) => ({
-      className: `shadow-${String(px)}`,
-      property: 'box-shadow',
-      value: `${String(px)}px`,
-      condition: '',
-      roles: ['spacing' as const],
-      px,
-      source: 'the channel that proves an effect is scored',
-    })),
-  })
-
-  const ROUNDS: Dialect = spokenDialect({
-    tokens: [
-      {
-        name: '--radius-lg',
-        value: AGREEING_RADIUS,
-        scheme: 'any',
-        condition: '',
-        roles: ['radius'],
-        source: 'the channel that proves a corner radius is scored',
-        from: 'parsed',
-      },
-    ],
-    utilities: [],
-  })
-
-  const dialects: Readonly<Record<Channel, Dialect | null>> = {
-    retext: null,
-    padding: null,
-    gap: null,
-    'font size': null,
-    fill: null,
-    control: null,
-    flow: null,
-    reflow: null,
-    paint: INK,
-    align: null,
-    media: null,
-    bleed: null,
-    stroke: EDGES,
-    radius: ROUNDS,
-    effect: SHADES,
-    'painted-by': null,
-  }
-
   const mints: Readonly<Record<Channel, string>> = {
     retext: BEYOND_BASELINE,
+    'fixed size': BEYOND_BASELINE,
     padding: BEYOND_BASELINE,
     gap: BEYOND_BASELINE,
     'font size': BEYOND_BASELINE,
@@ -309,6 +212,7 @@ describe('the check reports where the page departs from the design it was built 
 
   const asks: Readonly<Record<Channel, Finding['verdict']>> = {
     retext: DEPARTS,
+    'fixed size': DEPARTS,
     padding: DEPARTS,
     gap: DEPARTS,
     'font size': DEPARTS,
@@ -363,7 +267,7 @@ describe('the check reports where the page departs from the design it was built 
       named: 'figma4-tagged-nodes at /chal1-figma4',
       route: '/chal1-figma4',
       design: {file: 'figma4-tagged-nodes', node: '54:8622'},
-      channels: ['stroke', 'effect', 'painted-by'],
+      channels: ['stroke', 'effect', 'painted-by', 'fixed size'],
     },
   ]
 
@@ -452,7 +356,10 @@ describe('the check reports where the page departs from the design it was built 
   })
 
   it('proves every channel on one target or another, so none is dropped from both', () => {
-    expect(TARGETS.flatMap((target) => target.channels).toSorted()).toEqual([...CHANNELS].toSorted())
+    expect(
+      TARGETS.flatMap((target) => target.channels).toSorted(),
+      'every channel is proved on one target or another, and none is dropped from both',
+    ).toEqual([...CHANNELS].toSorted())
   })
 
   for (const target of TARGETS)
@@ -491,7 +398,7 @@ describe('the check reports where the page departs from the design it was built 
             ground: grounds[one.channel],
             deviation,
             departs: asks[one.channel],
-            dialect: dialects[one.channel],
+            dialect: CHANNEL_DIALECTS[one.channel],
           } satisfies Scenario,
         }
       })

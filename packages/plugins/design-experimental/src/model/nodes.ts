@@ -47,7 +47,7 @@ export const readReflowStatement = (stated: ReflowStatement | undefined): FomRef
 
 export type FomGrowth = 'fixed' | 'hug' | 'fill'
 
-export type FomSizing = {readonly h: FomGrowth; readonly v: FomGrowth}
+export type FomSizing = {readonly h: FomGrowth | null; readonly v: FomGrowth | null}
 
 export type FomAnchor = 'min' | 'max' | 'center' | 'scale' | 'stretch'
 

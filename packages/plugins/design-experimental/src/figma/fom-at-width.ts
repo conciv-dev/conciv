@@ -33,8 +33,7 @@ const GROWTH: Readonly<Record<Dimension, 'h' | 'v'>> = {w: 'h', h: 'v'}
 const LEADING: Readonly<Record<Dimension, InsetSide>> = {w: 'left', h: 'top'}
 const TRAILING: Readonly<Record<Dimension, InsetSide>> = {w: 'right', h: 'bottom'}
 
-const growthOn = (node: FomNode, dim: Dimension): FomGrowth | null =>
-  node.sizing === null ? null : node.sizing[GROWTH[dim]]
+const growthOn = (node: FomNode, dim: Dimension): FomGrowth | null => node.sizing?.[GROWTH[dim]] ?? null
 
 const padAlong = (pad: Insets, dim: Dimension): number => pad[LEADING[dim]] + pad[TRAILING[dim]]
 
@@ -125,6 +124,9 @@ const crossOffsetFor = (align: AutoLayout['align'], room: number): number => {
   if (align === 'end') return room
   return NONE
 }
+
+const statesNoGrowth = (node: FomNode): boolean =>
+  node.sizing === null || (node.sizing.h === null && node.sizing.v === null)
 
 const sayNoSizing = (node: FomNode): Unevaluable => ({
   key: node.key,
@@ -266,7 +268,7 @@ const evaluateLaidOut = (input: {
 }
 
 const evaluate = (node: FomNode, assigned: Assigned, laidOut: boolean, found: Unevaluable[]): FomNode => {
-  if (laidOut && node.sizing === null) found.push(sayNoSizing(node))
+  if (laidOut && statesNoGrowth(node)) found.push(sayNoSizing(node))
   if (node.reflow !== null && node.reflow.minChildWidth === null) found.push(sayNoReflowWidth(node))
   const layout = node.autoLayout
   if (layout !== null) return evaluateLaidOut({node, layout, assigned, found})

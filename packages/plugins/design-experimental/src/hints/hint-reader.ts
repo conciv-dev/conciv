@@ -19,6 +19,7 @@ import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import type {Effect} from './effect.js'
 import type {Media} from './media.js'
 import type {CornerRadius, Radius} from './radius.js'
+import type {Fixed, FixedSize, SizeAxis} from './size.js'
 import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type} from './type.js'
@@ -43,6 +44,7 @@ import type {
   CssomNode,
   DomNode,
   FomEffect,
+  FomKind,
   FomNode,
   FomReflow,
   FomShadow,
@@ -509,7 +511,8 @@ const GROWTH_WORDS: Readonly<Record<string, string>> = {fill: 'FILL', hug: 'HUG'
 const readGrowthWord = (input: {readonly node: FomNode; readonly parent: FomNode}): string | null => {
   const layout = input.parent.autoLayout
   const sizing = input.node.sizing
-  if (layout !== null && sizing !== null) return GROWTH_WORDS[layout.axis === 'row' ? sizing.h : sizing.v] ?? null
+  const grows = layout === null ? null : (sizing?.[layout.axis === 'row' ? 'h' : 'v'] ?? null)
+  if (grows !== null) return GROWTH_WORDS[grows] ?? null
   return input.node.constraints?.horizontal === 'stretch' ? 'STRETCH' : null
 }
 
@@ -735,6 +738,81 @@ const readRounded = (input: {
     corners: [stand, ...corners.slice(ONCE)],
   }
   return [...refused, radius]
+}
+
+const WIDTH: SizeAxis = 'width'
+
+const HEIGHT: SizeAxis = 'height'
+
+type FixedAxis = {readonly axis: SizeAxis; readonly growth: 'h' | 'v'; readonly dim: 'w' | 'h'}
+
+export const FIXED_AXES: readonly FixedAxis[] = [
+  {axis: WIDTH, growth: 'h', dim: 'w'},
+  {axis: HEIGHT, growth: 'v', dim: 'h'},
+]
+
+const STATES_A_SIZE: readonly FomKind[] = ['frame', 'instance', 'component']
+
+export const fixesTheAxis = (input: {
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly axis: FixedAxis
+}): boolean => {
+  const {node, parent, axis} = input
+  if (!STATES_A_SIZE.includes(node.kind) || node.sizing?.[axis.growth] !== 'fixed') return false
+  return parent === null || node.box[axis.dim] <= parent.box[axis.dim] + lengthPx
+}
+
+const readFixedSize = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly dom: DomNode
+}): readonly Hint[] => {
+  const sizedBy = (px: number, axis: SizeAxis): Token | Escape | null => {
+    const amounted = readAmounted({
+      resolved: input.reading.resolver.resolve({
+        value: {property: axis, px},
+        dialect: input.reading.dialect,
+        unit: input.reading.unit,
+      }),
+      target: input.target,
+      design: input.design,
+      property: axis,
+    })
+    if (amounted === null) return null
+    if ('escape' in amounted) return amounted.escape
+    if (typeof amounted.amount === 'string')
+      return escapes({
+        target: input.target,
+        design: input.design,
+        property: axis,
+        px,
+        why: `the project answers ${axis} with ${amounted.amount}, a relation, and a fixed ${axis} is a number`,
+      })
+    return amounted.amount
+  }
+  const asked = FIXED_AXES.flatMap((one) => {
+    if (!fixesTheAxis({node: input.node, parent: input.parent, axis: one})) return []
+    const px = input.node.box[one.dim]
+    if (Math.abs(input.dom.box[one.dim] - px) <= lengthPx) return []
+    return [{axis: one.axis, said: sizedBy(px, one.axis)}]
+  })
+  const refused = asked.flatMap(({said}) => (said !== null && 'kind' in said ? [said] : []))
+  const fixed = asked.flatMap(({axis, said}): readonly Fixed[] =>
+    said !== null && !('kind' in said) ? [{axis, size: said}] : [],
+  )
+  const [stand] = fixed
+  if (stand === undefined) return refused
+  const size: FixedSize = {
+    kind: 'size',
+    target: input.target,
+    design: input.design,
+    fixed: [stand, ...fixed.slice(ONCE)],
+  }
+  return [...refused, size]
 }
 
 const readSays = (input: {
@@ -1093,8 +1171,6 @@ const readEffect = (input: {
   return [hint]
 }
 
-const HEIGHT = 'height'
-
 const readRatio = (box: Box): Ratio | null =>
   box.w > NO_LENGTH && box.h > NO_LENGTH ? `${String(box.w)} / ${String(box.h)}` : null
 
@@ -1234,6 +1310,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readMedia({reading, target, design, node, dom}),
       ...readStroke({reading, target, design, node, style}),
       ...readRounded({reading, target, design, node, style}),
+      ...readFixedSize({reading, target, design, node, parent: parents.get(key) ?? null, dom}),
       ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
       ...readControl({target, design, node, dom}),
