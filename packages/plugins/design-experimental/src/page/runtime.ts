@@ -1,26 +1,14 @@
-import type {CssomNode, DomNode} from '../model/nodes.js'
+import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 import type {Unserved} from '../model/tree.js'
 import {readCssom} from './cssom-reader.js'
 import {readDom} from './dom-reader.js'
 import {establishIntervals, readingPlan, widthRange, PROBE_BUDGET, WIDTH_RANGE, type WidthRun} from './intervals.js'
-import type {MeasureInput, Taken} from './measurement.js'
+import type {MeasureInput, Measurement, Taken, WholeReading} from './measurement.js'
+import {statedIntervals} from './reply.js'
 import {openMirror, type MirrorSlot} from './mirror.js'
 import {printStructure} from './print.js'
 import {readStamps} from './stamp-reader.js'
-import type {PageStamp, Stamping, StampsInput} from './stamps.js'
-
-export type PageMeasurement = {
-  readonly measured: readonly {
-    readonly width: number
-    readonly interval: WidthRun
-    readonly dom: DomNode
-    readonly cssom: readonly CssomNode[]
-    readonly stamps: readonly PageStamp[]
-    readonly taken: Taken
-  }[]
-  readonly unserved: readonly Unserved[]
-  readonly probes: number
-}
+import type {Stamping, StampsInput} from './stamps.js'
 
 export type PageTools = {
   readonly mirror: MirrorSlot
@@ -42,7 +30,7 @@ const readRoot = (input: {
   readonly width: number
   readonly interval: WidthRun
   readonly taken: Taken
-}): PageMeasurement['measured'][number] => {
+}): WholeReading => {
   const {root} = input
   const dom = readDom({root})
   const cssom = readCssom({element: root})
@@ -69,7 +57,10 @@ const oncePerWidth = (rows: readonly Unserved[]): readonly Unserved[] => [
   ...new Map(rows.map((row) => [row.width, row])).values(),
 ]
 
-export const measurePage = async (input: MeasureInput, page: PageTools): Promise<PageMeasurement> => {
+const framed = (unserved: readonly Unserved[], probes: number): number =>
+  new TextEncoder().encode(JSON.stringify({measured: [], unserved, probes})).length
+
+export const measurePage = async (input: MeasureInput, page: PageTools): Promise<Measurement> => {
   const live = document.documentElement.clientWidth
   const height = side(document.documentElement.clientHeight)
   const instead = live > NOTHING ? live : null
@@ -96,7 +87,7 @@ export const measurePage = async (input: MeasureInput, page: PageTools): Promise
     },
   })
   for (const gap of search.unestablished) refusals.push({width: gap.from, instead, reason: gap.reason})
-  const measured: PageMeasurement['measured'][number][] = []
+  const measured: WholeReading[] = []
   for (const planned of readingPlan({intervals: search.intervals, asked, live})) {
     const opened = await served(planned.width)
     if (opened !== null)
@@ -104,11 +95,13 @@ export const measurePage = async (input: MeasureInput, page: PageTools): Promise
         readRoot({root: opened.root, width: planned.width, interval: planned.interval, taken: opened.taken}),
       )
   }
-  const unserved = oncePerWidth(refusals)
   const fallback = instead ?? range.from
-  if (measured.length === NOTHING && unserved.length > NOTHING)
+  if (measured.length === NOTHING && refusals.length > NOTHING)
     measured.push(readRoot({root: document.body, width: fallback, interval: degenerate(fallback), taken: LIVE}))
-  return {measured, unserved, probes: search.probes}
+  const budget = WS_RPC_PAYLOAD_BUDGET_BYTES - framed(refusals, search.probes)
+  const sent = statedIntervals({readings: measured, budget, instead})
+  refusals.push(...sent.unserved)
+  return {measured: sent.stated, unserved: oncePerWidth(refusals), probes: search.probes}
 }
 
 export const stampedPage = (_input: StampsInput): Stamping => ({stamps: [...readStamps({root: document.body})]})

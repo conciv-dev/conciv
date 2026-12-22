@@ -32,6 +32,7 @@
   "dependencies": {
     "@conciv/plugin-tanstack": "workspace:^",
     "@conciv/protocol": "workspace:^",
+    "@conciv/types": "workspace:^",
     "@effect/sql-sqlite-node": "catalog:",
     "@marcbachmann/cel-js": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
@@ -78,6 +79,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 232
+    "testBudget": 235
   }
 }
