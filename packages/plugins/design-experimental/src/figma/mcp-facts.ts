@@ -6,6 +6,7 @@ import {readTextCase, type TextRun, type Typography} from '../model/typography.j
 import type {McpStyles} from './mcp-context.js'
 
 export type McpFacts = {
+  readonly clips: boolean
   readonly autoLayout: AutoLayout | null
   readonly radius: Corners | null
   readonly fills: readonly FomPaint[]
@@ -131,6 +132,10 @@ const namedBy = (classes: readonly string[], named: Readonly<Record<string, Flow
   return word === undefined ? null : (named[word] ?? null)
 }
 
+const CLIPPING: readonly string[] = ['overflow-clip', 'overflow-hidden']
+
+const readClips = (classes: readonly string[]): boolean => classes.some((word) => CLIPPING.includes(word))
+
 const readAutoLayout = (classes: readonly string[], styled: readonly Styled[]): AutoLayout | null => {
   if (!classes.includes('flex')) return null
   const justify = classes.find((one) => JUSTIFIES[one] !== undefined)
@@ -212,6 +217,7 @@ const readVariables = (
 export const readMcpFacts = (styles: McpStyles, names: Readonly<Record<string, string>>): McpFacts => {
   const styled = styledWords(styles.classes)
   return {
+    clips: readClips(styles.classes),
     autoLayout: readAutoLayout(styles.classes, styled),
     radius: readCorners(styled),
     fills: readFills(styled),

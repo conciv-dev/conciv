@@ -43,7 +43,7 @@ describe('the Figma desktop server is still reading a cold file when the bound o
         how: 'uncarried',
         door: FIGMA_DESKTOP_DOOR,
         call: 'get_design_context',
-        facts: ['clips', 'stroke', 'effects', 'opacity', 'reflow', 'sizing', 'constraints'],
+        facts: ['stroke', 'effects', 'opacity', 'reflow', 'sizing', 'constraints'],
       },
       {
         how: 'bounded',
