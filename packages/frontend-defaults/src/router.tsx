@@ -20,6 +20,7 @@ import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
 import {RouteError} from './shell/route-error.js'
 import {SessionNotFound} from './shell/session-not-found.js'
+import {ownedInvalidate} from './lib/navigate.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
@@ -66,6 +67,7 @@ const neverRestoresScroll = (): boolean => false
 
 export function createConcivRouter() {
   const log = useLog()
+
   const queryClient = useQueryClient()
   const sessions = useSessions()
   const drafts = useDrafts()
@@ -98,6 +100,7 @@ export function createConcivRouter() {
     },
   })
   router.update({...router.options, scrollRestoration: neverRestoresScroll})
+  const invalidate = ownedInvalidate(router.invalidate, {log, action: 'router'})
   if (typeof window !== 'undefined') window.__TSR_ROUTER__ = hostRouter
   const shownSessions = (): string[] =>
     uniq(
@@ -123,7 +126,7 @@ export function createConcivRouter() {
         if (status === 'revoked') void drafts.forgetLocalDrafts()
         if (status !== 'trusted' || previous === 'trusted') return
         void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
-        void router.invalidate()
+        invalidate()
         sweepGoneDrafts()
       }),
     )

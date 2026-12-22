@@ -1,4 +1,4 @@
-import {Outlet, createFileRoute, useRouter} from '@tanstack/solid-router'
+import {Outlet, createFileRoute} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
 import {useSettings} from '../app/preferences-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
@@ -20,6 +20,7 @@ import {
   panelStyle,
   type PanelLook,
 } from '../shell/panel/place.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 function PluginServerCover(props: ParentProps) {
   const servers = usePluginServers()
@@ -73,12 +74,12 @@ function PanelLayout(): JSX.Element {
     return place.sheet() ? 'sheet' : 'float'
   }
   usePanelMotion({open, panel: place.element, morphing: place.morphing})
-  const router = useRouter()
+  const {navigate} = useWidgetAddress('panel-escape')
   const exitSettings = useSettingsExitLink()
   const escape = leaveOnEscape(() => {
     if (!open()) return
     const settings = exitSettings()
-    if (settings) return void router.navigate(settings)
+    if (settings) return navigate(settings)
     void panel.verbs.close()
   })
 

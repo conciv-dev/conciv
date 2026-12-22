@@ -24,6 +24,7 @@ import {useRoutedSessions} from '../lib/routed-sessions.js'
 import {createSimpleContext} from './simple-context.js'
 import {widgetErrors} from '@conciv/errors'
 import type {SessionRun} from '@conciv/frontend-plugin-api'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 type PaneActivity = 'unmounted' | 'idle' | 'running'
 
@@ -87,6 +88,7 @@ function makeLiveSessions(): LiveSessions {
   const keepDraft = makeDraftWriteChain()
   const notifyReturnFailed = () => notices.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
   const router = useRouter()
+  const {navigate} = useWidgetAddress('sessions')
   const [state, setState] = createStore<{
     openers: Accessor<string>[]
     runs: Record<string, RunWatch>
@@ -113,7 +115,7 @@ function makeLiveSessions(): LiveSessions {
 
   const leaveNewChat = (sessionId: string): void => {
     if (router.state.location.search.new !== sessionId) return
-    void router.navigate({to: '.', search: (prev) => ({...prev, new: undefined}), replace: true})
+    navigate({to: '.', search: (prev) => ({...prev, new: undefined}), replace: true})
   }
 
   const start = (sessionId: string, lifecycle: RunLifecycle) => {

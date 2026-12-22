@@ -1,4 +1,4 @@
-import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
+import {createLazyFileRoute} from '@tanstack/solid-router'
 import {Show, type JSX} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
 import {useConnected, useEngine} from '../app/engine-provider.js'
@@ -6,11 +6,12 @@ import {Icon} from '@conciv/ui-kit-chat'
 import {Empty} from '@conciv/ui-kit-system'
 import {LoadingState} from '@internal/frontend-app-api/plugin/plugin-loader'
 import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 export const Route = createLazyFileRoute('/panel/connect')({component: ConnectRoute})
 
 function ConnectRoute(): JSX.Element {
-  const router = useRouter()
+  const {navigate} = useWidgetAddress('connect')
   const {engine, servers: serversMode, bind} = useEngine()
   const connected = useConnected()
   const servers = usePluginServers()
@@ -23,7 +24,7 @@ function ConnectRoute(): JSX.Element {
     {equals: (previous, next) => previous.apiBase === next.apiBase && previous.token === next.token},
   )
 
-  createKeyed(connected, () => void router.navigate({to: '/panel', search: {open: true}, replace: true}))
+  createKeyed(connected, () => navigate({to: '/panel', search: {open: true}, replace: true}))
 
   return (
     <Show
