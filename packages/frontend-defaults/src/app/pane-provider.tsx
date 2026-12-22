@@ -3,11 +3,12 @@ import {useRouter} from '@tanstack/solid-router'
 import {useQueryClient} from '@conciv/client'
 import type {SessionMeta} from '@conciv/protocol'
 import {useAnnounce} from '../shell/notice-context.js'
-import {useLiveSessions, usePaneChat} from './context.js'
+import {useLiveSessions, usePaneChat} from './live-sessions.js'
 import {useRpc} from './engine-provider.js'
 import {PaneContext, createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {createPaneStatus} from './pane-status.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 export function PaneProvider(props: {
   sessionId: string
@@ -20,6 +21,7 @@ export function PaneProvider(props: {
   const queryClient = useQueryClient()
   const announce = useAnnounce()
   const router = useRouter()
+  const {navigate} = useWidgetAddress('pane')
 
   const chat = usePaneChat(() => props.sessionId)
   const {status} = createPaneStatus({chat, ranBefore: () => (props.session?.lastRunAt ?? null) !== null})
@@ -40,11 +42,11 @@ export function PaneProvider(props: {
         props.onNewSession()
         return
       }
-      void router.navigate({to: '/panel'})
+      navigate({to: '/panel', search: {open: true}})
     },
     replaceSession: async (sessionId) => {
       if (props.onReplaceSession) return props.onReplaceSession(sessionId)
-      await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId}})
+      await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId, open: true}})
     },
     chat,
     session: () => props.session,

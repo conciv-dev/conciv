@@ -7,9 +7,10 @@ import rule from '../../src/test-file-budget.js'
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester()
+const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url))
+const tester = new RuleTester({cwd: repoRoot})
 const root = fileURLToPath(new URL('../fixtures/test-file-budget', import.meta.url))
-const options = [{packages: [`${relative(process.cwd(), root)}/*`]}]
+const options = [{packages: [`${relative(repoRoot, root)}/*`]}]
 const within = `${root}/within`
 const over = `${root}/over`
 const misplaced = `${root}/misplaced`
@@ -44,7 +45,7 @@ tester.run('test-file-budget', rule, {
         {
           messageId: 'missingFolders',
           data: {
-            packageDirectory: relative(process.cwd(), bare),
+            packageDirectory: relative(repoRoot, bare),
             folders: 'test/it, test/e2e, test/fixtures, test/utils',
           },
         },
@@ -55,9 +56,7 @@ tester.run('test-file-budget', rule, {
       code,
       options,
       filename: `${over}/test/it/c.it.test.ts`,
-      errors: [
-        {messageId: 'overSources', data: {packageDirectory: relative(process.cwd(), over), count: 3, sources: 2}},
-      ],
+      errors: [{messageId: 'overSources', data: {packageDirectory: relative(repoRoot, over), count: 3, sources: 2}}],
     },
     {
       name: 'a test file under src',

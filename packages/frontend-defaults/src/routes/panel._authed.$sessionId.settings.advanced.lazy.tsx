@@ -7,7 +7,7 @@ import RotateCcw from 'lucide-solid/icons/rotate-ccw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {useAnnounce} from '../shell/notice-context.js'
 import {usePreferences} from '../app/preferences-provider.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
+import {usePlacement} from '../shell/placement.js'
 import type {PreferenceKey} from '../settings/preferences-schema.js'
 import {ActionRow, Group} from '@internal/frontend-app-api/plugin/settings-layout'
 import {BUTTON_DANGER_FILL, BUTTON_WARN} from '../settings/settings-ui.js'
@@ -25,7 +25,7 @@ function AdvancedSettings(): JSX.Element {
   const preferences = usePreferences()
   const announce = useAnnounce()
   const search = Route.useSearch()
-  const place = usePanelChrome().place
+  const place = usePlacement()
   const placeReset = useMachine({
     machine: button,
     props: {

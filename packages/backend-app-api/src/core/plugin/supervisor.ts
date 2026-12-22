@@ -1,4 +1,4 @@
-import {Cause, Context, Effect, Layer, Option, Queue, Schema, Stream} from 'effect'
+import {Cause, Context, Effect, Layer, Option, Path, Queue, Schema, Stream} from 'effect'
 import {EvlogError} from 'evlog'
 import * as PluginSchema from '@conciv/protocol/schema/plugin'
 import * as ConfigPluginSource from '../config/plugin/source.js'
@@ -25,6 +25,10 @@ const noBuiltins = (): Builtins => ({pre: [], post: [], guarded: new Set()})
 const isLoadError = (error: unknown): error is EvlogError =>
   EvlogError.isEvlogError(error) && pluginHostErrors._codes.some((code) => code === error.code)
 
+type Loaded =
+  | Effect.Success<ReturnType<Effect.Success<ReturnType<typeof PluginModule.make>>['load']>>
+  | {readonly error: string; readonly ref: string}
+
 const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
   modules: Effect.Success<ReturnType<typeof PluginModule.make>>,
   pre: readonly Plugin.Generation[],
@@ -33,7 +37,19 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
   install: boolean,
   running: ReadonlyMap<string, Plugin.Generation>,
   guarded: ReadonlySet<string>,
+  reused?: ReadonlyMap<string, Loaded>,
 ) {
+  const loadTarget = (operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>) =>
+    modules.load(operation, {install, running: running.get(operation.target)?.features}).pipe(
+      Effect.catchCause((cause) => {
+        const ref = `err_${crypto.randomUUID().slice(0, 8)}`
+        const error = Cause.squash(cause)
+        return Log.warn('failed to load plugin', {target: operation.target, ref, detail: Cause.pretty(cause)}).pipe(
+          Effect.as({error: isLoadError(error) ? error.message : 'Plugin failed to load', ref}),
+        )
+      }),
+    )
+  const loads = new Map<string, Loaded>()
   const matches = (selector: string, target: string) =>
     selector === '*' || (selector.endsWith('.*') ? target.startsWith(selector.slice(0, -1)) : selector === target)
   const definitions = [...pre, ...post]
@@ -42,13 +58,16 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
   const pending = new Set<string>()
   const failures = new Map<string, Plugin.Failure>()
   const plugins = () => [...definitions, ...packages.values()]
+  const disable = (selector: string) => {
+    if (selector === '*') failures.clear()
+    plugins()
+      .filter((plugin) => matches(selector, plugin.id) && !guarded.has(plugin.id))
+      .forEach((plugin) => enabled.delete(plugin.id))
+  }
 
   for (const operation of operations) {
     if (operation.type === 'remove') {
-      if (operation.target === '*') failures.clear()
-      plugins()
-        .filter((plugin) => matches(operation.target, plugin.id) && !guarded.has(plugin.id))
-        .forEach((plugin) => enabled.delete(plugin.id))
+      disable(operation.target)
       continue
     }
 
@@ -63,15 +82,9 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
       continue
     }
 
-    const plugin = yield* modules.load(operation, {install}).pipe(
-      Effect.catchCause((cause) => {
-        const ref = `err_${crypto.randomUUID().slice(0, 8)}`
-        const error = Cause.squash(cause)
-        return Log.warn('failed to load plugin', {target: operation.target, ref, cause}).pipe(
-          Effect.as({error: isLoadError(error) ? error.message : 'Plugin failed to load', ref}),
-        )
-      }),
-    )
+    const retained = packages.get(operation.target) ?? running.get(operation.target)
+    const plugin = reused?.get(operation.target) ?? (yield* loadTarget(operation))
+    loads.set(operation.target, plugin)
     if ('blocked' in plugin) {
       const previous = packages.get(operation.target)
       if (previous) enabled.delete(previous.id)
@@ -89,7 +102,6 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
         state: {status: 'failed', error: plugin.error, ref: plugin.ref},
         features: {server: true},
       })
-      const retained = packages.get(operation.target) ?? running.get(operation.target)
       if (!retained) continue
       packages.set(operation.target, retained)
       enabled.add(retained.id)
@@ -120,6 +132,7 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
   const duplicate = (plugin: Plugin.Generation, index: number) =>
     ordered.findIndex((other) => other.id === plugin.id) !== index
   return {
+    loads,
     plugins: ordered.filter((plugin, index) => !duplicate(plugin, index)),
     packages: new Map([...packages].filter(([, plugin]) => enabled.has(plugin.id))),
     failures: [
@@ -137,6 +150,7 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
+    const path = yield* Path.Path
     const registry = yield* Plugin.Service
     const logSettings = yield* LogSettings.Service
     const sdk = yield* SdkPlugins.Service
@@ -160,7 +174,7 @@ export const layer = Layer.effectDiscard(
       const current = ++generation
       const pre = [...internal.pre, ...instance.builtin.pre(), ...sdk.all(), ...instance.all()]
       const post = [...internal.post, ...instance.builtin.post()]
-      const operations = yield* sources.operations()
+      const operations = yield* sources.operations(new Set(running.keys()))
       const immediate = yield* resolve(modules, pre, post, operations, false, running, internal.guarded)
       const source = (source: Plugin.Source) =>
         source.type === 'package'
@@ -177,7 +191,16 @@ export const layer = Layer.effectDiscard(
         )
       yield* apply(immediate)
       const resolved = immediate.pending.length
-        ? yield* resolve(modules, pre, post, operations, true, running, internal.guarded)
+        ? yield* resolve(
+            modules,
+            pre,
+            post,
+            operations,
+            true,
+            running,
+            internal.guarded,
+            new Map([...immediate.loads].filter(([target]) => path.isAbsolute(target))),
+          )
         : immediate
       if (resolved !== immediate) yield* apply(resolved)
       running = resolved.packages

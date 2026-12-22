@@ -1,3 +1,4 @@
+import {TABS_LIST_TOOLS} from '@conciv/errors'
 import {defineErrorCatalog} from 'evlog'
 
 export const tanstackErrors = /* @__PURE__ */ defineErrorCatalog('tanstack', {
@@ -24,15 +25,15 @@ export const tanstackErrors = /* @__PURE__ */ defineErrorCatalog('tanstack', {
   },
   PAGE_PENDING: {
     message: 'The page plugin is still starting in this tab; no action ran.',
-    fix: 'Call browser_tabs.list once it finishes starting, then retry.',
+    fix: `List the tabs ${TABS_LIST_TOOLS} once it finishes starting, then retry.`,
   },
   PAGE_DISABLED: {
     message: 'The page plugin is disabled in this tab, so TanStack cannot read the React tree; no action ran.',
-    fix: 'Ask the user to enable the page plugin, then call browser_tabs.list.',
+    fix: `Ask the user to enable the page plugin, then list the tabs ${TABS_LIST_TOOLS}.`,
   },
   PAGE_FAILED: {
     message: 'The page plugin failed to start in this tab, so TanStack cannot read the React tree; no action ran.',
-    fix: 'Ask the user to reload the page, then call browser_tabs.list.',
+    fix: `Ask the user to reload the page, then list the tabs ${TABS_LIST_TOOLS}.`,
   },
   ROUTER_NOT_FOUND: {message: 'TanStack router not found on page'},
   QUERY_CLIENT_NOT_FOUND: {message: 'TanStack QueryClient not found on page'},

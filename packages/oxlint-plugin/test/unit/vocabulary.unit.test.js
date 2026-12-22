@@ -5,7 +5,7 @@ import {bannedVocabulary, corePurity, noOfSuffix} from '../../src/vocabulary.js'
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester()
+const tester = new RuleTester({cwd: '/repo'})
 const appFile = '/repo/packages/app/src/view.ts'
 
 tester.run('banned-vocabulary', bannedVocabulary, {
@@ -102,6 +102,27 @@ tester.run('no-of-suffix', noOfSuffix, {
       code: 'function approvalAskOf() {}',
       filename: appFile,
       errors: [{messageId: 'banned', data: {name: 'approvalAskOf'}}],
+    },
+  ],
+})
+
+const exemptLookalikeCheckout = '/Users/someone/packages/oxlint-plugin/src/aidx'
+const lookalikeTester = new RuleTester({cwd: exemptLookalikeCheckout})
+
+lookalikeTester.run('banned-vocabulary in a checkout under an exempt path', bannedVocabulary, {
+  valid: [
+    {
+      name: 'the exempt package of the checkout',
+      code: 'const bridge = 1',
+      filename: `${exemptLookalikeCheckout}/packages/oxlint-plugin/src/rule.js`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a file the folders above must not exempt',
+      code: 'const bridge = 1',
+      filename: `${exemptLookalikeCheckout}/packages/app/src/view.ts`,
+      errors: [{messageId: 'banned', data: {name: 'bridge', term: 'bridge'}}],
     },
   ],
 })

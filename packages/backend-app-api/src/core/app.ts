@@ -9,11 +9,11 @@ export interface Info {
 
 export const Service = Context.Service<Info>('@conciv/App')
 
-export function make(input: Partial<Info> = {}): Info {
+export function make(input: Partial<Info> & Pick<Info, 'inspectable'>): Info {
   return {
     name: input.name ?? 'conciv',
     version: input.version ?? 'unknown',
     channel: input.channel ?? 'unknown',
-    inspectable: input.inspectable ?? (() => false),
+    inspectable: input.inspectable,
   }
 }

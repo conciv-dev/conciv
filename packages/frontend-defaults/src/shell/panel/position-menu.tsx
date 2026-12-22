@@ -7,7 +7,7 @@ import PanelTop from 'lucide-solid/icons/panel-top'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import {Menu} from '@conciv/ui-kit-system'
 import {z} from 'zod'
-import type {PanelPlace} from './place.js'
+import type {Placement} from '../placement.js'
 
 const MENU_LABEL = 'Panel position'
 const ICON_STROKE = 1.75
@@ -23,12 +23,12 @@ export const POSITIONS: {value: Position; label: string; icon: typeof PanelTop}[
   {value: 'right', label: 'Right', icon: PanelRight},
 ]
 
-export function readPosition(place: PanelPlace): Position {
+export function readPosition(place: Placement): Position {
   const settled = place.api().value
   return settled.kind === 'docked' ? settled.edge : 'float'
 }
 
-export function chooseDock(options: {place: PanelPlace; value: string}): void {
+export function chooseDock(options: {place: Placement; value: string}): void {
   const parsed = PositionSchema.safeParse(options.value)
   if (!parsed.success) return
   const api = options.place.api()
@@ -38,7 +38,7 @@ export function chooseDock(options: {place: PanelPlace; value: string}): void {
 
 type TriggerProps = Required<Pick<ComponentProps<typeof Menu.Trigger>, 'asChild'>>
 
-export function PositionMenu(props: TriggerProps & {place: PanelPlace; onValueChange?: () => void}): JSX.Element {
+export function PositionMenu(props: TriggerProps & {place: Placement; onValueChange?: () => void}): JSX.Element {
   return (
     <Menu.Root positioning={{placement: 'bottom-end'}}>
       <Menu.Trigger asChild={props.asChild} />

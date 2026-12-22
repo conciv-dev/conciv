@@ -7,6 +7,24 @@ export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host'
     why: 'The package has no server or ./plugin-experimental export.',
     fix: 'Check the plugin name in the config, and that the package exports a plugin entry.',
   },
+  TARGET_UNREADABLE: {
+    status: 404,
+    message: ({target}: {target: string}) => `The plugin target ${target} can't be read`,
+    why: 'Its path was missing or unreadable while the plugin loaded.',
+    fix: 'Check the plugin path in the config, and that the build that writes it finished.',
+  },
+  TARGET_READ_FAILED: {
+    status: 500,
+    message: ({target}: {target: string}) => `Reading the plugin target ${target} failed`,
+    why: 'The filesystem refused the read: a permission, a device or an I/O error, not a missing path.',
+    fix: 'Check the permissions and the device of the plugin path, then load it again.',
+  },
+  ENTRYPOINT_UNLOADABLE: {
+    status: 500,
+    message: ({entry}: {entry: string}) => `The plugin entry ${entry} can't be imported`,
+    why: 'Importing it threw: its code failed to parse or run, or something it imports is missing.',
+    fix: 'Rebuild the plugin and fix the error its import threw, then load it again.',
+  },
   EXPERIMENTAL_UNREADABLE: {
     message: ({entry}: {entry: string}) => `The ./plugin-experimental file ${entry} can't be read`,
   },

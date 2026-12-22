@@ -37,6 +37,7 @@ export function isCancelledError(_) {}
 export function isEngineUnreachable(_) {}
 export function isReachabilityError(_) {}
 export function keepPreviousData(_) {}
+export function latest(_, _) {}
 export function makeBrowserEngineConnection(_, _) {}
 export function makeEngineRpcClient(_, _) {}
 export function makeQueryUtils(_, _) {}

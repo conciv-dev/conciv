@@ -1,4 +1,5 @@
 import {describe, it} from 'vitest'
+import {relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {RuleTester} from 'oxlint/plugins-dev'
 import rule from '../../src/no-color-literal.js'
@@ -8,7 +9,7 @@ RuleTester.it = it
 
 const cwd = fileURLToPath(new URL('../..', import.meta.url))
 const tester = new RuleTester({cwd})
-const filename = '/repo/packages/ui-kit-system/src/chip.tsx'
+const filename = `${cwd}packages/ui-kit-system/src/chip.tsx`
 const tokens = ['test/fixtures/no-color-literal/tokens.css', 'test/fixtures/no-color-literal/chat-tokens.css']
 const options = [{tokens, allow: []}]
 const allowed = [{tokens, allow: [{file: 'packages/ui-kit-system/src/chip.tsx', reason: 'draws on the host page'}]}]
@@ -91,6 +92,26 @@ tester.run('no-color-literal', rule, {
       options,
       filename,
       errors: [{messageId: 'unknownToken'}],
+    },
+  ],
+})
+
+const dotCwd = '/Users/someone/.herdr/worktrees/aidx/a-branch'
+const dotTester = new RuleTester({cwd: dotCwd})
+const dotFilename = `${dotCwd}/packages/mascot/src/art/clawd.ts`
+const dotTokens = tokens.map((token) => relative(dotCwd, `${cwd}${token}`))
+const dotAllowed = [{tokens: dotTokens, allow: [{file: 'packages/mascot/src/**', reason: 'mascot art'}]}]
+const dotDenied = [{tokens: dotTokens, allow: []}]
+
+dotTester.run('no-color-literal in a checkout under a dot directory', rule, {
+  valid: [{name: 'an allowed file', code: "const A = '#d7263d'", options: dotAllowed, filename: dotFilename}],
+  invalid: [
+    {
+      name: 'a file no entry allows',
+      code: "const A = '#d7263d'",
+      options: dotDenied,
+      filename: dotFilename,
+      errors: [{messageId: 'colorLiteral'}],
     },
   ],
 })

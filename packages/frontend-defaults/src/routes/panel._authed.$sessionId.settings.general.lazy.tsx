@@ -3,7 +3,7 @@ import {Show, type JSX} from 'solid-js'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
 import type {LogLevel} from '@conciv/types/config-types'
 import {useHostTheme, usePreferences} from '../app/preferences-provider.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
+import {usePlacement} from '../shell/placement.js'
 import {POSITIONS, chooseDock, readPosition} from '../shell/panel/position-menu.js'
 import {SelectRow} from '../settings/setting-fields.js'
 import {PreferencesForm} from '../settings/preferences-form.js'
@@ -44,7 +44,7 @@ export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/gen
 function GeneralSettings(): JSX.Element {
   const theme = useHostTheme()
   const preferences = usePreferences()
-  const place = usePanelChrome().place
+  const place = usePlacement()
   const launchers = () =>
     preferences.launcher() === 'native' ? [{value: 'native', label: 'Native'}, ...WEB_LAUNCHERS] : WEB_LAUNCHERS
   return (

@@ -32,8 +32,8 @@ or any `settings.set`), the config's `logLevel` and `logRedact`, then `error` an
 `@conciv/types/config-types`). The environment is read once with the rest of the engine's env (`engine/config.ts`), and a
 value that does not decode fails the start with a config error naming the variable. The engine reads the two settings
 files before observability starts (`savedLogs` in `@conciv/home/log-settings`, the one reader every Node logger uses), so a saved setting applies
-from the first log line, and follows every later change to either file without a restart: `settings.logs` (`engine/settings/settings-storage.ts`)
-is a stream of the effective value, which `LogSettings.follow` (`log-settings.ts` of `@internal/log/server`) runs in the
+from the first log line, and follows every later change to either file without a restart, including an edit made outside the engine, which its watch reloads, and a settings file first created after the engine started, since each scope's settings folder is watched for that one file name rather than the file itself: `settings.logs` (`engine/settings/settings-storage.ts`)
+is a stream of the effective value over the settings service's own change feed (a file that cannot be read opens as an empty layer and keeps its watch, so repairing it revives the stream rather than needing a restart), which `LogSettings.follow` (`log-settings.ts` of `@internal/log/server`) runs in the
 observability scope, applying it to this engine's own evlog options before it publishes the value on
 `LogSettings.changes`. The engine never calls evlog's `initLogger`: evlog's global config belongs to the process that
 hosts the engine (the bundler host, `conciv-try`, the CLI), which sets the terminal's format and its own level, so two

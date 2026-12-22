@@ -1,147 +1,48 @@
-import {
-  Outlet,
-  createRootRouteWithContext,
-  retainSearchParams,
-  stripSearchParams,
-  useLocation,
-  useMatchRoute,
-  useRouterState,
-  getRouteApi,
-  useRouter,
-  type AnyRouter,
-} from '@tanstack/solid-router'
-import {useQueryClient} from '@conciv/client'
+import {Outlet, createRootRouteWithContext, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount, type Accessor} from 'solid-js'
-import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
-import {SYSTEM_MOVE} from '@internal/storage-history'
-import type {PanelDefinition} from '@conciv/protocol/widget'
-import {
-  DOCK_REVEAL_EVENT,
-  PANEL_TOGGLED_EVENT,
-  type WidgetDockRevealDetail,
-  type WidgetPanelToggledDetail,
-} from '@conciv/types/event-bus'
+import {Show, onCleanup} from 'solid-js'
 import type {ConcivRouterContext} from '../router.js'
-import {hostEvents, usePlatform} from '../app/platform.js'
+import {usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {AppContext, useLiveSessions, type AppContextValue} from '../app/context.js'
-import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
-import {makeLiveSessions} from '../app/live-sessions.js'
-import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
-import {useLogin} from '../app/login-provider.js'
-import {followCoreAttention} from '../app/attention-sources.js'
-import {followActingNotice} from '../app/acting-notice.js'
-import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
+import {useHostTheme, usePreferences} from '../app/preferences-provider.js'
+import {LiveSessionsProvider} from '../app/live-sessions.js'
+import {useEngine} from '../app/engine-provider.js'
+import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {engineLock} from '../app/reachability.js'
-import {useAnnounce, useNotices} from '../shell/notice-context.js'
-import type {EmitterRect} from '@conciv/mascot/solid'
-import {createLauncherLayout, type Size} from '../shell/launcher/layout.js'
-import {seedPlace, type Place} from '../shell/launcher/place.js'
-import {createPlace} from '../shell/launcher/place-runner.js'
-import {createPlaceStores} from '../shell/place-stores.js'
-import {createDock} from '../shell/panel/dock.js'
-import type {TriggerEdge} from '../shell/launcher/geometry.js'
-import {createPanelSize} from '../shell/panel/size.js'
-import {type PanelPlace} from '../shell/panel/place.js'
-import {toRawHotkey} from '../lib/hotkey.js'
-import {hostFocusTarget} from '../lib/host-focus.js'
-import {latestQuickExitOptions} from '../lib/quick-search.js'
+import {PlacementProvider, usePlacement} from '../shell/placement.js'
+import {createHostReport} from '../shell/host-report.js'
+import {createShellShortcuts} from '../shell/shortcuts.js'
+import {PanelProvider, usePanel} from '../lib/panel.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
-import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
+import {AddressNotFound} from '../shell/session-not-found.js'
 import '../styles.css'
 import 'virtual:uno.css'
-
-type MoveState = typeof SYSTEM_MOVE | undefined
-
-function setShutter(router: AnyRouter, open: boolean, state?: MoveState): Promise<void> {
-  const value: true | undefined = open ? true : undefined
-  return router.navigate({
-    to: '.',
-    search: (prev: Record<string, unknown>) => ({...prev, open: value}),
-    replace: true,
-    state,
-  })
-}
-
-function openPanelOn(
-  router: AnyRouter,
-  input: {
-    waitingOn: string | undefined
-    onPanel: boolean
-    state: MoveState
-  },
-): Promise<void> {
-  if (input.waitingOn === undefined && input.onPanel) return setShutter(router, true, input.state)
-  if (input.waitingOn)
-    return router.navigate({
-      to: '/panel/$sessionId',
-      params: {sessionId: input.waitingOn},
-      search: {open: true},
-      state: input.state,
-    })
-  return router.navigate({to: '/panel', search: {open: true}, state: input.state})
-}
 
 export const Route = createRootRouteWithContext<ConcivRouterContext>()({
   validateSearch: sessionPickerSearchSchema,
   search: {
     middlewares: [
-      stripSearchParams({sessionSearch: '', allProjects: false}),
+      stripSearchParams({open: false, sessionSearch: '', allProjects: false}),
       retainSearchParams(['open', 'sessionSearch', 'allProjects', 'core', 'settings']),
     ],
   },
   component: AppRoot,
+  notFoundComponent: AddressNotFound,
 })
 
 function AppRoot() {
-  const queryClient = useQueryClient()
-  const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
-  const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
-  const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
-  const notices = useNotices()
-  const {engine, servers, session} = useEngine()
-  const {client: rpc} = useRpc()
-  const connection = () => engine()?.connection
+  const {servers} = useEngine()
   const platform = usePlatform()
   const rootNode = usePageHost().root
-  const timings = platform.timings ?? {}
-
-  const announce = useAnnounce()
-
   const layers = makeLayerStack()
-
-  const sessionFromRoute = (): string | null => {
-    const panel = panelParams()
-    if (panel) return panel.sessionId
-    const pip = pipParams()
-    if (pip) return pip.sessionId
-    const quick = quickSearch()
-    if (!quick) return null
-    return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
-  }
-  session.read = sessionFromRoute
-  const liveSessions = makeLiveSessions({
-    active: sessionFromRoute,
-    rpc,
-    connection,
-    queryClient,
-    announce,
-    notify: notices.notify,
-    timings,
-  })
-
-  const value: AppContextValue = {liveSessions}
 
   return (
     <EnvironmentProvider value={() => rootNode}>
-      <AppContext.Provider value={value}>
+      <LiveSessionsProvider>
         <LayersContext.Provider value={layers}>
           <DialogProvider>
             <PluginRoot
@@ -151,351 +52,43 @@ function AppRoot() {
             >
               <PluginAttachment>
                 <PluginPanelKeys />
-                <RootChrome session={sessionFromRoute} />
+                <PanelProvider>
+                  <PlacementProvider>
+                    <RootChrome />
+                  </PlacementProvider>
+                </PanelProvider>
                 <PluginOverlay />
               </PluginAttachment>
             </PluginRoot>
           </DialogProvider>
         </LayersContext.Provider>
-      </AppContext.Provider>
+      </LiveSessionsProvider>
     </EnvironmentProvider>
   )
 }
 
-function RootChrome(props: {session: () => string | null}) {
-  const platform = usePlatform()
-  const events = hostEvents(platform.host)
-  const settings = useSettings()
+function RootChrome() {
   const theme = useHostTheme()
-  const layers = useLayers()
-  const connected = useConnected()
-  const liveSessions = useLiveSessions()
   const preferences = usePreferences()
-  const router = useRouter()
-  const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const latest =
-    <T,>(pending: () => T, settled: () => T) =>
-    (): T =>
-      routerPending() ? pending() : settled()
-  const sessionMatch = latest(
-    matchRoute({to: '/panel/$sessionId', fuzzy: true, pending: true}),
-    matchRoute({to: '/panel/$sessionId', fuzzy: true}),
-  )
-  const panelIndexMatch = latest(matchRoute({to: '/panel', pending: true}), matchRoute({to: '/panel'}))
-  const panelMatch = (): boolean => Boolean(sessionMatch()) || Boolean(panelIndexMatch())
-  const connectMatch = latest(matchRoute({to: '/panel/connect', pending: true}), matchRoute({to: '/panel/connect'}))
-  const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
-  const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
-  const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
-  const layout = createLauncherLayout()
-  const phone = layout.narrow
-  const sheet = () => settings.surface !== 'dock' && phone()
-  const shutterOpen = useLocation({select: (location) => location.search.open === true})
-  const href = useLocation({select: (location) => location.href})
-  const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
-  const locked = createLoginLocked()
-  const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
-  const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
-  const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
-  const kept = createKeptPlace(seed, layout.viewport)
-  const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
-  const drawer = (): TriggerEdge | null => {
-    const {drag, value} = launcherPlace.api()
-    return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
-  }
-  const dock = createDock({
-    drawer,
-    viewport: layout.viewport,
-    stored: {width: kept.dockWidth, height: kept.dockHeight},
-  })
-  const launcherPlace = createPlace({
-    stored: {
-      value: kept.place.value,
-      save: (value) => {
-        const prior = kept.place.value()
-        kept.place.save(value)
-        if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) {
-          focusWhenShown(() => (value.kind === 'docked' ? tabShown() : launcherVisible()))
-        }
-      },
-    },
-    seed,
-    open: panelOpen,
-    sheet,
-    launcherShown,
-    dockAllowed,
-    magnetic: kept.magnetic.value,
-    panel: panelElement,
-    sizes: () => ({
-      viewport: layout.viewport(),
-      panel: kept.size.value(),
-      sheet: kept.sheet.value(),
-      drawerWidth: dock.size('left'),
-      drawerHeight: dock.size('top'),
-      phone: phone(),
-    }),
-    setOpen: (open) => void (open ? panel.open() : panel.close()),
-  })
-  const tabShown = createMemo(() => launcherPlace.boxes().tab?.shown === true)
-  const launcherVisible = createMemo(() => launcherPlace.boxes().launcher.shown)
-  const focusWhenShown = createReaction(() => (tabShown() ? tabEl : fabEl)?.focus())
-  const panelSize = createPanelSize({
-    layout,
-    boxes: launcherPlace.boxes,
-    sheet,
-    dock,
-    stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
-    isOpen: panelOpen,
-    open: () => void panel.open(),
-    close: () => void panel.close(),
-  })
-  const place: PanelPlace = {
-    layout,
-    dock,
-    size: panelSize,
-    api: launcherPlace.api,
-    boxes: launcherPlace.boxes,
-    band: launcherPlace.band,
-    morphing: launcherPlace.morphing,
-    sheet,
-    positionable: () => dockAllowed() && !phone(),
-    movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
-    reset: () => {
-      kept.reset()
-      launcherPlace.api().reset()
-    },
-  }
-  const digitObstacle = createMemo((): EmitterRect | undefined => {
-    if (!panelOpen() || settings.surface === 'dock') return undefined
-    const box = launcherPlace.boxes().panel.box
-    return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
-  })
-
-  const working = () => liveSessions.activityIn(props.session()) === 'running'
-  const waiting = followCoreAttention({
-    liveSessions,
-    active: () => props.session(),
-    panelOpen,
-    working,
-  })
-
-  let rootEl: HTMLDivElement | undefined
-  let fabEl: HTMLButtonElement | undefined
-  let tabEl: HTMLButtonElement | undefined
-  let pendingFabFocus = false
-  let hostRestoreTarget: HTMLElement | null = null
-
-  const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
-    if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
-    const rect = fabEl?.getBoundingClientRect()
-    return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
-  }
-  const reportPanelState = () => {
-    const open = panelOpen()
-    events.dispatchEvent(
-      new CustomEvent(PANEL_TOGGLED_EVENT, {
-        detail: {
-          widget: platform.id,
-          open,
-          connected: connected(),
-          mascotRect: open ? null : mascotRect(),
-        } satisfies WidgetPanelToggledDetail,
-        bubbles: true,
-        composed: true,
-      }),
-    )
-  }
-  const showPanel = (state?: MoveState, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
-    if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
-    return openPanelOn(router, {
-      waitingOn: sessionId,
-      onPanel: Boolean(panelMatch() || connectMatch()),
-      state,
-    })
-  }
-  followActingNotice({
-    active: () => props.session(),
-    panelOpen,
-    open: (sessionId) => showPanel(undefined, sessionId),
-  })
-  const closePanel = (restoreFocus = true): Promise<void> => {
-    if (settings.surface === 'dock') return Promise.resolve()
-    const captured = hostRestoreTarget
-    hostRestoreTarget = null
-    return setShutter(router, false).then(() => {
-      if (!restoreFocus) return
-      if (captured?.isConnected) {
-        captured.focus()
-        return
-      }
-      if (tabEl?.isConnected) {
-        tabEl.focus()
-        return
-      }
-      if (fabEl?.isConnected) {
-        fabEl.focus()
-        return
-      }
-      pendingFabFocus = true
-    })
-  }
-  const openStoredOnLoad = createReaction(() => {
-    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedMatch()) void showPanel(SYSTEM_MOVE)
-  })
-  openStoredOnLoad(() => preferences.status() === 'success')
-  makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
-    if (!preferences.stored().closeOnOutsideClick || !panelOpen() || settings.surface === 'dock') return
-    const root = rootEl?.getRootNode()
-    const widget = root instanceof ShadowRoot ? root.host : rootEl
-    if (widget && !event.composedPath().includes(widget)) void closePanel(false)
-  })
-  const revealDock = (): boolean =>
-    settings.surface === 'dock' &&
-    !events.dispatchEvent(
-      new CustomEvent(DOCK_REVEAL_EVENT, {
-        detail: {widget: platform.id} satisfies WidgetDockRevealDetail,
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    )
-  const panel: PanelDefinition = {
-    open: () => {
-      revealDock()
-      return showPanel()
-    },
-    close: () => {
-      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}})
-      return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
-    },
-    toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
-  }
-
-  createEffect(() => {
-    panelOpen()
-    connected()
-    launcherShown()
-    launcherPlace.boxes()
-    let lastKey = ''
-    let stableFrames = 0
-    let frame = 0
-    const tick = () => {
-      const rect = mascotRect()
-      const key = panelOpen() ? 'open' : rect ? [rect.x, rect.y, rect.width, rect.height].join(':') : 'none'
-      if (key === lastKey) {
-        stableFrames += 1
-      }
-      if (key !== lastKey) {
-        lastKey = key
-        stableFrames = 0
-        reportPanelState()
-      }
-      if (stableFrames < 6) frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    onCleanup(() => cancelAnimationFrame(frame))
-  })
-
-  onMount(() => {
-    const opensOnLoad = () =>
-      (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
-    if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
-    makeEventListener(window, 'resize', reportPanelState)
-    onCleanup(platform.panel.setTarget(panel))
-  })
-
-  createEventListener(
-    () => rootEl,
-    'keydown',
-    (event) => {
-      if (event.key !== 'Escape' || !panelSize.resizing()) return
-      event.stopPropagation()
-      panelSize.cancelResize(event)
-    },
-    {capture: true},
-  )
-
-  const switchQuick = () => {
-    const revealed = revealDock()
-    if (quickMatch()) {
-      if (!revealed) leaveQuick()
-      return
-    }
-    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
-  }
-  const toggleMagnetic = () => {
-    kept.magnetic.set(!kept.magnetic.value())
-    kept.magnetic.save()
-  }
-  createHotkeys(() => [
-    ...preferences
-      .shortcut('togglePanel')
-      .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void panel.toggle()})),
-    ...(settings.quickTerminal.enabled
-      ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: switchQuick}))
-      : []),
-    ...(launcherShown()
-      ? preferences.shortcut('toggleMagnetic').map((binding) => ({
-          hotkey: toRawHotkey(binding),
-          callback: toggleMagnetic,
-          options: {ignoreInputs: true},
-        }))
-      : []),
-  ])
+  const panel = usePanel()
+  const placement = usePlacement()
+  createHostReport()
+  createShellShortcuts()
 
   return (
     <div
       class={theme().scheme}
       data-theme={theme().skin}
-      data-chat-width={preferences.stored().chatWidth}
-      ref={(el) => (rootEl = el)}
+      data-chat-width={preferences.read('chatWidth')}
+      ref={(element) => {
+        panel.holdWidget(element)
+        onCleanup(() => panel.holdWidget(undefined))
+      }}
     >
-      <PanelChromeContext.Provider
-        value={{
-          close: () => void panel.close(),
-          frame: setPanelElement,
-          panel: panelElement,
-          widget: () => rootEl,
-          place,
-        }}
-      >
-        <Outlet />
-      </PanelChromeContext.Provider>
-      <Show when={launcherShown()}>
-        <ShellFab
-          ref={(el) => {
-            fabEl = el
-            if (!pendingFabFocus) return
-            pendingFabFocus = false
-            el.focus()
-          }}
-          tabRef={(el) => (tabEl = el)}
-          open={panelOpen}
-          working={working}
-          avoid={digitObstacle}
-          suppressed={() => (layers.anyHiding() ? '' : undefined)}
-          locked={() => locked() && !panelOpen()}
-          waiting={waiting}
-          onToggle={() => void panel.toggle()}
-          layout={layout}
-          api={launcherPlace.api}
-          boxes={launcherPlace.boxes}
-          band={launcherPlace.band}
-          dock={dock}
-          magnetic={kept.magnetic.value}
-        />
+      <Outlet />
+      <Show when={placement.launcherShown()}>
+        <ShellFab />
       </Show>
     </div>
   )
-}
-
-function createLoginLocked(): () => boolean {
-  const login = useLogin()
-  return () => login !== undefined && engineLock(login.status()) !== null
-}
-
-function createKeptPlace(seed: Place, box: Accessor<Size>) {
-  return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed, box})
 }

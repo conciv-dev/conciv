@@ -199,16 +199,13 @@ export const layer = Layer.effect(
         Effect.exit,
       )
       if (activation.failure || Exit.isSuccess(exit)) return {activation} as const
-      const tagged = Cause.findErrorOption(exit.cause).pipe(
+      const detail = Cause.findErrorOption(exit.cause).pipe(
         Option.filter((failure) => failure instanceof Error),
         Option.map(describeLoadFailure),
+        Option.getOrElse(() => Cause.pretty(exit.cause)),
       )
-      yield* Log.warn('failed to load plugin', {
-        'plugin.id': plugin.id,
-        detail: Option.getOrUndefined(tagged),
-        cause: exit.cause,
-      })
-      return {error: Option.getOrElse(tagged, () => Cause.pretty(exit.cause))} as const
+      yield* Log.warn('failed to load plugin', {'plugin.id': plugin.id, detail})
+      return {error: detail} as const
     })
 
     const activate = Effect.fn('Plugin.activate')(function* (

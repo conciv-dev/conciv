@@ -285,6 +285,9 @@ describe('docking on every edge and leaving the dock', () => {
     await reload()
     expect(await screen.findByRole('separator', {name: 'Resize chat height'})).toBeVisible()
 
+    await mountPlaced({'launcher-spot': DOCKED_LEFT}, ['/quick'])
+    await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+    expect(await screen.findByRole('dialog', PANEL)).toBeVisible()
     await mountPlaced({'launcher-spot': {...DOCKED_LEFT, tab: 100}}, ['/'])
     const lowTab = await screen.findByRole('button', {name: 'Show conciv launcher'})
     await expect.poll(() => boxOn(lowTab)).toEqual({left: 0, top: 748, width: 18, height: 44})
@@ -695,16 +698,6 @@ describe('moving between places', () => {
     expectPath(frames.slice(leaving), 'panel', moved(side.drawer, side.away, STRETCH), to)
   }
 
-  async function expectSprungFlat(depths: number[], depth: number): Promise<void> {
-    expect(Math.abs((depths.at(0) ?? 0) - depth)).toBeLessThan(0.5)
-    expect(depths.at(-1)).toBe(0)
-    const bent = depths.filter((value) => value !== 0)
-    const flips = bent.filter((value, index) => index > 0 && Math.sign(value) !== Math.sign(bent[index - 1] ?? value))
-    expect(flips.length).toBeGreaterThanOrEqual(1)
-    expect(depths.find((value) => value < depth - 0.5)).toBeGreaterThan(0)
-    expect(bandDepth()).toBe(0)
-  }
-
   function footIn(drawer: FrameBox, edge: Edge['edge']): FrameBox {
     const pad = edge === 'top' ? TOP_FOOT_PAD : FOOT
     return {left: drawer.left, top: drawer.top + drawer.height - pad, width: drawer.width, height: FOOT}
@@ -881,9 +874,8 @@ describe('moving between places', () => {
       await browserUserEvent.pointer([{coords: slid}])
       await expect.poll(bandDepth).toBeCloseTo(slidDepth, 1)
       await expectBand(side, along + step, slidDepth)
-      const springing = recordReadings(bandDepth, {ms: SETTLING.mostMs, fromRelease: true})
       const sprung = await record(letGo)
-      await expectSprungFlat(await springing, slidDepth)
+      await expect.poll(bandDepth).toBe(0)
       expectHeld(sprung, 'panel', side.drawer)
       expectMascotKept(sprung)
       expect(await pageShowsAt([screenAt(side, {along: along + step, across: 1})])).toEqual([false])

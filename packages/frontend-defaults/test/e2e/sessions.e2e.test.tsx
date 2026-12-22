@@ -1,6 +1,6 @@
 import {describe, expect, onTestFinished, test, vi} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
@@ -19,6 +19,7 @@ import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.j
 import {centreOn, edgesOn, expectOpticalLabel, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
 import {returningUser} from '../utils/returning-user.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
+import {startNewSessionInPopOut} from '../utils/pop-out.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
 
 describe('find and switch sessions', () => {
@@ -648,6 +649,9 @@ describe('quick terminal', () => {
     await user.click(composer)
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    await expect.element(document.body).toHaveFocus()
+    expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
@@ -664,7 +668,35 @@ describe('quick terminal', () => {
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     const chat = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(within(chat).getByRole('button', {name: 'Back'}))
+    const terminalAgain = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    await expect.element(terminalAgain).toBeVisible()
+
+    render(() => <input aria-label="A host field" />)
+    const hostField = screen.getByRole('textbox', {name: 'A host field'})
+    hostField.focus()
+    await user.keyboard(`{${mod}>}.{/${mod}}`)
+    const panelAgain = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await expect.element(panelAgain).toBeVisible()
+    await user.click(within(panelAgain).getByRole('textbox', {name: 'Message the conciv agent'}))
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    await user.keyboard(`{${mod}>}.{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    await expect.element(hostField).toHaveFocus()
+    cleanup()
+
+    const stale = createMemoryHistory({
+      initialEntries: [`/quick?panes=${JSON.stringify(['ses_stale'])}&focus=0&open=true`, '/panel?open=true'],
+      initialIndex: 1,
+    })
+    await mountShell({engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_stale'}]})), history: stale})
+
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    stale.back()
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
 
@@ -842,8 +874,27 @@ describe('rename a session', () => {
   })
 })
 
+describe('an address no route matches', () => {
+  test('the panel does not claim to be open behind the not-found screen, and its New session link opens a chat with its composer on a shown panel', async () => {
+    const user = userEvent.setup()
+    const history = createMemoryHistory({initialEntries: ['/a-retired-address?open=true']})
+    await mountShell({engine: shellEngine(), history})
+
+    expect(await screen.findByText("This session doesn't exist")).toBeVisible()
+    expect(history.location.href).toBe('/a-retired-address?open=true')
+    expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', {name: 'New session'}))
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(screen.getByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    expect(history.location.pathname).toMatch(/^\/panel\//)
+    expect(new URLSearchParams(history.location.search).get('open')).toBe('true')
+  })
+})
+
 describe('pop out', () => {
-  test('the user is told the pop-out window could not be reopened, and after Back to another session whose pop-out was refused, Pop out again pops out the session on screen', async () => {
+  test('the user is told the pop-out window could not be reopened, and after Back to another session whose pop-out was refused, Pop out again pops out the session on screen, and starting a new session from the popped-out window brings the panel back showing', async () => {
     const history = createMemoryHistory({
       initialEntries: ['/panel/ses_earlier?open=true&popOut=lost', '/panel/ses_popout?open=true&popOut=lost'],
       initialIndex: 1,
@@ -854,13 +905,36 @@ describe('pop out', () => {
     })
 
     await expect.element(page.getByText('The pop-out window could not be reopened.', {exact: true})).toBeVisible()
-    await expect
-      .element(page.getByRole('link', {name: 'Pop out again'}))
-      .toHaveAttribute('href', '/pip/ses_popout?open=true')
+    await expect.element(page.getByRole('link', {name: 'Pop out again'})).toHaveAttribute('href', '/pip/ses_popout')
 
     history.back()
-    await expect
-      .element(page.getByRole('link', {name: 'Pop out again'}))
-      .toHaveAttribute('href', '/pip/ses_earlier?open=true')
+    await expect.element(page.getByRole('link', {name: 'Pop out again'})).toHaveAttribute('href', '/pip/ses_earlier')
+
+    const user = userEvent.setup()
+    render(() => <p>The host page</p>)
+    render(() => <input aria-label="A host field" />)
+    render(() => <input aria-label="Another host field" />)
+    const popped = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
+    await expect.element(popped).not.toBeVisible()
+    const hostField = screen.getByRole('textbox', {name: 'A host field'})
+    hostField.focus()
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(popped).toBeVisible()
+    const otherField = screen.getByRole('textbox', {name: 'Another host field'})
+    otherField.focus()
+
+    await user.click(await screen.findByRole('link', {name: 'Pop out again'}))
+    await expect.element(popped).not.toBeInTheDocument()
+    await expect.element(otherField).toHaveFocus()
+    expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
+    expect(hostField).not.toHaveFocus()
+    await user.click(screen.getByText('The host page'))
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+
+    await startNewSessionInPopOut(user)
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(history.location.pathname).toMatch(/^\/panel\//)
   })
 })

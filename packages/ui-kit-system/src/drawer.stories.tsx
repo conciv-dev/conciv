@@ -359,13 +359,13 @@ export const Basic: Story = {
     await waitFor(() => expect(within(drawer).getByRole('button', {name: 'Close'})).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
 
     await userEvent.click(trigger)
     const again = await page.findByRole('dialog', {name: 'Drawer Title'})
     await userEvent.click(within(again).getByRole('button', {name: 'Close'}))
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
   },
 }
 

@@ -18,7 +18,8 @@ import type {StatusBarView} from '../pane/status-bar.js'
 import {useSettings} from '../app/preferences-provider.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
+import {usePanel} from '../lib/panel.js'
+import {usePlacement} from './placement.js'
 import {ContextSummary, hasContextUsage} from '../pane/context-tracker.js'
 import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices, useAnnounce} from './notice-context.js'
@@ -26,9 +27,10 @@ import {usePopOut} from './pop-out.js'
 import {Link} from '../lib/link.js'
 import {useSettingsExitLink, useSettingsReturnView} from '../lib/view-link.js'
 import {PositionMenu} from './panel/position-menu.js'
-import type {PanelPlace} from './panel/place.js'
+import type {Placement} from './placement.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -57,6 +59,8 @@ const RAIL_MENU_ROW =
 const SESSIONS_HOLD = 'sessions'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
+
+const NEW_SESSION_LINK = linkOptions({to: '/panel'})
 
 function useSettingsLink(sessionId: () => string) {
   const exit = useSettingsExitLink()
@@ -128,7 +132,7 @@ function SettingsRow(props: {sessionId: string}): JSX.Element {
   )
 }
 
-function PositionRow(props: {place: PanelPlace}): JSX.Element {
+function PositionRow(props: {place: Placement}): JSX.Element {
   return (
     <Popover.Context>
       {(popover) => (
@@ -152,7 +156,7 @@ function PositionRow(props: {place: PanelPlace}): JSX.Element {
 }
 
 function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Element {
-  const panelChrome = usePanelChrome()
+  const panel = usePanel()
   const settings = useSettings()
   return (
     <TitleBar.Fade
@@ -166,7 +170,7 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
               <Tooltip.Trigger
                 asChild={(triggerProps) => (
                   <Button
-                    {...triggerProps({onClick: () => panelChrome.close()})}
+                    {...triggerProps({onClick: () => void panel.verbs.close()})}
                     variant="danger"
                     size="none"
                     class={LIGHT}
@@ -224,13 +228,17 @@ function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnTyp
 export function SessionHeader(props: {views: readonly StatusBarView[]; session: SessionMeta | undefined}): JSX.Element {
   const params = sessionRoute.useParams()
   const router = useRouter()
+  const {navigate, invalidate} = useWidgetAddress('session-header')
   const canGoBack = useCanGoBack()
   const pane = usePane()
   const announce = useAnnounce()
   const sessionMenu = useSessionMenu(() => params().sessionId)
   const pluginHost = usePluginHost()
   const coreItems = useCoreTitlebarItems()
-  const newSession = () => router.navigate({to: '/panel'}).then(() => announce('Started a new session'))
+  const newSession = () =>
+    navigate(NEW_SESSION_LINK).then((arrived) => {
+      if (arrived) announce('Started a new session')
+    })
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const popOut = usePopOut(() => params().sessionId)
@@ -244,17 +252,17 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
   const optionsId = createUniqueId()
   let backButton: HTMLButtonElement | null = null
 
-  const panelChrome = usePanelChrome()
+  const place = usePlacement()
   const working = () => pane.chat().runInProgress()
   const reload = () => {
     if (chatShown()) return pane.refresh()
-    void router.invalidate()
+    invalidate()
   }
 
   return (
     <TitleBar.Bar
-      class={panelChrome.place.movable() ? BAR_MOVABLE : ''}
-      {...(panelChrome.place.movable() ? panelChrome.place.api().getDragHandleProps({from: 'header'}) : {})}
+      class={place.movable() ? BAR_MOVABLE : ''}
+      {...(place.movable() ? place.api().getDragHandleProps({from: 'header'}) : {})}
     >
       <TitleBar.Start>
         <TrafficLights popOut={popOut} />
@@ -297,8 +305,8 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
           <SiteCard.Narrow>
             <SettingsRow sessionId={params().sessionId} />
           </SiteCard.Narrow>
-          <Show when={panelChrome.place.positionable()}>
-            <PositionRow place={panelChrome.place} />
+          <Show when={place.positionable()}>
+            <PositionRow place={place} />
           </Show>
         </AddressBar>
       </TitleBar.Center>
@@ -309,14 +317,16 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
               <Tooltip.Trigger
                 {...fadeProps({class: ROW_BUTTON})}
                 asChild={(triggerProps) => (
-                  <Button
-                    {...triggerProps({onClick: () => void newSession()})}
-                    variant="ghost"
-                    size="none"
-                    aria-label="New session"
+                  <Link
+                    {...NEW_SESSION_LINK}
+                    {...triggerProps({
+                      class: cn(buttonClass({variant: 'ghost', size: 'none'})),
+                      'aria-label': 'New session',
+                      onClick: () => announce('Started a new session'),
+                    })}
                   >
                     <Plus class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
+                  </Link>
                 )}
               />
               <Tooltip.Content>New session</Tooltip.Content>
@@ -373,7 +383,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
                     activeId={() => params().sessionId}
                     session={props.session}
                     onActivate={sessionMenu.activate}
-                    onNewSession={() => void newSession()}
+                    onNewSession={() => newSession()}
                   />
                 </Suspense>
                 <div class="py-0.5">
@@ -432,6 +442,7 @@ function useSessionMenu(sessionId: () => string): {
   activate: (id: string) => Promise<void>
 } {
   const router = useRouter()
+  const {navigate} = useWidgetAddress('session-menu')
   const matchRoute = useMatchRoute()
   const canGoBack = useCanGoBack()
   const view = useMatch({
@@ -446,7 +457,7 @@ function useSessionMenu(sessionId: () => string): {
   const show = () => {
     const activeView = view()
     if (activeView === undefined) {
-      void router.navigate({
+      navigate({
         to: '/panel/$sessionId/options',
         params: {sessionId: sessionId()},
         search: true,
@@ -454,7 +465,7 @@ function useSessionMenu(sessionId: () => string): {
       })
       return
     }
-    void router.navigate({
+    navigate({
       to: '/panel/$sessionId/$view/options',
       params: {sessionId: sessionId(), view: activeView},
       search: true,
@@ -465,10 +476,10 @@ function useSessionMenu(sessionId: () => string): {
     if (openedInApp()) return router.history.back()
     const activeView = view()
     if (activeView === undefined) {
-      void router.navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
+      navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
       return
     }
-    void router.navigate({
+    navigate({
       to: '/panel/$sessionId/$view',
       params: {sessionId: sessionId(), view: activeView},
       search: true,

@@ -308,7 +308,7 @@ export const Operations = [
         .array(z.string())
         .optional()
         .describe(
-          'CSS selectors for host-page elements to leave out of the image, such as a devtools button; conciv UI is always left out, and a selector the page cannot read is skipped with a warning',
+          "CSS selectors for host-page elements to leave out of the image, such as a devtools button; conciv's own UI is left out too unless the user turned on 'Let the agent inspect conciv', and a selector the page cannot read is skipped with a warning",
         ),
       dpr: z
         .number()
