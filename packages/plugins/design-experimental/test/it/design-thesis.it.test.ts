@@ -79,6 +79,12 @@ describe('the check reports where the page departs from the design it was built 
     edit: {does: 'rename', side: 'right', target: {model: 'dom', key: page}, to: 'div'},
   })
 
+  const TUCKED_BY = 8
+
+  const pulledInside = (page: string): Deviation => ({
+    restyle: {key: page, styles: [], moves: 'tuck', by: TUCKED_BY},
+  })
+
   const deviations: Readonly<Record<Channel, (page: string) => Deviation>> = {
     retext,
     padding: padded,
@@ -91,6 +97,7 @@ describe('the check reports where the page departs from the design it was built 
     paint: recoloured,
     align: unpushed,
     media: refitted,
+    bleed: pulledInside,
   }
 
   const INK: Dialect = {
@@ -123,6 +130,7 @@ describe('the check reports where the page departs from the design it was built 
     paint: INK,
     align: null,
     media: null,
+    bleed: null,
   }
 
   const mints: Readonly<Record<Channel, string>> = {
@@ -137,6 +145,7 @@ describe('the check reports where the page departs from the design it was built 
     paint: BEYOND_BASELINE,
     align: BEYOND_BASELINE,
     media: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
+    bleed: BEYOND_BASELINE,
   }
 
   type Proving = {
@@ -164,6 +173,12 @@ describe('the check reports where the page departs from the design it was built 
         'align',
         'media',
       ],
+    },
+    {
+      named: 'figma-tagged-nodes at /chal1-figma',
+      route: '/chal1-figma',
+      design: {file: 'figma-tagged-nodes', node: '408:1198'},
+      channels: ['bleed'],
     },
   ]
 

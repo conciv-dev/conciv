@@ -70,6 +70,7 @@ describe('a typography the design states is read against the type the page rende
       constraints: null,
       variables: {},
       variants: {},
+      clips: null,
       children: [],
     }
     const frame: FomNode = {
@@ -89,6 +90,7 @@ describe('a typography the design states is read against the type the page rende
       constraints: null,
       variables: {},
       variants: {},
+      clips: null,
       children: [line],
     }
     return {root: frame, byKey: {'0:1': frame, '0:2': line}}

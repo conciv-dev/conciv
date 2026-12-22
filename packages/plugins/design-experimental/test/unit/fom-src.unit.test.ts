@@ -23,6 +23,7 @@ describe('pairing a design layer with the component a page has not built yet', (
     name,
     kind: 'frame',
     box: BOX,
+    clips: null,
     text: null,
     fills: [],
     stroke: null,

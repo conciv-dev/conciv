@@ -59,6 +59,7 @@ export const BleedSchema = z.strictObject({
   kind: z.literal('bleed'),
   target: RefSchema,
   design: RefSchema,
+  frame: RefSchema,
   edge: z.enum(['inline', 'block', 'both']),
   to: z.enum(['container', 'viewport']),
   why: z.string().trim().min(1),

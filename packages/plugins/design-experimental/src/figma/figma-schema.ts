@@ -66,6 +66,7 @@ const FigmaNodeSchema = z.object({
   type: z.string(),
   visible: z.boolean().optional(),
   absoluteBoundingBox: FigmaBoundsSchema.nullish(),
+  clipsContent: z.boolean().optional(),
   characters: z.string().optional(),
   style: FigmaStyleSchema.optional(),
   fills: z.array(FigmaPaintSchema).optional(),

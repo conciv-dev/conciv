@@ -91,6 +91,8 @@ const drawn = (amount: Spaced): amount is Exclude<Spaced, Absent> => amount !== 
 
 type Placed = {readonly node: FomNode; readonly dom: DomNode}
 
+type Framed = {readonly node: FomNode; readonly ref: Ref}
+
 export const along = (box: Box, axis: Axis): Span =>
   axis === 'row' ? {start: box.x, size: box.w} : {start: box.y, size: box.h}
 
@@ -1009,19 +1011,20 @@ const readBleed = (input: {
   readonly target: Ref
   readonly design: Ref
   readonly node: FomNode
-  readonly parent: Placed
+  readonly frame: Framed
 }): readonly Hint[] => {
-  const insets = readInsets(input.parent.node.box, input.node.box)
+  const insets = readInsets(input.frame.node.box, input.node.box)
   const sides = bleedingSides(insets)
   if (sides.length === NOTHING) return []
-  const frame = input.parent.node === input.reading.design.root ? 'viewport' : 'container'
+  const to = input.frame.node === input.reading.design.root ? 'viewport' : 'container'
   const bleed: Bleed = {
     kind: 'bleed',
     target: input.target,
     design: input.design,
+    frame: input.frame.ref,
     edge: readBleedEdge(sides),
-    to: frame,
-    why: `the design runs ${spokenBleed(insets, sides)} of the ${frame === 'viewport' ? 'root frame' : 'frame'} it sits in`,
+    to,
+    why: `the design runs ${spokenBleed(insets, sides)} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in`,
   }
   return [bleed]
 }
@@ -1055,6 +1058,15 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       const at = keys.get(child)
       if (at !== undefined) parents.set(at, node)
     }
+  const framing = (node: FomNode): Framed | null => {
+    const key = keys.get(node)
+    const owner = key === undefined ? undefined : parents.get(key)
+    if (owner === undefined || owner.clips === null) return null
+    if (!owner.clips) return framing(owner)
+    const at = keys.get(owner)
+    const found = at === undefined ? undefined : partnered.get(at)
+    return found === undefined ? null : {node: found.node, ref: found.ref}
+  }
   const pageParents = readDomParents(reading.page)
   const held = readRegionKeys(reading.design, reading.region)
   const unset = readSetup({
@@ -1098,12 +1110,14 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
           ]
     const owner = parents.get(key)
     const parent = owner === undefined ? null : place(owner)
-    if (parent === null) return [...typed, ...container]
+    const frame = framing(node)
+    const bleed = frame === null ? [] : readBleed({reading, target, design, node, frame})
+    if (parent === null) return [...typed, ...container, ...bleed]
     return [
       ...typed,
       ...container,
+      ...bleed,
       ...readFill({reading, target, design, node, dom, parent}),
-      ...readBleed({reading, target, design, node, parent}),
       ...readAlign({target, design, node, dom, parent, siblings: placedChildren(parent.node)}),
     ]
   })

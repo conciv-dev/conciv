@@ -44,6 +44,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     constraints: null,
     variables: {},
     variants: {},
+    clips: null,
     children: input.children,
   })
 

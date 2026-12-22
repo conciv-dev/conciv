@@ -114,6 +114,7 @@ const FomRowSchema = z.object({
   reflow: ReflowStatementSchema.optional(),
   sizing: SizingSchema.optional(),
   constraints: ConstraintsSchema.optional(),
+  clips: z.boolean().optional(),
   grow: z.number().optional(),
 })
 
@@ -425,6 +426,7 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
         name: row.name,
         kind: readFomKind(row),
         box: row.box,
+        clips: row.clips ?? false,
         text: readTextRun(row),
         fills: [...(row.fills ?? []).flatMap(readPaint), ...readImagePaint(row)],
         stroke: readStroke(row),

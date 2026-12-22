@@ -40,6 +40,7 @@ const FOM_SURGERY: Surgery<FomNode> = {
     constraints: null,
     variables: {},
     variants: {},
+    clips: null,
     children: [node],
   }),
 }
