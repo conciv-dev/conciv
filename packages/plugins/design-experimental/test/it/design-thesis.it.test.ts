@@ -265,3 +265,124 @@ describe('the check reports where the page departs from the design it was built 
       ).toEqual(baseline.targets.map((one) => `${one.channel} ${mints[one.channel]}`))
     })
 })
+
+describe('a gap the project authors in a bracket is expressed, and one it authors as a raw length is stated unexpressed rather than taking the answer down', () => {
+  const PROJECT = '/repo'
+
+  const GAP: Channel = 'gap'
+
+  const DEPARTS: Finding['verdict'] = 'violated'
+
+  const SPREAD_TO = '32px'
+
+  const STATED_GAP_PX = 24
+
+  const STATED_GAP = `${String(STATED_GAP_PX)}px`
+
+  const SPREAD_BY = 8
+
+  const IN_A_BRACKET = 'a gap in a bracket'
+
+  const AS_A_RAW_LENGTH = 'a gap token authored as a raw length'
+
+  const spread = (page: string): Deviation => ({
+    restyle: {key: page, styles: [{property: 'column-gap', value: SPREAD_TO}], moves: 'spread', by: SPREAD_BY},
+  })
+
+  const BRACKETED: Dialect = {
+    tokens: [],
+    utilities: [
+      {
+        className: `gap-x-[${STATED_GAP}]`,
+        property: 'column-gap',
+        value: STATED_GAP,
+        condition: '',
+        roles: ['spacing'],
+        px: STATED_GAP_PX,
+        source: 'the channel that proves a bracket utility is a vocabulary and not a defect',
+      },
+    ],
+    scale: null,
+    authored: () => null,
+    containerQueries: false,
+  }
+
+  const RAW: Dialect = {
+    tokens: [
+      {
+        name: '--gap',
+        value: STATED_GAP,
+        scheme: 'any',
+        condition: '',
+        roles: ['spacing'],
+        source: 'the channel that proves an unexpressible token degrades',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+    scale: null,
+    authored: () => STATED_GAP,
+    containerQueries: false,
+  }
+
+  it('reads a bracket utility as the amount a gap names, and states a token whose authored form is a raw length as unexpressible while the rest of the answer stands', async () => {
+    const run = {
+      route: '/chal1-figma3',
+      design: {file: 'figma3-tagged-nodes', node: '0:1'} as DesignRef,
+      by: 'test' as const,
+      channels: [GAP],
+    }
+    const found = await baselineDesign({
+      project: PROJECT,
+      directory: tempDir('design-vocabulary-target-'),
+      run,
+    })
+    printRecord('vocabulary target', found)
+    const page = found.targets.find((one) => one.channel === GAP)?.page ?? ''
+    expect(page, 'the gap channel found no page node to deviate').not.toBe('')
+
+    const scenarios: readonly Scenario[] = [
+      {named: IN_A_BRACKET, deviation: spread(page), departs: DEPARTS, dialect: BRACKETED},
+      {named: AS_A_RAW_LENGTH, deviation: spread(page), departs: DEPARTS, dialect: RAW},
+    ]
+    const differentials = await sweepDesign({
+      project: PROJECT,
+      directory: tempDir('design-vocabulary-'),
+      run,
+      scenarios,
+      keep: printRecord,
+    })
+
+    const recordNamed = (named: string): RunRecord => {
+      const deviated = differentials.find((one) => one.named === named)?.deviated
+      if (deviated === undefined) throw new Error(`no run for ${named}`)
+      return deviated
+    }
+
+    const bracketed = recordNamed(IN_A_BRACKET)
+    expect(
+      bracketed.unexpressible.map((said) => said.reason),
+      'a bracket utility is how a Tailwind project authors an absolute length, so no hint naming one is unexpressible',
+    ).toEqual([])
+    expect(
+      bracketed.hints[GAP] ?? 0,
+      'the gap the design states resolves to the bracket utility the project writes, so the answer carries a gap hint',
+    ).toBeGreaterThan(0)
+
+    const raw = recordNamed(AS_A_RAW_LENGTH)
+    expect(
+      raw.unexpressible.map((said) => said.kind),
+      'a token whose authored form is a raw length is no authored form, and the gap hint naming it is stated unexpressed',
+    ).toContain(GAP)
+    expect(
+      raw.unexpressible.every((said) => said.reason.includes('absolute length') && said.design !== null),
+      'an unexpressible hint says why in its own field and names the design node it was read from',
+    ).toBe(true)
+    expect(raw.hints[GAP], 'a hint the vocabulary cannot express is not carried as a hint').toBeUndefined()
+    expect(
+      Object.keys(raw.hints).length,
+      'a hint the vocabulary cannot express does not take the answer down with it',
+    ).toBeGreaterThan(0)
+    expect(raw.findings, 'the answer still reports the findings beside the unexpressible hint').not.toHaveLength(0)
+  })
+})

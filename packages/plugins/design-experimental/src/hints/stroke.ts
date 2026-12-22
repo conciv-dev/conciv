@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {AmountSchema, TokenSchema} from './amount.js'
+import {AmountSchema, authoredAs, TokenSchema} from './amount.js'
 
 const AUTHORED_ZERO = /^0(\.0+)?$/
 
@@ -11,7 +11,8 @@ const strokeSideFields = z.strictObject({
 
 type StrokeSideFields = z.infer<typeof strokeSideFields>
 
-const draws = (side: StrokeSideFields) => typeof side.weight === 'string' || !AUTHORED_ZERO.test(side.weight.as)
+const draws = (side: StrokeSideFields) =>
+  typeof side.weight === 'string' || !AUTHORED_ZERO.test(authoredAs(side.weight))
 
 const StrokeSideSchema = strokeSideFields.refine(draws, 'a side that does not draw is absent, not zero')
 

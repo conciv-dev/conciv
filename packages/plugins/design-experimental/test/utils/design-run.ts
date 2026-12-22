@@ -27,6 +27,7 @@ import type {Edit} from './bench/service.js'
 import {Measurer} from '../../src/services/measurer.js'
 import {StoreDb} from '../../src/store/mapping-store.js'
 import {runs, settings} from '../../src/store/store-schema.js'
+import {readExpressible, type Unexpressible} from '../../src/tools/expressible.js'
 import {RegionSchema, type DesignRef, type Region, type Verdict} from '../../src/tools/schemas.js'
 import {readScored} from '../../src/tools/standings.js'
 import {corpusSettleServices} from './corpus-settle.js'
@@ -106,6 +107,7 @@ export type RunRecord = {
   readonly unpairedRight: number
   readonly counts: Counts
   readonly hints: Readonly<Record<string, number>>
+  readonly unexpressible: readonly Unexpressible[]
   readonly verdict: Verdict
   readonly findings: readonly Finding[]
   readonly targets: readonly Target[]
@@ -557,6 +559,7 @@ const runDesign = (spoken: Spoken) =>
       first === undefined
         ? []
         : deltaMachine(deltaInput({design, page: first, mapping, hints, observed: measured, region}), null).deltas
+    const expressible = readExpressible(hints)
     const scored = readScored({mapping, complete: settled.complete, deltas})
     const held = (yield* db
       .select()
@@ -583,7 +586,8 @@ const runDesign = (spoken: Spoken) =>
       unpairedLeft: Object.keys(design.byKey).length - mapping.edges.length,
       unpairedRight: page === null ? NONE : Object.keys(page.byKey).filter((key) => !taken.has(key)).length,
       counts: scored.counts.current,
-      hints: countHints(hints),
+      hints: countHints(expressible.hints),
+      unexpressible: expressible.unexpressible,
       verdict: coverageScorer.verdict(scored),
       findings: deltas
         .map((delta): Finding => ({
@@ -790,6 +794,9 @@ export const formatRun = (record: RunRecord): string =>
     `hints ${Object.entries(record.hints)
       .map(([kind, count]) => `${kind}=${count}`)
       .join(' ')}`,
+    ...record.unexpressible.map(
+      (said) => `  unexpressible ${said.kind} at ${said.design?.key ?? 'no design'}: ${said.reason}`,
+    ),
     ...record.findings.map(
       (finding) => `  finding ${finding.design}/${finding.page} ${finding.kind}: ${stated(finding)}`,
     ),

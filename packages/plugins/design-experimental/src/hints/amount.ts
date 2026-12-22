@@ -2,11 +2,19 @@ import {z} from 'zod'
 
 const RAW_LENGTH = /(^|[^a-z0-9.])(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?(px|pt|pc|in|cm|mm|q|rem|rlh)\b/i
 
-const carriesNoRawLength = (token: {as: string}) => !RAW_LENGTH.test(token.as)
+const carriesNoRawLength = (named: {as: string}) => !RAW_LENGTH.test(named.as)
 
-export const TokenSchema = z
+const NamedTokenSchema = z
   .strictObject({token: z.string().trim().min(1), as: z.string().trim().min(1)})
-  .refine(carriesNoRawLength, 'an authored form carries no absolute length, bare or in a bracket')
+  .refine(carriesNoRawLength, 'a token the project names carries no absolute length in its authored form')
+
+const WrittenUtilitySchema = z.strictObject({utility: z.string().trim().min(1)})
+
+export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema])
+
+export type Token = z.infer<typeof TokenSchema>
+
+export const authoredAs = (token: Token): string => ('utility' in token ? token.utility : token.as)
 
 export const RelationSchema = z.enum(['remaining', 'content', 'min-content', 'fit-content', 'equal', 'parent'])
 

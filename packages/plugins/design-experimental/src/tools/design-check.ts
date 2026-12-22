@@ -25,6 +25,7 @@ import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import type {SettleServices} from '../pairing/settle.js'
+import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type IntervalFindings, type Region} from './schemas.js'
 import {readPlaces} from './source-place.js'
@@ -215,12 +216,18 @@ export const designCheckTool = (input: {
         })),
       ).pipe(Effect.withSpan('design.deltas'))
       const deltas = perInterval.flatMap((at) => at.deltas)
-      const intervals: readonly IntervalFindings[] = perInterval.map((at) => ({
-        interval: at.interval,
-        width: at.width,
-        unevaluable: [...at.unevaluable],
-        hints: [...violatedHints(at.deltas)],
-      }))
+      const intervals: readonly IntervalFindings[] = perInterval.map((at) => {
+        const expressible = readExpressible(violatedHints(at.deltas))
+        return {
+          interval: at.interval,
+          width: at.width,
+          unevaluable: [...at.unevaluable],
+          hints: [...expressible.hints],
+          unexpressible: [...expressible.unexpressible],
+        }
+      })
+      const unexpressible = unionOfUnexpressible(intervals)
+      yield* sayUnexpressible(unexpressible)
       const pixels = yield* readPixels({
         session: context.sessionId,
         page,
@@ -242,6 +249,7 @@ export const designCheckTool = (input: {
         region: args.region,
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
         hints: [...violated],
+        unexpressible: [...unexpressible],
         intervals: [...intervals],
         places: [...places],
         honoured: [...honouredRefs(deltas)],

@@ -88,10 +88,7 @@ describe('an amount', () => {
 
     const columnGap = ladderResolver.resolve({value: {property: 'column-gap', px: 16}, dialect: build, unit: null})
     expect(columnGap).toEqual({tier: 'utility', className: 'gap-x-4'})
-    expect(
-      columnGap.tier === 'utility' &&
-        AmountSchema.safeParse({token: columnGap.className, as: columnGap.className}).success,
-    ).toBe(true)
+    expect(columnGap.tier === 'utility' && AmountSchema.safeParse({utility: columnGap.className}).success).toBe(true)
     expect(ladderResolver.resolve({value: {property: 'padding-inline', px: 24}, dialect: build, unit: null})).toEqual({
       tier: 'unit',
       multiple: 6,
@@ -148,6 +145,10 @@ describe('an amount', () => {
       authored: 'var(--spacing)',
     })
 
+    const bracketed = ladderResolver.resolve({value: {property: 'gap', px: 3}, dialect: shipped, unit: null})
+    expect(bracketed).toEqual({tier: 'utility', className: 'gap-[3px]'})
+    expect(bracketed.tier === 'utility' && AmountSchema.safeParse({utility: bracketed.className}).success).toBe(true)
+
     expect(ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT, unit: null})).toEqual({
       tier: 'intrinsic',
       value: 'remaining',
@@ -185,13 +186,22 @@ describe('an amount', () => {
     expect(AmountSchema.safeParse(16).success).toBe(false)
   })
 
-  it('refuses a raw length, bare or inside an authored bracket', () => {
+  it('refuses a named token whose authored form carries a raw length, bare or inside a bracket', () => {
     expect(AmountSchema.safeParse('16px').success).toBe(false)
     expect(AmountSchema.safeParse({token: 'space.4', as: '16px'}).success).toBe(false)
     expect(AmountSchema.safeParse({token: 'text.body', as: 'leading-[18px]'}).success).toBe(false)
     expect(AmountSchema.safeParse({token: 'space.4', as: 'gap-[1.5rem]'}).success).toBe(false)
     expect(AmountSchema.safeParse({token: 'text.body', as: 'leading-[1.4]'}).success).toBe(true)
     expect(AmountSchema.safeParse({token: 'measure.prose', as: 'max-w-[60ch]'}).success).toBe(true)
+  })
+
+  it('takes a utility the project writes, bracket and all, because the class is how the project authors the length', () => {
+    expect(AmountSchema.safeParse({utility: 'w-[368px]'}).success).toBe(true)
+    expect(AmountSchema.safeParse({utility: 'text-[40px]'}).success).toBe(true)
+    expect(AmountSchema.safeParse({utility: 'focus-visible:ring-[3px]'}).success).toBe(true)
+    expect(AmountSchema.safeParse({utility: 'gap-4'}).success).toBe(true)
+    expect(AmountSchema.safeParse({utility: ''}).success).toBe(false)
+    expect(AmountSchema.safeParse({utility: 'gap-4', as: 'gap-4'}).success).toBe(false)
   })
 
   it('refuses a token with no authored form', () => {
