@@ -32,7 +32,7 @@ type Context = {
 
 type Declaration = (ctx: Context) => void
 
-export type BundlerHalf = {readonly file: string; readonly name: string}
+export type BundlerHooks = {readonly file: string; readonly name: string}
 
 function isDeclaration(value: unknown): value is Declaration {
   return typeof value === 'function'
@@ -50,8 +50,8 @@ function readCode(result: Transformed | Loaded): string | undefined {
   return typeof parsed.data === 'string' ? parsed.data : parsed.data.code
 }
 
-async function declaredIn(half: BundlerHalf): Promise<Declared | undefined> {
-  const imported = Declaring.safeParse(await import(pathToFileURL(half.file).href))
+async function declaredIn(hooks: BundlerHooks): Promise<Declared | undefined> {
+  const imported = Declaring.safeParse(await import(pathToFileURL(hooks.file).href))
   const declare = imported.success ? imported.data.default : undefined
 
   if (!isDeclaration(declare)) return undefined
@@ -69,20 +69,20 @@ async function declaredIn(half: BundlerHalf): Promise<Declared | undefined> {
 
   if (transform.length + resolveId.length + load.length === 0) return undefined
 
-  return {name: half.name, transform, resolveId, load}
+  return {name: hooks.name, transform, resolveId, load}
 }
 
-export async function declaredHooks(halves: readonly BundlerHalf[]): Promise<readonly Declared[]> {
+export async function declaredHooks(found: readonly BundlerHooks[]): Promise<readonly Declared[]> {
   const declared = await Promise.all(
-    halves.map(async (half) => {
+    found.map(async (hooks) => {
       try {
-        return await declaredIn(half)
+        return await declaredIn(hooks)
       } catch (error) {
         log.error({
           message: "a plugin's bundler hooks could not be read, so the build runs without them",
           action: 'unplugin',
-          plugin: half.name,
-          file: half.file,
+          plugin: hooks.name,
+          file: hooks.file,
           error,
         })
 
@@ -124,8 +124,8 @@ export async function transformDeclared(
   return current === code ? null : current
 }
 
-export function concivBundlerHooks(halves: Promise<readonly BundlerHalf[]>): UnpluginOptions {
-  const declared = halves.then(declaredHooks)
+export function concivBundlerHooks(files: Promise<readonly BundlerHooks[]>): UnpluginOptions {
+  const declared = files.then(declaredHooks)
   const failed = new Set<string>()
   const live = async () => (await declared).filter((plugin) => !failed.has(plugin.name))
 

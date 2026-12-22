@@ -1,0 +1,69 @@
+const HASHBANG = /^#![^\n]*\n?/u
+
+const BLANK = /^\s+/u
+
+const LINE_COMMENT = /^\/\/[^\n]*/u
+
+const BLOCK_COMMENT = /^\/\*[\s\S]*?\*\//u
+
+const DIRECTIVE = /^(['"])[^'"\n]*\1[^\S\n]*(?:;|(?=\n)|$)/u
+
+function skipped(rest: string): number {
+  return (
+    BLANK.exec(rest)?.[0].length ?? LINE_COMMENT.exec(rest)?.[0].length ?? BLOCK_COMMENT.exec(rest)?.[0].length ?? 0
+  )
+}
+
+function prologueEnd(code: string): number {
+  let end = HASHBANG.exec(code)?.[0].length ?? 0
+  let at = end
+
+  for (;;) {
+    const skip = skipped(code.slice(at))
+
+    if (skip > 0) {
+      at += skip
+      continue
+    }
+
+    const directive = DIRECTIVE.exec(code.slice(at))?.[0]
+
+    if (directive === undefined) return end
+
+    at += directive.length
+    end = at
+  }
+}
+
+function afterPrologue(code: string, text: string): string {
+  const end = prologueEnd(code)
+  const head = code.slice(0, end)
+  const rest = code.slice(end)
+  const body = rest.startsWith('\n') ? rest.slice(1) : rest
+
+  if (body.startsWith(text)) return code
+
+  if (head === '') return `${text}${body}`
+
+  return head.endsWith('\n') ? `${head}${text}${body}` : `${head}\n${text}${body}`
+}
+
+export function withRuntimeImport(code: string, specifier: string): string {
+  return afterPrologue(code, `import ${JSON.stringify(specifier)}\n`)
+}
+
+export function addPrelude(code: string, specifiers: readonly string[]): string {
+  return specifiers.toReversed().reduce(withRuntimeImport, code)
+}
+
+export function asInlineBlock(source: string): string {
+  if (source === '') return ''
+
+  return ['{', 'const runConcivHooks = () => {', source.trimEnd(), '}', 'runConcivHooks()', '}', ''].join('\n')
+}
+
+export function withInlinedSource(code: string, source: string): string {
+  if (source === '') return code
+
+  return afterPrologue(code, source.endsWith('\n') ? source : `${source}\n`)
+}

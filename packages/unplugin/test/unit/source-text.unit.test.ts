@@ -1,14 +1,7 @@
 import {describe, expect, it} from 'vitest'
-import {join} from 'node:path'
-import {
-  addPrelude,
-  asInlineBlock,
-  inlineHalfPath,
-  withInlinedSource,
-  withRuntimeImport,
-} from '../../src/core/prelude.js'
+import {addPrelude, asInlineBlock, withInlinedSource, withRuntimeImport} from '../../src/core/source-text.js'
 
-describe('prepending a plugin half to a module the app loads', () => {
+describe('prepending a plugin\u2019s page hooks to a module the app loads', () => {
   const HOOKS = 'virtual:conciv-hooks/app'
   const injected = `import ${JSON.stringify(HOOKS)}\n`
 
@@ -55,20 +48,17 @@ describe('prepending a plugin half to a module the app loads', () => {
       `'use client'\nimport "first"\nimport "second"\nexport const a = 1\n`,
     )
 
-    const source = 'globalThis.__half = 1\n'
+    const source = 'globalThis.__inlined = 1\n'
     const inlined = withInlinedSource("'use client'\nexport const a = 1\n", source)
 
     expect(inlined).toBe(`'use client'\n${source}export const a = 1\n`)
     expect(withInlinedSource(inlined, source)).toBe(inlined)
     expect(withInlinedSource('export const a = 1\n', '')).toBe('export const a = 1\n')
-    expect(withInlinedSource('export const a = 1\n', 'globalThis.__half = 1')).toBe(`${source}export const a = 1\n`)
+    expect(withInlinedSource('export const a = 1\n', 'globalThis.__inlined = 1')).toBe(`${source}export const a = 1\n`)
 
     expect(asInlineBlock('var e = 1\n')).toBe(
       ['{', 'const runConcivHooks = () => {', 'var e = 1', '}', 'runConcivHooks()', '}', ''].join('\n'),
     )
     expect(asInlineBlock('')).toBe('')
-    expect(inlineHalfPath(join('plugin', 'dist', 'runtime-entry.js'))).toBe(
-      join('plugin', 'dist', 'runtime-entry.inline.js'),
-    )
   })
 })
