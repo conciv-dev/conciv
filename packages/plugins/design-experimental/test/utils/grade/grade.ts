@@ -74,7 +74,7 @@ export type Judgement = z.infer<typeof JudgementSchema>
 
 export type JudgedRun = z.infer<typeof JudgedRunSchema>
 
-type Label = z.infer<typeof LabelSchema>
+export type Label = z.infer<typeof LabelSchema>
 
 export const LABELLED_PLAYGROUND = 'playground-2026-12-22.json'
 
@@ -96,7 +96,12 @@ export type GradedRun = {
   readonly departures: readonly Departure[]
 }
 
-export type Named = {readonly design: string; readonly kind: string; readonly place: string}
+export type Named = {
+  readonly design: string
+  readonly kind: string
+  readonly place: string
+  readonly label: Label | null
+}
 
 export type RunGrade = {
   readonly route: string
@@ -109,6 +114,7 @@ export type RunGrade = {
   readonly false: number
   readonly ambiguous: number
   readonly ambiguousFalse: number
+  readonly reported: readonly Named[]
   readonly gone: readonly Named[]
   readonly unaccounted: readonly Named[]
 }
@@ -142,20 +148,20 @@ const readPlace = (departure: Departure): string =>
     ? `${departure.place.source.file}:${String(departure.place.source.line)}`
     : UNPLACED
 
-const namedBy = (departure: Departure): Named => ({
+const namedBy = (departure: Departure, label: Label | null): Named => ({
   design: departure.design.key,
   kind: departure.hint.kind,
   place: readPlace(departure),
+  label,
 })
 
 const readProperty = (departure: Departure): string | null =>
   'property' in departure.hint && typeof departure.hint.property === 'string' ? departure.hint.property : null
 
 const holds = (label: z.infer<typeof LabelledSchema>, departure: Departure): boolean => {
-  const key = namedBy(departure)
-  if (label.members.some((one) => one.design === key.design && one.kind === key.kind)) return true
+  if (label.members.some((one) => one.design === departure.design.key && one.kind === departure.hint.kind)) return true
   const matches = label.matches
-  return matches !== undefined && matches.kind === key.kind && matches.property === readProperty(departure)
+  return matches !== undefined && matches.kind === departure.hint.kind && matches.property === readProperty(departure)
 }
 
 const readLabel = (judged: JudgedRun, departure: Departure): Label | null =>
@@ -168,12 +174,13 @@ const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly
   judged.labels.flatMap((label) =>
     label.members
       .filter((member) => !departures.some((one) => one.design.key === member.design && one.hint.kind === member.kind))
-      .map((member) => ({design: member.design, kind: member.kind, place: label.mechanism})),
+      .map((member) => ({design: member.design, kind: member.kind, place: label.mechanism, label: label.label})),
   )
 
 const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
   const departures = readViolated(run)
   const labels = departures.map((departure) => readLabel(judged, departure))
+  const reportedNow = departures.map((departure, at) => namedBy(departure, labels[at] ?? null))
   return {
     route: judged.route,
     width: judged.width,
@@ -188,8 +195,9 @@ const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
       (held, label) => held + (label.label === 'ambiguous' ? (label.counted?.false ?? NONE) : NONE),
       NONE,
     ),
+    reported: reportedNow,
     gone: goneFrom(judged, departures),
-    unaccounted: departures.flatMap((departure, at) => (labels[at] === null ? [namedBy(departure)] : [])),
+    unaccounted: reportedNow.filter((one) => one.label === null),
   }
 }
 

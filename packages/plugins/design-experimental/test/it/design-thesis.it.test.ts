@@ -18,6 +18,7 @@ import {imageStoreLayer} from '../../src/store/images.js'
 import {storeDbLayer} from '../../src/store/mapping-store.js'
 import {RegionSchema, type DesignRef, type Region} from '../../src/tools/schemas.js'
 import {corpusDesignSource} from '../utils/corpus/design-source.js'
+import {heldToTheRatchet} from '../utils/grade/ratchet.js'
 import {loadPageSides, loadRecordedShotShortened} from '../utils/corpus/corpus.js'
 import {SHOT_DEADLINE} from '../utils/shots.js'
 import {
@@ -978,5 +979,17 @@ describe('a run says what it read before it says anything about the page, so a r
       [Object.keys(unheld.hints), Object.keys(unpaired.hints)],
       'and a run that could not read its region carries the setup alone and no hint beside it',
     ).toEqual([['setup'], ['setup']])
+  })
+})
+
+describe('the thesis holds only where the machinery is consistent and the answer is useful to the degree a person measured, so the suite states both halves', () => {
+  it('asks design_get and design_check for the four graded pairs and holds what they answer to the bar the ratchet records, which only ever tightens', async () => {
+    const held = await Effect.runPromise(heldToTheRatchet(() => tempDir('design-thesis-graded-')))
+
+    expect(
+      held.unsettled,
+      'the channels above prove the machinery against deviations this file chose, and this holds the same tools to the pairs a person judged, so every one of them must settle',
+    ).toEqual([])
+    expect(held.moved, held.reads).toEqual([])
   })
 })

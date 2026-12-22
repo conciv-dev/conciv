@@ -13,11 +13,20 @@ import {
   readJudgement,
   type GradedRun,
 } from '../test/utils/grade/grade.js'
+import {
+  GRADE_RATCHET,
+  ratchetFailures,
+  readRatchet,
+  readReached,
+  reachedBy,
+  tightenedBy,
+  writeRatchet,
+} from '../test/utils/grade/ratchet.js'
 import {askedThroughTools} from '../test/utils/grade/through-tools.js'
 import {PLAYGROUND_PAIRS, type PlaygroundPair} from '../test/utils/playground/playground-pair.js'
 
 const USAGE = [
-  'usage: pnpm run grade [<knobs.json>]',
+  'usage: pnpm run grade [--tighten] [<knobs.json>]',
   '',
   'It asks design_get and then design_check for each of the four playground pairs, the way an agent asks',
   'them, and scores the departures the tools answer with against the judgement a person wrote in',
@@ -30,6 +39,10 @@ const USAGE = [
   'With a file it reads the pairing slots out of it, the way pnpm run design does:',
   '',
   '  {"pairing": {"nearness": [{"use": "intersection-over-union"}]}}',
+  '',
+  `It then holds the grade to the bar recorded in test/fixtures/graded/${GRADE_RATCHET}: real may never fall,`,
+  'false may never rise and unaccounted may never rise above zero. With --tighten, a run that does better',
+  'rewrites that file, so the bar only ever tightens.',
 ].join('\n')
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'design-grade-'))
@@ -58,20 +71,38 @@ const askedPair = (input: {readonly pair: PlaygroundPair; readonly knobs: unknow
     }
   })
 
-const graded = (knobs: unknown): Effect.Effect<readonly string[], Error> =>
+const today = (): string => new Date().toISOString().slice(0, 'yyyy-mm-dd'.length)
+
+const graded = (input: {readonly knobs: unknown; readonly tighten: boolean}): Effect.Effect<readonly string[], Error> =>
   Effect.gen(function* grade() {
     const judgement = yield* readJudgement(LABELLED_PLAYGROUND)
+    const ratchet = yield* readRatchet(GRADE_RATCHET)
     const asked: Asked[] = []
-    for (const pair of PLAYGROUND_PAIRS) asked.push(yield* askedPair({pair, knobs}))
+    for (const pair of PLAYGROUND_PAIRS) asked.push(yield* askedPair({pair, knobs: input.knobs}))
+    const scored = gradedAgainst({judgement, runs: asked.map((one) => one.run)})
+    const moved = ratchetFailures({ratchet, grade: scored})
+    const tightening = moved.length === 0 ? tightenedBy({ratchet, grade: scored, tightened: today()}) : null
+    if (input.tighten && tightening !== null) yield* writeRatchet({file: GRADE_RATCHET, ratchet: tightening.ratchet})
+    if (moved.length > 0) yield* Effect.sync(() => (process.exitCode = 1))
     return [
       'asked through the tools, design_get then design_check, one pair at a time:',
       ...asked.map((one) => one.said),
       '',
-      ...printedGrade(gradedAgainst({judgement, runs: asked.map((one) => one.run)})),
+      ...printedGrade(scored),
+      '',
+      `the ratchet records ${readReached(ratchet.best)}, and this run reads ${readReached(reachedBy(scored))}`,
+      ...moved.map((one) => `  ${one}`),
+      ...(tightening === null
+        ? []
+        : [
+            input.tighten
+              ? `  tightened, because ${tightening.said.join(' and ')}`
+              : `  this run does better: ${tightening.said.join(' and ')}, which pnpm run grade --tighten records`,
+          ]),
     ]
   })
 
-const {positionals} = parseArgs({allowPositionals: true, options: {}})
+const {positionals, values} = parseArgs({allowPositionals: true, options: {tighten: {type: 'boolean'}}})
 
 const [file] = positionals
 
@@ -80,7 +111,7 @@ if (file === '--help') {
 } else {
   startLogger('off', {redact: false})
   Effect.runPromise(
-    graded(readKnobsFile(file)).pipe(
+    graded({knobs: readKnobsFile(file), tighten: values.tighten === true}).pipe(
       Effect.flatMap((lines) => Effect.sync(() => console.log(lines.join('\n')))),
       Effect.provide(evlogLoggerLayer()),
     ),

@@ -1,0 +1,13 @@
+{
+  "ratchet": {
+    "judgement": "playground-2026-12-22.json",
+    "tightened": "2026-12-22",
+    "note": "The best grade the four playground pairs have reached through design_get and design_check, against the judgement a person wrote. It only tightens: real may never fall, false may never rise, and unaccounted may never rise above zero, which the schema holds to the literal 0. A run that does better rewrites this file through pnpm run grade --tighten, so the bar moves in a commit a person reads. Wrong node is recorded for the reader and is not gated, because a wrong-node finding that stops being reported may have been fixed or lost and only a person can say which."
+  },
+  "best": {
+    "real": 83,
+    "wrongNode": 3,
+    "false": 18,
+    "unaccounted": 0
+  }
+}
