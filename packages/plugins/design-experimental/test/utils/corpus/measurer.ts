@@ -1,11 +1,12 @@
 import {Effect, Layer} from 'effect'
-import {designErrors} from '../../../src/errors/errors.js'
 import {browserMeasurer, type MeasureDoor} from '../../../src/measure/browser-measurer.js'
+import {nothingRead, sayUnserved} from '../../../src/measure/reading.js'
 import type {Measurement} from '../../../src/page/measurement.js'
 import {statedIntervals} from '../../../src/page/reply.js'
 import {MEASURE_REPLY_CEILING} from '../../../src/pairing/tolerances.js'
 import {Measurer} from '../../../src/services/measurer.js'
 import type {PageRef} from '../../../src/tools/schemas.js'
+import {livePairOfPage, loadLiveMeasurement} from '../live/live-pair.js'
 import {CORPUS_PAGES, loadPageSides} from './corpus.js'
 
 const ONE_RECORDING = 1
@@ -47,22 +48,29 @@ const recordedReply = async (page: string, widths: readonly number[]): Promise<M
   }
 }
 
-const corpusDoor = (page: string): MeasureDoor => ({
+const recordedDoor = (page: string, reply: (widths: readonly number[]) => Promise<Measurement>): MeasureDoor => ({
   byId: (tabId) =>
     Effect.succeed({id: tabId, url: `https://corpus.test/${page}`, title: page, focused: true, visible: true}),
   operate: (input) =>
     Effect.tryPromise({
-      try: () => recordedReply(page, input.input.widths),
+      try: () => reply(input.input.widths),
       catch: (cause) => ({message: readDetail(cause)}),
     }),
 })
 
+const NO_WIDTH_INSTEAD = null
+
+const UNRECORDED_ROUTE =
+  'nothing recorded a reading of this route, so there is no page half of a pair here to settle against'
+
 export const corpusMeasurer: Measurer = {
   read: (input) => {
     const page = readCorpusPage(input.page)
-    return page === null
-      ? Effect.fail(designErrors.PAGE_GONE({page: input.page.route}))
-      : browserMeasurer(corpusDoor(page)).read(input)
+    if (page !== null) return browserMeasurer(recordedDoor(page, (widths) => recordedReply(page, widths))).read(input)
+    const pair = livePairOfPage(input.page)
+    if (pair !== null) return browserMeasurer(recordedDoor(pair.route, () => loadLiveMeasurement(pair))).read(input)
+    const nothing = nothingRead({widths: input.widths, instead: NO_WIDTH_INSTEAD, reason: UNRECORDED_ROUTE})
+    return Effect.as(sayUnserved({route: input.page.route, unserved: nothing.unserved}), nothing)
   },
 }
 

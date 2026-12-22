@@ -52,6 +52,12 @@ const readNewestDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<Held
     return row === undefined ? null : {document: row.document, version: row.version}
   })
 
+export const readStoredDesign = (input: {
+  readonly db: StoreDatabase
+  readonly ref: DesignRef
+}): Effect.Effect<FigmaNodesDocument | null> =>
+  Effect.map(readNewestDesign(input.db, input.ref), (held) => held?.document ?? null)
+
 const keepCachedDesign = (input: {
   readonly db: StoreDatabase
   readonly ref: DesignKey
