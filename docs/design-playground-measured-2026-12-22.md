@@ -308,10 +308,19 @@ ratio, because it would let a reader sort the 27 out without re-deriving them by
 
 Everything above was read and judged by a person once. It is transcribed, finding by finding, into
 `packages/plugins/design-experimental/test/fixtures/graded/playground-2026-12-22.json`, and
-`pnpm --filter @conciv/plugin-design-experimental run grade` settles the four pairs from the recordings in
-`test/fixtures/playground/` and scores what they report against it. Nothing in the grade judges anything: it
-matches a finding to the label this document gave it, and says how many findings no label covers, because a
-grade cannot label a finding nobody has seen.
+`pnpm --filter @conciv/plugin-design-experimental run grade` scores the tool's own answer against it.
+
+The grade asks what an agent asks: `design_get` with the Figma link, the page and no region, then
+`design_check` on the region the frame governs, for each of the four pairs, with every input parsed by
+`GetInputSchema`/`CheckInputSchema` and every answer read back through `GetOutputSchema`/`CheckOutputSchema`.
+It reads the `departures` the tool answers with and nothing behind it, so a required input, a refused call or
+a changed answer fails the grade instead of being read around. The pairs settle from the recordings in
+`test/fixtures/playground/`, so nothing live is reached: the design side is the Figma desktop server's own
+answers, replayed, and the page side is the reading each run recorded, served to the tool for the tab that
+names it.
+
+Nothing in the grade judges anything: it matches a finding to the label this document gave it, and says how
+many findings no label covers, because a grade cannot label a finding nobody has seen.
 
 The transcription keeps one ambiguity this document left rather than resolving it. The three colour pairs listed
 under prediction 2 include `background-color: #030712 -> oklch(0.145 0 0)`, and false mechanism 2 counts the dark
@@ -322,3 +331,12 @@ this document gives it, and the grade reports it apart from the three settled la
 Run it at another knob to see what the numbers rest on: with `nearness` set to `intersection-over-union` the
 grade reads 114 findings rather than 115, the badge pads at the wrong node fall from 3 to 1, three labelled
 findings are gone, and two findings appear that nobody has judged.
+
+What the grade still does not cross: the engine's tool registry and its rpc transport. It builds the two
+tools the way `src/plugin.ts` builds them and calls `execute` itself, because reaching them through a started
+engine needs a design door and a page reading the engine can serve, and the plugin has an option for a
+recorded page (`pageFromStore`) and none for a recorded design — the recorded doors live in the test
+utilities. The smallest honest path to the registry is a plugin option naming a recorded design door, or a
+`design_get` `document` input that accepts what the desktop server answers rather than only the REST shape;
+until one of those exists, `test/it/plugin.it.test.ts` is what proves the registry hop, and this grade proves
+everything from the tools' schemas inward.

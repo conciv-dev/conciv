@@ -1,11 +1,11 @@
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {readRunConfig, runConfigured} from '../utils/design-knobs.js'
 import {gradedAgainst, LABELLED_PLAYGROUND, printedGrade, readJudgement, type GradedRun} from '../utils/grade/grade.js'
+import {askedThroughTools} from '../utils/grade/through-tools.js'
 import {PLAYGROUND_PAIRS} from '../utils/playground/playground-pair.js'
 
-describe('the playground is graded against the judgement a person wrote, from its recordings alone', () => {
+describe('the playground is graded through the tools an agent calls, against the judgement a person wrote', () => {
   const REPORTED = 115
 
   const REAL = 85
@@ -16,17 +16,23 @@ describe('the playground is graded against the judgement a person wrote, from it
 
   const NONE = 0
 
-  it('settles all four pairs from their recordings and reads the two fractions the document states, accounting for every finding it reports', async () => {
+  it('asks design_get and design_check for all four pairs, scores the departures they answer with, and reads the two fractions the document states while accounting for every finding', async () => {
     const runs: GradedRun[] = []
     for (const pair of PLAYGROUND_PAIRS) {
-      const config = await Effect.runPromise(
-        readRunConfig({target: {route: pair.route, design: pair.design, widths: [pair.width]}}),
-      )
-      const record = await runConfigured({config, directory: tempDir('design-graded-')})
-      expect(record.paired, `the ${pair.variant} pair settles from its recording, with nothing live to reach`).toBe(
-        true,
-      )
-      runs.push({route: pair.route, width: pair.width, departures: record.departures})
+      const answers = await Effect.runPromise(askedThroughTools({pair, directory: tempDir('design-graded-')}))
+
+      expect(
+        answers.get.regions.map((one) => one.region.key),
+        `design_get answered for the region ${pair.variant} governs, with nothing live to reach`,
+      ).toEqual([pair.design.node])
+      expect(answers.get.unreached, `the ${pair.variant} design was read from its recording`).toEqual([])
+      expect(answers.check.verdict, `design_check reached a verdict on ${pair.variant}`).toBe('broken')
+      expect(
+        answers.check.departures.length,
+        'the answer carries the joined departures the grade reads, rather than an internal structure',
+      ).toBeGreaterThan(NONE)
+
+      runs.push({route: pair.route, width: pair.width, departures: answers.check.departures})
     }
 
     const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
@@ -45,14 +51,14 @@ describe('the playground is graded against the judgement a person wrote, from it
     const unaccounted = grade.runs.flatMap((run) => run.unaccounted)
     const gone = grade.runs.flatMap((run) => run.gone)
 
-    expect(reported, 'the four runs report the 115 findings the document scored').toBe(REPORTED)
+    expect(reported, 'the four calls report the 115 findings the document scored').toBe(REPORTED)
     expect(real, 'the findings the judgement calls real are all still reported').toBe(REAL)
     expect(wrongNode, 'the three that name a real departure at the wrong node are all still reported').toBe(WRONG_NODE)
     expect(asFalse, 'the twenty-seven the judgement calls false are all still reported').toBe(FALSE)
     expect(gone, 'no finding the judgement names has gone').toEqual([])
     expect(
       unaccounted,
-      'every finding these runs report is covered by a label, so the grade scores nothing nobody has judged',
+      'every finding these calls report is covered by a label, so the grade scores nothing nobody has judged',
     ).toEqual([])
 
     const printed = printedGrade(grade).join('\n')

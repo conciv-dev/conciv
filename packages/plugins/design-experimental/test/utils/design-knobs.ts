@@ -58,7 +58,7 @@ export const readRunConfig = (value: unknown): Effect.Effect<RunConfig, DesignEr
     return parsed
   })
 
-const knobsFrom = (config: RunConfig): Effect.Effect<Knobs, DesignError> =>
+export const readKnobs = (config: RunConfig): Effect.Effect<Knobs, DesignError> =>
   Effect.gen(function* read() {
     const strategies = designStrategies()
     const configured = yield* pairingOptions({pairing: config.pairing})
@@ -68,7 +68,7 @@ const knobsFrom = (config: RunConfig): Effect.Effect<Knobs, DesignError> =>
 
 export const runConfigured = (input: {readonly config: RunConfig; readonly directory: string}): Promise<RunRecord> =>
   Effect.runPromise(
-    knobsFrom(input.config).pipe(
+    readKnobs(input.config).pipe(
       Effect.orDie,
       Effect.flatMap((knobs) =>
         Effect.promise(() =>
