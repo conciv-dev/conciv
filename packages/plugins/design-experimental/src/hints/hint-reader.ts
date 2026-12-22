@@ -10,7 +10,7 @@ import {
 } from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
-import type {Departure, Escape} from './escape.js'
+import type {Escape, EscapeDeparture} from './escape.js'
 import type {Align, Bleed, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
@@ -166,7 +166,7 @@ const escapes = (input: {
   readonly design: Ref
   readonly property: string
   readonly px: number
-  readonly departure?: Departure | null
+  readonly departure?: EscapeDeparture | null
   readonly why: string
 }) => ({kind: 'escape', ...input, departure: input.departure ?? null}) satisfies Escape
 

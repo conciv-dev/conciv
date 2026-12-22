@@ -39,10 +39,20 @@ import {readRunScore, writtenRate, writtenReach, type RunScore} from './bench/ru
 import type {ChosenStrategies} from '../../src/services/chosen.js'
 import {Measurer} from '../../src/services/measurer.js'
 import type {Pairing} from '../../src/services/pair.js'
+import {MappingStore} from '../../src/services/mapping-store.js'
 import {StoreDb} from '../../src/store/mapping-store.js'
 import {runs, settings} from '../../src/store/store-schema.js'
+import {readDepartures} from '../../src/tools/departures.js'
 import {readExpressible, type Unexpressible} from '../../src/tools/expressible.js'
-import {RegionSchema, type DesignRef, type Region, type Verdict} from '../../src/tools/schemas.js'
+import {readPlaces} from '../../src/tools/source-place.js'
+import {
+  RegionSchema,
+  type Departure,
+  type DesignRef,
+  type Looked,
+  type Region,
+  type Verdict,
+} from '../../src/tools/schemas.js'
 import {readScored} from '../../src/tools/standings.js'
 import {corpusSettleServices} from './corpus-settle.js'
 
@@ -153,6 +163,7 @@ export type RunRecord = {
   readonly score: RunScore
   readonly verdict: Verdict
   readonly findings: readonly Finding[]
+  readonly departures: readonly Departure[]
   readonly targets: readonly Target[]
   readonly parents: Readonly<Record<string, string>>
   readonly touched: Touched | null
@@ -553,6 +564,17 @@ const deviatedMeasurer = (deviation: Deviation | null): Measurer => ({
 const standing = (mapping: Mapping, state: Standing['state']): number =>
   mapping.standings.filter((entry) => entry.standing.state === state).length
 
+const NO_SHOT = 'the corpus harness compares no pictures, so this run says nothing at all about what the pixels show'
+
+const TOOK_NO_SHOT: Looked = {
+  page: null,
+  design: null,
+  compared: null,
+  differences: [],
+  unattributed: [],
+  unread: [{level: 'shot', at: null, reason: NO_SHOT}],
+}
+
 const countHints = (hints: readonly Hint[]): Readonly<Record<string, number>> =>
   hints.reduce<Record<string, number>>((held, hint) => ({...held, [hint.kind]: (held[hint.kind] ?? NONE) + ONE}), {})
 
@@ -688,6 +710,27 @@ const runDesign = (spoken: Spoken) =>
         : deltaMachine(deltaInput({design, page: first, mapping, hints, observed: measured, region}), null).deltas
     const expressible = readExpressible(hints)
     const scored = readScored({mapping, complete: settled.complete, deltas})
+    const store = yield* MappingStore
+    const places = yield* readPlaces({
+      hints: readExpressible(deltas.flatMap((delta) => (delta.honoured === 'violated' ? [delta.hint] : []))).hints,
+      stamps: settled.stamps,
+      route: input.route,
+      correspondence: mapping.edges,
+      openings: store.openings,
+    })
+    const departures = readDepartures({
+      route: input.route,
+      revision: mapping.revision,
+      intervals: measured.map((reading) => ({
+        interval: reading.interval,
+        width: reading.width,
+        hints,
+        deltas,
+      })),
+      pairs: mapping.edges,
+      places,
+      pixels: TOOK_NO_SHOT,
+    })
     const held = (yield* db
       .select()
       .from(runs)
@@ -754,6 +797,7 @@ const runDesign = (spoken: Spoken) =>
         .toSorted((one, other) =>
           `${one.design}|${one.page}|${one.kind}`.localeCompare(`${other.design}|${other.page}|${other.kind}`),
         ),
+      departures,
       targets: readTargets({design, mapping, page, cssom, channels: input.channels}),
       parents: pageParents(page),
       touched: null,
@@ -873,6 +917,65 @@ export type Move = {
 
 const stated = (finding: Finding): string => `${finding.verdict}:${finding.observed ?? 'unstated'}`
 
+const placedIn = (place: Departure['place']): string => {
+  if (place.placed === 'untargeted') return 'place untargeted'
+  if (place.placed === 'unsought') return 'place unsought'
+  if (place.placed === 'unresolved') return `place unresolved at ${place.target.key}`
+  return `place ${place.source.file}:${String(place.source.line)}:${String(place.source.column)} ${place.source.component}`
+}
+
+const sawInPixels = (pixels: Departure['pixels']): string => {
+  if (pixels.saw === 'nothing') return 'pixels nothing'
+  if (pixels.saw === 'differences') return `pixels differences:${String(pixels.differences.length)}`
+  return 'pixels unread'
+}
+
+const departureLine = (departure: Departure): string => {
+  const {says} = departure
+  const where = `${placedIn(departure.place)}, ${sawInPixels(departure.pixels)}`
+  if (says.answered === 'absent')
+    return `  departs ${departure.design.key} ${departure.hint.kind} at ${String(departure.width)}px: absent, ${says.because}, ${where}`
+  const {address} = says
+  const at = address.names === 'unit' ? address.unit.key : address.node.key
+  const held = address.names === 'unit' ? `, a unit of ${String(address.members.length)} page nodes` : ''
+  return `  departs ${departure.design.key}/${at} ${departure.hint.kind} at ${String(departure.width)}px: ${says.verdict}:${says.observed ?? 'unstated'}, ${where}${held}`
+}
+
+const absentLines = (departures: readonly Departure[]): readonly string[] => {
+  const counted = new Map<string, number>()
+  for (const departure of departures)
+    if (departure.says.answered === 'absent')
+      counted.set(departure.says.because, (counted.get(departure.says.because) ?? NONE) + ONE)
+  if (counted.size === NONE) return []
+  return [
+    `  absent: ${[...counted].map(([because, count]) => `${because}=${String(count)}`).join(' ')}, hints the check read and reached no verdict on`,
+  ]
+}
+
+const unreadPixelLines = (departures: readonly Departure[]): readonly string[] => {
+  const reasons = new Set(
+    departures.flatMap((departure) =>
+      departure.pixels.saw === 'unread' ? departure.pixels.unread.map((one) => one.reason) : [],
+    ),
+  )
+  return [...reasons].map((reason) => `  pixels unread, for every departure above that says so: ${reason}`)
+}
+
+const ballotLines = (departures: readonly Departure[]): readonly string[] => {
+  const [first] = departures
+  if (first === undefined) return []
+  return [
+    `  ballots behind each departure above: design_query from=${first.ballots.from} route=${first.ballots.route} revision=${first.ballots.revision} where=leftKey == "<the design key named above>"`,
+  ]
+}
+
+const departureLines = (record: RunRecord): readonly string[] => [
+  ...record.departures.filter((departure) => departure.says.answered === 'scored').map(departureLine),
+  ...absentLines(record.departures),
+  ...unreadPixelLines(record.departures),
+  ...ballotLines(record.departures),
+]
+
 const byNode = (findings: readonly Finding[]): ReadonlyMap<string, Finding> =>
   new Map(findings.map((finding) => [`${finding.design}|${finding.page}|${finding.kind}`, finding]))
 
@@ -988,9 +1091,7 @@ export const formatRun = (record: RunRecord): string =>
     ...record.unexpressible.map(
       (said) => `  unexpressible ${said.kind} at ${said.design?.key ?? 'no design'}: ${said.reason}`,
     ),
-    ...record.findings.map(
-      (finding) => `  finding ${finding.design}/${finding.page} ${finding.kind}: ${stated(finding)}`,
-    ),
+    ...departureLines(record),
     ...touchedLines(record.touched),
     ...record.targets.map(
       (target) =>

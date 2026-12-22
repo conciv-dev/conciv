@@ -8,7 +8,7 @@ describe('one command settles a target, prints what it found, and scores it so a
 
   const NOTHING = 0
 
-  it('prints the counts, the findings and what it could not do, and a changed nearness moves the score it prints', async () => {
+  it('prints the counts, one joined departure per finding and what it could not do, and a changed nearness moves the score it prints', async () => {
     const base = await Effect.runPromise(readRunConfig({target: TARGET}))
     const challenger = await Effect.runPromise(
       readRunConfig({target: TARGET, pairing: {nearness: [{use: 'intersection-over-union'}]}}),
@@ -24,7 +24,7 @@ describe('one command settles a target, prints what it found, and scores it so a
     expect(printed).toContain('reach unserved 0 unreached 1 unread 0 unexpressible 0')
     expect(printed).toContain('unreached the source pairing:')
     expect(ran.findings.length).toBeGreaterThan(NOTHING)
-    for (const finding of ran.findings) expect(printed).toContain(`finding ${finding.design}/${finding.page}`)
+    for (const finding of ran.findings) expect(printed).toContain(`departs ${finding.design}/${finding.page}`)
 
     expect(challenged.score.key).not.toBe(ran.score.key)
     expect(printedRun(challenged).join('\n')).toContain('nearness=intersection-over-union')

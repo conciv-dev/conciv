@@ -25,6 +25,7 @@ import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import type {SettleServices} from '../pairing/settle.js'
+import {readDepartures} from './departures.js'
 import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {
@@ -32,6 +33,7 @@ import {
   CheckOutputSchema,
   type Addressed,
   type CheckOutput,
+  type Departure,
   type IntervalFindings,
   type Region,
 } from './schemas.js'
@@ -42,7 +44,7 @@ import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
 
 const DESCRIPTION =
-  'Check one region of the page against the design it was built from: the stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done. addressed names every finding whose page address is not the node the pairing happened to pick: a finding on a node the pairing absorbed into a canonical unit names the unit and lists the page nodes that unit holds, because the member is arbitrary and the unit is the identity, and a finding whose unit could not be read says unread rather than naming the node as itself. Call design_get first; a region outside a pairing it made comes back unpaired.'
+  'Check one region of the page against the design it was built from: the stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done. addressed names every finding whose page address is not the node the pairing happened to pick: a finding on a node the pairing absorbed into a canonical unit names the unit and lists the page nodes that unit holds, because the member is arbitrary and the unit is the identity, and a finding whose unit could not be read says unread rather than naming the node as itself. departures is the join over the signals the other fields carry raw: one entry per hint read at an interval, naming the design node, the interval and width it was read at, the hint itself, what the check said about it (scored with the page node, the address, the verdict and what was observed, or absent with why no verdict was reached: unpaired when no pair names the design node and the page node together, untargeted when the hint names no page node, unscored when a pair names both and no width could be read), where it lives in source (source with the file, line, column and the component the import line names, unresolved when the page node carries no stamp, unsought when no place was looked up because the hint was not violated, untargeted when the hint names no page node), what the pixel pass saw at that node (differences, nothing when the pass compared and found none there, or unread with the reason it never compared), and the design_query call that reaches the ballots behind the pair, which are not inlined because they are long. A setup hint names no design node, so it is no departure and stays in hints alone. Call design_get first; a region outside a pairing it made comes back unpaired.'
 
 const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   edges: mapping.edges.filter((edge) => held.has(edge.left.key)),
@@ -71,6 +73,8 @@ const NO_HINTS: readonly Hint[] = []
 const NO_STAMPS: readonly PageStamp[] = []
 
 const NO_EDGES: readonly Edge[] = []
+
+const NO_DEPARTURES: readonly Departure[] = []
 
 const regionTarget = (mapping: Mapping, region: Region): Ref | null =>
   mapping.edges.find((edge) => edge.kind === 'fom-dom' && edge.left.key === region.key)?.right ?? null
@@ -231,16 +235,13 @@ export const designCheckTool = (input: {
         })),
       ).pipe(Effect.withSpan('design.deltas'))
       const deltas = perInterval.flatMap((at) => at.deltas)
-      const intervals: readonly IntervalFindings[] = perInterval.map((at) => {
-        const expressible = readExpressible(violatedHints(at.deltas))
-        return {
-          interval: at.interval,
-          width: at.width,
-          unevaluable: [...at.unevaluable],
-          hints: [...expressible.hints],
-          unexpressible: [...expressible.unexpressible],
-        }
-      })
+      const intervals: readonly IntervalFindings[] = perInterval.map((at) => ({
+        interval: at.interval,
+        width: at.width,
+        unevaluable: [...at.unevaluable],
+        hints: [...readExpressible(violatedHints(at.deltas)).hints],
+        unexpressible: [...readExpressible(at.hints).unexpressible],
+      }))
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)
       const pixels = yield* readPixels({
@@ -260,11 +261,23 @@ export const designCheckTool = (input: {
         correspondence: related?.edges ?? NO_EDGES,
         openings: store.openings,
       })
+      const departures =
+        held === null
+          ? NO_DEPARTURES
+          : readDepartures({
+              route: page.route,
+              revision: held.mapping.revision,
+              intervals: perInterval,
+              pairs: held.mapping.edges,
+              places,
+              pixels,
+            })
       const output: CheckOutput = {
         region: args.region,
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
         hints: [...violated],
         addressed: [...addressedBy(deltas)],
+        departures: [...departures],
         unexpressible: [...unexpressible],
         intervals: [...intervals],
         places: [...places],

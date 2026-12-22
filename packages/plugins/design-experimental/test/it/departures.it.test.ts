@@ -1,0 +1,80 @@
+import {Effect} from 'effect'
+import {describe, expect, it} from 'vitest'
+import {tempDir} from '@internal/vitest-config/temp-dir'
+import {MappingStore} from '../../src/services/mapping-store.js'
+import type {Departure} from '../../src/tools/schemas.js'
+import {corpusSettleServices} from '../utils/corpus-settle.js'
+import {baselineDesign, CHANNELS} from '../utils/design-run.js'
+
+describe('one entry per departure carries the hint, the verdict, the place and what the pixels saw', () => {
+  const PROJECT = '/repo'
+
+  const ROUTE = '/chal1-figma'
+
+  const DESIGN = {file: 'figma-tagged-nodes', node: '408:1198'}
+
+  const NOTHING = 0
+
+  const scoredOnly = (departures: readonly Departure[]) =>
+    departures.flatMap((departure) => (departure.says.answered === 'scored' ? [departure] : []))
+
+  it('joins every signal the check already carries into one entry per departure over a corpus target, and the ballots behind the pair it names are reachable rather than inlined', async () => {
+    const directory = tempDir('design-departures-')
+    const record = await baselineDesign({
+      project: PROJECT,
+      directory,
+      run: {route: ROUTE, design: DESIGN, by: 'bench', channels: CHANNELS},
+    })
+
+    expect(record.departures.length, 'a run that reported findings reports a departure for each').toBeGreaterThan(
+      NOTHING,
+    )
+
+    const scored = scoredOnly(record.departures)
+    expect(
+      scored.map(
+        (departure) =>
+          `${departure.design.key}|${departure.says.answered === 'scored' ? departure.says.page.key : ''}|${departure.hint.kind}|${departure.says.answered === 'scored' ? departure.says.verdict : ''}`,
+      ),
+      'every finding the run reports has an entry that names the same design node, page node, hint kind and verdict',
+    ).toEqual(
+      expect.arrayContaining(
+        record.findings.map((finding) => `${finding.design}|${finding.node}|${finding.kind}|${finding.verdict}`),
+      ),
+    )
+
+    const [departure] = scored
+    expect(departure?.hint.kind, 'the entry carries the hint in the hint own words').toBeTypeOf('string')
+    expect(departure?.says.answered).toBe('scored')
+    expect(
+      departure === undefined ? null : departure.place.placed,
+      'the entry says where it lives in source, or why it does not',
+    ).toBeTypeOf('string')
+    expect(
+      departure === undefined ? null : departure.pixels.saw,
+      'the entry says what the pixel pass saw at that node, or that it never looked',
+    ).toBeTypeOf('string')
+    expect(departure?.ballots.route).toBe(ROUTE)
+    expect(departure?.ballots.where).toBe(`leftKey == ${JSON.stringify(departure?.design.key)}`)
+
+    const reached = await Effect.runPromise(
+      Effect.gen(function* behind() {
+        const store = yield* MappingStore
+        return yield* store.ballotsWhere({
+          route: ROUTE,
+          design: DESIGN,
+          where: departure?.ballots.where,
+          revision: departure?.ballots.revision,
+        })
+      }).pipe(Effect.provide(corpusSettleServices({project: PROJECT, directory})), Effect.scoped, Effect.orDie),
+    )
+
+    expect(
+      reached.total,
+      'the query the entry names answers with the ballots the solve weighed for that design node',
+    ).toBeGreaterThan(NOTHING)
+    expect(reached.results.map((ballot) => ballot.leftKey)).toEqual(
+      reached.results.map(() => departure?.design.key ?? null),
+    )
+  })
+})
