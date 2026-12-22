@@ -136,6 +136,7 @@ export const StoredRunSchema = z.object({
   bandIncumbent: z.number(),
   bandMargin: z.number(),
   bandConfidence: z.number(),
+  bandScored: z.number(),
   bandMint: z.number().int(),
   bandRetire: z.number().int(),
   pairsMatched: z.number().int().nonnegative(),

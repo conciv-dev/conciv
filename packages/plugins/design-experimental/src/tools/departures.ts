@@ -103,6 +103,7 @@ const saidBy = (delta: Delta): Said => {
   const scored = {
     answered: 'scored',
     page: delta.pair.right,
+    stands: delta.stands,
     verdict: delta.honoured,
     observed: delta.observed,
   } as const

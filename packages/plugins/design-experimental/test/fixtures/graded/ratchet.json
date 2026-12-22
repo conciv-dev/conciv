@@ -6,8 +6,8 @@
   },
   "best": {
     "real": 83,
-    "wrongNode": 3,
-    "false": 18,
+    "wrongNode": 2,
+    "false": 12,
     "unaccounted": 0
   }
 }

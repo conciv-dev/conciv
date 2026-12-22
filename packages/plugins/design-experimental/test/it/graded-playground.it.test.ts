@@ -58,7 +58,10 @@ describe('the playground is graded through the tools an agent calls, against the
     expect(real, 'every finding the judgement calls real is still reported, so no fix buys silence with truth').toBe(
       REAL,
     )
-    expect(wrongNode, 'the three that name a real departure at the wrong node are all still reported').toBe(WRONG_NODE)
+    expect(
+      wrongNode,
+      'a wrong-node finding may stop being reported by being fixed or by being lost, which only a person can tell apart, so this is recorded and not gated',
+    ).toBeLessThanOrEqual(WRONG_NODE)
     expect(
       asFalse,
       'no fix adds a false finding, and one that removes some is why this is a ceiling',

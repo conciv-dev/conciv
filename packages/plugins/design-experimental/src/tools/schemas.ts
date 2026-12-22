@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import {UnevaluableSchema} from '../figma/fom-at-width.js'
 import {HintSchema} from '../hints/hint.js'
+import {StandsSchema} from '../model/check.js'
 import {ComponentRankSchema} from '../model/component.js'
 import {EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
@@ -213,6 +214,7 @@ const SaidSchema = z.discriminatedUnion('answered', [
     answered: z.literal('scored'),
     page: RefSchema,
     address: AddressSchema,
+    stands: StandsSchema,
     verdict: z.enum(['honoured', 'violated', 'advisory']),
     observed: z.string().nullable(),
   }),

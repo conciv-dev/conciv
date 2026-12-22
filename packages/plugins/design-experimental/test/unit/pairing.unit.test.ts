@@ -23,7 +23,7 @@ describe('the pairing inputs', () => {
     expect(SeedSchema.safeParse({...seed, weight: -4}).success).toBe(false)
     expect(SeedSchema.safeParse({...seed, weight: Number.POSITIVE_INFINITY}).success).toBe(false)
 
-    const band = {incumbent: 0.05, margin: 0.1, confidence: 0.5, retire: 3}
+    const band = {incumbent: 0.05, margin: 0.1, confidence: 0.5, scored: 0.77, retire: 3}
     expect(BandSchema.safeParse({...band, mint: 2}).success).toBe(true)
     expect(BandSchema.safeParse({...band, mint: 1.5}).success).toBe(false)
     expect(BandSchema.safeParse({...band, mint: -1}).success).toBe(false)

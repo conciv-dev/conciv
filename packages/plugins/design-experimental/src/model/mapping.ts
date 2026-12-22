@@ -11,6 +11,7 @@ export const BandSchema = z.strictObject({
   incumbent: z.number().finite().nonnegative(),
   margin: z.number().finite().nonnegative(),
   confidence: z.number().finite().nonnegative(),
+  scored: z.number().finite().nonnegative(),
   mint: RunsSchema,
   retire: RunsSchema,
 })

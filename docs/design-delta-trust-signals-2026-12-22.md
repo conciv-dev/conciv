@@ -1,25 +1,46 @@
-# No trust signal the edge carries buys precision without costing recall
+# What the edge's confidence buys, and the seven findings no rule can split
 
 Date: 2026-12-22. Base: `feat/design-experimental-skeleton`. Measured on
 `fix/a-delta-reads-the-edge-it-stands-on`, which built the rule the playground document proposed,
-found it wrong, measured the alternatives, and reverted to the base behaviour. **No product code
-is changed by this document.** It records a negative result and the frontier behind it.
+found it wrong, measured the alternatives, and landed the one the ratchet accepts. A reading is
+now stated as a verdict only where the pair it was taken against carries a confidence of at least
+`MEASURED_BAND.scored`, which is **0.77**; below it the departure says `unconfident`, keeps its
+reading and reaches no verdict beyond advisory.
 
-## The question
+## What landed, against the ratchet
+
+`test/fixtures/graded/ratchet.json` states the bar: real may never fall, false may never rise,
+unaccounted may never exceed zero. Wrong node is recorded and not gated, because a wrong-node
+finding that stops being reported may have been fixed or lost and only a person can say which.
+
+|        | findings | real   | wrong node | false  | unaccounted |
+| ------ | -------- | ------ | ---------- | ------ | ----------- |
+| before | 111      | 83     | 3          | 18     | 0           |
+| after  | 104      | **83** | **2**      | **12** | 0           |
+
+Real holds, false falls by six, unaccounted stays at zero. All forty corpus channel-target pairs,
+all twelve repeated-cards departures and the six predictions are unchanged.
+
+**The cost, stated plainly.** One of the three wrong-node findings is no longer reported:
+`2682:18698` `pad` at `/pricing-02@1440`, which stands on a carried level-1 edge at confidence
+0.5162 and margin 0.0420. It is a loss rather than a fix — the departure it names is real and the
+page node it named was the wrong one, and the floor silences it along with the mispairing it rode
+in on. It was traded for six false findings. Prediction 6, badge and card geometry, still reads
+`wrong-node` on its other evidence. This is exactly the case the ratchet declines to judge, so it
+is recorded here rather than counted as a win.
+
+## The question this answers
 
 `docs/design-playground-false-findings-2026-12-22.md` established that 23 of the 27 false findings
 of the graded playground run rest on a pair the tool had already marked weak, and proposed
-`matched && (equivalent || margin >= 0.5)`, fitted to the playground's own margins. The bar a rule
-must now clear is three things at once:
-
-1. the thesis channels stay green — a true deviation still reports `violated`;
-2. `pnpm run grade` keeps **real at 85**;
-3. the grade drops **false well below 27**.
+`matched && (equivalent || margin >= 0.5)`, fitted to the playground's own margins. That rule was
+built and it failed: it silenced five channels of the thesis suite and cost three real findings.
+What follows is the measurement that replaced it.
 
 ## What the proposed rule did
 
 Built and measured, it silenced five channels of the thesis suite, each asserting `violated` at a
-node it deviated and now reading `advisory` — **retext, gap, font size, fill, paint** — and cut
+node it deviated and reading `advisory` instead — **retext, gap, font size, fill, paint** — and cut
 the repeated-cards departures from 12 to 2. It was reverted.
 
 ## The measurement
@@ -101,33 +122,26 @@ departures:
 
 ## The frontier, measured with `pnpm run grade`
 
-Both points keep every one of the 40 channel pairs and all 12 repeated-cards departures, and
-leave the six predictions unchanged at 2 named / 1 wrong-node / 3 missed.
+Both points keep every one of the 40 channel pairs and all 12 repeated-cards departures, and leave
+the six predictions unchanged. Measured before the colour-notation floor landed upstream, so the
+false counts are against 27 rather than against the 18 the ratchet then recorded:
 
-|                                                      | findings | real      | wrong node | false     |
-| ---------------------------------------------------- | -------- | --------- | ---------- | --------- |
-| **base, as the branch stands**                       | 115      | **85/85** | **3/3**    | **27/27** |
-| A — `confidence >= 0.77`                             | 108      | **85/85** | 2/3        | **21/27** |
-| B — `confidence >= 0.99`, or `>= 0.9` on a cover row | 87       | **83/85** | 0/3        | **4/27**  |
+|                                                      | findings | real      | wrong node | false |
+| ---------------------------------------------------- | -------- | --------- | ---------- | ----- |
+| base at the time                                     | 115      | 85/85     | 3/3        | 27/27 |
+| **A — `confidence >= 0.77`, which landed**           | 108      | **85/85** | 2/3        | 21/27 |
+| B — `confidence >= 0.99`, or `>= 0.9` on a cover row | 87       | 83/85     | 0/3        | 4/27  |
 
-**Neither clears the bar.** A holds real at 85 and moves false by 6. B moves false by 23 and costs
-2 real and all 3 wrong-node.
+**A is the one the ratchet accepts.** B buys 17 more false findings by giving up two real ones and
+every wrong-node one, which is the trade the ratchet exists to refuse, and it does it on a floor of
+0.99 against a corpus whose lowest true channel pair sits at 0.9627 — 0.0027 of headroom on a
+quantity that is a function of node size. A sits at 0.77, which is 0.19 clear of that same pair,
+and that headroom is the reason to prefer it quite apart from the counts.
 
-## Why the two bars are mutually exclusive
+## What is still open
 
-The binding constraint is not a threshold. It is the **seven ambiguous findings**: the judgement
-counts 5 of them false and 2 inside its real total _without naming which_. All seven are `escape`
-findings at confidence 0.7759 to 0.8711, margin 0.0061 to 0.3366, spread across all three cover
-levels and both states. They are indistinguishable from one another on every field the edge
-carries, so any rule keeps all seven or drops all seven:
-
-- keep them, and you keep the 5 false inside them: **real 85 ⟹ false >= 21**;
-- drop them, and you drop the 2 real inside them: **false <= 6 ⟹ real <= 83**.
-
-A broader search over two-branch rules — separate confidence and margin floors for a plain 1:1
-pair and for a cover row — moves the frontier to false 4/22 kept, and not past that bound.
-
-## What to do instead
+The seven ambiguous findings remain the blocker and no rule can split them, which is why false
+stops at 12 rather than falling further. In order:
 
 1. **Fix the pairing rather than filter the check.** `MEASURED_TOLERANCES.asymmetry.missingCost`
    at 3 makes refusing a pair cheap to avoid; the playground document names it as the knob that
@@ -146,4 +160,5 @@ pair and for a cover row — moves the frontier to false 4/22 kept, and not past
 What should not ship is a threshold on margin, state, relation or cover level. On the numbers
 above, every one of them costs either real findings on the playground or channels on the corpus,
 and the cheapest of them still silences four channel pairs and seven of the twelve repeated-cards
-departures.
+departures. Confidence is the only field of the five that buys anything at all, and what it buys
+is bounded by the seven findings above, not by where its floor is set.

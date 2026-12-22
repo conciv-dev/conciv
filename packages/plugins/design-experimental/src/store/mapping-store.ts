@@ -359,6 +359,7 @@ const runFacts = (
   bandIncumbent: configuration.bandIncumbent,
   bandMargin: configuration.bandMargin,
   bandConfidence: configuration.bandConfidence,
+  bandScored: configuration.bandScored,
   bandMint: configuration.bandMint,
   bandRetire: configuration.bandRetire,
   pairsMatched: row.pairsMatched,
@@ -580,6 +581,7 @@ const settingsContent = (run: RunFacts) => ({
   bandIncumbent: run.band.incumbent,
   bandMargin: run.band.margin,
   bandConfidence: run.band.confidence,
+  bandScored: run.band.scored,
   bandMint: run.band.mint,
   bandRetire: run.band.retire,
 })
@@ -618,6 +620,7 @@ const sameSettings = (content: SettingsContent) =>
     eq(settings.bandIncumbent, content.bandIncumbent),
     eq(settings.bandMargin, content.bandMargin),
     eq(settings.bandConfidence, content.bandConfidence),
+    eq(settings.bandScored, content.bandScored),
     eq(settings.bandMint, content.bandMint),
     eq(settings.bandRetire, content.bandRetire),
   )
