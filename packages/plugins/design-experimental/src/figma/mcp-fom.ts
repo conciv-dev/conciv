@@ -17,10 +17,10 @@ export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbse
 
 const CONTEXT_CALL: McpTool = 'get_design_context'
 
-const UNCARRIED_FACTS: readonly UnreadFact[] = ['stroke', 'effects', 'opacity', 'reflow', 'sizing', 'constraints']
+const UNCARRIED_FACTS: readonly UnreadFact[] = ['effects', 'opacity', 'reflow', 'sizing', 'constraints']
 
 const UNCARRIED =
-  'get_design_context states the open document as class names on a React tree, and no stroke, effect, opacity, reflow, growth or constraint anchor is carried out of them, so this door states none of those however fully it answered; the REST API reads all six'
+  'get_design_context states the open document as class names on a React tree, and no effect, opacity, reflow, growth or constraint anchor is carried out of them, so this door states none of those however fully it answered; the REST API reads all five'
 
 const uncarriedByTheDesktopDoor = (): Unread => ({
   facts: [...UNCARRIED_FACTS],
@@ -74,7 +74,7 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     radius: facts.radius,
     text: facts.text,
     fills: facts.fills,
-    stroke: null,
+    stroke: facts.stroke,
     effects: NO_EFFECTS,
     opacity: null,
     autoLayout: facts.autoLayout,

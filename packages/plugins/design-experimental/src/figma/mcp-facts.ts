@@ -1,12 +1,13 @@
 import type {Flow} from '../hints/flow.js'
 import {readCornersBy, type Corners, type Insets} from '../model/geometry.js'
-import type {AutoLayout} from '../model/nodes.js'
+import type {AutoLayout, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
 
 export type McpFacts = {
   readonly clips: boolean
+  readonly stroke: FomStroke | null
   readonly autoLayout: AutoLayout | null
   readonly radius: Corners | null
   readonly fills: readonly FomPaint[]
@@ -58,6 +59,7 @@ const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   pl: ['paddingLeft'],
   bg: ['fills'],
   rounded: ['cornerRadius'],
+  border: ['strokes'],
   leading: ['lineHeight'],
   tracking: ['letterSpacing'],
 }
@@ -169,17 +171,39 @@ const hexColor = (text: string, token: string | null): Color | null => {
   return Number.isFinite(color.r + color.g + color.b) ? color : null
 }
 
-const readColor = (styled: readonly Styled[]): Color | null => {
-  const painted = styled.find((one) => one.property === 'fills')
+const readColor = (styled: readonly Styled[], property: string): Color | null => {
+  const painted = styled.find((one) => one.property === property)
   if (painted === undefined) return null
   if (painted.value.startsWith('#')) return hexColor(painted.value, painted.token)
   const keyword = KEYWORDS[painted.value]
   return keyword === undefined ? null : {...keyword, token: painted.token}
 }
 
-const readFills = (styled: readonly Styled[]): readonly FomPaint[] => {
-  const color = readColor(styled)
+const readPaints = (styled: readonly Styled[], property: string): readonly FomPaint[] => {
+  const color = readColor(styled, property)
   return color === null ? [] : [{layer: 'solid', color}]
+}
+
+const DRAWN_BY_THE_WORD = 1
+
+const BORDER_WEIGHT = /^border-(?<px>\d+)$/u
+
+const INSIDE: FomStroke['align'] = 'inside'
+
+const readStrokeWeight = (classes: readonly string[]): number | null => {
+  const numbered = classes.flatMap((word) => {
+    const found = BORDER_WEIGHT.exec(word)?.groups?.px
+    return found === undefined ? [] : [Number(found)]
+  })
+  const [weight] = numbered
+  if (weight !== undefined) return weight
+  return classes.includes('border') ? DRAWN_BY_THE_WORD : null
+}
+
+const readStroke = (classes: readonly string[], styled: readonly Styled[]): FomStroke | null => {
+  const weight = readStrokeWeight(classes)
+  if (weight === null) return null
+  return {align: INSIDE, weight, sides: null, paints: readPaints(styled, 'strokes')}
 }
 
 const readFamily = (styled: readonly Styled[]): string =>
@@ -218,9 +242,10 @@ export const readMcpFacts = (styles: McpStyles, names: Readonly<Record<string, s
   const styled = styledWords(styles.classes)
   return {
     clips: readClips(styles.classes),
+    stroke: readStroke(styles.classes, styled),
     autoLayout: readAutoLayout(styles.classes, styled),
     radius: readCorners(styled),
-    fills: readFills(styled),
+    fills: readPaints(styled, 'fills'),
     text: readText(styles, styled),
     variables: readVariables(styled, names),
   }
