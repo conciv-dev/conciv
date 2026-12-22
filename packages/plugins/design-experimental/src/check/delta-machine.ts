@@ -25,7 +25,16 @@ import type {Hashed, Tree} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
 import {scoreLength} from './spacing-scorer.js'
-import {agreementAt, GAP_PROPERTY, lengthAt, padProperty, type Agreements, type Lengths} from './stated-tree.js'
+import {
+  agreementAt,
+  BORDER_PROPERTIES,
+  BOX_SHADOW_PROPERTY,
+  GAP_PROPERTY,
+  lengthAt,
+  padProperty,
+  type Agreements,
+  type Lengths,
+} from './stated-tree.js'
 import {TEXT_PROPERTY} from './text-scorer.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
 
@@ -316,6 +325,23 @@ const worst = (outcomes: readonly Outcome[]): Outcome => {
   return rest.reduce((held, one) => (RANK[one.verdict] > RANK[held.verdict] ? one : held), first)
 }
 
+const SHADOW_PROPERTIES: readonly string[] = [BOX_SHADOW_PROPERTY]
+
+const drawnEdges = (input: {
+  readonly agreements: Agreements
+  readonly target: string
+  readonly style: CssomNode
+}): Outcome =>
+  worst(
+    BORDER_PROPERTIES.map((property) =>
+      grouping({
+        agreement: agreementAt({agreements: input.agreements, key: input.target, property}),
+        style: input.style,
+        properties: [property],
+      }),
+    ),
+  )
+
 const padSides = (input: {
   readonly hint: Pad
   readonly agreements: Agreements
@@ -381,6 +407,13 @@ const scoreStated = (input: Scoring): Outcome => {
     return said({
       agreement: agreementAt({agreements: input.agreements, key: input.target, property: TEXT_PROPERTY}),
       renders: hint.renders,
+    })
+  if (hint.kind === 'stroke') return drawnEdges({agreements: input.agreements, target: input.target, style})
+  if (hint.kind === 'effect')
+    return grouping({
+      agreement: agreementAt({agreements: input.agreements, key: input.target, property: BOX_SHADOW_PROPERTY}),
+      style,
+      properties: SHADOW_PROPERTIES,
     })
   if (hint.kind === 'paint') return painted({agreements: input.agreements, target: input.target, style})
   if (hint.kind === 'align') return pushed(style)

@@ -491,7 +491,7 @@ export const TEXT_COLOR = 'color'
 
 export const paintProperty = (surface: Surface): string => (surface === 'flat' ? BACKGROUND_COLOR : TEXT_COLOR)
 
-const asComponents = (color: Color): Components => ({
+export const readComponents = (color: Color): Components => ({
   r: color.r / CHANNEL_MAX,
   g: color.g / CHANNEL_MAX,
   b: color.b / CHANNEL_MAX,
@@ -515,11 +515,15 @@ const hexChannel = (channel: number): string =>
 export const writtenColor = (color: Components): string =>
   `#${hexChannel(color.r)}${hexChannel(color.g)}${hexChannel(color.b)}`
 
+export const readSolidComponents = (paints: readonly FomPaint[]): Components | null => {
+  const solid = readSolid(paints)
+  return solid === null ? null : readComponents(solid)
+}
+
 export const readDesignFill = (node: AnyNode): DesignFill | null => {
   if (!('fills' in node)) return null
-  const solid = readSolid(node.fills)
-  if (solid === null) return null
-  return {color: asComponents(solid), surface: node.text === null ? 'flat' : 'text-or-edge'}
+  const color = readSolidComponents(node.fills)
+  return color === null ? null : {color, surface: node.text === null ? 'flat' : 'text-or-edge'}
 }
 
 export const readPageFill = (styles: CssomNode | undefined, surface: Surface): string | null =>

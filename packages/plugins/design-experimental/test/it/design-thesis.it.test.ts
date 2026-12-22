@@ -31,6 +31,7 @@ import {
   type Finding,
   type RunRecord,
   type Scenario,
+  type Styling,
 } from '../utils/design-run.js'
 
 describe('the check reports where the page departs from the design it was built from, and nowhere outside the subtree it touched', () => {
@@ -102,6 +103,41 @@ describe('the check reports where the page departs from the design it was built 
     restyle: {key: page, styles: [], moves: 'tuck', by: TUCKED_BY},
   })
 
+  const AGREEING_BORDER = '1px'
+
+  const DEPARTING_BORDER = '4px'
+
+  const redrawn = (page: string): Deviation => ({
+    restyle: {key: page, styles: [{property: 'border-width', value: DEPARTING_BORDER}], moves: 'none', by: 0},
+  })
+
+  const STATED_SHADOW = 'rgb(1, 5, 17) 0px 8px 28px 0px'
+
+  const DEPARTING_SHADOW = 'rgb(1, 5, 17) 0px 8px 40px 0px'
+
+  const recast = (page: string): Deviation => ({
+    restyle: {key: page, styles: [{property: 'box-shadow', value: DEPARTING_SHADOW}], moves: 'none', by: 0},
+  })
+
+  const NO_GROUND: readonly Styling[] = []
+
+  const grounds: Readonly<Record<Channel, readonly Styling[]>> = {
+    retext: NO_GROUND,
+    padding: NO_GROUND,
+    gap: NO_GROUND,
+    'font size': NO_GROUND,
+    fill: NO_GROUND,
+    control: NO_GROUND,
+    flow: NO_GROUND,
+    reflow: NO_GROUND,
+    paint: NO_GROUND,
+    align: NO_GROUND,
+    media: NO_GROUND,
+    bleed: NO_GROUND,
+    stroke: [{property: 'border-width', value: AGREEING_BORDER}],
+    effect: [{property: 'box-shadow', value: STATED_SHADOW}],
+  }
+
   const deviations: Readonly<Record<Channel, (page: string) => Deviation>> = {
     retext,
     padding: padded,
@@ -115,6 +151,8 @@ describe('the check reports where the page departs from the design it was built 
     align: unpushed,
     media: refitted,
     bleed: pulledInside,
+    stroke: redrawn,
+    effect: recast,
   }
 
   const INK: Dialect = {
@@ -135,6 +173,64 @@ describe('the check reports where the page departs from the design it was built 
     containerQueries: false,
   }
 
+  const WRITTEN_WIDTH = 0.6
+
+  const EDGE_COLOURS: readonly string[] = ['#aeb9e1', '#343b4f', '#7e89ac', '#0b1739', '#e9eaf3', '#05c168']
+
+  const EDGES: Dialect = {
+    tokens: EDGE_COLOURS.map((value, at) => ({
+      name: `--edge-${String(at)}`,
+      value,
+      scheme: 'any' as const,
+      condition: '',
+      roles: ['color' as const],
+      source: 'the channel that proves a stroke is scored',
+      from: 'parsed' as const,
+    })),
+    utilities: [
+      {
+        className: 'border',
+        property: 'border-width',
+        value: `${String(WRITTEN_WIDTH)}px`,
+        condition: '',
+        roles: ['spacing'],
+        px: WRITTEN_WIDTH,
+        source: 'the channel that proves a stroke is scored',
+      },
+    ],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
+  const CAST_LENGTHS: readonly number[] = [0, 8, 28]
+
+  const SHADES: Dialect = {
+    tokens: [
+      {
+        name: '--shade',
+        value: '#010511',
+        scheme: 'any',
+        condition: '',
+        roles: ['color'],
+        source: 'the channel that proves an effect is scored',
+        from: 'parsed',
+      },
+    ],
+    utilities: CAST_LENGTHS.map((px) => ({
+      className: `shadow-${String(px)}`,
+      property: 'box-shadow',
+      value: `${String(px)}px`,
+      condition: '',
+      roles: ['spacing' as const],
+      px,
+      source: 'the channel that proves an effect is scored',
+    })),
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
   const dialects: Readonly<Record<Channel, Dialect | null>> = {
     retext: null,
     padding: null,
@@ -148,6 +244,8 @@ describe('the check reports where the page departs from the design it was built 
     align: null,
     media: null,
     bleed: null,
+    stroke: EDGES,
+    effect: SHADES,
   }
 
   const mints: Readonly<Record<Channel, string>> = {
@@ -163,6 +261,8 @@ describe('the check reports where the page departs from the design it was built 
     align: BEYOND_BASELINE,
     media: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
     bleed: BEYOND_BASELINE,
+    stroke: BEYOND_BASELINE,
+    effect: BEYOND_BASELINE,
   }
 
   type Proving = {
@@ -196,6 +296,12 @@ describe('the check reports where the page departs from the design it was built 
       route: '/chal1-figma',
       design: {file: 'figma-tagged-nodes', node: '408:1198'},
       channels: ['bleed'],
+    },
+    {
+      named: 'figma4-tagged-nodes at /chal1-figma4',
+      route: '/chal1-figma4',
+      design: {file: 'figma4-tagged-nodes', node: '54:8622'},
+      channels: ['stroke', 'effect'],
     },
   ]
 
@@ -258,6 +364,7 @@ describe('the check reports where the page departs from the design it was built 
       const pages = new Map<string, string>(baseline.targets.map((one) => [one.channel, one.page ?? '']))
       const scenarios: readonly Scenario[] = baseline.targets.map((one) => ({
         named: one.channel,
+        ground: grounds[one.channel],
         deviation: deviations[one.channel](one.page ?? ''),
         departs: DEPARTS,
         dialect: dialects[one.channel],
@@ -374,8 +481,8 @@ describe('a gap the project authors in a bracket is expressed, and one it author
     expect(page, 'the gap channel found no page node to deviate').not.toBe('')
 
     const scenarios: readonly Scenario[] = [
-      {named: IN_A_BRACKET, deviation: spread(page), departs: DEPARTS, dialect: BRACKETED},
-      {named: AS_A_RAW_LENGTH, deviation: spread(page), departs: DEPARTS, dialect: RAW},
+      {named: IN_A_BRACKET, ground: [], deviation: spread(page), departs: DEPARTS, dialect: BRACKETED},
+      {named: AS_A_RAW_LENGTH, ground: [], deviation: spread(page), departs: DEPARTS, dialect: RAW},
     ]
     const differentials = await sweepDesign({
       project: PROJECT,

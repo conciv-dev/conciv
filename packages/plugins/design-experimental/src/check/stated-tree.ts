@@ -1,12 +1,13 @@
-import {paintProperty, readDesignFill, readPageFill} from './color-scorer.js'
+import {paintProperty, readDesignFill, readPageFill, readSolidComponents} from './color-scorer.js'
 import {scoreStated} from './spacing-scorer.js'
 import {readWords, TEXT_PROPERTY, type Ancestry} from './text-scorer.js'
-import {along, FONT_SIZE, readSmallestGap} from '../hints/hint-reader.js'
+import {along, castShadow, FONT_SIZE, readSmallestGap} from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
+import type {CssomNode, DomNode, FomNode, FomShadow, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
+import type {Surface} from '../model/paint.js'
 import type {Agreement, Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
 import {readLengthPx} from '../vocabulary/css-harvest.js'
@@ -80,7 +81,24 @@ export type StatedReading = {
 
 export const GAP_PROPERTY = 'gap'
 
+export const BOX_SHADOW_PROPERTY = 'box-shadow'
+
 export const padProperty = (side: InsetSide): string => `padding-${side}`
+
+const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
+
+const borderColourProperty = (side: InsetSide): string => `border-${side}-color`
+
+export const BORDER_PROPERTIES: readonly string[] = INSET_SIDES.flatMap((side) => [
+  borderWidthProperty(side),
+  borderColourProperty(side),
+])
+
+const EDGE: Surface = 'text-or-edge'
+
+const CAST_NOTHING = 'none'
+
+const UNCAST: readonly number[] = [NONE, NONE, NONE, NONE]
 
 const designInset = (input: {
   readonly node: FomNode
@@ -169,6 +187,105 @@ const statedPaint = (input: {
   ]
 }
 
+const statedStroke = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | undefined
+}): readonly Stated[] => {
+  const {stroke} = input.node
+  if (stroke === null) return []
+  const colour = readSolidComponents(stroke.paints)
+  return INSET_SIDES.flatMap((side): readonly Stated[] => {
+    const drawn = input.style?.properties[borderWidthProperty(side)]
+    const width = drawn === undefined ? null : readLengthPx(drawn)
+    if (width === null) return []
+    const widths: Stated = {
+      design: input.design,
+      page: input.page,
+      channel: 'length',
+      property: borderWidthProperty(side),
+      spacing: null,
+      inset: null,
+      size: {design: stroke.sides?.[side] ?? stroke.weight, page: width},
+      separation: null,
+      paint: null,
+      words: null,
+    }
+    const painted = input.style?.properties[borderColourProperty(side)]
+    if (colour === null || painted === undefined || width <= NONE) return [widths]
+    return [
+      widths,
+      {
+        design: input.design,
+        page: input.page,
+        channel: 'color',
+        property: borderColourProperty(side),
+        spacing: null,
+        inset: null,
+        size: null,
+        separation: null,
+        paint: {design: colour, page: painted, surface: EDGE},
+        words: null,
+      },
+    ]
+  })
+}
+
+const castLengths = (style: CssomNode | undefined): readonly number[] | null => {
+  const value = style?.properties[BOX_SHADOW_PROPERTY]
+  if (value === undefined) return null
+  if (value.trim() === CAST_NOTHING) return UNCAST
+  return castShadow(value)?.lengths ?? null
+}
+
+type Apart = {readonly design: number; readonly page: number}
+
+const widestApart = (design: readonly number[], page: readonly number[]): Apart | null => {
+  const compared = design.flatMap((px, at): readonly Apart[] => {
+    const built = page[at]
+    return built === undefined ? [] : [{design: px, page: built}]
+  })
+  const [first, ...rest] = compared
+  if (first === undefined) return null
+  return rest.reduce(
+    (held, one) => (Math.abs(one.design - one.page) > Math.abs(held.design - held.page) ? one : held),
+    first,
+  )
+}
+
+const castBy = (shadow: FomShadow): readonly number[] => [shadow.x, shadow.y, shadow.blur, shadow.spread]
+
+const firstShadow = (node: FomNode): FomShadow | null =>
+  node.effects.find((effect): effect is FomShadow => 'blur' in effect) ?? null
+
+const statedShadow = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | undefined
+}): readonly Stated[] => {
+  const shadow = firstShadow(input.node)
+  if (shadow === null) return []
+  const lengths = castLengths(input.style)
+  const apart = lengths === null ? null : widestApart(castBy(shadow), lengths)
+  if (apart === null) return []
+  return [
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'length',
+      property: BOX_SHADOW_PROPERTY,
+      spacing: null,
+      inset: null,
+      size: apart,
+      separation: null,
+      paint: null,
+      words: null,
+    },
+  ]
+}
+
 const statedWords = (input: {
   readonly design: Ref
   readonly page: Ref
@@ -230,6 +347,8 @@ export const readStated = (reading: StatedReading): StatedTree => {
       ...statedType({design: edge.left, page: edge.right, node, style}),
       ...statedPaint({design: edge.left, page: edge.right, node, style}),
       ...statedWords({design: edge.left, page: edge.right, node, dom, parents: pageParents}),
+      ...statedStroke({design: edge.left, page: edge.right, node, style}),
+      ...statedShadow({design: edge.left, page: edge.right, node, style}),
     ]
     const axis = node.autoLayout?.axis
     const designParent = designParents.get(edge.left.key)
