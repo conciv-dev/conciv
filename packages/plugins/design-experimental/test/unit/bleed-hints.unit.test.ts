@@ -43,6 +43,7 @@ describe('a design edge that runs past its frame is read against the page that w
     variables: {},
     variants: {},
     clips: false,
+    radius: null,
     children: [],
   })
 

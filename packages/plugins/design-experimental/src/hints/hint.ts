@@ -5,6 +5,7 @@ import {EscapeSchema} from './escape.js'
 import {AlignSchema, BleedSchema, FillSchema, FlowSchema, GapSchema, PadSchema} from './flow.js'
 import {MediaSchema} from './media.js'
 import {PaintedBySchema} from './painted-by.js'
+import {RadiusSchema} from './radius.js'
 import {ReflowSchema} from './reflow.js'
 import {SetupSchema} from './setup.js'
 import {StrokeSchema} from './stroke.js'
@@ -24,6 +25,7 @@ export const HintSchema = z.discriminatedUnion('kind', [
   TextSchema,
   PaintSchema,
   StrokeSchema,
+  RadiusSchema,
   EffectSchema,
   ControlSchema,
   PaintedBySchema,

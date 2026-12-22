@@ -4,6 +4,8 @@ import type {Escape} from '../hints/escape.js'
 import type {Bleed, Flow, Gap, Pad} from '../hints/flow.js'
 import {
   bleedingSides,
+  BORDER_RADIUS,
+  cornerProperty,
   fitsEveryChild,
   FONT_SIZE,
   readArrangement,
@@ -18,7 +20,7 @@ import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
 import type {Address, Delta, Stands} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
-import {INSET_SIDES} from '../model/geometry.js'
+import {CORNERS, INSET_SIDES} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
@@ -125,6 +127,7 @@ const FAMILY: Readonly<Record<string, readonly string[]>> = {
   'padding-right': ['padding', 'padding-inline', 'padding-inline-end', 'padding-right'],
   'padding-bottom': ['padding', 'padding-block', 'padding-block-end', 'padding-bottom'],
   'padding-left': ['padding', 'padding-inline', 'padding-inline-start', 'padding-left'],
+  ...Object.fromEntries(CORNERS.map((corner) => [cornerProperty(corner), [BORDER_RADIUS, cornerProperty(corner)]])),
 }
 
 const FLOWS: readonly string[] = ['display', 'flex-direction', 'grid-auto-flow']
@@ -251,6 +254,8 @@ const GAP_PROPERTIES: Readonly<Record<Gap['axis'], readonly string[]>> = {
 }
 
 const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left']
+
+const RADIUS_PROPERTIES: readonly string[] = [BORDER_RADIUS, ...CORNERS.map(cornerProperty)]
 
 const TYPE_PROPERTIES: readonly string[] = [FONT_SIZE, 'font']
 
@@ -384,6 +389,29 @@ const drawnEdges = (input: {
     ),
   )
 
+const UNSTATED: Agreement = 'unstated'
+
+const roundedCorners = (input: {
+  readonly agreements: Agreements
+  readonly target: string
+  readonly style: CssomNode
+  readonly extent: number
+}): Outcome => {
+  const corners = CORNERS.flatMap((corner): readonly Outcome[] => {
+    const property = cornerProperty(corner)
+    const agreement = agreementAt({agreements: input.agreements, key: input.target, property})
+    if (agreement === UNSTATED) return []
+    return [
+      {
+        verdict: VERDICTS[agreement],
+        observed: observedIn(input.style, [property, BORDER_RADIUS]),
+        alternatives: bandsAcross(input.extent),
+      },
+    ]
+  })
+  return corners.length === NOTHING ? unscored(input.style, RADIUS_PROPERTIES) : worst(corners)
+}
+
 const padSides = (input: {
   readonly hint: Pad
   readonly agreements: Agreements
@@ -451,6 +479,7 @@ const scoreStated = (input: Scoring): Outcome => {
       renders: hint.renders,
     })
   if (hint.kind === 'stroke') return drawnEdges({agreements: input.agreements, target: input.target, style})
+  if (hint.kind === 'radius') return roundedCorners({agreements: input.agreements, target: input.target, style, extent})
   if (hint.kind === 'effect')
     return grouping({
       agreement: agreementAt({agreements: input.agreements, key: input.target, property: BOX_SHADOW_PROPERTY}),

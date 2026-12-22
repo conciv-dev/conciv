@@ -57,6 +57,7 @@ describe('the words a design states are read against the words the page renders'
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [],
     }
     const frame: FomNode = {
@@ -77,6 +78,7 @@ describe('the words a design states are read against the words the page renders'
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [line],
     }
     return {root: frame, byKey: {'0:1': frame, '0:2': line}}

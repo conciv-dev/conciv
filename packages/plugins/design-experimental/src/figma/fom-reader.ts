@@ -1,5 +1,5 @@
 import {mintFingerprint} from '../model/fingerprint.js'
-import type {Box, Insets} from '../model/geometry.js'
+import {readCornersBy, statesACorner, type Box, type Corner, type Corners, type Insets} from '../model/geometry.js'
 import {
   readReflowStatement,
   type AutoLayout,
@@ -251,6 +251,18 @@ const readTextRun = (node: FigmaNode): TextRun | null => {
   }
 }
 
+const CORNER_AT: Readonly<Record<Corner, number>> = {'top-left': 0, 'top-right': 1, 'bottom-right': 2, 'bottom-left': 3}
+
+const readCorners = (node: FigmaNode): Corners | null => {
+  const each = node.rectangleCornerRadii
+  if (each !== undefined) {
+    const stated = readCornersBy((corner) => each[CORNER_AT[corner]] ?? null)
+    if (statesACorner(stated)) return stated
+  }
+  const every = node.cornerRadius
+  return every === undefined ? null : readCornersBy(() => every)
+}
+
 const readPadding = (node: FigmaNode): Insets => ({
   top: node.paddingTop ?? 0,
   right: node.paddingRight ?? 0,
@@ -305,6 +317,7 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
     kind: readKind(node),
     box: boxIn(bounds, origin),
     clips: node.clipsContent ?? false,
+    radius: readCorners(node),
     text: readTextRun(node),
     fills: readFills(node),
     stroke: readStroke(node),
@@ -371,6 +384,7 @@ const filledNode = (
     kind: live.kind,
     box: live.box,
     clips: live.clips,
+    radius: live.radius,
     text: said.text,
     fills: painted.fills,
     stroke: painted.stroke,

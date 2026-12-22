@@ -31,6 +31,7 @@ import type {Counts, Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
+import {CORNERS} from '../../src/model/geometry.js'
 import type {Mapping, Revision, Standing} from '../../src/model/mapping.js'
 import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, FomShadow, Measured} from '../../src/model/nodes.js'
 import type {Tree, Unread, Unreached, Unserved} from '../../src/model/tree.js'
@@ -81,6 +82,25 @@ export type Finding = {
   readonly observed: string | null
 }
 
+export const testRun = (input: {
+  readonly route: string
+  readonly design: DesignRef
+  readonly channels: readonly Channel[]
+  readonly widths?: readonly number[]
+}): RunInput => ({...input, by: 'test', widths: input.widths ?? PAGE_WIDTHS})
+
+export const spokenDialect = (input: {
+  readonly tokens: Dialect['tokens']
+  readonly utilities: Dialect['utilities']
+  readonly authored?: Dialect['authored']
+}): Dialect => ({
+  tokens: input.tokens,
+  utilities: input.utilities,
+  scale: null,
+  authored: input.authored ?? ((token) => `var(${token})`),
+  containerQueries: false,
+})
+
 export const CHANNELS: readonly [
   'retext',
   'padding',
@@ -95,6 +115,7 @@ export const CHANNELS: readonly [
   'media',
   'bleed',
   'stroke',
+  'radius',
   'effect',
   'painted-by',
 ] = [
@@ -111,6 +132,7 @@ export const CHANNELS: readonly [
   'media',
   'bleed',
   'stroke',
+  'radius',
   'effect',
   'painted-by',
 ]
@@ -282,6 +304,17 @@ const statedStroke = ({node, laid}: Stated): string | null => {
   return `states a ${String(stroke.weight)}px stroke the page lays out`
 }
 
+const statedRadius = ({node, laid}: Stated): string | null => {
+  const {radius} = node
+  if (radius === null || laid === null) return null
+  const rounded = CORNERS.map((corner) => radius[corner])
+  const [first] = rounded
+  if (first === null || first === undefined || first <= NONE) return null
+  return rounded.every((px) => px === first)
+    ? `states a ${String(first)}px radius on every corner the page lays out`
+    : null
+}
+
 const castShadows = (node: FomNode): readonly FomShadow[] =>
   node.effects.flatMap((effect) => ('blur' in effect ? [effect] : []))
 
@@ -314,6 +347,7 @@ const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   media: statedMedia,
   bleed: statedBleed,
   stroke: statedStroke,
+  radius: statedRadius,
   effect: statedShadow,
   'painted-by': statedPaintSource,
 }
@@ -408,6 +442,9 @@ const RUN_GAPS: readonly string[] = [
   'stroke and effect: a border width and a box-shadow are both read into the appearance fingerprint readAppearance mints, so a deviation that declares one changes the print the baseline stored for that page node, contentMoved reports the stored print gone and the target re-pairs rather than reading the row it settled; that is why these two channels mint a revision beyond their baseline where flow and media reuse one, those two declaring display, flex-direction and object-fit, which no scored property names, and a run observes nothing of a scored declaration landing on a page node that carried no scored property at all, because every one of the 447 page rows this route records carries a background-color and a color',
   'stroke and effect: a reader that was never read for a property says so as an escape and not as an advisory of its own kind, so a page declaring nothing carries no stroke and no effect finding to move; these two channels are therefore the ones whose scenario lays a ground the page already declares, agreeing with the design, and only then departs from it, so the finding the deviation moves is a stroke and an effect and not the unread escape beside them',
   'stroke: the ground declares the four border widths and no border colour, so readPageStroke reads a width per side and a colour on none, colourDeparts reads no painted edge at all, and whichever of the 36 stroked nodes figma4 states the pairing hands this channel agrees in the baseline at any of the 0.4, 0.6 and 0.8px weights it states; the stroke colour the hint names is resolved and never scored, because no run of this test declares a border colour on the page',
+  'radius: the corpus page declares no corner radius at all, so an undeviated page carries no radius finding to move and this channel grounds the page with the radius figma3 states, agreeing with the design, before departing from it; the ground is a written declaration and not a reading of whichever node the pairing hands the channel, and of the twelve nodes figma3 states a radius on, four are groups stating 0 on every corner, seven state 20px and 0:34 states 16px, so a run whose pairing hands the channel 0:34 would report its own baseline departing rather than passing quietly',
+  'radius: a corner radius names a token only where the project has one, which is why this channel carries a dialect naming a 20px radius; every other run of this suite reaches the escape tier for a radius, which compares the pixel the design rounds by against the pixel the page declares',
+  'radius: every node this corpus states a radius on rounds its four corners alike, so a run observes nothing of a node whose corners are stated one by one, and nothing of a corner no door states',
   'stroke: a per-side weight is scored like any other, each of the four border widths carrying its own agreement and the worst of them speaking for the node, but figma4 states individualStrokeWeights on no node this channel reaches, so a run observes nothing of a stroke that draws one side wider than the rest',
   'effect: the shadow is compared on the part of x, y, blur and spread that departs furthest, which is one reading per node, so a page agreeing on every offset and casting the shadow in another colour is read as honoured; the shadow colour is resolved into the hint and reaches no verdict, and a box-shadow the page answers with a value no offset can be read from stays the unread escape it was',
   'effect: the channel grounds the page with the shadow I54:8623;4012:50262 states, 0 8 28 0 of #010511, because the ground is a written declaration and not a reading of whichever node the pairing hands the channel; it is the first shadow figma4 states on a node with area and it carries the gold link to a page node on this route, and a run whose pairing hands the channel another node would report its own baseline departing rather than passing quietly',
@@ -533,6 +570,12 @@ const LONGHANDS_OF_SHORTHAND: Readonly<Record<string, readonly string[]>> = {
   padding: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
   'border-width': ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width'],
   'border-color': ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'],
+  'border-radius': [
+    'border-top-left-radius',
+    'border-top-right-radius',
+    'border-bottom-right-radius',
+    'border-bottom-left-radius',
+  ],
 }
 
 const computedProperties = (styling: Styling): Readonly<Record<string, string>> =>

@@ -66,6 +66,7 @@ describe('the check reads a built region against the design it came from', () =>
     variables: {},
     variants: {},
     clips: null,
+    radius: null,
     children: [],
   })
 
@@ -98,6 +99,7 @@ describe('the check reads a built region against the design it came from', () =>
     variables: {},
     variants: {},
     clips: null,
+    radius: null,
     children: [first, second],
   }
 
@@ -383,6 +385,7 @@ describe('the check reads a built region against the design it came from', () =>
     variables: {},
     variants: {},
     clips: null,
+    radius: null,
     children: [...children],
   })
 

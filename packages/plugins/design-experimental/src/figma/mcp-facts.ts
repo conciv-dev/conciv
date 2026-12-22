@@ -1,5 +1,5 @@
 import type {Flow} from '../hints/flow.js'
-import type {Insets} from '../model/geometry.js'
+import {readCornersBy, type Corners, type Insets} from '../model/geometry.js'
 import type {AutoLayout} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
@@ -7,6 +7,7 @@ import type {McpStyles} from './mcp-context.js'
 
 export type McpFacts = {
   readonly autoLayout: AutoLayout | null
+  readonly radius: Corners | null
   readonly fills: readonly FomPaint[]
   readonly text: TextRun | null
   readonly variables: Readonly<Record<string, string>>
@@ -113,6 +114,11 @@ const readPadding = (styled: readonly Styled[]): Insets => ({
   left: readLength(styled, 'paddingLeft') ?? UNMEASURED,
 })
 
+const readCorners = (styled: readonly Styled[]): Corners | null => {
+  const every = readLength(styled, 'cornerRadius')
+  return every === null ? null : readCornersBy(() => every)
+}
+
 const namedBy = (classes: readonly string[], named: Readonly<Record<string, Flow['align']>>): Flow['align'] | null => {
   const word = classes.find((one) => named[one] !== undefined)
   return word === undefined ? null : (named[word] ?? null)
@@ -200,6 +206,7 @@ export const readMcpFacts = (styles: McpStyles, names: Readonly<Record<string, s
   const styled = styledWords(styles.classes)
   return {
     autoLayout: readAutoLayout(styles.classes, styled),
+    radius: readCorners(styled),
     fills: readFills(styled),
     text: readText(styles, styled),
     variables: readVariables(styled, names),

@@ -55,6 +55,7 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     kind: shape.kind,
     box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
     clips: null,
+    radius: facts.radius,
     text: facts.text,
     fills: facts.fills,
     stroke: null,

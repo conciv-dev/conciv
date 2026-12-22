@@ -92,6 +92,7 @@ describe('a design target is a frame per width, so each interval is read against
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [],
     }
     const root: FomNode = {
@@ -112,6 +113,7 @@ describe('a design target is a frame per width, so each interval is read against
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [line],
     }
     return {root, byKey: {[root.key]: root, [line.key]: line}}

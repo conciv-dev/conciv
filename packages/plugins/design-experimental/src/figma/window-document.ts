@@ -10,7 +10,16 @@ export type WindowFigma = {
 
 export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDocument => {
   const NOTHING = 0
-  const PADDING = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'itemSpacing', 'layoutGrow']
+  const NUMBERS = [
+    'paddingTop',
+    'paddingRight',
+    'paddingBottom',
+    'paddingLeft',
+    'itemSpacing',
+    'layoutGrow',
+    'cornerRadius',
+  ]
+  const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius']
   const WORDS = [
     'layoutMode',
     'layoutWrap',
@@ -100,6 +109,14 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     return Object.keys(style).length === NOTHING ? undefined : style
   }
 
+  const corners = (node: WindowNode): FigmaNode['rectangleCornerRadii'] => {
+    const read = CORNERS.flatMap((key) => {
+      const px = number(settled(node[key]))
+      return px === undefined ? [] : [px]
+    })
+    return read.length === CORNERS.length ? read : undefined
+  }
+
   const edges = (node: WindowNode): FigmaNode['constraints'] => {
     const read = held(node.constraints)
     return read === null ? undefined : {horizontal: word(read.horizontal), vertical: word(read.vertical)}
@@ -144,6 +161,7 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     const style = typography(node)
     const fills = paints(node.fills)
     const constraints = edges(node)
+    const radii = corners(node)
     const boundVariables = variables(node)
     const visible = flag(node.visible)
     return {
@@ -156,7 +174,8 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
       ...(style === undefined ? {} : {style}),
       ...(fills === undefined ? {} : {fills}),
       ...picked(node, WORDS, word),
-      ...picked(node, PADDING, number),
+      ...picked(node, NUMBERS, number),
+      ...(radii === undefined ? {} : {rectangleCornerRadii: radii}),
       ...(constraints === undefined ? {} : {constraints}),
       ...(boundVariables === undefined ? {} : {boundVariables}),
       children: children.map((child) => grow(child as WindowNode)),

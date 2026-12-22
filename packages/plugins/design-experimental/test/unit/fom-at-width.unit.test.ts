@@ -46,6 +46,7 @@ describe('a design is laid out at a width it was not drawn at', () => {
     variables: {},
     variants: {},
     clips: null,
+    radius: null,
     children: over.children ?? [],
   })
 

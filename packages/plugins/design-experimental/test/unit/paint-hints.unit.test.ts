@@ -66,6 +66,7 @@ describe('a colour the design states is read against the colour the page paints'
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [],
     }
     return {root: frame, byKey: {'0:1': frame}}
