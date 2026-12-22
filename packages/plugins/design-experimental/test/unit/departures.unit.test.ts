@@ -91,6 +91,7 @@ describe('a departure that says nothing says it in its own shape', () => {
     readonly hints: readonly Hint[]
     readonly deltas: readonly Delta[]
     readonly pairs: readonly Edge[]
+    readonly named?: readonly Edge[]
     readonly places: readonly SourcedTarget[]
     readonly pixels: Looked
   }) =>
@@ -99,6 +100,7 @@ describe('a departure that says nothing says it in its own shape', () => {
       revision: REVISION,
       intervals: [{interval: INTERVAL, width: WIDTH, hints: input.hints, deltas: input.deltas}],
       pairs: input.pairs,
+      named: input.named ?? [],
       places: input.places,
       pixels: input.pixels,
     })
@@ -178,5 +180,69 @@ describe('a departure that says nothing says it in its own shape', () => {
       revision: '7',
       where: `leftKey == "${DESIGN}"`,
     })
+  })
+
+  it('says how sure the pairing behind a departure was, never presents a carried confidence as a scored one, and invents no number where no pair names the design node', () => {
+    const hint = flow(DESIGN, PAGE)
+    const weak: Edge = {...pair(DESIGN, PAGE), reason: {by: 'vote', ballots: []}, confidence: 0.31, margin: 0.04}
+    const scored: Delta = {...delta(hint, DESIGN, PAGE), pair: weak}
+    const carried: Edge = {
+      kind: 'fom-src',
+      left: {model: 'fom', key: DESIGN},
+      right: {model: 'src', key: 'src/App.tsx:12:4'},
+      relation: 'related',
+      reason: {by: 'carried', from: {model: 'dom', key: PAGE}},
+      confidence: 0.31,
+      margin: 0.04,
+      pinned: false,
+      moved: null,
+    }
+
+    const [sorted] = read({
+      hints: [hint],
+      deltas: [scored],
+      pairs: [weak],
+      named: [carried],
+      places: [SOURCED],
+      pixels: TOOK_NO_SHOT,
+    })
+    expect(
+      sorted?.pairing.page,
+      'a departure read through a low-confidence pair reports that confidence on the entry, so a reader sorts it without querying edges',
+    ).toEqual({read: 'scored', by: 'vote', confidence: 0.31, margin: 0.04})
+    expect(
+      sorted?.pairing.source,
+      'a departure whose design node was named by a carried edge says it was carried, names the node it passed through, and is bounded by that hop',
+    ).toEqual({read: 'carried', through: {model: 'dom', key: PAGE}, confidence: 0.31, margin: 0.04})
+
+    const stronger: Edge = {...carried, right: {model: 'src', key: 'src/Other.tsx:1:1'}, confidence: 0.9, margin: 0.5}
+    const [outranked] = read({
+      hints: [hint],
+      deltas: [scored],
+      pairs: [weak],
+      named: [carried, stronger],
+      places: [SOURCED],
+      pixels: TOOK_NO_SHOT,
+    })
+    expect(
+      outranked?.pairing.source,
+      'a design node named more than once reports the naming pair that outranks the rest, and never both at once',
+    ).toEqual({read: 'carried', through: {model: 'dom', key: PAGE}, confidence: 0.9, margin: 0.5})
+
+    const [unpaired] = read({hints: [hint], deltas: [], pairs: [], places: [], pixels: TOOK_NO_SHOT})
+    expect(
+      unpaired?.pairing,
+      'a departure no pair names answers that it was read through none, rather than inventing a confidence for it',
+    ).toEqual({page: null, source: null})
+    expect(unpaired?.says, 'and the entry it keeps is the shape it always had').toEqual({
+      answered: 'absent',
+      because: 'unpaired',
+    })
+
+    const [unscored] = read({hints: [hint], deltas: [], pairs: [weak], places: [], pixels: TOOK_NO_SHOT})
+    expect(
+      unscored?.pairing.page,
+      'a hint whose pair the answer states and whose verdict it does not still says how sure that pair was',
+    ).toEqual({read: 'scored', by: 'vote', confidence: 0.31, margin: 0.04})
   })
 })

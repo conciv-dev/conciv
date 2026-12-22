@@ -1,0 +1,306 @@
+import {readFile} from 'node:fs/promises'
+import {Effect} from 'effect'
+import {z} from 'zod'
+import {designErrors, type DesignError} from '../../../src/errors/errors.js'
+import type {Departure} from '../../../src/tools/schemas.js'
+import {fixturesAt} from '../corpus/corpus.js'
+
+const LabelSchema = z.enum(['real', 'wrong-node', 'false', 'ambiguous'])
+
+const MemberSchema = z.strictObject({design: z.string().min(1), kind: z.string().min(1)})
+
+const LabelledSchema = z.strictObject({
+  label: LabelSchema,
+  mechanism: z.string().min(1),
+  why: z.string().min(1),
+  counted: z.strictObject({false: z.number().int().nonnegative()}).optional(),
+  matches: z.strictObject({kind: z.string().min(1), property: z.string().min(1)}).optional(),
+  members: z.array(MemberSchema).nonempty(),
+})
+
+const EvidenceSchema = z.strictObject({
+  route: z.string().min(1),
+  width: z.number().int().positive(),
+  design: z.string().min(1),
+  kind: z.string().min(1),
+})
+
+const PredictionSchema = z.strictObject({
+  number: z.number().int().positive(),
+  departure: z.string().min(1),
+  verdict: z.enum(['named', 'wrong-node', 'missed']),
+  evidence: z.array(EvidenceSchema),
+  wrongNode: z.array(EvidenceSchema),
+  expressedBy: z.array(z.string().min(1)),
+  note: z.string().min(1),
+})
+
+const JudgedRunSchema = z.strictObject({
+  route: z.string().min(1),
+  width: z.number().int().positive(),
+  design: z.string().min(1),
+  variant: z.string().min(1),
+  violated: z.number().int().nonnegative(),
+  counted: z.strictObject({
+    real: z.number().int().nonnegative(),
+    wrongNode: z.number().int().nonnegative(),
+    false: z.number().int().nonnegative(),
+  }),
+  labels: z.array(LabelledSchema).nonempty(),
+})
+
+const JudgementSchema = z.strictObject({
+  judgement: z.strictObject({
+    document: z.string().min(1),
+    judged: z.string().min(1),
+    base: z.string().min(1),
+    note: z.string().min(1),
+  }),
+  counted: z.strictObject({
+    violated: z.number().int().nonnegative(),
+    real: z.number().int().nonnegative(),
+    wrongNode: z.number().int().nonnegative(),
+    false: z.number().int().nonnegative(),
+    predicted: z.number().int().positive(),
+    named: z.number().int().nonnegative(),
+    namedAtTheWrongNode: z.number().int().nonnegative(),
+    missed: z.number().int().nonnegative(),
+  }),
+  predictions: z.array(PredictionSchema).nonempty(),
+  runs: z.array(JudgedRunSchema).nonempty(),
+})
+
+export type Judgement = z.infer<typeof JudgementSchema>
+
+export type JudgedRun = z.infer<typeof JudgedRunSchema>
+
+type Label = z.infer<typeof LabelSchema>
+
+export const LABELLED_PLAYGROUND = 'playground-2026-12-22.json'
+
+const GRADED_UNDER = 'test/fixtures/graded/'
+
+const gradedDirectory = fixturesAt(GRADED_UNDER)
+
+const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
+
+export const readJudgement = (file: string): Effect.Effect<Judgement, DesignError> =>
+  Effect.tryPromise({
+    try: async () => JudgementSchema.parse(JSON.parse(await readFile(gradedDirectory + file, 'utf8'))),
+    catch: (cause) => designErrors.UNPARSED({file, detail: readDetail(cause)}),
+  })
+
+export type GradedRun = {
+  readonly route: string
+  readonly width: number
+  readonly departures: readonly Departure[]
+}
+
+export type Named = {readonly design: string; readonly kind: string; readonly place: string}
+
+export type RunGrade = {
+  readonly route: string
+  readonly width: number
+  readonly variant: string
+  readonly violated: number
+  readonly judged: JudgedRun['counted']
+  readonly real: number
+  readonly wrongNode: number
+  readonly false: number
+  readonly ambiguous: number
+  readonly ambiguousFalse: number
+  readonly gone: readonly Named[]
+  readonly unaccounted: readonly Named[]
+}
+
+export type PredictionGrade = {
+  readonly number: number
+  readonly departure: string
+  readonly judged: PredictionGrade['reads']
+  readonly reads: 'named' | 'wrong-node' | 'missed' | 'unjudged'
+  readonly missing: readonly string[]
+  readonly said: string
+}
+
+export type Grade = {
+  readonly document: string
+  readonly judged: Judgement['counted']
+  readonly predictions: readonly PredictionGrade[]
+  readonly runs: readonly RunGrade[]
+  readonly unsettled: readonly string[]
+}
+
+const NONE = 0
+
+const UNPLACED = 'unplaced'
+
+const readViolated = (run: GradedRun): readonly Departure[] =>
+  run.departures.filter((one) => one.says.answered === 'scored' && one.says.verdict === 'violated')
+
+const readPlace = (departure: Departure): string =>
+  departure.place.placed === 'source'
+    ? `${departure.place.source.file}:${String(departure.place.source.line)}`
+    : UNPLACED
+
+const namedBy = (departure: Departure): Named => ({
+  design: departure.design.key,
+  kind: departure.hint.kind,
+  place: readPlace(departure),
+})
+
+const readProperty = (departure: Departure): string | null =>
+  'property' in departure.hint && typeof departure.hint.property === 'string' ? departure.hint.property : null
+
+const holds = (label: z.infer<typeof LabelledSchema>, departure: Departure): boolean => {
+  const key = namedBy(departure)
+  if (label.members.some((one) => one.design === key.design && one.kind === key.kind)) return true
+  const matches = label.matches
+  return matches !== undefined && matches.kind === key.kind && matches.property === readProperty(departure)
+}
+
+const readLabel = (judged: JudgedRun, departure: Departure): Label | null =>
+  judged.labels.find((label) => holds(label, departure))?.label ?? null
+
+const counted = (labels: readonly (Label | null)[], named: Label): number =>
+  labels.filter((label) => label === named).length
+
+const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly Named[] =>
+  judged.labels.flatMap((label) =>
+    label.members
+      .filter((member) => !departures.some((one) => one.design.key === member.design && one.hint.kind === member.kind))
+      .map((member) => ({design: member.design, kind: member.kind, place: label.mechanism})),
+  )
+
+const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
+  const departures = readViolated(run)
+  const labels = departures.map((departure) => readLabel(judged, departure))
+  return {
+    route: judged.route,
+    width: judged.width,
+    variant: judged.variant,
+    violated: departures.length,
+    judged: judged.counted,
+    real: counted(labels, 'real'),
+    wrongNode: counted(labels, 'wrong-node'),
+    false: counted(labels, 'false'),
+    ambiguous: counted(labels, 'ambiguous'),
+    ambiguousFalse: judged.labels.reduce(
+      (held, label) => held + (label.label === 'ambiguous' ? (label.counted?.false ?? NONE) : NONE),
+      NONE,
+    ),
+    gone: goneFrom(judged, departures),
+    unaccounted: departures.flatMap((departure, at) => (labels[at] === null ? [namedBy(departure)] : [])),
+  }
+}
+
+const reported = (runs: readonly GradedRun[], evidence: z.infer<typeof EvidenceSchema>): boolean =>
+  runs.some(
+    (run) =>
+      run.route === evidence.route &&
+      run.width === evidence.width &&
+      readViolated(run).some((one) => one.design.key === evidence.design && one.hint.kind === evidence.kind),
+  )
+
+const readAbsent = (
+  runs: readonly GradedRun[],
+  evidence: readonly z.infer<typeof EvidenceSchema>[],
+): readonly string[] =>
+  evidence.filter((one) => !reported(runs, one)).map((one) => `${one.design} ${one.kind} at ${one.route}@${one.width}`)
+
+const expressedNow = (runs: readonly GradedRun[], kinds: readonly string[]): readonly string[] =>
+  runs.flatMap((run) =>
+    readViolated(run)
+      .filter((one) => kinds.includes(one.hint.kind))
+      .map((one) => `${one.design.key} ${one.hint.kind} at ${run.route}@${String(run.width)}`),
+  )
+
+const readsNow = (
+  prediction: z.infer<typeof PredictionSchema>,
+  runs: readonly GradedRun[],
+): {readonly reads: PredictionGrade['reads']; readonly missing: readonly string[]} => {
+  const missingEvidence = readAbsent(runs, prediction.evidence)
+  const missingWrongNode = readAbsent(runs, prediction.wrongNode)
+  if (prediction.evidence.length > NONE)
+    return missingEvidence.length === NONE
+      ? {reads: prediction.verdict, missing: missingWrongNode}
+      : {reads: 'unjudged', missing: [...missingEvidence, ...missingWrongNode]}
+  if (prediction.wrongNode.length > NONE)
+    return missingWrongNode.length === NONE
+      ? {reads: 'wrong-node', missing: []}
+      : {reads: 'unjudged', missing: missingWrongNode}
+  const now = expressedNow(runs, prediction.expressedBy)
+  return now.length === NONE ? {reads: 'missed', missing: []} : {reads: 'unjudged', missing: now}
+}
+
+const gradedPrediction = (
+  prediction: z.infer<typeof PredictionSchema>,
+  runs: readonly GradedRun[],
+): PredictionGrade => ({
+  number: prediction.number,
+  departure: prediction.departure,
+  judged: prediction.verdict,
+  said: prediction.note,
+  ...readsNow(prediction, runs),
+})
+
+const findRun = (runs: readonly GradedRun[], judged: JudgedRun): GradedRun | null =>
+  runs.find((run) => run.route === judged.route && run.width === judged.width) ?? null
+
+export const gradedAgainst = (input: {readonly judgement: Judgement; readonly runs: readonly GradedRun[]}): Grade => {
+  const settled = input.judgement.runs.flatMap((judged) => {
+    const run = findRun(input.runs, judged)
+    return run === null ? [] : [gradedRun(judged, run)]
+  })
+  return {
+    document: input.judgement.judgement.document,
+    judged: input.judgement.counted,
+    predictions: input.judgement.predictions.map((prediction) => gradedPrediction(prediction, input.runs)),
+    runs: settled,
+    unsettled: input.judgement.runs
+      .filter((judged) => findRun(input.runs, judged) === null)
+      .map((judged) => `${judged.route}@${String(judged.width)} ${judged.variant}`),
+  }
+}
+
+const summed = (runs: readonly RunGrade[], of: (run: RunGrade) => number): number =>
+  runs.reduce((held, run) => held + of(run), NONE)
+
+const named = (grade: Grade, reads: PredictionGrade['reads']): number =>
+  grade.predictions.filter((prediction) => prediction.reads === reads).length
+
+const runLine = (run: RunGrade): string =>
+  `  ${run.route}@${String(run.width)} ${String(run.violated)} reported (judged ${String(run.judged.real + run.judged.wrongNode + run.judged.false)}): real ${String(run.real)}/${String(run.judged.real)}, wrong node ${String(run.wrongNode)}/${String(run.judged.wrongNode)}, false ${String(run.false)}/${String(run.judged.false)}, ambiguous ${String(run.ambiguous)}, unaccounted ${String(run.unaccounted.length)}`
+
+const predictionLine = (prediction: PredictionGrade): string =>
+  `  ${String(prediction.number)} ${prediction.departure}: judged ${prediction.judged}, reads ${prediction.reads}${prediction.missing.length === NONE ? '' : ` (${prediction.missing.join(', ')})`}`
+
+export const printedGrade = (grade: Grade): readonly string[] => {
+  const unaccounted = grade.runs.flatMap((run) => run.unaccounted.map((one) => ({run, one})))
+  const gone = grade.runs.flatMap((run) => run.gone.map((one) => ({run, one})))
+  return [
+    `graded against ${grade.document}, which a person wrote after reading every finding`,
+    '',
+    `predictions: ${String(named(grade, 'named'))} named, ${String(named(grade, 'wrong-node'))} named at the wrong node, ${String(named(grade, 'missed'))} missed, ${String(named(grade, 'unjudged'))} nobody has judged yet (judged ${String(grade.judged.named)}/${String(grade.judged.namedAtTheWrongNode)}/${String(grade.judged.missed)} of ${String(grade.judged.predicted)})`,
+    ...grade.predictions.map(predictionLine),
+    '',
+    `findings: ${String(summed(grade.runs, (run) => run.violated))} reported (judged ${String(grade.judged.violated)})`,
+    ...grade.runs.map(runLine),
+    `  real ${String(summed(grade.runs, (run) => run.real))}/${String(grade.judged.real)}, wrong node ${String(summed(grade.runs, (run) => run.wrongNode))}/${String(grade.judged.wrongNode)}, false ${String(summed(grade.runs, (run) => run.false))}/${String(grade.judged.false)}`,
+    `  ambiguous ${String(summed(grade.runs, (run) => run.ambiguous))}: the document counts ${String(summed(grade.runs, (run) => run.ambiguousFalse))} of them false and the remaining ${String(summed(grade.runs, (run) => run.ambiguous - run.ambiguousFalse))} inside its real total without naming which, which reconciles to real ${String(summed(grade.runs, (run) => run.real + run.ambiguous - run.ambiguousFalse))} and false ${String(summed(grade.runs, (run) => run.false + run.ambiguousFalse))}`,
+    '',
+    `gone, of the findings the judgement names: ${String(gone.length)}`,
+    ...gone.map(
+      ({run, one}) => `  ${one.design} ${one.kind} at ${run.route}@${String(run.width)}, labelled by ${one.place}`,
+    ),
+    '',
+    `unaccounted, which no label covers and a person must judge next: ${String(unaccounted.length)}`,
+    ...unaccounted.map(
+      ({run, one}) => `  ${one.design} ${one.kind} at ${run.route}@${String(run.width)}, placed ${one.place}`,
+    ),
+    '',
+    `pairs the judgement names that this grade could not settle: ${String(grade.unsettled.length)}`,
+    ...grade.unsettled.map((one) => `  ${one}`),
+    '',
+    'a grade cannot label a finding nobody has seen: the unaccounted line above is not scored as correct, and until a person labels it the two fractions stand over the findings the judgement covers alone',
+  ]
+}

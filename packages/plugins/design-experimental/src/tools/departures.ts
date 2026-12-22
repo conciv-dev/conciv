@@ -8,6 +8,8 @@ import type {
   Departure,
   Looked,
   LookedDifference,
+  PairBehind,
+  PairingBehind,
   PixelEvidence,
   PlacedAt,
   Said,
@@ -25,11 +27,37 @@ type AtInterval = {
   readonly deltas: readonly Delta[]
 }
 
-const pairedKeys = (pairs: readonly Edge[]): ReadonlySet<string> => {
-  const held = new Set<string>()
-  for (const edge of pairs) if (edge.kind === 'fom-dom') held.add(`${edge.left.key}${PAIRED}${edge.right.key}`)
+const pairedEdges = (pairs: readonly Edge[]): ReadonlyMap<string, Edge> => {
+  const held = new Map<string, Edge>()
+  for (const edge of pairs) if (edge.kind === 'fom-dom') held.set(`${edge.left.key}${PAIRED}${edge.right.key}`, edge)
   return held
 }
+
+const outranks = (one: Edge, other: Edge): boolean =>
+  other.confidence > one.confidence || (other.confidence === one.confidence && other.margin > one.margin)
+
+const namedEdges = (named: readonly Edge[]): ReadonlyMap<string, Edge> => {
+  const held = new Map<string, Edge>()
+  for (const edge of named) {
+    if (edge.kind !== 'fom-src') continue
+    const standing = held.get(edge.left.key)
+    if (standing === undefined || outranks(standing, edge)) held.set(edge.left.key, edge)
+  }
+  return held
+}
+
+const pairBehind = (edge: Edge | undefined): PairBehind | null => {
+  if (edge === undefined) return null
+  const {confidence, margin} = edge
+  return edge.reason.by === 'carried'
+    ? {read: 'carried', through: edge.reason.from, confidence, margin}
+    : {read: 'scored', by: edge.reason.by, confidence, margin}
+}
+
+const pairingBehind = (input: {readonly page: Edge | undefined; readonly source: Edge | undefined}): PairingBehind => ({
+  page: pairBehind(input.page),
+  source: pairBehind(input.source),
+})
 
 const placedAt = (input: {readonly hint: Hint; readonly places: ReadonlyMap<string, SourcedTarget>}): PlacedAt => {
   if (!('target' in input.hint)) return {placed: 'untargeted'}
@@ -84,9 +112,12 @@ const saidBy = (delta: Delta): Said => {
     : {...scored, address}
 }
 
-const saidAbsent = (input: {readonly hint: Hint; readonly paired: ReadonlySet<string>}): Said => {
-  if (!('target' in input.hint)) return {answered: 'absent', because: 'untargeted'}
-  const named = `${input.hint.design.key}${PAIRED}${input.hint.target.key}`
+const pairedAt = (hint: Hint): string | null =>
+  'target' in hint ? `${hint.design.key}${PAIRED}${hint.target.key}` : null
+
+const saidAbsent = (input: {readonly hint: Hint; readonly paired: ReadonlyMap<string, Edge>}): Said => {
+  const named = pairedAt(input.hint)
+  if (named === null) return {answered: 'absent', because: 'untargeted'}
   return {answered: 'absent', because: input.paired.has(named) ? 'unscored' : 'unpaired'}
 }
 
@@ -95,10 +126,12 @@ export const readDepartures = (input: {
   readonly revision: Revision
   readonly intervals: readonly AtInterval[]
   readonly pairs: readonly Edge[]
+  readonly named: readonly Edge[]
   readonly places: readonly SourcedTarget[]
   readonly pixels: Looked
 }): readonly Departure[] => {
-  const paired = pairedKeys(input.pairs)
+  const paired = pairedEdges(input.pairs)
+  const sources = namedEdges(input.named)
   const places = new Map(input.places.map((place) => [place.target.key, place] as const))
   return input.intervals.flatMap((at) => {
     const scored = new Map<Hint, readonly Delta[]>()
@@ -109,19 +142,24 @@ export const readDepartures = (input: {
       if (design === null) return []
       const place = placedAt({hint, places})
       const ballots = ballotsBehind({route: input.route, revision: input.revision, design: design.key})
+      const source = sources.get(design.key)
       const common = {design, interval: at.interval, width: at.width, hint, place, ballots}
       const deltas = scored.get(hint)
-      if (deltas === undefined)
+      if (deltas === undefined) {
+        const named = pairedAt(hint)
         return [
           {
             ...common,
             says: saidAbsent({hint, paired}),
+            pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
             pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: null}),
           },
         ]
+      }
       return deltas.map((delta) => ({
         ...common,
         says: saidBy(delta),
+        pairing: pairingBehind({page: delta.pair, source}),
         pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key}),
       }))
     })

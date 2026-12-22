@@ -303,3 +303,22 @@ ratio, because it would let a reader sort the 27 out without re-deriving them by
   being measured. Both are counted false on the ground that they correspond to nothing on the list and to nothing
   visibly wrong, and both are flagged here rather than buried.
 - The test suite was not run; the orchestrator runs it.
+
+## This judgement is a fixture now
+
+Everything above was read and judged by a person once. It is transcribed, finding by finding, into
+`packages/plugins/design-experimental/test/fixtures/graded/playground-2026-12-22.json`, and
+`pnpm --filter @conciv/plugin-design-experimental run grade` settles the four pairs from the recordings in
+`test/fixtures/playground/` and scores what they report against it. Nothing in the grade judges anything: it
+matches a finding to the label this document gave it, and says how many findings no label covers, because a
+grade cannot label a finding nobody has seen.
+
+The transcription keeps one ambiguity this document left rather than resolving it. The three colour pairs listed
+under prediction 2 include `background-color: #030712 -> oklch(0.145 0 0)`, and false mechanism 2 counts the dark
+circle paints at `pricing-01.tsx:61` — the same findings. The per-run totals leave one of them per `/pricing-01`
+run inside the real count without naming which, so the fixture labels that group `ambiguous`, carries the count
+this document gives it, and the grade reports it apart from the three settled labels.
+
+Run it at another knob to see what the numbers rest on: with `nearness` set to `intersection-over-union` the
+grade reads 114 findings rather than 115, the badge pads at the wrong node fall from 3 to 1, three labelled
+findings are gone, and two findings appear that nobody has judged.

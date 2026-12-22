@@ -6,6 +6,7 @@ import {designStrategies} from '../../src/pairing/registry.js'
 import {readChosen} from '../../src/pairing/strategies.js'
 import {pairingFrom} from './bench/pairing-from.js'
 import {sameReach, writtenRate, writtenReach} from './bench/run-score.js'
+import {PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {baselineDesign, CHANNELS, formatRun, movedBetween, type Knobs, type Move, type RunRecord} from './design-run.js'
 
 const HELD_TOLERANCES =
@@ -14,6 +15,7 @@ const HELD_TOLERANCES =
 const TargetSchema = z.strictObject({
   route: z.string().trim().min(1),
   design: z.strictObject({file: z.string().trim().min(1), node: z.string().trim().min(1)}),
+  widths: z.array(z.number().int().positive()).nonempty().optional(),
 })
 
 const StepSchema = z.union([
@@ -78,6 +80,7 @@ export const runConfigured = (input: {readonly config: RunConfig; readonly direc
               design: input.config.target.design,
               by: 'bench',
               channels: CHANNELS,
+              widths: input.config.target.widths ?? PAGE_WIDTHS,
             },
             knobs,
           }),
