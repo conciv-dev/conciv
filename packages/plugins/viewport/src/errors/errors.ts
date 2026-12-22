@@ -1,3 +1,4 @@
+import {TABS_LIST_TOOLS} from '@conciv/errors'
 import {defineErrorCatalog} from 'evlog'
 
 export const viewportErrors = /* @__PURE__ */ defineErrorCatalog('viewport', {
@@ -19,7 +20,7 @@ export const viewportErrors = /* @__PURE__ */ defineErrorCatalog('viewport', {
   PAGE_CLOSED: {
     message: 'That page is no longer open',
     why: 'The browser tab the call names closed, or it navigated away, before the call reached the page.',
-    fix: 'Ask the user to open the page again, then call browser_tabs.list for the tab it is open in and try again.',
+    fix: `Ask the user to open the page again, then list the tabs ${TABS_LIST_TOOLS} for the tab it is open in and try again.`,
   },
   PAGE: {
     message: 'The page answered the viewport operation with something unexpected',
