@@ -518,11 +518,13 @@
           "members": [
             {
               "design": "2277:14561",
-              "kind": "escape"
+              "kind": "escape",
+              "property": "background-color"
             },
             {
               "design": "2287:90",
-              "kind": "escape"
+              "kind": "escape",
+              "property": "background-color"
             }
           ]
         },
@@ -655,11 +657,13 @@
           "members": [
             {
               "design": "2359:92",
-              "kind": "escape"
+              "kind": "escape",
+              "property": "background-color"
             },
             {
               "design": "2359:138",
-              "kind": "escape"
+              "kind": "escape",
+              "property": "background-color"
             }
           ]
         },
