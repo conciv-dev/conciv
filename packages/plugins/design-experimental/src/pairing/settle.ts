@@ -3,7 +3,7 @@ import {Clock, Effect, Option} from 'effect'
 import {heldCorrespondence, type Correspondence} from '../components/fom-com.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {ComponentCatalog} from '../model/component.js'
-import {SOLVED_KIND, type Edge, type EdgeKind} from '../model/edge.js'
+import {edgeModels, SOLVED_KIND, type Edge, type EdgeKind} from '../model/edge.js'
 import {readAppearance} from '../model/appearance.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
 import {heldStampings, placeInstances, readSrcTree} from '../identity/trees.js'
@@ -12,6 +12,7 @@ import {
   contentMoved,
   keysKnown,
   mappingOfKind,
+  mappingOfKinds,
   persistMapping,
   printsMoved,
   readPairedFingerprints,
@@ -29,7 +30,7 @@ import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {readSide} from './sides.js'
-import {wrapperKind} from './wrappers.js'
+import {sameModelKind, wrapperKind} from './wrappers.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
 import {KindMatchers} from '../services/matchers.js'
@@ -92,6 +93,12 @@ export type SettleServices =
 const CATALOGUED = 200
 
 const WRAPPER_KIND = wrapperKind(SOLVED_KIND)
+
+const CANONICAL_KINDS: readonly EdgeKind[] = edgeModels(SOLVED_KIND)
+  .map(sameModelKind)
+  .filter((kind) => kind !== null)
+
+const ANSWERED_KINDS: readonly EdgeKind[] = [...new Set([SOLVED_KIND, ...CANONICAL_KINDS])]
 
 const readRecordedWrappers = (recorded: Mapping | null): Mapping | null =>
   WRAPPER_KIND === null ? null : mappingOfKind(recorded, WRAPPER_KIND)
@@ -231,13 +238,13 @@ const emptyMapping = (previous: Mapping | null): Mapping =>
 const keptMapping = (previous: Mapping | null): Mapping => previous ?? emptyMapping(previous)
 
 const answeredWithoutDesign = (input: {
-  readonly stored: Mapping | null
+  readonly answered: Mapping | null
   readonly measured: Reading
   readonly unreached: readonly Unreached[]
 }): SettleAnswer => {
   const [first] = input.measured.value
   return {
-    value: keptMapping(input.stored),
+    value: keptMapping(input.answered),
     complete: false,
     pending: input.measured.pending,
     paired: false,
@@ -329,16 +336,17 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const measuredAt = yield* Clock.currentTimeMillis
   const recorded = yield* store.read(target)
   const stored = mappingOfKind(recorded, SOLVED_KIND)
+  const answered = mappingOfKinds(recorded, ANSWERED_KINDS)
   const explained = readRecordedWrappers(recorded)
   const [first] = measured.value
-  if (left === null) return answeredWithoutDesign({stored, measured, unreached})
+  if (left === null) return answeredWithoutDesign({answered, measured, unreached})
   if (first === undefined) {
     yield* Log.warn('design settled nothing because the page measured empty', {
       route: input.page.route,
       design: input.design.file,
       widths: input.widths.length,
     })
-    const value = keptMapping(stored)
+    const value = keptMapping(answered)
     return {
       value,
       complete: false,
@@ -374,7 +382,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       paired: false,
     })
     return {
-      value: previous,
+      value: keptMapping(answered),
       complete: measured.complete,
       pending: measured.pending,
       paired: false,
@@ -414,7 +422,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       design: input.design.file,
       deadlineMs: input.deadline.ms,
     })
-    const value = keptMapping(previous)
+    const value = keptMapping(answered)
     return {
       value,
       complete: false,
@@ -519,8 +527,17 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     interval,
     nodes: [...nodes, ...related.nodes],
     run,
+    said: measured.said,
   })
-  const settled = {...paired.value, value: reviveMapping({...persistMapping(concluded), revision})}
+  const settled = {
+    ...paired.value,
+    value: reviveMapping({
+      ...persistMapping(concluded),
+      edges: [...concluded.edges, ...canonical.design.edges, ...canonical.page.edges],
+      standings: [...concluded.standings, ...canonical.design.standings, ...canonical.page.standings],
+      revision,
+    }),
+  }
   yield* Log.info('design paired a target and wrote what it concluded', {
     route: input.page.route,
     design: input.design.file,
@@ -531,6 +548,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     intervalEdges: `${interval.fromEdge}/${interval.toEdge}`,
     intervals: measured.value.length,
     probes: measured.probes,
+    recorded: measured.said !== null,
     revision: settled.value.revision,
     observation,
     edges: settled.value.edges.length,

@@ -6,6 +6,7 @@ import {readRanking} from '../../src/components/ranking.js'
 import {unseededRoutes} from '../../src/components/route-sources.js'
 import {corpusDesignSourceLayer} from './corpus/design-source.js'
 import {corpusMeasurerLayer} from './corpus/measurer.js'
+import {recordedMeasurerLayer} from '../../src/measure/recorded-measurer.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
 import {KEPT_TEXT} from '../../src/pairing/text.js'
@@ -53,15 +54,17 @@ export const corpusSettleServices = (input: {
   readonly directory: string
   readonly pairing?: Pairing
   readonly chosen?: ChosenStrategies
+  readonly pageFromStore?: boolean
 }) => {
   const pairing = input.pairing ?? corpusPairing()
+  const stored = mappingStoreLayer(input.project).pipe(
+    Layer.provideMerge(Layer.merge(storeDbLayer(join(input.directory, 'store')), celLayer)),
+    Layer.provide(NodeFileSystem.layer),
+  )
+  const measurer = input.pageFromStore === true ? recordedMeasurerLayer : corpusMeasurerLayer
   return Layer.mergeAll(
-    mappingStoreLayer(input.project).pipe(
-      Layer.provideMerge(Layer.merge(storeDbLayer(join(input.directory, 'store')), celLayer)),
-      Layer.provide(NodeFileSystem.layer),
-    ),
+    measurer.pipe(Layer.provideMerge(stored)),
     corpusDesignSourceLayer,
-    corpusMeasurerLayer,
     componentsCatalogLayer({storage: heldStorage(), ranking: readRanking({}), routes: unseededRoutes}),
     Layer.succeed(KindMatchers)(pairing.matchers),
     Layer.succeed(Candidates)(pairing.candidates),

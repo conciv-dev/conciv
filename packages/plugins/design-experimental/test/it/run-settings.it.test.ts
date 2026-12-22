@@ -87,7 +87,7 @@ describe('the settings a run points at', () => {
         const settled = yield* Effect.gen(function* () {
           const store = yield* MappingStore
           const wrote = (run: RunFacts) =>
-            store.write({...TARGET, mapping: EMPTY, observation: OBSERVATION, nodes: [], run})
+            store.write({...TARGET, mapping: EMPTY, observation: OBSERVATION, nodes: [], run, said: null})
           const stated = yield* wrote(RUN)
           const unfloored = yield* wrote({...RUN, band: {...MEASURED_BAND, confidence: NO_FLOOR}})
           const baseline = yield* wrote({...RUN, strategies: {...RUN.strategies, naming: 'exact-label'}})

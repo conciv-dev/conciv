@@ -97,15 +97,18 @@ export const reviveMapping = (stored: StoredMapping): Mapping => {
   }
 }
 
-export const mappingOfKind = (mapping: Mapping | null, kind: EdgeKind): Mapping | null =>
+export const mappingOfKinds = (mapping: Mapping | null, kinds: readonly EdgeKind[]): Mapping | null =>
   mapping === null
     ? null
     : reviveMapping({
-        edges: mapping.edges.filter((edge) => edge.kind === kind),
-        standings: mapping.standings.filter((entry) => entry.at.kind === kind),
+        edges: mapping.edges.filter((edge) => kinds.includes(edge.kind)),
+        standings: mapping.standings.filter((entry) => kinds.includes(entry.at.kind)),
         revision: mapping.revision,
         fingerprints: mapping.fingerprints,
       })
+
+export const mappingOfKind = (mapping: Mapping | null, kind: EdgeKind): Mapping | null =>
+  mappingOfKinds(mapping, [kind])
 
 export const persistMapping = (mapping: Mapping): StoredMapping => ({
   edges: mapping.edges,

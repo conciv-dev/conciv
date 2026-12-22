@@ -26,11 +26,13 @@ import {
 } from '../model/row.js'
 import type {RunFacts, RunPairs} from '../model/run.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
+import {MEASURED_RETENTION} from '../pairing/retention.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
 import {CHECKOUT_SCOPED, objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
+import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
 import {intervalOfObservation, observationOfWidth, type SeenNode} from './seen.js'
 import {
   assets,
@@ -40,6 +42,7 @@ import {
   objects,
   observations,
   openings,
+  readings,
   runs,
   settings,
   targets,
@@ -757,6 +760,8 @@ export const mappingStoreLayer = (project: string) =>
                   })),
                 )
                 for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)
+                if (input.said !== null)
+                  yield* tx.insert(readings).values(readingValues({run: minted, said: input.said, at: stamped}))
                 return named
               }),
             )
@@ -768,9 +773,15 @@ export const mappingStoreLayer = (project: string) =>
             objectRows: known.length,
             observationRows: input.nodes.length,
             edgeRows: rows.length,
+            recordedIntervals: input.said?.measured.length ?? null,
           })
           return revision
         })
+
+      const recorded: MappingStore['recorded'] = (input) => readRecordedReading({db, project, route: input.route})
+
+      const sweepRecorded: MappingStore['sweepReadings'] = (input) =>
+        sweepReadings({db, retention: MEASURED_RETENTION, plan: input.plan})
 
       const readOpenings: MappingStore['openings'] = (file) =>
         db
@@ -984,6 +995,8 @@ export const mappingStoreLayer = (project: string) =>
       return {
         read,
         write,
+        recorded,
+        sweepReadings: sweepRecorded,
         seen,
         designFor,
         observedRoutes,

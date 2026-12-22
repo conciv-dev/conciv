@@ -183,6 +183,9 @@ const readReason = (row: EdgeRow, ballots: readonly Ballot[]) => {
   return {by: row.reason, ...row.reasonDetail}
 }
 
+const coverOfRow = (row: EdgeRow) =>
+  row.coverId === null || row.coverLevel === null ? {} : {cover: {id: row.coverId, level: row.coverLevel}}
+
 const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
   if (row.rightKey === null) return null
   const [left, right] = edgeModels(row.kind)
@@ -196,7 +199,7 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
     margin: row.margin,
     pinned: row.pinned,
     moved: row.movedFrom === null || row.movedWhy === null ? null : {from: row.movedFrom, why: row.movedWhy},
-    cover: row.coverId === null || row.coverLevel === null ? undefined : {id: row.coverId, level: row.coverLevel},
+    ...coverOfRow(row),
   })
   if (!found.success)
     throw new Error(`${UNREADABLE_EDGE}: ${row.kind}|${row.leftKey}|${row.rightKey}: ${found.error.message}`)
