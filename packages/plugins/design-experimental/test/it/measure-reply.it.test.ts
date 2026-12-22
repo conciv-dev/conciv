@@ -96,3 +96,47 @@ describe('a reading the page cannot fit into what one reply may carry', () => {
     expect(reading.unserved.map((one) => one.width)).toEqual(readings.slice(NEXT).map((one) => one.width))
   })
 })
+
+describe('a page whose glyph boxes hold still while the boxes around them move', () => {
+  const NARROW = 1280
+
+  const WIDE = 1440
+
+  const GLYPHS = [{x: 12, y: 14, w: 9, h: 6}]
+
+  it('carries those glyph boxes back at every interval, because an interval that says nothing about a field is not an interval that says the page stated none', async () => {
+    const [recorded] = await recordedReadings()
+    if (recorded === undefined) throw new Error('the corpus holds no recording to restate across intervals')
+    const written = {...recorded.dom, textBoxes: GLYPHS, text: 'Hello', children: []}
+    const readings = [NARROW, WIDE].map((width, at) => ({
+      ...recorded,
+      width,
+      interval: intervalAt(at),
+      taken: at === NEXT ? ({how: 'live'} as const) : recorded.taken,
+      dom: {...written, box: {...written.box, w: width}},
+      cssom: recorded.cssom.filter((one) => one.key === written.key),
+    }))
+
+    const sent = statedIntervals({readings, budget: MEASURE_REPLY_CEILING.bytes, instead: null})
+    const restated = sent.stated[NEXT]?.dom ?? []
+
+    expect(
+      restated.map((one) => one.key),
+      'the node is restated at the wider interval, because its own box moved',
+    ).toEqual([written.key])
+    expect(
+      restated.every((one) => one.textBoxes === undefined),
+      'its glyph boxes did not move, so the interval says nothing about them rather than restating them',
+    ).toBe(true)
+
+    const reading = await readThroughReply({measured: sent.stated, unserved: [], probes: readings.length}, [
+      NARROW,
+      WIDE,
+    ])
+
+    expect(
+      reading.value.map((one) => one.dom.root.textBoxes),
+      'an interval silent about the glyph boxes carries the ones stated before it, rather than coming back as a page that stated none',
+    ).toEqual([GLYPHS, GLYPHS])
+  })
+})
