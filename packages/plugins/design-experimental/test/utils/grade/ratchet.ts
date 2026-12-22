@@ -148,6 +148,7 @@ export const heldToTheRatchet = (scratch: () => string): Effect.Effect<HeldToThe
         width: pair.width,
         departures: answers.check.departures,
         pictures: answers.check.pictures,
+        compared: answers.check.pixels.compared,
       })
     }
     const grade = gradedAgainst({judgement, runs})

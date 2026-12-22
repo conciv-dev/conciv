@@ -151,6 +151,50 @@ and is only reached on the cut-apart path, which this run is meant to stop reach
 `test/it/graded-playground.it.test.ts` asserts verdicts, counts, hashes and three printed lines, none
 of them about pictures.
 
+## 1a. The shared region can be small, and the recording's scale has nothing to do with it
+
+A live run of `/pricing-01@1440` paired the region root 2547:18348 — a frame stating 1440x900 — to the
+page node `/S0QHjA/8v_ZBg/tLtXVw/KNAPzA/Xtbw1g#1/HJeVjA/nM9pQA`, and compared a shared region of
+124x170 with 466,344 design pixels outside it. The comparison is faithful; what it was given to
+compare is not a frame.
+
+**`regionTarget` had no choice to make.** It is
+
+    mapping.edges.find((edge) => edge.kind === 'fom-dom' && edge.left.key === region.key)?.right ?? null
+
+in `src/tools/design-check.ts`. The edges are read back `.orderBy(edges.seq)` in
+`src/store/mapping-store.ts`, so `find` returns the earliest-written `fom-dom` edge for that left and
+consults none of `state`, `relation`, `confidence`, `margin`, `pinned`, `coverId` or `coverLevel`.
+Several edges can share one left: a grade store holds three for 2359:144, seq 9, 10 and 11 —
+`matched`/`equivalent`-less `contains` at 0.998 by `vote`, then `tentative`/`contains` at 0.888 and
+0.764 by `carried`, all under the cover `fom:2359:144`. It takes the good one there by insertion
+order, not by judgement.
+
+So for it to have named a frame-sized counterpart it would have had to prefer `relation =
+'equivalent'` over `'contains'`, or `matched` over `tentative`, or the highest confidence, and it does
+none of the three. If the live run wrote one `fom-dom` edge for 2547:18348, `regionTarget` had no
+alternative at all and the whole defect is in the pairing; if it wrote several, it took the
+earliest-written. Either way the fix is upstream, in `settle.ts` and the solver, not here.
+
+**A re-record at the right scale cannot change which node is picked.** The order is fixed: `design_get`
+settles the pairing from the FOM tree and the `Measurement`, both of them CSS pixels, and writes the
+edges; `design_check` reads them back and `regionTarget` picks; only then does `readPixels` call
+`takeBothPictures`, which is the one consumer of `PageShots` in the package. No picture is read before
+the edge exists. The `.shot.json` scale decides whether `atOneScale` holds, so it decides whether a
+finding is **pictured** as three crops or as two sides apart. It cannot decide **which** node the edge
+names. This is a separate finding and the re-record must not be blamed for it.
+
+The replay corroborates that from the other side. In a grade store the `fom-dom` edge for 2547:18347
+is `/S0QHjA`, the page root — `tentative`, `equivalent`, confidence 0.989, margin 0.002, by `vote` —
+and `/S0QHjA` is the `key` three of the four `.shot.json` carry. The recorded pairing roots the frame
+at the page root correctly; the live run's deep leaf is a difference in the measurement, not in the
+picture. That 0.002 margin is the mechanism: the root pair is nearly a tie, so a small difference in
+what was measured flips it, with no raster involved.
+
+Which sets a boundary on §3: **re-record the pictures only.** A run that also rewrites
+`*.measure.json.gz` can move the pairing and therefore the verdicts, and that is a different change
+with a different review.
+
 ## 5. What would prove it worked
 
 Three checks, cheapest first.
@@ -172,12 +216,17 @@ Three checks, cheapest first.
    a finding for a person rather than a ratchet to tighten. The 17 gone findings and the ambiguous
    family of 7 are hint-level and must not move at all.
 
-3. **The number the grade cannot print today.** `Looked.compared` is non-null only on the compared
-   path, carrying `{region, outside, scale, differing}` from `comparedLooked`, and `printedGrade` prints
-   none of it. A run that worked should be able to state, per pair, the scale the two pictures were
-   compared at and how many of the shared pixels differed. That is the honest proof, because no
-   cut-apart run can produce it; adding the line is one entry in `printedGrade`. Until it prints, the
-   swap in check 1 is the evidence.
+3. **The number the grade could not print, which it now can.** `Looked.compared` is non-null only on the
+   compared path, carrying `{region, outside, scale, differing}` from `comparedLooked`. `printedGrade`
+   now carries it through `GradedRun` and `RunGrade` and prints, for each pair that compared:
+
+       compared pixel for pixel, at the one scale the two pictures came back at: 1 of 4 pairs
+         /pricing-01@1440 at 0.711x over 124 by 170 pixels: 11187 of 21080 differing, with 0 page
+         pixels and 466344 design pixels outside what the two pictures share
+
+   A pair whose `compared` is null contributes no line, and a run where none compared prints no block
+   at all, so today's cut-apart output is unchanged. No cut-apart run can produce the block, which is
+   what makes it the proof; and the `outside` numbers are what would have shown §1a without a live run.
 
 The channel can fail, which is the point. A recording taken back at 1x fails check 1 — the line
 returns to 0 crops and 98 sides — and each finding carries the `sayScales` sentence naming both
