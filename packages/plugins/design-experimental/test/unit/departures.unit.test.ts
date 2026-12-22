@@ -59,13 +59,14 @@ describe('a departure that says nothing says it in its own shape', () => {
     compared: null,
     differences: [],
     unattributed: [],
+    pairs: [],
     unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}],
   }
 
   const LOOKED_AND_SAW_ONE: Looked = {
     page: 'a1',
     design: 'b2',
-    compared: {region: {x: 0, y: 0, w: 40, h: 20}, outside: {page: 0, design: 0}},
+    compared: {region: {x: 0, y: 0, w: 40, h: 20}, outside: {page: 0, design: 0}, scale: 1, differing: 16},
     differences: [
       {
         level: 'shot',
@@ -76,6 +77,7 @@ describe('a departure that says nothing says it in its own shape', () => {
       },
     ],
     unattributed: [],
+    pairs: [],
     unread: [],
   }
 

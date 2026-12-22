@@ -138,6 +138,15 @@ export const LookedUnreadSchema = z.strictObject({
   reason: z.string().min(1),
 })
 
+export const LookedPairSchema = z.strictObject({
+  level: LookLevelSchema,
+  target: RefSchema,
+  design: RefSchema,
+  box: LookedBoxSchema,
+  pixels: z.number().int().positive(),
+  differing: z.number().int().nonnegative(),
+})
+
 const lookedThatComparedNothingSaysWhy = (looked: {compared: unknown; unread: readonly unknown[]}) =>
   looked.compared !== null || looked.unread.length > 0
 
@@ -147,7 +156,12 @@ const LookedComparedSchema = z.strictObject({
     page: z.number().int().nonnegative(),
     design: z.number().int().nonnegative(),
   }),
+  scale: z.number().positive(),
+  differing: z.number().int().nonnegative(),
 })
+
+const pairsStandOnAComparison = (looked: {compared: unknown; pairs: readonly unknown[]}) =>
+  looked.compared !== null || looked.pairs.length === 0
 
 const differenceNamesTheRegionItWasFoundIn = (looked: {
   compared: unknown
@@ -162,11 +176,16 @@ export const LookedSchema = z
     compared: LookedComparedSchema.nullable(),
     differences: z.array(LookedDifferenceSchema),
     unattributed: z.array(LookedDifferenceSchema),
+    pairs: z.array(LookedPairSchema),
     unread: z.array(LookedUnreadSchema),
   })
   .refine(
     lookedThatComparedNothingSaysWhy,
     'an answer that states no comparison and reports no difference says why, rather than saying nothing at all',
+  )
+  .refine(
+    pairsStandOnAComparison,
+    'a pair the answer reports pixels for stands on a comparison the answer states, rather than on none',
   )
   .refine(
     differenceNamesTheRegionItWasFoundIn,

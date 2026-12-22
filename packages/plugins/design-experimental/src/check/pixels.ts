@@ -125,6 +125,7 @@ const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}
   compared: null,
   differences: [],
   unattributed: [],
+  pairs: [],
   unread: [{level: SHOT, at: input.at, reason: input.reason}],
 })
 
@@ -146,6 +147,9 @@ const said = (looked: Looked, at: Said): Effect.Effect<Looked> =>
       designShot: looked.design,
       compared: looked.compared,
       differences: perLevel(looked.differences),
+      pairs: looked.pairs.map(
+        (one) => `${one.target.key} against ${one.design.key}: ${String(one.differing)} of ${String(one.pixels)}`,
+      ),
       unattributed: looked.unattributed.length,
       unread: looked.unread.map((one) => `${one.level}: ${one.reason}`),
     }),
@@ -176,22 +180,9 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   const shots = yield* PageShots
   const source = yield* DesignSource
   const store = yield* ImageStore
-  const taken = yield* Effect.result(
-    shots.read({
-      session: input.session,
-      page: input.page,
-      key: target.key,
-      scale: SHOT_SCALE,
-      deadline: input.deadline,
-    }),
-  )
-  if (Result.isFailure(taken))
-    return yield* said(nothingLooked({reason: `${PAGE_DOOR}: ${taken.failure.message}`, at: target}), at)
-  const page = taken.success
-  const pageScale = page.scale
   const exported = yield* source.shoot({
     ref: {file: input.design.file, node: region.key},
-    scale: pageScale,
+    scale: SHOT_SCALE,
     statedWidth,
     deadline: input.deadline,
   })
@@ -202,6 +193,19 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     )
   const {shot} = exported
   const designScale = shot.width / statedWidth
+  const taken = yield* Effect.result(
+    shots.read({
+      session: input.session,
+      page: input.page,
+      key: target.key,
+      scale: designScale,
+      deadline: input.deadline,
+    }),
+  )
+  if (Result.isFailure(taken))
+    return yield* said(nothingLooked({reason: `${PAGE_DOOR}: ${taken.failure.message}`, at: target}), at)
+  const page = taken.success
+  const pageScale = page.scale
   if (!atOneScale(pageScale, designScale))
     return yield* said(
       nothingLooked({reason: sayScales({page, design: shot, statedWidth, pageScale, designScale}), at: target}),
@@ -235,8 +239,8 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     frames: readPairedFrames({pairs: input.pairs, dom}),
     taken: {
       took: 'rendered',
-      page: {bitmap: decoded.success.page, scale: pageScale},
-      design: {bitmap: decoded.success.design, scale: pageScale},
+      page: {bitmap: decoded.success.page, scale: designScale},
+      design: {bitmap: decoded.success.design, scale: designScale},
     },
   }
   const looking = readImageLevels({
@@ -248,9 +252,18 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     {
       page: digests?.page.digest ?? null,
       design: digests?.design.digest ?? null,
-      compared: difference === null ? null : {region: difference.region, outside: difference.outside},
+      compared:
+        difference === null
+          ? null
+          : {
+              region: difference.region,
+              outside: difference.outside,
+              scale: designScale,
+              differing: difference.differing,
+            },
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
+      pairs: looking.readings.map((one) => ({...one})),
       unread: looking.unread.map((one) => ({...one})),
     },
     at,

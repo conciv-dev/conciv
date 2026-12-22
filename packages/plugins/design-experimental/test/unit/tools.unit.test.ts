@@ -30,6 +30,7 @@ describe('the tool schemas', () => {
         compared: null,
         differences: [],
         unattributed: [],
+        pairs: [],
         unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
       },
     }
@@ -43,7 +44,7 @@ describe('the tool schemas', () => {
         ...output,
         pixels: {
           ...output.pixels,
-          compared: {region: {x: 0, y: 0, w: 8, h: 5}, outside: {page: 0, design: 0}},
+          compared: {region: {x: 0, y: 0, w: 8, h: 5}, outside: {page: 0, design: 0}, scale: 1, differing: 3},
           unread: [],
         },
       }).success,

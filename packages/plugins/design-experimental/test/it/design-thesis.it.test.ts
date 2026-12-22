@@ -646,12 +646,14 @@ describe('the check compares a page region with a design node of another height 
     const compared = {
       region: {x: 0, y: 0, w: RECORDED_SIDE, h: SHOT_HEIGHT},
       outside: {page: NONE, design: RECORDED_SIDE * (RECORDED_SIDE - SHOT_HEIGHT)},
+      scale: SCALE,
     }
     expect(
       baseline.compared,
       'a page region and a design node of different heights are compared over the region they share, and the answer says how much of the design lay outside it',
-    ).toEqual(compared)
-    expect(deviated.compared).toEqual(compared)
+    ).toEqual({...compared, differing: NONE})
+    expect(deviated.compared).toMatchObject(compared)
+    expect(deviated.compared?.differing).toBeGreaterThanOrEqual(PATCH)
 
     expect(
       [...baseline.differences, ...baseline.unattributed],
@@ -695,9 +697,10 @@ describe('the check compares a page region with a design node of another height 
     expect(
       compared.compared,
       'the same page shot against the same design picture, now at one scale, is compared over the region the two share',
-    ).toEqual({
+    ).toMatchObject({
       region: {x: 0, y: 0, w: RECORDED_SIDE, h: SHOT_HEIGHT},
       outside: {page: NONE, design: RECORDED_SIDE * (RECORDED_SIDE - SHOT_HEIGHT)},
+      scale: SCALE,
     })
     expect(compared.unread, 'a comparison that was made states nothing unread').toEqual([])
   })
