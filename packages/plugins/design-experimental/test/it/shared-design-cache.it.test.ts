@@ -1,16 +1,16 @@
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {Effect, Layer} from 'effect'
+import {Effect, Layer, Result} from 'effect'
 import {TestClock} from 'effect/testing'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {designErrors} from '../../src/errors/errors.js'
+import {designErrors, type DesignError} from '../../src/errors/errors.js'
 import type {FigmaApi} from '../../src/figma/figma-api.js'
 import type {FigmaNodesDocument} from '../../src/figma/figma-schema.js'
 import {FIGMA_REST_DOOR} from '../../src/shots/design-shots.js'
 import {celLayer} from '../../src/store/cel.js'
-import {readDesignThroughStore} from '../../src/store/design-cache.js'
-import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
+import {FACTS_DOOR, readDesignThroughStore} from '../../src/store/design-cache.js'
+import {mappingStoreLayer, StoreDb, storeDbLayer, type StoreDatabase} from '../../src/store/mapping-store.js'
 
 describe('a design nobody owns, kept by file, node and version', () => {
   const DESIGN = {file: 'FILE', node: '1:2'}
@@ -179,5 +179,95 @@ describe('a design the store holds at a version Figma never moved, while the fil
     expect(served.after.document.nodes['1:2']?.document.name).toBe('Banner')
     expect(served.after.served).toEqual({door: FIGMA_REST_DOOR, read: 'stored', age: 0})
     expect(spent.nodes).toBe(TWO_READS)
+  })
+})
+
+describe('a reread of a design the door refuses, over a store that still holds it', () => {
+  const DESIGN = {file: 'FILE', node: '1:2'}
+
+  const STILL = 'v1'
+
+  const WAITED = 45_000
+
+  const RATE_LIMITED = 'Rate limit exceeded, please try again tomorrow'
+
+  const named = (name: string): FigmaNodesDocument => ({
+    nodes: {
+      '1:2': {
+        document: {
+          id: '1:2',
+          name,
+          type: 'FRAME',
+          absoluteBoundingBox: {x: 0, y: 0, width: 100, height: 50},
+          children: [],
+        },
+      },
+    },
+  })
+
+  const refused = (detail: string) => designErrors.SOURCE_UNREACHABLE({ref: `${DESIGN.file}/${DESIGN.node}: ${detail}`})
+
+  const metered = (door: {spent: boolean}) => {
+    const api: FigmaApi = {
+      version: () => Effect.succeed(STILL),
+      image: () => Effect.fail(refused('no image was asked for')),
+      nodes: () =>
+        door.spent ? Effect.fail(refused(RATE_LIMITED)) : Effect.succeed({document: named('Card'), render: STILL}),
+    }
+    return api
+  }
+
+  const inAStore = <A>(folder: string, read: (db: StoreDatabase) => Effect.Effect<A, DesignError>) =>
+    Effect.flatMap(StoreDb, read).pipe(
+      Effect.provide(
+        Layer.provideMerge(
+          mappingStoreLayer('/repo/main'),
+          Layer.merge(storeDbLayer(join(tempDir(folder), 'store')), celLayer),
+        ),
+      ),
+      Effect.provide(NodeFileSystem.layer),
+      Effect.provide(TestClock.layer()),
+      Effect.scoped,
+    )
+
+  it('answers with the held design, says it is the stored one and how old, and carries the refusal that stopped the refresh, so a later read still finds the design the store never dropped', async () => {
+    const door = {spent: false}
+    const api = metered(door)
+
+    const served = await Effect.runPromise(
+      inAStore('refused-reread-', (db) =>
+        Effect.gen(function* readThenFailToReread() {
+          const first = yield* readDesignThroughStore({api, db, ref: DESIGN})
+          yield* TestClock.adjust(WAITED)
+          door.spent = true
+          const again = yield* readDesignThroughStore({api, db, ref: DESIGN, reread: true})
+          const after = yield* readDesignThroughStore({api, db, ref: DESIGN})
+          return {first, again, after}
+        }),
+      ).pipe(Effect.orDie),
+    )
+
+    expect(served.again.document.nodes['1:2']?.document.name, 'the held design is what answered').toBe('Card')
+    expect(served.again.served, 'the answer says it is the stored design and how old it is').toEqual({
+      door: FIGMA_REST_DOOR,
+      read: 'stored',
+      age: WAITED,
+    })
+    expect(served.again.unreached, 'the refusal that stopped the refresh is carried verbatim').toMatchObject([
+      {door: FACTS_DOOR, reason: expect.stringContaining(RATE_LIMITED)},
+    ])
+    expect(served.after.document.nodes['1:2']?.document.name, 'nothing the store held was dropped').toBe('Card')
+  })
+
+  it('still fails where the store holds nothing, because a reread that kept the old design and a run that has no design are different answers', async () => {
+    const api = metered({spent: true})
+
+    const asked = await Effect.runPromise(
+      inAStore('refused-first-read-', (db) =>
+        Effect.result(readDesignThroughStore({api, db, ref: DESIGN, reread: true})),
+      ),
+    )
+
+    expect(Result.isFailure(asked), 'a door that refuses over an empty store answers with no design at all').toBe(true)
   })
 })

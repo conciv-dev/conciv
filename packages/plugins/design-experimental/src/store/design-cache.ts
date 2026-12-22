@@ -38,6 +38,12 @@ const cameBackShort = (said: Unread): boolean => said.how !== 'uncarried'
 const UNVERSIONED =
   'it did not answer, so the design the store already held was served without a version check rather than read again'
 
+const REFUSED_REREAD =
+  'the caller asked for the design to be read again and it refused, so the design the store already held answered instead and nothing the store held was dropped'
+
+const REFUSED_REFRESH =
+  'the design the store holds stands at another version and the read that would have replaced it refused, so the held design answered instead'
+
 export type ServedDesign = {
   readonly document: FigmaNodesDocument
   readonly unreached: readonly Unreached[]
@@ -135,6 +141,27 @@ const keepCachedDesign = (input: {
       .pipe(Effect.orElseSucceed(() => undefined))
   })
 
+const heldAfterRefusal = (input: {
+  readonly ref: DesignKey
+  readonly kept: HeldDesign
+  readonly reread: boolean
+  readonly cause: DesignError
+}): Effect.Effect<ServedDesign> =>
+  Effect.gen(function* keepWhatTheStoreHolds() {
+    const {cause, kept, ref} = input
+    const now = yield* Clock.currentTimeMillis
+    yield* Log.warn(
+      'the design could not be read again, so the design the store still holds answered and the caller is left no worse than before',
+      {file: ref.file, node: ref.node, reread: input.reread, age: now - kept.at, cause: cause.message},
+    )
+    const said = input.reread ? REFUSED_REREAD : REFUSED_REFRESH
+    return {
+      document: kept.document,
+      unreached: [{door: FACTS_DOOR, reason: `${said}: ${cause.message}`}],
+      served: agedBy(kept, now),
+    }
+  })
+
 export const readDesignThroughStore = (input: {
   readonly api: FigmaApi
   readonly db: StoreDatabase
@@ -166,13 +193,17 @@ export const readDesignThroughStore = (input: {
       }
     }
     if (input.reread === true && kept !== null)
-      yield* Log.info('the caller asked for the design to be read again, so the design the store held is dropped', {
-        file: ref.file,
-        node: ref.node,
-        version,
-      })
+      yield* Log.info(
+        'the caller asked for the design to be read again, so the design the store holds is replaced only once a fresh read answers',
+        {file: ref.file, node: ref.node, version},
+      )
     const reclaimed = kept === null ? yield* readReclaimedDesign(db, ref) : null
-    const read = yield* api.nodes(ref)
+    const reading = yield* Effect.result(api.nodes(ref))
+    if (Result.isFailure(reading))
+      return kept === null
+        ? yield* Effect.fail(reading.failure)
+        : yield* heldAfterRefusal({ref, kept, reread: input.reread === true, cause: reading.failure})
+    const read = reading.success
     yield* keepCachedDesign({db, ref, document: read.document, render: read.render, version})
     if (reclaimed !== null)
       yield* Log.info('the design the store held was reclaimed by the sweep, so Figma was read again', {
