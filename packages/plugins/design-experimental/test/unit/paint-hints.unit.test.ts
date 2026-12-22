@@ -182,12 +182,63 @@ describe('a colour the design states is read against the colour the page paints'
         target: {model: 'dom', key: '0'},
         design: {model: 'fom', key: '0:1'},
         property: 'background-color',
-        why: 'the design states #111111 for background-color, and the project names no color token within 1 delta E of it',
+        departure: {renders: 'rgb(255, 255, 255)', suspect: 'undecided'},
+        why: 'the design states #111111 for background-color and the page renders rgb(255, 255, 255), and the project names no color token within 1 delta E of either, so the two depart and which of them is wrong is not established here',
       },
     ])
     expect(built.deltas).toMatchObject([
       {honoured: 'violated', observed: 'rgb(255, 255, 255)', pair: {left: {key: '0:1'}}},
     ])
+  })
+
+  const MISTRANSCRIBED: readonly FomPaint[] = [{layer: 'solid', color: {r: 37, g: 37, b: 37, a: 1, token: null}}]
+
+  const RENDERED = 'oklch(0.145 0 0)'
+
+  const SHADCN: Dialect = {
+    tokens: [
+      {
+        name: '--foreground',
+        value: RENDERED,
+        scheme: 'any',
+        condition: '',
+        roles: ['color'],
+        source: 'tokens.css',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
+  it('names the colour the page renders and the token the project writes it with, and suspects the design where the design states a colour the project cannot express at all', () => {
+    const built = read({fills: MISTRANSCRIBED, properties: {'background-color': RENDERED}, dialect: SHADCN})
+
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'escape',
+        target: {model: 'dom', key: '0'},
+        design: {model: 'fom', key: '0:1'},
+        property: 'background-color',
+        departure: {renders: RENDERED, suspect: 'design'},
+      },
+    ])
+    const [escaped] = built.hints
+    const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+    expect(
+      why,
+      'a departure is between what the design states and what the page renders, so the answer names both',
+    ).toContain(RENDERED)
+    expect(why, 'the token the page already renders is the remedy to leave in place, so the answer names it').toContain(
+      '--foreground',
+    )
+    expect(
+      why,
+      'the design states a colour this project cannot express against a page that renders one it can, so the design is the side the answer suspects and the page is not told to chase it',
+    ).toContain('the design is the side more likely wrong')
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
   })
 
   it('says nothing about a region the page paints the colour the design states, whether or not the project names it', () => {

@@ -4,16 +4,32 @@ import {EscapeSchema} from '../../src/hints/escape.js'
 import {HINT_KINDS, HintSchema} from '../../src/hints/hint.js'
 
 describe('the escape valve', () => {
-  it('takes a pixel with a reason', () => {
+  it('takes a pixel with a reason, and a departure that names what the page renders beside the side the answer suspects', () => {
     const hint = {
       kind: 'escape',
       target: {model: 'dom', key: 'n1'},
       design: {model: 'fom', key: 'n1'},
       property: 'rotate',
       px: 23,
+      departure: null,
       why: 'rotated art positioned off a curve',
     }
     expect(EscapeSchema.safeParse(hint).success).toBe(true)
+    expect(EscapeSchema.safeParse({...hint, departure: {renders: 'oklch(0.145 0 0)', suspect: 'design'}}).success).toBe(
+      true,
+    )
+    expect(
+      EscapeSchema.safeParse({...hint, departure: {renders: 'oklch(0.145 0 0)', suspect: 'the page'}}).success,
+      'the answer suspects the design or says it cannot tell, and names no third thing',
+    ).toBe(false)
+    expect(
+      EscapeSchema.safeParse({...hint, departure: {renders: '', suspect: 'undecided'}}).success,
+      'a departure that names no rendered value is a departure against nothing',
+    ).toBe(false)
+    expect(
+      EscapeSchema.safeParse({...hint, departure: undefined}).success,
+      'an escape that never looked at the page says so with null, and never by leaving the field out',
+    ).toBe(false)
   })
 
   it.each(['', '   ', '\n'])('refuses a reason of %j', (why) => {
@@ -23,6 +39,7 @@ describe('the escape valve', () => {
       design: {model: 'fom', key: 'n1'},
       property: 'rotate',
       px: 23,
+      departure: null,
       why,
     }
     expect(EscapeSchema.safeParse(hint).success).toBe(false)
@@ -35,6 +52,7 @@ describe('the escape valve', () => {
       design: {model: 'fom', key: 'n1'},
       property: 'rotate',
       px,
+      departure: null,
       why: 'x',
     }
     expect(EscapeSchema.safeParse(hint).success).toBe(false)

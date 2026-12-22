@@ -1,8 +1,16 @@
 import {Layer} from 'effect'
-import {deltaE2000, readLab, writtenColor, type Lab} from '../check/color-scorer.js'
+import {deltaE2000, readLab, writtenColor, type ColorValue, type Lab} from '../check/color-scorer.js'
 import type {Components} from '../model/paint.js'
 import type {Relation} from '../hints/amount.js'
-import type {Dialect, DesignValue, Resolved, TokenEntry, TokenRole, UtilityEntry} from '../model/dialect.js'
+import type {
+  AuthoredForm,
+  Dialect,
+  DesignValue,
+  Resolved,
+  TokenEntry,
+  TokenRole,
+  UtilityEntry,
+} from '../model/dialect.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
 import {readLengthPx, readRoles} from '../vocabulary/css-harvest.js'
@@ -54,20 +62,49 @@ const nearestColour = (input: {readonly lab: Lab; readonly dialect: Dialect}): N
       return best === null || off < best.off ? {entry, off} : best
     }, null)
 
+const COLOUR_DELTA_E = MEASURED_TOLERANCES.color.flatAreaDeltaE2000
+
+type Naming = {readonly token: string; readonly authored: AuthoredForm}
+
+const namesColour = (input: {readonly value: ColorValue; readonly dialect: Dialect}): Naming | null => {
+  const lab = readLab(input.value)
+  if (lab === null) return null
+  const nearest = nearestColour({lab, dialect: input.dialect})
+  if (nearest === null || nearest.off > COLOUR_DELTA_E) return null
+  const authored = input.dialect.authored(nearest.entry.name)
+  return authored === null ? null : {token: nearest.entry.name, authored}
+}
+
 const resolveColour = (input: {
   readonly color: Components
   readonly property: string
+  readonly renders: string | null
   readonly dialect: Dialect
 }): Resolved => {
-  const lab = readLab(input.color)
-  const nearest = lab === null ? null : nearestColour({lab, dialect: input.dialect})
-  const named = nearest === null || nearest.off > MEASURED_TOLERANCES.color.flatAreaDeltaE2000 ? null : nearest.entry
-  const authored = named === null ? null : input.dialect.authored(named.name)
-  if (named !== null && authored !== null) return {tier: 'token', token: named.name, authored}
+  const stated = namesColour({value: input.color, dialect: input.dialect})
+  if (stated !== null) return {tier: 'token', token: stated.token, authored: stated.authored}
+  const written = writtenColor(input.color)
+  const {property, renders} = input
+  if (renders === null)
+    return {
+      tier: 'escape',
+      px: NO_LENGTH,
+      departure: null,
+      why: `the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
+    }
+  const rendered = namesColour({value: renders, dialect: input.dialect})
+  if (rendered !== null)
+    return {
+      tier: 'escape',
+      px: NO_LENGTH,
+      departure: {renders, suspect: 'design'},
+      why: `the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}, so the design states a colour this project cannot express while the page states one it can, and the design is the side more likely wrong: leave ${property} on ${rendered.token} until the design is checked`,
+    }
   return {
     tier: 'escape',
     px: NO_LENGTH,
-    why: `the design states ${writtenColor(input.color)} for ${input.property}, and the project names no color token within ${MEASURED_TOLERANCES.color.flatAreaDeltaE2000} delta E of it`,
+    departure: {renders, suspect: 'undecided'},
+    why: `the design states ${written} for ${property} and the page renders ${renders}, and the project names no color token within ${COLOUR_DELTA_E} delta E of either, so the two depart and which of them is wrong is not established here`,
   }
 }
 
@@ -140,7 +177,7 @@ const resolveLength = (input: Length): Resolved =>
   resolveToken(input) ??
   resolveUtility(input) ??
   resolveScale(input) ??
-  resolveMultiple(input) ?? {tier: 'escape', px: input.px, why: whyNoAmount(input)}
+  resolveMultiple(input) ?? {tier: 'escape', px: input.px, departure: null, why: whyNoAmount(input)}
 
 const resolveWord = (input: {
   readonly text: string
@@ -156,6 +193,7 @@ const resolveWord = (input: {
   return {
     tier: 'escape',
     px: NO_LENGTH,
+    departure: null,
     why: `the design gave ${input.property} as "${spoken}", which names neither a relation nor a length`,
   }
 }
@@ -167,7 +205,8 @@ const resolveValue = (input: {
 }): Resolved => {
   const {value, dialect, unit} = input
   if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit})
-  if ('color' in value) return resolveColour({color: value.color, property: value.property, dialect})
+  if ('color' in value)
+    return resolveColour({color: value.color, property: value.property, renders: value.renders, dialect})
   return resolveWord({text: value.text, property: value.property, dialect, unit})
 }
 
