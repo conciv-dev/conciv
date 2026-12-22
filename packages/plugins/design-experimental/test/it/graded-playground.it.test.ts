@@ -23,6 +23,10 @@ describe('the playground is graded through the tools an agent calls, against the
         answers.check.departures.length,
         'the answer carries the joined departures the grade reads, rather than an internal structure',
       ).toBeGreaterThan(NONE)
+      expect(
+        answers.check.departures.filter((one) => one.seen.length === NONE),
+        'every cause the answer carries names at least one place it was seen at',
+      ).toEqual([])
 
       runs.push({route: pair.route, width: pair.width, departures: answers.check.departures})
     }
@@ -49,6 +53,12 @@ describe('the playground is graded through the tools an agent calls, against the
     const wrongNode = grade.runs.reduce((held, run) => held + run.wrongNode, NONE)
     const asFalse = grade.runs.reduce((held, run) => held + run.false + run.ambiguousFalse, NONE)
     const unaccounted = grade.runs.flatMap((run) => run.unaccounted)
+    const causes = grade.runs.reduce((held, run) => held + run.causes, NONE)
+
+    expect(
+      causes,
+      'the tools answer in the unit the document is written in: a family set once in the theme is one cause however many nodes render it, so the four pairs report fewer causes than places',
+    ).toBeLessThan(reported)
 
     expect(reported, 'no call reports more than the 115 findings the document scored').toBeLessThanOrEqual(REPORTED)
     expect(real, 'every finding the judgement calls real is still reported, so no fix buys silence with truth').toBe(

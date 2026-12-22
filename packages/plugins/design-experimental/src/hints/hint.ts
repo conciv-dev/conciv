@@ -36,3 +36,5 @@ export const HintSchema = z.discriminatedUnion('kind', [
 export type Hint = z.infer<typeof HintSchema>
 
 export const HINT_KINDS: readonly Hint['kind'][] = HintSchema.options.map((option) => option.shape.kind.value)
+
+export const HintKindSchema = z.enum(HINT_KINDS)

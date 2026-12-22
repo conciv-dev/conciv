@@ -5,7 +5,7 @@ import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
-import {readDepartures} from '../../src/tools/departures.js'
+import {groupedByCause, readDepartures} from '../../src/tools/departures.js'
 import type {Looked} from '../../src/tools/schemas.js'
 import {gradedAgainst, LABELLED_PLAYGROUND, printedGrade, readJudgement} from '../utils/grade/grade.js'
 
@@ -89,15 +89,17 @@ describe('the grade scores a run against the judgement a person wrote, and says 
   })
 
   const departuresFrom = (deltas: readonly Delta[]) =>
-    readDepartures({
-      route: ROUTE,
-      revision: REVISION,
-      intervals: [{interval: INTERVAL, width: WIDTH, hints: deltas.map((delta) => delta.hint), deltas}],
-      pairs: deltas.map((delta) => delta.pair),
-      named: [],
-      places: [],
-      pixels: TOOK_NO_SHOT,
-    })
+    groupedByCause(
+      readDepartures({
+        route: ROUTE,
+        revision: REVISION,
+        intervals: [{interval: INTERVAL, width: WIDTH, hints: deltas.map((delta) => delta.hint), deltas}],
+        pairs: deltas.map((delta) => delta.pair),
+        named: [],
+        places: [],
+        pixels: TOOK_NO_SHOT,
+      }),
+    )
 
   it('names a false finding false, a colour finding real by the family the document states, a labelled finding gone when the run no longer reports it, and a finding nobody has labelled as unaccounted rather than correct', async () => {
     const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
@@ -123,8 +125,8 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     ).toBe(1)
     expect(run?.wrongNode, 'the pad on the badge wrapper is the right departure at the wrong node').toBe(1)
     expect(
-      run?.unaccounted.map((one) => one.design),
-      'a finding no label covers is accounted for as unjudged, never scored as correct',
+      run?.unaccounted.flatMap((one) => one.seen.map((place) => place.design)),
+      'a cause no label covers is accounted for as unjudged, never scored as correct',
     ).toEqual([NOBODY_HAS_SEEN])
     expect(
       run?.gone.some((one) => one.design === '2577:3688'),
