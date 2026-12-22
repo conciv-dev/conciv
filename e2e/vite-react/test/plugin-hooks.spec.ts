@@ -26,6 +26,7 @@ test.describe('the viewport plugin showing the vite react host page at a phone s
 test.describe('overriding a prop of a live React component of the vite react host page', () => {
   test('the agent overrides the prop and the page shows the new value', async ({page}) => {
     await expect(page.getByRole('heading', {name: 'Featured plant: Fern'})).toBeVisible()
+    await expect(page.getByText(/React devtools hook at load: installed, [1-9]\d* renderers?/)).toBeVisible()
     const tab = await readTabId(project, page)
 
     const overridden = await runConciv(project, [

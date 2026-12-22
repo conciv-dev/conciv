@@ -1,5 +1,6 @@
 import {useState, useSyncExternalStore} from 'react'
 import {readPhoneQuery, subscribeToPhoneQuery} from './viewport-probe'
+import {readHookAtLoad} from './react-probe'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import heroImg from './assets/hero.png'
@@ -52,6 +53,7 @@ function App() {
         <output name="query">{query === '' ? '' : `Searching for ${query}`}</output>
         <output name="keys">Keys the page received: {keys}</output>
         <output name="phone">Page media query: {phone}</output>
+        <output name="react-hook">React devtools hook at load: {readHookAtLoad()}</output>
         <Plant name="Fern" />
       </section>
 
