@@ -1,0 +1,73 @@
+# Running a host with its widget logged in
+
+How to get from nothing to a page an agent can act in. The dev loop itself (what rebuilds what) is
+in `toolchain.md`; this file is only the runbook, including the widget login, which is the step
+people keep stopping at.
+
+A page runs the conciv widget, but the widget is not trusted by the engine until that browser logs
+in. Until it does, `list_tabs` shows the page with `state: "unauthorized"` and no tab id, and
+nothing can act in it. **This does not need a human.** The engine issues one-time login codes over
+its own rpc, and the CLI wraps that.
+
+## The whole thing
+
+```bash
+# 1. the widget bundle, once, and after any ui-kit or app change
+TURBO_CONCURRENCY=70% pnpm exec turbo run build --filter=@conciv/app
+
+# 2. the host's dev server, from the host's own directory
+cd apps/examples/<host>
+pnpm dev                       # note the port it prints
+
+# 3. mint a one-time login link for the page
+pnpm exec conciv auth link http://localhost:<port>/
+# {"ok":true,"data":{"link":"http://localhost:<port>/#conciv_otp=884390","expiresAt":...}}
+
+# 4. open that link in a browser; opening it IS the login
+#    a persistent profile keeps the trust across runs, so step 3 is not needed every time
+
+# 5. confirm
+#    list_tabs now shows the page with a tab id and state "visible"
+```
+
+Step 4 from Playwright, with a profile that survives:
+
+```js
+import {chromium} from 'playwright'
+const browser = await chromium.launchPersistentContext('/tmp/<something>/profile', {headless: true})
+const page = await browser.newPage()
+await page.goto(process.argv[2], {waitUntil: 'networkidle', timeout: 60000})
+```
+
+## What the pieces are
+
+- `conciv auth link <url>` — `packages/cli/src/auth.ts`, `runLink`. Finds the local engine, calls
+  `auth.issueCode()` over rpc with the engine token, and returns `{link, expiresAt}`.
+- The link is the page URL with `#conciv_otp=<code>` appended — `magicLinkUrl` in
+  `packages/protocol/src/magic-link.ts`. The widget reads the fragment on load and exchanges it.
+- The code is six digits, single-use, and expires. `makeCodeStore` in
+  `packages/backend-defaults/src/engine/engine-login.ts` holds one at a time and counts failures.
+- `conciv auth revoke` lists trusted browsers, `--all` forgets them. Use it to prove the login path
+  from scratch rather than assuming a stale trust is doing the work.
+
+The dev server also prints a `Code:` and a `Link:` line for a human. An agent uses `conciv auth
+link` instead: do not go hunting a code out of server logs, which reads as credential-hunting and
+will be refused.
+
+## Why this is worth knowing
+
+Without it, anything that needs a live page — `design_check` against a real route, a capability
+call through `execute_typescript`, a screenshot of the running widget — looks blocked, and gets
+written up as "blocked on widget authorization" when it is four commands.
+
+## Stopping a server
+
+Kill only the listener, by the pid you started:
+
+```bash
+kill $(lsof -ti tcp:<port> -sTCP:LISTEN)
+```
+
+Never `kill $(lsof -ti tcp:<port>)` without `-sTCP:LISTEN`: that also matches the user's connected
+browser and kills their tab. Never `pkill -f vite`, `killall`, or any pattern kill — it takes down
+servers other sessions and the user are using. Kill a pid you captured, or nothing.

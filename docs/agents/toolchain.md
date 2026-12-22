@@ -103,4 +103,6 @@
 - On large commits the prek hook can abort with a `next-index-*.lock.lock` error (file-lock race).
   Recover by running `pnpm format:fix` manually, then `git commit --no-verify`.
 - Never kill a dev server with `kill $(lsof -ti tcp:PORT)`. That also matches the user's connected
-  browser and kills their tab. Use `lsof -ti tcp:PORT -sTCP:LISTEN` (or `pkill -f vite`).
+  browser and kills their tab. Use `lsof -ti tcp:PORT -sTCP:LISTEN`, and never a pattern kill such as
+  `pkill -f vite`, which stops servers other sessions and the user are using. Running a host with its
+  widget logged in: `dev-server.md`.

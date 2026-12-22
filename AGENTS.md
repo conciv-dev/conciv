@@ -27,6 +27,8 @@ Detail lives in topic files; read one when the task matches its line.
 - `docs/agents/code-style.md`: the full code style, including what lint already enforces.
 - `docs/agents/toolchain.md`: before changing a build (tsdown, Vite, UnoCSS sheets), turbo config, the dev loop or
   hooks, or when a gate, cache or `intent list` misbehaves.
+- `docs/agents/dev-server.md`: before running a host to act in it — the four commands that get a page from nothing
+  to a logged-in widget `list_tabs` can see. Read it instead of reporting "blocked on widget authorization".
 - `packages/uno-preset/README.md`: before writing any class — the allowed spacing and size numbers, the named sizes
   above 56, the icon steps, and every blocklist rule with the message it shows.
 - `docs/agents/releasing.md`: before a release, a changeset, or adding a published package.
@@ -55,7 +57,8 @@ in a tool that does not.
 - Root `e2e/` suites load the prebuilt widget bundle: run `pnpm turbo run build --filter=@conciv/app` first.
 - If the commit hook aborts with a `next-index-*.lock.lock` error, run `pnpm format:fix`, then
   `git commit --no-verify`.
-- Stop a dev server with `kill $(lsof -ti tcp:PORT -sTCP:LISTEN)` or `pkill -f vite`. Without `-sTCP:LISTEN`, `lsof`
+- Stop a dev server with `kill $(lsof -ti tcp:PORT -sTCP:LISTEN)`, never `pkill -f vite` or any other pattern kill:
+  it takes down servers other sessions and the user are using. Without `-sTCP:LISTEN`, `lsof`
   also matches the user's connected browser and kills their tab.
 
 ## Rules
