@@ -1,5 +1,13 @@
-import {RelationSchema, type Absent, type Ratio, type Spaced} from './amount.js'
-import {paintProperty, readDesignFill, readPageFill, readLab, scoreColor} from '../check/color-scorer.js'
+import {RelationSchema, type Absent, type Ratio, type Spaced, type Token} from './amount.js'
+import {
+  paintProperty,
+  readComponents,
+  readDesignFill,
+  readLab,
+  readPageFill,
+  readSolidComponents,
+  scoreColor,
+} from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
 import type {Escape} from './escape.js'
@@ -11,8 +19,8 @@ import type {Media} from './media.js'
 import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type} from './type.js'
-import type {Dialect, Resolved} from '../model/dialect.js'
-import {CHANNEL_MAX, type Color, type Components, type FomPaint, type Surface} from '../model/paint.js'
+import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
+import type {FomPaint, Surface} from '../model/paint.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
 import {COVER_ANCHOR, type Edge} from '../model/edge.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
@@ -718,18 +726,6 @@ const STROKE_SIDES: Readonly<Record<InsetSide, StrokeSide>> = {
   left: 'start',
 }
 
-const readComponents = (color: Color): Components => ({
-  r: color.r / CHANNEL_MAX,
-  g: color.g / CHANNEL_MAX,
-  b: color.b / CHANNEL_MAX,
-  a: color.a,
-})
-
-const strokeColour = (stroke: FomStroke): Color | null => {
-  for (const paint of stroke.paints) if (paint.layer === 'solid') return paint.color
-  return null
-}
-
 const statedWeight = (stroke: FomStroke, side: InsetSide): number => stroke.sides?.[side] ?? stroke.weight
 
 type PageStroke = {readonly widths: Insets; readonly colours: Readonly<Record<InsetSide, string | null>>}
@@ -768,38 +764,38 @@ const strokeUnread = (input: {readonly target: Ref; readonly design: Ref; readon
   })
 
 const colourDeparts = (input: {readonly stroke: FomStroke; readonly page: PageStroke}): boolean => {
-  const colour = strokeColour(input.stroke)
+  const colour = readSolidComponents(input.stroke.paints)
   if (colour === null) return false
   const edges = INSET_SIDES.flatMap((side) => {
     const painted = input.page.colours[side]
     return input.page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
   })
-  return edges.some(
-    (painted) => scoreColor({design: readComponents(colour), page: painted, surface: EDGE}) === 'differs',
-  )
+  return edges.some((painted) => scoreColor({design: colour, page: painted, surface: EDGE}) === 'differs')
 }
 
-type StrokeAsk = {readonly reading: HintReading; readonly target: Ref; readonly design: Ref}
+type Ask = {readonly reading: HintReading; readonly target: Ref; readonly design: Ref}
 
-const askLength = (ask: StrokeAsk, property: string, px: number): Amounted | null =>
+const asked = (ask: Ask, value: DesignValue): Amounted | null =>
   readAmounted({
-    resolved: ask.reading.resolver.resolve({
-      value: {property, px},
-      dialect: ask.reading.dialect,
-      unit: ask.reading.unit,
-    }),
+    resolved: ask.reading.resolver.resolve({value, dialect: ask.reading.dialect, unit: ask.reading.unit}),
     target: ask.target,
     design: ask.design,
-    property,
+    property: value.property,
   })
+
+const namedAmount = (amounted: Amounted | null): Token | null => {
+  if (amounted === null || 'escape' in amounted) return null
+  const {amount} = amounted
+  return typeof amount === 'string' ? null : amount
+}
 
 type StrokeSides = {readonly sides: Stroke['sides']} | {readonly escape: Escape}
 
-const askStrokeSides = (ask: StrokeAsk, stroke: FomStroke): StrokeSides => {
+const askStrokeSides = (ask: Ask, stroke: FomStroke): StrokeSides => {
   const held = stroke.sides
   if (held === null) return {sides: []}
-  const asked = INSET_SIDES.filter((side) => held[side] > NO_LENGTH && held[side] !== stroke.weight)
-  const amounted = asked.map((side) => ({side, amount: askLength(ask, BORDER_WIDTH, held[side])}))
+  const drawing = INSET_SIDES.filter((side) => held[side] > NO_LENGTH && held[side] !== stroke.weight)
+  const amounted = drawing.map((side) => ({side, amount: asked(ask, {property: BORDER_WIDTH, px: held[side]})}))
   const [refused] = amounted.flatMap((one) =>
     one.amount !== null && 'escape' in one.amount ? [one.amount.escape] : [],
   )
@@ -827,20 +823,11 @@ const readStroke = (input: {
   if (page === null) return unread()
   const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > lengthPx)
   if (!weights && !colourDeparts({stroke, page})) return []
-  const colour = strokeColour(stroke)
+  const colour = readSolidComponents(stroke.paints)
   if (colour === null) return unread()
-  const ask: StrokeAsk = {reading: input.reading, target: input.target, design: input.design}
-  const weight = askLength(ask, BORDER_WIDTH, stroke.weight)
-  const named = readAmounted({
-    resolved: input.reading.resolver.resolve({
-      value: {property: BORDER_COLOR, color: readComponents(colour)},
-      dialect: input.reading.dialect,
-      unit: input.reading.unit,
-    }),
-    target: input.target,
-    design: input.design,
-    property: BORDER_COLOR,
-  })
+  const ask: Ask = {reading: input.reading, target: input.target, design: input.design}
+  const weight = asked(ask, {property: BORDER_WIDTH, px: stroke.weight})
+  const named = asked(ask, {property: BORDER_COLOR, color: colour})
   if (weight === null || named === null) return []
   if ('escape' in weight) return [weight.escape]
   if ('escape' in named) return [named.escape]
@@ -870,11 +857,11 @@ const SHADOW_PARTS = 3
 const readShadows = (effects: readonly FomEffect[]): readonly FomShadow[] =>
   effects.flatMap((effect) => ('blur' in effect ? [effect] : []))
 
-type PageShadow = {readonly lengths: readonly number[]; readonly colour: string | null}
+export type PageShadow = {readonly lengths: readonly number[]; readonly colour: string | null}
 
 const NOTHING_CAST: PageShadow = {lengths: [], colour: null}
 
-const castShadow = (value: string): PageShadow | null => {
+export const castShadow = (value: string): PageShadow | null => {
   const lengths = [...value.matchAll(SHADOW_LENGTHS)].map((found) => Number(found[1]))
   if (lengths.length < SHADOW_PARTS) return null
   return {lengths, colour: SHADOW_COLOUR.exec(value)?.[0] ?? null}
@@ -901,42 +888,31 @@ const shadowDeparts = (input: {readonly shadow: FomShadow; readonly page: PageSh
   return scoreColor({design: readComponents(input.shadow.color), page: colour, surface: EDGE}) === 'differs'
 }
 
-type Named = {readonly token: string; readonly as: string}
-
-const tokened = (resolved: Resolved): Named | null =>
-  resolved.tier === 'token' ? {token: resolved.token, as: resolved.authored} : null
-
-type ShadowTokens = {
-  readonly x: Named
-  readonly y: Named
-  readonly blur: Named
-  readonly spread: Named
-  readonly color: Named
+type ShadowAmounts = {
+  readonly x: Token
+  readonly y: Token
+  readonly blur: Token
+  readonly spread: Token
+  readonly color: Token
 }
 
-const readShadowTokens = (input: {readonly reading: HintReading; readonly shadow: FomShadow}): ShadowTokens | null => {
-  const {dialect, unit, resolver} = input.reading
-  const length = (px: number) => tokened(resolver.resolve({value: {property: BOX_SHADOW, px}, dialect, unit}))
-  const x = length(input.shadow.x)
-  const y = length(input.shadow.y)
-  const blur = length(input.shadow.blur)
-  const spread = length(input.shadow.spread)
-  const color = tokened(
-    resolver.resolve({
-      value: {property: BOX_SHADOW, color: readComponents(input.shadow.color)},
-      dialect,
-      unit,
-    }),
-  )
+const readShadowAmounts = (input: {readonly ask: Ask; readonly shadow: FomShadow}): ShadowAmounts | null => {
+  const {ask, shadow} = input
+  const length = (px: number) => namedAmount(asked(ask, {property: BOX_SHADOW, px}))
+  const x = length(shadow.x)
+  const y = length(shadow.y)
+  const blur = length(shadow.blur)
+  const spread = length(shadow.spread)
+  const color = namedAmount(asked(ask, {property: BOX_SHADOW, color: readComponents(shadow.color)}))
   if (x === null || y === null || blur === null || spread === null || color === null) return null
   return {x, y, blur, spread, color}
 }
 
-const whyNoShadowToken = (input: {readonly reading: HintReading; readonly shadow: FomShadow}): string => {
+const whyNoShadowAmount = (input: {readonly reading: HintReading; readonly shadow: FomShadow}): string => {
   const {dialect, unit, resolver} = input.reading
   const refused = resolver.resolve({value: {property: BOX_SHADOW, px: input.shadow.blur}, dialect, unit})
   if (refused.tier === 'escape') return refused.why
-  return `the project names no token a ${input.shadow.layer} can state its blur of ${input.shadow.blur}px and its colour with`
+  return `the project writes no token or utility a ${input.shadow.layer} can state its blur of ${input.shadow.blur}px and its colour with`
 }
 
 const readEffect = (input: {
@@ -952,8 +928,9 @@ const readEffect = (input: {
   const page = readPageShadow({style: input.style, layer: shadow.layer})
   if (typeof page === 'string') return [escapes({...unsaid, why: page})]
   if (!shadowDeparts({shadow, page})) return []
-  const named = readShadowTokens({reading: input.reading, shadow})
-  if (named === null) return [escapes({...unsaid, why: whyNoShadowToken({reading: input.reading, shadow})})]
+  const ask: Ask = {reading: input.reading, target: input.target, design: input.design}
+  const named = readShadowAmounts({ask, shadow})
+  if (named === null) return [escapes({...unsaid, why: whyNoShadowAmount({reading: input.reading, shadow})})]
   const hint: Effect = {
     kind: 'effect',
     target: input.target,

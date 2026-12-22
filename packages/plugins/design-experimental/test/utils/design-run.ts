@@ -27,7 +27,7 @@ import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
 import type {Mapping, Revision, Standing} from '../../src/model/mapping.js'
-import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
+import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, FomShadow, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
 import {GET_DEADLINE, MEASURED_TOLERANCES, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
@@ -77,7 +77,24 @@ export const CHANNELS: readonly [
   'align',
   'media',
   'bleed',
-] = ['retext', 'padding', 'gap', 'font size', 'fill', 'control', 'flow', 'reflow', 'paint', 'align', 'media', 'bleed']
+  'stroke',
+  'effect',
+] = [
+  'retext',
+  'padding',
+  'gap',
+  'font size',
+  'fill',
+  'control',
+  'flow',
+  'reflow',
+  'paint',
+  'align',
+  'media',
+  'bleed',
+  'stroke',
+  'effect',
+]
 
 export type Channel = (typeof CHANNELS)[number]
 
@@ -225,6 +242,22 @@ const statedBleed = ({node, frame}: Stated): string | null => {
   return sides.length === NONE ? null : `runs ${spokenBleed(insets, sides)} of the frame it sits in`
 }
 
+const statedStroke = ({node, laid}: Stated): string | null => {
+  const {stroke} = node
+  if (stroke === null || laid === null) return null
+  return `states a ${String(stroke.weight)}px stroke the page lays out`
+}
+
+const castShadows = (node: FomNode): readonly FomShadow[] =>
+  node.effects.flatMap((effect) => ('blur' in effect ? [effect] : []))
+
+const statedShadow = ({node, laid}: Stated): string | null => {
+  if (laid === null) return null
+  const [shadow] = castShadows(node)
+  if (shadow === undefined) return null
+  return `states a ${shadow.layer} blurred ${String(shadow.blur)}px the page lays out`
+}
+
 const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
@@ -238,6 +271,8 @@ const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   align: statedPush,
   media: statedMedia,
   bleed: statedBleed,
+  stroke: statedStroke,
+  effect: statedShadow,
 }
 
 type Descended = {readonly node: FomNode; readonly parent: FomNode | null; readonly frame: FomNode | null}
@@ -314,9 +349,12 @@ const RUN_GAPS: readonly string[] = [
   'bleed: tucking the hero art down 24px leaves the smallest separated column gap between the hero section children unread on both sides, because its children overlap along the row, so nothing moving outside the subtree rests on no gap and no pad hint reaching a verdict at any of them; the six of the seven the gold names state no auto-layout and are paired at 0.9984 or better, while the nearest auto-layout design node reaches 0.0879 against any of the seven, so a run observes nothing of what this channel reports on a page whose bleeding node sits among auto-layout siblings',
   'gap: a smallest gap is now read among the children a row actually separates, so an implied group holding each row item beside the contents of that item reads the 30px it states rather than the 350px its flattened children overlap by; three such groups on /chal1-figma reported a departure against a page that declares no gap at all, naming nothing they observed, and the reading that replaced it is the gap the design states on the design side and the smallest separated gap on the page side, so a run observes nothing of a node that states no gap and whose children do separate, the only reading still measured on both sides',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
-  'stroke and effect: the first node figma4-tagged-nodes states a stroke on is a zero-width divider and the first it states a shadow on may go unpaired, so both channels name the first stated node the page lays out, and a reader asked for an unplaced stroke is observed by nothing here',
-  "stroke: the recorded page declares nothing at all, so readPageStroke reads no per-side width and every stroke finding here is the unread escape on border-width, scored by comparing one length against the stated weight; the stroke's colour, its sides and the whole readStroke token path are observed by no run of this test",
-  'effect: the escape on box-shadow is scored by readFamilyPixels, which reads a length only where the whole value is one, so this channel declares a bare 40px against a stated 28px blur; a browser computes box-shadow as offsets and a colour, which that reader reads as nothing, so the effect channel reports a departure against a page no browser would answer with, and shadowDeparts and readShadowTokens stay unobserved',
+  'stroke and effect: the first node figma4-tagged-nodes states a stroke on is a zero-width divider the pairing leaves unplaced, so both channels name the first stated node the page lays out, and a reader asked for an unplaced stroke is observed by nothing here',
+  'stroke and effect: a reader that was never read for a property says so as an escape and not as an advisory of its own kind, so a page declaring nothing carries no stroke and no effect finding to move; these two channels are therefore the ones whose scenario lays a ground the page already declares, agreeing with the design, and only then departs from it, so the finding the deviation moves is a stroke and an effect and not the unread escape beside them',
+  'stroke: the ground declares the four border widths and no border colour, so readPageStroke reads a width per side and a colour on none, colourDeparts reads no painted edge at all, and whichever of the 36 stroked nodes figma4 states the pairing hands this channel agrees in the baseline at any of the 0.4, 0.6 and 0.8px weights it states; the stroke colour the hint names is resolved and never scored, because no run of this test declares a border colour on the page',
+  'stroke: a per-side weight is scored like any other, each of the four border widths carrying its own agreement and the worst of them speaking for the node, but figma4 states individualStrokeWeights on no node this channel reaches, so a run observes nothing of a stroke that draws one side wider than the rest',
+  'effect: the shadow is compared on the part of x, y, blur and spread that departs furthest, which is one reading per node, so a page agreeing on every offset and casting the shadow in another colour is read as honoured; the shadow colour is resolved into the hint and reaches no verdict, and a box-shadow the page answers with a value no offset can be read from stays the unread escape it was',
+  'effect: the channel grounds the page with the shadow I54:8623;4012:50262 states, 0 8 28 0 of #010511, because the ground is a written declaration and not a reading of whichever node the pairing hands the channel; it is the first shadow figma4 states on a node with area and it carries the gold link to a page node on this route, and a run whose pairing hands the channel another node would report its own baseline departing rather than passing quietly',
 ]
 
 export type Styling = {readonly property: string; readonly value: string}
@@ -437,6 +475,8 @@ const restyledDom = (tree: Tree<DomNode>, restyle: Restyle): Tree<DomNode> => {
 
 const LONGHANDS_OF_SHORTHAND: Readonly<Record<string, readonly string[]>> = {
   padding: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
+  'border-width': ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width'],
+  'border-color': ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'],
 }
 
 const computedProperties = (styling: Styling): Readonly<Record<string, string>> =>
@@ -634,9 +674,22 @@ const runDesign = (spoken: Spoken) =>
 
 export type Scenario = {
   readonly named: string
+  readonly ground: readonly Styling[]
   readonly deviation: Deviation
   readonly departs: Finding['verdict']
   readonly dialect: Dialect | null
+}
+
+const laidUnder = (scenario: Scenario): Deviation | null => {
+  const key = deviatedPage(scenario.deviation)
+  if (scenario.ground.length === NONE || key === null) return null
+  return {restyle: {key, styles: scenario.ground, moves: 'none', by: NONE}}
+}
+
+const laidOver = (scenario: Scenario): Deviation => {
+  const {deviation, ground} = scenario
+  if (ground.length === NONE || !('restyle' in deviation)) return deviation
+  return {restyle: {...deviation.restyle, styles: [...ground, ...deviation.restyle.styles]}}
 }
 
 export type Differential = {
@@ -682,7 +735,7 @@ export const sweepDesign = (input: {
           project: input.project,
           directory,
           run: input.run,
-          deviation: null,
+          deviation: laidUnder(scenario),
           dialect: scenario.dialect,
         })
         input.keep?.(`${scenario.named} baseline`, baseline)
@@ -690,7 +743,7 @@ export const sweepDesign = (input: {
           project: input.project,
           directory,
           run: input.run,
-          deviation: scenario.deviation,
+          deviation: laidOver(scenario),
           dialect: scenario.dialect,
         })
         const against: RunRecord = {
