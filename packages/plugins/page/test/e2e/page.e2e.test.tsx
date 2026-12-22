@@ -667,7 +667,7 @@ describe('the page plugin in the widget', () => {
       render(() => (
         <section id="plants">
           <h2>Ferns</h2>
-          <button type="button" id="buy">
+          <button type="button" id="buy" style={{'background-color': 'rgb(0, 128, 0)', 'font-size': '20px'}}>
             Buy the fern
           </button>
         </section>
@@ -680,7 +680,13 @@ describe('the page plugin in the widget', () => {
       })
       expect(await engine.session.tool('page_query').call({selector: '#plants button'})).toMatchObject({
         count: 1,
-        elements: [{tagName: 'button', id: 'buy'}],
+        elements: [
+          {
+            tagName: 'button',
+            id: 'buy',
+            computedStyle: {'background-color': 'rgb(0, 128, 0)', 'font-size': '20px'},
+          },
+        ],
       })
       expect(await engine.session.tool('page_text').call({selector: '#plants'})).toEqual({text: 'FernsBuy the fern'})
       expect(await engine.session.tool('page_dom').call({selector: '#plants'})).toEqual({
@@ -789,6 +795,7 @@ describe('the page plugin in the widget', () => {
       expect(await engine.session.tool('page_dom').call({})).toEqual({
         html: '<section id="shop"><h2>Ferns</h2><button type="button">Buy the fern</button></section>',
       })
+      expect(await engine.session.tool('page_text').call({})).toEqual({text: 'FernsBuy the fern'})
       expect(await engine.session.tool('page_settext').call({selector: 'h2', text: 'Sold out'})).toEqual({ok: true})
       expect(screen.getByRole('heading', {name: 'Sold out'})).toBeVisible()
       expect(screen.getByRole('heading', {name: 'Cacti'})).toBeVisible()
