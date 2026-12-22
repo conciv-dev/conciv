@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {CheckInputSchema, CheckOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
 
 describe('the tool schemas', () => {
-  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses a complete answer that still lists pending work, says which intervals it read even when it established none, and states every hint its vocabulary could not express rather than dropping it', () => {
+  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that says it finished while it still lists pending work, says which intervals it read even when it established none, and states every hint its vocabulary could not express rather than dropping it', () => {
     expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
     expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
     expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
@@ -18,7 +18,7 @@ describe('the tool schemas', () => {
       places: [],
       honoured: [],
       unpaired: [],
-      complete: false,
+      finished: false,
       pending: [{model: 'fom', key: '100-1114'}],
       unserved: [],
       unreached: [],
@@ -136,7 +136,7 @@ describe('the tool schemas', () => {
       }).success,
       'a difference standing on a comparison the answer states no region for is refused',
     ).toBe(false)
-    expect(CheckOutputSchema.safeParse({...output, verdict: 'done', complete: true}).success).toBe(false)
+    expect(CheckOutputSchema.safeParse({...output, verdict: 'done', finished: true}).success).toBe(false)
     expect(CheckOutputSchema.safeParse({...output, intervals: undefined}).success).toBe(false)
     expect(
       CheckOutputSchema.safeParse({
@@ -194,5 +194,60 @@ describe('the tool schemas', () => {
       }).success,
       'an interval that could express nothing it read says so too',
     ).toBe(false)
+  })
+})
+
+describe('what an answer that finished the work it set out to do does and does not claim', () => {
+  const THIN_DOOR = {
+    how: 'uncarried',
+    facts: ['text', 'fills', 'autoLayout'],
+    reason: 'this door does not carry them',
+    door: 'the Figma desktop server',
+    call: 'get_design_context',
+  }
+
+  const finishedOverAThinDoor = {
+    region: {model: 'fom', key: '2547:18348'},
+    verdict: 'done',
+    hints: [],
+    addressed: [],
+    departures: [],
+    unexpressible: [],
+    intervals: [],
+    places: [],
+    honoured: [],
+    unpaired: [],
+    finished: true,
+    pending: [],
+    unserved: [],
+    unreached: [],
+    unread: [THIN_DOOR],
+    served: {door: 'the Figma desktop server', read: 'fresh', age: 0},
+    pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
+    pixels: {
+      page: null,
+      design: null,
+      compared: null,
+      differences: [],
+      unattributed: [],
+      pairs: [],
+      sides: [],
+      unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
+    },
+  }
+
+  it('says it finished while naming the facts the door never carried, because finishing the measuring and naming what went unread are two answers and neither stands for the other', () => {
+    expect(
+      CheckOutputSchema.safeParse(finishedOverAThinDoor).success,
+      'an answer may finish every width it measured and still name text, fills and autoLayout as unread',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({...finishedOverAThinDoor, pending: [{model: 'fom', key: '2547:18349'}]}).success,
+      'what it does claim is that nothing is pending, and an answer that says it finished over pending work is refused',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({...finishedOverAThinDoor, unread: []}).success,
+      'the same answer over a door that carried everything is the same shape with nothing unread, so a reader tells them apart by unread and never by this flag',
+    ).toBe(true)
   })
 })
