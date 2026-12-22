@@ -6,7 +6,16 @@ import type {FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import {pickFrame, readFilledTree, readFomTree} from '../figma/fom-reader.js'
 import type {FomNode} from '../model/nodes.js'
-import {keepUnreached, NOTHING_UNREACHED, type Tree, type Unreached} from '../model/tree.js'
+import {
+  JUST_READ,
+  keepServed,
+  keepUnreached,
+  NOTHING_UNREACHED,
+  type Served,
+  type Tree,
+  type Unreached,
+} from '../model/tree.js'
+import {FIGMA_REST_DOOR} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
 import type {StoreDatabase} from './mapping-store.js'
 import {designs} from './store-schema.js'
@@ -21,11 +30,20 @@ const UNVERSIONED =
 export type ServedDesign = {
   readonly document: FigmaNodesDocument
   readonly unreached: readonly Unreached[]
+  readonly served: Served
 }
 
 type DesignKey = {readonly file: string; readonly node: string}
 
-type HeldDesign = {readonly document: FigmaNodesDocument; readonly version: string | null}
+type HeldDesign = {readonly document: FigmaNodesDocument; readonly version: string | null; readonly at: number}
+
+const FRESHLY_READ: Served = {door: FIGMA_REST_DOOR, read: 'fresh', age: JUST_READ}
+
+const agedBy = (held: HeldDesign, now: number): Served => ({
+  door: FIGMA_REST_DOOR,
+  read: 'stored',
+  age: Math.max(JUST_READ, now - held.at),
+})
 
 const readDesignAtVersion = (db: StoreDatabase, ref: DesignKey, version: string): Effect.Effect<HeldDesign | null> =>
   Effect.gen(function* () {
@@ -36,7 +54,7 @@ const readDesignAtVersion = (db: StoreDatabase, ref: DesignKey, version: string)
       .limit(1)
       .pipe(Effect.orElseSucceed(() => []))
     const [row] = rows
-    return row === undefined ? null : {document: row.document, version: row.version}
+    return row === undefined ? null : {document: row.document, version: row.version, at: row.at}
   })
 
 const readNewestDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<HeldDesign | null> =>
@@ -49,7 +67,7 @@ const readNewestDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<Held
       .limit(1)
       .pipe(Effect.orElseSucceed(() => []))
     const [row] = rows
-    return row === undefined ? null : {document: row.document, version: row.version}
+    return row === undefined ? null : {document: row.document, version: row.version, at: row.at}
   })
 
 export const readStoredDesign = (input: {
@@ -87,25 +105,41 @@ export const readDesignThroughStore = (input: {
   readonly api: FigmaApi
   readonly db: StoreDatabase
   readonly ref: DesignRef
+  readonly reread?: boolean
 }): Effect.Effect<ServedDesign, DesignError> =>
-  Effect.gen(function* () {
+  Effect.gen(function* readThroughStore() {
     const {api, db, ref} = input
     const asked = yield* Effect.result(api.version(ref))
     const version = Result.isFailure(asked) ? null : asked.success
-    const held = version === null ? yield* readNewestDesign(db, ref) : yield* readDesignAtVersion(db, ref, version)
-    if (held !== null && version !== null && held.version === version)
-      return {document: held.document, unreached: NOTHING_UNREACHED}
+    const kept = version === null ? yield* readNewestDesign(db, ref) : yield* readDesignAtVersion(db, ref, version)
+    const held = input.reread === true ? null : kept
+    if (held !== null && version !== null && held.version === version) {
+      const now = yield* Clock.currentTimeMillis
+      return {document: held.document, unreached: NOTHING_UNREACHED, served: agedBy(held, now)}
+    }
     if (held !== null && Result.isFailure(asked)) {
+      const now = yield* Clock.currentTimeMillis
       yield* Log.warn('the design store served a design whose version could not be read', {
         file: ref.file,
         node: ref.node,
+        age: now - held.at,
         cause: asked.failure,
       })
-      return {document: held.document, unreached: [{door: VERSION_DOOR, reason: UNVERSIONED}]}
+      return {
+        document: held.document,
+        unreached: [{door: VERSION_DOOR, reason: UNVERSIONED}],
+        served: agedBy(held, now),
+      }
     }
+    if (input.reread === true && kept !== null)
+      yield* Log.info('the caller asked for the design to be read again, so the design the store held is dropped', {
+        file: ref.file,
+        node: ref.node,
+        version,
+      })
     const read = yield* api.nodes(ref)
     yield* keepCachedDesign({db, ref, document: read.document, render: read.render, version})
-    return {document: read.document, unreached: NOTHING_UNREACHED}
+    return {document: read.document, unreached: NOTHING_UNREACHED, served: FRESHLY_READ}
   })
 
 export const readFilledDesign = (input: {
@@ -131,11 +165,14 @@ export const readFilledDesign = (input: {
       facts: unread.facts,
       reason: unread.reason,
     })
-    return keepUnreached(filled, [
-      ...(tree.unreached ?? NOTHING_UNREACHED),
-      {
-        door: FACTS_DOOR,
-        reason: `${unread.reason}; the design the store already held supplied ${unread.facts.join(', ')}`,
-      },
-    ])
+    return keepServed(
+      keepUnreached(filled, [
+        ...(tree.unreached ?? NOTHING_UNREACHED),
+        {
+          door: FACTS_DOOR,
+          reason: `${unread.reason}; the design the store already held supplied ${unread.facts.join(', ')}`,
+        },
+      ]),
+      tree.served,
+    )
   })

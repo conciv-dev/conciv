@@ -6,7 +6,7 @@ import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
 import {readPngSize, type Shot} from '../model/shot.js'
-import type {Tree, Unread, UnreadFact} from '../model/tree.js'
+import {JUST_READ, keepServed, type Served, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import type {DesignSource, Exported} from '../services/design-source.js'
 import {unreachedShot} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
@@ -14,7 +14,7 @@ import {readMcpStyles, type McpStyles} from './mcp-context.js'
 import {variableKey} from './mcp-facts.js'
 import {pickShape, readMcpDesign} from './mcp-fom.js'
 import {readMcpShapes} from './mcp-metadata.js'
-import type {FigmaMcp} from './mcp-server.js'
+import {readCallBound, type FigmaMcp, type McpTool} from './mcp-server.js'
 
 const CONTEXT_FILE = 'the design context the Figma desktop server sent'
 
@@ -32,11 +32,16 @@ const NO_STYLES: Readonly<Record<string, McpStyles>> = {}
 
 const CODE_TOOL_FACTS: readonly UnreadFact[] = ['text', 'fills', 'autoLayout']
 
-const UNANSWERED =
-  'get_design_context did not answer, so the design was read from get_metadata and get_variable_defs alone'
+const BOUNDED =
+  'get_design_context was still reading the open document when the bound this door puts on it ran out, so the design was read from get_metadata and get_variable_defs alone; the design is thin because the call was cut short, not because the node states nothing'
+
+const REFUSED =
+  'get_design_context refused the node, so the design was read from get_metadata and get_variable_defs alone'
 
 const UNREADABLE =
   'get_design_context answered with no readable code, so the design was read from get_metadata and get_variable_defs alone'
+
+const CONTEXT_CALL: McpTool = 'get_design_context'
 
 const DefsSchema = z.record(z.string(), z.string())
 
@@ -70,17 +75,44 @@ const styledBy = (code: string): Readonly<Record<string, McpStyles>> | null => {
   return error === undefined ? readMcpStyles(parsed.program, code) : null
 }
 
-type Coded = {readonly styles: Readonly<Record<string, McpStyles>> | null; readonly reason: string}
+type Coded = {readonly styles: Readonly<Record<string, McpStyles>> | null; readonly unread: Unread | null}
+
+const BOUNDED_CODE = designErrors.FIGMA_BOUNDED.code
+
+const unreadBy = (door: string, call: McpTool) => ({facts: [...CODE_TOOL_FACTS], door, call})
+
+const boundedOut = (): Unread => ({
+  ...unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL),
+  how: 'bounded',
+  deadline: readCallBound(CONTEXT_CALL),
+  reason: BOUNDED,
+})
+
+const refusedIt = (detail: string): Unread => ({
+  ...unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL),
+  how: 'refused',
+  reason: `${REFUSED}; it said: ${detail}`,
+})
+
+const unreadable = (): Unread => ({
+  ...unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL),
+  how: 'unreadable',
+  reason: UNREADABLE,
+})
 
 const readCode = (mcp: FigmaMcp, node: string): Effect.Effect<Coded> =>
-  Effect.gen(function* () {
-    const asked = yield* Effect.result(mcp.call('get_design_context', node))
-    if (Result.isFailure(asked)) return {styles: null, reason: UNANSWERED}
+  Effect.gen(function* readContext() {
+    const asked = yield* Effect.result(mcp.call(CONTEXT_CALL, node))
+    if (Result.isFailure(asked))
+      return {
+        styles: null,
+        unread: asked.failure.code === BOUNDED_CODE ? boundedOut() : refusedIt(asked.failure.message),
+      }
     const styles = styledBy(asked.success[0] ?? '')
-    return {styles, reason: UNREADABLE}
+    return {styles, unread: styles === null ? unreadable() : null}
   })
 
-const degraded = (reason: string): Unread => ({facts: [...CODE_TOOL_FACTS], reason})
+const FRESHLY_READ: Served = {door: FIGMA_DESKTOP_DOOR, read: 'fresh', age: JUST_READ}
 
 const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.gen(function* () {
@@ -90,11 +122,12 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
     const shape = pickShape(readMcpShapes(metadata.join('\n')), node)
     if (shape === null) return yield* Effect.fail(unreachable(ref, 'the open document holds no such node'))
     const coded = yield* readCode(mcp, node)
-    if (coded.styles === null)
+    if (coded.unread !== null)
       yield* Log.warn('the Figma desktop server sent no design context, the design carries structure only', {
         node,
         file: CONTEXT_FILE,
-        reason: coded.reason,
+        how: coded.unread.how,
+        reason: coded.unread.reason,
       })
     const design = readMcpDesign(shape, coded.styles ?? NO_STYLES, spelling(defs))
     yield* Log.info('a design was read from the Figma desktop server', {
@@ -103,7 +136,8 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
       withoutStyles: design.absence.withoutStyles,
       textWithoutContent: design.absence.textWithoutContent,
     })
-    return coded.styles === null ? {...design.tree, unread: degraded(coded.reason)} : design.tree
+    const served = keepServed(design.tree, FRESHLY_READ)
+    return coded.unread === null ? served : {...served, unread: coded.unread}
   })
 
 const readShot = (raw: string): Shot | null => {

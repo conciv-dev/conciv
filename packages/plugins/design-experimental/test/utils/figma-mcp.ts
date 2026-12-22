@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url'
 import {Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors} from '../../src/errors/errors.js'
-import type {FigmaMcp, McpTool} from '../../src/figma/mcp-server.js'
+import {readCallBound, type FigmaMcp, type McpTool} from '../../src/figma/mcp-server.js'
 import {ONE_PIXEL_PNG} from './shots.js'
 
 const RecordedSchema = z.record(
@@ -35,6 +35,16 @@ export const picturingMcp = (): FigmaMcp => {
   const answering = recordedMcp()
   return {
     call: (tool, node) => (tool === 'get_screenshot' ? Effect.succeed([ONE_PIXEL_PNG]) : answering.call(tool, node)),
+  }
+}
+
+export const boundedContextMcp = (): FigmaMcp => {
+  const answering = recordedMcp()
+  return {
+    call: (tool, node) =>
+      tool === 'get_design_context'
+        ? Effect.fail(designErrors.FIGMA_BOUNDED({call: tool, ms: readCallBound(tool)}))
+        : answering.call(tool, node),
   }
 }
 

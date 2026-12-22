@@ -3,7 +3,7 @@ import {designErrors, type DesignError} from '../../../src/errors/errors.js'
 import {pickFrame, readFomTree} from '../../../src/figma/fom-reader.js'
 import type {FomNode} from '../../../src/model/nodes.js'
 import {readPngSize} from '../../../src/model/shot.js'
-import type {Tree} from '../../../src/model/tree.js'
+import {JUST_READ, keepServed, type Served, type Tree} from '../../../src/model/tree.js'
 import {DesignSource, type Exported} from '../../../src/services/design-source.js'
 import {unreachedShot} from '../../../src/shots/design-shots.js'
 import {readStoredDesign} from '../../../src/store/design-cache.js'
@@ -27,6 +27,8 @@ const readFile = (file: string): Effect.Effect<Tree<FomNode>, ReturnType<typeof 
     : Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: file}))
 
 export const CORPUS_DOOR = 'the recorded corpus'
+
+const RECORDED_READ: Served = {door: CORPUS_DOOR, read: 'fresh', age: JUST_READ}
 
 const RECORDED_SCALE = 1
 
@@ -68,7 +70,7 @@ export const corpusDesignSource: DesignSource = {
           try: () => readFomDocument(input.pasted),
           catch: (cause) => designErrors.UNPARSED({file: 'the pasted design', detail: readDetail(cause)}),
         })
-      : readFile(input.ref.file),
+      : Effect.map(readFile(input.ref.file), (tree) => keepServed(tree, RECORDED_READ)),
   shoot: shootRecorded,
 }
 

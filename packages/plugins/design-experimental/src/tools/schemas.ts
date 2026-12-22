@@ -5,7 +5,7 @@ import {ComponentRankSchema} from '../model/component.js'
 import {EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
-import {UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
+import {ServedSchema, UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
 import {WidthRunSchema} from '../page/intervals.js'
 import {UnexpressibleSchema} from './expressible.js'
 
@@ -89,6 +89,7 @@ export const GetInputSchema = z.object({
   page: PageRefSchema.nullable(),
   region: RegionSchema.nullable(),
   document: PastedSchema.nullable(),
+  reread: z.boolean().nullable().default(null),
 })
 
 export const GetOutputSchema = z
@@ -106,6 +107,7 @@ export const GetOutputSchema = z
     unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: UnreadSchema.nullable(),
+    served: ServedSchema.nullable(),
   })
   .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
 
@@ -259,6 +261,7 @@ export const CheckOutputSchema = z
     unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: UnreadSchema.nullable(),
+    served: ServedSchema.nullable(),
   })
   .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
 

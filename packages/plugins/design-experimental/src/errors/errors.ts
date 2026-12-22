@@ -25,6 +25,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'Figma restarted, or its Dev Mode server dropped the session, so the session id conciv holds is unknown to it.',
     fix: 'conciv opens a new session and calls again by itself; if it keeps happening, check Figma is open with the file in Dev Mode.',
   },
+  FIGMA_BOUNDED: {
+    status: 504,
+    message: ({call, ms}: {call: string; ms: number}) =>
+      `the Figma desktop server did not answer ${call} inside the ${String(ms)}ms this door bounds it to`,
+    why: 'The Dev Mode server reads the open document on demand, and a file it has not read since Figma started takes far longer than the bound a single call can carry.',
+    fix: 'Open the file in Figma and let it settle, then call design_get again; the answer says which door it came from and what that door could not read.',
+  },
   UNPARSED: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,
     why: 'The file is not valid JSX, or it uses syntax the stamper does not read.',

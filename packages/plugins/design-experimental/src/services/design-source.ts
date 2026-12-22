@@ -9,7 +9,7 @@ export type Exported = {readonly shot: Shot} | {readonly unreached: Unreached}
 
 export type DesignSource = {
   readonly read: (
-    input: {readonly ref: DesignRef} | {readonly pasted: Pasted},
+    input: {readonly ref: DesignRef; readonly reread?: boolean} | {readonly pasted: Pasted},
   ) => Effect.Effect<Tree<FomNode>, DesignError>
   readonly shoot: (input: {
     readonly ref: DesignRef
