@@ -6,6 +6,7 @@ import {ORPCError} from '@orpc/client'
 import {ensureLoggedIn} from '../app/login-provider.js'
 
 export const Route = createFileRoute('/pip/$sessionId')({
+  staticData: {shell: 'pip'},
   search: {middlewares: [stripSearchParams<z.infer<typeof sessionPickerSearchSchema>>({open: false})]},
   beforeLoad: async (input) => {
     if (input.search.open)

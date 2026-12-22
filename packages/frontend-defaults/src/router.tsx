@@ -24,7 +24,7 @@ import {ownedInvalidate} from './lib/navigate.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
-export type ShellScreen = 'panel' | 'login' | 'closed'
+export type ShellScreen = 'panel' | 'login' | 'closed' | 'quick' | 'pip'
 
 export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 

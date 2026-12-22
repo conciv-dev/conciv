@@ -4,7 +4,7 @@ import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/
 import {hostEvents, usePlatform} from '../app/platform.js'
 import {useConnected} from '../app/engine-provider.js'
 import {usePreferences} from '../app/preferences-provider.js'
-import {usePanel, usePanelOpen} from '../lib/panel.js'
+import {usePanelOpen} from '../lib/panel.js'
 import {usePlacement} from './placement.js'
 
 export function createHostReport(): void {
@@ -12,11 +12,10 @@ export function createHostReport(): void {
   const connected = useConnected()
   const preferences = usePreferences()
   const panelOpen = usePanelOpen()
-  const panel = usePanel()
   const placement = usePlacement()
   const events = hostEvents(platform.host)
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
-    const fab = panel.fab()
+    const fab = placement.fab()
     if (preferences.launcher() !== 'mascot' || (fab && getComputedStyle(fab).visibility === 'hidden')) return null
     const rect = fab?.getBoundingClientRect()
     return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
