@@ -79,8 +79,9 @@ type MarkedBundlerHook = BundlerHook & {
 
 function marked(value: unknown): value is MarkedBundlerHook {
   if (typeof value !== 'object' || value === null) return false
+  if (!('$$type' in value) || !('declare' in value)) return false
 
-  return Reflect.get(value, '$$type') === BUNDLER_HOOK && typeof Reflect.get(value, 'declare') === 'function'
+  return value.$$type === BUNDLER_HOOK && typeof value.declare === 'function'
 }
 
 export function isBundlerHook(value: unknown): value is BundlerHook {

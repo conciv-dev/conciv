@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
 import {resolvePackageJSON} from 'pkg-types'
 import type {UnpluginContextMeta, UnpluginOptions} from 'unplugin'
+import {z} from 'zod'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {isScriptModule} from './plugin-bundlers.js'
 
@@ -149,20 +150,22 @@ function entryPath(entry: string, root: string): string {
   return entry.startsWith('.') || isAbsolute(entry) ? resolve(root, entry) : entry
 }
 
-function exported(value: unknown): string | undefined {
-  if (typeof value === 'string') return value
-  if (typeof value !== 'object' || value === null) return undefined
-  const condition: unknown = Reflect.get(value, 'import') ?? Reflect.get(value, 'default')
+const ExportTarget = z.union([z.string(), z.object({import: z.string().optional(), default: z.string().optional()})])
 
-  return typeof condition === 'string' ? condition : undefined
+const Manifest = z.object({exports: z.record(z.string(), z.unknown()).optional()})
+
+function exported(value: unknown): string | undefined {
+  const parsed = ExportTarget.safeParse(value)
+
+  if (!parsed.success) return undefined
+
+  return typeof parsed.data === 'string' ? parsed.data : (parsed.data.import ?? parsed.data.default)
 }
 
 function declaredHalf(directory: string, kind: Kind): string | undefined {
   try {
-    const manifest: unknown = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'))
-    const exports: unknown = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'exports') : null
-    const declared =
-      typeof exports === 'object' && exports !== null ? exported(Reflect.get(exports, kind.export)) : undefined
+    const manifest = Manifest.safeParse(JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')))
+    const declared = manifest.success ? exported(manifest.data.exports?.[kind.export]) : undefined
 
     return declared === undefined ? undefined : resolve(directory, declared)
   } catch {

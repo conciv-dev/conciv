@@ -109,7 +109,7 @@ function isSplitSetup(value: unknown): value is SplitSetup {
 }
 
 function bundleSetup(bundle: PluginBundle): SplitSetup {
-  const split: unknown = Reflect.get(bundle.exports, '__splitSetup')
+  const split: unknown = '__splitSetup' in bundle.exports ? bundle.exports.__splitSetup : undefined
 
   return isSplitSetup(split) ? split : () => Promise.resolve(bundle.setup)
 }

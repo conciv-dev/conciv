@@ -1,6 +1,7 @@
 import {pathToFileURL} from 'node:url'
 import {log} from 'evlog'
 import type {UnpluginOptions} from 'unplugin'
+import {z} from 'zod'
 import {isScriptModule} from './plugin-bundlers.js'
 
 type Transformed = string | {readonly code: string; readonly map?: unknown} | null | undefined | void
@@ -37,17 +38,21 @@ function isDeclaration(value: unknown): value is Declaration {
   return typeof value === 'function'
 }
 
-function readCode(result: Transformed | Loaded): string | undefined {
-  if (typeof result === 'string') return result
-  if (typeof result !== 'object' || result === null) return undefined
-  const code: unknown = Reflect.get(result, 'code')
+const Coded = z.union([z.string(), z.object({code: z.string()})])
 
-  return typeof code === 'string' ? code : undefined
+const Declaring = z.object({default: z.unknown()})
+
+function readCode(result: Transformed | Loaded): string | undefined {
+  const parsed = Coded.safeParse(result)
+
+  if (!parsed.success) return undefined
+
+  return typeof parsed.data === 'string' ? parsed.data : parsed.data.code
 }
 
 async function declaredIn(half: BundlerHalf): Promise<Declared | undefined> {
-  const module: unknown = await import(pathToFileURL(half.file).href)
-  const declare: unknown = typeof module === 'object' && module !== null ? Reflect.get(module, 'default') : undefined
+  const imported = Declaring.safeParse(await import(pathToFileURL(half.file).href))
+  const declare = imported.success ? imported.data.default : undefined
 
   if (!isDeclaration(declare)) return undefined
 
