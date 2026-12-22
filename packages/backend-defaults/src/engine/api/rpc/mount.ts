@@ -22,7 +22,7 @@ import type {ConcivServerTool} from '../../../tools.js'
 import type {HarnessAdapter} from '@conciv/harness'
 import type {CoreRuntime, SessionScope} from '../../runtime/scope-types.js'
 import type {RowScope} from '../../sessions/session-rows.js'
-import {hubOrigin} from '../call-trace.js'
+import {callerHarnessKind, hubOrigin} from '../call-trace.js'
 import type {AuthRouter} from '../../engine-login.js'
 import type {createSessionSearch} from '../../sessions/session-search.js'
 import type {createHubInstaller} from './hub.js'
@@ -215,14 +215,15 @@ export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<S
   return headerSessionId(context).pipe(
     Effect.flatMap((sessionId) => {
       if (sessionId !== null) return Effect.succeed(deps.runtime.forSession(sessionId))
-      if (hubOrigin((header) => rpcHeader(context, header)) === null)
+      const hub = hubOrigin((header) => rpcHeader(context, header))
+      if (hub === null)
         return Effect.fail(
           engineErrors.BAD_REQUEST({
             message: `this procedure acts on behalf of one session and the caller sent no ${CONCIV_SESSION_HEADER} header; resolve a session with sessions.resolve and send it on every call`,
             fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
           }),
         )
-      return Effect.promise(() => deps.code.sessionFor(null, headerNativeId(context)))
+      return Effect.promise(() => deps.code.sessionFor(null, headerNativeId(context), callerHarnessKind(hub.client)))
     }),
   )
 }

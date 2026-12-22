@@ -38,7 +38,7 @@ import {
   type ProgramEmit,
   type ProgramSink,
 } from '../../code-mode-job.js'
-import type {callTrace, CallEnd} from './call-trace.js'
+import {callerHarnessKind, type callTrace, type CallEnd} from './call-trace.js'
 import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
 import type {TabRow} from './tab-rows.js'
 
@@ -53,7 +53,11 @@ export type CallDeps = {
   catalog: () => Promise<ToolCatalog>
   unavailable: (tool: UnavailableTool) => void
   driving: ChatPlane['driving']
-  sessionFor: (header: SessionId | null, nativeId: HarnessSessionId | null) => Promise<SessionScope>
+  sessionFor: (
+    header: SessionId | null,
+    nativeId: HarnessSessionId | null,
+    callerKind?: string | null,
+  ) => Promise<SessionScope>
   forSession: (sessionId: SessionId) => SessionScope
   tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRow[]>
   tabOpen: (tabId: BrowserTabId) => Promise<boolean>
@@ -162,7 +166,10 @@ async function admitHub(
 ): Promise<Admitted | string> {
   const {client, browserTabId, session, kind} = ask
   if (session !== undefined && !(await deps.sessionExists(session))) return `session "${session}" does not exist`
-  const scope = session === undefined ? await deps.sessionFor(null, ask.nativeId) : deps.forSession(session)
+  const scope =
+    session === undefined
+      ? await deps.sessionFor(null, ask.nativeId, callerHarnessKind(client))
+      : deps.forSession(session)
   const named = session !== undefined || browserTabId !== null
   const allow = async (signal: AbortSignal) =>
     (await deps.admitOutside(scope, {client, browserTabId}, signal)) ?? (await deps.hubRefusal(client))

@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {generateMessageId, outsideCallMessageId, type OutsideCallMetadataSchema} from '@conciv/types/chat-message-types'
 import {ChatEventType, outsideCallEvent, type ChatEvent, type OutsideCallPhase} from '@conciv/types/chat-event-types'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
+import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {safeStringify} from '@conciv/protocol'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
@@ -13,6 +14,8 @@ const HubOriginSchema = z.object({
   origin: z.enum(['hub']).optional().catch(undefined),
   client: z.string().max(64).optional().catch(undefined),
 })
+
+const CallerHarnessKindSchema = z.enum(INIT_HARNESS_IDS).nullable().catch(null)
 
 type HubOrigin = {client: string | null}
 
@@ -105,6 +108,10 @@ function mirrorRun(run: CallRun, saved: boolean, sink: MirrorSink) {
       if (order.deferred) void save()
     },
   }
+}
+
+export function callerHarnessKind(client: string | null): string | null {
+  return CallerHarnessKindSchema.parse(client)
 }
 
 export function hubOrigin(header: (name: string) => string | null): HubOrigin | null {

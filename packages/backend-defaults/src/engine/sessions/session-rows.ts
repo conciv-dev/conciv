@@ -264,8 +264,12 @@ export async function setMetadata(store: RowStore, id: SessionId, metadata: Sess
   await store.run(store.db.update(sessions).set({metadata, updatedAt: Date.now()}).where(eq(sessions.id, id)))
 }
 
-export async function ensureAgentRow(scope: RowScope, nativeId: HarnessSessionId): Promise<SessionRecord> {
-  const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId}
+export async function ensureAgentRow(
+  scope: RowScope,
+  nativeId: HarnessSessionId,
+  callerKind: string | null = null,
+): Promise<SessionRecord> {
+  const ref: NativeSessionRef = {harnessKind: callerKind ?? scope.harnessKind, cwd: scope.cwd, nativeId}
   const existing = await rowByNativeRef(scope, ref)
   if (existing) return existing
   return claimNativeRow(scope, ref, 'agent')

@@ -532,9 +532,10 @@ async function mcpSessionId(
   rows: RowScope,
   header: SessionId | null,
   nativeId: HarnessSessionId | null,
+  callerKind: string | null,
 ): Promise<SessionId> {
   if (header !== null) return header
-  if (nativeId !== null) return (await ensureAgentRow(rows, nativeId)).id
+  if (nativeId !== null) return (await ensureAgentRow(rows, nativeId, callerKind)).id
   return anonymousExternalRow(rows)
 }
 
@@ -1091,7 +1092,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
-    sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
+    sessionFor: async (header, nativeId, callerKind = null) =>
+      runtime.forSession(await mcpSessionId(rows, header, nativeId, callerKind)),
     forSession: (sessionId) => runtime.forSession(sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
     tabOpen: (tabId) =>
