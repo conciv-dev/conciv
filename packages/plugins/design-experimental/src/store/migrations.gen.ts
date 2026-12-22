@@ -419,16 +419,5 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797935192000,
     "hash": "306bf756d5f2f5739a37920f333e5464b8b6f38ef5edd86577b765db627f96a8",
     "name": "20261222102632_the_store_keeps_what_a_month_needs"
-  },
-  {
-    "sql": [
-      "ALTER TABLE `settings` ADD `band_joined` real DEFAULT 0 NOT NULL;",
-      "\nDROP INDEX `settings_content`;",
-      "\nCREATE UNIQUE INDEX `settings_content` ON `settings` (`strategy_nearness`,`strategy_assignment`,`strategy_text`,`strategy_structure`,`strategy_naming`,`channel_order`,`alignment_px`,`placement_percent_of_separation`,`length_px`,`angle_degrees`,`area_overlap_percent`,`flat_area_delta_e2000`,`provisional_text_and_edge_delta_e2000`,`grouping_wins_by_ratio`,`outranked_by`,`pairing_nearest_ratio`,`missing_cost`,`extra_cost`,`wrapper_open_cost`,`wrapper_extend_cost`,`report_when_expected_by_chance_below`,`band_incumbent`,`band_margin`,`band_confidence`,`band_joined`,`band_mint`,`band_retire`);\n"
-    ],
-    "bps": true,
-    "folderMillis": 1797937207000,
-    "hash": "10a60284256629d7aa291947dc3ee5a61a56f9a6e4909a7cce4e6a6b411ac633",
-    "name": "20261222110007_a_join_stands_on_its_margin"
   }
 ]

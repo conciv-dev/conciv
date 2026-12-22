@@ -46,7 +46,6 @@ describe('a departure that says nothing says it in its own shape', () => {
     pair: pair(design, page),
     address: {names: 'node', node: {model: 'dom', key: page}},
     hint,
-    stands: 'equivalent',
     honoured: 'violated',
     observed: 'column',
     commonRegion: {model: 'fom', key: DESIGN},

@@ -81,7 +81,6 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     pair: pair(design, page),
     address: {names: 'node', node: {model: 'dom', key: page}},
     hint,
-    stands: 'equivalent',
     honoured: 'violated',
     observed,
     commonRegion: {model: 'fom', key: design},

@@ -977,7 +977,7 @@ const departureLine = (departure: Departure): string => {
   const {address} = says
   const at = address.names === 'unit' ? address.unit.key : address.node.key
   const held = address.names === 'unit' ? `, a unit of ${String(address.members.length)} page nodes` : ''
-  return `  departs ${departure.design.key}/${at} ${departure.hint.kind} at ${String(departure.width)}px: ${says.verdict}:${says.observed ?? 'unstated'}, stands ${says.stands}, ${where}${held}`
+  return `  departs ${departure.design.key}/${at} ${departure.hint.kind} at ${String(departure.width)}px: ${says.verdict}:${says.observed ?? 'unstated'}, ${where}${held}`
 }
 
 const absentLines = (departures: readonly Departure[]): readonly string[] => {
