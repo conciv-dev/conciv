@@ -406,7 +406,7 @@ describe('the general settings change the panel', () => {
     outsideClickSwitch.focus()
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
     await otherClient.settings.set({scope: 'project', namespace: 'conciv', key: 'launcher', value: 'mascot'})
-    expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    await expect.element(page.getByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
     await expect.element(page.getByRole('switch', {name: 'Close on outside click'})).toHaveFocus()
     await otherClient.settings.set({scope: 'project', namespace: 'conciv', key: 'launcher', value: 'hidden'})
     await expect.element(page.getByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
@@ -448,7 +448,7 @@ describe('the general settings change the panel', () => {
     await expect.element(panel).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
     await expect.element(panel).not.toBeVisible()
-    expect(hostField).toHaveFocus()
+    await expect.element(hostField).toHaveFocus()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
 
     await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
