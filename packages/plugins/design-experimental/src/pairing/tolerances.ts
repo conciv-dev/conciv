@@ -19,7 +19,7 @@ export const MEASURED_TOLERANCES: Tolerances = {
 export const MEASURED_BAND = {
   incumbent: 0.05,
   margin: 1 - MEASURED_TOLERANCES.pairingNearestRatio,
-  confidence: 0.4,
+  confidence: 0.28,
   mint: 1,
   retire: 2,
 }

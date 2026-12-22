@@ -134,11 +134,12 @@ describe('the identity a stamped file mints and keeps', () => {
     expect(paragraph?.site).toBe('src/card.tsx:9:7')
     expect(code).toMatch(/<Badge tone="sale" data-conciv-key="[^"]+" data-conciv-site="src\/card\.tsx:7:7"/u)
     expect(src.byKey['src/card.tsx:6:5']).toMatchObject({
-      component: 'section',
+      component: null,
+      element: 'section',
       props: [{name: 'className', kind: 'text', values: []}],
       source: null,
     })
-    expect(src.byKey['src/card.tsx:7:7']).toMatchObject({component: 'Badge'})
+    expect(src.byKey['src/card.tsx:7:7']).toMatchObject({component: 'Badge', element: 'Badge'})
     expect(read.kept?.openings[1]).toMatchObject({
       tag: 'Badge',
       source: {specifier: '@acme/ui', pkg: '@acme/ui', version: '2.1.0'},

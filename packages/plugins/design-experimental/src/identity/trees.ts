@@ -2,7 +2,7 @@ import type {Edge} from '../model/edge.js'
 import {mintFingerprint} from '../model/fingerprint.js'
 import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
 import type {ComNode, Props, SrcNode} from '../model/nodes.js'
-import type {KeyedFile, KeyedOpening} from '../model/opening.js'
+import {readOpenedComponent, type KeyedFile, type KeyedOpening} from '../model/opening.js'
 import type {Tree} from '../model/tree.js'
 import type {PageStamp} from '../page/stamps.js'
 
@@ -121,9 +121,11 @@ export const readSrcTree = (input: {
         return grown === null ? [] : [grown]
       },
     )
+    const element = opening?.tag ?? first.stamp.tag
     const content = {
       site,
-      component: opening?.tag ?? first.stamp.tag,
+      component: readOpenedComponent(element),
+      element,
       props: opening?.props ?? NO_PROPS,
       source: opening?.source ?? null,
     }
@@ -135,7 +137,7 @@ export const readSrcTree = (input: {
     const grown = grow(site, new Set())
     return grown === null ? [] : [grown]
   })
-  const rootContent = {site: input.route, component: DOCUMENT, props: NO_PROPS, source: null}
+  const rootContent = {site: input.route, component: null, element: DOCUMENT, props: NO_PROPS, source: null}
   const root: SrcNode = {key: input.route, fingerprint: mintFingerprint(rootContent), ...rootContent, children: tops}
   byKey[input.route] = root
   return {root, byKey}

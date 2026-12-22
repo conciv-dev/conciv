@@ -1144,7 +1144,7 @@
       "type": "text",
       "notNull": true,
       "autoincrement": false,
-      "default": null,
+      "default": "'unstated'",
       "generated": null,
       "entityType": "columns"
     },
@@ -1334,7 +1334,7 @@
       "type": "real",
       "notNull": true,
       "autoincrement": false,
-      "default": null,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },

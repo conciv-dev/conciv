@@ -1,7 +1,7 @@
 import {sql} from 'drizzle-orm'
 import {check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
-import type {Standing} from '../model/mapping.js'
+import type {BandTest, Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import type {Model, Ref} from '../model/ref.js'
@@ -66,6 +66,10 @@ export const observations = sqliteTable(
   ],
 )
 
+const UNSTATED_SLOT = 'unstated'
+
+const NO_FLOOR = 0
+
 export const settings = sqliteTable(
   'settings',
   {
@@ -74,7 +78,7 @@ export const settings = sqliteTable(
     assignment: text('strategy_assignment').notNull(),
     textStrategy: text('strategy_text').notNull(),
     structure: text('strategy_structure').notNull(),
-    naming: text('strategy_naming').notNull(),
+    naming: text('strategy_naming').notNull().default(UNSTATED_SLOT),
     channelOrder: text('channel_order').notNull(),
     alignmentPx: real('alignment_px').notNull(),
     placementPercentOfSeparation: text('placement_percent_of_separation').notNull(),
@@ -93,7 +97,7 @@ export const settings = sqliteTable(
     reportWhenExpectedByChanceBelow: real('report_when_expected_by_chance_below').notNull(),
     bandIncumbent: real('band_incumbent').notNull(),
     bandMargin: real('band_margin').notNull(),
-    bandConfidence: real('band_confidence').notNull(),
+    bandConfidence: real('band_confidence').notNull().default(NO_FLOOR),
     bandMint: integer('band_mint').notNull(),
     bandRetire: integer('band_retire').notNull(),
   },
@@ -192,6 +196,9 @@ export const edges = sqliteTable(
     movedWhy: text('moved_why', {mode: 'json'}).$type<EdgeReason>(),
     coverId: text('cover_id'),
     coverLevel: integer('cover_level'),
+    refusedTests: text('refused_tests', {mode: 'json'}).$type<readonly BandTest[]>(),
+    refusedConfidence: real('refused_confidence'),
+    refusedMargin: real('refused_margin'),
   },
   (table) => [
     uniqueIndex('edges_pair').on(
@@ -225,7 +232,7 @@ export const ballots = sqliteTable(
     candidateKey: text('candidate_key').notNull(),
     score: real('score').notNull(),
     terms: text('terms', {mode: 'json'}).$type<Score['terms']>().notNull(),
-    won: integer('won', {mode: 'boolean'}).notNull(),
+    chosen: integer('chosen', {mode: 'boolean'}).notNull(),
   },
   (table) => [
     uniqueIndex('ballots_pair').on(table.target, table.revision, table.kind, table.leftKey, table.candidateKey),

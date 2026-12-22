@@ -19,3 +19,7 @@ export type KeyedOpening = {
 }
 
 export type KeyedFile = {readonly file: string; readonly openings: Readonly<Record<number, KeyedOpening>>}
+
+const ELEMENT = /^[a-z]/u
+
+export const readOpenedComponent = (tag: string): string | null => (ELEMENT.test(tag) ? null : tag)

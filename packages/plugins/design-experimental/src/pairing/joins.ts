@@ -1,15 +1,14 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import {edgeModels, type Ballot, type Edge, type EdgeKind, type EdgeReason, type Score} from '../model/edge.js'
-import {reviveMapping, type Band, type Mapping} from '../model/mapping.js'
+import {reviveMapping, type Band, type BandTest, type Mapping, type Unseparated} from '../model/mapping.js'
 import type {AnyNode, Props, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {DesignError} from '../errors/errors.js'
 import type {Answer, Tree} from '../model/tree.js'
 import type {Matcher, PairInput} from '../services/pair.js'
 import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
-import {readSitePosition} from '../page/stamps.js'
-import {readLabel} from './placement.js'
+import {readLabel, readModel} from './placement.js'
 import {address, readSide} from './sides.js'
 import {measureDice, normaliseText, readBigrams} from './text.js'
 
@@ -40,6 +39,12 @@ const INDEX = 'index'
 const NOTHING_SOURCED = {file: '', props: ''}
 
 const NOTHING_NAMED = 'neither side of this pair carries a name to score'
+
+const NAMING_KIND: EdgeKind = 'fom-src'
+
+const NOT_THE_NAMING_SLOT = 'the scored naming matcher reads a design layer against a source component and nothing else'
+
+const UNNAMED: ReadonlySet<string> | null = null
 
 const certainEdge = (input: {
   readonly kind: EdgeKind
@@ -117,7 +122,7 @@ export const joinPairing: Matcher = (input) =>
     )
     const refused = keys
       .filter((key) => !right.has(key))
-      .map((key): Refusal => ({node: {model: leftModel, key}, tried: []}))
+      .map((key): Refusal => ({node: {model: leftModel, key}, tried: [], unseparated: null}))
     yield* Log.debug('design pairing joined two readings of the same element', {
       kind: input.kind,
       joined: edges.length,
@@ -141,7 +146,8 @@ export const namePairing: Matcher = (input) =>
       const term = normaliseText(readLabel(one.node))
       const found = named.get(term) ?? []
       const [only] = found
-      if (term === '' || only === undefined || found.length !== ALONE) refused.push({node: one.ref, tried: []})
+      if (term === '' || only === undefined || found.length !== ALONE)
+        refused.push({node: one.ref, tried: [], unseparated: null})
       else
         edges.push(
           certainEdge({
@@ -201,31 +207,38 @@ const readSourced = (node: AnyNode): {readonly file: string; readonly props: str
 
 type Termed = {
   readonly ref: Ref
-  readonly label: ReadonlySet<string>
+  readonly label: ReadonlySet<string> | null
   readonly file: ReadonlySet<string>
   readonly props: ReadonlySet<string>
 }
 
-const authoredIn = (node: AnyNode): boolean => !('component' in node) || readSitePosition(node.site) !== null
+const namesNothing = (node: AnyNode): boolean => 'component' in node && node.component === null
 
-const readTermed = (tree: Tree<AnyNode>): readonly Termed[] =>
-  readSide(tree)
-    .filter((one) => authoredIn(one.node))
+const mintedDocument = (tree: Tree<AnyNode>): string | null => (readModel(tree.root) === 'src' ? tree.root.key : null)
+
+const readTermed = (tree: Tree<AnyNode>): readonly Termed[] => {
+  const document = mintedDocument(tree)
+  return readSide(tree)
+    .filter((one) => one.ref.key !== document)
     .map((one): Termed => {
       const sourced = readSourced(one.node)
       return {
         ref: one.ref,
-        label: one.named,
+        label: namesNothing(one.node) ? UNNAMED : one.named,
         file: readBigrams(normaliseText(sourced.file)),
         props: readBigrams(normaliseText(sourced.props)),
       }
     })
+}
+
+const measureNamed = (left: ReadonlySet<string> | null, right: ReadonlySet<string> | null): number =>
+  left === null || right === null ? NO_SCORE : measureDice(left, right)
 
 const scoreTerms = (left: Termed, right: Termed): Score => {
   const terms = {
-    name: NAME_WEIGHT * measureDice(left.label, right.label),
-    file: FILE_WEIGHT * measureDice(left.label, right.file),
-    props: PROPS_WEIGHT * measureDice(left.label, right.props),
+    name: NAME_WEIGHT * measureNamed(left.label, right.label),
+    file: FILE_WEIGHT * measureNamed(left.label, right.file),
+    props: PROPS_WEIGHT * measureNamed(left.label, right.props),
   }
   return {total: Object.values(terms).reduce((sum, value) => sum + value, NO_SCORE), terms}
 }
@@ -306,20 +319,34 @@ const termedRefusal = (input: {
 
 const readTried = (edge: Edge): readonly Ballot[] => (edge.reason.by === 'vote' ? edge.reason.ballots : [])
 
-const separated = (edge: Edge, band: Band): boolean => edge.margin >= band.margin && edge.confidence >= band.confidence
+const readUnseparated = (edge: Edge, band: Band): Unseparated | null => {
+  const failed: BandTest[] = []
+  if (edge.confidence < band.confidence) failed.push('confidence')
+  if (edge.margin < band.margin) failed.push('margin')
+  const [first] = failed
+  return first === undefined ? null : {failed, confidence: edge.confidence, margin: edge.margin}
+}
 
-const keepSeparated = (input: {readonly solved: Pairings; readonly band: Band}): Pairings => ({
-  edges: input.solved.edges.filter((edge) => separated(edge, input.band)),
-  refused: [
-    ...input.solved.refused,
-    ...input.solved.edges
-      .filter((edge) => !separated(edge, input.band))
-      .map((edge): Refusal => ({node: edge.left, tried: readTried(edge)})),
-  ],
-})
+type Banded = {readonly edge: Edge; readonly unseparated: Unseparated | null}
+
+const keepSeparated = (input: {readonly solved: Pairings; readonly band: Band}): Pairings => {
+  const banded = input.solved.edges.map((edge): Banded => ({edge, unseparated: readUnseparated(edge, input.band)}))
+  return {
+    edges: banded.flatMap((one) => (one.unseparated === null ? [one.edge] : [])),
+    refused: [
+      ...input.solved.refused,
+      ...banded.flatMap((one): readonly Refusal[] =>
+        one.unseparated === null
+          ? []
+          : [{node: one.edge.left, tried: readTried(one.edge), unseparated: one.unseparated}],
+      ),
+    ],
+  }
+}
 
 export const scoredPairing: Matcher = (input) =>
   Effect.gen(function* byScore() {
+    if (input.kind !== NAMING_KIND) return yield* undecided(input, NOT_THE_NAMING_SLOT)
     const left = readTermed(input.left)
     const right = readTermed(input.right)
     if (left.length === NOTHING_LEFT || right.length === NOTHING_LEFT) return yield* undecided(input, NOTHING_NAMED)
@@ -343,7 +370,9 @@ export const scoredPairing: Matcher = (input) =>
       rightNodes: right.length,
       scored: scored.size,
       paired: separated.edges.length,
-      unseparated: solved.value.edges.length - separated.edges.length,
+      unseparated: separated.refused.flatMap((one) =>
+        one.unseparated === null ? [] : [one.unseparated.failed.join('+')],
+      ),
       refused: separated.refused.length,
     })
     return yield* settle({pairs: input, edges: separated.edges, refused: separated.refused, pending: solved.pending})

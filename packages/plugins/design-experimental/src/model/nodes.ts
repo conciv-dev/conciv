@@ -139,7 +139,8 @@ export type Source = {
 
 export type SrcNode = Identified & {
   readonly site: string
-  readonly component: string
+  readonly component: string | null
+  readonly element: string
   readonly props: Props
   readonly source: Source | null
   readonly children: readonly SrcNode[]

@@ -252,6 +252,9 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   movedWhy: row.edge.movedWhy,
   coverId: row.edge.coverId,
   coverLevel: row.edge.coverLevel,
+  refusedTests: row.edge.refusedTests,
+  refusedConfidence: row.edge.refusedConfidence,
+  refusedMargin: row.edge.refusedMargin,
 })
 
 const ballotFacts = (row: StoredBallot): BallotFacts => ({
@@ -263,7 +266,7 @@ const ballotFacts = (row: StoredBallot): BallotFacts => ({
   candidateKey: row.candidateKey,
   score: row.score,
   terms: row.terms,
-  won: row.won,
+  chosen: row.chosen,
 })
 
 type StoredObservation = typeof observations.$inferSelect
@@ -750,7 +753,7 @@ export const mappingStoreLayer = (project: string) =>
                     candidateKey: ballot.candidate.key,
                     score: ballot.score.total,
                     terms: ballot.score.terms,
-                    won: ballot.won,
+                    chosen: ballot.chosen,
                   })),
                 )
                 for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)

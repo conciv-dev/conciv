@@ -4,6 +4,8 @@ import type {Model} from '../model/ref.js'
 
 export type Family = 'container' | 'text' | 'graphic'
 
+const UNNAMED = ''
+
 export type Placement = {
   readonly box: Box
   readonly text: string
@@ -69,6 +71,6 @@ export const readLabel = (node: AnyNode): string => {
   if ('kind' in node) return node.name
   if ('tag' in node) return node.tag
   if ('declarations' in node) return ''
-  if ('component' in node) return node.component
+  if ('component' in node) return node.component ?? UNNAMED
   return node.site
 }

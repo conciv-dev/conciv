@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
-import {RevisionSchema} from './mapping.js'
+import {BandTestSchema, RevisionSchema} from './mapping.js'
 import {RefSchema} from './ref.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
 
@@ -22,6 +22,19 @@ const holdsAWholeCover = (row: {coverId: string | null; coverLevel: number | nul
 const coveredRowSaysHowItJoins = (row: {coverId: string | null; relation: EdgeRelation | null}) =>
   row.coverId === null || (row.relation !== null && row.relation !== 'equivalent')
 
+type RefusalColumns = {
+  refusedTests: readonly string[] | null
+  refusedConfidence: number | null
+  refusedMargin: number | null
+}
+
+const holdsAWholeRefusal = (row: RefusalColumns) =>
+  (row.refusedTests === null) === (row.refusedConfidence === null) &&
+  (row.refusedTests === null) === (row.refusedMargin === null)
+
+const refusalStandsOnNoEdge = (row: RefusalColumns & {rightKey: string | null}) =>
+  row.refusedTests === null || row.rightKey === null
+
 export const EdgeRowSchema = z
   .object({
     kind: EdgeKindSchema,
@@ -42,8 +55,19 @@ export const EdgeRowSchema = z
     movedWhy: EdgeReasonSchema.nullable(),
     coverId: z.string().min(1).nullable(),
     coverLevel: z.number().int().nonnegative().nullable(),
+    refusedTests: z.array(BandTestSchema).min(1).readonly().nullable(),
+    refusedConfidence: z.number().nullable(),
+    refusedMargin: z.number().nullable(),
   })
   .refine(holdsAWholeCover, 'a row names its cover by an id and a level, or by neither')
+  .refine(
+    holdsAWholeRefusal,
+    'a row that states which band test refused it states the confidence and the margin it was refused on, and one that states no test states neither',
+  )
+  .refine(
+    refusalStandsOnNoEdge,
+    'a reading the band refused belongs to a row that holds no edge, because the pair it priced was not accepted',
+  )
   .refine(coveredRowSaysHowItJoins, 'a row decided inside a cover says how it joins, and that is never an equivalence')
   .refine(
     (row) => (row.state === 'orphan' ? holdsNoEdge(row) : holdsWholeEdge(row)),
@@ -58,7 +82,7 @@ const BallotRowSchema = z.object({
   candidateKey: z.string().min(1),
   score: z.number(),
   terms: z.record(z.string().min(1), z.number()),
-  won: z.boolean(),
+  chosen: z.boolean(),
 })
 
 export type BallotRow = z.infer<typeof BallotRowSchema>

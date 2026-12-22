@@ -108,7 +108,7 @@ const descend = (input: {
             one: child,
             other: twin,
             score: ISOMORPHIC,
-            tried: [{candidate: twin.ref, score: {total: ISOMORPHIC, terms: {shape: ISOMORPHIC}}, won: true}],
+            tried: [{candidate: twin.ref, score: {total: ISOMORPHIC, terms: {shape: ISOMORPHIC}}, chosen: true}],
           },
         ]
   })
@@ -129,7 +129,7 @@ const matchTopDown = (input: {
     const tried = candidates.map((candidate): Ballot => ({
       candidate: candidate.ref,
       score: {total: ISOMORPHIC, terms: {shape: ISOMORPHIC}},
-      won: candidate.ref.key === other.ref.key,
+      chosen: candidate.ref.key === other.ref.key,
     }))
     const pairs = [
       {one, other, score: ISOMORPHIC, tried},
@@ -163,7 +163,7 @@ const diceBest = (input: {
     tried: scored.map((candidate) => ({
       candidate: candidate.other.ref,
       score: {total: candidate.score, terms: {dice: candidate.score}},
-      won: candidate.other.ref.key === top.other.ref.key,
+      chosen: candidate.other.ref.key === top.other.ref.key,
     })),
   }
 }
@@ -211,7 +211,7 @@ export const treePairing: Matcher = (input) =>
     const held = new Set(pairs.map((pair) => pair.one.ref.key))
     const refused = [...left.values()]
       .filter((one) => !held.has(one.ref.key))
-      .map((one): Refusal => ({node: one.ref, tried: []}))
+      .map((one): Refusal => ({node: one.ref, tried: [], unseparated: null}))
     yield* Log.debug('design pairing matched two trees by shape and then by what settled below', {
       kind: input.kind,
       isomorphic: anchors.length,

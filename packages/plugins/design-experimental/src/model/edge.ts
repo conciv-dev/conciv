@@ -48,7 +48,7 @@ export const ScoreSchema = z.object({total: z.number(), terms: z.record(z.string
 
 export type Score = z.infer<typeof ScoreSchema>
 
-export const BallotSchema = z.object({candidate: RefSchema, score: ScoreSchema, won: z.boolean()})
+export const BallotSchema = z.object({candidate: RefSchema, score: ScoreSchema, chosen: z.boolean()})
 
 export type Ballot = z.infer<typeof BallotSchema>
 
