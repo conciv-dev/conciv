@@ -8,7 +8,6 @@ import {Context, Effect, Layer, Ref} from 'effect'
 import {checkScorerLayer} from '../../../src/check/check-scorer.js'
 import {ladderResolverLayer} from '../../../src/resolve/ladder-resolver.js'
 import {PageShots} from '../../../src/services/page-shots.js'
-import {pageShots, type PageDoor} from '../../../src/shots/page-shots.js'
 import {imageStoreLayer} from '../../../src/store/images.js'
 import {MappingStore} from '../../../src/services/mapping-store.js'
 import {designCheckTool} from '../../../src/tools/design-check.js'
@@ -29,22 +28,18 @@ import {corpusSettleServices} from '../corpus-settle.js'
 import type {Pairing} from '../../../src/services/pair.js'
 import type {ChosenStrategies} from '../../../src/services/chosen.js'
 import {PLAYGROUND_PROJECT, type PlaygroundPair} from '../playground/playground-pair.js'
+import {playgroundShots} from '../playground/playground-shots.js'
 
 const GRADE_SESSION = SessionId.make('ses_grade')
-
-const NO_PICTURES = 'this grade settles from recordings and compares no pictures, so it takes no shot of the page'
 
 const FIGMA_LINK = 'https://www.figma.com/design'
 
 export type ToolAnswers = {readonly get: GetOutput; readonly check: CheckOutput}
 
-const refusingPageDoor: PageDoor = {
+const openTabs: OpenTabs = {
   byId: (tabId) =>
     Effect.succeed({id: tabId, url: `https://playground.test/`, title: 'playground', focused: true, visible: true}),
-  operate: () => Effect.fail({message: NO_PICTURES}),
 }
-
-const openTabs: OpenTabs = {byId: refusingPageDoor.byId}
 
 const callerContext = (): Tool.Context => ({
   sessionId: GRADE_SESSION,
@@ -79,7 +74,7 @@ const servicesFor = (input: {
       checkScorerLayer,
       ladderResolverLayer,
       imageStoreLayer(store),
-      Layer.succeed(PageShots)(pageShots(refusingPageDoor)),
+      Layer.succeed(PageShots)(playgroundShots()),
       Layer.unwrap(
         Effect.map(Ref.make<BundlerHarvest>(new Map()), (harvest) =>
           projectVocabularyLayer({root: PLAYGROUND_PROJECT, harvest}),

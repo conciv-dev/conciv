@@ -60,6 +60,7 @@ describe('a departure that says nothing says it in its own shape', () => {
     differences: [],
     unattributed: [],
     pairs: [],
+    sides: [],
     unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}],
   }
 
@@ -94,6 +95,7 @@ describe('a departure that says nothing says it in its own shape', () => {
         },
       },
     ],
+    sides: [],
     unread: [],
   }
 

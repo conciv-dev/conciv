@@ -2,7 +2,7 @@ import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {Effect} from 'effect'
 import type {Box} from '../../src/model/geometry.js'
-import type {DomNode} from '../../src/model/nodes.js'
+import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 
 export const ONE_PIXEL_PNG =
@@ -27,18 +27,51 @@ export const openShotTab = () =>
     visible: true,
   })
 
-export const pageWhoseRegionIs = (key: string, box: Box): Tree<DomNode> => {
-  const root: DomNode = {
-    key,
+export type Held = {readonly key: string; readonly box: Box}
+
+const NO_CHILDREN: readonly Held[] = []
+
+export const pageWhoseRegionIs = (key: string, box: Box, holds: readonly Held[] = NO_CHILDREN): Tree<DomNode> => {
+  const node = (at: Held, children: readonly DomNode[]): DomNode => ({
+    key: at.key,
     fingerprint: null,
     tag: 'main',
-    box,
+    box: at.box,
     text: null,
     rendered: null,
     marks: [],
     role: null,
     label: null,
-    children: [],
-  }
-  return {root, byKey: {[key]: root}}
+    children,
+  })
+  const children = holds.map((held) => node(held, []))
+  const root = node({key, box}, children)
+  return {root, byKey: Object.fromEntries([root, ...children].map((one) => [one.key, one]))}
+}
+
+export const designWhoseRegionIs = (key: string, box: Box, holds: readonly Held[] = NO_CHILDREN): Tree<FomNode> => {
+  const node = (at: Held, children: readonly FomNode[]): FomNode => ({
+    key: at.key,
+    fingerprint: null,
+    name: at.key,
+    kind: 'frame',
+    box: at.box,
+    clips: null,
+    radius: null,
+    text: null,
+    fills: [],
+    stroke: null,
+    effects: [],
+    opacity: null,
+    autoLayout: null,
+    reflow: null,
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    children,
+  })
+  const children = holds.map((held) => node(held, []))
+  const root = node({key, box}, children)
+  return {root, byKey: Object.fromEntries([root, ...children].map((one) => [one.key, one]))}
 }

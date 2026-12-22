@@ -90,6 +90,24 @@ export const playgroundPairOfPage = (page: PageRef, widths: readonly number[]): 
     (pair) => pair.route === page.route && (pair.tab === page.tab || widths.includes(pair.width)),
   ) ?? null
 
+const MEASURE_SUFFIX = '.measure.json.gz'
+
+const shotBase = (pair: PlaygroundPair): string => pair.measure.slice(0, -MEASURE_SUFFIX.length)
+
+const RecordedShotSchema = z.strictObject({key: z.string().min(1), scale: z.number().positive()})
+
+export type RecordedShot = z.infer<typeof RecordedShotSchema> & {readonly bytes: Uint8Array}
+
+export const loadPlaygroundExport = async (pair: PlaygroundPair): Promise<Uint8Array> =>
+  new Uint8Array(await readFile(`${playgroundDirectory + pair.design.node.replaceAll(':', '-')}.export.png`))
+
+export const loadPlaygroundShot = async (pair: PlaygroundPair): Promise<RecordedShot> => {
+  const taken = RecordedShotSchema.parse(
+    JSON.parse(await readFile(`${playgroundDirectory + shotBase(pair)}.shot.json`, 'utf8')),
+  )
+  return {...taken, bytes: new Uint8Array(await readFile(`${playgroundDirectory + shotBase(pair)}.shot.png`))}
+}
+
 export const loadPlaygroundMeasurement = async (pair: PlaygroundPair): Promise<Measurement> =>
   MeasurementSchema.parse(JSON.parse(gunzipSync(await readFile(playgroundDirectory + pair.measure)).toString('utf8')))
 

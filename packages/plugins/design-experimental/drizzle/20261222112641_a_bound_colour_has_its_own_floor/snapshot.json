@@ -2,9 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "70aee53c-9780-49d9-94b2-c1020216e269",
-  "prevIds": [
-    "ce7dfeb1-159d-4f1e-af5e-37d25b420fc8"
-  ],
+  "prevIds": ["ce7dfeb1-159d-4f1e-af5e-37d25b420fc8"],
   "ddl": [
     {
       "name": "assets",
@@ -2127,13 +2125,9 @@
     {
       "table": "assets",
       "name": "fk_assets_digest_images_digest_fk",
-      "columns": [
-        "digest"
-      ],
+      "columns": ["digest"],
       "tableTo": "images",
-      "columnsTo": [
-        "digest"
-      ],
+      "columnsTo": ["digest"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2142,13 +2136,9 @@
     {
       "table": "assets",
       "name": "fk_assets_run_runs_run_id_fk",
-      "columns": [
-        "run"
-      ],
+      "columns": ["run"],
       "tableTo": "runs",
-      "columnsTo": [
-        "run_id"
-      ],
+      "columnsTo": ["run_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2157,13 +2147,9 @@
     {
       "table": "ballots",
       "name": "fk_ballots_target_id_targets_target_id_fk",
-      "columns": [
-        "target_id"
-      ],
+      "columns": ["target_id"],
       "tableTo": "targets",
-      "columnsTo": [
-        "target_id"
-      ],
+      "columnsTo": ["target_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2172,13 +2158,9 @@
     {
       "table": "ballots",
       "name": "fk_ballots_revision_runs_run_id_fk",
-      "columns": [
-        "revision"
-      ],
+      "columns": ["revision"],
       "tableTo": "runs",
-      "columnsTo": [
-        "run_id"
-      ],
+      "columnsTo": ["run_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2187,13 +2169,9 @@
     {
       "table": "edges",
       "name": "fk_edges_target_id_targets_target_id_fk",
-      "columns": [
-        "target_id"
-      ],
+      "columns": ["target_id"],
       "tableTo": "targets",
-      "columnsTo": [
-        "target_id"
-      ],
+      "columnsTo": ["target_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2202,13 +2180,9 @@
     {
       "table": "edges",
       "name": "fk_edges_revision_runs_run_id_fk",
-      "columns": [
-        "revision"
-      ],
+      "columns": ["revision"],
       "tableTo": "runs",
-      "columnsTo": [
-        "run_id"
-      ],
+      "columnsTo": ["run_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2217,13 +2191,9 @@
     {
       "table": "edges",
       "name": "fk_edges_left_object_objects_object_id_fk",
-      "columns": [
-        "left_object"
-      ],
+      "columns": ["left_object"],
       "tableTo": "objects",
-      "columnsTo": [
-        "object_id"
-      ],
+      "columnsTo": ["object_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2232,13 +2202,9 @@
     {
       "table": "edges",
       "name": "fk_edges_right_object_objects_object_id_fk",
-      "columns": [
-        "right_object"
-      ],
+      "columns": ["right_object"],
       "tableTo": "objects",
-      "columnsTo": [
-        "object_id"
-      ],
+      "columnsTo": ["object_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2247,13 +2213,9 @@
     {
       "table": "observations",
       "name": "fk_observations_object_id_objects_object_id_fk",
-      "columns": [
-        "object_id"
-      ],
+      "columns": ["object_id"],
       "tableTo": "objects",
-      "columnsTo": [
-        "object_id"
-      ],
+      "columnsTo": ["object_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2262,13 +2224,9 @@
     {
       "table": "observations",
       "name": "fk_observations_revision_runs_run_id_fk",
-      "columns": [
-        "revision"
-      ],
+      "columns": ["revision"],
       "tableTo": "runs",
-      "columnsTo": [
-        "run_id"
-      ],
+      "columnsTo": ["run_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2277,13 +2235,9 @@
     {
       "table": "readings",
       "name": "fk_readings_run_id_runs_run_id_fk",
-      "columns": [
-        "run_id"
-      ],
+      "columns": ["run_id"],
       "tableTo": "runs",
-      "columnsTo": [
-        "run_id"
-      ],
+      "columnsTo": ["run_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2292,13 +2246,9 @@
     {
       "table": "runs",
       "name": "fk_runs_target_id_targets_target_id_fk",
-      "columns": [
-        "target_id"
-      ],
+      "columns": ["target_id"],
       "tableTo": "targets",
-      "columnsTo": [
-        "target_id"
-      ],
+      "columnsTo": ["target_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2307,13 +2257,9 @@
     {
       "table": "runs",
       "name": "fk_runs_settings_id_settings_settings_id_fk",
-      "columns": [
-        "settings_id"
-      ],
+      "columns": ["settings_id"],
       "tableTo": "settings",
-      "columnsTo": [
-        "settings_id"
-      ],
+      "columnsTo": ["settings_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2322,121 +2268,91 @@
     {
       "table": "designs",
       "name": "designs_pk",
-      "columns": [
-        "file",
-        "node",
-        "version"
-      ],
+      "columns": ["file", "node", "version"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "observations",
       "name": "observations_pk",
-      "columns": [
-        "object_id",
-        "revision"
-      ],
+      "columns": ["object_id", "revision"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "openings",
       "name": "openings_pk",
-      "columns": [
-        "project",
-        "file"
-      ],
+      "columns": ["project", "file"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "assets",
       "name": "assets_pk",
-      "columns": [
-        "seq"
-      ],
+      "columns": ["seq"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "ballots",
       "name": "ballots_pk",
-      "columns": [
-        "seq"
-      ],
+      "columns": ["seq"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "checkouts",
       "name": "checkouts_pk",
-      "columns": [
-        "checkout_id"
-      ],
+      "columns": ["checkout_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "edges",
       "name": "edges_pk",
-      "columns": [
-        "seq"
-      ],
+      "columns": ["seq"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "images",
       "name": "images_pk",
-      "columns": [
-        "digest"
-      ],
+      "columns": ["digest"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "objects",
       "name": "objects_pk",
-      "columns": [
-        "object_id"
-      ],
+      "columns": ["object_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "readings",
       "name": "readings_pk",
-      "columns": [
-        "run_id"
-      ],
+      "columns": ["run_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "runs",
       "name": "runs_pk",
-      "columns": [
-        "run_id"
-      ],
+      "columns": ["run_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "settings",
       "name": "settings_pk",
-      "columns": [
-        "settings_id"
-      ],
+      "columns": ["settings_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "targets",
       "name": "targets_pk",
-      "columns": [
-        "target_id"
-      ],
+      "columns": ["target_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },

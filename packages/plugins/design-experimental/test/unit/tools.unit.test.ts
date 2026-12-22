@@ -31,6 +31,7 @@ describe('the tool schemas', () => {
         differences: [],
         unattributed: [],
         pairs: [],
+        sides: [],
         unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
       },
     }
@@ -77,6 +78,31 @@ describe('the tool schemas', () => {
         pixels: {...output.pixels, compared, unread: [], pairs: [pair]},
       }).success,
       'a pair that says nothing at all about its crops is refused, because a crop nobody took says so with its reason',
+    ).toBe(false)
+    const side = {
+      target: {model: 'dom', key: '1'},
+      design: {model: 'fom', key: '0:3'},
+      box: {x: 0, y: 0, w: 8, h: 5},
+      pictures: {
+        pictured: 'sides',
+        page: 'a',
+        design: 'b',
+        reason: 'the two pictures cover their frames at two scales',
+      },
+    }
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {...output.pixels, sides: [side]},
+      }).success,
+      'a side crop stands where no comparison was made, carrying the two pictures a reader opens and the reason there is no third',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {...output.pixels, compared, unread: [], sides: [side]},
+      }).success,
+      'an answer that states a comparison carries its pairs, so a side crop beside a comparison is refused rather than left to mean both',
     ).toBe(false)
     expect(
       CheckOutputSchema.safeParse({
