@@ -15,7 +15,7 @@ import {PageShots} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
 import type {Revision} from '../model/mapping.js'
 import type {AssetRole as LookRole} from '../model/row.js'
-import type {DesignRef, Looked, LookedDifference, LookedUnread, LookLevel, PageRef, Region} from '../tools/schemas.js'
+import type {DesignRef, Looked, LookedDifference, LookLevel, PageRef, Region} from '../tools/schemas.js'
 import {readImageLevels, readPairedFrames, type Look} from './image-levels.js'
 import type {Compare, Mask} from './renders.js'
 
@@ -37,16 +37,12 @@ const PAGE_DOOR = 'the page'
 
 const UNPAIRED = 'the region under check is not paired to a node this page renders'
 
-const KEPT_NOTHING = 'the comparison was made and neither picture could be kept for it'
-
 const UNRENDERED = 'the page no longer renders the node the region is paired to'
 
 const UNSTATED =
   'the design region states no width, so the scale of the picture exported for it cannot be established and the two pictures cannot be compared'
 
 const EMPTY_MASK: Mask = {width: NOTHING, height: NOTHING, differs: new Uint8Array(NOTHING)}
-
-const NOTHING_UNKEPT: readonly LookedUnread[] = []
 
 const PAGE_ROLE: LookRole = 'page'
 
@@ -80,21 +76,17 @@ const sayScales = (input: {
 }): string =>
   `the page region is ${String(input.page.width)} by ${String(input.page.height)} pixels taken at ${roughly(input.pageScale)}x, and the design picture is ${String(input.design.width)} by ${String(input.design.height)} pixels of a frame that states ${String(input.statedWidth)} wide, which is ${roughly(input.designScale)}x; pixel n of one picture is not pixel n of the other, so the two were not compared`
 
-type Kept = {
-  readonly digests: {readonly page: ImageRef; readonly design: ImageRef} | null
-  readonly unkept: readonly LookedUnread[]
-}
+type Digests = {readonly page: ImageRef; readonly design: ImageRef}
 
 const keepPictures = (input: {
   readonly store: ImageStore
   readonly at: Said
-  readonly target: Ref
   readonly region: Region
   readonly revision: Revision
   readonly page: Shot
   readonly design: Shot
   readonly difference: Difference | null
-}): Effect.Effect<Kept> =>
+}): Effect.Effect<Digests | null> =>
   Effect.gen(function* keepThem() {
     const {design, difference, page, store} = input
     const names = (role: LookRole) => ({of: 'run', role, run: input.revision, region: input.region.key}) as const
@@ -124,12 +116,7 @@ const keepPictures = (input: {
         ...input.at,
         cause: swept.failure.message,
       })
-    if (Result.isFailure(held))
-      return {
-        digests: null,
-        unkept: [{level: SHOT, at: input.target, reason: `${KEPT_NOTHING}: ${held.failure.message}`}],
-      }
-    return {digests: held.success, unkept: NOTHING_UNKEPT}
+    return Result.isFailure(held) ? null : held.success
   })
 
 const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}): Looked => ({
@@ -232,17 +219,15 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     design: decoded.success.design,
     deltaE2000: input.tolerances.color.provisionalTextAndEdgeDeltaE2000,
   })
-  const kept = yield* keepPictures({
+  const digests = yield* keepPictures({
     store,
     at,
-    target,
     region,
     revision,
     page,
     design: shot,
     difference,
   })
-  const {digests, unkept} = kept
   const look: Look = {
     level: SHOT,
     at: target,
@@ -266,7 +251,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
       compared: difference === null ? null : {region: difference.region, outside: difference.outside},
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
-      unread: [...looking.unread.map((one) => ({...one})), ...unkept],
+      unread: looking.unread.map((one) => ({...one})),
     },
     at,
   )

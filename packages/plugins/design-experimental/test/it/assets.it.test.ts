@@ -5,12 +5,16 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {AssetRole} from '../../src/model/row.js'
 import type {RunFacts} from '../../src/model/run.js'
 import type {SeenNode} from '../../src/store/seen.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {CHANNELS, writePng} from '../../src/raster/raster.js'
 import {celLayer} from '../../src/store/cel.js'
+import {imageStoreLayer} from '../../src/store/images.js'
 import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-store.js'
 import {assets, images} from '../../src/store/store-schema.js'
+import {ImageStore} from '../../src/services/images.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import {QueryOutputSchema} from '../../src/tools/design-query.js'
 
@@ -73,17 +77,26 @@ describe('the pictures a run kept', () => {
     widthProbes: 4,
   }
 
+  const SIDE = 2
+
+  const picture = (shade: number): Uint8Array =>
+    writePng({width: SIDE, height: SIDE, data: new Uint8Array(SIDE * SIDE * CHANNELS).fill(shade)})
+
   const inTemporaryStore = <Value>(
-    use: (store: MappingStore, db: Effect.Success<typeof StoreDb>) => Effect.Effect<Value, unknown>,
+    use: (
+      store: MappingStore,
+      db: Effect.Success<typeof StoreDb>,
+      pictures: ImageStore,
+    ) => Effect.Effect<Value, unknown>,
   ) => {
     const directory = tempDir('design-assets-')
-    const layer = mappingStoreLayer(PROJECT).pipe(
+    const layer = Layer.merge(mappingStoreLayer(PROJECT), imageStoreLayer(join(directory, 'store'))).pipe(
       Layer.provideMerge(Layer.merge(storeDbLayer(join(directory, 'store')), celLayer)),
       Layer.provide(NodeFileSystem.layer),
     )
     return Effect.runPromise(
-      Effect.all([MappingStore, StoreDb]).pipe(
-        Effect.flatMap(([store, db]) => use(store, db)),
+      Effect.all([MappingStore, StoreDb, ImageStore]).pipe(
+        Effect.flatMap(([store, db, pictures]) => use(store, db, pictures)),
         Effect.provide(layer),
         Effect.scoped,
       ) as Effect.Effect<Value>,
@@ -129,5 +142,61 @@ describe('the pictures a run kept', () => {
     expect(
       QueryOutputSchema.safeParse({results: found.all.results, total: found.all.total, next: found.all.next}).success,
     ).toBe(true)
+  })
+
+  it('keeps every role of every region a run compared, under the run and region that name it, and replaces what it kept when the same name is kept again', async () => {
+    const ANOTHER_REGION = 'b'
+
+    const kept = await inTemporaryStore((store, _db, pictures) =>
+      Effect.gen(function* () {
+        const revision = yield* store.write({
+          ...TARGET,
+          mapping: MAPPING,
+          observation: 'w1280',
+          nodes: [node('fom', 'a'), node('dom', '1')],
+          run: RUN,
+          said: null,
+        })
+        const keep = (role: AssetRole, region: string, shade: number) =>
+          pictures.keep({
+            bytes: picture(shade),
+            width: SIDE,
+            height: SIDE,
+            name: {of: 'run', role, run: revision, region},
+          })
+        const first = yield* keep('page', REGION, 1)
+        yield* keep('design', REGION, 2)
+        yield* keep('difference', REGION, 3)
+        yield* keep('page', ANOTHER_REGION, 4)
+        const again = yield* keep('page', REGION, 5)
+        const rows = yield* store.assetsWhere({
+          ...TARGET,
+          sort: [
+            {field: 'region', dir: 'asc'},
+            {field: 'role', dir: 'asc'},
+          ],
+        })
+        return {rows, revision, first, again}
+      }),
+    )
+
+    expect(
+      kept.rows.results.map((row) => [row.region, row.role]),
+      'a run names a picture by the region it compared and the side the picture shows, so three roles of one region and another region stand side by side',
+    ).toEqual([
+      [REGION, 'design'],
+      [REGION, 'difference'],
+      [REGION, 'page'],
+      [ANOTHER_REGION, 'page'],
+    ])
+    expect(
+      kept.rows.results.map((row) => row.revision),
+      'every picture belongs to the run that compared it',
+    ).toEqual([kept.revision, kept.revision, kept.revision, kept.revision])
+    expect(kept.again.digest, 'a second picture under one name is another picture').not.toBe(kept.first.digest)
+    expect(
+      kept.rows.results.find((row) => row.region === REGION && row.role === 'page')?.digest,
+      'keeping the same name again replaces the digest it held rather than adding a second row',
+    ).toBe(kept.again.digest)
   })
 })
