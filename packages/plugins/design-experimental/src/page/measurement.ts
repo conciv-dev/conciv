@@ -69,7 +69,10 @@ export const WholeDomSchema = z.strictObject({
   children: z.array(z.string().min(1)).readonly(),
 })
 
-const StatedDomSchema = WholeDomSchema.partial().extend({key: z.string().min(1)})
+const StatedDomSchema = WholeDomSchema.partial().extend({
+  key: z.string().min(1),
+  textBoxes: z.array(BoxSchema).readonly().nullable().optional(),
+})
 
 export type StatedDom = z.infer<typeof StatedDomSchema>
 
