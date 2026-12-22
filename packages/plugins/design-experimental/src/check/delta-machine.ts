@@ -16,12 +16,14 @@ import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
-import type {Delta} from '../model/check.js'
+import type {Address, Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
 import {INSET_SIDES} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
+import type {Ref} from '../model/ref.js'
 import type {Hashed, Tree} from '../model/tree.js'
+import {pageUnits} from '../pairing/canonical.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
 import {scoreLength} from './spacing-scorer.js'
@@ -63,6 +65,42 @@ const NO_PAIRS: readonly Edge[] = []
 
 const namedBy = (input: {readonly target: string; readonly design: string}): string =>
   `${input.target}\u0000${input.design}`
+
+type Units = {
+  readonly measured: ReadonlySet<string>
+  readonly of: ReadonlyMap<string, string>
+  readonly holds: ReadonlyMap<string, readonly string[]>
+}
+
+const readUnits = (observed: readonly Measured[]): Units => {
+  const measured = new Set<string>()
+  const of = new Map<string, string>()
+  const holds = new Map<string, readonly string[]>()
+  for (const reading of observed) {
+    for (const key of Object.keys(reading.dom.byKey)) measured.add(key)
+    for (const absorbed of pageUnits(reading.dom)) {
+      if (of.has(absorbed.member)) continue
+      of.set(absorbed.member, absorbed.unit)
+      holds.set(absorbed.unit, [...(holds.get(absorbed.unit) ?? []), absorbed.member])
+    }
+  }
+  return {measured, of, holds}
+}
+
+const NO_MEMBERS: readonly string[] = []
+
+const readAddress = (input: {readonly node: Ref; readonly units: Units}): Address => {
+  const {node, units} = input
+  if (!units.measured.has(node.key)) return {names: 'unread', node}
+  const unit = units.of.get(node.key)
+  if (unit === undefined) return {names: 'node', node}
+  return {
+    names: 'unit',
+    node,
+    unit: {model: node.model, key: unit},
+    members: (units.holds.get(unit) ?? NO_MEMBERS).map((key): Ref => ({model: node.model, key})),
+  }
+}
 
 const BOTH_EDGES = 2
 
@@ -455,6 +493,7 @@ const score = (input: {
 
 export const deltaMachine: DeltaMachine = (input, previous) => {
   if (previous !== null && previous.hash === input.hash) return previous
+  const units = readUnits(input.observed)
   const pairs = new Map<string, readonly Edge[]>()
   for (const edge of input.pairs) {
     if (edge.kind !== 'fom-dom') continue
@@ -475,6 +514,7 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const undistinguished = expectedByChance >= reportWhenExpectedByChanceBelow
     return named.map((pair): Delta => ({
       pair,
+      address: readAddress({node: pair.right, units}),
       hint,
       honoured: undistinguished ? 'advisory' : outcome.verdict,
       observed: outcome.observed,

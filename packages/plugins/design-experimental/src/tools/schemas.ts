@@ -174,11 +174,22 @@ export type Looked = z.infer<typeof LookedSchema>
 
 export const CheckInputSchema = z.object({region: RegionSchema, page: PageRefSchema.nullable()})
 
+const AddressSchema = z.discriminatedUnion('names', [
+  z.strictObject({names: z.literal('node'), node: RefSchema}),
+  z.strictObject({names: z.literal('unit'), node: RefSchema, unit: RefSchema, members: z.array(RefSchema)}),
+  z.strictObject({names: z.literal('unread'), node: RefSchema}),
+])
+
+const AddressedSchema = z.strictObject({design: RefSchema, address: AddressSchema})
+
+export type Addressed = z.infer<typeof AddressedSchema>
+
 export const CheckOutputSchema = z
   .object({
     region: RegionSchema,
     verdict: VerdictSchema,
     hints: z.array(HintSchema),
+    addressed: z.array(AddressedSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),

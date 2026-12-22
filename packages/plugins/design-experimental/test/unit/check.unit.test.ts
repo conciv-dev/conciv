@@ -434,6 +434,71 @@ describe('the check reads a built region against the design it came from', () =>
     ])
   })
 
+  const FILLS_WHAT_HOLDS_IT: Box = {x: 0, y: 0, w: 600, h: 72}
+
+  const filler = (key: string): DomNode => ({...element(key, 0, 600), box: FILLS_WHAT_HOLDS_IT})
+
+  const flows = (input: {readonly design: string; readonly target: string}): Hint => ({
+    kind: 'flow',
+    target: {model: 'dom', key: input.target},
+    design: {model: 'fom', key: input.design},
+    axis: 'row',
+    wrap: 'none',
+    align: 'center',
+    justify: 'start',
+  })
+
+  it('addresses a finding on a page node the canonicalization absorbed into a unit by that unit and lists the page nodes the unit holds, leaves a finding on a node it absorbed nowhere naming that node, and says the unit is unread where the node was never measured rather than naming the node as itself', () => {
+    const one = filler('f1')
+    const other = filler('f2')
+    const top: DomNode = {...root, children: [one, other, right]}
+    const page: Tree<DomNode> = {root: top, byKey: {'0': top, f1: one, f2: other, '2': right}}
+    const style = styled(FLEX_ROW)
+    const built: Measured = {
+      width: 1280,
+      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      dom: page,
+      cssom: {root: style, byKey: {'0': style, f1: bare('f1'), f2: bare('f2'), '2': bare('2')}},
+      stamps: STAMPS,
+    }
+    const edges = [pairedTo('0:1', 'f1'), pairedTo('0:2', '2'), pairedTo('0:3', 'never-measured')]
+    const hints: readonly Hint[] = [
+      flows({design: '0:1', target: 'f1'}),
+      flows({design: '0:2', target: '2'}),
+      flows({design: '0:3', target: 'never-measured'}),
+    ]
+    const deltas = deltaMachine(
+      {
+        hash: 'addressed',
+        agreements: {},
+        stated: NO_STATED,
+        hints,
+        observed: [built],
+        pairs: edges,
+        region: REGION,
+      },
+      null,
+    ).deltas
+
+    expect(deltas.map((delta) => delta.address)).toEqual([
+      {
+        names: 'unit',
+        node: {model: 'dom', key: 'f1'},
+        unit: {model: 'dom', key: '0'},
+        members: [
+          {model: 'dom', key: 'f1'},
+          {model: 'dom', key: 'f2'},
+        ],
+      },
+      {names: 'node', node: {model: 'dom', key: '2'}},
+      {names: 'unread', node: {model: 'dom', key: 'never-measured'}},
+    ])
+    expect(
+      deltas.map((delta) => delta.pair.right.key),
+      'the member the pairing picked is kept beside the unit, so the unit address is resolvable back to the node it stands for',
+    ).toEqual(['f1', '2', 'never-measured'])
+  })
+
   const SPACED = {token: '--space-4', as: 'var(--space-4)'} as const
 
   const spacedStyle: CssomNode = {

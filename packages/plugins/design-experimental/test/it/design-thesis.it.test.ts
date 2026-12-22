@@ -29,6 +29,7 @@ import {
   type Channel,
   type Deviation,
   type Finding,
+  type Move,
   type RunRecord,
   type Scenario,
   type Styling,
@@ -308,14 +309,16 @@ describe('the check reports where the page departs from the design it was built 
   const readOutside = (record: RunRecord): readonly string[] =>
     (record.touched?.outside ?? []).map((move) => `${move.page} ${move.kind}`)
 
+  const namesPage = (move: Move, page: string): boolean => move.page === page || move.node === page
+
   const movedAt = (record: RunRecord, baseline: RunRecord, page: string): readonly string[] =>
     movedBetween(baseline, record)
-      .filter((move) => move.page === page)
+      .filter((move) => namesPage(move, page))
       .map((move) => `${move.kind} ${move.before ?? 'none'} -> ${move.after ?? 'none'}`)
 
   const misreadAt = (record: RunRecord, baseline: RunRecord, page: string): readonly string[] =>
     movedBetween(baseline, record)
-      .filter((move) => move.page === page && move.verdict !== DEPARTS)
+      .filter((move) => namesPage(move, page) && move.verdict !== DEPARTS)
       .map((move) => `${move.kind} ${move.verdict ?? 'no verdict'}`)
 
   const departuresIn = (record: RunRecord): readonly string[] =>
