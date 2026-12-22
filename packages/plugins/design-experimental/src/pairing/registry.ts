@@ -1,9 +1,9 @@
 import {edgeCoverStage} from './cover.js'
 import {iouNearness, measureNearness, modalOffset, votedOffset} from './geometry.js'
 import {greedySolver} from './greedy.js'
-import {namePairing, scoredPairing} from './joins.js'
+import {namePairing, scoredPairing, spinePairing} from './joins.js'
 import {measuredPairing} from './measured.js'
-import {EXACT_LABEL, SCORED_LABEL} from './pair.js'
+import {CARRIED_SPINE, EXACT_LABEL, SCORED_LABEL} from './pair.js'
 import {assignmentSolver} from './solver.js'
 import {makeStrategies, type Completion, type Stage, type Strategies, type Strategy} from './strategies.js'
 import {KEPT_TEXT, TEXT_STRATEGIES, type TextStrategy} from './text.js'
@@ -152,6 +152,13 @@ export const designStrategies = (): Strategies =>
         },
       ],
       naming: [
+        {
+          slot: 'naming',
+          name: CARRIED_SPINE,
+          does: 'carries the stamped identity spine from the design node the page solve paired, through the component that rendered its element, onto the call site that authored it, bounded by the weakest hop it passed through, and scores a layer name only where no page node was paired to carry anything',
+          cites: null,
+          use: spinePairing,
+        },
         {
           slot: 'naming',
           name: SCORED_LABEL,

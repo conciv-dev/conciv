@@ -1,7 +1,11 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {stampEdges} from '../../src/identity/trees.js'
+import type {Edge} from '../../src/model/edge.js'
 import type {CssomNode, FomNode, Props, SrcNode} from '../../src/model/nodes.js'
+import type {PageStamp} from '../../src/page/stamps.js'
 import {readOpenedComponent} from '../../src/model/opening.js'
+import {reviveMapping, type Mapping} from '../../src/model/mapping.js'
 import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {designStrategies} from '../../src/pairing/registry.js'
@@ -9,7 +13,7 @@ import {measuredScorer} from '../../src/pairing/scorer.js'
 import {assignmentSolver, readConfidence} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
-import {CANDIDATES_KEPT, EXACT_LABEL, runPairing, SCORED_LABEL} from '../../src/pairing/pair.js'
+import {CANDIDATES_KEPT, CARRIED_SPINE, EXACT_LABEL, runPairing, SCORED_LABEL} from '../../src/pairing/pair.js'
 import type {NamedMatcher} from '../../src/services/matchers.js'
 import {corpusBench} from '../utils/bench/bench.js'
 import type {LabelledPage} from '../utils/bench/service.js'
@@ -150,6 +154,8 @@ describe('pairing a design layer with the component a page has not built yet', (
     readonly naming: NamedMatcher
     readonly left: Tree<FomNode>
     readonly right: Tree<SrcNode>
+    readonly previous?: Mapping | null
+    readonly carried?: Mapping | null
   }) =>
     Effect.runPromise(
       runPairing({
@@ -157,8 +163,9 @@ describe('pairing a design layer with the component a page has not built yet', (
         left: input.left,
         right: input.right,
         seeds: [],
-        previous: null,
+        previous: input.previous ?? null,
         explained: null,
+        carried: input.carried ?? null,
         pairing: pairingWith(input.naming),
         deadline: {ms: 30_000},
         rules: MEASURED_TOLERANCES,
@@ -231,14 +238,133 @@ describe('pairing a design layer with the component a page has not built yet', (
     }
   }
 
+  const BADGE_SITE = 'src/components/ui/badge.tsx:35:5'
+
+  const SCORED_HOP = 0.4
+
+  const SCORED_MARGIN = 0.5
+
+  const stampedPage = (): readonly PageStamp[] => [
+    {node: '/badge-a', key: 'kBadge', site: BADGE_SITE, list: null, tag: 'div', parent: null},
+    {node: '/badge-b', key: 'kBadge', site: BADGE_SITE, list: 'second', tag: 'div', parent: null},
+  ]
+
+  const solvedHop = (input: {readonly layer: string; readonly node: string; readonly confidence: number}): Edge => ({
+    kind: 'fom-dom',
+    left: {model: 'fom', key: input.layer},
+    right: {model: 'dom', key: input.node},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: input.confidence,
+    margin: SCORED_MARGIN,
+    pinned: false,
+    moved: null,
+  })
+
+  const readSpine = (solved: readonly Edge[]): Mapping =>
+    reviveMapping({
+      edges: [...solved, ...stampEdges(stampedPage())],
+      standings: [],
+      revision: 'spine',
+      fingerprints: null,
+    })
+
+  const projectedDesign = (): Tree<FomNode> => {
+    const one = fom('Badge A', [])
+    const other = fom('Badge B', [])
+    const button = fom('Primary Button', [])
+    const root = fom('Page', [one, other, button])
+    return {
+      root,
+      byKey: {Page: root, 'Badge A': one, 'Badge B': other, 'Primary Button': button},
+    }
+  }
+
+  const projectedSource = (): Tree<SrcNode> => {
+    const badge = src({element: 'div', site: BADGE_SITE, props: [], children: []})
+    const button = src({element: 'PrimaryButton', site: BUTTON_SITE, props: [], children: []})
+    const root = src({element: DOCUMENT, site: ROOT_SITE, props: [], children: [badge, button]})
+    return {root, byKey: {[ROOT_SITE]: root, [BADGE_SITE]: badge, [BUTTON_SITE]: button}}
+  }
+
+  it('carries every design node the page solve paired onto the one call site that rendered it, claims no more than that scored hop did, and scores a layer name only where no page node was paired to carry anything', async () => {
+    const solved = [
+      solvedHop({layer: 'Badge A', node: '/badge-a', confidence: SCORED_HOP}),
+      solvedHop({layer: 'Badge B', node: '/badge-b', confidence: SCORED_HOP}),
+    ]
+    const answer = await settleTrees({
+      naming: slotted(CARRIED_SPINE),
+      left: projectedDesign(),
+      right: projectedSource(),
+      carried: readSpine(solved),
+    })
+    const carried = answer.value.edges.filter((edge) => edge.reason.by === 'carried')
+
+    expect(
+      carried.map((edge) => [edge.left.key, edge.right.key]).toSorted(),
+      'two design nodes rendering from one component is a projection, which a one-to-one assignment cannot say',
+    ).toEqual([
+      ['Badge A', BADGE_SITE],
+      ['Badge B', BADGE_SITE],
+    ])
+    expect(
+      carried.map((edge) => edge.confidence),
+      'the stamped hops are certain, so the weakest hop a carried edge passed through is the page solve',
+    ).toEqual([SCORED_HOP, SCORED_HOP])
+    expect(carried.map((edge) => edge.margin)).toEqual([SCORED_MARGIN, SCORED_MARGIN])
+    expect(carried.every((edge) => edge.relation === 'related')).toBe(true)
+    expect(carried.map((edge) => (edge.reason.by === 'carried' ? edge.reason.from : null))).toEqual([
+      {model: 'dom', key: '/badge-a'},
+      {model: 'dom', key: '/badge-b'},
+    ])
+
+    const scored = answer.value.edges.filter((edge) => edge.reason.by === 'vote')
+
+    expect(
+      scored.map((edge) => [edge.left.key, edge.right.key]),
+      'the layer the page solve never paired is the only one left with nothing to carry, so it is scored by name',
+    ).toEqual([['Primary Button', BUTTON_SITE]])
+    expect(
+      scored.every((edge) => edge.right.key !== BADGE_SITE),
+      'a candidate that opens a bare element names no component, so nothing scores against it',
+    ).toBe(true)
+
+    const carriedCertainly = await settleTrees({
+      naming: slotted(CARRIED_SPINE),
+      left: projectedDesign(),
+      right: projectedSource(),
+      carried: readSpine(solved.map((edge) => ({...edge, confidence: 1, margin: 1}))),
+    })
+
+    expect(
+      carriedCertainly.value.edges.filter((edge) => edge.reason.by === 'carried').map((edge) => edge.confidence),
+      'a chain of certain hops is certain, so the bound is the weakest hop and not a penalty on carrying',
+    ).toEqual([1, 1])
+
+    const nothingCarried = await settleTrees({
+      naming: slotted(CARRIED_SPINE),
+      left: projectedDesign(),
+      right: projectedSource(),
+      carried: null,
+    })
+
+    expect(
+      nothingCarried.value.edges.map((edge) => [edge.left.key, edge.right.key]),
+      'with no spine to carry, the matcher falls back to the name score for every layer',
+    ).toEqual([
+      ['Badge A', BADGE_SITE],
+      ['Primary Button', BUTTON_SITE],
+    ])
+  })
+
   it('names a component whose name is close but not equal, refuses the two it cannot tell apart, and beats the exact baseline on the bench', async () => {
     const strategies = designStrategies()
 
     expect(
       strategies.of('naming').map((one) => one.name),
       'the exact baseline stays registered beside the matcher that has to beat it',
-    ).toEqual([SCORED_LABEL, EXACT_LABEL])
-    expect(strategies.byDefault('naming').name).toBe(SCORED_LABEL)
+    ).toEqual([CARRIED_SPINE, SCORED_LABEL, EXACT_LABEL])
+    expect(strategies.byDefault('naming').name).toBe(CARRIED_SPINE)
 
     const scored = await settleWith(slotted(SCORED_LABEL))
     const paired = new Map(scored.value.edges.map((edge) => [edge.left.key, edge.right.key]))

@@ -8,6 +8,18 @@ bytes the tools actually read or produced.
 This is not yet wired into `CORPUS_PAGES`: the corpus loader reads a different shape on both sides.
 What it would take is written in `docs/design-experimental-live-run-2026-12-22.md`.
 
+## What this branch carries
+
+Of the ten files the run recorded, this branch keeps the two the offline replay reads —
+`pricing-live-figma-document.json` and `pricing-live-measure-get.json` — plus this README. The
+pictures, and `pricing-live-measure-check.json`, were left out: nothing reads them yet and together
+they are 1.6 MB. The sections below describe the whole recording, so a file named there and absent
+here is one of those.
+
+`test/utils/live-pair.ts` reads the two that are here: the Figma document through `pickFrame` and
+`readFomTree`, and the measure reply through the same `browserMeasurer` the plugin uses, so the
+offline pair is read by the product's own readers and not by a loader written for the test.
+
 ## The design side
 
 `pricing-live-figma-document.json` — 67,796 bytes, 135 nodes.

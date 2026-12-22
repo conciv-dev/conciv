@@ -346,28 +346,37 @@ const keepSeparated = (input: {readonly solved: Pairings; readonly band: Band}):
   }
 }
 
-export const scoredPairing: Matcher = (input) =>
-  Effect.gen(function* byScore() {
-    if (input.kind !== NAMING_KIND) return yield* undecided(input, NOT_THE_NAMING_SLOT)
-    const left = readTermed(input.left)
-    const right = readTermed(input.right)
-    if (left.length === NOTHING_LEFT || right.length === NOTHING_LEFT) return yield* undecided(input, NOTHING_NAMED)
+type Scoring = {
+  readonly edges: readonly Edge[]
+  readonly refused: readonly Refusal[]
+  readonly pending: readonly Ref[]
+}
+
+const NOTHING_SCORED: Scoring = {edges: [], refused: [], pending: NOTHING_PENDING}
+
+const scoreNames = (input: {
+  readonly pairs: PairInput
+  readonly left: readonly Termed[]
+  readonly right: readonly Termed[]
+}): Effect.Effect<Scoring, DesignError> =>
+  Effect.gen(function* byName() {
+    const {pairs, left, right} = input
     const scored = scoreEvery({left, right})
-    const promising = keepPromising({left, right, scored, keep: input.keep})
+    const promising = keepPromising({left, right, scored, keep: pairs.keep})
     const costs: CostMatrix = {
       left: left.map((one) => one.ref),
       right: right.map((one) => one.ref),
       of: (node) => promising.get(address(node)) ?? NO_CANDIDATES,
       at: (one, other) => scored.get(pairedAt(one, other)) ?? null,
     }
-    const solved = yield* input.pairing.solver({
+    const solved = yield* pairs.pairing.solver({
       costs,
-      refuse: termedRefusal({left, right, scored, rules: input.rules}),
-      deadline: input.deadline,
+      refuse: termedRefusal({left, right, scored, rules: pairs.rules}),
+      deadline: pairs.deadline,
     })
-    const separated = keepSeparated({solved: solved.value, band: input.band})
+    const separated = keepSeparated({solved: solved.value, band: pairs.band})
     yield* Log.debug('design pairing scored the names two sides carry instead of demanding the same one', {
-      kind: input.kind,
+      kind: pairs.kind,
       leftNodes: left.length,
       rightNodes: right.length,
       scored: scored.size,
@@ -377,5 +386,112 @@ export const scoredPairing: Matcher = (input) =>
       ),
       refused: separated.refused.length,
     })
-    return yield* settle({pairs: input, edges: separated.edges, refused: separated.refused, pending: solved.pending})
+    return {edges: separated.edges, refused: separated.refused, pending: solved.pending}
+  })
+
+export const scoredPairing: Matcher = (input) =>
+  Effect.gen(function* byScore() {
+    if (input.kind !== NAMING_KIND) return yield* undecided(input, NOT_THE_NAMING_SLOT)
+    const left = readTermed(input.left)
+    const right = readTermed(input.right)
+    if (left.length === NOTHING_LEFT || right.length === NOTHING_LEFT) return yield* undecided(input, NOTHING_NAMED)
+    const scored = yield* scoreNames({pairs: input, left, right})
+    return yield* settle({pairs: input, edges: scored.edges, refused: scored.refused, pending: scored.pending})
+  })
+
+const SOLVED_HOP: EdgeKind = 'fom-dom'
+
+const INSTANCE_HOP: EdgeKind = 'com-dom'
+
+const AUTHORED_HOP: EdgeKind = 'com-src'
+
+const NOTHING_CARRIED =
+  'no fom-dom partner reached a stamped component, and no layer carried a name to score against one'
+
+type Projected = {
+  readonly left: Ref
+  readonly right: Ref
+  readonly through: Ref
+  readonly confidence: number
+  readonly margin: number
+}
+
+const weakest = (along: readonly number[]): number => along.reduce((least, one) => Math.min(least, one), CERTAIN)
+
+const projectedOnto = (carried: Mapping, authored: ReadonlySet<string>): readonly Projected[] => {
+  const instanceAt = new Map<string, Edge>()
+  const siteAt = new Map<string, Edge>()
+  for (const edge of carried.edges) {
+    if (edge.kind === INSTANCE_HOP) instanceAt.set(edge.right.key, edge)
+    if (edge.kind === AUTHORED_HOP) siteAt.set(edge.left.key, edge)
+  }
+  const taken = new Set<string>()
+  return carried.edges.flatMap((solved): readonly Projected[] => {
+    if (solved.kind !== SOLVED_HOP) return []
+    const instance = instanceAt.get(solved.right.key)
+    const site = instance === undefined ? undefined : siteAt.get(instance.left.key)
+    if (instance === undefined || site === undefined || !authored.has(site.right.key)) return []
+    const at = pairedAt(solved.left, site.right)
+    if (taken.has(at)) return []
+    taken.add(at)
+    return [
+      {
+        left: solved.left,
+        right: site.right,
+        through: solved.right,
+        confidence: weakest([solved.confidence, instance.confidence, site.confidence]),
+        margin: weakest([solved.margin, instance.margin, site.margin]),
+      },
+    ]
+  })
+}
+
+const projectedEdge = (one: Projected): Edge => ({
+  kind: NAMING_KIND,
+  left: one.left,
+  right: one.right,
+  relation: 'related',
+  reason: {by: 'carried', from: one.through},
+  confidence: one.confidence,
+  margin: one.margin,
+  pinned: false,
+  moved: null,
+})
+
+export const spinePairing: Matcher = (input) =>
+  Effect.gen(function* alongSpine() {
+    if (input.kind !== NAMING_KIND) return yield* undecided(input, NOT_THE_NAMING_SLOT)
+    const authored = new Set(Object.keys(input.right.byKey))
+    const projected = input.carried === null ? [] : projectedOnto(input.carried, authored)
+    const carried = projected.map(projectedEdge)
+    const named = new Set(carried.map((edge) => edge.left.key))
+    const left = readTermed(input.left).filter((one) => !named.has(one.ref.key))
+    const right = readTermed(input.right)
+    const scored =
+      left.length === NOTHING_LEFT || right.length === NOTHING_LEFT
+        ? NOTHING_SCORED
+        : yield* scoreNames({pairs: input, left, right})
+    if (
+      carried.length === NOTHING_LEFT &&
+      scored.edges.length === NOTHING_LEFT &&
+      scored.refused.length === NOTHING_LEFT
+    )
+      return yield* undecided(input, NOTHING_CARRIED)
+    yield* Log.debug(
+      'design pairing carried the stamped spine onto the source and scored only what it could not carry',
+      {
+        kind: input.kind,
+        carried: carried.length,
+        components: new Set(carried.map((edge) => edge.right.key)).size,
+        unstamped: left.length,
+        scored: scored.edges.length,
+        weakestCarried: Math.min(CERTAIN, ...carried.map((edge) => edge.confidence)),
+      },
+    )
+    return yield* settle({
+      pairs: input,
+      edges: [...carried, ...scored.edges],
+      refused: scored.refused,
+      pending: scored.pending,
+    })
   })

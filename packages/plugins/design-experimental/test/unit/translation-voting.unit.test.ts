@@ -89,6 +89,7 @@ describe('the offset a page and a design share', () => {
           seeds: [],
           previous: null,
           explained: null,
+          carried: null,
           pairing: {
             matchers: testMatchers(),
             candidates: nearestCandidates,
@@ -171,7 +172,7 @@ describe('the offset a page and a design share', () => {
       assignment: 'jonker-volgenant>minimum-weight-edge-cover',
       text: 'levels',
       structure: 'flat-assignment',
-      naming: 'scored-label',
+      naming: 'carried-spine',
     })
     expect(readChosen(voted).nearness).toBe(
       `${VOTED_OFFSET}>0.75*normalized-gaussian-wasserstein+0.25*intersection-over-union`,

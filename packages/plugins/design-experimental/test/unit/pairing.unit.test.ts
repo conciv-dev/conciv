@@ -146,6 +146,7 @@ describe('the pairing inputs', () => {
       readonly left: Parameters<typeof runPairing>[0]['left']
       readonly right: Parameters<typeof runPairing>[0]['right']
       readonly seeds?: Parameters<typeof runPairing>[0]['seeds']
+      readonly carried?: Parameters<typeof runPairing>[0]['carried']
     }) =>
       Effect.runPromise(
         runPairing({
@@ -155,6 +156,7 @@ describe('the pairing inputs', () => {
           seeds: input.seeds ?? [],
           previous: null,
           explained: null,
+          carried: input.carried ?? null,
           pairing: PAIRING,
           deadline: {ms: 30_000},
           rules: MEASURED_TOLERANCES,
@@ -174,7 +176,7 @@ describe('the pairing inputs', () => {
       'assignment:jonker-volgenant',
       'text:levels',
       'structure:flat-assignment',
-      'naming:scored-label',
+      'naming:carried-spine',
     ])
     expect(strategies.of('nearness').map((one) => one.name)).toEqual([
       'normalized-gaussian-wasserstein',

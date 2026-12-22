@@ -20,6 +20,7 @@ describe('the four pairing services', () => {
         seeds: [],
         previous: null,
         explained: null,
+        carried: null,
         pairing: {
           matchers: testMatchers(),
           candidates: nearestCandidates,
