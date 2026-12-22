@@ -285,9 +285,9 @@ const readAutoLayout = (node: FigmaNode): AutoLayout | null => {
 }
 
 const readSizing = (node: FigmaNode): FomSizing | null => {
-  const h = GROWTHS[node.layoutSizingHorizontal ?? '']
-  const v = GROWTHS[node.layoutSizingVertical ?? '']
-  return h === undefined || v === undefined ? null : {h, v}
+  const h = GROWTHS[node.layoutSizingHorizontal ?? ''] ?? null
+  const v = GROWTHS[node.layoutSizingVertical ?? ''] ?? null
+  return h === null && v === null ? null : {h, v}
 }
 
 const readConstraints = (node: FigmaNode): FomConstraints | null => {

@@ -18,13 +18,13 @@ describe('the knob loop settles the recorded pair of a real design and a real pa
 
   const PROBES = 64
 
-  const ACROSS_HINTS = 212
+  const ACROSS_HINTS = 246
 
   const UNEVALUABLE = 144
 
   const EDGES = 156
 
-  const KEY = 0.2929
+  const KEY = 0.2361
 
   const PLACES = 4
 
@@ -62,7 +62,7 @@ describe('the knob loop settles the recorded pair of a real design and a real pa
       intervals: INTERVALS,
       hints: ACROSS_HINTS,
       unevaluable: UNEVALUABLE,
-      kinds: {escape: 52, 'painted-by': 25, flow: 58, pad: 31, gap: 18, fill: 27, align: 1},
+      kinds: {escape: 86, 'painted-by': 25, flow: 58, pad: 31, gap: 18, fill: 27, align: 1},
     })
 
     const printed = printedRun(record).join('\n')

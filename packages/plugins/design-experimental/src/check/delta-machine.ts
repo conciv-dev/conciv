@@ -6,6 +6,7 @@ import {
   bleedingSides,
   BORDER_RADIUS,
   cornerProperty,
+  FIXED_AXES,
   fitsEveryChild,
   FONT_SIZE,
   readArrangement,
@@ -18,6 +19,7 @@ import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
+import type {FixedSize, SizeAxis} from '../hints/size.js'
 import type {Address, Delta, Stands} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
 import {CORNERS, INSET_SIDES} from '../model/geometry.js'
@@ -412,6 +414,48 @@ const roundedCorners = (input: {
   return corners.length === NOTHING ? unscored(input.style, RADIUS_PROPERTIES) : worst(corners)
 }
 
+const CLAMPS: Readonly<Record<SizeAxis, readonly string[]>> = {
+  width: ['min-width', 'max-width'],
+  height: ['min-height', 'max-height'],
+}
+
+export const SIZE_AXES: readonly string[] = FIXED_AXES.map((one) => one.axis)
+
+const axisNamed = (property: string): SizeAxis | null => FIXED_AXES.find((one) => one.axis === property)?.axis ?? null
+
+const SIZE_PROPERTIES: readonly string[] = [...SIZE_AXES, ...Object.values(CLAMPS).flat()]
+
+const clampedBy = (style: CssomNode, axis: SizeAxis): string => {
+  const held = CLAMPS[axis].flatMap((property) => {
+    const value = style.properties[property]
+    return value === undefined ? [] : [`${property}: ${value}`]
+  })
+  return held.length === NOTHING ? '' : `, clamped by ${held.join(' and ')}`
+}
+
+const laidOut = (input: {
+  readonly agreements: Agreements
+  readonly target: string
+  readonly style: CssomNode
+  readonly dom: DomNode
+  readonly axes: readonly SizeAxis[]
+  readonly extent: number
+}): Outcome => {
+  const read = input.axes.map((axis): Outcome => {
+    const agreement = agreementAt({agreements: input.agreements, key: input.target, property: axis})
+    const one = FIXED_AXES.find((held) => held.axis === axis)
+    const px = one === undefined ? NOTHING : input.dom.box[one.dim]
+    return {
+      verdict: VERDICTS[agreement],
+      observed: `${String(Math.round(px))}px laid out${clampedBy(input.style, axis)}`,
+      alternatives: agreement === UNSTATED ? ONE : bandsAcross(input.extent),
+    }
+  })
+  return read.length === NOTHING ? unscored(input.style, SIZE_PROPERTIES) : worst(read)
+}
+
+const sizedAxes = (hint: FixedSize): readonly SizeAxis[] => hint.fixed.map((one) => one.axis)
+
 const padSides = (input: {
   readonly hint: Pad
   readonly agreements: Agreements
@@ -510,10 +554,23 @@ const score = (input: {
   if (hint.kind === 'media') return scoreMedia(hint, style)
   if (hint.kind === 'bleed') return scoreBleed({hint, dom, tree: input.measured.dom, extent})
   if (hint.kind === 'reflow') return scoreReflow({hint, dom, style})
-  if (hint.kind === 'escape')
-    return PAINT_PROPERTIES.includes(hint.property)
-      ? painted({agreements: input.agreements, target: input.target, style})
-      : scoreEscape(hint, style, extent)
+  if (hint.kind === 'size')
+    return laidOut({
+      agreements: input.agreements,
+      target: input.target,
+      style,
+      dom,
+      axes: sizedAxes(hint),
+      extent,
+    })
+  if (hint.kind === 'escape') {
+    if (PAINT_PROPERTIES.includes(hint.property))
+      return painted({agreements: input.agreements, target: input.target, style})
+    const axis = axisNamed(hint.property)
+    if (axis !== null)
+      return laidOut({agreements: input.agreements, target: input.target, style, dom, axes: [axis], extent})
+    return scoreEscape(hint, style, extent)
+  }
   return scoreStated({
     hint,
     target: input.target,

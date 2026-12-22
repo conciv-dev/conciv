@@ -15,6 +15,8 @@ import {designErrors} from '../../src/errors/errors.js'
 import {
   along,
   bleedingSides,
+  FIXED_AXES,
+  fixesTheAxis,
   readArrangement,
   readHints,
   readImagePaint,
@@ -106,6 +108,7 @@ export const CHANNELS: readonly [
   'padding',
   'gap',
   'font size',
+  'fixed size',
   'fill',
   'control',
   'flow',
@@ -123,6 +126,7 @@ export const CHANNELS: readonly [
   'padding',
   'gap',
   'font size',
+  'fixed size',
   'fill',
   'control',
   'flow',
@@ -138,6 +142,110 @@ export const CHANNELS: readonly [
 ]
 
 export type Channel = (typeof CHANNELS)[number]
+
+export const AGREEING_RADIUS = '20px'
+
+const INK: Dialect = spokenDialect({
+  tokens: [
+    {
+      name: '--ink',
+      value: '#000000',
+      scheme: 'any',
+      condition: '',
+      roles: ['color'],
+      source: 'the channel that proves the paint reader',
+      from: 'parsed',
+    },
+  ],
+  utilities: [],
+})
+
+const WRITTEN_WIDTH = 0.6
+
+const EDGE_COLOURS: readonly string[] = ['#aeb9e1', '#343b4f', '#7e89ac', '#0b1739', '#e9eaf3', '#05c168']
+
+const EDGES: Dialect = spokenDialect({
+  tokens: EDGE_COLOURS.map((value, at) => ({
+    name: `--edge-${String(at)}`,
+    value,
+    scheme: 'any' as const,
+    condition: '',
+    roles: ['color' as const],
+    source: 'the channel that proves a stroke is scored',
+    from: 'parsed' as const,
+  })),
+  utilities: [
+    {
+      className: 'border',
+      property: 'border-width',
+      value: `${String(WRITTEN_WIDTH)}px`,
+      condition: '',
+      roles: ['spacing'],
+      px: WRITTEN_WIDTH,
+      source: 'the channel that proves a stroke is scored',
+    },
+  ],
+})
+
+const CAST_LENGTHS: readonly number[] = [0, 8, 28]
+
+const SHADES: Dialect = spokenDialect({
+  tokens: [
+    {
+      name: '--shade',
+      value: '#010511',
+      scheme: 'any',
+      condition: '',
+      roles: ['color'],
+      source: 'the channel that proves an effect is scored',
+      from: 'parsed',
+    },
+  ],
+  utilities: CAST_LENGTHS.map((px) => ({
+    className: `shadow-${String(px)}`,
+    property: 'box-shadow',
+    value: `${String(px)}px`,
+    condition: '',
+    roles: ['spacing' as const],
+    px,
+    source: 'the channel that proves an effect is scored',
+  })),
+})
+
+const ROUNDS: Dialect = spokenDialect({
+  tokens: [
+    {
+      name: '--radius-lg',
+      value: AGREEING_RADIUS,
+      scheme: 'any',
+      condition: '',
+      roles: ['radius'],
+      source: 'the channel that proves a corner radius is scored',
+      from: 'parsed',
+    },
+  ],
+  utilities: [],
+})
+
+export const CHANNEL_DIALECTS: Readonly<Record<Channel, Dialect | null>> = {
+  retext: null,
+  'fixed size': null,
+  padding: null,
+  gap: null,
+  'font size': null,
+  fill: null,
+  control: null,
+  flow: null,
+  reflow: null,
+  paint: INK,
+  align: null,
+  media: null,
+  bleed: null,
+  stroke: EDGES,
+  radius: ROUNDS,
+  effect: SHADES,
+  'painted-by': null,
+}
 
 export type Target = {
   readonly channel: Channel
@@ -217,6 +325,13 @@ const statedText = ({node}: Stated): string | null =>
 
 const statedSize = ({node}: Stated): string | null =>
   node.text === null ? null : `states font-size ${String(node.text.typography.size)}px`
+
+const statedFixedSize = ({node, laid}: Stated): string | null => {
+  if (laid === null) return null
+  const widthwise = FIXED_AXES.find((one) => one.axis === 'width')
+  if (widthwise === undefined || !fixesTheAxis(node, widthwise)) return null
+  return `states a fixed width of ${String(node.box.w)}px the page lays out ${String(Math.round(laid.dom.box.w))}px wide`
+}
 
 const statedPadding = ({node}: Stated): string | null => {
   const padding = node.autoLayout?.padding ?? null
@@ -338,6 +453,7 @@ const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   padding: statedPadding,
   gap: statedGap,
   'font size': statedSize,
+  'fixed size': statedFixedSize,
   fill: statedPaint,
   control: statedRole,
   flow: statedFlow,
@@ -437,6 +553,10 @@ const RUN_GAPS: readonly string[] = [
   'bleed: the page lays three boxes of 0,4582 1440x268 out as siblings of one grid, and the implied group stating a column flow is voted onto the second of them by a margin the stabiliser recomputes from the modal centre offset of the whole page, so a tuck of 4, 8, 12 or 40px moves that vote to the first of the three and the flow finding with it, while 14 through 36 leaves it where it stands; the tuck is 24px for that reason and not because 24 says anything, and a run observes nothing of what this channel reports on a page whose deviation does break such a tie',
   'bleed: tucking the hero art down 24px leaves the smallest separated column gap between the hero section children unread on both sides, because its children overlap along the row, so nothing moving outside the subtree rests on no gap and no pad hint reaching a verdict at any of them; the six of the seven the gold names state no auto-layout and are paired at 0.9984 or better, while the nearest auto-layout design node reaches 0.0879 against any of the seven, so a run observes nothing of what this channel reports on a page whose bleeding node sits among auto-layout siblings',
   'gap: a smallest gap is now read among the children a row actually separates, so an implied group holding each row item beside the contents of that item reads the 30px it states rather than the 350px its flattened children overlap by; three such groups on /chal1-figma reported a departure against a page that declares no gap at all, naming nothing they observed, and the reading that replaced it is the gap the design states on the design side and the smallest separated gap on the page side, so a run observes nothing of a node that states no gap and whose children do separate, the only reading still measured on both sides',
+  'fixed size: no design in this corpus records layoutSizingHorizontal or layoutSizingVertical on any node, and the MCP door states no sizing either, so the only design this harness holds that fixes a size is the recorded live pair at /pricing; the channel is proved there by its own case, and a run of the corpus observes nothing of a fixed size at all',
+  'fixed size: the only design this harness holds that fixes a width fixes it on its root frame, at 390px against a page laid out at 375, and on twelve 16px check icons the pairing explains over a 277px list row each, so the channel names the root: its baseline departs there already and the deviation moves the width it reports rather than turning an agreement into a departure, and nothing outside its subtree is one page node, the page root the design root is not paired to',
+  'fixed size: the page box is narrowed by 8px, four times the length tolerance and a fiftieth of the box, because a wider narrowing of the one box the design root is paired to re-pairs that root onto the page root above it and moves every finding with it; a fixed height is read by the same reader and moved by no deviation this harness states, which the unit case over a page box of another height reaches instead',
+  'fixed size: the live pair carries no dialect, so every fixed size it states reaches the escape tier, and a run of this harness observes nothing of a size that names a token the project has, which only the unit case over a spoken dialect reaches',
   'a padding deviation perturbs the solve as well, 41 edges down to 40 with one node stranded, so each scenario holding its own baseline is what keeps the stores apart, not a deviation leaving the pairing alone',
   'stroke and effect: the first node figma4-tagged-nodes states a stroke on is a zero-width divider the pairing leaves unplaced, so both channels name the first stated node the page lays out, and a reader asked for an unplaced stroke is observed by nothing here',
   'stroke and effect: a border width and a box-shadow are both read into the appearance fingerprint readAppearance mints, so a deviation that declares one changes the print the baseline stored for that page node, contentMoved reports the stored print gone and the target re-pairs rather than reading the row it settled; that is why these two channels mint a revision beyond their baseline where flow and media reuse one, those two declaring display, flex-direction and object-fit, which no scored property names, and a run observes nothing of a scored declaration landing on a page node that carried no scored property at all, because every one of the 447 page rows this route records carries a background-color and a color',
@@ -460,6 +580,12 @@ export type Restyle = {
 }
 
 export type Deviation = {readonly edit: Edit} | {readonly restyle: Restyle}
+
+const NARROWED_BY = 8
+
+export const narrowed = (page: string): Deviation => ({
+  restyle: {key: page, styles: [], moves: 'crowd', by: NARROWED_BY},
+})
 
 const isDomNode = (node: AnyNode): node is DomNode => 'tag' in node
 

@@ -364,9 +364,9 @@ const readAutoLayout = (row: FomRow): AutoLayout | null => {
 const GROWTHS: Readonly<Record<string, FomGrowth>> = {FIXED: 'fixed', HUG: 'hug', FILL: 'fill'}
 
 const readSizing = (row: FomRow): FomSizing | null => {
-  const h = GROWTHS[row.sizing?.h ?? '']
-  const v = GROWTHS[row.sizing?.v ?? '']
-  return h === undefined || v === undefined ? null : {h, v}
+  const h = GROWTHS[row.sizing?.h ?? ''] ?? null
+  const v = GROWTHS[row.sizing?.v ?? ''] ?? null
+  return h === null && v === null ? null : {h, v}
 }
 
 const ANCHORS: Readonly<Record<string, FomAnchor>> = {
