@@ -1,0 +1,146 @@
+import {Effect} from 'effect'
+import {describe, expect, it} from 'vitest'
+import type {Hint} from '../../src/hints/hint.js'
+import type {Delta} from '../../src/model/check.js'
+import type {Edge} from '../../src/model/edge.js'
+import type {Revision} from '../../src/model/mapping.js'
+import type {WidthRun} from '../../src/page/intervals.js'
+import {readDepartures} from '../../src/tools/departures.js'
+import type {Looked} from '../../src/tools/schemas.js'
+import {gradedAgainst, LABELLED_PLAYGROUND, printedGrade, readJudgement} from '../utils/grade/grade.js'
+
+describe('the grade scores a run against the judgement a person wrote, and says what no label covers', () => {
+  const ROUTE = '/pricing-02'
+
+  const WIDTH = 1440
+
+  const REVISION = '1' as Revision
+
+  const INTERVAL: WidthRun = {from: 1440, to: 1440, fromEdge: 'range', toEdge: 'range'}
+
+  const MIS_PAIRED_HEADER = '2682:18697'
+
+  const BADGE_WRAPPER = '2682:18698'
+
+  const HEADLINE = '2756:9453'
+
+  const NOBODY_HAS_SEEN = '9999:1'
+
+  const TOOK_NO_SHOT: Looked = {
+    page: null,
+    design: null,
+    compared: null,
+    differences: [],
+    unattributed: [],
+    unread: [{level: 'shot', at: null, reason: 'this run compared no pictures'}],
+  }
+
+  const pair = (design: string, page: string): Edge => ({
+    kind: 'fom-dom',
+    left: {model: 'fom', key: design},
+    right: {model: 'dom', key: page},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  })
+
+  const flow = (design: string, page: string): Hint => ({
+    kind: 'flow',
+    target: {model: 'dom', key: page},
+    design: {model: 'fom', key: design},
+    axis: 'row',
+    wrap: 'none',
+    align: 'start',
+    justify: 'start',
+  })
+
+  const escape = (design: string, page: string, property: string): Hint => ({
+    kind: 'escape',
+    target: {model: 'dom', key: page},
+    design: {model: 'fom', key: design},
+    property,
+    px: 0,
+    departure: {renders: 'oklch(0.145 0 0)', suspect: 'design'},
+    why: 'the design states a colour this project cannot express',
+  })
+
+  const pad = (design: string, page: string): Hint => ({
+    kind: 'pad',
+    target: {model: 'dom', key: page},
+    design: {model: 'fom', key: design},
+    top: {token: '--spacing-1', as: 'var(--spacing-1)'},
+    right: null,
+    bottom: null,
+    left: null,
+  })
+
+  const departs = (hint: Hint, design: string, page: string, observed: string): Delta => ({
+    pair: pair(design, page),
+    address: {names: 'node', node: {model: 'dom', key: page}},
+    hint,
+    honoured: 'violated',
+    observed,
+    commonRegion: {model: 'fom', key: design},
+    expectedByChance: 0.25,
+  })
+
+  const departuresFrom = (deltas: readonly Delta[]) =>
+    readDepartures({
+      route: ROUTE,
+      revision: REVISION,
+      intervals: [{interval: INTERVAL, width: WIDTH, hints: deltas.map((delta) => delta.hint), deltas}],
+      pairs: deltas.map((delta) => delta.pair),
+      places: [],
+      pixels: TOOK_NO_SHOT,
+    })
+
+  it('names a false finding false, a colour finding real by the family the document states, a labelled finding gone when the run no longer reports it, and a finding nobody has labelled as unaccounted rather than correct', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom([
+      departs(flow(MIS_PAIRED_HEADER, 'a'), MIS_PAIRED_HEADER, 'a', 'column'),
+      departs(escape(HEADLINE, 'b', 'color'), HEADLINE, 'b', 'oklch(0.145 0 0)'),
+      departs(pad(BADGE_WRAPPER, 'c'), BADGE_WRAPPER, 'c', '0px'),
+      departs(flow(NOBODY_HAS_SEEN, 'd'), NOBODY_HAS_SEEN, 'd', 'column'),
+    ])
+
+    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures}]})
+    const [run] = grade.runs
+
+    expect(run).toBeDefined()
+    expect(
+      run?.false,
+      'the inverted flow on the mis-paired header is one of the findings the document counts false',
+    ).toBe(1)
+    expect(
+      run?.real,
+      'a colour escape is real by the family the document states, without being listed one by one',
+    ).toBe(1)
+    expect(run?.wrongNode, 'the pad on the badge wrapper is the right departure at the wrong node').toBe(1)
+    expect(
+      run?.unaccounted.map((one) => one.design),
+      'a finding no label covers is accounted for as unjudged, never scored as correct',
+    ).toEqual([NOBODY_HAS_SEEN])
+    expect(
+      run?.gone.some((one) => one.design === '2577:3688'),
+      'a finding the judgement names and this run does not report is reported gone',
+    ).toBe(true)
+
+    expect(
+      grade.unsettled,
+      'the three pairs this run did not settle are named, so a grade over one pair is not read as a grade over four',
+    ).toHaveLength(3)
+
+    const printed = printedGrade(grade).join('\n')
+
+    expect(printed).toContain('unaccounted, which no label covers and a person must judge next: 1')
+    expect(printed).toContain('predictions: 1 named, 0 named at the wrong node, 3 missed')
+    expect(
+      printed,
+      'a prediction whose evidence this run does not carry is not scored missed, because nothing here judged it',
+    ).toContain('4 casing drift in four Pricing 01 feature strings: judged named, reads unjudged')
+  })
+})

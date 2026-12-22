@@ -1,0 +1,812 @@
+{
+  "judgement": {
+    "document": "docs/design-playground-measured-2026-12-22.md",
+    "judged": "2026-12-22",
+    "base": "74aa83ece4",
+    "note": "every label here is transcribed from that document, which a person wrote after reading each finding; nothing here was judged again"
+  },
+  "counted": {
+    "violated": 115,
+    "real": 85,
+    "wrongNode": 3,
+    "false": 27,
+    "predicted": 6,
+    "named": 2,
+    "namedAtTheWrongNode": 1,
+    "missed": 3
+  },
+  "predictions": [
+    {
+      "number": 1,
+      "departure": "typeface: the kit sets Google Sans, the app renders the font-sans stack",
+      "verdict": "missed",
+      "evidence": [],
+      "wrongNode": [],
+      "expressedBy": ["type"],
+      "note": "no hint of any font or typeface kind exists; the page reports -apple-system on every element measured"
+    },
+    {
+      "number": 2,
+      "departure": "colour: shadcn neutrals against the kit’s gray ramp",
+      "verdict": "named",
+      "evidence": [
+        {
+          "route": "/pricing-02",
+          "width": 1440,
+          "design": "2756:9453",
+          "kind": "escape"
+        }
+      ],
+      "wrongNode": [],
+      "expressedBy": ["escape"],
+      "note": "named for 2 of the 4 tokens the README predicts; every entry blames the design side, which on this file is the wrong side"
+    },
+    {
+      "number": 3,
+      "departure": "radius: the kit states 12px, rounded-xl resolves to 14px",
+      "verdict": "missed",
+      "evidence": [],
+      "wrongNode": [],
+      "expressedBy": [],
+      "note": "no radius hint of any kind exists, so no finding can carry it; the page reports border-radius: 14px on every card at both widths"
+    },
+    {
+      "number": 4,
+      "departure": "casing drift in four Pricing 01 feature strings",
+      "verdict": "named",
+      "evidence": [
+        {
+          "route": "/pricing-01",
+          "width": 375,
+          "design": "2547:17696",
+          "kind": "text"
+        },
+        {
+          "route": "/pricing-01",
+          "width": 375,
+          "design": "2547:17699",
+          "kind": "text"
+        },
+        {
+          "route": "/pricing-01",
+          "width": 375,
+          "design": "2547:17702",
+          "kind": "text"
+        },
+        {
+          "route": "/pricing-01",
+          "width": 375,
+          "design": "2547:17705",
+          "kind": "text"
+        }
+      ],
+      "wrongNode": [],
+      "expressedBy": ["text"],
+      "note": "the lane’s cleanest result: a mobile-only departure reported at 375 and at no other width"
+    },
+    {
+      "number": 5,
+      "departure": "fixed columns on mobile: 240px features, 248px copy",
+      "verdict": "missed",
+      "evidence": [],
+      "wrongNode": [],
+      "expressedBy": [],
+      "note": "no size, width or dimension hint kind exists; at 375 the page reports both columns at w=279 and the tool says nothing about either"
+    },
+    {
+      "number": 6,
+      "departure": "badge and card geometry",
+      "verdict": "wrong-node",
+      "evidence": [
+        {
+          "route": "/pricing-02",
+          "width": 375,
+          "design": "2364:378",
+          "kind": "gap"
+        }
+      ],
+      "wrongNode": [
+        {
+          "route": "/pricing-02",
+          "width": 1440,
+          "design": "2682:18698",
+          "kind": "pad"
+        },
+        {
+          "route": "/pricing-02",
+          "width": 1440,
+          "design": "2577:3688",
+          "kind": "pad"
+        },
+        {
+          "route": "/pricing-02",
+          "width": 375,
+          "design": "2577:3682",
+          "kind": "pad"
+        }
+      ],
+      "expressedBy": ["pad", "gap"],
+      "note": "the card gap is named exactly; the badge geometry is reported on the badge’s wrapper, and card padding and card radius are never mentioned"
+    }
+  ],
+  "runs": [
+    {
+      "route": "/pricing-02",
+      "width": 1440,
+      "design": "2547:18355",
+      "variant": "Pricing 02 / Desktop, Light",
+      "violated": 32,
+      "counted": {
+        "real": 23,
+        "wrongNode": 2,
+        "false": 7
+      },
+      "labels": [
+        {
+          "label": "false",
+          "mechanism": "flow axis inverted on container elements",
+          "why": "the page observation is right and the design node paired to it is a different node, so these are pairing failures reported as page defects",
+          "members": [
+            {
+              "design": "2682:18697",
+              "kind": "flow"
+            },
+            {
+              "design": "2259:14369",
+              "kind": "flow"
+            },
+            {
+              "design": "2259:14370",
+              "kind": "flow"
+            },
+            {
+              "design": "2547:18030",
+              "kind": "flow"
+            }
+          ]
+        },
+        {
+          "label": "false",
+          "mechanism": "separator paints stated as white",
+          "why": "the kit states #e5e7eb for a border, so a design node stating solid white has been paired to the separator the page renders in border grey",
+          "members": [
+            {
+              "design": "2547:18051",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18041",
+              "kind": "escape"
+            }
+          ]
+        },
+        {
+          "label": "false",
+          "mechanism": "a pad on a node the pairing mis-placed",
+          "why": "it rides on the same mis-paired node as the inverted flow, or corresponds to nothing on the list and to nothing visibly wrong",
+          "members": [
+            {
+              "design": "2682:18697",
+              "kind": "pad"
+            }
+          ]
+        },
+        {
+          "label": "wrong-node",
+          "mechanism": "the badge geometry reported on the badge’s wrapper",
+          "why": "the badge itself measures pad=4px 12px and already matches the kit; the amount is stated of the wrapper one line up",
+          "members": [
+            {
+              "design": "2682:18698",
+              "kind": "pad"
+            },
+            {
+              "design": "2577:3688",
+              "kind": "pad"
+            }
+          ]
+        },
+        {
+          "label": "real",
+          "mechanism": "colour: the kit’s gray ramp against shadcn’s neutrals",
+          "why": "84 of the 85 real findings are this family, --foreground and --muted-foreground named exactly; --border and --primary are never named",
+          "matches": {
+            "kind": "escape",
+            "property": "color"
+          },
+          "members": [
+            {
+              "design": "2756:9453",
+              "kind": "escape"
+            },
+            {
+              "design": "2287:4612",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14376",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14378",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14380",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18096",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18099",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18102",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18105",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14405",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14406",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14408",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14410",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18074",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18080",
+              "kind": "escape"
+            },
+            {
+              "design": "2287:4614",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14436",
+              "kind": "escape"
+            },
+            {
+              "design": "2287:4624",
+              "kind": "escape"
+            },
+            {
+              "design": "2287:4626",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14442",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14445",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14451",
+              "kind": "escape"
+            },
+            {
+              "design": "2259:14454",
+              "kind": "escape"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "route": "/pricing-02",
+      "width": 375,
+      "design": "2547:18354",
+      "variant": "Pricing 02 / Mobile, Light",
+      "violated": 29,
+      "counted": {
+        "real": 23,
+        "wrongNode": 1,
+        "false": 5
+      },
+      "labels": [
+        {
+          "label": "false",
+          "mechanism": "flow axis inverted on container elements",
+          "why": "the page observation is right and the design node paired to it is a different node, so these are pairing failures reported as page defects",
+          "members": [
+            {
+              "design": "2682:18733",
+              "kind": "flow"
+            },
+            {
+              "design": "2547:18318",
+              "kind": "flow"
+            },
+            {
+              "design": "2547:18313",
+              "kind": "flow"
+            }
+          ]
+        },
+        {
+          "label": "false",
+          "mechanism": "separator paints stated as white",
+          "why": "the kit states #e5e7eb for a border, so a design node stating solid white has been paired to the separator the page renders in border grey",
+          "members": [
+            {
+              "design": "2682:18734",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18323",
+              "kind": "escape"
+            }
+          ]
+        },
+        {
+          "label": "wrong-node",
+          "mechanism": "the badge geometry reported on the badge’s wrapper",
+          "why": "the badge itself measures pad=4px 12px and already matches the kit; the amount is stated of the wrapper one line up",
+          "members": [
+            {
+              "design": "2577:3682",
+              "kind": "pad"
+            }
+          ]
+        },
+        {
+          "label": "real",
+          "mechanism": "the card gap at mobile, 32px stated against 24px rendered",
+          "why": "gap-6 lg:gap-8 is 24px below lg, and a developer can act on the line directly",
+          "members": [
+            {
+              "design": "2364:378",
+              "kind": "gap"
+            }
+          ]
+        },
+        {
+          "label": "real",
+          "mechanism": "colour: the kit’s gray ramp against shadcn’s neutrals",
+          "why": "84 of the 85 real findings are this family, --foreground and --muted-foreground named exactly; --border and --primary are never named",
+          "matches": {
+            "kind": "escape",
+            "property": "color"
+          },
+          "members": [
+            {
+              "design": "2364:352",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:353",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:355",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:357",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18118",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18121",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18124",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18127",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:381",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:386",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:388",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:390",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18140",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18146",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:413",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:414",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:416",
+              "kind": "escape"
+            },
+            {
+              "design": "2364:418",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18162",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18165",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18171",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:18174",
+              "kind": "escape"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "route": "/pricing-01",
+      "width": 1440,
+      "design": "2547:18348",
+      "variant": "Pricing 01 / Desktop, Light",
+      "violated": 23,
+      "counted": {
+        "real": 16,
+        "wrongNode": 0,
+        "false": 7
+      },
+      "labels": [
+        {
+          "label": "false",
+          "mechanism": "flow axis inverted on container elements",
+          "why": "the page observation is right and the design node paired to it is a different node, so these are pairing failures reported as page defects",
+          "members": [
+            {
+              "design": "2682:18580",
+              "kind": "flow"
+            },
+            {
+              "design": "2277:14560",
+              "kind": "flow"
+            },
+            {
+              "design": "2547:17620",
+              "kind": "flow"
+            }
+          ]
+        },
+        {
+          "label": "false",
+          "mechanism": "alpha ignored on tinted backgrounds",
+          "why": "the page uses exactly the token the tool names at a transparency, and the tool compares against the token’s opaque base",
+          "members": [
+            {
+              "design": "2277:14561",
+              "kind": "escape"
+            },
+            {
+              "design": "2287:90",
+              "kind": "escape"
+            }
+          ]
+        },
+        {
+          "label": "ambiguous",
+          "mechanism": "the dark circle behind the arrow icon, stated as a paint and as a colour both",
+          "why": "the document lists background-color #030712 -> oklch(0.145 0 0) among the real colour pairs and also counts the dark-circle paints at pricing-01.tsx:61 among the false; its per-run totals leave one of these findings per run inside the real total without naming which, so this group is transcribed as the document left it",
+          "counted": {
+            "false": 2
+          },
+          "members": [
+            {
+              "design": "2547:17601",
+              "kind": "escape"
+            },
+            {
+              "design": "2540:7864",
+              "kind": "escape"
+            },
+            {
+              "design": "2540:7871",
+              "kind": "escape"
+            }
+          ]
+        },
+        {
+          "label": "real",
+          "mechanism": "colour: the kit’s gray ramp against shadcn’s neutrals",
+          "why": "84 of the 85 real findings are this family, --foreground and --muted-foreground named exactly; --border and --primary are never named",
+          "matches": {
+            "kind": "escape",
+            "property": "color"
+          },
+          "members": [
+            {
+              "design": "2756:9449",
+              "kind": "escape"
+            },
+            {
+              "design": "2277:14570",
+              "kind": "escape"
+            },
+            {
+              "design": "2277:14572",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17742",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17746",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17749",
+              "kind": "escape"
+            },
+            {
+              "design": "2287:99",
+              "kind": "escape"
+            },
+            {
+              "design": "2287:101",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17770",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17774",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17777",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17780",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17783",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17786",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17789",
+              "kind": "escape"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "route": "/pricing-01",
+      "width": 375,
+      "design": "2547:18347",
+      "variant": "Pricing 01 / Mobile, Light",
+      "violated": 31,
+      "counted": {
+        "real": 23,
+        "wrongNode": 0,
+        "false": 8
+      },
+      "labels": [
+        {
+          "label": "false",
+          "mechanism": "flow axis inverted on container elements",
+          "why": "the page observation is right and the design node paired to it is a different node, so these are pairing failures reported as page defects",
+          "members": [
+            {
+              "design": "2682:18653",
+              "kind": "flow"
+            },
+            {
+              "design": "2547:17652",
+              "kind": "flow"
+            }
+          ]
+        },
+        {
+          "label": "false",
+          "mechanism": "alpha ignored on tinted backgrounds",
+          "why": "the page uses exactly the token the tool names at a transparency, and the tool compares against the token’s opaque base",
+          "members": [
+            {
+              "design": "2359:92",
+              "kind": "escape"
+            },
+            {
+              "design": "2359:138",
+              "kind": "escape"
+            }
+          ]
+        },
+        {
+          "label": "false",
+          "mechanism": "a pad on a node the pairing mis-placed",
+          "why": "it rides on the same mis-paired node as the inverted flow, or corresponds to nothing on the list and to nothing visibly wrong",
+          "members": [
+            {
+              "design": "2359:90",
+              "kind": "pad"
+            }
+          ]
+        },
+        {
+          "label": "ambiguous",
+          "mechanism": "the dark circle behind the arrow icon, stated as a paint and as a colour both",
+          "why": "the document lists background-color #030712 -> oklch(0.145 0 0) among the real colour pairs and also counts the dark-circle paints at pricing-01.tsx:61 among the false; its per-run totals leave one of these findings per run inside the real total without naming which, so this group is transcribed as the document left it",
+          "counted": {
+            "false": 3
+          },
+          "members": [
+            {
+              "design": "2682:18660",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17647",
+              "kind": "escape"
+            },
+            {
+              "design": "2540:7906",
+              "kind": "escape"
+            },
+            {
+              "design": "2540:7913",
+              "kind": "escape"
+            }
+          ]
+        },
+        {
+          "label": "real",
+          "mechanism": "casing drift in four Pricing 01 feature strings",
+          "why": "each names what the design says and what the page renders, at 375 and at no other width",
+          "members": [
+            {
+              "design": "2547:17696",
+              "kind": "text"
+            },
+            {
+              "design": "2547:17699",
+              "kind": "text"
+            },
+            {
+              "design": "2547:17702",
+              "kind": "text"
+            },
+            {
+              "design": "2547:17705",
+              "kind": "text"
+            }
+          ]
+        },
+        {
+          "label": "real",
+          "mechanism": "colour: the kit’s gray ramp against shadcn’s neutrals",
+          "why": "84 of the 85 real findings are this family, --foreground and --muted-foreground named exactly; --border and --primary are never named",
+          "matches": {
+            "kind": "escape",
+            "property": "color"
+          },
+          "members": [
+            {
+              "design": "2359:101",
+              "kind": "escape"
+            },
+            {
+              "design": "2359:103",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17686",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17690",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17693",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17696",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17699",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17702",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17705",
+              "kind": "escape"
+            },
+            {
+              "design": "2359:147",
+              "kind": "escape"
+            },
+            {
+              "design": "2359:149",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17714",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17718",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17721",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17724",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17727",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17730",
+              "kind": "escape"
+            },
+            {
+              "design": "2547:17733",
+              "kind": "escape"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {readPixels} from '../../src/check/pixels.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
-import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {MEASURED_TOLERANCES, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {DesignSource} from '../../src/services/design-source.js'
 import {PageShots} from '../../src/services/page-shots.js'
 import {pageShots, type PageDoor} from '../../src/shots/page-shots.js'
@@ -351,6 +351,7 @@ describe('the check reports where the page departs from the design it was built 
         design: {file: 'figma4-tagged-nodes', node: '54:8622'},
         by: 'test',
         channels: CHANNELS,
+        widths: PAGE_WIDTHS,
       },
     })
     printRecord('repeated cards', baseline)
@@ -390,7 +391,13 @@ describe('the check reports where the page departs from the design it was built 
 
   for (const target of TARGETS)
     it(`settles ${target.named} as its own baseline, then reports for each of a ${target.channels.join(', a ')} whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched`, async () => {
-      const run = {route: target.route, design: target.design, by: 'test' as const, channels: target.channels}
+      const run = {
+        route: target.route,
+        design: target.design,
+        by: 'test' as const,
+        channels: target.channels,
+        widths: PAGE_WIDTHS,
+      }
       const baseline = await baselineDesign({
         project: PROJECT,
         directory: tempDir('design-thesis-baseline-'),
@@ -521,6 +528,7 @@ describe('a gap the project authors in a bracket is expressed, and one it author
       design: {file: 'figma3-tagged-nodes', node: '0:1'} as DesignRef,
       by: 'test' as const,
       channels: [GAP],
+      widths: PAGE_WIDTHS,
     }
     const found = await baselineDesign({
       project: PROJECT,

@@ -7,6 +7,7 @@ import {MEASURE_REPLY_CEILING} from '../../../src/pairing/tolerances.js'
 import {Measurer} from '../../../src/services/measurer.js'
 import type {PageRef} from '../../../src/tools/schemas.js'
 import {livePairOfPage, loadLiveMeasurement} from '../live/live-pair.js'
+import {loadPlaygroundMeasurement, playgroundPairOfPage} from '../playground/playground-pair.js'
 import {CORPUS_PAGES, loadPageSides} from './corpus.js'
 
 const ONE_RECORDING = 1
@@ -67,6 +68,9 @@ export const corpusMeasurer: Measurer = {
   read: (input) => {
     const page = readCorpusPage(input.page)
     if (page !== null) return browserMeasurer(recordedDoor(page, (widths) => recordedReply(page, widths))).read(input)
+    const played = playgroundPairOfPage(input.page, input.widths)
+    if (played !== null)
+      return browserMeasurer(recordedDoor(played.route, () => loadPlaygroundMeasurement(played))).read(input)
     const pair = livePairOfPage(input.page)
     if (pair !== null) return browserMeasurer(recordedDoor(pair.route, () => loadLiveMeasurement(pair))).read(input)
     const nothing = nothingRead({widths: input.widths, instead: NO_WIDTH_INSTEAD, reason: UNRECORDED_ROUTE})

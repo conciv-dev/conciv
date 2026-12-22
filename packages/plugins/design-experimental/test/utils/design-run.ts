@@ -31,7 +31,7 @@ import type {Mapping, Revision, Standing} from '../../src/model/mapping.js'
 import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, FomShadow, Measured} from '../../src/model/nodes.js'
 import type {Tree, Unread, Unreached, Unserved} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
-import {GET_DEADLINE, MEASURED_TOLERANCES, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
+import {GET_DEADLINE, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
 import type {Edit} from './bench/service.js'
@@ -583,6 +583,7 @@ export type RunInput = {
   readonly design: DesignRef
   readonly by: RunBy
   readonly channels: readonly Channel[]
+  readonly widths: readonly number[]
 }
 
 type Spoken = {readonly run: RunInput; readonly dialect: Dialect | null}
@@ -653,7 +654,7 @@ const runDesign = (spoken: Spoken) =>
       document: null,
       page: {route: input.route, tab: CORPUS_TAB},
       region: null,
-      widths: PAGE_WIDTHS,
+      widths: input.widths,
       boundaries: [],
       deadline: GET_DEADLINE,
     })
