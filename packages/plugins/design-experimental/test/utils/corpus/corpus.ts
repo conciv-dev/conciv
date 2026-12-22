@@ -471,13 +471,18 @@ const domTree = (rows: readonly DomRow[]): Tree<DomNode> =>
         tag: row.tag,
         box: row.box,
         text: row.text === '' ? null : row.text,
-        textBoxes: null,
         rendered: row.all === '' ? null : row.all,
         marks: readMarks(row),
         role: null,
         label: null,
       }
-      return {key: rowKey(row), fingerprint: mintFingerprint(content), ...content, children}
+      return {
+        key: rowKey(row),
+        fingerprint: mintFingerprint(content),
+        ...content,
+        textBoxes: null,
+        children,
+      }
     },
   })
 
