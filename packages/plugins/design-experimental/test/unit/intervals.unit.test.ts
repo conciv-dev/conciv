@@ -104,4 +104,28 @@ describe('the widths a page is measured at are the intervals it actually has', (
     expect(search.unestablished).toEqual([])
     expect(search.probes).toBeLessThanOrEqual(PROBE_BUDGET)
   })
+
+  it('gives each run its share of the probes so a band it cannot pin leaves the later bands established, and says it was the share that ran out rather than the page refusing the width', async () => {
+    const restless = printing((width) => {
+      if (width >= 1500) return 'wide2'
+      if (width >= 1024) return 'wide'
+      return String(width)
+    })
+
+    const search = await establishIntervals({
+      range: RANGE,
+      boundaries: [1024],
+      budget: PROBE_BUDGET,
+      print: restless.print,
+    })
+
+    expect(bounds(search)).toEqual([
+      [1024, 1499, 'declared', 'bisected'],
+      [1500, 1920, 'bisected', 'range'],
+    ])
+    expect(search.unestablished.map((one) => [one.from, one.to])).toEqual([[360, 1023]])
+    expect(search.unestablished[0]?.reason).toContain('share of the probes')
+    expect(search.probes).toBeLessThan(PROBE_BUDGET)
+    expect(search.intervals.flatMap((one) => [one.fromEdge, one.toEdge])).not.toContain('unestablished')
+  })
 })

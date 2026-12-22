@@ -26,7 +26,7 @@ describe('a pair settled again from the reading a run recorded, with no browser 
         const store = yield* MappingStore
         const settled = yield* settleTarget({
           session: SESSION,
-          design: DESIGN,
+          designs: [DESIGN],
           document: null,
           page: {route: ROUTE, tab: CORPUS_TAB},
           region: null,

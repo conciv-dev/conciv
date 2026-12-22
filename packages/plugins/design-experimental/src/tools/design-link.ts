@@ -11,7 +11,10 @@ const readNode = (link: URL): string => {
   return node === null || node === '' ? DOCUMENT_NODE : node.replace('-', ':')
 }
 
-export const readDesignRef = (design: string): DesignRef => {
+export const readDesignRefs = (design: string | readonly string[]): readonly DesignRef[] =>
+  (typeof design === 'string' ? [design] : design).map((one) => readDesignRef(one))
+
+const readDesignRef = (design: string): DesignRef => {
   const link = URL.parse(design)
   if (link === null) return DesignRefSchema.parse({file: design, node: DOCUMENT_NODE})
   const segments = link.pathname.split('/').filter((segment) => segment !== '')

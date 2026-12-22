@@ -30,7 +30,7 @@ describe('a design door that never answers', () => {
     const settled = await Effect.runPromise(
       settleTarget({
         session: SessionId.make('ses_corpus'),
-        design: DESIGN,
+        designs: [DESIGN],
         document: null,
         page: PAGE,
         region: null,

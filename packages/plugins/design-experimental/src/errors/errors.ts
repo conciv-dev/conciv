@@ -7,6 +7,12 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The Figma REST call failed, or the attached design was not readable.',
     fix: 'Check the Figma link, then call design_get again, or pass the design as a parsed value.',
   },
+  NAMED_NO_FRAME: {
+    status: 400,
+    message: 'the call named no design frame to read the page against',
+    why: 'A design target is one frame per width, so it names at least one Figma node; an empty list names none.',
+    fix: 'Pass the Figma URL of the frame, or one URL per width the design states, then call design_get again.',
+  },
   KEY_REFUSED: {
     status: 401,
     message: 'the saved Figma key was refused',

@@ -63,6 +63,8 @@ describe('the tool schemas', () => {
         ...output,
         intervals: [
           {
+            design: {file: 'figma3-tagged-nodes', node: '0:1'},
+            governs: {from: 360, to: 899},
             interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
             width: 600,
             hints: [],
@@ -101,6 +103,8 @@ describe('the tool schemas', () => {
         ...output,
         intervals: [
           {
+            design: {file: 'figma3-tagged-nodes', node: '0:1'},
+            governs: {from: 360, to: 899},
             interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
             width: 600,
             hints: [],
