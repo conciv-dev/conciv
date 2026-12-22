@@ -7,7 +7,7 @@ import {readHints} from '../../src/hints/hint-reader.js'
 import type {Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
+import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Box} from '../../src/model/geometry.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
@@ -497,6 +497,63 @@ describe('the check reads a built region against the design it came from', () =>
       deltas.map((delta) => delta.pair.right.key),
       'the member the pairing picked is kept beside the unit, so the unit address is resolvable back to the node it stands for',
     ).toEqual(['f1', '2', 'never-measured'])
+  })
+
+  const COLUMN = {display: 'flex', 'flex-direction': 'column'} as const
+
+  const TRUE_EQUIVALENCE = 0.338
+
+  const TRUE_COVER_ANCHOR = 0.744
+
+  const WIDEST_FALSE_COVER_JOIN = 0.369
+
+  const WIDEST_FALSE_NEAR_TIE = 0.126
+
+  it('reads the edge each delta stands on, so a cover join short of the margin and a 1:1 pair that never separated from its runner-up say which of the two they are and reach no verdict, while an equivalence that separated and a join wide enough to carry a reading still depart', () => {
+    const stoodOn = (input: {
+      readonly design: string
+      readonly relation: Edge['relation']
+      readonly margin: number
+      readonly level: number
+    }): Edge => ({
+      ...pairedTo(input.design, '0'),
+      relation: input.relation,
+      margin: input.margin,
+      cover: {id: 'dom:0', level: input.level},
+    })
+    const edges: readonly Edge[] = [
+      {...pairedTo('0:1', '0'), margin: TRUE_EQUIVALENCE},
+      stoodOn({design: '0:2', relation: 'contains', margin: TRUE_COVER_ANCHOR, level: COVER_ANCHOR}),
+      stoodOn({design: '0:3', relation: 'part-of', margin: WIDEST_FALSE_COVER_JOIN, level: COVER_JOINED}),
+      {...pairedTo('0:4', '0'), margin: WIDEST_FALSE_NEAR_TIE},
+    ]
+    const hints = edges.map((edge) => flows({design: edge.left.key, target: '0'}))
+    const deltas = deltaMachine(
+      {
+        hash: 'stands',
+        agreements: {},
+        stated: {byPage: {}},
+        hints,
+        observed: [measure(styled(COLUMN))],
+        pairs: edges,
+        region: REGION,
+      },
+      null,
+    ).deltas
+
+    expect(
+      deltas.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
+      'a page laid out as a column departs from every one of the four design nodes stating a row, and what separates the two that report it from the two that do not is the relation and the margin the edge already carried',
+    ).toEqual([
+      ['0:1', 'equivalent', 'violated'],
+      ['0:2', 'joined', 'violated'],
+      ['0:3', 'tentative-join', 'advisory'],
+      ['0:4', 'tentative', 'advisory'],
+    ])
+    expect(
+      deltas.map((delta) => delta.observed),
+      'the reading itself is kept on every one of them, so a departure the pairing cannot stand behind is still there to be read and is not filtered out of existence',
+    ).toEqual(['column', 'column', 'column', 'column'])
   })
 
   const SPACED = {token: '--space-4', as: 'var(--space-4)'} as const

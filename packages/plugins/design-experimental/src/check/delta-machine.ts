@@ -16,7 +16,7 @@ import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
-import type {Address, Delta} from '../model/check.js'
+import type {Address, Delta, Stands} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
 import {INSET_SIDES} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
@@ -24,7 +24,7 @@ import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Hashed, Tree} from '../model/tree.js'
 import {pageUnits} from '../pairing/canonical.js'
-import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
 import {scoreLength} from './spacing-scorer.js'
 import {
@@ -54,6 +54,15 @@ export type DeltaOutput = Hashed & {readonly deltas: readonly Delta[]}
 export type DeltaMachine = Machine<DeltaInput, DeltaOutput>
 
 const {lengthPx, reportWhenExpectedByChanceBelow} = MEASURED_TOLERANCES
+
+const {joined: joinsFrom, margin: separatesFrom} = MEASURED_BAND
+
+const standsOn = (edge: Edge): Stands => {
+  if (edge.relation === 'equivalent') return edge.margin >= separatesFrom ? 'equivalent' : 'tentative'
+  return edge.margin >= joinsFrom ? 'joined' : 'tentative-join'
+}
+
+const THE_PAIRING_STANDS_BEHIND: readonly Stands[] = ['equivalent', 'joined']
 
 const ONE = 1
 
@@ -512,15 +521,20 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const outcome = worst(scored)
     const expectedByChance = ONE / outcome.alternatives
     const undistinguished = expectedByChance >= reportWhenExpectedByChanceBelow
-    return named.map((pair): Delta => ({
-      pair,
-      address: readAddress({node: pair.right, units}),
-      hint,
-      honoured: undistinguished ? 'advisory' : outcome.verdict,
-      observed: outcome.observed,
-      commonRegion: input.region,
-      expectedByChance,
-    }))
+    return named.map((pair): Delta => {
+      const stands = standsOn(pair)
+      const unstood = !THE_PAIRING_STANDS_BEHIND.includes(stands)
+      return {
+        pair,
+        address: readAddress({node: pair.right, units}),
+        hint,
+        stands,
+        honoured: undistinguished || unstood ? 'advisory' : outcome.verdict,
+        observed: outcome.observed,
+        commonRegion: input.region,
+        expectedByChance,
+      }
+    })
   })
   return {hash: input.hash, deltas}
 }
