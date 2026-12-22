@@ -532,7 +532,7 @@ const CORPUS_UNDER = 'test/fixtures/corpus/'
 
 const UP = '../'
 
-const DEPTHS = [2, 1, 3]
+const DEPTHS = [2, 1, 3, 4, 5, 6]
 
 export const fixturesAt = (under: string): string => {
   for (const depth of DEPTHS) {
