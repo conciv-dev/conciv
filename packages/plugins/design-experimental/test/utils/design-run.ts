@@ -28,13 +28,16 @@ import type {Dialect} from '../../src/model/dialect.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
 import type {Mapping, Revision, Standing} from '../../src/model/mapping.js'
 import type {AnyNode, CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
-import type {Tree} from '../../src/model/tree.js'
+import type {Tree, Unread, Unreached, Unserved} from '../../src/model/tree.js'
 import {settleTarget} from '../../src/pairing/settle.js'
 import {GET_DEADLINE, MEASURED_TOLERANCES, NO_DIALECT, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
 import type {Edit} from './bench/service.js'
+import {readRunScore, writtenRate, writtenReach, type RunScore} from './bench/run-score.js'
+import type {ChosenStrategies} from '../../src/services/chosen.js'
 import {Measurer} from '../../src/services/measurer.js'
+import type {Pairing} from '../../src/services/pair.js'
 import {StoreDb} from '../../src/store/mapping-store.js'
 import {runs, settings} from '../../src/store/store-schema.js'
 import {readExpressible, type Unexpressible} from '../../src/tools/expressible.js'
@@ -117,6 +120,10 @@ export type RunRecord = {
   readonly counts: Counts
   readonly hints: Readonly<Record<string, number>>
   readonly unexpressible: readonly Unexpressible[]
+  readonly unserved: readonly Unserved[]
+  readonly unreached: readonly Unreached[]
+  readonly unread: Unread | null
+  readonly score: RunScore
   readonly verdict: Verdict
   readonly findings: readonly Finding[]
   readonly targets: readonly Target[]
@@ -592,6 +599,18 @@ const runDesign = (spoken: Spoken) =>
     const row: RunRow | undefined = held === undefined ? undefined : {...held.settings, ...held.runs}
     if (row === undefined) return yield* Effect.fail(designErrors.STORE({detail: 'no run row names this revision'}))
     const taken = new Set(mapping.edges.map((edge) => edge.right.key))
+    const stood = {
+      matched: standing(mapping, 'matched'),
+      tentative: standing(mapping, 'tentative'),
+      lost: standing(mapping, 'lost'),
+      orphan: standing(mapping, 'orphan'),
+    }
+    const verdicted = {
+      honoured: deltas.filter((delta) => delta.honoured === 'honoured').length,
+      violated: scored.counts.current.much,
+      advisory: scored.counts.current.noticeably,
+      absent: expressible.hints.length - deltas.length,
+    }
     return {
       revision: mapping.revision,
       route: input.route,
@@ -602,15 +621,28 @@ const runDesign = (spoken: Spoken) =>
       paired: settled.paired,
       complete: settled.complete,
       edges: mapping.edges.length,
-      matched: standing(mapping, 'matched'),
-      tentative: standing(mapping, 'tentative'),
-      lost: standing(mapping, 'lost'),
-      orphan: standing(mapping, 'orphan'),
+      matched: stood.matched,
+      tentative: stood.tentative,
+      lost: stood.lost,
+      orphan: stood.orphan,
       unpairedLeft: Object.keys(design.byKey).length - mapping.edges.length,
       unpairedRight: page === null ? NONE : Object.keys(page.byKey).filter((key) => !taken.has(key)).length,
       counts: scored.counts.current,
       hints: countHints(expressible.hints),
       unexpressible: expressible.unexpressible,
+      unserved: settled.unserved,
+      unreached: settled.unreached,
+      unread: design.unread ?? null,
+      score: readRunScore({
+        stood,
+        verdicted,
+        reach: {
+          unserved: settled.unserved.length,
+          unreached: settled.unreached.length,
+          unread: design.unread?.facts.length ?? NONE,
+          unexpressible: expressible.unexpressible.length,
+        },
+      }),
       verdict: coverageScorer.verdict(scored),
       findings: deltas
         .map((delta): Finding => ({
@@ -643,14 +675,22 @@ export type Differential = {
   readonly deviated: RunRecord
 }
 
+export type Knobs = {readonly pairing: Pairing; readonly chosen: ChosenStrategies}
+
 const runIn = (input: {
   readonly project: string
   readonly directory: string
   readonly run: RunInput
   readonly deviation: Deviation | null
   readonly dialect: Dialect | null
+  readonly knobs?: Knobs
 }) => {
-  const services = corpusSettleServices({project: input.project, directory: input.directory})
+  const services = corpusSettleServices({
+    project: input.project,
+    directory: input.directory,
+    pairing: input.knobs?.pairing,
+    chosen: input.knobs?.chosen,
+  })
   return runDesign({run: input.run, dialect: input.dialect}).pipe(
     Effect.provideService(Measurer, deviatedMeasurer(input.deviation)),
     Effect.provide(services),
@@ -662,6 +702,7 @@ export const baselineDesign = (input: {
   readonly project: string
   readonly directory: string
   readonly run: RunInput
+  readonly knobs?: Knobs
 }): Promise<RunRecord> => Effect.runPromise(runIn({...input, deviation: null, dialect: null}).pipe(Effect.orDie))
 
 export const sweepDesign = (input: {
@@ -814,6 +855,14 @@ export const formatRun = (record: RunRecord): string =>
     `design ${record.facts.designHash.slice(0, 12)} page ${record.facts.pageHash.slice(0, 12)}`,
     `solve edges=${record.edges} matched=${record.matched} tentative=${record.tentative} lost=${record.lost} orphan=${record.orphan} unpaired=${record.unpairedLeft}/${record.unpairedRight} complete=${String(record.complete)}`,
     `scored much=${record.counts.much} noticeably=${record.counts.noticeably} pins=${record.counts.pins} other=${record.counts.other}`,
+    `score key=${writtenRate(record.score.key)} decided=${writtenRate(record.score.decided)} agreed=${writtenRate(record.score.agreed)}`,
+    `reach ${writtenReach(record.score.reach)}`,
+    ...record.unserved.map(
+      (width) =>
+        `  unserved ${String(width.width)}px, served ${width.instead === null ? 'nothing instead' : `${String(width.instead)}px instead`}: ${width.reason}`,
+    ),
+    ...record.unreached.map((door) => `  unreached ${door.door}: ${door.reason}`),
+    ...(record.unread === null ? [] : [`  unread ${record.unread.facts.join(', ')}: ${record.unread.reason}`]),
     `hints ${Object.entries(record.hints)
       .map(([kind, count]) => `${kind}=${count}`)
       .join(' ')}`,

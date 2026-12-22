@@ -5,27 +5,12 @@ import {evlogLoggerLayer} from '@internal/log'
 import {startLogger} from '@internal/log/server'
 import {Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../src/errors/errors.js'
-import {nearestCandidates} from '../src/pairing/candidates.js'
+import type {DesignError} from '../src/errors/errors.js'
 import {compositionsFrom, pairingOptions} from '../src/pairing/composition.js'
-import {blendNearness, foldFraming} from '../src/pairing/geometry.js'
-import {kindMatchers} from '../src/pairing/pair.js'
-import {designStrategies, GUMTREE} from '../src/pairing/registry.js'
-import {chosenScorer} from '../src/pairing/scorer.js'
-import {bandStabiliser} from '../src/pairing/stabiliser.js'
-import {
-  blendedParts,
-  nameComposition,
-  readChosen,
-  readCovers,
-  readFramings,
-  type Compositions,
-  type Slot,
-  type Strategies,
-} from '../src/pairing/strategies.js'
-import type {Pairing} from '../src/services/pair.js'
-import type {Solver} from '../src/services/solver.js'
+import {designStrategies} from '../src/pairing/registry.js'
+import {readChosen, type Slot, type Strategies} from '../src/pairing/strategies.js'
 import {corpusBench} from '../test/utils/bench/bench.js'
+import {pairingFrom} from '../test/utils/bench/pairing-from.js'
 import type {Contest, Corpus, Edit, Placed, Report} from '../test/utils/bench/service.js'
 import {loadCorpus} from '../test/utils/corpus/corpus.js'
 
@@ -50,39 +35,6 @@ type ContestFile = z.infer<typeof ContestFileSchema>
 const readContestFile = (file: string): ContestFile => ContestFileSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
 
 const NO_EDITS: readonly Edit[] = []
-
-const readSolver = (composed: Compositions['assignment']): Effect.Effect<Solver, DesignError> => {
-  const [part] = blendedParts(composed)
-  return part === undefined
-    ? Effect.fail(designErrors.COMPOSITION_REFUSED({slot: 'assignment', detail: 'the slot holds no strategy'}))
-    : Effect.succeed(part.use)
-}
-
-const pairingFrom = (input: {
-  readonly compositions: Compositions
-  readonly strategies: Strategies
-}): Effect.Effect<Pairing, DesignError> =>
-  Effect.gen(function* wire() {
-    const {compositions, strategies} = input
-    const tree = strategies.named('structure', GUMTREE)
-    return {
-      matchers: kindMatchers({
-        structure: {named: compositions.structure[0].strategy.name, use: compositions.structure[0].strategy.use},
-        tree: tree === null ? null : {named: tree.name, use: tree.use},
-        naming: {named: compositions.naming[0].strategy.name, use: compositions.naming[0].strategy.use},
-      }),
-      candidates: nearestCandidates,
-      scorer: chosenScorer({
-        text: compositions.text[0].strategy.use,
-        nearness: blendNearness(blendedParts(compositions.nearness)),
-        frame: foldFraming(readFramings(compositions.nearness)),
-        shown: nameComposition(compositions.nearness),
-      }),
-      solver: yield* readSolver(compositions.assignment),
-      covers: readCovers(compositions.assignment),
-      stabiliser: bandStabiliser,
-    }
-  })
 
 type Side = {
   readonly named: Readonly<Record<Slot, string>>
