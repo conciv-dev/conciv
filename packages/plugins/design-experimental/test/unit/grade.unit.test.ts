@@ -79,6 +79,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
   const departs = (hint: Hint, design: string, page: string, observed: string): Delta => ({
     pair: pair(design, page),
+    stands: 'equivalent',
     address: {names: 'node', node: {model: 'dom', key: page}},
     hint,
     honoured: 'violated',
