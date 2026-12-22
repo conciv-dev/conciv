@@ -52,15 +52,16 @@ const countsSpacing = (property: string): boolean => readRoles(property).include
 
 type Named = {readonly entry: TokenEntry; readonly off: number}
 
+const colourTokens = (dialect: Dialect): readonly TokenEntry[] =>
+  dialect.tokens.filter((token) => token.roles.includes(COLOUR))
+
 const nearestColour = (input: {readonly lab: Lab; readonly dialect: Dialect}): Named | null =>
-  input.dialect.tokens
-    .filter((token) => token.roles.includes(COLOUR))
-    .reduce<Named | null>((best, entry) => {
-      const at = readLab(entry.value)
-      if (at === null) return best
-      const off = deltaE2000(at, input.lab)
-      return best === null || off < best.off ? {entry, off} : best
-    }, null)
+  colourTokens(input.dialect).reduce<Named | null>((best, entry) => {
+    const at = readLab(entry.value)
+    if (at === null) return best
+    const off = deltaE2000(at, input.lab)
+    return best === null || off < best.off ? {entry, off} : best
+  }, null)
 
 const COLOUR_DELTA_E = MEASURED_TOLERANCES.color.flatAreaDeltaE2000
 
@@ -85,6 +86,25 @@ const boundFloor = (input: {readonly property: string; readonly variable: string
   return `the design binds ${property} to the variable ${variable}, so the two were compared at ${BOUND_DELTA_E} delta E rather than ${COLOUR_DELTA_E} and they are apart by more than one notation of one token; `
 }
 
+const NO_COLOUR_TOKENS = 0
+
+const DELTA_E_PLACES = 1
+
+const whatItWouldTake = (input: {readonly written: string; readonly dialect: Dialect}): string => {
+  const {written, dialect} = input
+  const lab = readLab(written)
+  const nearest = lab === null ? null : nearestColour({lab, dialect})
+  const sighted =
+    nearest === null
+      ? ''
+      : `, the nearest it names being ${nearest.entry.name} at ${nearest.off.toFixed(DELTA_E_PLACES)} delta E`
+  const missing =
+    colourTokens(dialect).length === NO_COLOUR_TOKENS
+      ? 'the project names no color tokens at all'
+      : `the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}${sighted}`
+  return `${missing}, and stating ${written} here takes a color token of ${written} the project does not name`
+}
+
 const resolveColour = (input: {
   readonly color: Components
   readonly property: string
@@ -104,19 +124,27 @@ const resolveColour = (input: {
       departure: null,
       why: `${unread}the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
     }
+  const needed = whatItWouldTake({written, dialect: input.dialect})
   const rendered = namesColour({value: renders, dialect: input.dialect})
-  if (rendered !== null)
+  if (rendered !== null && variable === null)
     return {
       tier: 'escape',
       px: NO_LENGTH,
       departure: {renders, suspect: 'design'},
-      why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}, so the design states a colour this project cannot express while the page states one it can, and the design is the side more likely wrong: leave ${property} on ${rendered.token} until the design is checked`,
+      why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; ${needed}, and the design states ${written} through no variable of its own while the page states a token, so the design is the side more likely wrong`,
+    }
+  if (rendered !== null)
+    return {
+      tier: 'escape',
+      px: NO_LENGTH,
+      departure: {renders, suspect: 'undecided'},
+      why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; ${needed}, and the design states ${written} through a variable of its own, so which of them is wrong is not established here`,
     }
   return {
     tier: 'escape',
     px: NO_LENGTH,
     departure: {renders, suspect: 'undecided'},
-    why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, and the project names no color token within ${COLOUR_DELTA_E} delta E of either, so the two depart and which of them is wrong is not established here`,
+    why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names no color token for either; ${needed}, so the two depart and which of them is wrong is not established here`,
   }
 }
 
