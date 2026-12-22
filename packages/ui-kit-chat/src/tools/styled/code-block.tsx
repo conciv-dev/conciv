@@ -8,6 +8,7 @@ import {chatKitErrors} from '@conciv/errors'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
 import {createReaderInput, SCROLL_END_THRESHOLD_PX} from '../../behaviors/create-reader-input.js'
+import {wheelReachesEnd} from '../../behaviors/wheel-reach.js'
 
 function loadCodeDiffView() {
   return import('./code-diff-view.js')
@@ -238,6 +239,9 @@ function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; li
   const reader = createReaderInput(() => scroller, {
     onInput: () => {
       pinned = false
+    },
+    onWheel: (event, element) => {
+      if (wheelReachesEnd(event, element)) pinned = true
     },
   })
   const atEnd = () =>
