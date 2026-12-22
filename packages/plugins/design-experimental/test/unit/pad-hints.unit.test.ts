@@ -56,6 +56,7 @@ describe('a padding is read from what the page states, side by side', () => {
     variables: {},
     variants: {},
     clips: null,
+    radius: null,
     children: [],
   })
 
@@ -88,6 +89,7 @@ describe('a padding is read from what the page states, side by side', () => {
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [one, other],
     }
     return {root: frame, byKey: {'0:1': frame, '0:2': one, '0:3': other}}

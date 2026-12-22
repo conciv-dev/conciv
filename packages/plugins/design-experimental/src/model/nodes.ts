@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {PercentSchema, RatioSchema} from '../hints/amount.js'
 import type {Flow} from '../hints/flow.js'
 import type {ContainerContext, Declaration} from './declaration.js'
-import type {Axis, Box, Insets, Size} from './geometry.js'
+import type {Axis, Box, Corners, Insets, Size} from './geometry.js'
 import type {Color, FomPaint} from './paint.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {PageStamp} from '../page/stamps.js'
@@ -80,6 +80,7 @@ export type FomNode = Identified & {
   readonly kind: FomKind
   readonly box: Box
   readonly clips: boolean | null
+  readonly radius: Corners | null
   readonly text: TextRun | null
   readonly fills: readonly FomPaint[]
   readonly stroke: FomStroke | null

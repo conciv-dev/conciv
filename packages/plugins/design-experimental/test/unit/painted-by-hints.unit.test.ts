@@ -37,6 +37,7 @@ describe('a pixel the design states a paint for, which the page element does not
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [],
     }
     return {root: frame, byKey: {panel: frame}}

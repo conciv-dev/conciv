@@ -127,6 +127,7 @@ describe('an image the design states is read against the box the page builds for
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [],
     }
     const frame: FomNode = {

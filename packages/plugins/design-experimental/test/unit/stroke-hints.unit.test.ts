@@ -171,6 +171,7 @@ describe('a border and a shadow the design states are read against the page', ()
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [],
     }
     return {root: card, byKey: {'0:1': card}}

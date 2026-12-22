@@ -80,6 +80,8 @@ const FigmaNodeSchema = z.object({
   visible: z.boolean().optional(),
   absoluteBoundingBox: FigmaBoundsSchema.nullish(),
   clipsContent: z.boolean().optional(),
+  cornerRadius: Finite.optional(),
+  rectangleCornerRadii: z.array(Finite).optional(),
   characters: z.string().optional(),
   style: FigmaStyleSchema.optional(),
   fills: z.array(FigmaPaintSchema).optional(),

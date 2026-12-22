@@ -26,6 +26,7 @@ describe('a region the check could not set up', () => {
     variables: {},
     variants: {},
     clips: null,
+    radius: null,
     children: [],
   }
 

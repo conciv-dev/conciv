@@ -31,6 +31,7 @@ describe('the Figma desktop server is a second design source', () => {
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children: [],
     },
     byKey: {},

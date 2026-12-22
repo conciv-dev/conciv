@@ -28,7 +28,9 @@ import {
   formatRun,
   movedBetween,
   printRecord,
+  spokenDialect,
   sweepDesign,
+  testRun,
   type Channel,
   type Deviation,
   type Finding,
@@ -126,6 +128,14 @@ describe('the check reports where the page departs from the design it was built 
     },
   })
 
+  const AGREEING_RADIUS = '20px'
+
+  const DEPARTING_RADIUS = '32px'
+
+  const reshaped = (page: string): Deviation => ({
+    restyle: {key: page, styles: [{property: 'border-radius', value: DEPARTING_RADIUS}], moves: 'none', by: 0},
+  })
+
   const STATED_SHADOW = 'rgb(1, 5, 17) 0px 8px 28px 0px'
 
   const DEPARTING_SHADOW = 'rgb(1, 5, 17) 0px 8px 40px 0px'
@@ -150,6 +160,7 @@ describe('the check reports where the page departs from the design it was built 
     media: NO_GROUND,
     bleed: NO_GROUND,
     stroke: [{property: 'border-width', value: AGREEING_BORDER}],
+    radius: [{property: 'border-radius', value: AGREEING_RADIUS}],
     effect: [{property: 'box-shadow', value: STATED_SHADOW}],
     'painted-by': NO_GROUND,
   }
@@ -169,11 +180,12 @@ describe('the check reports where the page departs from the design it was built 
       media: refitted,
       bleed: pulledInside,
       stroke: redrawn,
+      radius: reshaped,
       effect: recast,
       'painted-by': (page, parents) => paintedNearer(parents[page] ?? ''),
     }
 
-  const INK: Dialect = {
+  const INK: Dialect = spokenDialect({
     tokens: [
       {
         name: '--ink',
@@ -186,16 +198,13 @@ describe('the check reports where the page departs from the design it was built 
       },
     ],
     utilities: [],
-    scale: null,
-    authored: (token) => `var(${token})`,
-    containerQueries: false,
-  }
+  })
 
   const WRITTEN_WIDTH = 0.6
 
   const EDGE_COLOURS: readonly string[] = ['#aeb9e1', '#343b4f', '#7e89ac', '#0b1739', '#e9eaf3', '#05c168']
 
-  const EDGES: Dialect = {
+  const EDGES: Dialect = spokenDialect({
     tokens: EDGE_COLOURS.map((value, at) => ({
       name: `--edge-${String(at)}`,
       value,
@@ -216,14 +225,11 @@ describe('the check reports where the page departs from the design it was built 
         source: 'the channel that proves a stroke is scored',
       },
     ],
-    scale: null,
-    authored: (token) => `var(${token})`,
-    containerQueries: false,
-  }
+  })
 
   const CAST_LENGTHS: readonly number[] = [0, 8, 28]
 
-  const SHADES: Dialect = {
+  const SHADES: Dialect = spokenDialect({
     tokens: [
       {
         name: '--shade',
@@ -244,10 +250,22 @@ describe('the check reports where the page departs from the design it was built 
       px,
       source: 'the channel that proves an effect is scored',
     })),
-    scale: null,
-    authored: (token) => `var(${token})`,
-    containerQueries: false,
-  }
+  })
+
+  const ROUNDS: Dialect = spokenDialect({
+    tokens: [
+      {
+        name: '--radius-lg',
+        value: AGREEING_RADIUS,
+        scheme: 'any',
+        condition: '',
+        roles: ['radius'],
+        source: 'the channel that proves a corner radius is scored',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+  })
 
   const dialects: Readonly<Record<Channel, Dialect | null>> = {
     retext: null,
@@ -263,6 +281,7 @@ describe('the check reports where the page departs from the design it was built 
     media: null,
     bleed: null,
     stroke: EDGES,
+    radius: ROUNDS,
     effect: SHADES,
     'painted-by': null,
   }
@@ -281,6 +300,7 @@ describe('the check reports where the page departs from the design it was built 
     media: REUSED_WHERE_THE_PAGE_HASH_READS_THE_DOM_ALONE,
     bleed: BEYOND_BASELINE,
     stroke: BEYOND_BASELINE,
+    radius: BEYOND_BASELINE,
     effect: BEYOND_BASELINE,
     'painted-by': BEYOND_BASELINE,
   }
@@ -301,6 +321,7 @@ describe('the check reports where the page departs from the design it was built 
     media: DEPARTS,
     bleed: DEPARTS,
     stroke: DEPARTS,
+    radius: DEPARTS,
     effect: DEPARTS,
     'painted-by': CARRIES_ITS_PAINT_FROM_ABOVE,
   }
@@ -329,6 +350,7 @@ describe('the check reports where the page departs from the design it was built 
         'paint',
         'align',
         'media',
+        'radius',
       ],
     },
     {
@@ -435,13 +457,7 @@ describe('the check reports where the page departs from the design it was built 
 
   for (const target of TARGETS)
     it(`settles ${target.named} as its own baseline, then reports for each of a ${target.channels.join(', a ')} whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched`, async () => {
-      const run = {
-        route: target.route,
-        design: target.design,
-        by: 'test' as const,
-        channels: target.channels,
-        widths: PAGE_WIDTHS,
-      }
+      const run = testRun({route: target.route, design: target.design, channels: target.channels})
       const baseline = await baselineDesign({
         project: PROJECT,
         directory: tempDir('design-thesis-baseline-'),
@@ -545,7 +561,7 @@ describe('a gap the project authors in a bracket is expressed, and one it author
     restyle: {key: page, styles: [{property: 'column-gap', value: SPREAD_TO}], moves: 'spread', by: SPREAD_BY},
   })
 
-  const BRACKETED: Dialect = {
+  const BRACKETED: Dialect = spokenDialect({
     tokens: [],
     utilities: [
       {
@@ -558,12 +574,10 @@ describe('a gap the project authors in a bracket is expressed, and one it author
         source: 'the channel that proves a bracket utility is a vocabulary and not a defect',
       },
     ],
-    scale: null,
     authored: () => null,
-    containerQueries: false,
-  }
+  })
 
-  const RAW: Dialect = {
+  const RAW: Dialect = spokenDialect({
     tokens: [
       {
         name: '--gap',
@@ -576,19 +590,11 @@ describe('a gap the project authors in a bracket is expressed, and one it author
       },
     ],
     utilities: [],
-    scale: null,
     authored: () => STATED_GAP,
-    containerQueries: false,
-  }
+  })
 
   it('reads a bracket utility as the amount a gap names, and states a token whose authored form is a raw length as unexpressible while the rest of the answer stands', async () => {
-    const run = {
-      route: '/chal1-figma3',
-      design: {file: 'figma3-tagged-nodes', node: '0:1'} as DesignRef,
-      by: 'test' as const,
-      channels: [GAP],
-      widths: PAGE_WIDTHS,
-    }
+    const run = testRun({route: '/chal1-figma3', design: {file: 'figma3-tagged-nodes', node: '0:1'}, channels: [GAP]})
     const found = await baselineDesign({
       project: PROJECT,
       directory: tempDir('design-vocabulary-target-'),
@@ -813,23 +819,21 @@ describe('a colour the project cannot express is reported against the colour the
     restyle: {key: page, styles: [{property: PAINTS, value: RENDERED}], moves: 'none', by: 0},
   })
 
-  const speaking = (name: string, value: string): Dialect => ({
-    tokens: [
-      {
-        name,
-        value,
-        scheme: 'any',
-        condition: '',
-        roles: ['color'],
-        source: 'the case that proves a colour departure names what the page renders',
-        from: 'parsed',
-      },
-    ],
-    utilities: [],
-    scale: null,
-    authored: (token) => `var(${token})`,
-    containerQueries: false,
-  })
+  const speaking = (name: string, value: string): Dialect =>
+    spokenDialect({
+      tokens: [
+        {
+          name,
+          value,
+          scheme: 'any',
+          condition: '',
+          roles: ['color'],
+          source: 'the case that proves a colour departure names what the page renders',
+          from: 'parsed',
+        },
+      ],
+      utilities: [],
+    })
 
   it('names what the page renders beside what the design states, calls the design the suspect side where the project names the page colour and not the design one, and leaves which side is wrong unestablished where it names neither', async () => {
     const run = {

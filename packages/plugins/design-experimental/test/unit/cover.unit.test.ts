@@ -41,6 +41,7 @@ describe('the canonicalization', () => {
       variables: {},
       variants: {},
       clips: null,
+      radius: null,
       children,
     })
     const readTree = <N extends {readonly key: string; readonly children: readonly N[]}>(root: N): Tree<N> => {

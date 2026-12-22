@@ -20,7 +20,7 @@ import {
   type FomStrokeAlign,
   type Mark,
 } from '../../../src/model/nodes.js'
-import type {Insets} from '../../../src/model/geometry.js'
+import {readCornersBy, statesACorner, type Corner, type Corners, type Insets} from '../../../src/model/geometry.js'
 import type {Color, FomPaint, FomPaintStop} from '../../../src/model/paint.js'
 import type {Tree} from '../../../src/model/tree.js'
 import {readTextCase, type TextRun} from '../../../src/model/typography.js'
@@ -72,6 +72,8 @@ const EffectRowSchema = z.object({
 
 const StrokeSidesSchema = z.tuple([z.number(), z.number(), z.number(), z.number()])
 
+const CornerRadiiSchema = z.tuple([z.number(), z.number(), z.number(), z.number()])
+
 const FontSchema = z.object({
   size: z.number(),
   family: z.string(),
@@ -105,6 +107,7 @@ const FomRowSchema = z.object({
   strokeWeight: z.number().optional(),
   strokeAlign: z.string().optional(),
   strokeSides: StrokeSidesSchema.optional(),
+  radius: z.union([z.number(), CornerRadiiSchema]).optional(),
   effects: z.array(EffectRowSchema).optional(),
   opacity: z.number().optional(),
   image: z.boolean().optional(),
@@ -244,6 +247,16 @@ const readStrokeSides = (row: FomRow): Insets | null => {
   if (held === undefined) return null
   const [top, right, bottom, left] = held
   return {top, right, bottom, left}
+}
+
+const CORNER_AT: Readonly<Record<Corner, number>> = {'top-left': 0, 'top-right': 1, 'bottom-right': 2, 'bottom-left': 3}
+
+const readCorners = (row: FomRow): Corners | null => {
+  const held = row.radius
+  if (held === undefined) return null
+  if (typeof held === 'number') return readCornersBy(() => held)
+  const stated = readCornersBy((corner) => held[CORNER_AT[corner]] ?? null)
+  return statesACorner(stated) ? stated : null
 }
 
 const readStroke = (row: FomRow): FomStroke | null => {
@@ -428,6 +441,7 @@ const fomTree = (rows: readonly FomRow[]): Tree<FomNode> =>
         kind: readFomKind(row),
         box: row.box,
         clips: row.clips ?? false,
+        radius: readCorners(row),
         text: readTextRun(row),
         fills: [...(row.fills ?? []).flatMap(readPaint), ...readImagePaint(row)],
         stroke: readStroke(row),

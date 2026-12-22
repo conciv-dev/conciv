@@ -41,6 +41,7 @@ const FOM_SURGERY: Surgery<FomNode> = {
     variables: {},
     variants: {},
     clips: null,
+    radius: null,
     children: [node],
   }),
 }

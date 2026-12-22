@@ -9,3 +9,18 @@ export type Insets = {readonly top: number; readonly right: number; readonly bot
 export const INSET_SIDES = ['top', 'right', 'bottom', 'left'] as const
 
 export type InsetSide = (typeof INSET_SIDES)[number]
+
+export const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const
+
+export type Corner = (typeof CORNERS)[number]
+
+export type Corners = Readonly<Record<Corner, number | null>>
+
+export const readCornersBy = (read: (corner: Corner) => number | null): Corners => ({
+  'top-left': read('top-left'),
+  'top-right': read('top-right'),
+  'bottom-right': read('bottom-right'),
+  'bottom-left': read('bottom-left'),
+})
+
+export const statesACorner = (corners: Corners): boolean => CORNERS.some((corner) => corners[corner] !== null)

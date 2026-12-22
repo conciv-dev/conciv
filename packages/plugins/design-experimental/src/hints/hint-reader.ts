@@ -18,12 +18,24 @@ import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import type {Effect} from './effect.js'
 import type {Media} from './media.js'
+import type {CornerRadius, Radius} from './radius.js'
 import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type} from './type.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {FomPaint, Surface} from '../model/paint.js'
-import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
+import {
+  CORNERS,
+  readCornersBy,
+  INSET_SIDES,
+  statesACorner,
+  type Axis,
+  type Box,
+  type Corner,
+  type Corners,
+  type InsetSide,
+  type Insets,
+} from '../model/geometry.js'
 import {COVER_ANCHOR, type Edge} from '../model/edge.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {
@@ -613,6 +625,118 @@ const readType = (input: {
   return [type]
 }
 
+export const BORDER_RADIUS = 'border-radius'
+
+export const cornerProperty = (corner: Corner): string => `border-${corner}-radius`
+
+const ELLIPTICAL = '/'
+
+const readShorthandCorners = (value: string): Corners | null => {
+  if (value.includes(ELLIPTICAL)) return null
+  const parts = value.trim().split(WHITESPACE)
+  const lengths = parts.flatMap((part) => {
+    const px = readLengthPx(part)
+    return px === null ? [] : [px]
+  })
+  if (lengths.length !== parts.length) return null
+  const [first, second, third, fourth] = lengths
+  if (first === undefined) return null
+  return {
+    'top-left': first,
+    'top-right': second ?? first,
+    'bottom-right': third ?? first,
+    'bottom-left': fourth ?? second ?? first,
+  }
+}
+
+export const readPageCorners = (style: CssomNode | null): Corners | null => {
+  if (style === null) return null
+  const shorthand = style.properties[BORDER_RADIUS]
+  const every = shorthand === undefined ? null : readShorthandCorners(shorthand)
+  const read = readCornersBy((corner) => {
+    const own = style.properties[cornerProperty(corner)]
+    const px = own === undefined ? null : readLengthPx(own)
+    return px ?? every?.[corner] ?? null
+  })
+  return statesACorner(read) ? read : null
+}
+
+type StatedCorner = {readonly corner: Corner; readonly px: number}
+
+const departsAt = (input: {readonly stated: Corners; readonly built: Corners; readonly corner: Corner}): boolean => {
+  const design = input.stated[input.corner]
+  const page = input.built[input.corner]
+  return design !== null && page !== null && Math.abs(page - design) > lengthPx
+}
+
+const sameAmount = (named: readonly StatedCorner[], first: StatedCorner): boolean =>
+  named.every((one) => Math.abs(one.px - first.px) <= lengthPx)
+
+const readRounded = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | null
+}): readonly Hint[] => {
+  const stated = input.node.radius
+  const built = readPageCorners(input.style)
+  if (stated === null || built === null) return []
+  if (!CORNERS.some((corner) => departsAt({stated, built, corner}))) return []
+  const named = CORNERS.flatMap((corner): readonly StatedCorner[] => {
+    const px = stated[corner]
+    return px === null ? [] : [{corner, px}]
+  })
+  const [first] = named
+  if (first === undefined) return []
+  const readAmount = (px: number, property: string): Amounted | null =>
+    readAmounted({
+      resolved: input.reading.resolver.resolve({
+        value: {property, px},
+        dialect: input.reading.dialect,
+        unit: input.reading.unit,
+      }),
+      target: input.target,
+      design: input.design,
+      property,
+    })
+  const roundedBy = (px: number, property: string): Token | Escape | null => {
+    const amounted = readAmount(px, property)
+    if (amounted === null) return null
+    if ('escape' in amounted) return amounted.escape
+    if (typeof amounted.amount === 'string')
+      return escapes({
+        target: input.target,
+        design: input.design,
+        property,
+        px,
+        why: `the project answers ${property} with ${amounted.amount}, a relation, and a corner radius is a token`,
+      })
+    return amounted.amount
+  }
+  if (named.length === CORNERS.length && sameAmount(named, first)) {
+    const every = roundedBy(first.px, BORDER_RADIUS)
+    if (every === null) return []
+    if ('kind' in every) return [every]
+    const radius: Radius = {kind: 'radius', target: input.target, design: input.design, corners: every}
+    return [radius]
+  }
+  const asked = named.map((one) => ({one, said: roundedBy(one.px, cornerProperty(one.corner))}))
+  const refused = asked.flatMap(({said}) => (said !== null && 'kind' in said ? [said] : []))
+  const corners = asked.flatMap(({one, said}): readonly CornerRadius[] =>
+    said !== null && !('kind' in said) ? [{corner: one.corner, radius: said}] : [],
+  )
+  const [stand] = corners
+  if (stand === undefined) return refused
+  const radius: Radius = {
+    kind: 'radius',
+    target: input.target,
+    design: input.design,
+    corners: [stand, ...corners.slice(ONCE)],
+  }
+  return [...refused, radius]
+}
+
 const readSays = (input: {
   readonly target: Ref
   readonly design: Ref
@@ -1109,6 +1233,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readPaint({reading, target, design, node, style}),
       ...readMedia({reading, target, design, node, dom}),
       ...readStroke({reading, target, design, node, style}),
+      ...readRounded({reading, target, design, node, style}),
       ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
       ...readControl({target, design, node, dom}),
