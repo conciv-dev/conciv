@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {Axis, Insets, InsetSide, Size} from '../model/geometry.js'
+import type {Axis, Insets, InsetSide, Padding, Size} from '../model/geometry.js'
 import type {AutoLayout, FomGrowth, FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 
@@ -25,7 +25,14 @@ const NONE = 0
 const ONE = 1
 const HALVES = 2
 
-const NO_PADDING: Insets = {top: 0, right: 0, bottom: 0, left: 0}
+const UNREAD_HOLDS_NOTHING_OPEN = 0
+
+const readLaidOutPad = (padding: Padding | null): Insets => ({
+  top: padding?.top ?? UNREAD_HOLDS_NOTHING_OPEN,
+  right: padding?.right ?? UNREAD_HOLDS_NOTHING_OPEN,
+  bottom: padding?.bottom ?? UNREAD_HOLDS_NOTHING_OPEN,
+  left: padding?.left ?? UNREAD_HOLDS_NOTHING_OPEN,
+})
 
 const MAIN: Readonly<Record<Axis, Dimension>> = {row: 'w', column: 'h'}
 const CROSS: Readonly<Record<Axis, Dimension>> = {row: 'h', column: 'w'}
@@ -224,7 +231,7 @@ const evaluateLaidOut = (input: {
   readonly found: Unevaluable[]
 }): FomNode => {
   const {node, layout, assigned, found} = input
-  const pad = layout.padding ?? NO_PADDING
+  const pad = readLaidOutPad(layout.padding)
   const gap = layout.gap ?? NONE
   const width = assigned.w ?? (growthOn(node, 'w') === 'hug' ? null : node.box.w)
   const height = assigned.h ?? (growthOn(node, 'h') === 'hug' ? null : node.box.h)

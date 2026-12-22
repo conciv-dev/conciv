@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {PercentSchema, RatioSchema} from '../hints/amount.js'
 import type {Flow} from '../hints/flow.js'
 import type {ContainerContext, Declaration} from './declaration.js'
-import type {Axis, Box, Corners, Insets, Size} from './geometry.js'
+import type {Axis, Box, Corners, Insets, Padding, Size} from './geometry.js'
 import type {Color, FomPaint} from './paint.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {PageStamp} from '../page/stamps.js'
@@ -23,7 +23,7 @@ export type FomKind = 'frame' | 'group' | 'text' | 'vector' | 'image' | 'instanc
 export type AutoLayout = {
   readonly axis: Axis
   readonly gap: number | null
-  readonly padding: Insets | null
+  readonly padding: Padding | null
   readonly align: Flow['align']
   readonly justify: Flow['justify']
   readonly wrap: boolean

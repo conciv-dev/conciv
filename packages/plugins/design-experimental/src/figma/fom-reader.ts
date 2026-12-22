@@ -1,5 +1,13 @@
 import {mintFingerprint} from '../model/fingerprint.js'
-import {readCornersBy, statesACorner, type Box, type Corner, type Corners, type Insets} from '../model/geometry.js'
+import {
+  readCornersBy,
+  statesACorner,
+  type Box,
+  type Corner,
+  type Corners,
+  type Insets,
+  type Padding,
+} from '../model/geometry.js'
 import {
   readReflowStatement,
   type AutoLayout,
@@ -29,7 +37,8 @@ import {
   type FigmaStyle,
 } from './figma-schema.js'
 
-const UNMEASURED = 0
+const UNREAD = null
+const OMITTED_IS_NOTHING = 0
 const REGULAR_WEIGHT = 400
 const PERCENT = 100
 const DEGREES = 180
@@ -237,8 +246,8 @@ const readTypography = (style: FigmaStyle, size: number): Typography => ({
   size,
   lineHeight: readLineHeight(style, size),
   letterSpacing: style.letterSpacing ?? 0,
-  capHeight: UNMEASURED,
-  baseline: UNMEASURED,
+  capHeight: UNREAD,
+  baseline: UNREAD,
 })
 
 const readTextRun = (node: FigmaNode): TextRun | null => {
@@ -263,11 +272,11 @@ const readCorners = (node: FigmaNode): Corners | null => {
   return every === undefined ? null : readCornersBy(() => every)
 }
 
-const readPadding = (node: FigmaNode): Insets => ({
-  top: node.paddingTop ?? 0,
-  right: node.paddingRight ?? 0,
-  bottom: node.paddingBottom ?? 0,
-  left: node.paddingLeft ?? 0,
+const readPadding = (node: FigmaNode): Padding => ({
+  top: node.paddingTop ?? OMITTED_IS_NOTHING,
+  right: node.paddingRight ?? OMITTED_IS_NOTHING,
+  bottom: node.paddingBottom ?? OMITTED_IS_NOTHING,
+  left: node.paddingLeft ?? OMITTED_IS_NOTHING,
 })
 
 const readAutoLayout = (node: FigmaNode): AutoLayout | null => {

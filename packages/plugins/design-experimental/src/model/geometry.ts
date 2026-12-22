@@ -10,6 +10,10 @@ export const INSET_SIDES = ['top', 'right', 'bottom', 'left'] as const
 
 export type InsetSide = (typeof INSET_SIDES)[number]
 
+export type Padding = Readonly<Record<InsetSide, number | null>>
+
+export const statesASide = (padding: Padding): boolean => INSET_SIDES.some((side) => padding[side] !== null)
+
 export const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const
 
 export type Corner = (typeof CORNERS)[number]

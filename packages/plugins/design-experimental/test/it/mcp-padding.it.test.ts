@@ -22,8 +22,8 @@ describe('a padding the Figma desktop door never states is unread, not a padding
     ).toBeNull()
     expect(
       tree.byKey['2682:18696']?.autoLayout?.padding,
-      'the header above it states px-64, so the reading that does exist is not lost with the one that does not, and the two sides it says nothing about still read zero, which is the half of this a per-side reading still owes',
-    ).toEqual({top: 0, right: 64, bottom: 0, left: 64})
+      'the header above it states px-64 and no py, so the two sides it states are read and the two it says nothing about are unread rather than a stated nothing',
+    ).toEqual({top: null, right: 64, bottom: null, left: 64})
     expect(
       tree.byKey['2682:18698']?.autoLayout?.padding,
       'the badge itself states px-12 and py-4, and a frame stating a padding on every side reads it on every side',
