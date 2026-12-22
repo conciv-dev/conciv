@@ -13,7 +13,7 @@ import {keysKnown, mappingOfKind, type Mapping} from '../model/mapping.js'
 import type {DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
-import type {Tree, Unreached} from '../model/tree.js'
+import {NOTHING_UNREAD, type Tree, type Unreached} from '../model/tree.js'
 import {EVERY_WIDTH} from '../pairing/governs.js'
 import {CHECK_DEADLINE, MEASURED_TOLERANCES, PAGE_WIDTHS, PIXELS_DEADLINE} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
@@ -314,7 +314,7 @@ export const designCheckTool = (input: {
         pending: [...measured.pending],
         unserved: [...measured.unserved],
         unreached: [...read.unreached],
-        unread: tree?.unread ?? null,
+        unread: [...(tree?.unread ?? NOTHING_UNREAD)],
         served: tree?.served ?? null,
       }
       return {output: CheckOutputSchema.parse(output)}

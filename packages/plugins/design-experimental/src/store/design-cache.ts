@@ -9,10 +9,13 @@ import type {FomNode} from '../model/nodes.js'
 import {
   JUST_READ,
   keepServed,
+  keepUnread,
   keepUnreached,
   NOTHING_UNREACHED,
+  NOTHING_UNREAD,
   type Served,
   type Tree,
+  type Unread,
   type Unreached,
 } from '../model/tree.js'
 import {FIGMA_REST_DOOR} from '../shots/design-shots.js'
@@ -27,6 +30,10 @@ export const FACTS_DOOR = 'the design read'
 export const DESIGN_STORE_DOOR = 'the design the store held'
 
 const RECLAIMED = 'it was reclaimed by the sweep at'
+
+const NOTHING_MISSED = 0
+
+const cameBackShort = (said: Unread): boolean => said.how !== 'uncarried'
 
 const UNVERSIONED =
   'it did not answer, so the design the store already held was served without a version check rather than read again'
@@ -190,8 +197,12 @@ export const readFilledDesign = (input: {
 }): Effect.Effect<Tree<FomNode>> =>
   Effect.gen(function* () {
     const {db, ref, tree} = input
-    const {unread} = tree
-    if (unread === undefined) return tree
+    const said = tree.unread ?? NOTHING_UNREAD
+    const missed = said.filter(cameBackShort)
+    const standing = said.filter((one) => !cameBackShort(one))
+    const facts = missed.flatMap((one) => one.facts)
+    const reason = missed.map((one) => one.reason).join('; ')
+    if (missed.length === NOTHING_MISSED) return tree
     const held = yield* readNewestDesign(db, ref)
     if (held === null) {
       const reclaimed = yield* readReclaimedDesign(db, ref)
@@ -203,21 +214,16 @@ export const readFilledDesign = (input: {
     if (frame === null) return tree
     const stored = yield* Effect.try(() => readFomTree(frame)).pipe(Effect.orElseSucceed(() => null))
     if (stored === null) return tree
-    const filled = readFilledTree({live: tree, stored, facts: unread.facts})
+    const filled = readFilledTree({live: tree, stored, facts})
     yield* Log.info('a design read came back without facts the store already held, which supplied them', {
       file: ref.file,
       node: ref.node,
-      facts: unread.facts,
-      reason: unread.reason,
+      facts,
+      reason,
     })
-    return keepServed(
-      keepUnreached(filled, [
-        ...(tree.unreached ?? NOTHING_UNREACHED),
-        {
-          door: FACTS_DOOR,
-          reason: `${unread.reason}; the design the store already held supplied ${unread.facts.join(', ')}`,
-        },
-      ]),
-      tree.served,
-    )
+    const sourced = keepUnreached(filled, [
+      ...(tree.unreached ?? NOTHING_UNREACHED),
+      {door: FACTS_DOOR, reason: `${reason}; the design the store already held supplied ${facts.join(', ')}`},
+    ])
+    return keepServed(keepUnread(sourced, standing), tree.served)
   })

@@ -8,7 +8,7 @@ import type {Tree} from '../../src/model/tree.js'
 import type {DesignSource} from '../../src/services/design-source.js'
 import {buttonRef, picturingMcp, recordedMcp, silentContextMcp} from '../utils/figma-mcp.js'
 import {SHOT_DEADLINE} from '../utils/shots.js'
-import {FIGMA_DESKTOP_DOOR} from '../../src/figma/mcp-design-source.js'
+import {FIGMA_DESKTOP_DOOR} from '../../src/figma/mcp-server.js'
 
 describe('the Figma desktop server is a second design source', () => {
   const button = buttonRef
@@ -117,8 +117,47 @@ describe('the Figma desktop server is a second design source', () => {
     expect(tree.root.autoLayout).toBeNull()
     expect(tree.root.fills).toEqual([])
     expect(tree.byKey['2423:2758']?.text).toBeNull()
-    expect(tree.unread?.facts).toEqual(['text', 'fills', 'autoLayout'])
-    expect(tree.unread?.reason).toContain('get_design_context')
+    expect(tree.unread?.map((said) => said.how)).toEqual(['uncarried', 'refused'])
+    expect(tree.unread?.[1]?.facts).toEqual(['text', 'fills', 'autoLayout'])
+    expect(tree.unread?.[1]?.reason).toContain('get_design_context')
+  })
+
+  it('states the facts it carries out of no answer at all, so a design that states no stroke reads differently from a door that states nothing about strokes', async () => {
+    const tree = await Effect.runPromise(mcpDesignSource(recordedMcp()).read({ref: button}))
+
+    expect(
+      tree.unread,
+      'every call answered, and the facts get_design_context does not express are still the facts this door did not read',
+    ).toEqual([
+      {
+        facts: ['clips', 'stroke', 'effects', 'opacity', 'reflow', 'sizing', 'constraints'],
+        how: 'uncarried',
+        door: FIGMA_DESKTOP_DOOR,
+        call: 'get_design_context',
+        reason: expect.stringContaining('the REST API reads all seven'),
+      },
+    ])
+
+    expect(
+      {
+        clips: tree.root.clips,
+        stroke: tree.root.stroke,
+        effects: tree.root.effects,
+        opacity: tree.root.opacity,
+        reflow: tree.root.reflow,
+        sizing: tree.root.sizing,
+        constraints: tree.root.constraints,
+      },
+      'each fact the answer names unread is absent on the node, so the field and the statement agree',
+    ).toEqual({
+      clips: null,
+      stroke: null,
+      effects: [],
+      opacity: null,
+      reflow: null,
+      sizing: null,
+      constraints: null,
+    })
   })
 
   it('does not reach for the REST API when only get_design_context is silent', async () => {

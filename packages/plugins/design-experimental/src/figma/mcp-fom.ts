@@ -1,10 +1,11 @@
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box} from '../model/geometry.js'
 import type {FomEffect, FomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
+import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import type {McpStyles} from './mcp-context.js'
 import {readMcpFacts} from './mcp-facts.js'
 import type {McpShape} from './mcp-metadata.js'
+import {FIGMA_DESKTOP_DOOR, type McpTool} from './mcp-server.js'
 
 export type McpAbsence = {
   readonly nodes: number
@@ -13,6 +14,29 @@ export type McpAbsence = {
 }
 
 export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbsence}
+
+const CONTEXT_CALL: McpTool = 'get_design_context'
+
+const UNCARRIED_FACTS: readonly UnreadFact[] = [
+  'clips',
+  'stroke',
+  'effects',
+  'opacity',
+  'reflow',
+  'sizing',
+  'constraints',
+]
+
+const UNCARRIED =
+  'get_design_context states the open document as class names on a React tree, and no clip, stroke, effect, opacity, reflow, growth or constraint anchor is carried out of them, so this door states none of those however fully it answered; the REST API reads all seven'
+
+const uncarriedByTheDesktopDoor = (): Unread => ({
+  facts: [...UNCARRIED_FACTS],
+  how: 'uncarried',
+  door: FIGMA_DESKTOP_DOOR,
+  call: CONTEXT_CALL,
+  reason: UNCARRIED,
+})
 
 const NONE = 0
 
@@ -86,7 +110,7 @@ export const readMcpDesign = (
   const byKey: Record<string, FomNode> = {}
   const tally: Tally = {nodes: NONE, withoutStyles: NONE, textWithoutContent: NONE}
   const root = grown(shape, {x: NONE, y: NONE, w: NONE, h: NONE}, {styles, names, origin: shape.box, byKey, tally})
-  return {tree: {root, byKey}, absence: {...tally}}
+  return {tree: keepUnread({root, byKey}, [uncarriedByTheDesktopDoor()]), absence: {...tally}}
 }
 
 const foundIn = (shapes: readonly McpShape[], node: string): McpShape | null => {

@@ -22,7 +22,7 @@ describe('the tool schemas', () => {
       pending: [{model: 'fom', key: '100-1114'}],
       unserved: [],
       unreached: [],
-      unread: null,
+      unread: [],
       served: {door: 'the Figma REST API', read: 'fresh', age: 0},
       pixels: {
         page: null,
