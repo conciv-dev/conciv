@@ -9,6 +9,12 @@ in. Until it does, `list_tabs` shows the page with `state: "unauthorized"` and n
 nothing can act in it. **This does not need a human.** The engine issues one-time login codes over
 its own rpc, and the CLI wraps that.
 
+The login itself is one command — mint a link and open it. The rest below is just running the host.
+
+```bash
+open "$(pnpm exec conciv auth link http://localhost:<port>/ | jq -r .data.link)"
+```
+
 ## The whole thing
 
 ```bash
@@ -19,18 +25,17 @@ TURBO_CONCURRENCY=70% pnpm exec turbo run build --filter=@conciv/app
 cd apps/examples/<host>
 pnpm dev                       # note the port it prints
 
-# 3. mint a one-time login link for the page
-pnpm exec conciv auth link http://localhost:<port>/
-# {"ok":true,"data":{"link":"http://localhost:<port>/#conciv_otp=884390","expiresAt":...}}
+# 3. log the widget in: mint a one-time link and open it
+open "$(pnpm exec conciv auth link http://localhost:<port>/ | jq -r .data.link)"
+# the link is the page URL with #conciv_otp=<code>; opening it IS the login
 
-# 4. open that link in a browser; opening it IS the login
-#    a persistent profile keeps the trust across runs, so step 3 is not needed every time
-
-# 5. confirm
+# 4. confirm
 #    list_tabs now shows the page with a tab id and state "visible"
 ```
 
-Step 4 from Playwright, with a profile that survives:
+`open` logs in whichever browser the OS opens, which is what a person wants. An agent driving its
+own page opens the link in _that_ browser instead — with a persistent profile, so the trust
+survives and step 3 is not needed next time:
 
 ```js
 import {chromium} from 'playwright'
@@ -58,7 +63,11 @@ will be refused.
 
 Without it, anything that needs a live page — `design_check` against a real route, a capability
 call through `execute_typescript`, a screenshot of the running widget — looks blocked, and gets
-written up as "blocked on widget authorization" when it is four commands.
+written up as "blocked on widget authorization" when it is one command against a server that is
+already running.
+
+`conciv auth link` has no `--open`, so the one command above is a pipe each caller writes out. The
+flag is wanted; it is filed, not built here.
 
 ## Stopping a server
 
