@@ -10,7 +10,7 @@ import {
 } from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
-import type {Escape} from './escape.js'
+import type {Departure, Escape} from './escape.js'
 import type {Align, Bleed, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
@@ -166,8 +166,9 @@ const escapes = (input: {
   readonly design: Ref
   readonly property: string
   readonly px: number
+  readonly departure?: Departure | null
   readonly why: string
-}) => ({kind: 'escape', ...input}) satisfies Escape
+}) => ({kind: 'escape', ...input, departure: input.departure ?? null}) satisfies Escape
 
 const authoredCount = (input: {readonly name: string; readonly multiple: number}): string =>
   input.multiple === ONCE ? `var(${input.name})` : `calc(var(${input.name}) * ${input.multiple})`
@@ -197,6 +198,7 @@ const readAmounted = (input: {
         design: input.design,
         property: input.property,
         px: resolved.px,
+        departure: resolved.departure,
         why: resolved.why,
       }),
     }
@@ -687,7 +689,7 @@ const readPaint = (input: {
   if (scoreColor({design: fill.color, page: built, surface: fill.surface}) !== 'differs') return []
   const property = paintProperty(fill.surface)
   const resolved = input.reading.resolver.resolve({
-    value: {property, color: fill.color},
+    value: {property, color: fill.color, renders: built},
     dialect: input.reading.dialect,
     unit: input.reading.unit,
   })
@@ -698,6 +700,7 @@ const readPaint = (input: {
         design: input.design,
         property,
         px: resolved.px,
+        departure: resolved.departure,
         why: resolved.why,
       }),
     ]
@@ -763,6 +766,12 @@ const strokeUnread = (input: {readonly target: Ref; readonly design: Ref; readon
     why: `the design states a ${input.stroke.weight}px stroke and the page was not read for ${BORDER_WIDTH} or ${BORDER_COLOR}, so neither a departure nor an agreement is established here`,
   })
 
+const paintedEdge = (page: PageStroke): string | null =>
+  INSET_SIDES.reduce<string | null>(
+    (held, side) => held ?? (page.widths[side] > NO_LENGTH ? page.colours[side] : null),
+    null,
+  )
+
 const colourDeparts = (input: {readonly stroke: FomStroke; readonly page: PageStroke}): boolean => {
   const colour = readSolidComponents(input.stroke.paints)
   if (colour === null) return false
@@ -827,7 +836,7 @@ const readStroke = (input: {
   if (colour === null) return unread()
   const ask: Ask = {reading: input.reading, target: input.target, design: input.design}
   const weight = asked(ask, {property: BORDER_WIDTH, px: stroke.weight})
-  const named = asked(ask, {property: BORDER_COLOR, color: colour})
+  const named = asked(ask, {property: BORDER_COLOR, color: colour, renders: paintedEdge(page)})
   if (weight === null || named === null) return []
   if ('escape' in weight) return [weight.escape]
   if ('escape' in named) return [named.escape]
@@ -896,14 +905,20 @@ type ShadowAmounts = {
   readonly color: Token
 }
 
-const readShadowAmounts = (input: {readonly ask: Ask; readonly shadow: FomShadow}): ShadowAmounts | null => {
+const readShadowAmounts = (input: {
+  readonly ask: Ask
+  readonly shadow: FomShadow
+  readonly page: PageShadow
+}): ShadowAmounts | null => {
   const {ask, shadow} = input
   const length = (px: number) => namedAmount(asked(ask, {property: BOX_SHADOW, px}))
   const x = length(shadow.x)
   const y = length(shadow.y)
   const blur = length(shadow.blur)
   const spread = length(shadow.spread)
-  const color = namedAmount(asked(ask, {property: BOX_SHADOW, color: readComponents(shadow.color)}))
+  const color = namedAmount(
+    asked(ask, {property: BOX_SHADOW, color: readComponents(shadow.color), renders: input.page.colour}),
+  )
   if (x === null || y === null || blur === null || spread === null || color === null) return null
   return {x, y, blur, spread, color}
 }
@@ -929,7 +944,7 @@ const readEffect = (input: {
   if (typeof page === 'string') return [escapes({...unsaid, why: page})]
   if (!shadowDeparts({shadow, page})) return []
   const ask: Ask = {reading: input.reading, target: input.target, design: input.design}
-  const named = readShadowAmounts({ask, shadow})
+  const named = readShadowAmounts({ask, shadow, page})
   if (named === null) return [escapes({...unsaid, why: whyNoShadowAmount({reading: input.reading, shadow})})]
   const hint: Effect = {
     kind: 'effect',

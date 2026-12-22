@@ -693,6 +693,7 @@ describe('the check reads a built region against the design it came from', () =>
         design: {model: 'fom', key: '0:1'},
         property: 'padding-left',
         px,
+        departure: null,
         why: 'no token the project names carries this length',
       },
     ]

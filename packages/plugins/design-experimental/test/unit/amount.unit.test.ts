@@ -171,6 +171,7 @@ describe('an amount', () => {
       tier: 'escape',
       px: 8,
       why: 'the project names no spacing token and the design has no unit worth proposing, so gap has none to use',
+      departure: null,
     })
 
     expect(fitUnit([4, 8, 8, 12, 16, 24])).toEqual({base: 4, explained: 6, stated: 6, residuals: []})
