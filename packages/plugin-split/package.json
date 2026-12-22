@@ -1,0 +1,61 @@
+{
+  "name": "@conciv/plugin-split",
+  "version": "0.0.25",
+  "description": "The conciv plugin splitter: reads a plugin's engine part, lifts the functions its hooks inject into the host page, eliminates them from the engine half, and emits the file the page loads, the file the bundler runs and the plugin's own browser bundle.",
+  "keywords": [
+    "build",
+    "conciv",
+    "plugin",
+    "plugins"
+  ],
+  "homepage": "https://conciv.dev",
+  "bugs": "https://github.com/conciv-dev/conciv/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/plugin-split"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./vite": "./dist/vite.js",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "publint": "publint",
+    "attw": "attw --pack . --profile esm-only",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "publint": "catalog:",
+    "tsdown": "catalog:",
+    "tsnapi": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-solid": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "vite": ">=8",
+    "vite-plugin-solid": "^2.11.14"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "conciv": {
+    "testBudget": 11
+  }
+}

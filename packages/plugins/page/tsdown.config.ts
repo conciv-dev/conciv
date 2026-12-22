@@ -1,6 +1,6 @@
 import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
-import {pageHooks} from '@conciv/frontend-plugin-api/vite'
+import {pageHooks} from '@conciv/plugin-split/vite'
 
 export default defineConfig({
   entry: ['src/page.ts', 'src/engine-builtins.ts', 'src/builtins.ts', 'src/test-utils.ts'],

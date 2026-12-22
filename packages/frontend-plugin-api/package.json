@@ -26,7 +26,6 @@
     "./host": "./dist/host.js",
     "./page": "./dist/page.js",
     "./page-hooks": "./dist/page-hooks.js",
-    "./vite": "./dist/vite.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -61,13 +60,11 @@
     "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plugin-solid": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
     "solid-js": "^1.9.13",
-    "vite": ">=8",
-    "vite-plugin-solid": "^2.11.14"
+    "vite": ">=8"
   },
   "peerDependenciesMeta": {
     "vite": {

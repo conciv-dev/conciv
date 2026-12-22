@@ -57,6 +57,7 @@
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/backend-test-utils": "workspace:*",
     "@conciv/frontend-plugin-api": "workspace:^",
+    "@conciv/plugin-split": "workspace:^",
     "@conciv/unplugin": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/test-utils": "workspace:*",

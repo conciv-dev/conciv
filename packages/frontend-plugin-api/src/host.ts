@@ -37,5 +37,3 @@ export interface Entry extends Declarations {
 export function compose(entries: Readonly<Record<string, Omit<Entry, 'id'>>>): Entry[] {
   return Object.entries(entries).map(([id, entry]) => ({...entry, id}))
 }
-
-export {pluginSharedModules, pluginWindowModules, type PluginModule} from './modules.js'

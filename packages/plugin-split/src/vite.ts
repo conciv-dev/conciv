@@ -11,7 +11,7 @@ import {
   pageHooksSource,
   splitSetup,
   type Lang,
-} from './split-hooks.js'
+} from './analyse.js'
 import {pluginSharedModules, pluginWindowModules} from './modules.js'
 
 export interface ExperimentalOptions {
@@ -39,7 +39,7 @@ const BUNDLER_HOOKS_ENTRY = '__conciv-bundler-hooks.tsx'
 
 const REFUSED_MODULES = /^(effect|solid-js|zod|@conciv)([/]|$)/u
 
-function langOf(file: string): Lang {
+function readLang(file: string): Lang {
   const extension = path.extname(file)
   if (extension === '.tsx') return 'tsx'
   if (extension === '.jsx') return 'jsx'
@@ -59,7 +59,7 @@ function engineIds(root: string, entry: string): {readonly ids: readonly string[
   const directory = path.dirname(entry)
   const found = sourceFiles(directory)
     .filter((file) => file !== entry)
-    .map((file) => ({file, declared: declaredId(readFileSync(file, 'utf8'), langOf(file))}))
+    .map((file) => ({file, declared: declaredId(readFileSync(file, 'utf8'), readLang(file))}))
   const unread = found.find((one) => one.declared.problem !== undefined)
 
   if (unread !== undefined) return {ids: [], problem: `${named(root, unread.file)} ${unread.declared.problem ?? ''}`}
@@ -67,12 +67,12 @@ function engineIds(root: string, entry: string): {readonly ids: readonly string[
   return {ids: [...new Set(found.map((one) => one.declared.id).filter((id) => id !== undefined))].toSorted()}
 }
 
-function fileOf(id: string): string {
+function readFile(id: string): string {
   const mark = id.indexOf('?')
   return mark === -1 ? id : id.slice(0, mark)
 }
 
-function queryOf(id: string): string {
+function readQuery(id: string): string {
   const mark = id.indexOf('?')
   return mark === -1 ? '' : id.slice(mark + 1)
 }
@@ -153,7 +153,7 @@ export interface PageHooksOptions {
 async function emitPageHooks(options: PageHooksOptions): Promise<void> {
   const entry = path.resolve(options.root, options.entry)
   const hooksFile = path.resolve(options.root, options.outFile ?? DEFAULT_HOOKS_FILE)
-  const lang = langOf(entry)
+  const lang = readLang(entry)
   const code = readFileSync(entry, 'utf8')
   const problem = hooksProblem(code, lang)
 
@@ -332,16 +332,16 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
         })
       },
       transform(code, id) {
-        if (fileOf(id) !== resolved.entry) return
-        const query = queryOf(id)
+        if (readFile(id) !== resolved.entry) return
+        const query = readQuery(id)
 
         if (query === SETUP_QUERY) return
 
-        const problem = hooksProblem(code, langOf(resolved.entry))
+        const problem = hooksProblem(code, readLang(resolved.entry))
 
         if (problem !== undefined) this.error(`${resolved.entry}: ${problem}`)
 
-        const setup = splitSetup(code, langOf(resolved.entry))
+        const setup = splitSetup(code, readLang(resolved.entry))
 
         if (query !== HOOKS_QUERY) {
           resolved.source = code
@@ -355,7 +355,7 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
         return {code: code.slice(0, setup.start) + code.slice(afterComma(code, setup.end)), map: null}
       },
       async closeBundle() {
-        const lang = langOf(resolved.entry)
+        const lang = readLang(resolved.entry)
 
         if (resolved.source === '') return
 
