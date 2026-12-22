@@ -1,4 +1,4 @@
-import {useMatches, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
+import {useMatches, useRouterState} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {createReaction, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -12,7 +12,7 @@ import {createSimpleContext} from '../app/simple-context.js'
 import {useRoutedSessions} from './routed-sessions.js'
 import type {ShellScreen} from '../router.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
-import {useLog} from '@conciv/frontend-plugin-api/host'
+import {useWidgetAddress, type Navigate} from './navigate.js'
 
 type PanelCommands = {
   openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
@@ -41,10 +41,11 @@ export function usePanelOpen(): () => boolean {
   return useRouterState({select: (state) => state.location.search.open ?? false})
 }
 
-type Navigate = AnyRouter['navigate']
-
-function openPanelOnSession(navigate: Navigate, input: {sessionId: string; state?: typeof SYSTEM_MOVE}): Promise<void> {
-  return navigate({
+async function openPanelOnSession(
+  navigate: Navigate,
+  input: {sessionId: string; state?: typeof SYSTEM_MOVE},
+): Promise<void> {
+  await navigate({
     to: '/panel/$sessionId',
     params: {sessionId: input.sessionId},
     search: {open: true},
@@ -52,8 +53,8 @@ function openPanelOnSession(navigate: Navigate, input: {sessionId: string; state
   })
 }
 
-function openPanelHere(navigate: Navigate, state?: typeof SYSTEM_MOVE): Promise<void> {
-  return navigate({
+async function openPanelHere(navigate: Navigate, state?: typeof SYSTEM_MOVE): Promise<void> {
+  await navigate({
     to: '.',
     search: (prev: Record<string, unknown>) => ({...prev, open: true}),
     replace: true,
@@ -61,8 +62,8 @@ function openPanelHere(navigate: Navigate, state?: typeof SYSTEM_MOVE): Promise<
   })
 }
 
-function closePanelAddress(navigate: Navigate): Promise<void> {
-  return navigate({
+async function closePanelAddress(navigate: Navigate): Promise<void> {
+  await navigate({
     to: '.',
     search: (prev: Record<string, unknown>) => ({...prev, open: false}),
     replace: true,
@@ -71,20 +72,15 @@ function closePanelAddress(navigate: Navigate): Promise<void> {
 
 function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelCommands {
   const platform = usePlatform()
-  const router = useRouter()
-  const log = useLog()
-  const navigate: Navigate = (options) =>
-    router.navigate(options).catch((error: unknown) => {
-      log.error({message: 'the panel could not reach its address', action: 'panel', error})
-    })
+  const {navigate} = useWidgetAddress('panel')
   const settings = useSettings()
   const panelOpen = usePanelOpen()
   const onPanel = useShellRoute('panel')
   const onLogin = useShellRoute('login')
-  const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
+  const openPanel = async (state?: typeof SYSTEM_MOVE, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
     if (sessionId !== undefined) return openPanelOnSession(navigate, {sessionId, state})
     if (onPanel()) return openPanelHere(navigate, state)
-    return navigate({to: '/panel', search: {open: true}, state})
+    await navigate({to: '/panel', search: {open: true}, state})
   }
   let keeping = false
   const close = (keepsFocus: boolean): Promise<void> => {
@@ -104,9 +100,9 @@ function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelComma
       if (settings.surface === 'dock') revealDock(platform)
       return openPanel()
     },
-    close: () => {
-      if (onLogin()) return navigate({to: '/', search: {open: false}})
-      return panelOpen() ? closePanel() : Promise.resolve()
+    close: async () => {
+      if (onLogin()) await navigate({to: '/', search: {open: false}})
+      else if (panelOpen()) await closePanel()
     },
     toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),
   }
