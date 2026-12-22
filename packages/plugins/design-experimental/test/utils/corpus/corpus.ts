@@ -26,6 +26,7 @@ import type {Tree} from '../../../src/model/tree.js'
 import {readTextCase, type TextRun} from '../../../src/model/typography.js'
 import type {GoldLink, LabelledPage} from '../bench/service.js'
 import {mintFingerprint} from '../../../src/model/fingerprint.js'
+import {createRaster, readPng, writePng} from '../../../src/raster/raster.js'
 
 const BoxSchema = z.object({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
 
@@ -543,6 +544,15 @@ const recordedShotFile = (name: string): string => `${corpusDirectory}${SHOTS_UN
 
 export const loadRecordedShot = async (name: string): Promise<Uint8Array> =>
   new Uint8Array(await readFile(recordedShotFile(name)))
+
+export const loadRecordedShotShortened = async (input: {
+  readonly name: string
+  readonly height: number
+}): Promise<Uint8Array> => {
+  const read = readPng(await loadRecordedShot(input.name))
+  if (read === null) throw new Error(`the recording ${input.name} is not a PNG`)
+  return writePng(createRaster(read).crop({x: 0, y: 0, w: read.width, h: input.height}))
+}
 
 export const readFomDocument = (document: unknown): Tree<FomNode> => fomTree(FomFileSchema.parse(document).nodes)
 

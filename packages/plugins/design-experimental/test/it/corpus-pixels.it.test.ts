@@ -106,6 +106,10 @@ describe('the image pass, with the design side read through the corpus door', ()
       seen.unread.map((one) => one.reason),
       'the comparison was made and the answer states that neither picture could be kept',
     ).toEqual([expect.stringContaining('neither picture could be kept')])
+    expect(
+      seen.compared,
+      'the two recordings are the same size, so the whole of each was compared and nothing of either fell outside',
+    ).toEqual({region: {x: 0, y: 0, w: SIDE, h: SIDE}, outside: {page: 0, design: 0}})
     expect([...seen.differences, ...seen.unattributed].length, 'the comparison still happened').toBeGreaterThan(0)
     expect(
       [...seen.differences, ...seen.unattributed].reduce((total, one) => total + one.box.w * one.box.h, 0),

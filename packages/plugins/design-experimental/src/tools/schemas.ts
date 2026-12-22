@@ -138,15 +138,34 @@ const lookedThatTookNoShotSaysWhy = (looked: {
 
 export type LookedUnread = z.infer<typeof LookedUnreadSchema>
 
+const LookedComparedSchema = z.strictObject({
+  region: LookedBoxSchema,
+  outside: z.strictObject({
+    page: z.number().int().nonnegative(),
+    design: z.number().int().nonnegative(),
+  }),
+})
+
+const differenceNamesTheRegionItWasFoundIn = (looked: {
+  compared: unknown
+  differences: readonly unknown[]
+  unattributed: readonly unknown[]
+}) => looked.compared !== null || looked.differences.length + looked.unattributed.length === 0
+
 export const LookedSchema = z
   .strictObject({
     page: z.string().min(1).nullable(),
     design: z.string().min(1).nullable(),
+    compared: LookedComparedSchema.nullable(),
     differences: z.array(LookedDifferenceSchema),
     unattributed: z.array(LookedDifferenceSchema),
     unread: z.array(LookedUnreadSchema),
   })
   .refine(lookedThatTookNoShotSaysWhy, 'a comparison that took no shot says why, rather than reporting no difference')
+  .refine(
+    differenceNamesTheRegionItWasFoundIn,
+    'a difference names the region it was found in, rather than standing on a comparison the answer does not state',
+  )
 
 export type Looked = z.infer<typeof LookedSchema>
 

@@ -3,6 +3,7 @@ import type {Box} from '../model/geometry.js'
 import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
+import {sharedRegion} from '../raster/compare.js'
 import type {Compare, Mask, Render} from './renders.js'
 
 export type Level = 'asset' | 'shot' | 'screen'
@@ -206,13 +207,11 @@ const readScaled = (look: Look): {readonly page: Render; readonly design: Render
   const {page, design} = look.taken
   if (page.scale !== design.scale)
     return unreadAt(look, `the page is at ${page.scale}x and the design at ${design.scale}x`)
-  if (page.bitmap.width !== design.bitmap.width || page.bitmap.height !== design.bitmap.height)
+  if (sharedRegion({page: page.bitmap, design: design.bitmap}) === null)
     return unreadAt(
       look,
-      `the page is ${page.bitmap.width} by ${page.bitmap.height} pixels and the design ${design.bitmap.width} by ${design.bitmap.height}`,
+      `the page is ${page.bitmap.width} by ${page.bitmap.height} pixels and the design ${design.bitmap.width} by ${design.bitmap.height}, so they share no region`,
     )
-  if (page.bitmap.width === NOTHING || page.bitmap.height === NOTHING)
-    return unreadAt(look, 'neither side rendered any pixels')
   return {page, design}
 }
 
