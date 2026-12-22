@@ -21,17 +21,19 @@ type PanelCommands = {
   verbs: PanelDefinition
 }
 
-function useShellRoute(shell: ShellScreen): () => boolean {
-  return useMatches({select: (matches) => matches.some((match) => match.staticData?.shell === shell)})
+export function useShellLanding(shells: readonly ShellScreen[]): () => boolean {
+  return useMatches({
+    select: (matches) =>
+      matches.some((match) => match.staticData?.shell !== undefined && shells.includes(match.staticData.shell)),
+  })
 }
 
-export function useShellLanding(shells: readonly ShellScreen[]): () => boolean {
-  const router = useRouter()
-  const location = useRouterState({select: (state) => state.location})
-  return () =>
-    router
-      .matchRoutes(location())
-      .some((match) => match.staticData.shell !== undefined && shells.includes(match.staticData.shell))
+function useShellRoute(shell: ShellScreen): () => boolean {
+  return useShellLanding([shell])
+}
+
+export function usePanelShown(): () => boolean {
+  return useMatches({select: (matches) => matches.some((match) => match.search.open)})
 }
 
 export function usePanelOpen(): () => boolean {

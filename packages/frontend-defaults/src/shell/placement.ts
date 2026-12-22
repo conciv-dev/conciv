@@ -28,7 +28,7 @@ import {createDock, type DockHost} from './panel/dock.js'
 import {createPlaceStores} from './place-stores.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {createSimpleContext} from '../app/simple-context.js'
-import {usePanel, usePanelOpen, useShellLanding} from '../lib/panel.js'
+import {usePanel, usePanelOpen, usePanelShown, useShellLanding} from '../lib/panel.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
@@ -102,6 +102,7 @@ function createPlacement(): Placement {
   const settings = useSettings()
   const preferences = usePreferences()
   const panelOpen = usePanelOpen()
+  const panelShown = usePanelShown()
   const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
@@ -199,17 +200,16 @@ function createPlacement(): Placement {
   const landingKeepsFocus = useShellLanding(['quick', 'login', 'pip'])
   createRenderEffect(
     on(
-      panelOpen,
-      (open) => {
+      panelShown,
+      (shown) => {
         const keepsFocus = panel.takeCloseKeepsFocus()
         const widget = panel.widget()
-        if (open) {
+        if (shown) {
           held = widget ? hostFocusTarget(widget) : null
           return
         }
         if (keepsFocus || landingKeepsFocus()) return
-        const timer = setTimeout(release())
-        onCleanup(() => clearTimeout(timer))
+        queueMicrotask(release())
       },
       {defer: true},
     ),
