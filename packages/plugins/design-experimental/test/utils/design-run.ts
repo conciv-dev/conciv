@@ -6,6 +6,7 @@ import {applyEdit} from './bench/edits.js'
 import {coverageScorer} from '../../src/check/check-scorer.js'
 import {readDesignRole} from '../../src/hints/control.js'
 import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
+import {comparedAt, designAtIntervals, unionOfIntervals} from '../../src/check/at-intervals.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {corpusMeasurer, CORPUS_TAB} from './corpus/measurer.js'
 import {designErrors} from '../../src/errors/errors.js'
@@ -119,6 +120,13 @@ export type Touched = {
   readonly outside: readonly Move[]
 }
 
+export type Across = {
+  readonly intervals: number
+  readonly hints: number
+  readonly unevaluable: number
+  readonly kinds: Readonly<Record<string, number>>
+}
+
 export type RunRecord = {
   readonly revision: Revision
   readonly route: string
@@ -137,6 +145,7 @@ export type RunRecord = {
   readonly unpairedRight: number
   readonly counts: Counts
   readonly hints: Readonly<Record<string, number>>
+  readonly across: Across
   readonly unexpressible: readonly Unexpressible[]
   readonly unserved: readonly Unserved[]
   readonly unreached: readonly Unreached[]
@@ -326,8 +335,11 @@ const readTargets = (input: {
 }
 
 const RUN_GAPS: readonly string[] = [
-  'the design side is the recorded corpus, read through corpusDesignSource, so nothing here reaches Figma',
-  'the page side is the recorded corpus, whose cssom carries background-color and color and no declaration at all',
+  'the design side is a recording, read through recordedDesignSource, so nothing here reaches Figma: a corpus design comes from its fixture, a live pair from the document its run served, and any other node from the designs the store already holds',
+  'the page side is a recording: a corpus page is rebuilt from its dom rows, whose cssom carries background-color and color and no declaration at all, while a live pair is the Measurement the page itself sent, declarations and stamps included',
+  'a run of a live pair carries no dialect, because a recording holds the design and the page and not the token table the project spoke, so every colour the project named reaches the escape tier here and a paint hint that named a token in the live run is reported as an escape instead',
+  'a live pair records one measure reply per tool, and this run settles the design_get reply alone; the design_check reply, whose boundary search starts at another width and whose intervals therefore differ, is recorded beside it and read by nothing',
+  'a live pair records the picture of its design node, and shootRecorded looks for a corpus recording under shots/, so the pixel pass observes nothing of a live pair',
   'a deviation is composed into the Measurer in test, because EditSchema states no declaration edit',
   'stages: the timings are the ones settleTarget wrote, so measureMs times reading a recording, not a browser',
   'unpairedRight: counted by the harness from the page tree, because no standing is kept for the page side',
@@ -573,6 +585,42 @@ const deltaInput = (input: {
   }
 }
 
+const readAcrossIntervals = (input: {
+  readonly design: Tree<FomNode>
+  readonly readings: readonly Measured[]
+  readonly mapping: Mapping
+  readonly dialect: Dialect
+  readonly region: Region
+}): Across => {
+  const unit = fitUnit(readStatedSpacings(input.design))
+  const grouped = designAtIntervals({design: input.design, readings: input.readings}).map((at) => ({
+    unevaluable: at.unevaluable,
+    hints:
+      at.design === null
+        ? []
+        : comparedAt({
+            hints: readHints({
+              design: at.design,
+              page: at.measured.dom,
+              cssom: at.measured.cssom,
+              mapping: input.mapping,
+              dialect: input.dialect,
+              resolver: ladderResolver,
+              unit,
+              region: input.region,
+            }),
+            unevaluable: at.unevaluable,
+          }),
+  }))
+  const united = readExpressible(unionOfIntervals(grouped)).hints
+  return {
+    intervals: grouped.length,
+    hints: united.length,
+    unevaluable: grouped.reduce((held, one) => held + one.unevaluable.length, NONE),
+    kinds: countHints(united),
+  }
+}
+
 const runDesign = (spoken: Spoken) =>
   Effect.gen(function* () {
     const db = yield* StoreDb
@@ -627,6 +675,13 @@ const runDesign = (spoken: Spoken) =>
             unit: fitUnit(readStatedSpacings(design)),
             region,
           })
+    const across = readAcrossIntervals({
+      design,
+      readings: settled.readings,
+      mapping,
+      dialect: spoken.dialect ?? NO_DIALECT,
+      region,
+    })
     const deltas =
       first === undefined
         ? []
@@ -671,6 +726,7 @@ const runDesign = (spoken: Spoken) =>
       unpairedRight: page === null ? NONE : Object.keys(page.byKey).filter((key) => !taken.has(key)).length,
       counts: scored.counts.current,
       hints: countHints(expressible.hints),
+      across,
       unexpressible: expressible.unexpressible,
       unserved: settled.unserved,
       unreached: settled.unreached,
@@ -921,6 +977,11 @@ export const formatRun = (record: RunRecord): string =>
     ),
     ...record.unreached.map((door) => `  unreached ${door.door}: ${door.reason}`),
     ...(record.unread === null ? [] : [`  unread ${record.unread.facts.join(', ')}: ${record.unread.reason}`]),
+    `across intervals=${record.across.intervals} hints=${record.across.hints} unevaluable=${record.across.unevaluable} ${Object.entries(
+      record.across.kinds,
+    )
+      .map(([kind, count]) => `${kind}=${count}`)
+      .join(' ')}`,
     `hints ${Object.entries(record.hints)
       .map(([kind, count]) => `${kind}=${count}`)
       .join(' ')}`,

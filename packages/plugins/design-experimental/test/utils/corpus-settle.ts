@@ -4,7 +4,7 @@ import {Effect, Layer, type Schema} from 'effect'
 import {componentsCatalogLayer, type ComponentStorage} from '../../src/components/components-catalog.js'
 import {readRanking} from '../../src/components/ranking.js'
 import {unseededRoutes} from '../../src/components/route-sources.js'
-import {corpusDesignSourceLayer} from './corpus/design-source.js'
+import {recordedDesignSourceLayer} from './corpus/design-source.js'
 import {corpusMeasurerLayer} from './corpus/measurer.js'
 import {recordedMeasurerLayer} from '../../src/measure/recorded-measurer.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
@@ -64,7 +64,7 @@ export const corpusSettleServices = (input: {
   const measurer = input.pageFromStore === true ? recordedMeasurerLayer : corpusMeasurerLayer
   return Layer.mergeAll(
     measurer.pipe(Layer.provideMerge(stored)),
-    corpusDesignSourceLayer,
+    recordedDesignSourceLayer.pipe(Layer.provideMerge(stored)),
     componentsCatalogLayer({storage: heldStorage(), ranking: readRanking({}), routes: unseededRoutes}),
     Layer.succeed(KindMatchers)(pairing.matchers),
     Layer.succeed(Candidates)(pairing.candidates),

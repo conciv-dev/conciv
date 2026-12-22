@@ -1,11 +1,15 @@
 import {Effect, Layer} from 'effect'
-import {designErrors} from '../../../src/errors/errors.js'
+import {designErrors, type DesignError} from '../../../src/errors/errors.js'
+import {pickFrame, readFomTree} from '../../../src/figma/fom-reader.js'
 import type {FomNode} from '../../../src/model/nodes.js'
 import {readPngSize} from '../../../src/model/shot.js'
 import type {Tree} from '../../../src/model/tree.js'
 import {DesignSource, type Exported} from '../../../src/services/design-source.js'
 import {unreachedShot} from '../../../src/shots/design-shots.js'
+import {readStoredDesign} from '../../../src/store/design-cache.js'
+import {StoreDb, type StoreDatabase} from '../../../src/store/mapping-store.js'
 import type {DesignRef} from '../../../src/tools/schemas.js'
+import {livePairOfDesign, readLiveDesign} from '../live/live-pair.js'
 import {CORPUS_PAGES, loadDesignTree, loadRecordedShot, readFomDocument} from './corpus.js'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
@@ -68,4 +72,28 @@ export const corpusDesignSource: DesignSource = {
   shoot: shootRecorded,
 }
 
-export const corpusDesignSourceLayer = Layer.succeed(DesignSource)(corpusDesignSource)
+const readStored = (db: StoreDatabase, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
+  Effect.flatMap(readStoredDesign({db, ref}), (document): Effect.Effect<Tree<FomNode>, DesignError> => {
+    if (document === null) return Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: ref.file}))
+    const frame = pickFrame(document, ref.node)
+    if (frame === null) return Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: `${ref.file} ${ref.node}`}))
+    return Effect.try({
+      try: () => readFomTree(frame),
+      catch: (cause) => designErrors.UNPARSED({file: ref.file, detail: readDetail(cause)}),
+    })
+  })
+
+const readRecorded = (db: StoreDatabase, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> => {
+  if (designs().has(ref.file)) return readFile(ref.file)
+  const pair = livePairOfDesign(ref)
+  return pair === null ? readStored(db, ref) : readLiveDesign(pair)
+}
+
+const recordedDesignSource = (db: StoreDatabase): DesignSource => ({
+  shoot: shootRecorded,
+  read: (input) => ('pasted' in input ? corpusDesignSource.read(input) : readRecorded(db, input.ref)),
+})
+
+export const recordedDesignSourceLayer: Layer.Layer<DesignSource, never, StoreDatabase> = Layer.effect(DesignSource)(
+  Effect.map(StoreDb, recordedDesignSource),
+)

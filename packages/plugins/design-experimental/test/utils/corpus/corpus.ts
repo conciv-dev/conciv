@@ -520,15 +520,15 @@ const UP = '../'
 
 const DEPTHS = [2, 1, 3]
 
-const corpusAt = (): string => {
+export const fixturesAt = (under: string): string => {
   for (const depth of DEPTHS) {
-    const held = fileURLToPath(new URL(UP.repeat(depth) + CORPUS_UNDER, import.meta.url))
+    const held = fileURLToPath(new URL(UP.repeat(depth) + under, import.meta.url))
     if (existsSync(held)) return held
   }
-  return fileURLToPath(new URL(UP.repeat(DEPTHS[0] ?? 2) + CORPUS_UNDER, import.meta.url))
+  return fileURLToPath(new URL(UP.repeat(DEPTHS[0] ?? 2) + under, import.meta.url))
 }
 
-export const corpusDirectory = corpusAt()
+export const corpusDirectory = fixturesAt(CORPUS_UNDER)
 
 const readJson = async (file: string): Promise<unknown> => JSON.parse(await readFile(corpusDirectory + file, 'utf8'))
 
