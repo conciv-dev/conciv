@@ -22,11 +22,13 @@ import {
   type StandingEntry,
 } from '../model/mapping.js'
 import type {AnyNode, CssomNode, DomNode, FomNode, Measured, SrcNode} from '../model/nodes.js'
+import type {Ref} from '../model/ref.js'
 import type {RunFacts} from '../model/run.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js'
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
+import {readSide} from './sides.js'
 import {wrapperKind} from './wrappers.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
 import {Candidates} from '../services/candidates.js'
@@ -146,15 +148,33 @@ const SPENT = 'the run spent its budget on the page solve and paired nothing of 
 
 const UNREAD = 'the page read nothing of this model beyond its root, so there was nothing to pair'
 
+const PARTLY = 'the solve left nodes of this kind unassigned, so what it paired of them is partial'
+
 const ONLY_ROOT = 1
 
-type Joined = {
-  readonly edges: readonly Edge[]
-  readonly standings: readonly StandingEntry[]
+type Joined = Answer<{readonly edges: readonly Edge[]; readonly standings: readonly StandingEntry[]}> & {
   readonly unreached: readonly Unreached[]
 }
 
-const NOTHING_JOINED: Joined = {edges: [], standings: [], unreached: []}
+const NOTHING_PAIRED = {edges: [], standings: []}
+
+const NO_PENDING: readonly Ref[] = []
+
+const spentAt = (door: string, left: Tree<AnyNode>): Joined => ({
+  value: NOTHING_PAIRED,
+  complete: false,
+  pending: readSide(left).map((one) => one.ref),
+  unreached: [{door, reason: SPENT}],
+})
+
+const unreadAt = (door: string): Joined => ({
+  value: NOTHING_PAIRED,
+  complete: true,
+  pending: NO_PENDING,
+  unreached: [{door, reason: UNREAD}],
+})
+
+const answeredEvery = (parts: readonly {readonly complete: boolean}[]): boolean => parts.every((part) => part.complete)
 
 const alsoPaired = (input: {
   readonly kind: EdgeKind
@@ -165,10 +185,9 @@ const alsoPaired = (input: {
   readonly pairing: Pairing
   readonly ms: number
 }): Effect.Effect<Joined, DesignError> =>
-  Effect.gen(function* () {
-    if (input.ms === NOTHING_LEFT) return {...NOTHING_JOINED, unreached: [{door: input.door, reason: SPENT}]}
-    if (Object.keys(input.right.byKey).length <= ONLY_ROOT)
-      return {...NOTHING_JOINED, unreached: [{door: input.door, reason: UNREAD}]}
+  Effect.gen(function* alsoPair() {
+    if (input.ms === NOTHING_LEFT) return spentAt(input.door, input.left)
+    if (Object.keys(input.right.byKey).length <= ONLY_ROOT) return unreadAt(input.door)
     const answer = yield* runPairing({
       kind: input.kind,
       left: input.left,
@@ -184,8 +203,13 @@ const alsoPaired = (input: {
       keep: CANDIDATES_KEPT,
       revision: UNWRITTEN,
     }).pipe(Effect.timeoutOption(input.ms))
-    if (Option.isNone(answer)) return {...NOTHING_JOINED, unreached: [{door: input.door, reason: SPENT}]}
-    return {edges: answer.value.value.edges, standings: answer.value.value.standings, unreached: []}
+    if (Option.isNone(answer)) return spentAt(input.door, input.left)
+    return {
+      value: {edges: answer.value.value.edges, standings: answer.value.value.standings},
+      complete: answer.value.complete,
+      pending: answer.value.pending,
+      unreached: answer.value.complete ? [] : [{door: input.door, reason: PARTLY}],
+    }
   })
 
 const sayUnreached = (
@@ -478,8 +502,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
         ...related.edges,
         ...canonical.design.edges,
         ...canonical.page.edges,
-        ...painted.edges,
-        ...defined.edges,
+        ...painted.value.edges,
+        ...defined.value.edges,
       ],
       standings: [
         ...concluded.standings,
@@ -487,8 +511,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
         ...related.standings,
         ...canonical.design.standings,
         ...canonical.page.standings,
-        ...painted.standings,
-        ...defined.standings,
+        ...painted.value.standings,
+        ...defined.value.standings,
       ],
     }),
     observation,
@@ -513,15 +537,15 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     designUnitsAbsorbed: absorbed.design.length,
     pageUnitsAbsorbed: absorbed.page.length,
     decidedBy: ASKED_KINDS.map((kind) => `${kind}:${pairing.matchers.of(kind).named}`),
-    painted: painted.edges.length,
-    defined: defined.edges.length,
-    complete: settled.complete && measured.complete,
+    painted: painted.value.edges.length,
+    defined: defined.value.edges.length,
+    complete: answeredEvery([settled, measured, painted, defined]),
     paired: true,
   })
   return {
     value: settled.value,
-    complete: settled.complete && measured.complete,
-    pending: [...settled.pending, ...measured.pending],
+    complete: answeredEvery([settled, measured, painted, defined]),
+    pending: [...settled.pending, ...measured.pending, ...painted.pending, ...defined.pending],
     paired: true,
     unserved: measured.unserved,
     unreached: doors,

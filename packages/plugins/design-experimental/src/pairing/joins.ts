@@ -24,6 +24,8 @@ const NO_CANDIDATES: readonly Ref[] = []
 
 const NO_SCORE = 0
 
+const PAIR_ENDS = 2
+
 const NAME_WEIGHT = 1
 
 const FILE_WEIGHT = 1 / 2
@@ -302,7 +304,7 @@ const termedRefusal = (input: {
       meanTotal({
         against: input.right,
         total: (other) => totalAt(input.scored, one.ref, other.ref),
-        lenience: input.rules.asymmetry.missingCost,
+        lenience: PAIR_ENDS * input.rules.asymmetry.missingCost,
       }),
     )
   for (const other of input.right)
@@ -311,7 +313,7 @@ const termedRefusal = (input: {
       meanTotal({
         against: input.left,
         total: (one) => totalAt(input.scored, one.ref, other.ref),
-        lenience: input.rules.asymmetry.extraCost,
+        lenience: PAIR_ENDS * input.rules.asymmetry.extraCost,
       }),
     )
   return (node) => prices.get(address(node)) ?? NO_SCORE
