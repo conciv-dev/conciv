@@ -242,16 +242,22 @@ function keyAsksForEnd(event: Event): boolean {
 function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
   const {scroller, content} = view
   let pinned = true
+  let letGoAt: number | undefined
   const atEnd = () =>
     scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= SCROLL_END_THRESHOLD_PX ||
     scroller.scrollHeight <= scroller.clientHeight
+  const pin = (): void => {
+    pinned = true
+    letGoAt = undefined
+  }
   const reader = createReaderInput(() => scroller, {
     onInput: (event) => {
       if (keyAsksForEnd(event) && atEnd()) return
       pinned = false
+      letGoAt = scroller.scrollTop
     },
     onWheel: (event, element) => {
-      if (wheelReachesEnd(event, element)) pinned = true
+      if (wheelReachesEnd(event, element)) pin()
     },
   })
   createResizeObserver(
@@ -264,6 +270,10 @@ function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; li
     scroller,
     'scroll',
     () => {
+      if (letGoAt !== undefined) {
+        if (scroller.scrollTop === letGoAt) return
+        letGoAt = undefined
+      }
       if (reader.owned() || atEnd()) pinned = atEnd()
       if (pinned) reader.settle()
     },
