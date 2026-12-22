@@ -189,6 +189,34 @@ describe('pairing a design layer with the component a page has not built yet', (
     }
   }
 
+  const soleDesign = (layer: string, beside: readonly string[]) => {
+    const leaves = beside.map((name) => fom(name, []))
+    const root = fom(layer, leaves)
+    return {root, byKey: Object.fromEntries([root, ...leaves].map((node) => [node.key, node]))}
+  }
+
+  const soleSource = (element: string) => {
+    const child = src({element, site: `${KIT}:1:1`, props: [], children: []})
+    const document = src({element: DOCUMENT, site: ROOT_SITE, props: [], children: [child]})
+    return {root: document, byKey: {[ROOT_SITE]: document, [child.key]: child}}
+  }
+
+  const settleSole = async (input: {
+    readonly layer: string
+    readonly element: string
+    readonly beside: readonly string[]
+  }) => {
+    const answer = await settleTrees({
+      naming: slotted(SCORED_LABEL),
+      left: soleDesign(input.layer, input.beside),
+      right: soleSource(input.element),
+    })
+    const [edge] = answer.value.edges.filter((one) => one.left.key === input.layer)
+    const standing = answer.value.at({kind: 'fom-src', left: {model: 'fom', key: input.layer}, right: null})
+    const orphan = standing !== null && standing.state === 'orphan' ? standing : null
+    return {paired: edge?.right.key ?? null, confidence: edge?.confidence ?? null, refused: orphan?.unseparated ?? null}
+  }
+
   const settleOne = async (input: {readonly layer: string; readonly elements: readonly string[]}) => {
     const answer = await settleTrees({naming: slotted(SCORED_LABEL), ...onePage(input)})
     const [edge] = answer.value.edges
@@ -256,6 +284,39 @@ describe('pairing a design layer with the component a page has not built yet', (
 
     expect(contest.won).toBe(1)
     expect(contest.lost).toBe(0)
+  })
+
+  it('accepts a sole layer whose only candidate carries its name, decides it the same however many unrelated layers stand beside it, and still refuses a sole candidate that agrees on almost nothing', async () => {
+    const SOLE_CANDIDATE = `${KIT}:1:1`
+
+    const BESIDE = ['Footer', 'Hero Media', 'Pricing Table']
+
+    const alone = await settleSole({layer: 'Button', element: 'Button', beside: []})
+
+    expect(
+      [alone.paired, alone.refused],
+      'one layer against one candidate of the same name is a pair, and the refusal price of the two sides cannot outbid it',
+    ).toEqual([SOLE_CANDIDATE, null])
+    expect(alone.confidence).toBeCloseTo(0.6321, 4)
+
+    const beside = await Promise.all(
+      BESIDE.map((unused, at) => settleSole({layer: 'Button', element: 'Button', beside: BESIDE.slice(0, at + 1)})),
+    )
+
+    expect(
+      beside.map((one) => one.paired),
+      'what else the design holds is not evidence about this pair, so the layers beside it never decide it',
+    ).toEqual(BESIDE.map(() => SOLE_CANDIDATE))
+    expect(beside.map((one) => one.confidence)).toEqual(BESIDE.map(() => alone.confidence))
+
+    const weak = await settleSole({layer: 'Hero', element: 'Footer', beside: []})
+
+    expect(
+      weak.paired,
+      'the price no longer refuses a sole pair, so the floor is what has to refuse this one',
+    ).toBeNull()
+    expect(weak.refused?.failed).toEqual(['confidence'])
+    expect(weak.refused?.confidence).toBeCloseTo(0.2212, 4)
   })
 
   it('scores a layer against the component a candidate names, never against the element it opens, and says which band test a pair it cannot stand behind failed', async () => {
