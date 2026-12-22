@@ -3,7 +3,7 @@ import type {Declarations} from './declarations.js'
 
 export {Scope} from './scope.js'
 
-export {pluginSharedModules, pluginWindowModules, type PluginModule} from './modules.js'
+export {pluginSharedModules, pluginWindowModules, type PluginModule} from '@conciv/types/plugin-modules'
 
 export {
   DrawerContext,

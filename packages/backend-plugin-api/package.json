@@ -55,7 +55,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@conciv/frontend-plugin-api": "workspace:^",
     "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
@@ -68,14 +67,10 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@conciv/frontend-plugin-api": "workspace:^",
     "vite": ">=8",
     "vite-plugin-solid": "^2.11.14"
   },
   "peerDependenciesMeta": {
-    "@conciv/frontend-plugin-api": {
-      "optional": true
-    },
     "vite": {
       "optional": true
     },

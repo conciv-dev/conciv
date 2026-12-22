@@ -13,7 +13,7 @@ import {
   splitSetup,
   type Lang,
 } from './split/analyse.js'
-import {pluginSharedModules, pluginWindowModules} from '@conciv/frontend-plugin-api/host'
+import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
 
 export interface ExperimentalOptions {
   readonly entry?: string

@@ -12,8 +12,11 @@ export var DrawerContext /* const */
 export var LifetimeContext /* const */
 export var PanelContext /* const */
 export var PluginContext /* const */
-export var pluginSharedModules /* const */
-export var pluginWindowModules /* const */
 export var Scope /* const */
 export var WidgetLogContext /* const */
+// #endregion
+
+// #region Other
+export { pluginSharedModules }
+export { pluginWindowModules }
 // #endregion
