@@ -34,7 +34,20 @@ export type LevelDifference = {
 
 export type UnreadLevel = {readonly level: Level; readonly at: Ref | null; readonly reason: string}
 
-export type Looking = {readonly differences: readonly LevelDifference[]; readonly unread: readonly UnreadLevel[]}
+export type PairReading = {
+  readonly level: Level
+  readonly target: Ref
+  readonly design: Ref
+  readonly box: Box
+  readonly pixels: number
+  readonly differing: number
+}
+
+export type Looking = {
+  readonly differences: readonly LevelDifference[]
+  readonly readings: readonly PairReading[]
+  readonly unread: readonly UnreadLevel[]
+}
 
 export type AssetCandidate = {readonly frame: Framed; readonly stated: string; readonly loaded: string}
 
@@ -56,7 +69,7 @@ const UNCLAIMED = -1
 
 const PAINTED_MARKS: readonly string[] = ['image', 'svg']
 
-const NOTHING_LOOKED: Looking = {differences: [], unread: []}
+const NOTHING_LOOKED: Looking = {differences: [], readings: [], unread: []}
 
 const NEIGHBOURS: readonly (readonly [number, number])[] = [
   [-STEP, NOTHING],
@@ -160,24 +173,38 @@ const readUnattributed = (mask: Mask, owners: Int32Array): readonly Claim[] => {
   return blobs
 }
 
-const claimDifferences = (input: {readonly mask: Mask; readonly frames: readonly Framed[]}): readonly Claim[] => {
-  const {mask} = input
-  const boxes = input.frames.map((frame) => clipToMask(frame.box, mask))
-  const owners = assignOwners(mask, boxes)
-  const held = input.frames.map(() => ({pixels: NOTHING, differing: NOTHING}))
+type Tally = {pixels: number; differing: number}
+
+const tallyFrames = (input: {
+  readonly mask: Mask
+  readonly owners: Int32Array
+  readonly frames: number
+}): readonly Tally[] => {
+  const {mask, owners} = input
+  const held = Array.from({length: input.frames}, (): Tally => ({pixels: NOTHING, differing: NOTHING}))
   for (let index = NOTHING; index < owners.length; index += STEP) {
     const tally = held[owners[index] ?? UNCLAIMED]
     if (tally === undefined) continue
     tally.pixels += STEP
     if (mask.differs[index] !== NOTHING) tally.differing += STEP
   }
+  return held
+}
+
+const claimDifferences = (input: {
+  readonly mask: Mask
+  readonly frames: readonly Framed[]
+  readonly boxes: readonly Box[]
+  readonly owners: Int32Array
+  readonly tallies: readonly Tally[]
+}): readonly Claim[] => {
   const attributed = input.frames.flatMap((frame, at): readonly Claim[] => {
-    const tally = held[at]
-    const box = boxes[at]
+    const tally = input.tallies[at]
+    const box = input.boxes[at]
     if (tally === undefined || box === undefined || tally.differing === NOTHING) return []
     return [{target: frame.target, design: frame.design, box, pixels: tally.pixels, differing: tally.differing}]
   })
-  return [...attributed, ...readUnattributed(mask, owners)]
+  return [...attributed, ...readUnattributed(input.mask, input.owners)]
 }
 
 const countDiffering = (mask: Mask): number =>
@@ -199,6 +226,7 @@ const unscaleBox = (box: Box, origin: Point, scale: number): Box => ({
 
 const unreadAt = (look: Look, reason: string): Looking => ({
   differences: [],
+  readings: [],
   unread: [{level: look.level, at: look.at, reason}],
 })
 
@@ -228,22 +256,42 @@ const readLook = (input: {
   if (pixels === NOTHING) return unreadAt(look, 'the comparison covered no pixels')
   const {scale} = scaled.page
   const framed = look.frames.map((frame) => ({...frame, box: scaleBox(frame.box, look.origin, scale)}))
-  const rate = countDiffering(mask) / pixels
-  const tests = look.frames.length + pixels
-  const differences = claimDifferences({mask, frames: framed}).flatMap((claim): readonly LevelDifference[] => {
-    const expectedByChance = readExpectedByChance({tests, pixels: claim.pixels, differing: claim.differing, rate})
-    if (expectedByChance >= input.tolerances.reportWhenExpectedByChanceBelow) return []
+  const boxes = framed.map((frame) => clipToMask(frame.box, mask))
+  const owners = assignOwners(mask, boxes)
+  const tallies = tallyFrames({mask, owners, frames: framed.length})
+  const readings = framed.flatMap((frame, at): readonly PairReading[] => {
+    const tally = tallies[at]
+    const box = boxes[at]
+    if (tally === undefined || box === undefined || tally.pixels === NOTHING) return []
     return [
       {
         level: look.level,
-        target: claim.target,
-        design: claim.design,
-        box: unscaleBox(claim.box, look.origin, scale),
-        expectedByChance,
+        target: frame.target,
+        design: frame.design,
+        box: unscaleBox(box, look.origin, scale),
+        pixels: tally.pixels,
+        differing: tally.differing,
       },
     ]
   })
-  return {differences, unread: []}
+  const rate = countDiffering(mask) / pixels
+  const tests = look.frames.length + pixels
+  const differences = claimDifferences({mask, frames: framed, boxes, owners, tallies}).flatMap(
+    (claim): readonly LevelDifference[] => {
+      const expectedByChance = readExpectedByChance({tests, pixels: claim.pixels, differing: claim.differing, rate})
+      if (expectedByChance >= input.tolerances.reportWhenExpectedByChanceBelow) return []
+      return [
+        {
+          level: look.level,
+          target: claim.target,
+          design: claim.design,
+          box: unscaleBox(claim.box, look.origin, scale),
+          expectedByChance,
+        },
+      ]
+    },
+  )
+  return {differences, readings, unread: []}
 }
 
 export const readImageLevels = (input: {
@@ -255,6 +303,7 @@ export const readImageLevels = (input: {
     const looked = readLook({look, compare: input.compare, tolerances: input.tolerances})
     return {
       differences: [...held.differences, ...looked.differences],
+      readings: [...held.readings, ...looked.readings],
       unread: [...held.unread, ...looked.unread],
     }
   }, NOTHING_LOOKED)

@@ -770,6 +770,7 @@ const TOOK_NO_SHOT: Looked = {
   compared: null,
   differences: [],
   unattributed: [],
+  pairs: [],
   unread: [{level: 'shot', at: null, reason: NO_SHOT}],
 }
 

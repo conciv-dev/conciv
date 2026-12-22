@@ -32,6 +32,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     compared: null,
     differences: [],
     unattributed: [],
+    pairs: [],
     unread: [{level: 'shot', at: null, reason: 'this run compared no pictures'}],
   }
 

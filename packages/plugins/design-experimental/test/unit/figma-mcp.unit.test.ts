@@ -130,7 +130,7 @@ describe('the Figma desktop server is a second design source', () => {
     expect(tree.root.key).toBe('2423:2754')
   })
 
-  it('states the desktop door unreached when its picture covers the stated frame at a scale of the door own choosing, and hands the export to the REST API, which renders the frame at the scale that was asked for', async () => {
+  it('answers its own picture at the scale that picture covers the stated frame at rather than at the scale it was asked for, and stands unreached where no stated width fixes that scale, which is where the REST API answers instead', async () => {
     const capped = await Effect.runPromise(
       mcpDesignSource(picturingMcp()).shoot({
         ref: button,
@@ -142,23 +142,39 @@ describe('the Figma desktop server is a second design source', () => {
 
     expect(
       capped,
-      'a picture one pixel wide is not a frame 120 wide at 1x, so the door that took it says so rather than passing it off as a 1:1 export',
+      'a picture one pixel wide is not a frame 120 wide at 1x, so the door states the scale it did export at and the page is the side that comes down to it',
+    ).toMatchObject({shot: {width: 1, height: 1, scale: ONE_TO_ONE / DRAWN_WIDER}})
+
+    const unscaled = await Effect.runPromise(
+      mcpDesignSource(picturingMcp()).shoot({
+        ref: button,
+        scale: ONE_TO_ONE,
+        statedWidth: null,
+        deadline: SHOT_DEADLINE,
+      }),
+    )
+
+    expect(
+      unscaled,
+      'a frame that states no width fixes no scale for the picture taken of it, so there is nothing a page shot could be brought down to and the door says so',
     ).toEqual({
-      unreached: {door: FIGMA_DESKTOP_DOOR, reason: expect.stringContaining('ceiling of its own')},
+      unreached: {door: FIGMA_DESKTOP_DOOR, reason: expect.stringContaining('cannot be established')},
     })
 
     const handed = await Effect.runPromise(
       localFirst(mcpDesignSource(picturingMcp()), restSource, FIGMA_DESKTOP_DOOR).shoot({
         ref: button,
         scale: ONE_TO_ONE,
-        statedWidth: DRAWN_WIDER,
+        statedWidth: null,
         deadline: SHOT_DEADLINE,
       }),
     )
 
-    expect(handed, 'the door that honours a scale answers once the door that caps the node has stood aside').toEqual({
-      shot: restShot,
-    })
+    expect(handed, 'the door that honours a scale answers once the door that cannot state one has stood aside').toEqual(
+      {
+        shot: restShot,
+      },
+    )
   })
 
   it('reads the design over the REST API when the desktop server cannot serve it', async () => {

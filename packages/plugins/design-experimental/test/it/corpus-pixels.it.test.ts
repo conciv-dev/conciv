@@ -6,6 +6,8 @@ import {Effect, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {readPixels} from '../../src/check/pixels.js'
+import type {Edge} from '../../src/model/edge.js'
+import {writePng} from '../../src/raster/raster.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {DesignSource} from '../../src/services/design-source.js'
 import {PageShots} from '../../src/services/page-shots.js'
@@ -117,10 +119,222 @@ describe('the image pass, with the design side read through the corpus door', ()
     expect(
       seen.compared,
       'the two recordings are the same size, so the whole of each was compared and nothing of either fell outside',
-    ).toEqual({region: {x: 0, y: 0, w: SIDE, h: SIDE}, outside: {page: 0, design: 0}})
+    ).toMatchObject({region: {x: 0, y: 0, w: SIDE, h: SIDE}, outside: {page: 0, design: 0}, scale: SCALE})
+    expect(
+      seen.compared?.differing,
+      'the answer carries how many of the pixels it compared differ, not merely that it compared some',
+    ).toBeGreaterThanOrEqual(PATCH)
     expect([...seen.differences, ...seen.unattributed].length, 'the comparison still happened').toBeGreaterThan(0)
     expect(
       [...seen.differences, ...seen.unattributed].reduce((total, one) => total + one.box.w * one.box.h, 0),
     ).toBeGreaterThanOrEqual(PATCH)
+  })
+})
+
+describe('the page comes down to the scale the design door exported at, rather than the design being pushed up to the scale of the page', () => {
+  const STATED_WIDE = 16
+
+  const CEILING = 8
+
+  const AT_THE_CEILING = CEILING / STATED_WIDE
+
+  const ONE_TO_ONE = 1
+
+  const BYTES_PER_PIXEL = 4
+
+  const OPAQUE = 255
+
+  const BLACK = 0
+
+  const HALF = 2
+
+  const NONE = 0
+
+  const SHOT_LEVEL = 'shot'
+
+  const AGREEING_SHARE = 0.05
+
+  const DEPARTING_SHARE = 0.25
+
+  const ROUTE = '/chal1-figma3'
+
+  const DESIGN = {file: 'figma3-tagged-nodes', node: '0:3'}
+
+  const PAGE = {route: ROUTE, tab: BrowserTab.shape.id.parse('tab_9535e222-f724-48ac-8009-4c90c14ac2ed')}
+
+  const TARGET = {model: 'dom', key: '1'} as const
+
+  const PAIRED: readonly Edge[] = [
+    {
+      kind: 'fom-dom',
+      left: {model: 'fom', key: DESIGN.node},
+      right: TARGET,
+      relation: 'equivalent',
+      reason: {by: 'vote', ballots: []},
+      confidence: 0.9,
+      margin: 0.5,
+      pinned: false,
+      moved: null,
+    },
+  ]
+
+  const session = SessionId.make('ses_corpus')
+
+  const painted = (input: {readonly scale: number; readonly block: 'before' | 'after'}): Uint8Array => {
+    const side = Math.round(STATED_WIDE * input.scale)
+    const data = new Uint8Array(side * side * BYTES_PER_PIXEL).fill(OPAQUE)
+    const span = Math.round(side / HALF)
+    const from = input.block === 'before' ? NONE : span
+    for (let y = from; y < from + span; y += 1)
+      for (let x = from; x < from + span; x += 1) {
+        const at = (y * side + x) * BYTES_PER_PIXEL
+        data[at] = BLACK
+        data[at + 1] = BLACK
+        data[at + 2] = BLACK
+      }
+    return writePng({width: side, height: side, data})
+  }
+
+  const doorAtItsOwnCeiling = (asked: number[]): DesignSource => ({
+    read: corpusDesignSource.read,
+    shoot: (input) => {
+      asked.push(input.scale)
+      const bytes = painted({scale: AT_THE_CEILING, block: 'before'})
+      return Effect.succeed({shot: {bytes, width: CEILING, height: CEILING, scale: AT_THE_CEILING}})
+    },
+  })
+
+  const pageThatRendersAtTheScaleItIsAsked = (input: {
+    readonly asked: number[]
+    readonly block: 'before' | 'after'
+  }): PageDoor => ({
+    byId: () =>
+      Effect.succeed({
+        id: PAGE.tab,
+        url: `https://app.test${ROUTE}`,
+        title: 'Corpus',
+        focused: true,
+        visible: true,
+      }),
+    operate: (operation) => {
+      const scale = operation.input.scale ?? ONE_TO_ONE
+      input.asked.push(scale)
+      return Effect.succeed({
+        image: Buffer.from(painted({scale, block: input.block})).toString('base64'),
+        scale,
+        devicePixelRatio: ONE_TO_ONE,
+      })
+    },
+  })
+
+  const looked = (input: {
+    readonly directory: string
+    readonly block: 'before' | 'after'
+    readonly askedOfTheDesign: number[]
+    readonly askedOfThePage: number[]
+  }) =>
+    Effect.gen(function* lookAtTheRegion() {
+      const sides = yield* Effect.promise(() => loadPageSides('chal1-figma3'))
+      return yield* readPixels({
+        session,
+        page: PAGE,
+        design: DESIGN,
+        region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
+        statedWidth: STATED_WIDE,
+        target: TARGET,
+        dom: sides.dom,
+        revision: '1',
+        pairs: PAIRED,
+        tolerances: MEASURED_TOLERANCES,
+        deadline: SHOT_DEADLINE,
+      })
+    }).pipe(
+      Effect.provideService(
+        PageShots,
+        pageShots(pageThatRendersAtTheScaleItIsAsked({asked: input.askedOfThePage, block: input.block})),
+      ),
+      Effect.provideService(DesignSource, doorAtItsOwnCeiling(input.askedOfTheDesign)),
+      Effect.provide(
+        imageStoreLayer(join(input.directory, 'store')).pipe(
+          Layer.provideMerge(storeDbLayer(join(input.directory, 'store'))),
+          Layer.provideMerge(NodeFileSystem.layer),
+        ),
+      ),
+      Effect.scoped,
+      Effect.orDie,
+    )
+
+  it('asks the page for its region at the scale the design picture covers its frame at, and compares: a page rendering what the design states differs over a small share of the pixels compared, a page rendering it elsewhere over a large share', async () => {
+    const askedOfTheDesign: number[] = []
+    const askedOfThePage: number[] = []
+
+    const agreeing = await Effect.runPromise(
+      looked({
+        directory: tempDir('design-thesis-pixels-down-agreeing-'),
+        block: 'before',
+        askedOfTheDesign,
+        askedOfThePage,
+      }),
+    )
+
+    expect(
+      askedOfTheDesign,
+      'the design door is asked for the node at one to one, because the scale it answers at is the ceiling this pass has to work with',
+    ).toEqual([ONE_TO_ONE])
+    expect(
+      askedOfThePage,
+      'the page is asked for its region at the scale the design picture covers its frame at, which is the design door coming nowhere up and the page coming all the way down',
+    ).toEqual([AT_THE_CEILING])
+    expect(
+      agreeing.compared,
+      'the two pictures are commensurate at the design scale, so the whole of each is compared and the answer says at which scale',
+    ).toMatchObject({
+      region: {x: 0, y: 0, w: CEILING, h: CEILING},
+      outside: {page: NONE, design: NONE},
+      scale: AT_THE_CEILING,
+    })
+    expect(agreeing.unread, 'a comparison that was made states nothing unread').toEqual([])
+    expect(
+      (agreeing.compared?.differing ?? NONE) / (CEILING * CEILING),
+      'a page that renders what the design states differs over a small share of the pixels compared',
+    ).toBeLessThanOrEqual(AGREEING_SHARE)
+    expect(
+      agreeing.pairs,
+      'the pair the region was checked through carries its own count, so a reader can tell a pair that was compared and agrees from one that was never compared at all',
+    ).toEqual([
+      {
+        level: SHOT_LEVEL,
+        target: TARGET,
+        design: {model: 'fom', key: DESIGN.node},
+        box: expect.objectContaining({x: 0, y: 0}),
+        pixels: CEILING * CEILING,
+        differing: NONE,
+      },
+    ])
+
+    const departing = await Effect.runPromise(
+      looked({
+        directory: tempDir('design-thesis-pixels-down-departing-'),
+        block: 'after',
+        askedOfTheDesign: [],
+        askedOfThePage: [],
+      }),
+    )
+
+    expect(departing.compared).toMatchObject({
+      region: {x: 0, y: 0, w: CEILING, h: CEILING},
+      outside: {page: NONE, design: NONE},
+      scale: AT_THE_CEILING,
+    })
+    expect(
+      (departing.compared?.differing ?? NONE) / (CEILING * CEILING),
+      'a page that renders the same block somewhere else differs over a large share of the same pixels, so the number the pass answers means something',
+    ).toBeGreaterThanOrEqual(DEPARTING_SHARE)
+    const [pair] = departing.pairs
+    expect(pair?.pixels, 'the same pair is reported over the same pixels').toBe(CEILING * CEILING)
+    expect(
+      (pair?.differing ?? NONE) / (pair?.pixels ?? CEILING),
+      'a design node and the page node it was paired to that share almost none of their pixels is evidence about the pair itself, carried per pair rather than only per region',
+    ).toBeGreaterThanOrEqual(DEPARTING_SHARE)
   })
 })

@@ -14,6 +14,7 @@ import {readMcpStyles, type McpStyles} from './mcp-context.js'
 import {variableKey} from './mcp-facts.js'
 import {pickShape, readMcpDesign} from './mcp-fom.js'
 import {readMcpShapes} from './mcp-metadata.js'
+import {refName} from './figma-api.js'
 import {readCallBound, type FigmaMcp, type McpTool} from './mcp-server.js'
 
 const CONTEXT_FILE = 'the design context the Figma desktop server sent'
@@ -25,6 +26,11 @@ const ONE_TO_ONE = 1
 const SCALED = 'it exports a node at the scale the open document renders it, and at no other scale'
 
 const ONE_PIXEL = 1
+
+const NO_WIDTH = 0
+
+const UNSCALED =
+  'get_screenshot exported the node as an image and the frame it was asked for states no width, so the scale of that picture cannot be established and nothing can be compared against it'
 
 const NOT_A_PNG = 'get_screenshot answered with something that is not a PNG'
 
@@ -142,35 +148,55 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
     return coded.unread === null ? served : {...served, unread: coded.unread}
   })
 
-const readShot = (raw: string): Shot | null => {
+const readShot = (raw: string, statedWidth: number): Shot | null => {
   const bytes = new Uint8Array(Buffer.from(raw, 'base64'))
   const size = readPngSize(bytes)
-  return size === null ? null : {bytes, width: size.width, height: size.height, scale: ONE_TO_ONE}
+  return size === null ? null : {bytes, width: size.width, height: size.height, scale: size.width / statedWidth}
 }
 
 const sayCapped = (input: {readonly shot: Shot; readonly statedWidth: number; readonly scale: number}): string =>
   `it exported the node ${String(input.shot.width)} pixels wide where the frame it states is ${String(input.statedWidth)} wide at ${String(input.scale)}x, so this door fits a node to a ceiling of its own rather than the scale this call asked for`
 
-const capped = (input: {
-  readonly shot: Shot
-  readonly statedWidth: number | null
-  readonly scale: number
-}): string | null => {
+const capped = (input: {readonly shot: Shot; readonly statedWidth: number; readonly scale: number}): string | null => {
   const {scale, shot, statedWidth} = input
-  if (statedWidth === null) return null
   return Math.abs(shot.width - statedWidth * scale) <= ONE_PIXEL ? null : sayCapped({shot, statedWidth, scale})
 }
+
+const atItsOwnCeiling = (input: {
+  readonly ref: DesignRef
+  readonly shot: Shot
+  readonly asked: number
+  readonly reason: string
+}): Effect.Effect<Exported> =>
+  Effect.as(
+    Log.warn(
+      'design asked a Figma door for a design node at one scale and it exported at another, the picture stands at the scale it came back at',
+      {
+        door: FIGMA_DESKTOP_DOOR,
+        ref: refName(input.ref),
+        asked: input.asked,
+        exported: input.shot.scale,
+        width: input.shot.width,
+        reason: input.reason,
+      },
+    ),
+    {shot: input.shot},
+  )
 
 const shootDesign = (mcp: FigmaMcp, input: Parameters<DesignSource['shoot']>[0]): Effect.Effect<Exported> => {
   const unreached = (reason: string) =>
     unreachedShot({door: FIGMA_DESKTOP_DOOR, ref: input.ref, scale: input.scale, reason})
   if (input.scale !== ONE_TO_ONE) return unreached(SCALED)
+  const statedWidth = input.statedWidth
+  if (statedWidth === null || statedWidth <= NO_WIDTH) return unreached(UNSCALED)
   return mcp.call('get_screenshot', readNodeId(input.ref)).pipe(
     Effect.flatMap((answered) => {
-      const shot = readShot(answered[0] ?? '')
+      const shot = readShot(answered[0] ?? '', statedWidth)
       if (shot === null) return unreached(NOT_A_PNG)
-      const ceiling = capped({shot, statedWidth: input.statedWidth, scale: input.scale})
-      return ceiling === null ? Effect.succeed<Exported>({shot}) : unreached(ceiling)
+      const ceiling = capped({shot, statedWidth, scale: input.scale})
+      return ceiling === null
+        ? Effect.succeed<Exported>({shot})
+        : atItsOwnCeiling({ref: input.ref, shot, asked: input.scale, reason: ceiling})
     }),
     Effect.catch((cause) => unreached(cause.message)),
     Effect.timeoutOrElse({duration: input.deadline.ms, orElse: () => unreached(LATE)}),
