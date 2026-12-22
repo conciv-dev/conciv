@@ -90,7 +90,7 @@ describe.concurrent('plugin tools', () => {
       'Invalid arguments for tool measure_in_tab_direct: data/input/tabId must match pattern',
     )
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
-      `The browser tab ${UNKNOWN} is not open. Call browser_tabs.list`,
+      `The browser tab ${UNKNOWN} is not open. List the tabs (browser_tabs.list in the chat, list_tabs over MCP)`,
     )
     const stranger = await engine.newSession('Stranger')
     expect(await stranger.tool('measure_in_tab_direct').call({length: 2})).toEqual({

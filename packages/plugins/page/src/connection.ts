@@ -34,8 +34,9 @@ import {
   type PageCaptureBundle,
   type SessionCaptures,
 } from '@conciv/protocol/page'
+import {TABS_LIST_TOOLS} from '@conciv/errors'
 import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
-import {ACCESS, disconnectedBeforeDispatch, TABS_LIST_TOOLS} from './machine.js'
+import {ACCESS, disconnectedBeforeDispatch} from './machine.js'
 import {PageQueue} from './queue.js'
 import type {GrabStore} from './grabs.js'
 import type {Symbolicator} from './symbolicate.js'
