@@ -4,6 +4,8 @@ import {eq} from 'drizzle-orm'
 import {Effect} from 'effect'
 import {applyEdit} from './bench/edits.js'
 import {coverageScorer} from '../../src/check/check-scorer.js'
+import {readDesignFill, writtenColor} from '../../src/check/color-scorer.js'
+import {readDomParents} from '../../src/check/text-scorer.js'
 import {readDesignRole} from '../../src/hints/control.js'
 import {deltaMachine, type DeltaInput} from '../../src/check/delta-machine.js'
 import {comparedAt, designAtIntervals, unionOfIntervals} from '../../src/check/at-intervals.js'
@@ -21,8 +23,10 @@ import {
   spokenBleed,
   statesMedia,
 } from '../../src/hints/hint-reader.js'
+import {readOwnPaint, readPainter, type Painter} from '../../src/hints/painted-by.js'
 import type {Arrangement} from '../../src/hints/reflow.js'
 import type {Hint} from '../../src/hints/hint.js'
+import type {Setup} from '../../src/hints/setup.js'
 import type {Counts, Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
@@ -92,6 +96,7 @@ export const CHANNELS: readonly [
   'bleed',
   'stroke',
   'effect',
+  'painted-by',
 ] = [
   'retext',
   'padding',
@@ -107,6 +112,7 @@ export const CHANNELS: readonly [
   'bleed',
   'stroke',
   'effect',
+  'painted-by',
 ]
 
 export type Channel = (typeof CHANNELS)[number]
@@ -155,6 +161,7 @@ export type RunRecord = {
   readonly unpairedRight: number
   readonly counts: Counts
   readonly hints: Readonly<Record<string, number>>
+  readonly setup: readonly Setup[]
   readonly across: Across
   readonly unexpressible: readonly Unexpressible[]
   readonly unserved: readonly Unserved[]
@@ -180,6 +187,7 @@ type Stated = {
   readonly frame: FomNode | null
   readonly siblings: readonly Placed[]
   readonly laid: Laid | null
+  readonly painter: Painter | null
 }
 
 const statedText = ({node}: Stated): string | null =>
@@ -284,6 +292,14 @@ const statedShadow = ({node, laid}: Stated): string | null => {
   return `states a ${shadow.layer} blurred ${String(shadow.blur)}px the page lays out`
 }
 
+const statedPaintSource = ({node, laid, painter}: Stated): string | null => {
+  if (laid === null || painter === null) return null
+  const fill = readDesignFill(node)
+  if (fill === null || fill.surface !== 'flat') return null
+  if (readOwnPaint(laid.style) !== 'transparent') return null
+  return `states the flat paint ${writtenColor(fill.color)} the page node paints nothing of, carrying it from ${painter.key} ${String(painter.layer)} above`
+}
+
 const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
@@ -299,6 +315,7 @@ const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   bleed: statedBleed,
   stroke: statedStroke,
   effect: statedShadow,
+  'painted-by': statedPaintSource,
 }
 
 type Descended = {readonly node: FomNode; readonly parent: FomNode | null; readonly frame: FomNode | null}
@@ -328,15 +345,20 @@ const readTargets = (input: {
     return dom === undefined ? null : {dom, style: input.cssom?.byKey[dom.key] ?? null}
   }
   const placed = (node: FomNode): Placed => ({node, laid: laidOut(node.key)})
+  const ancestry = input.page === null ? new Map<string, DomNode>() : readDomParents(input.page)
+  const painting = (laid: Laid | null): Painter | null =>
+    laid === null ? null : readPainter({dom: laid.dom, parents: ancestry, cssom: input.cssom})
   return input.channels.flatMap((channel): readonly Target[] => {
     const states = STATES[channel]
     const [first] = ordered.flatMap((descended) => {
+      const laid = laidOut(descended.node.key)
       const fact = states({
         node: descended.node,
         parent: descended.parent,
         frame: descended.frame,
         siblings: (descended.parent?.children ?? []).map(placed),
-        laid: laidOut(descended.node.key),
+        laid,
+        painter: painting(laid),
       })
       return fact === null ? [] : [{design: descended.node.key, fact}]
     })
@@ -360,6 +382,10 @@ const RUN_GAPS: readonly string[] = [
   'paint: the paint kind emits only once a colour token names the design colour, so this channel carries a dialect of one colour token in its baseline and in its deviation both; the verdict comes from the same painted scorer the fill channel reaches through the escape tier, and what this channel adds is that readPaint names the token rather than stating the hex',
   'align: the align reader needs a node in its place, so the align channel is the one STATES answers from a parent and the siblings beside it rather than from the node alone, and the page is deviated by pulling the last child back against the one before it rather than by a declaration, because readAlign reads the boxes and no margin the page declares',
   'escape: every escape this corpus reaches is already deviated under another name, the gap channel taking column-gap, the font size channel font-size and the fill channel background-color; a pad escape wants a design stating a non-zero padding and figma3-tagged-nodes states 0/0/0/0 on each of its four auto-layout frames, and the unit escape wants three distinct stated spacings where this design states one, 24px',
+  'painted-by: the hint is read only where the page node paints nothing of its own, and scorePaintedBy reads that same node, so within one measurement its honoured branch is unreachable and every painted-by finding this harness takes is advisory; the channel therefore asks for advisory rather than violated, and what it proves is that readPainter names the nearest painted ancestor and counts the levels up to it and that deltaMachine carries that reading to the painted node, not that a page can violate it',
+  'painted-by: the channel deviates the page parent of the node it names rather than the node itself, because painting the node itself stops the hint being read at all and leaves nothing to move; it is the one channel whose touched page is not the page the finding sits on, and a run observes nothing of a painted-by read across widths, where a node transparent at one width and painted at another is the only way the honoured branch could ever be reached',
+  'escape: a colour departure is proved on the page root of /chal1-figma3 by its own case rather than by a channel, because what the case asks of the answer is the departure field the hint carries, which no channel assertion reads; the two scenarios differ in the token table alone and the same page value is declared in both, so the suspect side is decided by the vocabulary and by nothing else, and a run observes nothing of a length escape carrying a departure, which no resolver path yet writes',
+  'setup: the kind names no node and every channel asserts at a node, so it is proved by its own case over three runs of one route, told apart by the region alone: the region the design does not hold, a region of one 399x0 line the pairing leaves unplaced, and the region the whole design root names; a run observes nothing of a setup read where the design itself was unread, because the corpus door always answers a tree',
   'locality: the fill channel deviates the page root, whose subtree is 50 of 51 page nodes, so nothing moving outside it says almost nothing; gap covers 17 of 51 and reflow 10, flow and padding 9, and retext, font size, paint and media one each',
   'media: the fit is the only media fact this corpus can compare, because its cssom carries no width, no height and no aspect-ratio and its dom rows carry no natural size, so a run observes nothing of the ratio, the size or the mark the hint states beside it; the design node it names states a crop, which the corpus reader reads as an image paint fitting cover, and the page declares no object-fit at all, so the undeviated reading is advisory:unstated and only a declared fit reaches a verdict',
   'padding: a stated zero the page already agrees with is deliberately not emitted, so an undeviated page carries no pad hint by design and not by defect, and this run reaches the pad path only once a deviation creates one, observing nothing of the zero-area filter and nothing of the whole-inset rejection in readPad',
@@ -583,6 +609,7 @@ export type RunInput = {
   readonly design: DesignRef
   readonly by: RunBy
   readonly channels: readonly Channel[]
+  readonly region?: Region
 }
 
 type Spoken = {readonly run: RunInput; readonly dialect: Dialect | null}
@@ -652,7 +679,7 @@ const runDesign = (spoken: Spoken) =>
       designs: [input.design],
       document: null,
       page: {route: input.route, tab: CORPUS_TAB},
-      region: null,
+      region: input.region ?? null,
       widths: PAGE_WIDTHS,
       boundaries: [],
       deadline: GET_DEADLINE,
@@ -662,7 +689,7 @@ const runDesign = (spoken: Spoken) =>
       return yield* Effect.fail(
         designErrors.SOURCE_UNREACHABLE({ref: `${input.design.file} ${input.design.node} at ${input.route}`}),
       )
-    const region = RegionSchema.parse({model: 'fom', key: design.root.key})
+    const region = input.region ?? RegionSchema.parse({model: 'fom', key: design.root.key})
     const mapping = settled.value
     const page = settled.page
     const cssom = settled.cssom
@@ -769,6 +796,7 @@ const runDesign = (spoken: Spoken) =>
       unpairedRight: page === null ? NONE : Object.keys(page.byKey).filter((key) => !taken.has(key)).length,
       counts: scored.counts.current,
       hints: countHints(expressible.hints),
+      setup: expressible.hints.flatMap((hint) => (hint.kind === 'setup' ? [hint] : [])),
       across,
       unexpressible: expressible.unexpressible,
       unserved: settled.unserved,
@@ -1021,7 +1049,7 @@ const readSubtree = (record: RunRecord, page: string | null): readonly string[] 
 const countPageNodes = (parents: Readonly<Record<string, string>>): number =>
   new Set([...Object.keys(parents), ...Object.values(parents)]).size
 
-const deviatedPage = (deviation: Deviation): string | null => {
+export const deviatedPage = (deviation: Deviation): string | null => {
   const key = 'restyle' in deviation ? deviation.restyle.key : deviation.edit.target.key
   return key === '' ? null : key
 }
@@ -1088,6 +1116,7 @@ export const formatRun = (record: RunRecord): string =>
     `hints ${Object.entries(record.hints)
       .map(([kind, count]) => `${kind}=${count}`)
       .join(' ')}`,
+    ...record.setup.map((said) => `  setup ${said.need} before ${said.run}: ${said.why}`),
     ...record.unexpressible.map(
       (said) => `  unexpressible ${said.kind} at ${said.design?.key ?? 'no design'}: ${said.reason}`,
     ),

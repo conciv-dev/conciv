@@ -7,6 +7,7 @@ import {Effect, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {readPixels} from '../../src/check/pixels.js'
+import type {Escape} from '../../src/hints/escape.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
@@ -15,13 +16,14 @@ import {PageShots} from '../../src/services/page-shots.js'
 import {pageShots, type PageDoor} from '../../src/shots/page-shots.js'
 import {imageStoreLayer} from '../../src/store/images.js'
 import {storeDbLayer} from '../../src/store/mapping-store.js'
-import {RegionSchema, type DesignRef} from '../../src/tools/schemas.js'
+import {RegionSchema, type DesignRef, type Region} from '../../src/tools/schemas.js'
 import {corpusDesignSource} from '../utils/corpus/design-source.js'
 import {loadPageSides, loadRecordedShotShortened} from '../utils/corpus/corpus.js'
 import {SHOT_DEADLINE} from '../utils/shots.js'
 import {
   baselineDesign,
   CHANNELS,
+  deviatedPage,
   formatRun,
   movedBetween,
   printRecord,
@@ -112,6 +114,17 @@ describe('the check reports where the page departs from the design it was built 
     restyle: {key: page, styles: [{property: 'border-width', value: DEPARTING_BORDER}], moves: 'none', by: 0},
   })
 
+  const THE_FRAME_ALREADY_PAINTS = 'rgb(8, 16, 40)'
+
+  const paintedNearer = (parent: string): Deviation => ({
+    restyle: {
+      key: parent,
+      styles: [{property: 'background-color', value: THE_FRAME_ALREADY_PAINTS}],
+      moves: 'none',
+      by: 0,
+    },
+  })
+
   const STATED_SHADOW = 'rgb(1, 5, 17) 0px 8px 28px 0px'
 
   const DEPARTING_SHADOW = 'rgb(1, 5, 17) 0px 8px 40px 0px'
@@ -137,24 +150,27 @@ describe('the check reports where the page departs from the design it was built 
     bleed: NO_GROUND,
     stroke: [{property: 'border-width', value: AGREEING_BORDER}],
     effect: [{property: 'box-shadow', value: STATED_SHADOW}],
+    'painted-by': NO_GROUND,
   }
 
-  const deviations: Readonly<Record<Channel, (page: string) => Deviation>> = {
-    retext,
-    padding: padded,
-    gap: spread,
-    'font size': smaller,
-    fill: repainted,
-    control: untagged,
-    flow: turned,
-    reflow: crowded,
-    paint: recoloured,
-    align: unpushed,
-    media: refitted,
-    bleed: pulledInside,
-    stroke: redrawn,
-    effect: recast,
-  }
+  const deviations: Readonly<Record<Channel, (page: string, parents: Readonly<Record<string, string>>) => Deviation>> =
+    {
+      retext,
+      padding: padded,
+      gap: spread,
+      'font size': smaller,
+      fill: repainted,
+      control: untagged,
+      flow: turned,
+      reflow: crowded,
+      paint: recoloured,
+      align: unpushed,
+      media: refitted,
+      bleed: pulledInside,
+      stroke: redrawn,
+      effect: recast,
+      'painted-by': (page, parents) => paintedNearer(parents[page] ?? ''),
+    }
 
   const INK: Dialect = {
     tokens: [
@@ -247,6 +263,7 @@ describe('the check reports where the page departs from the design it was built 
     bleed: null,
     stroke: EDGES,
     effect: SHADES,
+    'painted-by': null,
   }
 
   const mints: Readonly<Record<Channel, string>> = {
@@ -264,6 +281,27 @@ describe('the check reports where the page departs from the design it was built 
     bleed: BEYOND_BASELINE,
     stroke: BEYOND_BASELINE,
     effect: BEYOND_BASELINE,
+    'painted-by': BEYOND_BASELINE,
+  }
+
+  const CARRIES_ITS_PAINT_FROM_ABOVE: Finding['verdict'] = 'advisory'
+
+  const asks: Readonly<Record<Channel, Finding['verdict']>> = {
+    retext: DEPARTS,
+    padding: DEPARTS,
+    gap: DEPARTS,
+    'font size': DEPARTS,
+    fill: DEPARTS,
+    control: DEPARTS,
+    flow: DEPARTS,
+    reflow: DEPARTS,
+    paint: DEPARTS,
+    align: DEPARTS,
+    media: DEPARTS,
+    bleed: DEPARTS,
+    stroke: DEPARTS,
+    effect: DEPARTS,
+    'painted-by': CARRIES_ITS_PAINT_FROM_ABOVE,
   }
 
   type Proving = {
@@ -302,7 +340,7 @@ describe('the check reports where the page departs from the design it was built 
       named: 'figma4-tagged-nodes at /chal1-figma4',
       route: '/chal1-figma4',
       design: {file: 'figma4-tagged-nodes', node: '54:8622'},
-      channels: ['stroke', 'effect'],
+      channels: ['stroke', 'effect', 'painted-by'],
     },
   ]
 
@@ -316,9 +354,14 @@ describe('the check reports where the page departs from the design it was built 
       .filter((move) => namesPage(move, page))
       .map((move) => `${move.kind} ${move.before ?? 'none'} -> ${move.after ?? 'none'}`)
 
-  const misreadAt = (record: RunRecord, baseline: RunRecord, page: string): readonly string[] =>
-    movedBetween(baseline, record)
-      .filter((move) => namesPage(move, page) && move.verdict !== DEPARTS)
+  const misreadAt = (input: {
+    readonly record: RunRecord
+    readonly baseline: RunRecord
+    readonly page: string
+    readonly asked: Finding['verdict']
+  }): readonly string[] =>
+    movedBetween(input.baseline, input.record)
+      .filter((move) => namesPage(move, input.page) && move.verdict !== input.asked)
       .map((move) => `${move.kind} ${move.verdict ?? 'no verdict'}`)
 
   const departuresIn = (record: RunRecord): readonly string[] =>
@@ -412,41 +455,56 @@ describe('the check reports where the page departs from the design it was built 
 
       departsNowhere('baseline', baseline)
 
-      const pages = new Map<string, string>(baseline.targets.map((one) => [one.channel, one.page ?? '']))
-      const scenarios: readonly Scenario[] = baseline.targets.map((one) => ({
-        named: one.channel,
-        ground: grounds[one.channel],
-        deviation: deviations[one.channel](one.page ?? ''),
-        departs: DEPARTS,
-        dialect: dialects[one.channel],
-      }))
+      const proving = baseline.targets.map((one) => {
+        const page = one.page ?? ''
+        const deviation = deviations[one.channel](page, baseline.parents)
+        return {
+          page,
+          touches: deviatedPage(deviation),
+          asked: asks[one.channel],
+          scenario: {
+            named: one.channel,
+            ground: grounds[one.channel],
+            deviation,
+            departs: asks[one.channel],
+            dialect: dialects[one.channel],
+          } satisfies Scenario,
+        }
+      })
       const differentials = await sweepDesign({
         project: PROJECT,
         directory: tempDir('design-thesis-deviated-'),
         run,
-        scenarios,
+        scenarios: proving.map((one) => one.scenario),
         keep: printRecord,
       })
 
       for (const {named, baseline: held, deviated} of differentials) {
-        const page = pages.get(named) ?? ''
+        const proven = proving.find((one) => one.scenario.named === named)
+        const page = proven?.page ?? ''
+        const asked = proven?.asked ?? DEPARTS
         expect.soft(held.revision, `${named} did not settle its own baseline first`).toBe('1')
         departsNowhere(`${named} baseline`, held)
         const recorded = deviated.touched?.page ?? null
-        const wanted = page === '' ? null : page
+        const wanted = proven?.touches ?? null
         expect.soft(recorded, `${named}: recorded no touched subtree, so the scenario deviated nothing`).not.toBeNull()
         expect
-          .soft(recorded, `${named}: touched page ${recorded ?? 'none'} is not the target page ${wanted ?? 'none'}`)
+          .soft(
+            recorded,
+            `${named}: touched page ${recorded ?? 'none'} is not the page ${wanted ?? 'none'} it deviates`,
+          )
           .toBe(wanted)
         expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
-        const misread = misreadAt(deviated, held, page)
+        const misread = misreadAt({record: deviated, baseline: held, page, asked})
         expect
           .soft(
             misread,
-            `${named}: the deviated node reports ${misread.join(' ') || 'nothing but a departure'} rather than a departure`,
+            `${named}: the deviated node reports ${misread.join(' ') || `nothing but ${asked}`} rather than ${asked}`,
           )
           .toEqual([])
-        expect.soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${page}`).toEqual([])
+        expect
+          .soft(readOutside(deviated), `${named} moved a finding outside the subtree rooted at ${wanted ?? 'nothing'}`)
+          .toEqual([])
       }
 
       expect(
@@ -682,5 +740,197 @@ describe('the check compares a page region with a design node of another height 
       ),
       'no departure is reported outside the region the answer says was compared',
     ).toEqual([])
+  })
+})
+
+describe('a colour the project cannot express is reported against the colour the page renders, and the remedy names the token the page already has rather than the value the design states', () => {
+  const PROJECT = '/repo'
+
+  const FILL: Channel = 'fill'
+
+  const DEPARTS: Finding['verdict'] = 'violated'
+
+  const PAINTS = 'background-color'
+
+  const RENDERED = '#05c168'
+
+  const SURFACE = '--surface'
+
+  const UNRELATED = '--ink'
+
+  const NAMED_BY_THE_PROJECT = 'the page renders a colour the project names'
+
+  const NAMED_BY_NEITHER = 'the page renders a colour the project names no token for'
+
+  const repainted = (page: string): Deviation => ({
+    restyle: {key: page, styles: [{property: PAINTS, value: RENDERED}], moves: 'none', by: 0},
+  })
+
+  const speaking = (name: string, value: string): Dialect => ({
+    tokens: [
+      {
+        name,
+        value,
+        scheme: 'any',
+        condition: '',
+        roles: ['color'],
+        source: 'the case that proves a colour departure names what the page renders',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  })
+
+  it('names what the page renders beside what the design states, calls the design the suspect side where the project names the page colour and not the design one, and leaves which side is wrong unestablished where it names neither', async () => {
+    const run = {
+      route: '/chal1-figma3',
+      design: {file: 'figma3-tagged-nodes', node: '0:1'} as DesignRef,
+      by: 'test' as const,
+      channels: [FILL],
+    }
+    const found = await baselineDesign({
+      project: PROJECT,
+      directory: tempDir('design-suspect-target-'),
+      run,
+    })
+    printRecord('suspect target', found)
+    const target = found.targets.find((one) => one.channel === FILL)
+    const page = target?.page ?? ''
+    expect(page, 'the fill channel found no page node to repaint').not.toBe('')
+
+    const scenarios: readonly Scenario[] = [
+      {
+        named: NAMED_BY_THE_PROJECT,
+        ground: [],
+        deviation: repainted(page),
+        departs: DEPARTS,
+        dialect: speaking(SURFACE, RENDERED),
+      },
+      {
+        named: NAMED_BY_NEITHER,
+        ground: [],
+        deviation: repainted(page),
+        departs: DEPARTS,
+        dialect: speaking(UNRELATED, '#000000'),
+      },
+    ]
+    const differentials = await sweepDesign({
+      project: PROJECT,
+      directory: tempDir('design-suspect-'),
+      run,
+      scenarios,
+      keep: printRecord,
+    })
+
+    const escapedIn = (named: string): Escape => {
+      const deviated = differentials.find((one) => one.named === named)?.deviated
+      if (deviated === undefined) throw new Error(`no run for ${named}`)
+      const [escape] = deviated.departures.flatMap((departure) =>
+        departure.hint.kind === 'escape' &&
+        departure.hint.property === PAINTS &&
+        departure.design.key === (target?.design ?? '')
+          ? [departure.hint]
+          : [],
+      )
+      if (escape === undefined)
+        throw new Error(`${named} reported no colour escape at ${target?.design ?? 'no design'}`)
+      return escape
+    }
+
+    const suspected = escapedIn(NAMED_BY_THE_PROJECT)
+    expect(
+      suspected.departure?.renders ?? null,
+      'a colour departure names the value the page renders, because a remedy written from the design alone cannot say which side is wrong',
+    ).toBe(RENDERED)
+    expect(
+      suspected.departure?.suspect ?? null,
+      'a design colour no token names against a page colour one does name is a design the project cannot express, so the design is the suspect side',
+    ).toBe('design')
+    expect(
+      suspected.why,
+      'the remedy leaves the property on the token the page already renders rather than prescribing a token for the value the design states',
+    ).toContain(`leave ${PAINTS} on ${SURFACE}`)
+
+    const undecided = escapedIn(NAMED_BY_NEITHER)
+    expect(undecided.departure?.renders ?? null, 'the same departure names the same page value').toBe(RENDERED)
+    expect(
+      undecided.departure?.suspect ?? null,
+      'where the project names a token for neither colour the two depart and which of them is wrong is not established',
+    ).toBe('undecided')
+    expect(undecided.why, 'and the answer says so rather than picking a side by default').toContain(
+      'which of them is wrong is not established here',
+    )
+  })
+})
+
+describe('a run says what it read before it says anything about the page, so a region the design does not hold is told apart from one the page pairs to nothing under', () => {
+  const PROJECT = '/repo'
+
+  const ROUTE = '/chal1-figma3'
+
+  const DESIGN: DesignRef = {file: 'figma3-tagged-nodes', node: '0:1'}
+
+  const NO_CHANNEL: readonly Channel[] = []
+
+  const READ_THE_DESIGN = 'design_get'
+
+  const NO_NODE_OF_THE_DESIGN = '0:1'
+
+  const UNPLACED_BORDER = '0:27'
+
+  const HELD_BY_THE_UNPLACED_BORDER = '1 design nodes'
+
+  const read = (named: string, region: Region | undefined): Promise<RunRecord> =>
+    baselineDesign({
+      project: PROJECT,
+      directory: tempDir(`design-setup-${named}-`),
+      run: {route: ROUTE, design: DESIGN, by: 'test', channels: NO_CHANNEL, region},
+    })
+
+  it('states the key where the region names no node of the design that was read, states the page where the region holds design nodes the page pairs to none of, states nothing where the page pairs, and reads no hint of the page in either silence', async () => {
+    const whole = await read('whole', undefined)
+    printRecord('the region the design root names', whole)
+    const unheld = await read('unheld', RegionSchema.parse({model: 'fom', key: NO_NODE_OF_THE_DESIGN}))
+    printRecord('a region the design does not hold', unheld)
+    const unpaired = await read('unpaired', RegionSchema.parse({model: 'fom', key: UNPLACED_BORDER}))
+    printRecord('a region the page pairs to nothing under', unpaired)
+
+    expect(
+      whole.setup,
+      'a region the page pairs under needs nothing said about the run, so the answer states no setup at all',
+    ).toEqual([])
+    expect(whole.findings, 'and it reports what it read of the page').not.toHaveLength(0)
+
+    expect(
+      unheld.setup.map((said) => `${said.need} before ${said.run}`),
+      'a region naming no node of the design that was read is a key the run could not use, and it says so before it says anything else',
+    ).toEqual([`key before ${READ_THE_DESIGN}`])
+    expect(
+      unheld.setup.every((said) => said.why.includes(NO_NODE_OF_THE_DESIGN)),
+      'and it names the region it was given, so a reader can tell which key went unused',
+    ).toBe(true)
+
+    expect(
+      unpaired.setup.map((said) => `${said.need} before ${said.run}`),
+      'a region the design holds and the page pairs to none of is a page that was never looked at under it',
+    ).toEqual([`page before ${READ_THE_DESIGN}`])
+    expect(
+      unpaired.setup.every(
+        (said) => said.why.includes(UNPLACED_BORDER) && said.why.includes(HELD_BY_THE_UNPLACED_BORDER),
+      ),
+      'and it says how many design nodes the region held, so the silence is told apart from a region that holds nothing',
+    ).toBe(true)
+
+    expect(
+      [unheld.findings.length, unpaired.findings.length],
+      'the silence that follows a setup says nothing about the page, so neither run reports a finding of it',
+    ).toEqual([0, 0])
+    expect(
+      [Object.keys(unheld.hints), Object.keys(unpaired.hints)],
+      'and a run that could not read its region carries the setup alone and no hint beside it',
+    ).toEqual([['setup'], ['setup']])
   })
 })
