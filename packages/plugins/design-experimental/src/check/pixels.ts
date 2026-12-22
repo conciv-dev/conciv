@@ -20,6 +20,7 @@ import type {
   Looked,
   LookedDifference,
   LookedSide,
+  LookedText,
   LookLevel,
   PageRef,
   Pictured,
@@ -29,8 +30,10 @@ import {
   readImageLevels,
   readPairedFrames,
   readSideFrames,
+  readTextRegions,
   type Framed,
   type Look,
+  type Looking,
   type PairReading,
   type SideFrame,
 } from './image-levels.js'
@@ -72,6 +75,17 @@ const DIFFERENCE_ROLE: LookRole = 'difference'
 
 const UNCROPPED =
   'the box the pair was read at falls outside the pictures the comparison covered, so nothing was cropped'
+
+const UNWEIGHED =
+  'the levels weighed no pixels of this region, so nothing is known about how much of it the boxes of text-bearing nodes cover'
+
+const leftOutOfTheComparison = (looking: Looking): LookedText => {
+  const [first] = looking.text
+  if (first === undefined) return {left: 'unread', reason: UNWEIGHED}
+  return first.left === 'unread'
+    ? {left: 'unread', reason: first.reason}
+    : {left: 'out', pixels: first.pixels, differing: first.differing, reason: first.reason}
+}
 
 export const maskedBy =
   (deltaE2000: number): Compare =>
@@ -209,6 +223,8 @@ const comparedLooked = (input: {
   readonly taken: {readonly page: Shot; readonly design: Shot}
   readonly pictures: {readonly page: Pixels; readonly design: Pixels}
   readonly frames: readonly Framed[]
+  readonly dom: Tree<DomNode>
+  readonly fom: Tree<FomNode> | null
   readonly designScale: number
   readonly tolerances: Tolerances
 }): Effect.Effect<Looked> =>
@@ -230,6 +246,13 @@ const comparedLooked = (input: {
       at: input.target,
       origin: input.origin,
       frames: input.frames,
+      text: readTextRegions({
+        dom: input.dom,
+        fom: input.fom,
+        region: region.key,
+        origin: input.origin,
+        scale: designScale,
+      }),
       taken: {
         took: 'rendered',
         page: {bitmap: pictures.page, scale: designScale},
@@ -264,6 +287,7 @@ const comparedLooked = (input: {
               outside: difference.outside,
               scale: designScale,
               differing: difference.differing,
+              text: leftOutOfTheComparison(looking),
             },
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
@@ -275,6 +299,7 @@ const comparedLooked = (input: {
         box: reading.box,
         pixels: reading.pixels,
         differing: reading.differing,
+        excluded: reading.excluded,
         pictures: held,
       })),
       unread: looking.unread.map((one) => ({...one})),
@@ -444,7 +469,8 @@ const said = (looked: Looked, at: Said): Effect.Effect<Looked> =>
       compared: looked.compared,
       differences: perLevel(looked.differences),
       pairs: looked.pairs.map(
-        (one) => `${one.target.key} against ${one.design.key}: ${String(one.differing)} of ${String(one.pixels)}`,
+        (one) =>
+          `${one.target.key} against ${one.design.key}: ${String(one.differing)} of ${String(one.pixels)}, text left out ${one.excluded === null ? 'unread' : String(one.excluded)}`,
       ),
       unattributed: looked.unattributed.length,
       unread: looked.unread.map((one) => `${one.level}: ${one.reason}`),
@@ -540,6 +566,8 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
       taken: {page, design: shot},
       pictures: decoded.success,
       frames: readPairedFrames({pairs: input.pairs, dom}),
+      dom,
+      fom: input.fom,
       designScale,
       tolerances: input.tolerances,
     }),

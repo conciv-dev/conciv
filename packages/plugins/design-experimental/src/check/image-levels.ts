@@ -1,6 +1,6 @@
 import type {Edge} from '../model/edge.js'
 import type {Box} from '../model/geometry.js'
-import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
+import type {DomNode, FomKind, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {sharedRegion} from '../raster/compare.js'
@@ -12,6 +12,10 @@ export type Point = {readonly x: number; readonly y: number}
 
 export type Framed = {readonly target: Ref; readonly design: Ref; readonly box: Box}
 
+export type TextRegions =
+  | {readonly read: 'boxes'; readonly inPicture: readonly Box[]; readonly reason: string}
+  | {readonly read: 'unread'; readonly reason: string}
+
 export type Taken =
   | {readonly took: 'rendered'; readonly page: Render; readonly design: Render}
   | {readonly took: 'unread'; readonly reason: string}
@@ -21,6 +25,7 @@ export type Look = {
   readonly at: Ref | null
   readonly origin: Point
   readonly frames: readonly Framed[]
+  readonly text: TextRegions
   readonly taken: Taken
 }
 
@@ -42,11 +47,24 @@ export type PairReading = {
   readonly inPicture: Box
   readonly pixels: number
   readonly differing: number
+  readonly excluded: number | null
 }
+
+export type LevelTextLeftOut =
+  | {
+      readonly level: Level
+      readonly at: Ref | null
+      readonly left: 'out'
+      readonly pixels: number
+      readonly differing: number
+      readonly reason: string
+    }
+  | {readonly level: Level; readonly at: Ref | null; readonly left: 'unread'; readonly reason: string}
 
 export type Looking = {
   readonly differences: readonly LevelDifference[]
   readonly readings: readonly PairReading[]
+  readonly text: readonly LevelTextLeftOut[]
   readonly unread: readonly UnreadLevel[]
 }
 
@@ -70,7 +88,20 @@ const UNCLAIMED = -1
 
 const PAINTED_MARKS: readonly string[] = ['image', 'svg']
 
-const NOTHING_LOOKED: Looking = {differences: [], readings: [], unread: []}
+const NOTHING_LOOKED: Looking = {differences: [], readings: [], text: [], unread: []}
+
+const EXCLUDED = 1
+
+const TEXT_KIND: FomKind = 'text'
+
+const TEXT_LEFT_OUT =
+  'every pixel inside the box of a node that draws its own text was left out of the comparison, on the page side and on the design side alike, because Figma hints glyphs its own way and the browser the operating system\u2019s, so type stated identically still differs at every glyph edge; whatever is painted behind that text was left out with it, and what each side states about its type is compared in the type channel instead'
+
+const DESIGN_UNREAD =
+  'the design side of this region was not read here, so no node of it is known to draw text and nothing was left out of the comparison on either side'
+
+const REGION_UNSTATED =
+  'the design states no node at the key this region names, so no node of it is known to draw text and nothing was left out of the comparison on either side'
 
 const NEIGHBOURS: readonly (readonly [number, number])[] = [
   [-STEP, NOTHING],
@@ -174,23 +205,71 @@ const readUnattributed = (mask: Mask, owners: Int32Array): readonly Claim[] => {
   return blobs
 }
 
-type Tally = {pixels: number; differing: number}
+type Tally = {pixels: number; differing: number; excluded: number}
 
 const tallyFrames = (input: {
   readonly mask: Mask
   readonly owners: Int32Array
+  readonly excluded: Uint8Array
   readonly frames: number
 }): readonly Tally[] => {
   const {mask, owners} = input
-  const held = Array.from({length: input.frames}, (): Tally => ({pixels: NOTHING, differing: NOTHING}))
+  const held = Array.from({length: input.frames}, (): Tally => ({
+    pixels: NOTHING,
+    differing: NOTHING,
+    excluded: NOTHING,
+  }))
   for (let index = NOTHING; index < owners.length; index += STEP) {
     const tally = held[owners[index] ?? UNCLAIMED]
     if (tally === undefined) continue
+    if (input.excluded[index] === EXCLUDED) {
+      tally.excluded += STEP
+      continue
+    }
     tally.pixels += STEP
     if (mask.differs[index] !== NOTHING) tally.differing += STEP
   }
   return held
 }
+
+type LeftOut = {readonly pixels: number; readonly differing: number}
+
+const markExcluded = (mask: Mask, boxes: readonly Box[]): Uint8Array => {
+  const marked = new Uint8Array(mask.width * mask.height)
+  for (const box of boxes)
+    for (let y = box.y; y < box.y + box.h; y += STEP)
+      for (let x = box.x; x < box.x + box.w; x += STEP) marked[y * mask.width + x] = EXCLUDED
+  return marked
+}
+
+const withoutExcluded = (mask: Mask, excluded: Uint8Array): Mask => {
+  const differs = new Uint8Array(mask.differs)
+  for (let at = NOTHING; at < differs.length; at += STEP) if (excluded[at] === EXCLUDED) differs[at] = NOTHING
+  return {width: mask.width, height: mask.height, differs}
+}
+
+const countLeftOut = (mask: Mask, excluded: Uint8Array): LeftOut => {
+  let pixels = NOTHING
+  let differing = NOTHING
+  for (let at = NOTHING; at < excluded.length; at += STEP) {
+    if (excluded[at] !== EXCLUDED) continue
+    pixels += STEP
+    if (mask.differs[at] !== NOTHING) differing += STEP
+  }
+  return {pixels, differing}
+}
+
+const sayWhatWasLeftOut = (look: Look, counted: LeftOut): LevelTextLeftOut =>
+  look.text.read === 'unread'
+    ? {level: look.level, at: look.at, left: 'unread', reason: look.text.reason}
+    : {
+        level: look.level,
+        at: look.at,
+        left: 'out',
+        pixels: counted.pixels,
+        differing: counted.differing,
+        reason: look.text.reason,
+      }
 
 const claimDifferences = (input: {
   readonly mask: Mask
@@ -228,6 +307,7 @@ const unscaleBox = (box: Box, origin: Point, scale: number): Box => ({
 const unreadAt = (look: Look, reason: string): Looking => ({
   differences: [],
   readings: [],
+  text: [],
   unread: [{level: look.level, at: look.at, reason}],
 })
 
@@ -258,12 +338,18 @@ const readLook = (input: {
   const {scale} = scaled.page
   const framed = look.frames.map((frame) => ({...frame, box: scaleBox(frame.box, look.origin, scale)}))
   const boxes = framed.map((frame) => clipToMask(frame.box, mask))
+  const excluded = markExcluded(
+    mask,
+    look.text.read === 'boxes' ? look.text.inPicture.map((box) => clipToMask(box, mask)) : [],
+  )
+  const leftOut = countLeftOut(mask, excluded)
+  const weighed = withoutExcluded(mask, excluded)
   const owners = assignOwners(mask, boxes)
-  const tallies = tallyFrames({mask, owners, frames: framed.length})
+  const tallies = tallyFrames({mask: weighed, owners, excluded, frames: framed.length})
   const readings = framed.flatMap((frame, at): readonly PairReading[] => {
     const tally = tallies[at]
     const box = boxes[at]
-    if (tally === undefined || box === undefined || tally.pixels === NOTHING) return []
+    if (tally === undefined || box === undefined || tally.pixels + tally.excluded === NOTHING) return []
     return [
       {
         level: look.level,
@@ -273,12 +359,14 @@ const readLook = (input: {
         inPicture: box,
         pixels: tally.pixels,
         differing: tally.differing,
+        excluded: look.text.read === 'boxes' ? tally.excluded : null,
       },
     ]
   })
-  const rate = countDiffering(mask) / pixels
+  const weighedPixels = pixels - leftOut.pixels
+  const rate = weighedPixels === NOTHING ? CERTAIN : countDiffering(weighed) / weighedPixels
   const tests = look.frames.length + pixels
-  const differences = claimDifferences({mask, frames: framed, boxes, owners, tallies}).flatMap(
+  const differences = claimDifferences({mask: weighed, frames: framed, boxes, owners, tallies}).flatMap(
     (claim): readonly LevelDifference[] => {
       const expectedByChance = readExpectedByChance({tests, pixels: claim.pixels, differing: claim.differing, rate})
       if (expectedByChance >= input.tolerances.reportWhenExpectedByChanceBelow) return []
@@ -293,7 +381,7 @@ const readLook = (input: {
       ]
     },
   )
-  return {differences, readings, unread: []}
+  return {differences, readings, text: [sayWhatWasLeftOut(look, leftOut)], unread: []}
 }
 
 export const readImageLevels = (input: {
@@ -306,6 +394,7 @@ export const readImageLevels = (input: {
     return {
       differences: [...held.differences, ...looked.differences],
       readings: [...held.readings, ...looked.readings],
+      text: [...held.text, ...looked.text],
       unread: [...held.unread, ...looked.unread],
     }
   }, NOTHING_LOOKED)
@@ -331,6 +420,32 @@ export type SideFrame = {
 
 const readNode = <Node extends {readonly key: string}>(tree: Tree<Node>, key: string): Node | undefined =>
   tree.root.key === key ? tree.root : tree.byKey[key]
+
+const readEveryNode = <Node extends {readonly children: readonly Node[]}>(node: Node): readonly Node[] => [
+  node,
+  ...node.children.flatMap(readEveryNode),
+]
+
+export const readTextRegions = (input: {
+  readonly dom: Tree<DomNode>
+  readonly fom: Tree<FomNode> | null
+  readonly region: string
+  readonly origin: Point
+  readonly scale: number
+}): TextRegions => {
+  const tree = input.fom
+  if (tree === null) return {read: 'unread', reason: DESIGN_UNREAD}
+  const region = readNode(tree, input.region)
+  if (region === undefined) return {read: 'unread', reason: REGION_UNSTATED}
+  const designOrigin = {x: region.box.x, y: region.box.y}
+  const onThePage = Object.values(input.dom.byKey)
+    .filter((node) => node.text !== null)
+    .map((node) => scaleBox(node.box, input.origin, input.scale))
+  const inTheDesign = readEveryNode(region)
+    .filter((node) => node.kind === TEXT_KIND)
+    .map((node) => scaleBox(node.box, designOrigin, input.scale))
+  return {read: 'boxes', inPicture: [...onThePage, ...inTheDesign], reason: TEXT_LEFT_OUT}
+}
 
 export const readSideFrames = (input: {
   readonly frames: readonly Framed[]

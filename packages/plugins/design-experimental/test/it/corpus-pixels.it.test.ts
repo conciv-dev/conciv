@@ -130,6 +130,14 @@ describe('the image pass, with the design side read through the corpus door', ()
       seen.compared?.differing,
       'the answer carries how many of the pixels it compared differ, not merely that it compared some',
     ).toBeGreaterThanOrEqual(PATCH)
+    expect(
+      seen.compared?.text,
+      'no design tree reached this pass, so the comparison says it does not know which of its pixels text covers rather than reporting that none of them do',
+    ).toMatchObject({left: 'unread'})
+    expect(
+      seen.pairs.every((one) => one.excluded === null),
+      'a pair of a comparison that could not read where text sits says so, rather than stating that nothing was left out of it',
+    ).toBe(true)
     expect([...seen.differences, ...seen.unattributed].length, 'the comparison still happened').toBeGreaterThan(0)
     expect(
       [...seen.differences, ...seen.unattributed].reduce((total, one) => total + one.box.w * one.box.h, 0),

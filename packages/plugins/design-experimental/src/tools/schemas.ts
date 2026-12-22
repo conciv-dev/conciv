@@ -165,8 +165,9 @@ export const LookedPairSchema = z.strictObject({
   target: RefSchema,
   design: RefSchema,
   box: LookedBoxSchema,
-  pixels: z.number().int().positive(),
+  pixels: z.number().int().nonnegative(),
   differing: z.number().int().nonnegative(),
+  excluded: z.number().int().nonnegative().nullable(),
   pictures: PicturedSchema,
 })
 
@@ -182,15 +183,43 @@ export type LookedSide = z.infer<typeof LookedSideSchema>
 const lookedThatComparedNothingSaysWhy = (looked: {compared: unknown; unread: readonly unknown[]}) =>
   looked.compared !== null || looked.unread.length > 0
 
-const LookedComparedSchema = z.strictObject({
-  region: LookedBoxSchema,
-  outside: z.strictObject({
-    page: z.number().int().nonnegative(),
-    design: z.number().int().nonnegative(),
+const LookedTextSchema = z.discriminatedUnion('left', [
+  z.strictObject({
+    left: z.literal('out'),
+    pixels: z.number().int().nonnegative(),
+    differing: z.number().int().nonnegative(),
+    reason: z.string().min(1),
   }),
-  scale: z.number().positive(),
-  differing: z.number().int().nonnegative(),
-})
+  z.strictObject({left: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type LookedText = z.infer<typeof LookedTextSchema>
+
+const textLeftOutIsNoMoreThanWhatWasCompared = (compared: {
+  region: {readonly w: number; readonly h: number}
+  text: LookedText
+}) => {
+  const {text} = compared
+  return (
+    text.left === 'unread' || (text.pixels <= compared.region.w * compared.region.h && text.differing <= text.pixels)
+  )
+}
+
+const LookedComparedSchema = z
+  .strictObject({
+    region: LookedBoxSchema,
+    outside: z.strictObject({
+      page: z.number().int().nonnegative(),
+      design: z.number().int().nonnegative(),
+    }),
+    scale: z.number().positive(),
+    differing: z.number().int().nonnegative(),
+    text: LookedTextSchema,
+  })
+  .refine(
+    textLeftOutIsNoMoreThanWhatWasCompared,
+    'the pixels a comparison left out of itself are pixels it covered, and the differing ones among them are a part of them',
+  )
 
 const pairsStandOnAComparison = (looked: {compared: unknown; pairs: readonly unknown[]}) =>
   looked.compared !== null || looked.pairs.length === 0
@@ -203,6 +232,16 @@ const differenceNamesTheRegionItWasFoundIn = (looked: {
   differences: readonly unknown[]
   unattributed: readonly unknown[]
 }) => looked.compared !== null || looked.differences.length + looked.unattributed.length === 0
+
+const pairsSayWhatWasLeftOutOfThem = (looked: {
+  compared: {readonly text: {readonly left: 'out' | 'unread'}} | null
+  pairs: readonly {readonly excluded: number | null}[]
+}) => {
+  const {compared} = looked
+  if (compared === null) return true
+  const unread = compared.text.left === 'unread'
+  return looked.pairs.every((pair) => (pair.excluded === null) === unread)
+}
 
 export const LookedSchema = z
   .strictObject({
@@ -230,6 +269,10 @@ export const LookedSchema = z
   .refine(
     differenceNamesTheRegionItWasFoundIn,
     'a difference names the region it was found in, rather than standing on a comparison the answer does not state',
+  )
+  .refine(
+    pairsSayWhatWasLeftOutOfThem,
+    'a pair states how many of its pixels the comparison left out exactly when the comparison knew which of them text covers, and states that it does not know when the comparison could not read that',
   )
 
 export type Looked = z.infer<typeof LookedSchema>

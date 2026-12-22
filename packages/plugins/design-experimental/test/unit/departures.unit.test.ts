@@ -67,7 +67,13 @@ describe('a departure that says nothing says it in its own shape', () => {
   const LOOKED_AND_SAW_ONE: Looked = {
     page: 'a1',
     design: 'b2',
-    compared: {region: {x: 0, y: 0, w: 40, h: 20}, outside: {page: 0, design: 0}, scale: 1, differing: 16},
+    compared: {
+      region: {x: 0, y: 0, w: 40, h: 20},
+      outside: {page: 0, design: 0},
+      scale: 1,
+      differing: 16,
+      text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+    },
     differences: [
       {
         level: 'shot',
@@ -86,6 +92,7 @@ describe('a departure that says nothing says it in its own shape', () => {
         box: {x: 0, y: 0, w: 40, h: 20},
         pixels: 800,
         differing: 16,
+        excluded: 0,
         pictures: {
           pictured: 'crops',
           page: 'page-crop',

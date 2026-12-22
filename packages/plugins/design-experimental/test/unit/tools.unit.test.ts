@@ -45,13 +45,25 @@ describe('the tool schemas', () => {
         ...output,
         pixels: {
           ...output.pixels,
-          compared: {region: {x: 0, y: 0, w: 8, h: 5}, outside: {page: 0, design: 0}, scale: 1, differing: 3},
+          compared: {
+            region: {x: 0, y: 0, w: 8, h: 5},
+            outside: {page: 0, design: 0},
+            scale: 1,
+            differing: 3,
+            text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+          },
           unread: [],
         },
       }).success,
       'a comparison the answer states stands with neither picture kept, because keeping one is a side effect of comparing them',
     ).toBe(true)
-    const compared = {region: {x: 0, y: 0, w: 8, h: 5}, outside: {page: 0, design: 0}, scale: 1, differing: 3}
+    const compared = {
+      region: {x: 0, y: 0, w: 8, h: 5},
+      outside: {page: 0, design: 0},
+      scale: 1,
+      differing: 3,
+      text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+    }
     const pair = {
       level: 'shot',
       target: {model: 'dom', key: '1'},
@@ -59,6 +71,7 @@ describe('the tool schemas', () => {
       box: {x: 0, y: 0, w: 8, h: 5},
       pixels: 40,
       differing: 3,
+      excluded: 0,
     }
     expect(
       CheckOutputSchema.safeParse({
