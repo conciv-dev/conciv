@@ -148,6 +148,7 @@ describe('an image the design states is read against the box the page builds for
     tag: 'div',
     box,
     text: null,
+    textBoxes: null,
     rendered: null,
     marks,
     role: null,

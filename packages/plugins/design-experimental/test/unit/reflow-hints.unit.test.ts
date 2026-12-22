@@ -76,6 +76,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
     tag: 'div',
     box,
     text: null,
+    textBoxes: null,
     rendered: null,
     marks: [],
     role: null,

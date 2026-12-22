@@ -66,6 +66,7 @@ describe('a design edge that runs past its frame is read against the page that w
     tag: 'div',
     box,
     text: null,
+    textBoxes: null,
     rendered: null,
     marks: [],
     role: null,

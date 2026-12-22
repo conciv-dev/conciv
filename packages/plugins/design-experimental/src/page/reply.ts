@@ -18,6 +18,7 @@ type FlatDom = {
   readonly tag: string
   readonly box: Box
   readonly text: string | null
+  readonly textBoxes: readonly Box[] | null
   readonly rendered: string | null
   readonly marks: readonly Mark[]
   readonly role: string | null
@@ -69,6 +70,7 @@ const flatDom = (root: DomNode): ReadonlyMap<string, FlatDom> => {
       tag: node.tag,
       box: node.box,
       text: node.text,
+      textBoxes: node.textBoxes,
       rendered: node.rendered,
       marks: node.marks,
       role: node.role,
@@ -92,6 +94,7 @@ const statedDom = (now: FlatDom, before: FlatDom | undefined): StatedDom | null 
     ...(now.tag === before.tag ? {} : {tag: now.tag}),
     ...(alike(now.box, before.box) ? {} : {box: now.box}),
     ...(now.text === before.text ? {} : {text: now.text}),
+    ...(alike(now.textBoxes, before.textBoxes) ? {} : {textBoxes: now.textBoxes}),
     ...(now.rendered === before.rendered ? {} : {rendered: now.rendered}),
     ...(alike(now.marks, before.marks) ? {} : {marks: now.marks}),
     ...(now.role === before.role ? {} : {role: now.role}),
@@ -228,6 +231,7 @@ const grownDom = (input: {
     tag: flat.tag,
     box: flat.box,
     text: flat.text,
+    textBoxes: flat.textBoxes,
     rendered: flat.rendered,
     marks: flat.marks,
     role: flat.role,

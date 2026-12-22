@@ -64,6 +64,7 @@ describe('the design is read at every interval the page established', () => {
       tag: 'body',
       box: {x: 0, y: 0, w: width, h: 100},
       text: null,
+      textBoxes: null,
       rendered: null,
       marks: [],
       role: null,

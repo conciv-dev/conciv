@@ -101,6 +101,7 @@ describe('a padding is read from what the page states, side by side', () => {
     tag: 'div',
     box,
     text: null,
+    textBoxes: null,
     rendered: null,
     marks: [],
     role: null,

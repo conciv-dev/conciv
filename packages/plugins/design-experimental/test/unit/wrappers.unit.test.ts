@@ -25,6 +25,7 @@ describe('what an inserted wrapper costs', () => {
     tag: text === null ? 'div' : 'span',
     box: BOX,
     text,
+    textBoxes: null,
     rendered: text,
     marks: [],
     role: null,

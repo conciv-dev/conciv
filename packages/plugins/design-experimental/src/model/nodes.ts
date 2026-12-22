@@ -106,6 +106,7 @@ export type DomNode = Identified & {
   readonly tag: string
   readonly box: Box
   readonly text: string | null
+  readonly textBoxes: readonly Box[] | null
   readonly rendered: string | null
   readonly marks: readonly Mark[]
   readonly role: string | null

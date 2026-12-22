@@ -53,6 +53,7 @@ const DOM_SURGERY: Surgery<DomNode> = {
   retext: (node, to) => ({
     ...node,
     text: to,
+    textBoxes: null,
     rendered: to,
     fingerprint: mintFingerprint({text: to, was: node.fingerprint}),
   }),
@@ -62,6 +63,7 @@ const DOM_SURGERY: Surgery<DomNode> = {
     tag: 'div',
     box: node.box,
     text: null,
+    textBoxes: null,
     rendered: node.rendered,
     marks: [],
     role: null,
