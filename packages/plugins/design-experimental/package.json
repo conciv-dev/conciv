@@ -25,6 +25,7 @@
     "build": "pnpm run build:css && tsdown && vite build",
     "build:css": "node scripts/build-css.ts",
     "bench": "node --import ./scripts/ts-resolve.ts scripts/bench.ts",
+    "design": "node --import ./scripts/ts-resolve.ts scripts/design.ts",
     "gen-migrations": "node scripts/gen-migrations.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
@@ -78,6 +79,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 238
+    "testBudget": 239
   }
 }
