@@ -660,6 +660,9 @@ catalogs:
     remend:
       specifier: ^1.4.0
       version: 1.4.0
+    rolldown:
+      specifier: 1.3.3
+      version: 1.3.3
     rrweb:
       specifier: ^2.2.0
       version: 2.2.0
@@ -711,6 +714,9 @@ catalogs:
     unocss:
       specifier: ^66.13.0
       version: 66.13.0
+    unplugin:
+      specifier: ^3.6.0
+      version: 3.6.0
     unplugin-solid:
       specifier: 2.0.0
       version: 2.0.0
@@ -2726,6 +2732,12 @@ importers:
       evlog:
         specifier: 'catalog:'
         version: 2.39.0(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+      unplugin:
+        specifier: 'catalog:'
+        version: 3.6.0(@rspack/core@2.3.2(@swc/helpers@0.5.23))(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
+      unplugin-solid:
+        specifier: 'catalog:'
+        version: 2.0.0(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@testing-library/jest-dom@6.9.1)(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(solid-js@1.9.20)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2742,6 +2754,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      rolldown:
+        specifier: 'catalog:'
+        version: 1.3.3
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
@@ -2751,12 +2766,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
-      vite:
-        specifier: 'catalog:'
-        version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
-      vite-plugin-solid:
-        specifier: 'catalog:'
-        version: 2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.20)(vite@8.3.5)
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
@@ -6965,7 +6974,7 @@ importers:
         specifier: ^2.3.1
         version: 2.3.1
       unplugin:
-        specifier: ^3.6.0
+        specifier: 'catalog:'
         version: 3.6.0(@rspack/core@2.3.2(@swc/helpers@0.5.23))(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
       vitefu:
         specifier: 'catalog:'

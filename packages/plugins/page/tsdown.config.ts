@@ -1,6 +1,6 @@
 import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
-import {pageHooks} from '@conciv/backend-plugin-api/vite'
+import {experimental} from '@conciv/backend-plugin-api/vite'
 
 export default defineConfig({
   entry: ['src/page.ts', 'src/engine-builtins.ts', 'src/builtins.ts', 'src/test-utils.ts'],
@@ -9,5 +9,5 @@ export default defineConfig({
   dts: true,
   unbundle: true,
   fixedExtension: false,
-  plugins: [solid(), pageHooks({root: import.meta.dirname, entry: 'src/page.ts'})],
+  plugins: [solid(), experimental.rolldown({root: import.meta.dirname, engine: 'src/page.ts'})],
 })

@@ -1,4 +1,4 @@
-import {parseAst} from 'vite'
+import {parseAst} from 'rolldown/parseAst'
 import {PAGE_HOOKS_GLOBAL} from './page-global.js'
 
 export type Lang = 'js' | 'jsx' | 'ts' | 'tsx'

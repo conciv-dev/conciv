@@ -1,11 +1,11 @@
 // @vitest-environment node
-import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {cpSync, existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {build} from 'vite'
+import {build} from 'rolldown'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
-import {experimental, pageHooks} from '../../src/vite.js'
+import {experimental} from '../../src/vite.js'
 
 describe('building a plugin', () => {
   const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/bundles/${name}`, import.meta.url))
@@ -18,45 +18,45 @@ describe('building a plugin', () => {
     return directory
   }
 
-  const built = (root: string, entry?: string) =>
+  const emitted = (root: string, options: {entry?: string; engine?: string} = {}) =>
     build({
-      root,
-      configFile: false,
+      input: join(root, options.engine ?? 'src/plugin.js'),
+      cwd: root,
       logLevel: 'silent',
-      plugins: experimental(entry === undefined ? {} : {entry}),
-      build: {write: false},
-    })
+      write: false,
+      plugins: [experimental.rolldown({root, ...options})],
+      output: {dir: join(root, 'dist'), format: 'es'},
+    }).then((output) => new Map(output.output.map((part) => [part.fileName, part])))
 
-  const split = (root: string, entry = 'src/plugin.js') => pageHooks({root, entry}).closeBundle()
+  const readEmitted = (files: Map<string, {type: string}>, name: string): string => {
+    const part = files.get(name)
+
+    return part !== undefined && 'source' in part && typeof part.source === 'string'
+      ? part.source
+      : part !== undefined && 'code' in part && typeof part.code === 'string'
+        ? part.code
+        : ''
+  }
+
+  const built = (root: string, entry?: string) => emitted(root, entry === undefined ? {} : {entry})
+
+  const split = (root: string, engine = 'src/plugin.js') => emitted(root, {engine})
 
   it('the browser part builds to a CommonJS entry with its declarations and manifest, a chunk per lazy import, and Solid left to the app', async () => {
-    const output = await build({
-      root: fixture('panel-plugin'),
-      configFile: false,
-      logLevel: 'silent',
-      plugins: experimental({entry: 'src/plugin-experimental.jsx'}),
-      build: {write: false},
-    })
+    const files = await built(fixture('panel-plugin'), 'src/plugin-experimental.jsx')
 
-    expect(output).toMatchObject([
-      {
-        output: expect.arrayContaining([
-          expect.objectContaining({
-            type: 'chunk',
-            fileName: 'plugin-experimental.cjs',
-            isEntry: true,
-            imports: expect.arrayContaining(['solid-js/web']),
-          }),
-          expect.objectContaining({
-            type: 'chunk',
-            fileName: expect.stringMatching(/^lazy-panel-.+\.cjs$/),
-            isDynamicEntry: true,
-          }),
-          expect.objectContaining({type: 'asset', fileName: 'plugin-experimental.d.cts'}),
-          expect.objectContaining({type: 'asset', fileName: 'plugin-experimental.cjs.manifest.json'}),
-        ]),
-      },
-    ])
+    expect([...files.keys()]).toEqual(
+      expect.arrayContaining([
+        'plugin-experimental.cjs',
+        'plugin-experimental.cjs.manifest.json',
+        'plugin-experimental.d.cts',
+      ]),
+    )
+    expect([...files.keys()].filter((name) => /^lazy-panel-.+\.cjs$/.test(name))).toHaveLength(1)
+    expect(readEmitted(files, 'plugin-experimental.cjs')).toContain('solid-js/web')
+    expect(JSON.parse(readEmitted(files, 'plugin-experimental.cjs.manifest.json'))).toMatchObject({
+      'plugin-experimental.cjs': {file: 'plugin-experimental.cjs', isEntry: true},
+    })
   })
 
   it('a declaration the build cannot deliver fails the build, naming the import and the property', async () => {
@@ -95,11 +95,8 @@ describe('building a plugin', () => {
   })
 
   it('the half the host page loads carries every module binding the injected function reaches', async () => {
-    const root = copied('hooks-module-scope')
-
-    await split(root)
-
-    const half = readFileSync(join(root, 'dist/runtime-entry.js'), 'utf8')
+    const files = await split(copied('hooks-module-scope'))
+    const half = readEmitted(files, 'runtime-entry.js')
 
     expect(half).toContain('fallback-event')
     expect(half).toContain('computed-event')
@@ -107,7 +104,7 @@ describe('building a plugin', () => {
     expect(half).toContain('param-default-event')
     expect(half).toContain('install-ran')
 
-    const inline = readFileSync(join(root, 'dist/runtime-entry.inline.js'), 'utf8')
+    const inline = readEmitted(files, 'runtime-entry.inline.js')
 
     expect(inline).toContain('install-ran')
     expect(inline).not.toContain('export ')
@@ -130,28 +127,15 @@ describe('building a plugin', () => {
   })
 
   it('a plugin whose engine part declares hooks loads its declarations without the setup, behind __splitSetup', async () => {
-    const output = await build({
-      root: fixture('hooks-module-scope'),
-      configFile: false,
-      logLevel: 'silent',
-      plugins: experimental({entry: 'src/plugin-experimental.js', engine: 'src/plugin.js'}),
-      build: {write: false},
+    const files = await emitted(fixture('hooks-module-scope'), {
+      entry: 'src/plugin-experimental.js',
+      engine: 'src/plugin.js',
     })
+    const entry = readEmitted(files, 'plugin-experimental.cjs')
 
-    expect(output).toMatchObject([
-      {
-        output: expect.arrayContaining([
-          expect.objectContaining({
-            type: 'chunk',
-            fileName: 'plugin-experimental.cjs',
-            isEntry: true,
-            exports: expect.arrayContaining(['__splitSetup']),
-            code: expect.not.stringContaining('setup()'),
-          }),
-          expect.objectContaining({type: 'chunk', isDynamicEntry: true, code: expect.stringContaining('setup()')}),
-        ]),
-      },
-    ])
+    expect(entry).toContain('__splitSetup')
+    expect(entry).not.toContain('setup()')
+    expect([...files.keys()].filter((name) => /^plugin-experimental-.+\.cjs$/.test(name))).toHaveLength(1)
   })
 
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {

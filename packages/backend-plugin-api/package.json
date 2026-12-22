@@ -52,6 +52,8 @@
     "@orpc/evlog": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
+    "unplugin": "catalog:",
+    "unplugin-solid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -59,22 +61,17 @@
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "rolldown": "catalog:",
     "tsdown": "catalog:",
     "tsnapi": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plugin-solid": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "vite": ">=8",
-    "vite-plugin-solid": "^2.11.14"
+    "rolldown": "catalog:"
   },
   "peerDependenciesMeta": {
-    "vite": {
-      "optional": true
-    },
-    "vite-plugin-solid": {
+    "rolldown": {
       "optional": true
     }
   },
