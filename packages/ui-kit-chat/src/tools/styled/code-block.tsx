@@ -235,7 +235,11 @@ export function CodeBlockCopyButton(props: {
 function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
   const {scroller, content} = view
   let pinned = true
-  const reader = createReaderInput(() => scroller)
+  const reader = createReaderInput(() => scroller, {
+    onInput: () => {
+      pinned = false
+    },
+  })
   const atEnd = () =>
     scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= SCROLL_END_THRESHOLD_PX ||
     scroller.scrollHeight <= scroller.clientHeight
