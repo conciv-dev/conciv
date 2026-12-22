@@ -31,6 +31,8 @@ describe('the image pass, with the design side read through the corpus door', ()
 
   const SIDE = 8
 
+  const STATED = SIDE
+
   const PATCH = 4
 
   const session = SessionId.make('ses_corpus')
@@ -60,6 +62,7 @@ describe('the image pass, with the design side read through the corpus door', ()
         page: PAGE,
         design: DESIGN,
         region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
+        statedWidth: STATED,
         target: {model: 'dom', key: TARGET.key},
         dom: sides.dom,
         revision: '1',
@@ -82,7 +85,7 @@ describe('the image pass, with the design side read through the corpus door', ()
 
   it('answers the picture the corpus recorded for a design node, at the scale it was recorded at', async () => {
     const pictured = await Effect.runPromise(
-      corpusDesignSource.shoot({ref: DESIGN, scale: SCALE, deadline: SHOT_DEADLINE}),
+      corpusDesignSource.shoot({ref: DESIGN, scale: SCALE, statedWidth: STATED, deadline: SHOT_DEADLINE}),
     )
 
     expect(pictured).toMatchObject({shot: {width: SIDE, height: SIDE, scale: SCALE}})
@@ -90,22 +93,27 @@ describe('the image pass, with the design side read through the corpus door', ()
 
   it('states the corpus door unreached, by name, for a design node it recorded no picture of', async () => {
     const refused = await Effect.runPromise(
-      corpusDesignSource.shoot({ref: {...DESIGN, node: '0:999'}, scale: SCALE, deadline: SHOT_DEADLINE}),
+      corpusDesignSource.shoot({
+        ref: {...DESIGN, node: '0:999'},
+        scale: SCALE,
+        statedWidth: STATED,
+        deadline: SHOT_DEADLINE,
+      }),
     )
 
     expect(refused).toMatchObject({unreached: {door: CORPUS_DOOR}})
   })
 
-  it('compares the recorded page region with the recorded design node, and says so rather than nothing when no run of this store can hold the pictures', async () => {
+  it('compares the recorded page region with the recorded design node, and stands by the comparison with neither digest stated when no run of this store can hold the pictures', async () => {
     const page = await loadRecordedShot(RECORDED_PAGE)
     const seen = await Effect.runPromise(looked(tempDir('design-corpus-pixels-'), page))
 
     expect(seen.page, 'this store names no run, so there is nothing for an asset to belong to').toBeNull()
     expect(seen.design).toBeNull()
     expect(
-      seen.unread.map((one) => one.reason),
-      'the comparison was made and the answer states that neither picture could be kept',
-    ).toEqual([expect.stringContaining('neither picture could be kept')])
+      seen.unread,
+      'keeping a picture is a side effect of the comparison, so failing to keep one retracts nothing the comparison established',
+    ).toEqual([])
     expect(
       seen.compared,
       'the two recordings are the same size, so the whole of each was compared and nothing of either fell outside',

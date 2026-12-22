@@ -10,7 +10,7 @@ import {readPixels} from '../../src/check/pixels.js'
 import type {Escape} from '../../src/hints/escape.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
-import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {MEASURED_TOLERANCES, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {DesignSource} from '../../src/services/design-source.js'
 import {PageShots} from '../../src/services/page-shots.js'
 import {pageShots, type PageDoor} from '../../src/shots/page-shots.js'
@@ -394,6 +394,7 @@ describe('the check reports where the page departs from the design it was built 
         design: {file: 'figma4-tagged-nodes', node: '54:8622'},
         by: 'test',
         channels: CHANNELS,
+        widths: PAGE_WIDTHS,
       },
     })
     printRecord('repeated cards', baseline)
@@ -433,7 +434,13 @@ describe('the check reports where the page departs from the design it was built 
 
   for (const target of TARGETS)
     it(`settles ${target.named} as its own baseline, then reports for each of a ${target.channels.join(', a ')} whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched`, async () => {
-      const run = {route: target.route, design: target.design, by: 'test' as const, channels: target.channels}
+      const run = {
+        route: target.route,
+        design: target.design,
+        by: 'test' as const,
+        channels: target.channels,
+        widths: PAGE_WIDTHS,
+      }
       const baseline = await baselineDesign({
         project: PROJECT,
         directory: tempDir('design-thesis-baseline-'),
@@ -579,6 +586,7 @@ describe('a gap the project authors in a bracket is expressed, and one it author
       design: {file: 'figma3-tagged-nodes', node: '0:1'} as DesignRef,
       by: 'test' as const,
       channels: [GAP],
+      widths: PAGE_WIDTHS,
     }
     const found = await baselineDesign({
       project: PROJECT,
@@ -646,6 +654,12 @@ describe('the check compares a page region with a design node of another height 
 
   const SCALE = 1
 
+  const SHOT_LEVEL = 'shot'
+
+  const TWICE = 2
+
+  const HALF = 0.5
+
   const ROUTE = '/chal1-figma3'
 
   const DESIGN: DesignRef = {file: 'figma3-tagged-nodes', node: '0:3'}
@@ -657,6 +671,10 @@ describe('the check compares a page region with a design node of another height 
   const RECORDED_PAGE = 'chal1-figma3-1'
 
   const RECORDED_DESIGN = 'figma3-tagged-nodes-0-3'
+
+  const STATED = RECORDED_SIDE
+
+  const DRAWN_TWICE_AS_WIDE = RECORDED_SIDE * TWICE
 
   const NO_PAIRS: readonly Edge[] = []
 
@@ -675,7 +693,7 @@ describe('the check compares a page region with a design node of another height 
       Effect.succeed({image: Buffer.from(bytes).toString('base64'), scale: SCALE, devicePixelRatio: SCALE}),
   })
 
-  const looked = (directory: string, page: Uint8Array) =>
+  const looked = (directory: string, page: Uint8Array, statedWidth: number = STATED) =>
     Effect.gen(function* lookAtTheRegion() {
       const sides = yield* Effect.promise(() => loadPageSides('chal1-figma3'))
       return yield* readPixels({
@@ -683,6 +701,7 @@ describe('the check compares a page region with a design node of another height 
         page: PAGE,
         design: DESIGN,
         region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
+        statedWidth,
         target: TARGET,
         dom: sides.dom,
         revision: '1',
@@ -740,6 +759,33 @@ describe('the check compares a page region with a design node of another height 
       ),
       'no departure is reported outside the region the answer says was compared',
     ).toEqual([])
+  })
+
+  it('states the two pictures unread, naming the scale each was taken at, when the design picture covers its frame at another scale than the page shot covers the page, and compares again over the shared region as soon as the two are at one scale', async () => {
+    const asThePageRenders = await loadRecordedShotShortened({name: RECORDED_PAGE, height: SHOT_HEIGHT})
+
+    const refused = await Effect.runPromise(
+      looked(tempDir('design-thesis-pixels-scaled-'), asThePageRenders, DRAWN_TWICE_AS_WIDE),
+    )
+
+    expect(
+      refused.compared,
+      'two pictures at different scales share no pixel, so the answer states no region rather than the intersection of their sizes',
+    ).toBeNull()
+    expect([...refused.differences, ...refused.unattributed]).toEqual([])
+    expect(refused.unread.map((one) => one.level)).toEqual([SHOT_LEVEL])
+    expect(refused.unread.map((one) => one.reason)).toEqual([expect.stringContaining(`${String(HALF)}x`)])
+
+    const compared = await Effect.runPromise(looked(tempDir('design-thesis-pixels-at-one-scale-'), asThePageRenders))
+
+    expect(
+      compared.compared,
+      'the same page shot against the same design picture, now at one scale, is compared over the region the two share',
+    ).toEqual({
+      region: {x: 0, y: 0, w: RECORDED_SIDE, h: SHOT_HEIGHT},
+      outside: {page: NONE, design: RECORDED_SIDE * (RECORDED_SIDE - SHOT_HEIGHT)},
+    })
+    expect(compared.unread, 'a comparison that was made states nothing unread').toEqual([])
   })
 })
 

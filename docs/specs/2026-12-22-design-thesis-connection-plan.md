@@ -281,3 +281,34 @@ The sequence that actually reduces risk, in order:
 
 Completeness work — more channels, retention, `checkouts` — does not move any of this and is not
 queued behind it.
+
+## A test that cannot fail for the reason the product fails
+
+Three hundred and twenty-five tests passed while a graded run named two of six departures a person
+could see and called twenty-seven of a hundred and fifteen findings true that were not. Those are not
+in tension: the suite proves something narrower than it appears to.
+
+**What the thesis channels prove.** A deviation we chose, injected into a recording built from its own
+design, lands at the node we moved. That is a regression test for the machinery and it is worth
+keeping — it runs in a second and it has caught real defects all day. It cannot fail because a reader
+asked the wrong question, because a pairing was confident about the wrong node, or because the answer
+was useless to a person.
+
+**What a grade must do instead.** It must cross the boundary a caller crosses. A grade that reaches
+into `settleTarget` and `readDepartures` directly is grading the engine; the product is the tool
+surface, where inputs are validated, where a required field breaks every caller, where the answer is
+a schema and not a structure. A `reread` input made required silently broke every caller tonight while
+the whole suite stayed green, and no channel could have caught it.
+
+So, as a rule for anything that claims to measure quality rather than consistency:
+
+1. It issues the calls a caller issues — `design_get`, then `design_check` — and reads what they
+   return, not what the internals hold.
+2. A schema refusal, a required input, a changed output shape must be able to fail it.
+3. It scores against a judgement a person made, kept as a fixture, and counts anything nobody has
+   judged as unaccounted rather than as correct.
+
+**And the corollary that cost a lane today.** A rule fitted to one page silences another. A predicate
+tuned on the playground's margins — true findings at 0.744 and 0.338, false ones under 0.13 — turned
+five corpus channels advisory where they assert violated. Any threshold proposed for the verdict path
+is measured against both sets before it lands, and if no rule separates them, that is the finding.

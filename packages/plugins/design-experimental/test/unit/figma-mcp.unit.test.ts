@@ -36,6 +36,8 @@ describe('the Figma desktop server is a second design source', () => {
     byKey: {},
   }
   const ONE_TO_ONE = 1
+  const AS_PICTURED = 1
+  const DRAWN_WIDER = 120
   const restShot = {bytes: new Uint8Array([1]), width: 2, height: 2, scale: ONE_TO_ONE}
   const restSource: DesignSource = {
     read: () => Effect.succeed(restTree),
@@ -48,7 +50,12 @@ describe('the Figma desktop server is a second design source', () => {
 
   it('pictures a design node through get_screenshot, so the desktop door answers its own picture', async () => {
     const pictured = await Effect.runPromise(
-      mcpDesignSource(picturingMcp()).shoot({ref: button, scale: ONE_TO_ONE, deadline: SHOT_DEADLINE}),
+      mcpDesignSource(picturingMcp()).shoot({
+        ref: button,
+        scale: ONE_TO_ONE,
+        statedWidth: AS_PICTURED,
+        deadline: SHOT_DEADLINE,
+      }),
     )
 
     expect(pictured).toMatchObject({shot: {width: 1, height: 1, scale: ONE_TO_ONE}})
@@ -56,7 +63,12 @@ describe('the Figma desktop server is a second design source', () => {
 
   it('states the desktop door unreached, by name, when get_screenshot sends back no image', async () => {
     const refused = await Effect.runPromise(
-      mcpDesignSource(recordedMcp()).shoot({ref: button, scale: ONE_TO_ONE, deadline: SHOT_DEADLINE}),
+      mcpDesignSource(recordedMcp()).shoot({
+        ref: button,
+        scale: ONE_TO_ONE,
+        statedWidth: AS_PICTURED,
+        deadline: SHOT_DEADLINE,
+      }),
     )
 
     expect(refused).toEqual({
@@ -115,6 +127,37 @@ describe('the Figma desktop server is a second design source', () => {
 
     expect(tree.root.name).not.toBe('read over REST')
     expect(tree.root.key).toBe('2423:2754')
+  })
+
+  it('states the desktop door unreached when its picture covers the stated frame at a scale of the door own choosing, and hands the export to the REST API, which renders the frame at the scale that was asked for', async () => {
+    const capped = await Effect.runPromise(
+      mcpDesignSource(picturingMcp()).shoot({
+        ref: button,
+        scale: ONE_TO_ONE,
+        statedWidth: DRAWN_WIDER,
+        deadline: SHOT_DEADLINE,
+      }),
+    )
+
+    expect(
+      capped,
+      'a picture one pixel wide is not a frame 120 wide at 1x, so the door that took it says so rather than passing it off as a 1:1 export',
+    ).toEqual({
+      unreached: {door: FIGMA_DESKTOP_DOOR, reason: expect.stringContaining('ceiling of its own')},
+    })
+
+    const handed = await Effect.runPromise(
+      localFirst(mcpDesignSource(picturingMcp()), restSource, FIGMA_DESKTOP_DOOR).shoot({
+        ref: button,
+        scale: ONE_TO_ONE,
+        statedWidth: DRAWN_WIDER,
+        deadline: SHOT_DEADLINE,
+      }),
+    )
+
+    expect(handed, 'the door that honours a scale answers once the door that caps the node has stood aside').toEqual({
+      shot: restShot,
+    })
   })
 
   it('reads the design over the REST API when the desktop server cannot serve it', async () => {
