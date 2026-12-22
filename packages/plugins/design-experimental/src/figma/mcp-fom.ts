@@ -1,6 +1,6 @@
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box} from '../model/geometry.js'
-import type {FomEffect, FomNode} from '../model/nodes.js'
+import type {FomNode} from '../model/nodes.js'
 import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import type {McpStyles} from './mcp-context.js'
 import {readMcpFacts} from './mcp-facts.js'
@@ -17,10 +17,10 @@ export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbse
 
 const CONTEXT_CALL: McpTool = 'get_design_context'
 
-const UNCARRIED_FACTS: readonly UnreadFact[] = ['effects', 'opacity', 'reflow', 'sizing', 'constraints']
+const UNCARRIED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'sizing', 'constraints']
 
 const UNCARRIED =
-  'get_design_context states the open document as class names on a React tree, and no effect, opacity, reflow, growth or constraint anchor is carried out of them, so this door states none of those however fully it answered; the REST API reads all five'
+  'get_design_context states the open document as class names on a React tree, and no opacity, reflow, growth or constraint anchor is carried out of them, so this door states none of those however fully it answered; the REST API reads all four'
 
 const uncarriedByTheDesktopDoor = (): Unread => ({
   facts: [...UNCARRIED_FACTS],
@@ -35,8 +35,6 @@ const NONE = 0
 const VARIANT = /^(?<name>[^=]+)=(?<value>.*)$/u
 
 const EMPTY: McpStyles = {classes: [], text: null}
-
-const NO_EFFECTS: readonly FomEffect[] = []
 
 const readVariants = (name: string): Readonly<Record<string, string>> => {
   const parts = name.split(',').map((part) => part.trim())
@@ -75,7 +73,7 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     text: facts.text,
     fills: facts.fills,
     stroke: facts.stroke,
-    effects: NO_EFFECTS,
+    effects: facts.effects,
     opacity: null,
     autoLayout: facts.autoLayout,
     reflow: null,

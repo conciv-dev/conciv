@@ -1,6 +1,6 @@
 import type {Flow} from '../hints/flow.js'
 import {readCornersBy, type Corners, type Insets} from '../model/geometry.js'
-import type {AutoLayout, FomStroke} from '../model/nodes.js'
+import type {AutoLayout, FomEffect, FomShadow, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
@@ -8,6 +8,7 @@ import type {McpStyles} from './mcp-context.js'
 export type McpFacts = {
   readonly clips: boolean
   readonly stroke: FomStroke | null
+  readonly effects: readonly FomEffect[]
   readonly autoLayout: AutoLayout | null
   readonly radius: Corners | null
   readonly fills: readonly FomPaint[]
@@ -60,6 +61,8 @@ const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   bg: ['fills'],
   rounded: ['cornerRadius'],
   border: ['strokes'],
+  shadow: ['boxShadow'],
+  'drop-shadow': ['boxShadow'],
   leading: ['lineHeight'],
   tracking: ['letterSpacing'],
 }
@@ -184,6 +187,44 @@ const readPaints = (styled: readonly Styled[], property: string): readonly FomPa
   return color === null ? [] : [{layer: 'solid', color}]
 }
 
+const CAST: FomShadow['layer'] = 'drop-shadow'
+
+const SHADOW_PLACES = 3
+
+const NO_SPREAD = 0
+
+const readPaintWord = (word: string): Color | null => {
+  if (word.startsWith('#')) return hexColor(word, null)
+  return KEYWORDS[word] ?? null
+}
+
+const readCast = (written: string): FomShadow | null => {
+  const parts = written.split('_').filter((part) => part !== '')
+  const painted = parts.at(-1)
+  const color = painted === undefined ? null : readPaintWord(painted)
+  if (color === null) return null
+  const lengths = parts.slice(0, -1).map((part) => Number(part.replace('px', '')))
+  if (lengths.length < SHADOW_PLACES || lengths.some((length) => !Number.isFinite(length))) return null
+  const [x, y, blur, spread] = lengths
+  return {
+    layer: CAST,
+    x: x ?? NO_SPREAD,
+    y: y ?? NO_SPREAD,
+    blur: blur ?? NO_SPREAD,
+    spread: spread ?? NO_SPREAD,
+    color,
+  }
+}
+
+const readEffects = (styled: readonly Styled[]): readonly FomEffect[] =>
+  styled
+    .filter((one) => one.property === 'boxShadow')
+    .flatMap((one) => one.value.split(','))
+    .flatMap((written) => {
+      const cast = readCast(written)
+      return cast === null ? [] : [cast]
+    })
+
 const DRAWN_BY_THE_WORD = 1
 
 const BORDER_WEIGHT = /^border-(?<px>\d+)$/u
@@ -243,6 +284,7 @@ export const readMcpFacts = (styles: McpStyles, names: Readonly<Record<string, s
   return {
     clips: readClips(styles.classes),
     stroke: readStroke(styles.classes, styled),
+    effects: readEffects(styled),
     autoLayout: readAutoLayout(styles.classes, styled),
     radius: readCorners(styled),
     fills: readPaints(styled, 'fills'),

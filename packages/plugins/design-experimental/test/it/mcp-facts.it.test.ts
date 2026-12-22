@@ -60,15 +60,37 @@ describe('the facts the Figma desktop door does carry are read off the class nam
     ).toBe(3)
   })
 
+  it('reads every shadow a frame casts, however many a single utility holds, and states none where the frame casts none', async () => {
+    const tree = await readRecorded(PRICING_TWO_AT_1440)
+
+    expect(
+      tree.byKey['2682:18697']?.effects,
+      'that frame writes no shadow utility, and a frame Figma did not say casts a shadow casts none',
+    ).toEqual([])
+    const FIVE_PER_CENT_OF_BLACK = 0x0d / 0xff
+
+    expect(
+      tree.byKey['2547:18051']?.effects,
+      'the button writes shadow-[0px_1px_2px_0px_#0000000d], which is one drop shadow one pixel down, two of blur and five per cent of black',
+    ).toEqual([
+      {
+        layer: 'drop-shadow',
+        x: 0,
+        y: 1,
+        blur: 2,
+        spread: 0,
+        color: {r: 0, g: 0, b: 0, a: FIVE_PER_CENT_OF_BLACK, token: null},
+      },
+    ])
+    expect(
+      tree.byKey['2259:14401']?.effects.map((effect) => ('blur' in effect ? effect.blur : null)),
+      'one drop-shadow utility holds two shadows separated by a comma, and both are read rather than the first standing for the pair',
+    ).toEqual([7.5, 3])
+  })
+
   it('still states the facts it does not carry, so landing one fact did not turn the rest into silence', async () => {
     const tree = await readDesktop()
 
-    expect(tree.unread?.flatMap((said) => said.facts)).toEqual([
-      'effects',
-      'opacity',
-      'reflow',
-      'sizing',
-      'constraints',
-    ])
+    expect(tree.unread?.flatMap((said) => said.facts)).toEqual(['opacity', 'reflow', 'sizing', 'constraints'])
   })
 })

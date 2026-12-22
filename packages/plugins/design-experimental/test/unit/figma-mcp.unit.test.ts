@@ -130,17 +130,16 @@ describe('the Figma desktop server is a second design source', () => {
       'every call answered, and the facts get_design_context does not express are still the facts this door did not read',
     ).toEqual([
       {
-        facts: ['effects', 'opacity', 'reflow', 'sizing', 'constraints'],
+        facts: ['opacity', 'reflow', 'sizing', 'constraints'],
         how: 'uncarried',
         door: FIGMA_DESKTOP_DOOR,
         call: 'get_design_context',
-        reason: expect.stringContaining('the REST API reads all five'),
+        reason: expect.stringContaining('the REST API reads all four'),
       },
     ])
 
     expect(
       {
-        effects: tree.root.effects,
         opacity: tree.root.opacity,
         reflow: tree.root.reflow,
         sizing: tree.root.sizing,
@@ -148,7 +147,6 @@ describe('the Figma desktop server is a second design source', () => {
       },
       'each fact the answer names unread is absent on the node, so the field and the statement agree',
     ).toEqual({
-      effects: [],
       opacity: null,
       reflow: null,
       sizing: null,
