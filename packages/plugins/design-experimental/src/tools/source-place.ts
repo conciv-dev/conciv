@@ -21,6 +21,9 @@ const NO_PLACES: readonly SourcedTarget[] = []
 
 const NO_COMPONENTS: readonly Component[] = []
 
+const UNSTAMPED_PAGE =
+  'this run read no stamp anywhere on the page, so no page node was looked up here; a place is read through the stamps the dev server writes into the page as it builds it, and a page served without that step carries none of them'
+
 const SAID_STALE = 5
 
 type SitePosition = {readonly file: string; readonly line: number; readonly column: number}
@@ -87,17 +90,19 @@ export const readSourcePlaces = (input: {
   const named = namedByDesign(input.correspondence)
   const catalogued = new Map(input.components.map((component) => [codeComponentKey(component), component] as const))
   const targets = new Map(input.hints.flatMap((hint) => ('target' in hint ? [[hint.target.key, hint] as const] : [])))
+  const unread = input.stamps.length === NOTHING ? UNSTAMPED_PAGE : null
   return [...targets.values()].map((hint): SourcedTarget => {
     const target = hint.target
     const edge = named.get(hint.design.key)
     const component = edge === undefined ? null : placedComponent({edge, components: catalogued})
     const stamp = byNode.get(target.key)
     const at = stamp === undefined ? null : readSitePosition(stamp.site)
-    if (stamp === undefined || at === null) return {target, source: null, component}
+    if (stamp === undefined || at === null) return {target, source: null, component, unread}
     const authored = src.byKey[stamp.site]
     return {
       target,
       component,
+      unread,
       source: {
         file: at.file,
         line: at.line,

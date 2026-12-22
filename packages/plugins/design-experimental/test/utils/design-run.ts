@@ -1124,6 +1124,7 @@ const placedIn = (place: Departure['place']): string => {
   if (place.placed === 'untargeted') return 'place untargeted'
   if (place.placed === 'unsought') return 'place unsought'
   if (place.placed === 'unresolved') return `place unresolved at ${place.target.key}`
+  if (place.placed === 'unread') return `place unread at ${place.target.key}`
   return `place ${place.source.file}:${String(place.source.line)}:${String(place.source.column)} ${place.source.component}`
 }
 

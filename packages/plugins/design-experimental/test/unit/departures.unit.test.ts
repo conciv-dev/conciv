@@ -95,9 +95,24 @@ describe('a departure that says nothing says it in its own shape', () => {
     target: {model: 'dom', key: PAGE},
     source: {file: 'src/App.tsx', line: 12, column: 4, component: 'Nav', props: []},
     component: null,
+    unread: null,
   }
 
-  const UNRESOLVED: SourcedTarget = {target: {model: 'dom', key: PAGE}, source: null, component: null}
+  const UNRESOLVED: SourcedTarget = {
+    target: {model: 'dom', key: PAGE},
+    source: null,
+    component: null,
+    unread: null,
+  }
+
+  const NO_STAMPS_READ = 'this run read no stamp anywhere on the page'
+
+  const UNREAD: SourcedTarget = {
+    target: {model: 'dom', key: PAGE},
+    source: null,
+    component: null,
+    unread: NO_STAMPS_READ,
+  }
 
   const read = (input: {
     readonly hints: readonly Hint[]
@@ -172,6 +187,12 @@ describe('a departure that says nothing says it in its own shape', () => {
       unresolved?.place,
       'a place that was looked up and could not be resolved says so, and is not shaped like one never sought',
     ).toEqual({placed: 'unresolved', target: {model: 'dom', key: PAGE}, component: null})
+
+    const [unread] = read({hints: [hint], deltas: [scored], pairs, places: [UNREAD], pixels: TOOK_NO_SHOT})
+    expect(
+      unread?.place,
+      'a place no stamp table was read for says that with its reason, and is not shaped like a node that carries no stamp',
+    ).toEqual({placed: 'unread', target: {model: 'dom', key: PAGE}, component: null, reason: NO_STAMPS_READ})
 
     const [placed] = read({hints: [hint], deltas: [scored], pairs, places: [SOURCED], pixels: TOOK_NO_SHOT})
     expect(placed?.place).toEqual({

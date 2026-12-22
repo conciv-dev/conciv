@@ -91,6 +91,7 @@ describe('a place names the component a finding sits in', () => {
           renders: 9,
         },
         source: {file: 'app/page.tsx', line: 12, column: 4, component: 'div', props: []},
+        unread: null,
       },
       {
         target: {model: 'dom', key: '1'},
@@ -101,8 +102,39 @@ describe('a place names the component a finding sits in', () => {
           confidence: 0.7,
         },
         source: null,
+        unread: null,
       },
-      {target: {model: 'dom', key: '2'}, component: null, source: null},
+      {target: {model: 'dom', key: '2'}, component: null, source: null, unread: null},
     ])
+  })
+
+  it('says the run read no stamp anywhere rather than reporting every node as one that carries no stamp, and still names the component the design relates to', () => {
+    const asked = {
+      hints: [hintOn('0:1', '0'), hintOn('0:2', '1')],
+      openings: [],
+      route: '/',
+      correspondence: [relatedTo({design: '0:1', key: '@/components/ui/button#Button', confidence: 0.9, margin: 0.4})],
+      components: [button],
+    }
+    const read = readSourcePlaces({...asked, stamps: []})
+
+    expect(read.map((place) => SourcedTargetSchema.parse(place))).toEqual(read)
+    expect(
+      read.map((place) => place.unread),
+      'a run that read no stamp table says so on every place it could not look up, in its own field',
+    ).toEqual([expect.stringContaining('no stamp anywhere'), expect.stringContaining('no stamp anywhere')])
+    expect(
+      read.every((place) => place.source === null),
+      'a place the run never looked up names no source',
+    ).toBe(true)
+    expect(read[0]?.component?.state, 'the component a fom-com edge names is read without the page stamps').toBe(
+      'named',
+    )
+    expect(
+      readSourcePlaces({...asked, stamps: [stamped({node: '0', site: 'app/page.tsx:12:4'})]}).map(
+        (place) => place.unread,
+      ),
+      'a run that read a stamp table says nothing of the sort, however many of its nodes carry no stamp',
+    ).toEqual([null, null])
   })
 })

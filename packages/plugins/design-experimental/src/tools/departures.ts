@@ -71,6 +71,7 @@ const placedAt = (input: {readonly hint: Hint; readonly places: ReadonlyMap<stri
   const {target} = input.hint
   const found = input.places.get(target.key)
   if (found === undefined) return {placed: 'unsought', target}
+  if (found.unread !== null) return {placed: 'unread', target, component: found.component, reason: found.unread}
   if (found.source === null) return {placed: 'unresolved', target, component: found.component}
   return {placed: 'source', target, source: found.source, component: found.component}
 }
