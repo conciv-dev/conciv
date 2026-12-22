@@ -7,6 +7,7 @@ import type {DesignError} from '../errors/errors.js'
 import {ASSET_RETENTION, type Retention} from '../pairing/retention.js'
 import {ImageStore, type AssetName, type Swept} from '../services/images.js'
 import {readPng, type Pixels} from '../raster/raster.js'
+import type {PicturesHeld} from '../tools/schemas.js'
 import {StoreDb, storeFailed, type StoreDatabase} from './mapping-store.js'
 import {sweepMachine, type SweptAsset} from './sweep-machine.js'
 import {assets, images} from './store-schema.js'
@@ -42,9 +43,23 @@ const NOTHING = 0
 
 const ALREADY_SWEEPING = 'a sweep was already running'
 
+const PNG = '.png'
+
+const NO_FOLDER = 'this store holds no pictures at all, so there is no folder under it a digest names a file in'
+
 const digested = (bytes: Uint8Array): string => createHash(DIGEST).update(bytes).digest('hex')
 
-const imageFile = (directory: string, digest: string): string => join(directory, IMAGES_FOLDER, `${digest}.png`)
+const imageFile = (directory: string, digest: string): string => join(directory, IMAGES_FOLDER, `${digest}${PNG}`)
+
+const picturesHeld = (input: {
+  readonly directory: string
+}): Effect.Effect<PicturesHeld, DesignError, FileSystem.FileSystem> =>
+  Effect.gen(function* sayWhereThePicturesAre() {
+    const fs = yield* FileSystem.FileSystem
+    const folder = join(input.directory, IMAGES_FOLDER)
+    const there = yield* fs.exists(folder).pipe(Effect.mapError(storeFailed))
+    return there ? {held: 'folder', folder, suffix: PNG} : {held: 'unread', reason: NO_FOLDER}
+  })
 
 const named = (input: AssetName) =>
   input.of === 'run'
@@ -228,6 +243,7 @@ export const imageStoreLayer = (directory: string) =>
               plan: input.plan,
             })),
           ),
+        where: onDisk(picturesHeld({directory})),
       } satisfies ImageStore
     }),
   )

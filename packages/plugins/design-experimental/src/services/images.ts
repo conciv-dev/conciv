@@ -4,6 +4,7 @@ import type {Revision} from '../model/mapping.js'
 import type {AssetRole} from '../model/row.js'
 import type {ImageRef} from '../store/images.js'
 import type {SweepStopped} from '../store/sweep-machine.js'
+import type {PicturesHeld} from '../tools/schemas.js'
 
 export type AssetName =
   | {
@@ -39,6 +40,7 @@ export type ImageStore = {
     readonly name: AssetName
   }) => Effect.Effect<ImageRef, DesignError>
   readonly sweep: (input: {readonly plan: boolean}) => Effect.Effect<Swept, DesignError>
+  readonly where: Effect.Effect<PicturesHeld, DesignError>
 }
 
 export const ImageStore = Context.Service<ImageStore>('@conciv/plugin-design-experimental/services/ImageStore')
