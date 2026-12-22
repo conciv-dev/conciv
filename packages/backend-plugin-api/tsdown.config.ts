@@ -11,6 +11,7 @@ export default defineConfig({
     'src/effect/session.ts',
     'src/effect/tool.ts',
     'src/promise/adapter.ts',
+    'src/vite.ts',
   ],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',

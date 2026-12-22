@@ -20,6 +20,9 @@ export { LifetimeContext }
 export { liveAccessor }
 export { PanelContext }
 export { PluginContext }
+export { PluginModule }
+export { pluginSharedModules }
+export { pluginWindowModules }
 export { Scope }
 export { useLog }
 export { WidgetLogContext }

@@ -12,8 +12,8 @@ import {
   pageHooksSource,
   splitSetup,
   type Lang,
-} from './analyse.js'
-import {pluginSharedModules, pluginWindowModules} from './modules.js'
+} from './split/analyse.js'
+import {pluginSharedModules, pluginWindowModules} from '@conciv/frontend-plugin-api/host'
 
 export interface ExperimentalOptions {
   readonly entry?: string

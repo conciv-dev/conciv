@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
-import {engineWithoutHooks} from '../../src/analyse.js'
+import {engineWithoutHooks} from '../../src/split/analyse.js'
 
 describe('lifting a plugin\u2019s hooks out of its engine part', () => {
   it('drops the declaration, the bindings only it reached and the imports only they used, and keeps everything the engine still needs', () => {
