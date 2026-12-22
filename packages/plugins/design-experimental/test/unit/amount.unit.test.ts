@@ -30,7 +30,7 @@ describe('an amount', () => {
     const rolesNamed = (name: string) => dialect.tokens.find((token) => token.name === name)?.roles
     expect(rolesNamed('--space-2')).toEqual(['spacing'])
     expect(rolesNamed('--space-3')).toEqual(['spacing'])
-    expect(rolesNamed('--radius-sm')).toEqual([])
+    expect(rolesNamed('--radius-sm')).toEqual(['radius'])
     expect(rolesNamed('--brand')).toEqual(['color'])
     expect(dialect.tokens.every((token) => token.from === 'parsed' && token.source === 'app/tokens.css')).toBe(true)
     expect(dialect.authored('--space-2')).toBe('var(--space-2)')
@@ -115,7 +115,7 @@ describe('an amount', () => {
     ])
     expect(shippedRoles('--spacing')).toEqual(['spacing'])
     expect(shippedRoles('--card')).toEqual(['color'])
-    expect(shippedRoles('--radius-lg')).toEqual([])
+    expect(shippedRoles('--radius-lg')).toEqual(['radius'])
     expect(shippedRoles('--tracking-normal')).toEqual([])
     expect(shippedRoles('--border')).toEqual([])
     expect(shipped.tokens.filter((token) => token.name === '--card').map((token) => token.value)).toEqual([
