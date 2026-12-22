@@ -5,7 +5,9 @@ import type {Revision} from '../model/mapping.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {
   BallotsBehind,
+  Cause,
   Departure,
+  DepartureGroup,
   Looked,
   LookedDifference,
   PairBehind,
@@ -164,4 +166,36 @@ export const readDepartures = (input: {
       }))
     })
   })
+}
+
+const NAMED_ELSEWHERE: readonly string[] = ['kind', 'target', 'design']
+
+const statedBy = (hint: Hint): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(hint)
+      .filter(([name]) => !NAMED_ELSEWHERE.includes(name))
+      .toSorted(([one], [other]) => one.localeCompare(other)),
+  )
+
+const readAnswer = (says: Said): Cause['answer'] =>
+  says.answered === 'absent'
+    ? {answered: 'absent', because: says.because}
+    : {answered: 'scored', verdict: says.verdict, observed: says.observed}
+
+const readCause = (departure: Departure): Cause => ({
+  kind: departure.hint.kind,
+  states: statedBy(departure.hint),
+  answer: readAnswer(departure.says),
+})
+
+export const groupedByCause = (departures: readonly Departure[]): readonly DepartureGroup[] => {
+  const held = new Map<string, {readonly cause: Cause; readonly seen: Departure[]}>()
+  for (const departure of departures) {
+    const cause = readCause(departure)
+    const named = JSON.stringify(cause)
+    const standing = held.get(named)
+    if (standing === undefined) held.set(named, {cause, seen: [departure]})
+    else standing.seen.push(departure)
+  }
+  return [...held.values()]
 }

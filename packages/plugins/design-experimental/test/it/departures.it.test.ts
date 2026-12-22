@@ -2,6 +2,7 @@ import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
+import {groupedByCause} from '../../src/tools/departures.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import type {Departure} from '../../src/tools/schemas.js'
 import {corpusSettleServices} from '../utils/corpus-settle.js'
@@ -47,6 +48,15 @@ describe('one entry per departure carries the hint, the verdict, the place and w
       ),
     )
 
+    const causes = groupedByCause(record.departures)
+    expect(
+      causes.flatMap((one) => one.seen),
+      'grouping a real run by cause loses no place and repeats none: every departure the run reported is reported under exactly one cause',
+    ).toEqual(expect.arrayContaining([...record.departures]))
+    expect(
+      causes.reduce((held, one) => held + one.seen.length, NOTHING),
+      'the places under the causes are the departures themselves, so a reader counting causes and a reader walking places read the same run',
+    ).toBe(record.departures.length)
     const [departure] = scored
     expect(departure?.hint.kind, 'the entry carries the hint in the hint own words').toBeTypeOf('string')
     expect(departure?.says.answered).toBe('scored')

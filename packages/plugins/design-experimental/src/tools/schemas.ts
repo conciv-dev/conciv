@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {UnevaluableSchema} from '../figma/fom-at-width.js'
-import {HintSchema} from '../hints/hint.js'
+import {HintKindSchema, HintSchema} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
 import {ComponentRankSchema} from '../model/component.js'
 import {EdgeRelationSchema} from '../model/edge.js'
@@ -270,13 +270,34 @@ const DepartureSchema = z.strictObject({
 
 export type Departure = z.infer<typeof DepartureSchema>
 
+const CauseAnswerSchema = z.discriminatedUnion('answered', [
+  z.strictObject({
+    answered: z.literal('scored'),
+    verdict: z.enum(['honoured', 'violated', 'advisory']),
+    observed: z.string().nullable(),
+  }),
+  z.strictObject({answered: z.literal('absent'), because: z.enum(['untargeted', 'unpaired', 'unscored'])}),
+])
+
+const CauseSchema = z.strictObject({
+  kind: HintKindSchema,
+  states: z.record(z.string(), z.unknown()),
+  answer: CauseAnswerSchema,
+})
+
+export type Cause = z.infer<typeof CauseSchema>
+
+const DepartureGroupSchema = z.strictObject({cause: CauseSchema, seen: z.array(DepartureSchema).min(1)})
+
+export type DepartureGroup = z.infer<typeof DepartureGroupSchema>
+
 export const CheckOutputSchema = z
   .object({
     region: RegionSchema,
     verdict: VerdictSchema,
     hints: z.array(HintSchema),
     addressed: z.array(AddressedSchema),
-    departures: z.array(DepartureSchema),
+    departures: z.array(DepartureGroupSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),
