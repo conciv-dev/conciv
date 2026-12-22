@@ -206,7 +206,13 @@ function pluginManifest(spec: Spec, version: string, node: string): object {
       attw: 'attw --pack . --profile esm-only',
     },
     ...(hasEngine(spec) ? {dependencies: {effect: 'catalog:'}} : {}),
-    devDependencies: devDependencies(spec, {...pluginPeers(spec), ...browser, tsdown: 'catalog:', tsnapi: 'catalog:'}),
+    devDependencies: devDependencies(spec, {
+      ...pluginPeers(spec),
+      ...browser,
+      ...(hasBrowserPart(spec) ? {'@conciv/backend-plugin-api': 'workspace:^'} : {}),
+      tsdown: 'catalog:',
+      tsnapi: 'catalog:',
+    }),
     peerDependencies: pluginPeers(spec),
     engines: {node},
   }

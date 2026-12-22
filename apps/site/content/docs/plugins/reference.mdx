@@ -11,13 +11,13 @@ what each row is for. The [guides](/docs/plugins) show each one in use.
 | Import                                     | You import it when you                                       |
 | ------------------------------------------ | ------------------------------------------------------------ |
 | `@conciv/backend-plugin-api`               | write an engine part with async and await                    |
+| `@conciv/backend-plugin-api/vite`          | build a browser part, and emit what its hooks inject         |
 | `@conciv/backend-plugin-api/effect`        | write an engine part with Effect                             |
 | `@conciv/backend-plugin-api/effect/plugin` | type a helper function that takes the Effect `ctx`           |
 | `@conciv/backend-plugin-api/effect/rpc`    | type the registration your RPC handlers belong to, in Effect |
 | `@conciv/protocol/schema/rpc`              | declare an RPC contract that both parts import               |
 | `@conciv/protocol/schema/tool`             | fail a tool call with a `Tool.Error` in Effect               |
 | `@conciv/frontend-plugin-api`              | write a browser part: panels, slots, pills, cards, settings  |
-| `@conciv/frontend-plugin-api/vite`         | build a browser part into the bundle the engine serves       |
 | `@conciv/react`                            | draw a browser part's UI with React components, in your app  |
 | `@conciv/preact`                           | draw a browser part's UI with Preact components, in your app |
 | `@conciv/client`                           | read data in a browser part through the widget's query cache |

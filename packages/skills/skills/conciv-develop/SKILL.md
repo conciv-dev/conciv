@@ -121,7 +121,7 @@ Its build with `experimental`, from `apps/examples/tanstack-start/conciv/plugins
 
 ```ts
 import {defineConfig} from 'vite'
-import {experimental} from '@conciv/frontend-plugin-api/vite'
+import {experimental} from '@conciv/backend-plugin-api/vite'
 
 export default defineConfig({
   publicDir: false,
@@ -292,7 +292,7 @@ leaves it open, and `browserTab` (`packages/frontend-plugin-api/src/host-apis.ts
 `tabs.list`. The engine part reads the open pages with `ctx.browserTabs.list()` or `ctx.browserTabs.byId(tabId)`
 (`packages/backend-plugin-api/src/effect/plugin.ts:52`).
 
-`experimental()` from `@conciv/frontend-plugin-api/vite` builds `src/plugin-experimental.tsx` into
+`experimental()` from `@conciv/backend-plugin-api/vite` builds `src/plugin-experimental.tsx` into
 `dist/plugin-experimental.cjs` by default; `entry` and `outFile` change both
 (`packages/frontend-plugin-api/src/vite.ts:7-44`). The widget provides `effect`, `zod`, `solid-js`,
 `solid-js/web`, `solid-js/store`, `@conciv/client`, `@conciv/frontend-plugin-api`,

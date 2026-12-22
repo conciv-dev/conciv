@@ -1,6 +1,6 @@
 import {defineConfig, type Plugin} from 'vite'
 import {Effect} from 'effect'
-import {experimental} from '@conciv/frontend-plugin-api/vite'
+import {experimental} from '@conciv/backend-plugin-api/vite'
 import {concivTest} from '@internal/vitest-config/conciv-test'
 import {devtoolsHooks} from './src/devtools.js'
 
