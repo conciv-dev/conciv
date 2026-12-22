@@ -16,7 +16,6 @@ import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {
   HarnessPermissionAsk,
   HarnessPermissionVerdict,
-  InitHarnessId,
   ServerHarness,
   ServerSessions,
   HarnessModel,
@@ -93,6 +92,7 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
+import type {SessionCaller} from './api/call-session.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
@@ -529,14 +529,10 @@ function publishRunEnd(sessionId: SessionId, run: RunLifecycle, interrupted: 'us
   }).pipe(Effect.asVoid)
 }
 
-async function mcpSessionId(
-  rows: RowScope,
-  header: SessionId | null,
-  nativeId: HarnessSessionId | null,
-  callerKind: InitHarnessId | null,
-): Promise<SessionId> {
-  if (header !== null) return header
-  if (nativeId !== null) return (await ensureAgentRow(rows, nativeId, callerKind)).id
+async function mcpSessionId(rows: RowScope, caller: SessionCaller): Promise<SessionId> {
+  if (caller.header !== null) return caller.header
+  if (caller.nativeId !== null)
+    return (await ensureAgentRow(rows, {nativeId: caller.nativeId, harnessKind: caller.harnessKind})).id
   return anonymousExternalRow(rows)
 }
 
@@ -1093,8 +1089,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
-    sessionFor: async (header, nativeId, callerKind = null) =>
-      runtime.forSession(await mcpSessionId(rows, header, nativeId, callerKind)),
+    sessionFor: async (caller) => runtime.forSession(await mcpSessionId(rows, caller)),
     forSession: (sessionId) => runtime.forSession(sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
     tabOpen: (tabId) =>
@@ -1304,7 +1299,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 async function ensureConfiguredRows(rows: RowScope, cfg: ResolvedConcivConfig): Promise<void> {
   const {sessionId, harnessSessionId} = cfg
   if (harnessSessionId !== undefined) {
-    await ensureAgentRow(rows, harnessSessionId).catch((error: unknown) => {
+    await ensureAgentRow(rows, {nativeId: harnessSessionId, harnessKind: null}).catch((error: unknown) => {
       throw engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({
         harnessSessionId,
         ...causeFrom(error),

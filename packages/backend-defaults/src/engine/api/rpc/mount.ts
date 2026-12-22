@@ -22,7 +22,7 @@ import type {ConcivServerTool} from '../../../tools.js'
 import type {HarnessAdapter} from '@conciv/harness'
 import type {CoreRuntime, SessionScope} from '../../runtime/scope-types.js'
 import type {RowScope} from '../../sessions/session-rows.js'
-import {callerHarnessKind, hubOrigin} from '../call-trace.js'
+import {hubOrigin} from '../call-trace.js'
 import type {AuthRouter} from '../../engine-login.js'
 import type {createSessionSearch} from '../../sessions/session-search.js'
 import type {createHubInstaller} from './hub.js'
@@ -223,7 +223,9 @@ export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<S
             fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
           }),
         )
-      return Effect.promise(() => deps.code.sessionFor(null, headerNativeId(context), callerHarnessKind(hub.client)))
+      return Effect.promise(() =>
+        deps.code.sessionFor({header: null, nativeId: headerNativeId(context), harnessKind: hub.harnessKind}),
+      )
     }),
   )
 }

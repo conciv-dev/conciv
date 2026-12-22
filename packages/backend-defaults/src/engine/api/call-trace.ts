@@ -15,9 +15,9 @@ const HubOriginSchema = z.object({
   client: z.string().max(64).optional().catch(undefined),
 })
 
-const CallerHarnessKindSchema = z.enum(INIT_HARNESS_IDS).nullable().catch(null)
+const HubHarnessKindSchema = z.enum(INIT_HARNESS_IDS).nullable().catch(null)
 
-type HubOrigin = {client: string | null}
+type HubOrigin = {client: string | null; harnessKind: InitHarnessId | null}
 
 type CallMarker = z.infer<typeof OutsideCallMetadataSchema> | null
 
@@ -110,17 +110,14 @@ function mirrorRun(run: CallRun, saved: boolean, sink: MirrorSink) {
   }
 }
 
-export function callerHarnessKind(client: string | null): InitHarnessId | null {
-  return CallerHarnessKindSchema.parse(client)
-}
-
 export function hubOrigin(header: (name: string) => string | null): HubOrigin | null {
   const parsed = HubOriginSchema.parse({
     origin: header(CONCIV_ORIGIN_HEADER) ?? undefined,
     client: header(CONCIV_CLIENT_HEADER) ?? undefined,
   })
   if (parsed.origin === undefined) return null
-  return {client: parsed.client ?? null}
+  const client = parsed.client ?? null
+  return {client, harnessKind: HubHarnessKindSchema.parse(client)}
 }
 
 function marked(chunk: ChatEvent, marker: CallMarker): ChatEvent {

@@ -38,10 +38,16 @@ import {
   type ProgramEmit,
   type ProgramSink,
 } from '../../code-mode-job.js'
-import {callerHarnessKind, type callTrace, type CallEnd} from './call-trace.js'
+import type {callTrace, CallEnd} from './call-trace.js'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
 import type {TabRow} from './tab-rows.js'
+
+export type SessionCaller = {
+  header: SessionId | null
+  nativeId: HarnessSessionId | null
+  harnessKind: InitHarnessId | null
+}
 
 export type CallDeps = {
   codeRunner: (
@@ -54,11 +60,7 @@ export type CallDeps = {
   catalog: () => Promise<ToolCatalog>
   unavailable: (tool: UnavailableTool) => void
   driving: ChatPlane['driving']
-  sessionFor: (
-    header: SessionId | null,
-    nativeId: HarnessSessionId | null,
-    callerKind?: InitHarnessId | null,
-  ) => Promise<SessionScope>
+  sessionFor: (caller: SessionCaller) => Promise<SessionScope>
   forSession: (sessionId: SessionId) => SessionScope
   tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRow[]>
   tabOpen: (tabId: BrowserTabId) => Promise<boolean>
@@ -140,14 +142,22 @@ export async function admit(
     return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   const browserTabId = tab ?? null
   const hub = request.trace.hub
-  if (hub !== null) return admitHub(deps, {client: hub.client, nativeId: request.nativeId, browserTabId, session, kind})
+  if (hub !== null)
+    return admitHub(deps, {
+      client: hub.client,
+      harnessKind: hub.harnessKind,
+      nativeId: request.nativeId,
+      browserTabId,
+      session,
+      kind,
+    })
   const scope =
     request.header !== null || request.nativeId !== null
-      ? await deps.sessionFor(request.header, request.nativeId)
+      ? await deps.sessionFor({header: request.header, nativeId: request.nativeId, harnessKind: null})
       : null
   if (session !== undefined && session !== scope?.id) return declaredText(aiErrors.SESSION_NOT_YOURS({session}))
   return {
-    scope: scope ?? (await deps.sessionFor(null, null)),
+    scope: scope ?? (await deps.sessionFor({header: null, nativeId: null, harnessKind: null})),
     session: session ?? null,
     browserTabId,
     outside: false,
@@ -159,6 +169,7 @@ async function admitHub(
   deps: CallDeps,
   ask: {
     client: string | null
+    harnessKind: InitHarnessId | null
     nativeId: HarnessSessionId | null
     browserTabId: BrowserTabId | null
     session: SessionId | undefined
@@ -169,7 +180,7 @@ async function admitHub(
   if (session !== undefined && !(await deps.sessionExists(session))) return `session "${session}" does not exist`
   const scope =
     session === undefined
-      ? await deps.sessionFor(null, ask.nativeId, callerHarnessKind(client))
+      ? await deps.sessionFor({header: null, nativeId: ask.nativeId, harnessKind: ask.harnessKind})
       : deps.forSession(session)
   const named = session !== undefined || browserTabId !== null
   const allow = async (signal: AbortSignal) =>
