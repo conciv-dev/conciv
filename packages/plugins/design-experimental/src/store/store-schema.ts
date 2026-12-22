@@ -24,16 +24,13 @@ export const targets = sqliteTable(
 export const objects = sqliteTable(
   'objects',
   {
-    id: text('object_id').notNull().unique(),
-    target: integer('target_id')
-      .notNull()
-      .references(() => targets.id),
+    id: text('object_id').primaryKey(),
     model: text('model').$type<Model>().notNull(),
     key: text('key').notNull(),
     firstSeen: integer('first_seen').notNull(),
     lastSeen: integer('last_seen').notNull(),
   },
-  (table) => [primaryKey({columns: [table.target, table.model, table.key]})],
+  (table) => [index('objects_model').on(table.model, table.key)],
 )
 
 export const observations = sqliteTable(
@@ -65,6 +62,7 @@ export const observations = sqliteTable(
   (table) => [
     primaryKey({columns: [table.object, table.revision]}),
     index('observations_width').on(table.object, table.widthFrom, table.widthTo, table.revision),
+    index('observations_revision').on(table.revision),
   ],
 )
 
@@ -271,7 +269,11 @@ export const designs = sqliteTable(
     document: text('document', {mode: 'json'}).$type<FigmaNodesDocument>().notNull(),
     at: integer('at').notNull(),
   },
-  (table) => [primaryKey({columns: [table.file, table.node, table.version]})],
+  (table) => [
+    primaryKey({columns: [table.file, table.node, table.version]}),
+    uniqueIndex('designs_version').on(table.file, table.node, sql`coalesce(${table.version}, '')`),
+    index('designs_render').on(table.file, table.render),
+  ],
 )
 
 export const assets = sqliteTable(

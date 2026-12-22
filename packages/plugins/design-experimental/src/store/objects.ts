@@ -4,8 +4,6 @@ import type {MappingTarget} from '../services/mapping-store.js'
 
 export type ObjectTarget = {readonly project: string} & MappingTarget
 
-export const CHECKOUT_SCOPED: readonly Model[] = ['src']
-
 const sourceObjectId = (input: {readonly project: string; readonly key: string}): string =>
   digest([input.project, 'src', input.key])
 
