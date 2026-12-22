@@ -75,22 +75,49 @@ const namesColour = (input: {readonly value: ColorValue; readonly dialect: Diale
   return authored === null ? null : {token: nearest.entry.name, authored}
 }
 
+const namesVariable = (input: {readonly bound: string; readonly dialect: Dialect}): Naming | null => {
+  const entry = input.dialect.tokens.find(
+    (token) => token.name === input.bound && token.roles.includes(COLOUR) && readLab(token.value) !== null,
+  )
+  if (entry === undefined) return null
+  const authored = input.dialect.authored(entry.name)
+  return authored === null ? null : {token: entry.name, authored}
+}
+
+const UNREAD_BINDING = ''
+
+const unreadBinding = (input: {
+  readonly property: string
+  readonly variable: string | null
+  readonly bound: string | null
+}): string => {
+  const {variable, bound, property} = input
+  if (variable === null) return UNREAD_BINDING
+  const looked = bound === null ? 'that binding states an identifier and no variable name' : `it would be ${bound}`
+  return `the design binds ${property} to the Figma variable ${variable} and this project names no color token for it, because ${looked}, so the binding settled nothing and the two colours were compared by distance instead; `
+}
+
 const resolveColour = (input: {
   readonly color: Components
   readonly property: string
   readonly renders: string | null
+  readonly variable: string | null
+  readonly bound: string | null
   readonly dialect: Dialect
 }): Resolved => {
+  const {property, renders, variable, bound} = input
+  const named = bound === null ? null : namesVariable({bound, dialect: input.dialect})
+  if (named !== null) return {tier: 'token', token: named.token, authored: named.authored}
+  const unread = unreadBinding({property, variable, bound})
   const stated = namesColour({value: input.color, dialect: input.dialect})
   if (stated !== null) return {tier: 'token', token: stated.token, authored: stated.authored}
   const written = writtenColor(input.color)
-  const {property, renders} = input
   if (renders === null)
     return {
       tier: 'escape',
       px: NO_LENGTH,
       departure: null,
-      why: `the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
+      why: `${unread}the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
     }
   const rendered = namesColour({value: renders, dialect: input.dialect})
   if (rendered !== null)
@@ -98,13 +125,13 @@ const resolveColour = (input: {
       tier: 'escape',
       px: NO_LENGTH,
       departure: {renders, suspect: 'design'},
-      why: `the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}, so the design states a colour this project cannot express while the page states one it can, and the design is the side more likely wrong: leave ${property} on ${rendered.token} until the design is checked`,
+      why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}, so the design states a colour this project cannot express while the page states one it can, and the design is the side more likely wrong: leave ${property} on ${rendered.token} until the design is checked`,
     }
   return {
     tier: 'escape',
     px: NO_LENGTH,
     departure: {renders, suspect: 'undecided'},
-    why: `the design states ${written} for ${property} and the page renders ${renders}, and the project names no color token within ${COLOUR_DELTA_E} delta E of either, so the two depart and which of them is wrong is not established here`,
+    why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, and the project names no color token within ${COLOUR_DELTA_E} delta E of either, so the two depart and which of them is wrong is not established here`,
   }
 }
 
@@ -206,7 +233,14 @@ const resolveValue = (input: {
   const {value, dialect, unit} = input
   if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit})
   if ('color' in value)
-    return resolveColour({color: value.color, property: value.property, renders: value.renders, dialect})
+    return resolveColour({
+      color: value.color,
+      property: value.property,
+      renders: value.renders,
+      variable: value.variable,
+      bound: value.bound,
+      dialect,
+    })
   return resolveWord({text: value.text, property: value.property, dialect, unit})
 }
 

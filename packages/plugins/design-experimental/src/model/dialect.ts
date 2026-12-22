@@ -47,7 +47,13 @@ export type Dialect = {
 export type DesignValue =
   | {readonly property: string; readonly px: number}
   | {readonly property: string; readonly text: string}
-  | {readonly property: string; readonly color: Components; readonly renders: string | null}
+  | {
+      readonly property: string
+      readonly color: Components
+      readonly renders: string | null
+      readonly variable: string | null
+      readonly bound: string | null
+    }
 
 export type IntrinsicValue = Relation | Ratio | Percent | Ch
 

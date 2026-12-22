@@ -1,4 +1,4 @@
-import {paintProperty, readDesignFill, readPageFill, readSolidComponents} from './color-scorer.js'
+import {paintProperty, readDesignFill, readPageFill, readSolidComponents, tokensPainting} from './color-scorer.js'
 import {scoreStated} from './spacing-scorer.js'
 import {readWords, TEXT_PROPERTY, type Ancestry} from './text-scorer.js'
 import {along, castShadow, FONT_SIZE, readSmallestGap} from '../hints/hint-reader.js'
@@ -96,6 +96,10 @@ export const BORDER_PROPERTIES: readonly string[] = INSET_SIDES.flatMap((side) =
 
 const EDGE: Surface = 'text-or-edge'
 
+const UNBOUND = null
+
+const NO_TOKENS: readonly string[] = []
+
 const CAST_NOTHING = 'none'
 
 const UNCAST: readonly number[] = [NONE, NONE, NONE, NONE]
@@ -181,7 +185,13 @@ const statedPaint = (input: {
       inset: null,
       size: null,
       separation: null,
-      paint: {design: fill.color, page: built, surface: fill.surface},
+      paint: {
+        design: fill.color,
+        page: built,
+        surface: fill.surface,
+        bound: fill.bound,
+        names: tokensPainting(input.style, paintProperty(fill.surface)),
+      },
       words: null,
     },
   ]
@@ -225,7 +235,7 @@ const statedStroke = (input: {
         inset: null,
         size: null,
         separation: null,
-        paint: {design: colour, page: painted, surface: EDGE},
+        paint: {design: colour, page: painted, surface: EDGE, bound: UNBOUND, names: NO_TOKENS},
         words: null,
       },
     ]

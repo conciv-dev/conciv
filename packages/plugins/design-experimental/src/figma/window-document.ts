@@ -5,6 +5,7 @@ export type WindowNode = Readonly<Record<string, unknown>>
 export type WindowFigma = {
   readonly mixed: symbol
   readonly getNodeById: (id: string) => WindowNode | null
+  readonly variables?: {readonly getVariableById: (id: string) => WindowNode | null}
 }
 
 export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDocument => {
@@ -104,14 +105,25 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     return read === null ? undefined : {horizontal: word(read.horizontal), vertical: word(read.vertical)}
   }
 
+  const aliased = (value: unknown): string | undefined => {
+    const alias = held(Array.isArray(value) ? value[NOTHING] : value)
+    return alias === null ? undefined : word(alias.id)
+  }
+
+  const spelled = (alias: string): string | undefined => {
+    const variable = held(figma.variables?.getVariableById(alias))
+    return variable === null ? undefined : word(variable.name)
+  }
+
   const variables = (node: WindowNode): FigmaNode['boundVariables'] => {
     const read = held(node.boundVariables)
     if (read === null) return undefined
-    const bound: Record<string, {id: string}> = {}
-    for (const [name, value] of Object.entries(read)) {
-      const alias = held(value)
-      const found = alias === null ? undefined : word(alias.id)
-      if (found !== undefined) bound[name] = {id: found}
+    const bound: Record<string, {id: string; name?: string}> = {}
+    for (const [property, value] of Object.entries(read)) {
+      const found = aliased(settled(value))
+      if (found === undefined) continue
+      const name = spelled(found)
+      bound[property] = name === undefined ? {id: found} : {id: found, name}
     }
     return Object.keys(bound).length === NOTHING ? undefined : bound
   }

@@ -503,7 +503,38 @@ const readSolid = (paints: readonly FomPaint[]): Color | null => {
   return null
 }
 
-export type DesignFill = {readonly color: Components; readonly surface: Surface}
+export type DesignFill = {
+  readonly color: Components
+  readonly surface: Surface
+  readonly variable: string | null
+  readonly bound: string | null
+}
+
+const FIGMA_VARIABLE_ID = /^variableid[:=]/u
+
+const TOKEN_SEPARATORS = /[\s/._]+/gu
+
+const TOKEN_RUNS = /-{2,}/gu
+
+const TOKEN_EDGES = /^-+|-+$/gu
+
+export const readTokenName = (variable: string): string | null => {
+  const spoken = variable.trim()
+  if (FIGMA_VARIABLE_ID.test(spoken.toLowerCase())) return null
+  const kebab = spoken
+    .toLowerCase()
+    .replaceAll(TOKEN_SEPARATORS, '-')
+    .replaceAll(TOKEN_RUNS, '-')
+    .replaceAll(TOKEN_EDGES, '')
+  return kebab === '' ? null : `--${kebab}`
+}
+
+const VAR_REFERENCE = /var\(\s*(?<name>--[\w-]+)/gu
+
+export const tokensPainting = (styles: CssomNode | undefined, property: string): readonly string[] =>
+  (styles?.declarations ?? [])
+    .filter((one) => one.property === property)
+    .flatMap((one) => [...one.value.matchAll(VAR_REFERENCE)].flatMap((found) => found.groups?.name ?? []))
 
 const HEX_DIGITS = 2
 
@@ -520,14 +551,38 @@ export const readSolidComponents = (paints: readonly FomPaint[]): Components | n
   return solid === null ? null : readComponents(solid)
 }
 
+export const readSolidBinding = (paints: readonly FomPaint[]): string | null => readSolid(paints)?.token ?? null
+
 export const readDesignFill = (node: AnyNode): DesignFill | null => {
   if (!('fills' in node)) return null
-  const color = readSolidComponents(node.fills)
-  return color === null ? null : {color, surface: node.text === null ? 'flat' : 'text-or-edge'}
+  const solid = readSolid(node.fills)
+  if (solid === null) return null
+  return {
+    color: readComponents(solid),
+    surface: node.text === null ? 'flat' : 'text-or-edge',
+    variable: solid.token,
+    bound: solid.token === null ? null : readTokenName(solid.token),
+  }
 }
 
 export const readPageFill = (styles: CssomNode | undefined, surface: Surface): string | null =>
   styles?.properties[paintProperty(surface)] ?? null
+
+export type PaintComparison = {
+  readonly design: ColorValue
+  readonly page: ColorValue
+  readonly surface: Surface
+  readonly bound: string | null
+  readonly names: readonly string[]
+}
+
+const NO_NAMES = 0
+
+export const scorePaint = (input: PaintComparison): Agreement => {
+  const {bound, names} = input
+  if (bound !== null && names.length !== NO_NAMES) return names.includes(bound) ? 'agrees' : 'differs'
+  return scoreColor(input)
+}
 
 export const scoreColor = (input: {
   readonly design: ColorValue

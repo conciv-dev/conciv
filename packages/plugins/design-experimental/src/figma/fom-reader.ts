@@ -18,14 +18,15 @@ import {
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
 import type {Tree, UnreadFact} from '../model/tree.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
-import type {
-  FigmaBounds,
-  FigmaColor,
-  FigmaEffect,
-  FigmaNode,
-  FigmaNodesDocument,
-  FigmaPaint,
-  FigmaStyle,
+import {
+  boundAliases,
+  type FigmaBounds,
+  type FigmaColor,
+  type FigmaEffect,
+  type FigmaNode,
+  type FigmaNodesDocument,
+  type FigmaPaint,
+  type FigmaStyle,
 } from './figma-schema.js'
 
 const UNMEASURED = 0
@@ -123,16 +124,33 @@ const imageFilled = (node: FigmaNode): boolean => {
   return fills.some((paint) => paint.type === 'IMAGE') && !fills.some((paint) => paint.type === 'SOLID')
 }
 
+const readFills = (node: FigmaNode): readonly FomPaint[] => {
+  const bound = boundTo(node, 'fills')
+  return visibleFills(node).flatMap((paint) => readPaint(paint, bound))
+}
+
 const readKind = (node: FigmaNode): FomKind =>
   imageFilled(node) && RASTERISABLE.includes(node.type) ? 'image' : (KINDS[node.type] ?? 'group')
 
-const readColor = (color: FigmaColor, opacity: number | undefined): Color => ({
+const readColor = (color: FigmaColor, opacity: number | undefined, bound: string | null): Color => ({
   r: Math.round(color.r * CHANNEL_MAX),
   g: Math.round(color.g * CHANNEL_MAX),
   b: Math.round(color.b * CHANNEL_MAX),
   a: opacity ?? color.a ?? 1,
-  token: null,
+  token: bound,
 })
+
+const UNBOUND = null
+
+const readBoundVariables = (node: FigmaNode): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(node.boundVariables ?? {}).flatMap(([property, bound]) => {
+      const [alias] = boundAliases(bound)
+      return alias === undefined ? [] : [[property, alias.name ?? alias.id] as const]
+    }),
+  )
+
+const boundTo = (node: FigmaNode, property: string): string | null => readBoundVariables(node)[property] ?? UNBOUND
 
 const readAngle = (paint: FigmaPaint): number => {
   const [from, to] = paint.gradientHandlePositions ?? []
@@ -142,13 +160,13 @@ const readAngle = (paint: FigmaPaint): number => {
 
 const readStops = (paint: FigmaPaint): readonly FomPaintStop[] =>
   (paint.gradientStops ?? []).map((stop) => ({
-    color: readColor(stop.color, undefined),
+    color: readColor(stop.color, undefined, UNBOUND),
     at: Math.round(stop.position * PERCENT),
   }))
 
-const readPaint = (paint: FigmaPaint): readonly FomPaint[] => {
+const readPaint = (paint: FigmaPaint, bound: string | null): readonly FomPaint[] => {
   if (paint.type === 'SOLID')
-    return paint.color === undefined ? [] : [{layer: 'solid', color: readColor(paint.color, paint.opacity)}]
+    return paint.color === undefined ? [] : [{layer: 'solid', color: readColor(paint.color, paint.opacity, bound)}]
   if (paint.type === 'IMAGE')
     return paint.imageRef === undefined
       ? []
@@ -180,7 +198,8 @@ const drawsAnywhere = (weight: number, sides: Insets | null): boolean =>
   weight > NOTHING || (sides !== null && Object.values(sides).some((side) => side > NOTHING))
 
 const readStroke = (node: FigmaNode): FomStroke | null => {
-  const paints = (node.strokes ?? []).filter(seen).flatMap(readPaint)
+  const bound = boundTo(node, 'strokes')
+  const paints = (node.strokes ?? []).filter(seen).flatMap((paint) => readPaint(paint, bound))
   if (paints.length === NOTHING) return null
   const sides = readStrokeSides(node)
   const weight = node.strokeWeight ?? NOTHING
@@ -199,7 +218,7 @@ const readEffect = (effect: FigmaEffect): readonly FomEffect[] => {
         y: effect.offset?.y ?? NOTHING,
         blur: effect.radius ?? NOTHING,
         spread: effect.spread ?? NOTHING,
-        color: readColor(effect.color, undefined),
+        color: readColor(effect.color, undefined, UNBOUND),
       },
     ]
   }
@@ -265,8 +284,6 @@ const readConstraints = (node: FigmaNode): FomConstraints | null => {
   return horizontal === undefined || vertical === undefined ? null : {horizontal, vertical}
 }
 
-const UNNAMED: Readonly<Record<string, string>> = {}
-
 const readVariants = (node: FigmaNode): Readonly<Record<string, string>> =>
   Object.fromEntries(
     Object.entries(node.componentProperties ?? {}).map(([name, property]) => [name, String(property.value)]),
@@ -289,7 +306,7 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
     box: boxIn(bounds, origin),
     clips: node.clipsContent ?? false,
     text: readTextRun(node),
-    fills: visibleFills(node).flatMap(readPaint),
+    fills: readFills(node),
     stroke: readStroke(node),
     effects: readEffects(node),
     opacity: node.opacity ?? null,
@@ -297,7 +314,7 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
     reflow: readReflowStatement(node.reflow),
     sizing: readSizing(node),
     constraints: readConstraints(node),
-    variables: UNNAMED,
+    variables: readBoundVariables(node),
     variants: readVariants(node),
   }
   const built: FomNode = {

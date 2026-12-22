@@ -26,7 +26,13 @@ export type Stated = {
   readonly inset: {readonly design: Spacing; readonly page: Spacing} | null
   readonly size: {readonly design: number; readonly page: number} | null
   readonly separation: {readonly design: number; readonly page: number; readonly apart: number} | null
-  readonly paint: {readonly design: Components; readonly page: string; readonly surface: Surface} | null
+  readonly paint: {
+    readonly design: Components
+    readonly page: string
+    readonly surface: Surface
+    readonly bound: string | null
+    readonly names: readonly string[]
+  } | null
   readonly words: Words | null
 }
 

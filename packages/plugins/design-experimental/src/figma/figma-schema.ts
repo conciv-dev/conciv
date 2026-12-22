@@ -56,9 +56,22 @@ const FigmaStyleSchema = z.object({
 
 export type FigmaStyle = z.infer<typeof FigmaStyleSchema>
 
-const FigmaAliasSchema = z.object({id: z.string()})
+const FigmaAliasSchema = z.object({id: z.string(), name: z.string().optional()})
+
+export type FigmaAlias = z.infer<typeof FigmaAliasSchema>
 
 const FigmaBoundSchema = z.union([FigmaAliasSchema, z.array(FigmaAliasSchema), z.record(z.string(), FigmaAliasSchema)])
+
+export type FigmaBound = z.infer<typeof FigmaBoundSchema>
+
+export const boundAliases = (bound: FigmaBound): readonly FigmaAlias[] => {
+  const many = z.array(FigmaAliasSchema).safeParse(bound)
+  if (many.success) return many.data
+  const one = FigmaAliasSchema.safeParse(bound)
+  if (one.success) return [one.data]
+  const keyed = z.record(z.string(), FigmaAliasSchema).safeParse(bound)
+  return keyed.success ? Object.values(keyed.data) : []
+}
 
 const FigmaNodeSchema = z.object({
   id: z.string().min(1),

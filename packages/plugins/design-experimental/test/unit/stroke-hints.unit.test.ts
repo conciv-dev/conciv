@@ -360,21 +360,28 @@ describe('a stroke and an effect the design carries are read from the Figma answ
     return readFomTree(frame).root
   }
 
-  it('reads a stroke with its weight, alignment, per-side weights and colour, and the effects and opacity beside it', () => {
+  it('reads a stroke with its weight, alignment, per-side weights and colour, the variables its paints are bound to, and the effects and opacity beside it', () => {
     const built = read({
+      fills: [{type: 'SOLID', color: {r: 0.231, g: 0.51, b: 0.965, a: 1}}],
       strokes: [{type: 'SOLID', color: {r: 0.2, g: 0.4, b: 0.8, a: 1}}],
       strokeWeight: 1,
       strokeAlign: 'OUTSIDE',
       individualStrokeWeights: {top: 1, right: 1, bottom: 2, left: 1},
       effects: [{type: 'DROP_SHADOW', color: {r: 0, g: 0, b: 0, a: 0.2}, offset: {x: 0, y: 2}, radius: 8, spread: 0}],
       opacity: 0.5,
+      boundVariables: {
+        fills: [{id: 'VariableID:1:2', name: 'color/blue/500'}],
+        strokes: {id: 'VariableID:3:4', name: 'color/slate/200'},
+      },
     })
 
+    expect(built.variables).toEqual({fills: 'color/blue/500', strokes: 'color/slate/200'})
+    expect(built.fills).toEqual([{layer: 'solid', color: {r: 59, g: 130, b: 246, a: 1, token: 'color/blue/500'}}])
     expect(built.stroke).toEqual({
       align: 'outside',
       weight: 1,
       sides: {top: 1, right: 1, bottom: 2, left: 1},
-      paints: [{layer: 'solid', color: {r: 51, g: 102, b: 204, a: 1, token: null}}],
+      paints: [{layer: 'solid', color: {r: 51, g: 102, b: 204, a: 1, token: 'color/slate/200'}}],
     })
     expect(built.effects).toEqual([
       {layer: 'drop-shadow', x: 0, y: 2, blur: 8, spread: 0, color: {r: 0, g: 0, b: 0, a: 0.2, token: null}},
