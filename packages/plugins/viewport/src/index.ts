@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import {z} from 'zod'
-import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {defineBundlerHook, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {RpcClient} from '@conciv/backend-plugin-api/effect/rpc'
 import {Definition as PageDefinition} from '@conciv/protocol/page'
@@ -9,6 +9,7 @@ import type {SystemError} from '@conciv/protocol/schema/rpc'
 import {viewportErrors} from './errors/errors.js'
 import {Viewport, ViewportStateSchema, type Size} from './rpc.js'
 import {info} from './skill.js'
+import {install} from './runtime.js'
 import {register, type Dispatch, type Target} from './tools.js'
 
 const GET_OPERATION = 'viewport.get'
@@ -80,6 +81,8 @@ function registerRpc(ctx: Pick<Context, 'rpc'>, page: Dispatch) {
 
 export default Plugin.define({
   id: 'viewport',
+  enforce: 'pre',
+  hooks: defineBundlerHook((ctx) => ctx.inject(() => void install())),
   effect: Effect.fn('Viewport.plugin')(function* (ctx: Context) {
     const page = dispatch(ctx)
     yield* register(ctx, page)

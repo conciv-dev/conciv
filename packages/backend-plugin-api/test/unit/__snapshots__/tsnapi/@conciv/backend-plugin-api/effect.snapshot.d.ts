@@ -3,7 +3,15 @@
  */
 // #region Other
 export { Agent }
+export { BundlerHook }
+export { BundlerHookContext }
+export { BundlerLoad }
+export { BundlerResolveId }
+export { BundlerTransform }
 export { Credential }
+export { defineBundlerHook }
+export { Injected }
+export { InjectedContext }
 export { Integration }
 export { Location }
 export { Log }
@@ -11,6 +19,8 @@ export { LogFailure }
 export { LogFields }
 export { Interface as LogSettingsInterface }
 export { Model }
+export { PageLog }
+export { PageLogFields }
 export { plugin_namespace_d_exports as Plugin }
 export { Provider }
 export { Rpc }

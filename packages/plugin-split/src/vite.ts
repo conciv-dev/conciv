@@ -1,4 +1,4 @@
-import {readdirSync, readFileSync, rmSync} from 'node:fs'
+import {readFileSync, rmSync} from 'node:fs'
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
 import {build, type Environment, type Plugin} from 'vite'
@@ -6,6 +6,7 @@ import solid from 'vite-plugin-solid'
 import {
   bundlerHooksSource,
   declaredId,
+  engineWithoutHooks,
   hooksProblem,
   injectsOnPage,
   pageHooksSource,
@@ -17,11 +18,14 @@ import {pluginSharedModules, pluginWindowModules} from './modules.js'
 export interface ExperimentalOptions {
   readonly entry?: string
   readonly outFile?: string
+  readonly engine?: string
 }
 
 const provided: readonly string[] = [...pluginSharedModules, ...pluginWindowModules]
 
 const DEFAULT_ENTRY = 'src/plugin-experimental.tsx'
+
+const DEFAULT_ENGINE_ENTRY = 'src/index.ts'
 
 const HOOKS_QUERY = 'conciv-hooks'
 
@@ -45,26 +49,6 @@ function readLang(file: string): Lang {
   if (extension === '.jsx') return 'jsx'
   if (extension === '.ts' || extension === '.mts' || extension === '.cts') return 'ts'
   return 'js'
-}
-
-function sourceFiles(directory: string): readonly string[] {
-  const entries = readdirSync(directory, {recursive: true, withFileTypes: true})
-
-  return entries
-    .filter((entry) => entry.isFile() && /\.[cm]?[jt]sx?$/u.test(entry.name))
-    .map((entry) => path.join(entry.parentPath, entry.name))
-}
-
-function engineIds(root: string, entry: string): {readonly ids: readonly string[]; readonly problem?: string} {
-  const directory = path.dirname(entry)
-  const found = sourceFiles(directory)
-    .filter((file) => file !== entry)
-    .map((file) => ({file, declared: declaredId(readFileSync(file, 'utf8'), readLang(file))}))
-  const unread = found.find((one) => one.declared.problem !== undefined)
-
-  if (unread !== undefined) return {ids: [], problem: `${named(root, unread.file)} ${unread.declared.problem ?? ''}`}
-
-  return {ids: [...new Set(found.map((one) => one.declared.id).filter((id) => id !== undefined))].toSorted()}
 }
 
 function readFile(id: string): string {
@@ -147,10 +131,10 @@ export interface PageHooksOptions {
  *
  * @example
  * ```ts
- * await emitPageHooks({root: import.meta.dirname, entry: 'src/renderer.tsx'})
+ * await emitPluginHooks({root: import.meta.dirname, entry: 'src/index.ts'})
  * ```
  */
-async function emitPageHooks(options: PageHooksOptions): Promise<void> {
+async function emitPluginHooks(options: PageHooksOptions): Promise<void> {
   const entry = path.resolve(options.root, options.entry)
   const hooksFile = path.resolve(options.root, options.outFile ?? DEFAULT_HOOKS_FILE)
   const lang = readLang(entry)
@@ -159,24 +143,26 @@ async function emitPageHooks(options: PageHooksOptions): Promise<void> {
 
   if (problem !== undefined) throw new Error(`${entry}: ${problem}`)
 
-  if (!injectsOnPage(code, lang)) {
-    rmSync(hooksFile, {force: true})
+  const bundlerFile = path.resolve(options.root, DEFAULT_BUNDLER_FILE)
+  const bundler = bundlerHooksSource(code, lang)
 
-    return void rmSync(inlineHooksFile(hooksFile), {force: true})
+  if (bundler === undefined || !injectsOnPage(code, lang)) {
+    rmSync(hooksFile, {force: true})
+    rmSync(inlineHooksFile(hooksFile), {force: true})
+
+    return void rmSync(bundlerFile, {force: true})
   }
 
-  const {ids, problem: unread} = engineIds(options.root, entry)
+  const declared = declaredId(code, lang)
 
-  if (unread !== undefined) throw new Error(unread)
+  if (declared.problem !== undefined) throw new Error(`${named(options.root, entry)} ${declared.problem}`)
 
-  if (ids.length !== 1)
+  if (declared.id === undefined)
     throw new Error(
-      `${entry} injects hooks into the host page, so ${named(options.root, hooksFile)} is keyed by the id the plugin's engine part declares, and ${
-        ids.length === 0 ? 'no source beside it declares one' : `these declare one: ${ids.join(', ')}`
-      }`,
+      `${entry} injects hooks into the host page, so ${named(options.root, hooksFile)} is keyed by the plugin's id, and the definition that declares those hooks declares none`,
     )
 
-  const id = ids[0] ?? ''
+  const id = declared.id
   const source = pageHooksSource(code, lang, id, true)
   const inline = pageHooksSource(code, lang, id, false)
   const inlineFile = inlineHooksFile(hooksFile)
@@ -189,31 +175,43 @@ async function emitPageHooks(options: PageHooksOptions): Promise<void> {
 
   await buildPageHooks(options.root, entry, hooksFile, source)
   await buildPageHooks(options.root, entry, inlineFile, inline)
+  await buildBundlerHooks(options.root, entry, bundlerFile, bundler)
 }
 
 export interface PageHooksPlugin {
   readonly name: string
+  readonly transform: (code: string, id: string) => {readonly code: string; readonly map: null} | undefined
   readonly closeBundle: () => Promise<void>
 }
 
 /**
- * A build plugin that emits the halves of a plugin's page hooks once the bundle it is given closes. It is the emitter
- * `experimental()` runs, for a package whose browser part is built by rolldown rather than by Vite: the declarations
- * and every function the definition hands to `ctx.inject`, with only the bindings those reach, keyed by the id the
- * plugin's engine part declares.
+ * A build plugin for a plugin's engine part: it lifts the `hooks` declaration out of the entry it is given, so the
+ * engine bundle carries neither the declaration nor the browser code only it reached, and once the bundle closes it
+ * emits what the declaration said - the file the host page's own bundler loads, the copy that is inlined into a host
+ * entry, and the file that runs inside the bundler. An entry that declares no hooks is left alone, and the files an
+ * earlier build wrote for it are deleted.
  *
- * @param options - The plugin's root, the source its definition lives in, and the file to write.
- * @returns A plugin for a rolldown or Vite build; a definition that injects nothing writes no file.
+ * @param options - The plugin's root and the engine entry its definition lives in.
+ * @returns A plugin for a rolldown, tsdown or Vite build.
  *
  * @example
  * ```ts
- * export default defineConfig({plugins: [pageHooks({root: import.meta.dirname, entry: 'src/renderer.tsx'})]})
+ * export default defineConfig({plugins: [pageHooks({root: import.meta.dirname, entry: 'src/index.ts'})]})
  * ```
  */
 export function pageHooks(options: PageHooksOptions): PageHooksPlugin {
+  const entry = path.resolve(options.root, options.entry)
+
   return {
     name: 'conciv-page-hooks-emit',
-    closeBundle: () => emitPageHooks(options),
+    transform: (code: string, id: string) => {
+      if (path.resolve(readFile(id)) !== entry) return undefined
+
+      const lifted = engineWithoutHooks(code, readLang(entry))
+
+      return lifted === undefined ? undefined : {code: lifted, map: null}
+    },
+    closeBundle: () => emitPluginHooks(options),
   }
 }
 
@@ -240,6 +238,14 @@ async function buildBundlerHooks(root: string, entry: string, hooksFile: string,
       },
     ],
   })
+}
+
+function declaresHooks(engine: string): boolean {
+  try {
+    return injectsOnPage(readFileSync(engine, 'utf8'), readLang(engine))
+  } catch {
+    return false
+  }
 }
 
 function splitEntry(file: string): string {
@@ -288,9 +294,7 @@ function splitEntry(file: string): string {
 export function experimental(options: ExperimentalOptions = {}): Plugin[] {
   const outFile = options.outFile ?? 'dist/plugin-experimental.cjs'
   const inClient = (environment: Pick<Environment, 'name'>): boolean => environment.name === 'client'
-  const hooksFile = DEFAULT_HOOKS_FILE
-  const bundlerFile = DEFAULT_BUNDLER_FILE
-  const resolved = {entry: options.entry ?? DEFAULT_ENTRY, root: process.cwd(), source: ''}
+  const resolved = {entry: options.entry ?? DEFAULT_ENTRY, root: process.cwd(), source: '', splits: false}
 
   return [
     {...solid(), apply: 'build', applyToEnvironment: inClient},
@@ -302,6 +306,7 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
       configResolved: (config) => {
         resolved.entry = path.resolve(config.root, options.entry ?? DEFAULT_ENTRY)
         resolved.root = config.root
+        resolved.splits = declaresHooks(path.resolve(config.root, options.engine ?? DEFAULT_ENGINE_ENTRY))
       },
       configEnvironment: (name) => {
         if (name !== 'client') return
@@ -337,11 +342,7 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
 
         if (query === SETUP_QUERY) return
 
-        const problem = hooksProblem(code, readLang(resolved.entry))
-
-        if (problem !== undefined) this.error(`${resolved.entry}: ${problem}`)
-
-        const setup = splitSetup(code, readLang(resolved.entry))
+        const setup = resolved.splits ? splitSetup(code, readLang(resolved.entry)) : undefined
 
         if (query !== HOOKS_QUERY) {
           resolved.source = code
@@ -353,27 +354,6 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
           this.error(`the setup of ${resolved.entry} could not be read where it was parsed`)
 
         return {code: code.slice(0, setup.start) + code.slice(afterComma(code, setup.end)), map: null}
-      },
-      async closeBundle() {
-        const lang = readLang(resolved.entry)
-
-        if (resolved.source === '') return
-
-        const bundler = bundlerHooksSource(resolved.source, lang)
-
-        if (bundler === undefined) {
-          const page = path.resolve(resolved.root, hooksFile)
-
-          rmSync(page, {force: true})
-          rmSync(inlineHooksFile(page), {force: true})
-          rmSync(path.resolve(resolved.root, bundlerFile), {force: true})
-
-          return
-        }
-
-        await emitPageHooks({root: resolved.root, entry: resolved.entry, outFile: hooksFile})
-
-        await buildBundlerHooks(resolved.root, resolved.entry, path.resolve(resolved.root, bundlerFile), bundler)
       },
       resolveId(source) {
         if (provided.includes(source) || isBuiltin(source)) return {id: source, external: true}

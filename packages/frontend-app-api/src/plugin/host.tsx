@@ -21,14 +21,7 @@ import {
   type ParentProps,
 } from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {
-  injectOnPage,
-  LifetimeContext,
-  liveAccessor,
-  PluginContext,
-  useLog,
-  type Entry,
-} from '@conciv/frontend-plugin-api/host'
+import {LifetimeContext, liveAccessor, PluginContext, useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import {useIconRegistry, type IconRegistry} from '@conciv/ui-kit-chat'
 import {useDialog} from './dialog-stack'
 import {
@@ -42,7 +35,6 @@ import {
   type Link,
   type Links,
   type Live,
-  type PageLogFields,
   type Persisted,
   type PluginOptions,
   type Registry,
@@ -553,16 +545,12 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 
   const register = (effect: Extract<PluginHostEffect<Instance>, {type: 'register'}>) => {
     const ran = drainPageHooks(effect.id)
-    const pageLog = {
-      error: (fields: PageLogFields) => log.error({...fields, action: 'plugin', plugin: effect.id}),
-      warn: (fields: PageLogFields) => log.warn({...fields, action: 'plugin', plugin: effect.id}),
-      info: (fields: PageLogFields) => log.info({...fields, action: 'plugin', plugin: effect.id}),
-    }
+    const written = {error: log.error, warn: log.warn, info: log.info}
 
     for (const line of ran.logs) {
-      const write = line.level === 'error' ? pageLog.error : line.level === 'warn' ? pageLog.warn : pageLog.info
+      const write = line.level === 'error' ? written.error : line.level === 'warn' ? written.warn : written.info
 
-      write({message: line.message, error: line.error})
+      write({message: line.message, error: line.error, action: 'plugin', plugin: effect.id})
     }
 
     if (ran.error !== undefined)
@@ -572,10 +560,6 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
         plugin: effect.id,
         error: ran.error,
       })
-
-    if (ran.ran) return
-
-    injectOnPage(effect.definition.hooks, {id: effect.id, log: pageLog})
   }
 
   const start = (effect: Extract<PluginHostEffect<Instance>, {type: 'start'}>) => {

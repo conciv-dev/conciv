@@ -40,7 +40,7 @@ export interface BundlerHookContext {
 export type BundlerHookDeclaration = (ctx: BundlerHookContext) => void
 
 /**
- * A plugin's bundler side, as `hooks` in its definition. The value is opaque and the runtime never calls it: the
+ * A plugin's bundler side, as `hooks` in its engine definition, beside its id. The value is opaque and the runtime never calls it: the
  * build anchors on this import and splits the declaration into the half the bundler runs and the half the host page
  * loads, so renaming the property cannot silently disable the feature.
  *
@@ -56,9 +56,10 @@ export type BundlerHookDeclaration = (ctx: BundlerHookContext) => void
  * @example
  * ```ts
  * export default Plugin.define({
+ *   id: "viewport",
  *   enforce: "pre",
  *   hooks: defineBundlerHook((ctx) => ctx.inject(() => install())),
- *   setup(ctx) {},
+ *   effect: (ctx) => Effect.void,
  * })
  * ```
  */
@@ -75,33 +76,4 @@ export interface BundlerHook {
 type MarkedBundlerHook = BundlerHook & {
   readonly version: 'v1'
   readonly declare: BundlerHookDeclaration
-}
-
-function marked(value: unknown): value is MarkedBundlerHook {
-  if (typeof value !== 'object' || value === null) return false
-  if (!('$$type' in value) || !('declare' in value)) return false
-
-  return value.$$type === BUNDLER_HOOK && typeof value.declare === 'function'
-}
-
-export function isBundlerHook(value: unknown): value is BundlerHook {
-  return marked(value)
-}
-
-/**
- * Runs a declaration's injected functions here, with the bundler's own hooks left out, for a plugin whose hooks did
- * not reach the page's own module graph.
- *
- * @param hook - The plugin's `hooks` declaration.
- * @param ctx - What the injected functions are given.
- */
-export function injectOnPage(hook: unknown, ctx: InjectedContext): void {
-  if (!marked(hook)) return
-
-  const injected: Injected[] = []
-  const ignore = () => {}
-
-  hook.declare({inject: (fn) => void injected.push(fn), transform: ignore, resolveId: ignore, load: ignore})
-
-  for (const fn of injected) fn(ctx)
 }

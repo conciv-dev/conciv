@@ -11,7 +11,7 @@ import * as protocolRpc from '@conciv/protocol/schema/rpc'
 import * as errors from '@conciv/errors'
 import * as client from '@conciv/client'
 import type {Plugin} from '@conciv/frontend-plugin-api'
-import {isBundlerHook, type Entry} from '@conciv/frontend-plugin-api/host'
+import type {Entry} from '@conciv/frontend-plugin-api/host'
 import type {PluginModule} from '@conciv/plugin-split'
 import type {PluginChunk} from './installed'
 import type {BridgePluginExperimental} from './startup'
@@ -260,7 +260,6 @@ const BundleDefinition = z.object({
     .optional(),
   icons: z.record(z.string(), z.string()).optional(),
   setup: z.custom((value) => typeof value === 'function').optional(),
-  hooks: z.custom(isBundlerHook).optional(),
   enforce: z.enum(['pre', 'post']).optional(),
 })
 

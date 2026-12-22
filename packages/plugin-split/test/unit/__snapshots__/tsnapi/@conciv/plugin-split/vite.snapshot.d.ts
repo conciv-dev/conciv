@@ -5,6 +5,7 @@
 export interface ExperimentalOptions {
   readonly entry?: string;
   readonly outFile?: string;
+  readonly engine?: string;
 }
 export interface PageHooksOptions {
   readonly root: string;
@@ -13,6 +14,10 @@ export interface PageHooksOptions {
 }
 export interface PageHooksPlugin {
   readonly name: string;
+  readonly transform: (_: string, _: string) => {
+    readonly code: string;
+    readonly map: null;
+  } | undefined;
   readonly closeBundle: () => Promise<void>;
 }
 // #endregion

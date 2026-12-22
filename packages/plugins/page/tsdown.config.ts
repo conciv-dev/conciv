@@ -9,5 +9,5 @@ export default defineConfig({
   dts: true,
   unbundle: true,
   fixedExtension: false,
-  plugins: [solid(), pageHooks({root: import.meta.dirname, entry: 'src/renderer.tsx'})],
+  plugins: [solid(), pageHooks({root: import.meta.dirname, entry: 'src/page.ts'})],
 })

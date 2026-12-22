@@ -1,4 +1,16 @@
 export * as Plugin from './effect/plugin-namespace.js'
+export {
+  defineBundlerHook,
+  type BundlerHook,
+  type BundlerHookContext,
+  type BundlerLoad,
+  type BundlerResolveId,
+  type BundlerTransform,
+  type Injected,
+  type InjectedContext,
+  type PageLog,
+  type PageLogFields,
+} from './hooks.js'
 export type {StorageEntry, StorageScanOptions, StorageScanResult} from './storage.js'
 
 export * as Agent from '@conciv/protocol/schema/agent'

@@ -1,5 +1,6 @@
 import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
+import {pageHooks} from '@conciv/plugin-split/vite'
 
 export default defineConfig([
   {
@@ -15,6 +16,7 @@ export default defineConfig([
     },
     unbundle: true,
     fixedExtension: false,
+    plugins: [pageHooks({root: import.meta.dirname, entry: 'src/index.ts'})],
   },
   {
     entry: ['src/plugin-experimental.tsx'],

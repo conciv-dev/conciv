@@ -6,7 +6,6 @@ export function bindPlugin(_) {}
 export function createKeyed(_, _, _) {}
 export function createScopedRuntime(_) {}
 export function createVisitState(_) {}
-export function defineBundlerHook(_) {}
 export function listenForPortals(_, _, _) {}
 export function mountRender(_) {}
 export function requestPortal(_, _, _) {}

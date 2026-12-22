@@ -1,5 +1,8 @@
-import {Plugin} from '@conciv/backend-plugin-api'
+import {defineBundlerHook, Plugin} from '@conciv/backend-plugin-api/effect'
 
-const ID = 'hooks-unread-id'
+const id = 'hooks-unread-id'
 
-export default Plugin.define({id: ID})
+export default Plugin.define({
+  id,
+  hooks: defineBundlerHook((ctx) => ctx.inject(() => void window.dispatchEvent(new Event('conciv-fixture')))),
+})

@@ -3,8 +3,6 @@
  */
 // #region Functions
 export function compose(_) {}
-export function injectOnPage(_, _) {}
-export function isBundlerHook(_) {}
 export function liveAccessor(_) {}
 export function useLog() {}
 // #endregion

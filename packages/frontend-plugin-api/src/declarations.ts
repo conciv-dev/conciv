@@ -1,4 +1,3 @@
-import type {BundlerHook} from './bundler.js'
 import type {StoreDeclaration} from './core.js'
 
 export type Stores = Readonly<Record<string, StoreDeclaration>>
@@ -30,23 +29,5 @@ export interface Declarations<S extends Stores = Stores, I extends Icons = Icons
    * ```
    */
   readonly icons?: I
-  /**
-   * The plugin's bundler side, from `defineBundlerHook`. Its `transform`, `resolveId` and `load` run in Node, inside
-   * the bundler; the function it hands to `ctx.inject` runs in the host page's own module graph, before the app's
-   * code and before React, for page-wide hooks that must exist before the host page's own code reads them. The build
-   * splits the declaration on this import, so the runtime never calls the value. `enforce` orders the injected
-   * functions as Vite orders plugins: every `pre`, then those without, then every `post`. A throw is reported where
-   * the widget drains it and the plugin still loads.
-   *
-   * @example
-   * ```ts
-   * export default Plugin.define({
-   *   enforce: "pre",
-   *   hooks: defineBundlerHook((ctx) => ctx.inject(() => installHook())),
-   *   setup(ctx) {},
-   * })
-   * ```
-   */
-  readonly hooks?: BundlerHook
   readonly enforce?: Enforce
 }

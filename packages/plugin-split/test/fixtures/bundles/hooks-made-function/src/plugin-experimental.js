@@ -1,10 +1,3 @@
-import {defineBundlerHook, Plugin} from '@conciv/frontend-plugin-api'
+import {Plugin} from '@conciv/frontend-plugin-api'
 
-const makeHook = () => {
-  throw new Error('the host page is not ready')
-}
-
-export default Plugin.define({
-  hooks: defineBundlerHook((ctx) => ctx.inject(makeHook())),
-  setup() {},
-})
+export default Plugin.define({setup() {}})

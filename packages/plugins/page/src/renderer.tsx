@@ -1,4 +1,3 @@
-import {instrument} from 'bippy'
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
 import {onCleanup} from 'solid-js'
@@ -6,7 +5,6 @@ import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
   createKeyed,
-  defineBundlerHook,
   Plugin,
   Slot,
   Style,
@@ -42,7 +40,6 @@ const PageOptionsSchema = z
 
 export default Plugin.define({
   enforce: 'pre',
-  hooks: defineBundlerHook((ctx) => ctx.inject(() => void instrument({}))),
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const routed = () => ctx.sessions.current()
