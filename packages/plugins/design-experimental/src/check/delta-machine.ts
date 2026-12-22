@@ -21,7 +21,7 @@ import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
 import type {FixedSize, SizeAxis} from '../hints/size.js'
 import type {Address, Delta, Stands} from '../model/check.js'
-import type {Edge} from '../model/edge.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {CORNERS, INSET_SIDES} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
 import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
@@ -61,7 +61,14 @@ const {lengthPx, reportWhenExpectedByChanceBelow} = MEASURED_TOLERANCES
 
 const {scored: scoredFrom} = MEASURED_BAND
 
-const standsOn = (edge: Edge): Stands => (edge.confidence >= scoredFrom ? 'confident' : 'unconfident')
+const BOX_READINGS: readonly Hint['kind'][] = ['flow', 'gap', 'pad', 'align', 'bleed', 'reflow', 'size', 'media']
+
+const readsTheElementsBox = (hint: Hint): boolean => BOX_READINGS.includes(hint.kind)
+
+const standsOn = (input: {readonly pair: Edge; readonly hint: Hint}): Stands => {
+  if (input.pair.confidence < scoredFrom) return 'unconfident'
+  return anchorsItsPair(input.pair) || !readsTheElementsBox(input.hint) ? 'confident' : 'unconfident'
+}
 
 const ONE = 1
 
@@ -603,7 +610,7 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const expectedByChance = ONE / outcome.alternatives
     const undistinguished = expectedByChance >= reportWhenExpectedByChanceBelow
     return named.map((pair): Delta => {
-      const stands = standsOn(pair)
+      const stands = standsOn({pair, hint})
       return {
         pair,
         address: readAddress({node: pair.right, units}),
