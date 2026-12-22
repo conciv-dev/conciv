@@ -1,4 +1,5 @@
 import {isIdentifier, isNode, walk} from './ast-walk.js'
+import {repoPath} from './file-place.js'
 
 const CAMEL_BOUNDARY = /(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/
 const NON_ALPHANUMERIC = /[^A-Za-z0-9]+/
@@ -98,10 +99,6 @@ function declarationIdentifiers(node) {
   return handler === undefined ? [] : handler(node)
 }
 
-function normalizedFilename(context) {
-  return context.filename.split('\\').join('/')
-}
-
 function termAllowedAt(label, filename, allowedTermPaths) {
   return allowedTermPaths.some((entry) => entry.term === label && entry.paths.some((path) => filename.includes(path)))
 }
@@ -141,7 +138,7 @@ function makeDeclarationRule(options) {
     createOnce(context) {
       return {
         Program(program) {
-          const filename = normalizedFilename(context)
+          const filename = repoPath(context)
           if (options.exemptFiles.some((path) => filename.includes(path))) return
           visitDeclarations(program, filename, options.violation, context)
         },
