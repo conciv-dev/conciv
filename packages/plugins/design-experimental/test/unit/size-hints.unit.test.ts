@@ -1,14 +1,17 @@
 import {describe, expect, it} from 'vitest'
 import {deltaMachine} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {SIZE_AXES} from '../../src/check/delta-machine.js'
 import {readHints} from '../../src/hints/hint-reader.js'
+import type {Hint} from '../../src/hints/hint.js'
 import {SizeSchema} from '../../src/hints/size.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
+import type {CssomNode, DomNode, FomKind, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
 import type {PageStamp} from '../../src/page/stamps.js'
+import type {Tree} from '../../src/model/tree.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
 
@@ -46,11 +49,11 @@ describe('a size the design fixes is read against the box the page lays out, and
 
   const FIXED_BOTH: FomSizing = {h: 'fixed', v: 'fixed'}
 
-  const drawn = (box: Box, sizing: FomSizing | null): FomNode => ({
+  const drawn = (box: Box, sizing: FomSizing | null, kind: FomKind): FomNode => ({
     key: 'column',
     fingerprint: null,
     name: 'Copy',
-    kind: 'frame',
+    kind,
     box,
     text: null,
     fills: [],
@@ -103,16 +106,27 @@ describe('a size the design fixes is read against the box the page lays out, and
     standing: {state: 'matched', edge, runs: 2},
   })
 
+  const holding = (box: Box, child: FomNode): FomNode => ({
+    ...drawn(box, null, 'frame'),
+    key: 'holder',
+    name: 'Card',
+    children: [child],
+  })
+
   const read = (input: {
     readonly states: Box
     readonly lays: Box
     readonly sizing: FomSizing | null
     readonly properties?: Readonly<Record<string, string>>
+    readonly kind?: FomKind
+    readonly within?: Box
   }) => {
     const edges = [pairedTo('0:1', '0')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
-    const column = drawn(input.states, input.sizing)
-    const design = {root: column, byKey: {'0:1': column}}
+    const column = drawn(input.states, input.sizing, input.kind ?? 'frame')
+    const holder = input.within === undefined ? null : holding(input.within, column)
+    const design: Tree<FomNode> =
+      holder === null ? {root: column, byKey: {'0:1': column}} : {root: holder, byKey: {'0:0': holder, '0:1': column}}
     const root = laidOut(input.lays)
     const page = {root, byKey: {'0': root}}
     const cssom = styled(input.properties ?? {})
@@ -224,6 +238,44 @@ describe('a size the design fixes is read against the box the page lays out, and
 
     const oneAxis = read({states: STATES_248_BY_24, lays: LAYS_279_BY_24, sizing: {h: 'fixed', v: 'hug'}})
     expect(oneAxis.hints, 'a node may fix its width and hug its height, and only the width is read').toMatchObject([
+      {kind: 'size', fixed: [{axis: 'width'}]},
+    ])
+  })
+
+  it('says nothing about a group, a vector or a text run, whose box is what is inside it rather than a size an author fixed', () => {
+    const sizedIn = (hints: readonly Hint[]): readonly Hint[] =>
+      hints.filter((hint) => hint.kind === 'size' || (hint.kind === 'escape' && SIZE_AXES.includes(hint.property)))
+
+    for (const kind of ['group', 'vector', 'text', 'image'] as const) {
+      const built = read({states: STATES_248_BY_24, lays: LAYS_279_BY_24, sizing: FIXED_BOTH, kind})
+      expect(
+        sizedIn(built.hints),
+        `a ${kind} carries no sizing an author set, so the growth a door reports there is the bounds of what is inside it`,
+      ).toEqual([])
+      expect(built.deltas.filter((delta) => sizedIn([delta.hint]).length > 0)).toEqual([])
+    }
+  })
+
+  it('says nothing about a box the design does not hold itself, because a design that overruns its own parent asks the page for a size no page can lay out', () => {
+    const overrun = read({
+      states: {x: 0, y: 0, w: 248, h: 1200},
+      lays: {x: 0, y: 0, w: 248, h: 1143},
+      sizing: FIXED_BOTH,
+      within: {x: 0, y: 0, w: 248, h: 1143},
+    })
+    expect(
+      overrun.hints,
+      'the design states 1200px inside a parent it draws 1143px tall, so the page is asked for nothing',
+    ).toEqual([])
+    expect(overrun.deltas).toEqual([])
+
+    const held = read({
+      states: STATES_248_BY_24,
+      lays: LAYS_279_BY_24,
+      sizing: FIXED_BOTH,
+      within: {x: 0, y: 0, w: 375, h: 240},
+    })
+    expect(held.hints, 'a fixed width its own parent holds is read as before').toMatchObject([
       {kind: 'size', fixed: [{axis: 'width'}]},
     ])
   })

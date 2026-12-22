@@ -44,6 +44,7 @@ import type {
   CssomNode,
   DomNode,
   FomEffect,
+  FomKind,
   FomNode,
   FomReflow,
   FomShadow,
@@ -750,13 +751,24 @@ export const FIXED_AXES: readonly FixedAxis[] = [
   {axis: HEIGHT, growth: 'v', dim: 'h'},
 ]
 
-export const fixesTheAxis = (node: FomNode, one: FixedAxis): boolean => node.sizing?.[one.growth] === 'fixed'
+const STATES_A_SIZE: readonly FomKind[] = ['frame', 'instance', 'component']
+
+export const fixesTheAxis = (input: {
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly axis: FixedAxis
+}): boolean => {
+  const {node, parent, axis} = input
+  if (!STATES_A_SIZE.includes(node.kind) || node.sizing?.[axis.growth] !== 'fixed') return false
+  return parent === null || node.box[axis.dim] <= parent.box[axis.dim] + lengthPx
+}
 
 const readFixedSize = (input: {
   readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
   readonly node: FomNode
+  readonly parent: FomNode | null
   readonly dom: DomNode
 }): readonly Hint[] => {
   const sizedBy = (px: number, axis: SizeAxis): Token | Escape | null => {
@@ -783,7 +795,7 @@ const readFixedSize = (input: {
     return amounted.amount
   }
   const asked = FIXED_AXES.flatMap((one) => {
-    if (!fixesTheAxis(input.node, one)) return []
+    if (!fixesTheAxis({node: input.node, parent: input.parent, axis: one})) return []
     const px = input.node.box[one.dim]
     if (Math.abs(input.dom.box[one.dim] - px) <= lengthPx) return []
     return [{axis: one.axis, said: sizedBy(px, one.axis)}]
@@ -1298,7 +1310,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readMedia({reading, target, design, node, dom}),
       ...readStroke({reading, target, design, node, style}),
       ...readRounded({reading, target, design, node, style}),
-      ...readFixedSize({reading, target, design, node, dom}),
+      ...readFixedSize({reading, target, design, node, parent: parents.get(key) ?? null, dom}),
       ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
       ...readControl({target, design, node, dom}),

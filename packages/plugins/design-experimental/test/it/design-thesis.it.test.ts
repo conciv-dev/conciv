@@ -267,11 +267,9 @@ describe('the check reports where the page departs from the design it was built 
       named: 'figma4-tagged-nodes at /chal1-figma4',
       route: '/chal1-figma4',
       design: {file: 'figma4-tagged-nodes', node: '54:8622'},
-      channels: ['stroke', 'effect', 'painted-by'],
+      channels: ['stroke', 'effect', 'painted-by', 'fixed size'],
     },
   ]
-
-  const PROVED_BY_ITS_OWN_CASE: readonly Channel[] = ['fixed size']
 
   const readOutside = (record: RunRecord): readonly string[] =>
     (record.touched?.outside ?? []).map((move) => `${move.page} ${move.kind}`)
@@ -359,8 +357,8 @@ describe('the check reports where the page departs from the design it was built 
 
   it('proves every channel on one target or another, so none is dropped from both', () => {
     expect(
-      [...TARGETS.flatMap((target) => target.channels), ...PROVED_BY_ITS_OWN_CASE].toSorted(),
-      'a channel no target names is proved by a case of its own, in this file or beside it, and never by neither',
+      TARGETS.flatMap((target) => target.channels).toSorted(),
+      'every channel is proved on one target or another, and none is dropped from both',
     ).toEqual([...CHANNELS].toSorted())
   })
 

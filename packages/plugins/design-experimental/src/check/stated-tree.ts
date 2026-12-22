@@ -204,10 +204,11 @@ const statedFixed = (input: {
   readonly design: Ref
   readonly page: Ref
   readonly node: FomNode
+  readonly parent: FomNode | null
   readonly dom: DomNode
 }): readonly Stated[] =>
   FIXED_AXES.flatMap((one): readonly Stated[] =>
-    fixesTheAxis(input.node, one)
+    fixesTheAxis({node: input.node, parent: input.parent, axis: one})
       ? [
           {
             design: input.design,
@@ -413,7 +414,13 @@ export const readStated = (reading: StatedReading): StatedTree => {
       ...statedWords({design: edge.left, page: edge.right, node, dom, parents: pageParents}),
       ...statedStroke({design: edge.left, page: edge.right, node, style}),
       ...statedRadius({design: edge.left, page: edge.right, node, style}),
-      ...statedFixed({design: edge.left, page: edge.right, node, dom}),
+      ...statedFixed({
+        design: edge.left,
+        page: edge.right,
+        node,
+        parent: designParents.get(edge.left.key) ?? null,
+        dom,
+      }),
       ...statedShadow({design: edge.left, page: edge.right, node, style}),
     ]
     const axis = node.autoLayout?.axis
