@@ -24,11 +24,15 @@ import {
   type Query,
   type StoredRun,
 } from '../model/row.js'
+import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
 import type {RunFacts, RunPairs} from '../model/run.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
-import {MEASURED_RETENTION} from '../pairing/retention.js'
+import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
+import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
+import {keepCheckout, markDormantCheckouts, measuredAgainst, readCheckoutTree, treeValues} from './checkouts.js'
+import {readReclaimedRows, sweepKeptRows} from './keeping.js'
 import {migrations} from './migrations.gen.js'
 import {objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
@@ -371,6 +375,13 @@ const runFacts = (
   pairMs: row.pairMs,
   totalMs: row.totalMs,
   traceId: row.traceId,
+  checkout: row.checkout,
+  branch: row.branch,
+  head: row.head,
+  dirty: row.dirty,
+  treeUnread: row.treeUnread,
+  ballotsReclaimed: row.ballotsReclaimed,
+  observationsReclaimed: row.observationsReclaimed,
 })
 
 const runWindow = (input: Query) => [
@@ -456,6 +467,48 @@ const factsAt = (
     Effect.map((rows) => rows.map(edgeFacts)),
     Effect.mapError(storeFailed),
   )
+
+const runMeasuredAgainst = (
+  db: StoreDatabase,
+  revision: Revision,
+): Effect.Effect<MeasuredAgainst | null, DesignError> =>
+  db
+    .select({
+      id: runs.id,
+      settings: runs.settings,
+      checkout: runs.checkout,
+      branch: runs.branch,
+      head: runs.head,
+      dirty: runs.dirty,
+      treeUnread: runs.treeUnread,
+    })
+    .from(runs)
+    .where(eq(runs.id, namedRun(revision)))
+    .limit(ONE_TARGET)
+    .pipe(
+      Effect.map((found) => {
+        const row = found[0]
+        return row === undefined ? null : measuredAgainst(row)
+      }),
+      Effect.mapError(storeFailed),
+    )
+
+const readComparability = (
+  db: StoreDatabase,
+  from: Revision,
+  to: Revision,
+): Effect.Effect<ComparabilityOutput, DesignError> =>
+  Effect.gen(function* compared() {
+    const hash = `${from}:${to}`
+    const one = yield* runMeasuredAgainst(db, from)
+    const other = yield* runMeasuredAgainst(db, to)
+    const missing = [
+      one === null ? `run ${from} was never written` : null,
+      other === null ? `run ${to} was never written` : null,
+    ].filter((why) => why !== null)
+    if (one === null || other === null) return {hash, state: 'incomparable', why: missing}
+    return comparabilityMachine({hash, one, other}, null)
+  })
 
 const readNode = (facts: EdgeFacts) => `${facts.kind}|${facts.leftKey}|${facts.rightKey ?? ''}`
 
@@ -572,9 +625,13 @@ const runValues = (input: {
   readonly observation: string
   readonly run: RunFacts
   readonly pairs: RunPairs
+  readonly checkout: string
+  readonly tree: CheckoutTree
   readonly at: number
 }) => ({
   target: input.target,
+  checkout: input.checkout,
+  ...treeValues(input.tree),
   settings: input.settings,
   observation: input.observation,
   designHash: input.run.designHash,
@@ -665,6 +722,8 @@ export const mappingStoreLayer = (project: string) =>
       const write: MappingStore['write'] = (input) =>
         Effect.gen(function* () {
           const target = yield* keepTarget(db, project, input)
+          const place = yield* keepCheckout({db, path: project})
+          const tree = yield* readCheckoutTree(project)
           const stamped = yield* Clock.currentTimeMillis
           const {observation} = input
           const interval = input.interval ?? intervalOfObservation(observation)
@@ -699,6 +758,8 @@ export const mappingStoreLayer = (project: string) =>
                       observation,
                       run: input.run,
                       pairs: pairsOfRows(rows.filter((row) => row.kind === SOLVED_KIND)),
+                      checkout: place.id,
+                      tree,
                       at: stamped,
                     }),
                   )
@@ -765,6 +826,10 @@ export const mappingStoreLayer = (project: string) =>
             observationRows: input.nodes.length,
             edgeRows: rows.length,
             recordedIntervals: input.said?.measured.length ?? null,
+            checkout: place.id,
+            head: tree.state === 'read' ? tree.head : null,
+            dirty: tree.state === 'read' ? tree.dirty : null,
+            treeUnread: tree.state === 'read' ? null : tree.why,
           })
           return revision
         })
@@ -772,7 +837,23 @@ export const mappingStoreLayer = (project: string) =>
       const recorded: MappingStore['recorded'] = (input) => readRecordedReading({db, project, route: input.route})
 
       const sweepRecorded: MappingStore['sweepReadings'] = (input) =>
-        sweepReadings({db, retention: MEASURED_RETENTION, plan: input.plan})
+        sweepReadings({db, retention: READING_RETENTION, plan: input.plan})
+
+      const sweepKept: MappingStore['sweepKept'] = (input) =>
+        Effect.gen(function* swept() {
+          const now = yield* Clock.currentTimeMillis
+          yield* markDormantCheckouts({db, before: now, plan: input.plan})
+          return yield* sweepKeptRows({
+            db,
+            ballots: BALLOT_RETENTION,
+            observations: OBSERVATION_RETENTION,
+            designs: DESIGN_RETENTION,
+            plan: input.plan,
+          })
+        })
+
+      const reclaimedRows: MappingStore['reclaimedRows'] = (input) =>
+        readReclaimedRows({db, revision: input.revision, of: input.of})
 
       const readOpenings: MappingStore['openings'] = (file) =>
         db
@@ -976,11 +1057,12 @@ export const mappingStoreLayer = (project: string) =>
 
       const moved: MappingStore['moved'] = (input) =>
         Effect.gen(function* () {
+          const comparability = yield* readComparability(db, input.from, input.to)
           const target = yield* findTarget(db, project, input)
-          if (target === null) return []
+          if (target === null) return {changes: [], comparability}
           const before = yield* factsAt(db, target, input.from)
           const after = yield* factsAt(db, target, input.to)
-          return changesBetween(before, after)
+          return {changes: changesBetween(before, after), comparability}
         })
 
       return {
@@ -988,6 +1070,8 @@ export const mappingStoreLayer = (project: string) =>
         write,
         recorded,
         sweepReadings: sweepRecorded,
+        sweepKept,
+        reclaimedRows,
         seen,
         designsFor,
         observedRoutes,

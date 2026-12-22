@@ -653,7 +653,7 @@ describe('the mapping the store keeps', () => {
       [changed.after, 'page-hash'],
     ])
     expect(
-      changed.moved.map((change) => [
+      changed.moved.changes.map((change) => [
         change.node.key,
         change.was?.rightKey ?? 'none',
         change.now?.rightKey ?? 'none',

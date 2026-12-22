@@ -37,13 +37,13 @@ export const readRenderKey = (input: {
     const rows = yield* db
       .select({node: designs.node, render: designs.render, document: designs.document})
       .from(designs)
-      .where(and(eq(designs.file, ref.file), isNotNull(designs.render)))
+      .where(and(eq(designs.file, ref.file), isNotNull(designs.render), isNotNull(designs.document)))
       .orderBy(desc(designs.at))
       .limit(READS_SEARCHED)
       .pipe(Effect.mapError(storeFailed))
     const named = rows.find((row) => row.node === ref.node)
     if (named !== undefined) return named.render
-    return rows.find((row) => covers(row.document, ref.node))?.render ?? null
+    return rows.find((row) => row.document !== null && covers(row.document, ref.node))?.render ?? null
   })
 
 export const readShot = (input: {

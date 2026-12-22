@@ -5,9 +5,24 @@ import type {BandTest, Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import type {StatedInterval} from '../page/measurement.js'
+import type {CheckoutState} from '../model/checkout.js'
 import type {Model, Ref} from '../model/ref.js'
 import type {AssetRole} from '../model/row.js'
 import type {Unserved} from '../model/tree.js'
+
+export const checkouts = sqliteTable(
+  'checkouts',
+  {
+    id: text('checkout_id').primaryKey(),
+    path: text('path').notNull(),
+    repo: text('repo'),
+    parent: text('parent'),
+    created: integer('created').notNull(),
+    lastSeen: integer('last_seen').notNull(),
+    state: text('state').$type<CheckoutState>().notNull(),
+  },
+  (table) => [uniqueIndex('checkouts_path').on(table.path), index('checkouts_state').on(table.state, table.lastSeen)],
+)
 
 export const targets = sqliteTable(
   'targets',
@@ -162,9 +177,16 @@ export const runs = sqliteTable(
     totalMs: integer('total_ms').notNull(),
     traceId: text('trace_id'),
     widthProbes: integer('width_probes'),
+    checkout: text('checkout'),
+    branch: text('branch'),
+    head: text('head'),
+    dirty: integer('dirty', {mode: 'boolean'}),
+    treeUnread: text('tree_unread'),
+    ballotsReclaimed: integer('ballots_reclaimed'),
+    observationsReclaimed: integer('observations_reclaimed'),
     at: integer('at').notNull(),
   },
-  (table) => [index('runs_target').on(table.target)],
+  (table) => [index('runs_target').on(table.target), index('runs_checkout').on(table.checkout, table.at)],
 )
 
 export const edges = sqliteTable(
@@ -266,13 +288,16 @@ export const designs = sqliteTable(
     node: text('node').notNull(),
     version: text('version'),
     render: text('render'),
-    document: text('document', {mode: 'json'}).$type<FigmaNodesDocument>().notNull(),
+    document: text('document', {mode: 'json'}).$type<FigmaNodesDocument>(),
+    reclaimed: integer('reclaimed'),
     at: integer('at').notNull(),
   },
   (table) => [
     primaryKey({columns: [table.file, table.node, table.version]}),
     uniqueIndex('designs_version').on(table.file, table.node, sql`coalesce(${table.version}, '')`),
     index('designs_render').on(table.file, table.render),
+    index('designs_at').on(table.at),
+    check('designs_reclaimed', sql`(${table.document} is null) = (${table.reclaimed} is not null)`),
   ],
 )
 

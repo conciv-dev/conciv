@@ -4,7 +4,7 @@ import {eq, inArray, isNull, sql} from 'drizzle-orm'
 import {Clock, Effect, FileSystem, Layer, Option, Semaphore} from 'effect'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {DesignError} from '../errors/errors.js'
-import {MEASURED_RETENTION, type Retention} from '../pairing/retention.js'
+import {ASSET_RETENTION, type Retention} from '../pairing/retention.js'
 import {ImageStore, type AssetName, type Swept} from '../services/images.js'
 import {readPng, type Pixels} from '../raster/raster.js'
 import {StoreDb, storeFailed, type StoreDatabase} from './mapping-store.js'
@@ -203,7 +203,7 @@ export const imageStoreLayer = (directory: string) =>
         sweep: (input) =>
           Effect.map(
             sweeping.withPermitsIfAvailable(ONE_ROW)(
-              onDisk(sweepImages({db, directory, retention: MEASURED_RETENTION, plan: input.plan})),
+              onDisk(sweepImages({db, directory, retention: ASSET_RETENTION, plan: input.plan})),
             ),
             Option.getOrElse((): Swept => ({
               took: [],

@@ -175,6 +175,11 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     yield* Log.warn('design could not sweep the page readings its runs recorded as it started, it starts anyway', {
       cause: sweptReadings.failure.message,
     })
+  const sweptKept = yield* Effect.result(Context.get(stored, MappingStore).sweepKept({plan: false}))
+  if (Result.isFailure(sweptKept))
+    yield* Log.warn('design could not sweep the rows its runs leave behind as it started, it starts anyway', {
+      cause: sweptKept.failure.message,
+    })
   const targets = yield* makeTargets(Context.get(stored, MappingStore))
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {
