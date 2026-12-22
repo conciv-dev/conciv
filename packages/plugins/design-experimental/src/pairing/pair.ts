@@ -15,6 +15,8 @@ export const EXACT_LABEL = 'exact-label'
 
 export const SCORED_LABEL = 'scored-label'
 
+export const CARRIED_SPINE = 'carried-spine'
+
 export const CARRIED_SEEDS = 'carried-seeds'
 
 const NO_MATCHER = 'none'

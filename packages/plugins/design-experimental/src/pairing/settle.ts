@@ -6,7 +6,7 @@ import type {ComponentCatalog} from '../model/component.js'
 import {edgeModels, SOLVED_KIND, type Edge, type EdgeKind} from '../model/edge.js'
 import {readAppearance} from '../model/appearance.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
-import {heldStampings, placeInstances, readSrcTree} from '../identity/trees.js'
+import {heldStampings, placeInstances, readSrcTree, stampEdges} from '../identity/trees.js'
 import {readSitePosition} from '../page/stamps.js'
 import {
   contentMoved,
@@ -189,6 +189,7 @@ const alsoPaired = (input: {
   readonly right: Tree<AnyNode>
   readonly door: string
   readonly recorded: Mapping | null
+  readonly carried: Mapping | null
   readonly pairing: Pairing
   readonly ms: number
 }): Effect.Effect<Joined, DesignError> =>
@@ -202,6 +203,7 @@ const alsoPaired = (input: {
       seeds: [],
       previous: mappingOfKind(input.recorded, input.kind),
       explained: null,
+      carried: input.carried,
       pairing: input.pairing,
       deadline: {ms: input.ms},
       rules: MEASURED_TOLERANCES,
@@ -408,6 +410,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     seeds: [],
     previous,
     explained,
+    carried: null,
     pairing,
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
     rules: MEASURED_TOLERANCES,
@@ -470,6 +473,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     right: first.cssom,
     door: STYLE_DOOR,
     recorded,
+    carried: null,
     pairing,
     ms: yield* remainingMs(input.deadline, startedAt),
   })
@@ -479,6 +483,12 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     right: src,
     door: SOURCE_DOOR,
     recorded,
+    carried: reviveMapping({
+      edges: [...concluded.edges, ...stampEdges(first.stamps)],
+      standings: [],
+      revision: UNWRITTEN,
+      fingerprints: null,
+    }),
     pairing,
     ms: yield* remainingMs(input.deadline, startedAt),
   })

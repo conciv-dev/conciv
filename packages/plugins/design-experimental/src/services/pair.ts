@@ -28,6 +28,7 @@ export type PairInput = {
   readonly seeds: readonly Seed[]
   readonly previous: Mapping | null
   readonly explained: Mapping | null
+  readonly carried: Mapping | null
   readonly pairing: Pairing
   readonly deadline: Deadline
   readonly rules: Tolerances

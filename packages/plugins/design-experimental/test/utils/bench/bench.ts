@@ -20,6 +20,7 @@ const pairPage = (input: {readonly page: LabelledPage; readonly pairing: Pairing
     seeds: [],
     previous: null,
     explained: null,
+    carried: null,
     pairing: input.pairing,
     deadline: BENCH_DEADLINE,
     rules: MEASURED_TOLERANCES,

@@ -89,6 +89,7 @@ describe('the offset a page and a design share', () => {
           seeds: [],
           previous: null,
           explained: null,
+          carried: null,
           pairing: {
             matchers: testMatchers(),
             candidates: nearestCandidates,
