@@ -4,8 +4,8 @@ Captured 2026-12-22 from `apps/examples/design-playground` and Figma file `OeGlU
 route and width pairs the playground README's route map names. Nothing here was written, shaped or edited by
 hand: every file is bytes a tool answered with.
 
-These are what `pnpm run grade` settles, so the grade reads from recordings and reaches neither Figma nor a
-browser.
+These are what `pnpm run grade` serves to `design_get` and `design_check`, so the grade asks the tools the
+way an agent asks them and still reaches neither Figma nor a browser.
 
 ## The design side
 
@@ -36,6 +36,10 @@ the live one, with stamps, and the rest are mirrored.
 
 `/pricing-01` holds 14 intervals and 50 probes at both widths; `/pricing-02` holds one interval and 64 probes at
 both — the asymmetry the measurement recorded as its first failure, kept here rather than smoothed over.
+
+Each pair carries the tab its recording was taken in, because one route governs two frames and a tab is the page
+at one width. A caller that names a pair's tab is served that pair's recording; a caller that names no
+playground tab is served the recording covering a width it asked for.
 
 ## What replaying them proves
 

@@ -19,6 +19,7 @@ export type PlaygroundPair = {
   readonly design: DesignRef
   readonly width: number
   readonly variant: string
+  readonly tab: string
   readonly measure: string
 }
 
@@ -30,6 +31,7 @@ export const PLAYGROUND_PAIRS: readonly PlaygroundPair[] = [
     design: {file: PLAYGROUND_FILE, node: '2547:18355'},
     width: 1440,
     variant: 'Pricing 02 / Desktop, Light',
+    tab: 'tab_9a1dc002-0000-4000-8000-000000001440',
     measure: 'pricing-02-1440.measure.json.gz',
   },
   {
@@ -37,6 +39,7 @@ export const PLAYGROUND_PAIRS: readonly PlaygroundPair[] = [
     design: {file: PLAYGROUND_FILE, node: '2547:18354'},
     width: 375,
     variant: 'Pricing 02 / Mobile, Light',
+    tab: 'tab_9a1dc002-0000-4000-8000-000000000375',
     measure: 'pricing-02-375.measure.json.gz',
   },
   {
@@ -44,6 +47,7 @@ export const PLAYGROUND_PAIRS: readonly PlaygroundPair[] = [
     design: {file: PLAYGROUND_FILE, node: '2547:18348'},
     width: 1440,
     variant: 'Pricing 01 / Desktop, Light',
+    tab: 'tab_9a1dc001-0000-4000-8000-000000001440',
     measure: 'pricing-01-1440.measure.json.gz',
   },
   {
@@ -51,9 +55,12 @@ export const PLAYGROUND_PAIRS: readonly PlaygroundPair[] = [
     design: {file: PLAYGROUND_FILE, node: '2547:18347'},
     width: 375,
     variant: 'Pricing 01 / Mobile, Light',
+    tab: 'tab_9a1dc001-0000-4000-8000-000000000375',
     measure: 'pricing-01-375.measure.json.gz',
   },
 ]
+
+export const PLAYGROUND_PROJECT = fixturesAt('apps/examples/design-playground')
 
 const PLAYGROUND_UNDER = 'test/fixtures/playground/'
 
@@ -79,7 +86,9 @@ export const playgroundPairOfDesign = (ref: DesignRef): PlaygroundPair | null =>
   PLAYGROUND_PAIRS.find((pair) => pair.design.file === ref.file && pair.design.node === ref.node) ?? null
 
 export const playgroundPairOfPage = (page: PageRef, widths: readonly number[]): PlaygroundPair | null =>
-  PLAYGROUND_PAIRS.find((pair) => pair.route === page.route && widths.includes(pair.width)) ?? null
+  PLAYGROUND_PAIRS.find(
+    (pair) => pair.route === page.route && (pair.tab === page.tab || widths.includes(pair.width)),
+  ) ?? null
 
 export const loadPlaygroundMeasurement = async (pair: PlaygroundPair): Promise<Measurement> =>
   MeasurementSchema.parse(JSON.parse(gunzipSync(await readFile(playgroundDirectory + pair.measure)).toString('utf8')))
