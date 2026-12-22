@@ -28,6 +28,12 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
   const NOBODY_HAS_SEEN = '9999:1'
 
+  const TINTED_ROUTE = '/pricing-01'
+
+  const TINTED_CARD = '2277:14561'
+
+  const TINTED_SIBLING = '2287:90'
+
   const TOOK_NO_SHOT: Looked = {
     page: null,
     design: null,
@@ -164,6 +170,47 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       run?.unaccounted.flatMap((one) => one.seen.map((place) => place.design)),
       'an escape of a property no label names is unjudged, not scored against the mechanism that shares its node',
     ).toEqual([HEADLINE])
+  })
+
+  it('lets a member that names a property claim the finding of that property at its node', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom([
+      departs(escape(TINTED_CARD, 'f', 'background-color'), TINTED_CARD, 'f', 'oklab(0.623 -0.0378 -0.2106 / 0.1)'),
+    ])
+
+    const grade = gradedAgainst({judgement, runs: [{route: TINTED_ROUTE, width: WIDTH, departures}]})
+    const [run] = grade.runs
+
+    expect(run?.false, 'the tint the alpha mechanism is about is still false at the member that names it').toBe(1)
+    expect(run?.unaccounted, 'a member that names its property claims its own finding').toEqual([])
+    expect(
+      run?.gone.some((one) => one.design === TINTED_CARD),
+      'a member whose finding this run reports is not gone',
+    ).toBe(false)
+    expect(
+      run?.gone.some((one) => one.design === TINTED_SIBLING),
+      'the sibling member of the same mechanism, which this run does not report, is gone',
+    ).toBe(true)
+  })
+
+  it('refuses a member that names a property the finding at its node does not carry, so a radius escape is not scored against the alpha mechanism', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom([departs(escape(TINTED_CARD, 'f', 'border-radius'), TINTED_CARD, 'f', '14px')])
+
+    const grade = gradedAgainst({judgement, runs: [{route: TINTED_ROUTE, width: WIDTH, departures}]})
+    const [run] = grade.runs
+
+    expect(run?.false, 'a radius escape is not the alpha mechanism, even at the node that mechanism lists').toBe(0)
+    expect(
+      run?.unaccounted.flatMap((one) => one.seen.map((place) => place.design)),
+      'an escape of a property no member names is unjudged, not scored against the mechanism that shares its node',
+    ).toEqual([TINTED_CARD])
+    expect(
+      run?.gone.some((one) => one.design === TINTED_CARD),
+      'the background-colour member this run does not report stays gone, however many other escapes its node carries',
+    ).toBe(true)
   })
 
   it('keeps a label that names no property matching every finding at its members, whatever property the finding carries', async () => {

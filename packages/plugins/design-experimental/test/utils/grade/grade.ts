@@ -7,7 +7,11 @@ import {fixturesAt} from '../corpus/corpus.js'
 
 const LabelSchema = z.enum(['real', 'wrong-node', 'false', 'ambiguous'])
 
-const MemberSchema = z.strictObject({design: z.string().min(1), kind: z.string().min(1)})
+const MemberSchema = z.strictObject({
+  design: z.string().min(1),
+  kind: z.string().min(1),
+  property: z.string().min(1).optional(),
+})
 
 const LabelledSchema = z.strictObject({
   label: LabelSchema,
@@ -166,11 +170,16 @@ const namedBy = (departure: Departure, label: Label | null): Named => ({
 const readProperty = (departure: Departure): string | null =>
   'property' in departure.hint && typeof departure.hint.property === 'string' ? departure.hint.property : null
 
+const claims = (member: z.infer<typeof MemberSchema>, departure: Departure): boolean =>
+  member.design === departure.design.key &&
+  member.kind === departure.hint.kind &&
+  (member.property === undefined || member.property === readProperty(departure))
+
 const holds = (label: z.infer<typeof LabelledSchema>, departure: Departure): boolean => {
   const matches = label.matches
   const namesThisKind = matches !== undefined && matches.kind === departure.hint.kind
   if (namesThisKind && matches.property !== readProperty(departure)) return false
-  if (label.members.some((one) => one.design === departure.design.key && one.kind === departure.hint.kind)) return true
+  if (label.members.some((one) => claims(one, departure))) return true
   return namesThisKind
 }
 
@@ -183,7 +192,7 @@ const counted = (labels: readonly (Label | null)[], named: Label): number =>
 const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly Named[] =>
   judged.labels.flatMap((label) =>
     label.members
-      .filter((member) => !departures.some((one) => one.design.key === member.design && one.hint.kind === member.kind))
+      .filter((member) => !departures.some((one) => claims(member, one)))
       .map((member) => ({design: member.design, kind: member.kind, place: label.mechanism, label: label.label})),
   )
 
