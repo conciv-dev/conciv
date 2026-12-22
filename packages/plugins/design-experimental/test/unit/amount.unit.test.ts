@@ -131,6 +131,7 @@ describe('an amount', () => {
       ['p-6', 'padding', 24, ''],
       ['-mt-2', 'margin-top', -8, ''],
       ['gap-[3px]', 'gap', 3, ''],
+      ['w-[368px]', 'width', 368, ''],
       ['rounded-lg', 'border-radius', 8, ''],
       ['bg-card', 'background-color', null, ''],
       ['md:gap-8', 'gap', 32, '@media (min-width: 48rem)'],
@@ -145,9 +146,22 @@ describe('an amount', () => {
       authored: 'var(--spacing)',
     })
 
-    const bracketed = ladderResolver.resolve({value: {property: 'gap', px: 3}, dialect: shipped, unit: null})
-    expect(bracketed).toEqual({tier: 'utility', className: 'gap-[3px]'})
+    expect(
+      ladderResolver.resolve({value: {property: 'gap', px: 3}, dialect: shipped, unit: null}),
+      'gap is a spacing property, --spacing is 1px off the 3px stated and the tolerance is 2px, so the ladder names the token the project declared before the class it wrote',
+    ).toEqual({tier: 'token', token: '--spacing', authored: 'var(--spacing)'})
+
+    const bracketed = ladderResolver.resolve({value: {property: 'width', px: 368}, dialect: shipped, unit: null})
+    expect(
+      bracketed,
+      'width carries no token role, so no token can be named for it and the class the project wrote is the whole answer',
+    ).toEqual({tier: 'utility', className: 'w-[368px]'})
     expect(bracketed.tier === 'utility' && AmountSchema.safeParse({utility: bracketed.className}).success).toBe(true)
+    expect(
+      bracketed.tier === 'utility' &&
+        AmountSchema.safeParse({token: bracketed.className, as: bracketed.className}).success,
+      'the shape this answer used to take is the shape that refused it, and is still refused',
+    ).toBe(false)
 
     expect(ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT, unit: null})).toEqual({
       tier: 'intrinsic',
