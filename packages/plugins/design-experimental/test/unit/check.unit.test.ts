@@ -208,7 +208,7 @@ describe('the check reads a built region against the design it came from', () =>
     }
   }
 
-  it('asks for the gap as the token the project names rather than a pixel, keeps the gap of a region root advisory because no distance one level up competes with it, holds the agreeing flow honoured, and says which file, line and column the element it asks about was written at, or that the element carries no stamp to say it', () => {
+  it('asks for the gap as the token the project names rather than a pixel, keeps the gap of a region root advisory because no distance one level up competes with it, holds the agreeing flow honoured, and says which file, line and column the element it asks about was written at, or, when the run read no stamp at all, that nothing was looked up rather than that the element carries none', () => {
     const built = check({
       key: '0',
       fingerprint: null,
@@ -242,6 +242,7 @@ describe('the check reads a built region against the design it came from', () =>
       {
         target: {model: 'dom', key: '0'},
         component: null,
+        unread: null,
         source: {
           file: 'app/card.tsx',
           line: 12,
@@ -253,7 +254,15 @@ describe('the check reads a built region against the design it came from', () =>
     ])
     expect(
       readSourcePlaces({hints: built.hints, stamps: [], openings: [], route: '/', correspondence: [], components: []}),
-    ).toEqual([{target: {model: 'dom', key: '0'}, source: null, component: null}])
+      'a run that read no stamp table says it looked nothing up, rather than saying this element carries no stamp',
+    ).toEqual([
+      {
+        target: {model: 'dom', key: '0'},
+        source: null,
+        component: null,
+        unread: expect.stringContaining('no stamp anywhere'),
+      },
+    ])
   })
 
   const framed = (layout: AutoLayout, children: readonly FomNode[]): Tree<FomNode> => {

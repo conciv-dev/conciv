@@ -62,6 +62,7 @@ export const SourcedTargetSchema = z.strictObject({
   target: RefSchema,
   source: SourcePlaceSchema.nullable(),
   component: PlacedComponentSchema.nullable(),
+  unread: z.string().min(1).nullable(),
 })
 
 export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
@@ -229,6 +230,12 @@ const PlacedAtSchema = z.discriminatedUnion('placed', [
     component: PlacedComponentSchema.nullable(),
   }),
   z.strictObject({placed: z.literal('unresolved'), target: RefSchema, component: PlacedComponentSchema.nullable()}),
+  z.strictObject({
+    placed: z.literal('unread'),
+    target: RefSchema,
+    component: PlacedComponentSchema.nullable(),
+    reason: z.string().min(1),
+  }),
   z.strictObject({placed: z.literal('unsought'), target: RefSchema}),
   z.strictObject({placed: z.literal('untargeted')}),
 ])
