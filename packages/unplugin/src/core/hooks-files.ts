@@ -3,17 +3,12 @@ import {basename, dirname, isAbsolute, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
 import {resolvePackageJSON} from 'pkg-types'
-import {z} from 'zod'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {declaredEnforce, evaluatedAfter, type Enforce} from './hooks-order.js'
 
 const PAGE_FILE_NAME = 'runtime-entry.js'
 
-const PAGE_EXPORT = './runtime-entry'
-
 const BUNDLER_FILE_NAME = 'bundler-hooks.js'
-
-const BUNDLER_EXPORT = './bundler-hooks'
 
 const HOOKS_DIR = 'dist'
 
@@ -28,15 +23,7 @@ export type Hooks = {
   readonly builtin: boolean
 }
 
-type Kind = {readonly file: string; readonly export: string}
-
 type PluginHooks = {readonly page: Hooks | undefined; readonly bundler: Hooks | undefined}
-
-const PAGE_HOOKS: Kind = {file: PAGE_FILE_NAME, export: PAGE_EXPORT}
-
-const BUNDLER_HOOKS: Kind = {file: BUNDLER_FILE_NAME, export: BUNDLER_EXPORT}
-
-type Missing = {readonly declared: string}
 
 function isPathEntry(entry: string): boolean {
   return entry.startsWith('.') || entry.startsWith('file://') || isAbsolute(entry)
@@ -45,29 +32,6 @@ function isPathEntry(entry: string): boolean {
 function entryPath(entry: string, root: string): string {
   if (entry.startsWith('file://')) return fileURLToPath(entry)
   return entry.startsWith('.') || isAbsolute(entry) ? resolve(root, entry) : entry
-}
-
-const ExportTarget = z.union([z.string(), z.object({import: z.string().optional(), default: z.string().optional()})])
-
-const Manifest = z.object({exports: z.record(z.string(), z.unknown()).optional()})
-
-function exported(value: unknown): string | undefined {
-  const parsed = ExportTarget.safeParse(value)
-
-  if (!parsed.success) return undefined
-
-  return typeof parsed.data === 'string' ? parsed.data : (parsed.data.import ?? parsed.data.default)
-}
-
-function declaredFile(directory: string, kind: Kind): string | undefined {
-  try {
-    const manifest = Manifest.safeParse(JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')))
-    const declared = manifest.success ? exported(manifest.data.exports?.[kind.export]) : undefined
-
-    return declared === undefined ? undefined : resolve(directory, declared)
-  } catch {
-    return undefined
-  }
 }
 
 export function hooksSource(file: string): string {
@@ -82,39 +46,19 @@ export function inlineHooksPath(file: string): string {
   return join(dirname(file), `${basename(file, '.js')}.inline.js`)
 }
 
-function hooksFile(directory: string, kind: Kind): Hooks | Missing | undefined {
-  const declared = declaredFile(directory, kind)
-  const file = declared ?? join(directory, HOOKS_DIR, kind.file)
+function hooksFile(directory: string, name: string): Hooks | undefined {
+  const file = join(directory, HOOKS_DIR, name)
 
-  if (existsSync(file))
-    return {file, name: basename(directory), enforce: declaredEnforce(hooksSource(file)), builtin: false}
+  if (!existsSync(file)) return undefined
 
-  return declared === undefined ? undefined : {declared: file}
+  return {file, name: basename(directory), enforce: declaredEnforce(hooksSource(file)), builtin: false}
 }
 
-function hooksIn(directory: string, entry: string): PluginHooks {
-  const page = presentHooks(hooksFile(directory, PAGE_HOOKS), entry)
-  const bundler = presentHooks(hooksFile(directory, BUNDLER_HOOKS), entry)
+function hooksIn(directory: string): PluginHooks {
+  const page = hooksFile(directory, PAGE_FILE_NAME)
+  const bundler = hooksFile(directory, BUNDLER_FILE_NAME)
 
   return {page, bundler: bundler === undefined ? undefined : {...bundler, enforce: page?.enforce}}
-}
-
-function isMissing(found: Hooks | Missing | undefined): found is Missing {
-  return found !== undefined && 'declared' in found
-}
-
-function presentHooks(found: Hooks | Missing | undefined, entry: string): Hooks | undefined {
-  if (!isMissing(found)) return found
-
-  log.error({
-    message: "a plugin's manifest declares its hooks over a file that cannot be read, so they do not reach the page",
-    action: 'unplugin',
-    entry,
-    export: PAGE_EXPORT,
-    file: found.declared,
-  })
-
-  return undefined
 }
 
 async function pluginDirectory(entry: string, root: string): Promise<string | undefined> {
@@ -137,7 +81,7 @@ async function pluginDirectory(entry: string, root: string): Promise<string | un
 async function pluginHooks(entry: string, root: string): Promise<PluginHooks> {
   const directory = await pluginDirectory(entry, root)
 
-  return directory === undefined ? {page: undefined, bundler: undefined} : hooksIn(directory, entry)
+  return directory === undefined ? {page: undefined, bundler: undefined} : hooksIn(directory)
 }
 
 async function packageDirectory(name: string, url: string): Promise<string | undefined> {
@@ -179,7 +123,7 @@ function asBuiltin({page, bundler}: PluginHooks): PluginHooks {
 async function builtinHooks(root: string): Promise<PluginHooks> {
   const directory = await widgetDirectory(root)
 
-  if (directory !== undefined) return asBuiltin(hooksIn(directory, WIDGET_PACKAGE))
+  if (directory !== undefined) return asBuiltin(hooksIn(directory))
 
   log.error({
     message: 'the app the widget mounts could not be read, so no hooks of a built-in reach the page',

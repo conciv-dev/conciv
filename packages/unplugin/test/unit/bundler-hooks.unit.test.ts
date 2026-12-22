@@ -10,7 +10,7 @@ describe('the bundler hooks a plugin declares in its definition', () => {
     expect,
   }) => {
     const root = project('app')
-    const plugin = join(import.meta.dirname, '..', 'fixtures', 'plugins', 'declared-hooks')
+    const plugin = join(import.meta.dirname, '..', 'fixtures', 'plugins', 'bundler-hooks-plugin')
     const server = await serve({
       root,
       mode: 'test',

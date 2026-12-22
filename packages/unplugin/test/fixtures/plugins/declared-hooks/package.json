@@ -1,9 +1,0 @@
-{
-  "name": "conciv-fixture-declared-hooks",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "exports": {
-    "./bundler-hooks": "./hooks.js"
-  }
-}
