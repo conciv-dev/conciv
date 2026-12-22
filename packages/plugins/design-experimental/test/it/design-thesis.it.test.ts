@@ -333,6 +333,54 @@ describe('the check reports where the page departs from the design it was built 
       .toEqual([])
   }
 
+  const READS_TEXT = 'levels'
+
+  const MISPAIRED_UNDER_A_BLIND_COST: readonly string[] = ['I54:8623;4024:49453', 'I54:8623;4024:49455']
+
+  const DEPARTURES_OTHER_CHANNELS_OWN = 12
+
+  it('settles a page of repeated cards without reporting the copy of one card against the copy of another, because the assignment cost reads the text', async () => {
+    const baseline = await baselineDesign({
+      project: PROJECT,
+      directory: tempDir('design-thesis-repeated-'),
+      run: {
+        route: '/tag2-figma4-3-div',
+        design: {file: 'figma4-tagged-nodes', node: '54:8622'},
+        by: 'test',
+        channels: CHANNELS,
+      },
+    })
+    printRecord('repeated cards', baseline)
+    expect(baseline.paired).toBe(true)
+    expect(
+      baseline.facts.textStrategy,
+      'the settings row names the text strategy the pairing actually ran, so a reader can tell what produced these rows',
+    ).toBe(READS_TEXT)
+
+    const departures = baseline.findings.filter((finding) => finding.verdict === DEPARTS)
+
+    const misread = departures
+      .filter((finding) => finding.kind === 'text')
+      .map((finding) => `${finding.design}/${finding.page} says ${finding.observed ?? 'nothing'}`)
+    expect(
+      misread,
+      'an undeviated page states the copy its design states, so a text departure here is one card paired against another',
+    ).toEqual([])
+
+    const atMispaired = departures
+      .filter((finding) => MISPAIRED_UNDER_A_BLIND_COST.includes(finding.design))
+      .map((finding) => `${finding.design}/${finding.page} ${finding.kind}`)
+    expect(
+      atMispaired,
+      'the two nodes a blind cost sent to the wrong card depart nowhere once the cost can read what they say',
+    ).toEqual([])
+
+    expect(
+      departures.length,
+      'the departures other channels own are still reported, so reading the text silenced none of them',
+    ).toBe(DEPARTURES_OTHER_CHANNELS_OWN)
+  })
+
   it('proves every channel on one target or another, so none is dropped from both', () => {
     expect(TARGETS.flatMap((target) => target.channels).toSorted()).toEqual([...CHANNELS].toSorted())
   })
