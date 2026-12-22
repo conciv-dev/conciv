@@ -6,7 +6,7 @@ import {FetchHttpClient} from 'effect/http'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
-import {keepUnreached, type Tree} from '../model/tree.js'
+import {JUST_READ, keepServed, keepUnreached, type Served, type Tree} from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
 import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
@@ -43,24 +43,32 @@ const grow = (
   })
 }
 
+const BROWSER_READ: Served = {door: BROWSER_DOOR, read: 'fresh', age: JUST_READ}
+
 const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
   read: (input) =>
     'pasted' in input
       ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: PASTED}))
-      : Effect.flatMap(browser.read(input.ref), (document) => grow(document, input.ref, refName(input.ref))),
+      : Effect.flatMap(browser.read(input.ref), (document) =>
+          Effect.map(grow(document, input.ref, refName(input.ref)), (tree) => keepServed(tree, BROWSER_READ)),
+        ),
   shoot: (input) => unreachedShot({door: BROWSER_DOOR, ref: input.ref, scale: input.scale, reason: UNPICTURED}),
 })
 
 const pastedRef: DesignRef = {file: PASTED, node: ''}
 
+const PASTED_READ: Served = {door: PASTED, read: 'fresh', age: JUST_READ}
+
 const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
   shoot: figmaShoot(api),
   read: (input) =>
     'pasted' in input
-      ? Effect.flatMap(readNodesDocument(input.pasted, pastedRef), (document) => grow(document, pastedRef, PASTED))
-      : Effect.flatMap(readDesignThroughStore({api, db, ref: input.ref}), (served) =>
+      ? Effect.flatMap(readNodesDocument(input.pasted, pastedRef), (document) =>
+          Effect.map(grow(document, pastedRef, PASTED), (tree) => keepServed(tree, PASTED_READ)),
+        )
+      : Effect.flatMap(readDesignThroughStore({api, db, ref: input.ref, reread: input.reread === true}), (served) =>
           Effect.map(grow(served.document, input.ref, refName(input.ref)), (tree) =>
-            keepUnreached(tree, served.unreached),
+            keepServed(keepUnreached(tree, served.unreached), served.served),
           ),
         ),
 })

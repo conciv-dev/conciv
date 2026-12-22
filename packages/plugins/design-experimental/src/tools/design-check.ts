@@ -276,6 +276,7 @@ export const designCheckTool = (input: {
         unserved: [...measured.unserved],
         unreached: [...read.unreached],
         unread: tree?.unread ?? null,
+        served: tree?.served ?? null,
       }
       return {output: CheckOutputSchema.parse(output)}
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.check')),

@@ -26,7 +26,7 @@ const NO_EDGES: readonly Edge[] = []
 const NO_HINTS: readonly Hint[] = []
 
 const DESCRIPTION =
-  'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame.'
+  'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame. served says which door answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in. unread says what the door that answered could not read: how is bounded when the call was cut short by the deadline it states, refused when the door said no, and unreadable when it answered with nothing a reader could use, so a thin design is never mistaken for a design that states nothing.'
 
 export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
@@ -52,6 +52,7 @@ export const designGetTool = (input: {
         widths: PAGE_WIDTHS,
         boundaries: declared.viewport.map((boundary) => boundary.px),
         deadline: GET_DEADLINE,
+        reread: args.reread === true,
       })
       yield* input.targets.remember({route: page.route, design})
       const store = yield* MappingStore
@@ -122,6 +123,7 @@ export const designGetTool = (input: {
         unserved: [...settled.unserved],
         unreached: [...settled.unreached],
         unread: settled.design?.unread ?? null,
+        served: settled.design?.served ?? null,
       }
       return {output: GetOutputSchema.parse(output)}
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.get')),

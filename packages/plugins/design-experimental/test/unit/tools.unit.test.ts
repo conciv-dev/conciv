@@ -22,6 +22,7 @@ describe('the tool schemas', () => {
       unserved: [],
       unreached: [],
       unread: null,
+      served: {door: 'the Figma REST API', read: 'fresh', age: 0},
       pixels: {
         page: null,
         design: null,

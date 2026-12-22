@@ -11,9 +11,9 @@ const CLIENT = {name: 'conciv-design-experimental', version: '0.0.0'}
 
 const CONNECT_DEADLINE = '3 seconds'
 
-const CALL_DEADLINE = '30 seconds'
+const CALL_MS = 30_000
 
-const OPTIONAL_DEADLINE = '5 seconds'
+export const CONTEXT_MS = 12_000
 
 const TextPartSchema = z.object({type: z.literal('text'), text: z.string()})
 
@@ -59,6 +59,8 @@ const readReply = (tool: McpTool, raw: unknown): Effect.Effect<readonly string[]
   return Effect.succeed(texts(parsed.data))
 }
 
+export const readCallBound = (tool: McpTool): number => (tool === 'get_design_context' ? CONTEXT_MS : CALL_MS)
+
 const callArguments = (tool: McpTool, node: string) =>
   tool === 'get_screenshot'
     ? {nodeId: node, clientLanguages: 'typescript', clientFrameworks: 'unknown'}
@@ -94,8 +96,8 @@ const called = (
   }).pipe(
     Effect.catch((cause) => refused(door, client, tool, cause)),
     Effect.timeoutOrElse({
-      duration: tool === 'get_design_context' ? OPTIONAL_DEADLINE : CALL_DEADLINE,
-      orElse: () => Effect.fail(unreachable(`${tool} did not answer`)),
+      duration: readCallBound(tool),
+      orElse: () => Effect.fail(designErrors.FIGMA_BOUNDED({call: tool, ms: readCallBound(tool)})),
     }),
     Effect.flatMap((raw) => readReply(tool, raw)),
   )

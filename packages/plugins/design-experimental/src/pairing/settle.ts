@@ -63,6 +63,7 @@ export type SettleInput = {
   readonly widths: readonly number[]
   readonly boundaries: readonly number[]
   readonly deadline: Deadline
+  readonly reread?: boolean
 }
 
 type SettleAnswer = Answer<Mapping> & {
@@ -306,12 +307,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const target = {route: input.page.route, design: input.design}
   const designMs = Math.max(NOTHING_LEFT, input.deadline.ms - MEASURE_RESERVE.ms)
   const read = yield* readDesignTree(
-    source.read(input.document === null ? {ref: input.design} : {pasted: input.document}).pipe(
-      Effect.timeoutOrElse({
-        duration: designMs,
-        orElse: () => Effect.fail(designErrors.DEADLINE_PASSED({ms: designMs})),
-      }),
-    ),
+    source
+      .read(input.document === null ? {ref: input.design, reread: input.reread === true} : {pasted: input.document})
+      .pipe(
+        Effect.timeoutOrElse({
+          duration: designMs,
+          orElse: () => Effect.fail(designErrors.DEADLINE_PASSED({ms: designMs})),
+        }),
+      ),
   )
   const left = read.tree
   const unreached = read.unreached
