@@ -78,7 +78,7 @@ test.describe('a reload', () => {
     const committed = historyWrites(await rpcSocket)
     const launcher = page.getByRole('button', {name: /conciv chat$/})
     if ((await launcher.getAttribute('aria-expanded')) !== 'true') await launcher.click()
-    await page.getByRole('button', {name: 'New session', exact: true}).click()
+    await page.getByRole('link', {name: 'New session', exact: true}).click()
     await expect(page.getByText('Started a new session')).toBeVisible()
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
     await composer.click()
