@@ -52,7 +52,7 @@ describe('an edge', () => {
     expect(EdgeSchema.safeParse({...edge, pinned: true, moved: null}).success).toBe(true)
   })
 
-  it('refuses a cover that calls itself an equivalence, and a row that names half of one', () => {
+  it('refuses a cover that calls itself an equivalence, a row that names half of one, and a refusal that names no test or holds half its reading', () => {
     const edge = {
       kind: 'dom-dom',
       left: {model: 'dom', key: 'span2'},
@@ -90,12 +90,52 @@ describe('an edge', () => {
       movedWhy: null,
       coverId: 'dom:span1',
       coverLevel: 1,
+      refusedTests: null,
+      refusedConfidence: null,
+      refusedMargin: null,
     }
     expect(EdgeRowSchema.safeParse(row).success).toBe(true)
     expect(EdgeRowSchema.safeParse({...row, coverLevel: null}).success).toBe(false)
     expect(EdgeRowSchema.safeParse({...row, coverId: null}).success).toBe(false)
     expect(EdgeRowSchema.safeParse({...row, coverId: null, coverLevel: null}).success).toBe(true)
     expect(EdgeRowSchema.safeParse({...row, relation: 'equivalent'}).success).toBe(false)
+
+    const refused = {
+      kind: 'fom-src',
+      leftObject: 'o3',
+      rightObject: null,
+      leftKey: 'Hero',
+      rightKey: null,
+      state: 'orphan',
+      runs: 0,
+      missing: 0,
+      relation: null,
+      confidence: null,
+      margin: null,
+      pinned: null,
+      reason: null,
+      reasonDetail: null,
+      movedFrom: null,
+      movedWhy: null,
+      coverId: null,
+      coverLevel: null,
+      refusedTests: ['confidence', 'margin'],
+      refusedConfidence: 0.21,
+      refusedMargin: 0.04,
+    }
+    expect(EdgeRowSchema.safeParse(refused).success).toBe(true)
+    expect(EdgeRowSchema.safeParse({...refused, refusedTests: ['confidence']}).success).toBe(true)
+    expect(EdgeRowSchema.safeParse({...refused, refusedTests: []}).success).toBe(false)
+    expect(EdgeRowSchema.safeParse({...refused, refusedTests: ['nearness']}).success).toBe(false)
+    expect(EdgeRowSchema.safeParse({...refused, refusedConfidence: null}).success).toBe(false)
+    expect(EdgeRowSchema.safeParse({...refused, refusedMargin: null}).success).toBe(false)
+    expect(
+      EdgeRowSchema.safeParse({...refused, refusedTests: null, refusedConfidence: null, refusedMargin: null}).success,
+    ).toBe(true)
+    expect(
+      EdgeRowSchema.safeParse({...row, refusedTests: ['confidence'], refusedConfidence: 0.21, refusedMargin: 0.04})
+        .success,
+    ).toBe(false)
   })
 
   it('names the two models of every kind', () => {

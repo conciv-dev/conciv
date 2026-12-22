@@ -391,9 +391,9 @@ describe('the mapping the store keeps', () => {
         })
         const written = yield* Effect.exit(store.write(wrote(mapping)))
         const rows = yield* db.select().from(ballots).orderBy(ballots.seq)
-        const refused = yield* db.select().from(edges).where(eq(edges.state, 'orphan'))
-        const read = yield* store.read(TARGET)
-        return {failed: Exit.isFailure(written), rows, refused, read}
+        const orphans = yield* db.select().from(edges).where(eq(edges.state, 'orphan'))
+        const back = yield* store.read(TARGET)
+        return {failed: Exit.isFailure(written), rows, orphans, back}
       }),
     )
 
@@ -405,16 +405,11 @@ describe('the mapping the store keeps', () => {
       ['b', '8', false],
     ])
     expect(
-      cast.refused.map((row) => [row.refusedTests, row.refusedConfidence, row.refusedMargin]),
-      'the row that holds no edge is the row that holds the reading the band refused',
+      cast.orphans.map((row) => [row.refusedTests, row.refusedConfidence, row.refusedMargin]),
+      'the row that holds no edge holds the reading the band refused, and a run reads it back whole',
     ).toEqual([[['confidence', 'margin'], UNSEPARATED.confidence, UNSEPARATED.margin]])
-
-    const standing = cast.read?.at({kind: 'fom-dom', left: WIDE.left, right: null}) ?? null
-
-    expect(
-      standing !== null && standing.state === 'orphan' ? standing.unseparated : null,
-      'a run that reads the mapping back learns which test the pair failed, not only that it was refused',
-    ).toEqual(UNSEPARATED)
+    const stood = cast.back?.at({kind: 'fom-dom', left: WIDE.left, right: null})
+    expect(stood).toEqual({state: 'orphan', tried: [], unseparated: UNSEPARATED})
   })
 
   it('refuses a mapping that casts the same candidate twice for one design node', async () => {
