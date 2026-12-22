@@ -8,7 +8,7 @@ function followedInPlace(event: MouseEvent): boolean {
 
 export function usePopOut(sessionId: () => string) {
   const router = useRouter()
-  const link = () => linkOptions({to: '/pip/$sessionId', params: {sessionId: sessionId()}})
+  const link = () => linkOptions({to: '/pip/$sessionId', params: {sessionId: sessionId()}, search: {open: false}})
   const lost = () =>
     linkOptions({
       to: '/panel/$sessionId',

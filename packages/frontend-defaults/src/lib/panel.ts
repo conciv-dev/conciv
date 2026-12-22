@@ -32,7 +32,7 @@ function useShellRoute(shell: ShellScreen): () => boolean {
 }
 
 export function usePanelOpen(): () => boolean {
-  return useRouterState({select: (state) => state.location.search.open === true})
+  return useRouterState({select: (state) => state.location.search.open ?? false})
 }
 
 function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?: typeof SYSTEM_MOVE}): Promise<void> {
@@ -45,10 +45,9 @@ function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?
 }
 
 function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Promise<void> {
-  const open: true = true
   return router.navigate({
     to: '.',
-    search: (prev: Record<string, unknown>) => ({...prev, open}),
+    search: (prev: Record<string, unknown>) => ({...prev, open: true}),
     replace: true,
     state,
   })
@@ -57,7 +56,7 @@ function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Promise<v
 function closePanelAddress(router: AnyRouter): Promise<void> {
   return router.navigate({
     to: '.',
-    search: (prev: Record<string, unknown>) => ({...prev, open: undefined}),
+    search: (prev: Record<string, unknown>) => ({...prev, open: false}),
     replace: true,
   })
 }
@@ -123,7 +122,7 @@ function usePanelCommands(input: {parts: PanelParts; waiting: () => readonly Att
       return openPanel()
     },
     close: () => {
-      if (onLogin()) return router.navigate({to: '/', search: {open: undefined}})
+      if (onLogin()) return router.navigate({to: '/', search: {open: false}})
       return panelOpen() ? closePanel() : Promise.resolve()
     },
     toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),

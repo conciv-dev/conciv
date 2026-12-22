@@ -451,12 +451,6 @@ export type HostApis = ReturnType<typeof createHostApis>
 
 export {PluginAttachmentProvider} from './attachment'
 
-function showingPanel(prev: Record<string, unknown>): Record<string, unknown> {
-  const open: true = true
-
-  return {...prev, open}
-}
-
 export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
   const host = usePluginHost()
@@ -673,7 +667,9 @@ export function createPluginAttachment(apis: HostApis) {
         .navigate({
           to: '/panel/$sessionId/settings/plugins/$page',
           params: {sessionId, page: panelKey(plugin, page)},
-          search: untrack(inSettings) ? showingPanel : {from: untrack(route).view ?? 'chat', open: true},
+          search: untrack(inSettings)
+            ? (prev: Record<string, unknown>) => ({...prev, open: true})
+            : {from: untrack(route).view ?? 'chat', open: true},
         })
         .catch((cause: unknown) =>
           log.error({message: 'settings did not open', action: 'plugin', plugin, error: cause}),

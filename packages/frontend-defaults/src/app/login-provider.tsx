@@ -80,7 +80,7 @@ export async function ensureLoggedIn({context, location, cause}: GuardInput): Pr
   const {login} = context.conciv
   await login?.booted
   if (login === undefined || cause !== 'enter' || engineLock(login.status()) === null) return
-  throw redirect({state: SYSTEM_MOVE, to: '/login', search: {redirect: location.href}})
+  throw redirect({state: SYSTEM_MOVE, to: '/login', search: {redirect: location.href, open: false}})
 }
 
 export async function loggedIn({conciv: {login}}: ConcivRouterContext): Promise<boolean> {

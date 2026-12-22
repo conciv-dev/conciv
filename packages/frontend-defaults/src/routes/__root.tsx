@@ -26,7 +26,7 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
   validateSearch: sessionPickerSearchSchema,
   search: {
     middlewares: [
-      stripSearchParams({sessionSearch: '', allProjects: false}),
+      stripSearchParams({open: false, sessionSearch: '', allProjects: false}),
       retainSearchParams(['open', 'sessionSearch', 'allProjects', 'core', 'settings']),
     ],
   },
