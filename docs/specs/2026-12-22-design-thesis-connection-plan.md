@@ -158,3 +158,28 @@ Every brief carries this, and a lane is not done until all three hold:
   file is reachable; it cannot prove anything asks it for anything. `PageShots` was imported,
   provided and never asked for a month.
 - **No orphans**: nothing is added that no default path selects or asks for by name.
+
+## What "good enough to act on" means, measured
+
+Added after the first graded measurement, so the bar is written down rather than argued each time.
+
+The tool is scored by running it against `apps/examples/design-playground`, whose pages were built from
+the Shadcn Space kit's own frames and whose builder wrote down, in advance, the departures it had to
+infer rather than read. That list is the prediction; the run is the grade.
+
+Measured on 2026-12-22, across four route and width pairs:
+
+|                                                         | then                | the bar                              |
+| ------------------------------------------------------- | ------------------- | ------------------------------------ |
+| predicted departures named usefully                     | **2 of 6**          | 5 of 6                               |
+| findings that are false                                 | **27 of 115**, 23%  | under 5%                             |
+| findings naming a component file rather than a DOM node | 66 on the real pair | stays                                |
+| pixel comparisons carrying information                  | **none**            | every comparison or a stated refusal |
+
+A false finding costs more than a miss, because it teaches a reader to stop reading. That is why the
+false rate, not the hit rate, is the number that decides whether this is usable.
+
+The open question those numbers do not yet answer: whether 27 false findings is a tuning problem or a
+modelling one. If a weight or a floor moves them, the knob loop settles it in an afternoon. If the
+readers are asking questions a real design cannot answer, that is a different and larger piece of work.
+The next measurement distinguishes them, which is why it outranks new capabilities.
