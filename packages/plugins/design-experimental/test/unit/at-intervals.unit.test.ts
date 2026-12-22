@@ -42,6 +42,7 @@ describe('the design is read at every interval the page established', () => {
     constraints: null,
     variables: {},
     variants: {},
+    clips: null,
     children: over.children ?? [],
   })
 

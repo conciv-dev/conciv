@@ -26,7 +26,7 @@ import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
 import {scoreLength} from './spacing-scorer.js'
 import {agreementAt, GAP_PROPERTY, lengthAt, padProperty, type Agreements, type Lengths} from './stated-tree.js'
-import {readDomParents, TEXT_PROPERTY} from './text-scorer.js'
+import {TEXT_PROPERTY} from './text-scorer.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = Hashed & {
@@ -165,9 +165,9 @@ const scoreBleed = (input: {
   readonly tree: Tree<DomNode>
   readonly extent: number
 }): Outcome => {
-  const parent = readDomParents(input.tree).get(input.dom.key)
-  if (parent === undefined) return ABSENT
-  const insets = readInsets(parent.box, input.dom.box)
+  const frame = input.tree.byKey[input.hint.frame.key]
+  if (frame === undefined) return ABSENT
+  const insets = readInsets(frame.box, input.dom.box)
   const sides = bleedingSides(insets)
   const alternatives = bandsAcross(input.extent)
   if (sides.length === NOTHING) return {verdict: 'violated', observed: 'inside the box it is laid out in', alternatives}

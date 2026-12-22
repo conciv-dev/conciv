@@ -14,6 +14,7 @@ import type {Paint, Type} from './type.js'
 import type {Dialect, Resolved} from '../model/dialect.js'
 import {CHANNEL_MAX, type Color, type Components, type FomPaint, type Surface} from '../model/paint.js'
 import {INSET_SIDES, type Axis, type Box, type InsetSide, type Insets} from '../model/geometry.js'
+import {COVER_ANCHOR, type Edge} from '../model/edge.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {
   AutoLayout,
@@ -48,6 +49,23 @@ const EDGES = 2
 const PERCENT = 100
 
 const PAIRED: readonly string[] = ['matched', 'tentative']
+
+const anchorsItsDesignNode = (edge: Edge): boolean => (edge.cover?.level ?? COVER_ANCHOR) === COVER_ANCHOR
+
+export type Partnered = {readonly design: Ref; readonly page: Ref}
+
+const partneredBy = (edge: Edge): readonly [string, Partnered] => [edge.left.key, {design: edge.left, page: edge.right}]
+
+export const readPagePartners = (mapping: Mapping): ReadonlyMap<string, Partnered> => {
+  const pairs = mapping.edges.filter((edge) => {
+    if (edge.kind !== 'fom-dom') return false
+    const standing = mapping.at(edgeStanding(edge))
+    return standing !== null && PAIRED.includes(standing.state)
+  })
+  const partners = new Map(pairs.filter((edge) => !anchorsItsDesignNode(edge)).map(partneredBy))
+  for (const edge of pairs.filter(anchorsItsDesignNode)) partners.set(...partneredBy(edge))
+  return partners
+}
 
 const SHARE_BAND = Number.parseFloat(MEASURED_TOLERANCES.areaOverlapPercent) / PERCENT
 
@@ -91,6 +109,8 @@ const drawn = (amount: Spaced): amount is Exclude<Spaced, Absent> => amount !== 
 
 type Placed = {readonly node: FomNode; readonly dom: DomNode}
 
+type Framed = {readonly node: FomNode; readonly ref: Ref}
+
 export const along = (box: Box, axis: Axis): Span =>
   axis === 'row' ? {start: box.x, size: box.w} : {start: box.y, size: box.h}
 
@@ -129,7 +149,8 @@ export const readSmallestGap = (sides: readonly Span[]): number | null => {
     const previous = ordered[at - 1]
     return previous === undefined ? [] : [side.start - (previous.start + previous.size)]
   })
-  return gaps.length === 0 ? null : Math.min(...gaps)
+  const apart = gaps.filter((gap) => gap >= -lengthPx)
+  return apart.length === 0 ? null : Math.min(...apart)
 }
 
 const escapes = (input: {
@@ -1009,19 +1030,20 @@ const readBleed = (input: {
   readonly target: Ref
   readonly design: Ref
   readonly node: FomNode
-  readonly parent: Placed
+  readonly frame: Framed
 }): readonly Hint[] => {
-  const insets = readInsets(input.parent.node.box, input.node.box)
+  const insets = readInsets(input.frame.node.box, input.node.box)
   const sides = bleedingSides(insets)
   if (sides.length === NOTHING) return []
-  const frame = input.parent.node === input.reading.design.root ? 'viewport' : 'container'
+  const to = input.frame.node === input.reading.design.root ? 'viewport' : 'container'
   const bleed: Bleed = {
     kind: 'bleed',
     target: input.target,
     design: input.design,
+    frame: input.frame.ref,
     edge: readBleedEdge(sides),
-    to: frame,
-    why: `the design runs ${spokenBleed(insets, sides)} of the ${frame === 'viewport' ? 'root frame' : 'frame'} it sits in`,
+    to,
+    why: `the design runs ${spokenBleed(insets, sides)} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in`,
   }
   return [bleed]
 }
@@ -1029,14 +1051,11 @@ const readBleed = (input: {
 export const readHints = (reading: HintReading): readonly Hint[] => {
   const keys = keysOfTree(reading.design)
   const partnered = new Map(
-    reading.mapping.edges.flatMap((edge) => {
-      if (edge.kind !== 'fom-dom') return []
-      const standing = reading.mapping.at(edgeStanding(edge))
-      if (standing === null || !PAIRED.includes(standing.state)) return []
-      const dom = reading.page.byKey[edge.right.key]
-      const node = reading.design.byKey[edge.left.key]
+    [...readPagePartners(reading.mapping)].flatMap(([key, partner]) => {
+      const dom = reading.page.byKey[partner.page.key]
+      const node = reading.design.byKey[key]
       if (dom === undefined || node === undefined) return []
-      return [[edge.left.key, {node, dom, ref: edge.right, design: edge.left}] as const]
+      return [[key, {node, dom, ref: partner.page, design: partner.design}] as const]
     }),
   )
   const place = (node: FomNode): Placed | null => {
@@ -1055,6 +1074,15 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       const at = keys.get(child)
       if (at !== undefined) parents.set(at, node)
     }
+  const framing = (node: FomNode): Framed | null => {
+    const key = keys.get(node)
+    const owner = key === undefined ? undefined : parents.get(key)
+    if (owner === undefined || owner.clips === null) return null
+    if (!owner.clips) return framing(owner)
+    const at = keys.get(owner)
+    const found = at === undefined ? undefined : partnered.get(at)
+    return found === undefined ? null : {node: found.node, ref: found.ref}
+  }
   const pageParents = readDomParents(reading.page)
   const held = readRegionKeys(reading.design, reading.region)
   const unset = readSetup({
@@ -1098,12 +1126,14 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
           ]
     const owner = parents.get(key)
     const parent = owner === undefined ? null : place(owner)
-    if (parent === null) return [...typed, ...container]
+    const frame = framing(node)
+    const bleed = frame === null ? [] : readBleed({reading, target, design, node, frame})
+    if (parent === null) return [...typed, ...container, ...bleed]
     return [
       ...typed,
       ...container,
+      ...bleed,
       ...readFill({reading, target, design, node, dom, parent}),
-      ...readBleed({reading, target, design, node, parent}),
       ...readAlign({target, design, node, dom, parent, siblings: placedChildren(parent.node)}),
     ]
   })

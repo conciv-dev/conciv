@@ -79,6 +79,7 @@ export type FomNode = Identified & {
   readonly name: string
   readonly kind: FomKind
   readonly box: Box
+  readonly clips: boolean | null
   readonly text: TextRun | null
   readonly fills: readonly FomPaint[]
   readonly stroke: FomStroke | null

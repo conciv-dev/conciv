@@ -38,6 +38,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
     constraints: null,
     variables: {},
     variants: {},
+    clips: null,
     children: [],
   })
 
@@ -61,6 +62,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
       constraints: null,
       variables: {},
       variants: {},
+      clips: null,
       children: [one, other],
     }
     return {root: frame, byKey: {'0:1': frame, '0:2': one, '0:3': other}}

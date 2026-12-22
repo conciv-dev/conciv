@@ -47,6 +47,7 @@ describe('the layout hints', () => {
       kind: 'bleed',
       target: {model: 'dom', key: 'n1'},
       design: {model: 'fom', key: 'n1'},
+      frame: {model: 'dom', key: 'n0'},
       edge: 'inline',
       to: 'container',
       why: '',

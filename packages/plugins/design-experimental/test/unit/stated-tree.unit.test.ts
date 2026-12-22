@@ -44,6 +44,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     constraints: null,
     variables: {},
     variants: {},
+    clips: null,
     children: input.children,
   })
 
@@ -176,6 +177,53 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     expect(agreementAt({agreements, key: 'card', property: 'gap'})).toBe('differs')
     expect(agreementAt({agreements, key: 'root', property: 'gap'})).toBe('unstated')
     expect(agreementAt({agreements, key: 'left', property: 'gap'})).toBe('unstated')
+  })
+
+  const overlappingDesign = () => {
+    const one = slot('one', 16, 284)
+    const again = slot('again', 16, 284)
+    const card = frame({key: 'card', x: 0, w: 600, layout: ROW, fills: [], children: [one, again]})
+    const aside = frame({key: 'aside', x: 648, w: 600, layout: ROW, fills: [], children: []})
+    const page = frame({key: 'page', x: 0, w: 1248, layout: {...ROW, gap: 48}, fills: [], children: [card, aside]})
+    return {root: page, byKey: {'0:1': page, '0:2': card, '0:3': aside, '0:4': one, '0:5': again}}
+  }
+
+  const overlappingPage = (): Measured => {
+    const left = element({key: 'left', x: 16, y: 16, w: 224, h: 40, children: []})
+    const right = element({key: 'right', x: 16, y: 16, w: 204, h: 40, children: []})
+    const card = element({key: 'card', x: 0, y: 0, w: 600, h: 72, children: [left, right]})
+    const aside = element({key: 'aside', x: 648, y: 0, w: 600, h: 72, children: []})
+    const root = element({key: 'root', x: 0, y: 0, w: 1248, h: 72, children: [card, aside]})
+    return {
+      width: 1280,
+      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      stamps: [],
+      dom: {root, byKey: {root, card, aside, left, right}},
+      cssom: {
+        root: styled('root', []),
+        byKey: {
+          root: styled('root', []),
+          card: styled('card', []),
+          aside: styled('aside', []),
+          left: styled('left', []),
+          right: styled('right', []),
+        },
+      },
+    }
+  }
+
+  it('reads the gap a design states rather than the overlap its own children leave, and reads no gap at all where the page lays its children over one another, so a page that declares no gap is left unstated rather than called a departure', () => {
+    const stated = readStated({design: overlappingDesign(), page: measure([]), mapping: pairs()})
+
+    expect(stated.byPage['card']?.['gap']?.spacing).toEqual({
+      design: {inside: 16, around: 48, contained: false},
+      page: {inside: 140, around: 48, contained: false},
+    })
+
+    const piled = readStated({design: designTree([]), page: overlappingPage(), mapping: pairs()})
+
+    expect(piled.byPage['card']?.['gap']).toBeUndefined()
+    expect(agreementAt({agreements: scoreAgreements(piled), key: 'card', property: 'gap'})).toBe('unstated')
   })
 
   const PADDED: AutoLayout = {...ROW, padding: {top: 16, right: 16, bottom: 16, left: 16}}

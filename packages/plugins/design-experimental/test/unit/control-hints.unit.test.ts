@@ -35,6 +35,7 @@ describe('the control hint', () => {
       constraints: null,
       variables: {},
       variants: {},
+      clips: null,
       children: [],
     }
     return {root: frame, byKey: {nav: frame}}

@@ -172,6 +172,7 @@ describe('three levels of looking attribute a difference to the node whose box o
       constraints: null,
       variables: {},
       variants: {},
+      clips: null,
       children: [],
     })
     const marked: Tree<DomNode> = {

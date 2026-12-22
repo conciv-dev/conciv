@@ -3,10 +3,11 @@ import {deltaMachine} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
+import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
@@ -41,13 +42,21 @@ describe('a design edge that runs past its frame is read against the page that w
     constraints: null,
     variables: {},
     variants: {},
+    clips: false,
     children: [],
   })
 
-  const designed = (box: Box) => {
-    const banner = slot('banner', box)
-    const frame: FomNode = {...slot('frame', FRAME), kind: 'frame', children: [banner]}
-    return {root: frame, byKey: {'0:1': frame, '0:2': banner}}
+  const WRAPPER: Box = {x: 100, y: 40, w: 200, h: 200}
+
+  const designed = (input: {readonly box: Box; readonly wrapper: boolean | null | 'none'}): Tree<FomNode> => {
+    const banner = slot('banner', input.box)
+    if (input.wrapper === 'none') {
+      const frame: FomNode = {...slot('frame', FRAME), kind: 'frame', clips: true, children: [banner]}
+      return {root: frame, byKey: {'0:1': frame, '0:2': banner}}
+    }
+    const holder: FomNode = {...slot('holder', WRAPPER), kind: 'group', clips: input.wrapper, children: [banner]}
+    const frame: FomNode = {...slot('frame', FRAME), kind: 'frame', clips: true, children: [holder]}
+    return {root: frame, byKey: {'0:1': frame, '0:3': holder, '0:2': banner}}
   }
 
   const element = (key: string, box: Box): DomNode => ({
@@ -63,10 +72,15 @@ describe('a design edge that runs past its frame is read against the page that w
     children: [],
   })
 
-  const laidOut = (box: Box) => {
-    const banner = element('1', box)
-    const root: DomNode = {...element('0', FRAME), children: [banner]}
-    return {root, byKey: {'0': root, '1': banner}}
+  const laidOut = (input: {readonly box: Box; readonly wrapped: boolean}): Tree<DomNode> => {
+    const banner = element('1', input.box)
+    if (!input.wrapped) {
+      const root: DomNode = {...element('0', FRAME), children: [banner]}
+      return {root, byKey: {'0': root, '1': banner}}
+    }
+    const holder: DomNode = {...element('2', WRAPPER), children: [banner]}
+    const root: DomNode = {...element('0', FRAME), children: [holder]}
+    return {root, byKey: {'0': root, '2': holder, '1': banner}}
   }
 
   const styled = () => {
@@ -78,7 +92,7 @@ describe('a design edge that runs past its frame is read against the page that w
       container: null,
     })
     const root = bare('0')
-    return {root, byKey: {'0': root, '1': bare('1')}}
+    return {root, byKey: {'0': root, '1': bare('1'), '2': bare('2')}}
   }
 
   const NO_STAMPS: readonly PageStamp[] = []
@@ -100,11 +114,15 @@ describe('a design edge that runs past its frame is read against the page that w
     standing: {state: 'matched', edge, runs: 2},
   })
 
-  const read = (input: {readonly design: Box; readonly page: Box}) => {
-    const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
+  const read = (input: {readonly design: Box; readonly page: Box; readonly wrapper?: boolean | null | 'none'}) => {
+    const wrapper = input.wrapper === undefined ? 'none' : input.wrapper
+    const edges =
+      wrapper === 'none'
+        ? [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
+        : [pairedTo('0:1', '0'), pairedTo('0:3', '2'), pairedTo('0:2', '1')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
-    const design = designed(input.design)
-    const page = laidOut(input.page)
+    const design = designed({box: input.design, wrapper})
+    const page = laidOut({box: input.page, wrapped: wrapper !== 'none'})
     const cssom = styled()
     const measured: Measured = {
       width: 600,
@@ -154,6 +172,7 @@ describe('a design edge that runs past its frame is read against the page that w
         kind: 'bleed',
         target: {model: 'dom', key: '1'},
         design: {model: 'fom', key: '0:2'},
+        frame: {model: 'dom', key: '0'},
         edge: 'inline',
         to: 'viewport',
         why: 'the design runs 24px past the right and 24px past the left of the root frame it sits in',
@@ -170,5 +189,55 @@ describe('a design edge that runs past its frame is read against the page that w
 
   it('says nothing of a design whose every edge sits inside its frame, however far past its own frame the page runs', () => {
     expect(read({design: INSIDE, page: RUNS_PAST}).hints).toEqual([])
+  })
+
+  const PAST_A_WRAPPER: Box = {x: 80, y: 60, w: 260, h: 100}
+
+  it('says nothing of an edge past a parent that clips nothing, because the frame that bounds it is the one above', () => {
+    expect(read({design: PAST_A_WRAPPER, page: PAST_A_WRAPPER, wrapper: false}).hints).toEqual([])
+  })
+
+  it('says nothing where it cannot tell whether the parent clips, rather than measuring against the frame above it', () => {
+    expect(read({design: RUNS_PAST, page: INSIDE, wrapper: null}).hints).toEqual([])
+  })
+
+  const carriedFrom = (input: {readonly fom: string; readonly dom: string; readonly anchor: string}): Edge => ({
+    ...pairedTo(input.fom, input.dom),
+    relation: 'contains',
+    reason: {by: 'carried', from: {model: 'dom', key: input.anchor}},
+    cover: {id: `fom:${input.fom}`, level: COVER_JOINED},
+  })
+
+  const anchoredOn = (fom: string, dom: string): Edge => ({
+    ...pairedTo(fom, dom),
+    relation: 'contains',
+    cover: {id: `fom:${fom}`, level: COVER_ANCHOR},
+  })
+
+  it('reads the design edge against the page box the pairing voted for, however many boxes the cover carried onto it and whichever of them the edges end with', () => {
+    const banner = slot('banner', RUNS_PAST)
+    const inside = element('3', INSIDE)
+    const frame: FomNode = {...slot('frame', FRAME), kind: 'frame', clips: true, children: [banner]}
+    const design: Tree<FomNode> = {root: frame, byKey: {'0:1': frame, '0:2': banner}}
+    const bleeding = element('1', RUNS_PAST)
+    const root: DomNode = {...element('0', FRAME), children: [bleeding, inside]}
+    const page: Tree<DomNode> = {root, byKey: {'0': root, '1': bleeding, '3': inside}}
+    const cssom = styled()
+    const edges = [anchoredOn('0:1', '0'), anchoredOn('0:2', '1'), carriedFrom({fom: '0:2', dom: '3', anchor: '1'})]
+    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const hints = readHints({
+      design,
+      page,
+      cssom: {root: cssom.root, byKey: {...cssom.byKey, '3': cssom.byKey['1'] ?? cssom.root}},
+      mapping,
+      dialect: DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+
+    expect(hints.filter((hint) => hint.kind === 'bleed')).toMatchObject([
+      {kind: 'bleed', target: {model: 'dom', key: '1'}, design: {model: 'fom', key: '0:2'}, edge: 'inline'},
+    ])
   })
 })

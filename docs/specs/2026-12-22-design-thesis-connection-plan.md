@@ -25,28 +25,54 @@ Three things follow from that, and they are the whole plan:
 |                                                | count    |
 | ---------------------------------------------- | -------- |
 | hint kinds declared and emitting               | 17 of 17 |
-| hint kinds proved by a thesis channel          | 11       |
+| hint kinds proved by a thesis channel          | 12       |
 | edge kinds the pipeline asks for               | 8 of 8   |
 | `src/` files unreachable from the plugin entry | 0        |
-| tests                                          | 282      |
+| tests                                          | 287      |
 
-Eleven channels pass: `retext`, `padding`, `gap`, `font size`, `fill`, `control`, `flow`, `reflow`,
-`paint`, `align`, `media`. Each is a design node stating a property, a deviation, and two
+Twelve channels pass: `retext`, `padding`, `gap`, `font size`, `fill`, `control`, `flow`, `reflow`,
+`paint`, `align`, `media`, `bleed`. Each is a design node stating a property, a deviation, and two
 assertions — the finding moves to `violated` at the moved node, and nothing moves outside its
 subtree.
 
-## The six kinds that emit without proof, and what each one actually needs
+## The kinds that emit without proof, and what each one actually needs
 
 These are the connection work. None of them is a deletion candidate.
 
-### `bleed` — a channel exists but fails its second assertion
+### `bleed` — proved, on `figma-tagged-nodes` at `/chal1-figma`
 
-In flight on lane `dxbleed3`, branched from `dc235a94e1` so the two reader commits carry forward.
-Ruled out already: the branch's `framing` and keys/parents build are byte-identical to the base, so
-the hint does not arrive by a difference there. The live lead is that `/chal1-figma4` has a
-three-way tie — keys 2, 3 and 4 are all 300x1200 at the origin — and the deviation breaks the tie,
-so the finding moves by a **pairing flip**, not a bleed defect. The channel needs a host page whose
-pairing does not flip under its own deviation.
+The channel holds. `408:1199` ("Group 95") states its top edge 4px past the frame `408:1198`
+clips; the page lays that edge out at `106,-4 1227x851`, the baseline reads **honoured**, and a
+24px tuck of that one box reads **violated**, with nothing moving outside its subtree.
+
+Landing it took two reader defects, both found by measuring this page rather than by reading the
+bleed code:
+
+1. **A design node has one pairing and the reader kept whichever edge came last.** The cover stage
+   completes the assignment into an edge cover, so a design node ends up with one anchor edge
+   (`cover.level === COVER_ANCHOR`, decided by vote) plus one carried edge per page node absorbed
+   onto it (`cover.level === COVER_JOINED`, `reason.by === 'carried'`). `readHints` built its
+   partner map with `new Map(edges.flatMap(...))`, so the last edge in the array won. On
+   `/chal1-figma` twelve design nodes have several partners and eight of them answered a carried
+   edge; `408:1199` answered page `9` (`0,0 1440x1104`) instead of the box it was voted onto at a
+   confidence of 0.9983 and a margin of 0.4964. Every box-reading hint — bleed, align, fill, media
+   — was read against the wrong node. The partner is now the anchor, through `readPagePartners`.
+
+2. **A "smallest gap" was the smallest signed distance, so an overlap was reported as a gap.** An
+   implied group holds each row item beside the contents of that item, and sometimes an implied
+   layer coincident with one of them, so `readSmallestGap` over its children answered -350 rather
+   than the 30px the group states. The stated tree then compared the design's -350 against the
+   page's -577 and called the 227px difference a departure — reported with `observed: null`,
+   because the recorded page declares no `column-gap` at all. Three such groups departed on every
+   undeviated run of this page. A gap is now read among the children the axis actually separates
+   and is **unread** where none is; the design side reads the gap the design states first, and a
+   gap unread on either side emits no stated entry rather than a zero.
+
+What this page still cannot prove is written into `RUN_GAPS`: its footer lays three boxes of
+`0,4582 1440x268` out as siblings of one grid, and the vote between them moves under a tuck of 4,
+8, 12 or 40px while 14 through 36 leaves it alone. The tuck is 24px for that reason. A page whose
+deviation does break such a tie still cannot host this channel, which is what `/chal1-figma4` does
+with its three 300x1200 sidebar boxes.
 
 ### `stroke` and `effect` — the readers emit, and the verdict machine cannot score them
 
