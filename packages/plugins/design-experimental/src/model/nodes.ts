@@ -180,6 +180,7 @@ const ChannelOrderSchema = z.tuple([
 const ColorToleranceSchema = z.strictObject({
   flatAreaDeltaE2000: z.number().positive(),
   provisionalTextAndEdgeDeltaE2000: z.number().positive(),
+  boundNotationDeltaE2000: z.number().positive(),
 })
 
 const SpacingToleranceSchema = z.strictObject({

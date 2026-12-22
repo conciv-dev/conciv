@@ -75,26 +75,14 @@ const namesColour = (input: {readonly value: ColorValue; readonly dialect: Diale
   return authored === null ? null : {token: nearest.entry.name, authored}
 }
 
-const namesVariable = (input: {readonly bound: string; readonly dialect: Dialect}): Naming | null => {
-  const entry = input.dialect.tokens.find(
-    (token) => token.name === input.bound && token.roles.includes(COLOUR) && readLab(token.value) !== null,
-  )
-  if (entry === undefined) return null
-  const authored = input.dialect.authored(entry.name)
-  return authored === null ? null : {token: entry.name, authored}
-}
+const UNBOUND_COLOUR = ''
 
-const UNREAD_BINDING = ''
+const BOUND_DELTA_E = MEASURED_TOLERANCES.color.boundNotationDeltaE2000
 
-const unreadBinding = (input: {
-  readonly property: string
-  readonly variable: string | null
-  readonly bound: string | null
-}): string => {
-  const {variable, bound, property} = input
-  if (variable === null) return UNREAD_BINDING
-  const looked = bound === null ? 'that binding states an identifier and no variable name' : `it would be ${bound}`
-  return `the design binds ${property} to the Figma variable ${variable} and this project names no color token for it, because ${looked}, so the binding settled nothing and the two colours were compared by distance instead; `
+const boundFloor = (input: {readonly property: string; readonly variable: string | null}): string => {
+  const {variable, property} = input
+  if (variable === null) return UNBOUND_COLOUR
+  return `the design binds ${property} to the variable ${variable}, so the two were compared at ${BOUND_DELTA_E} delta E rather than ${COLOUR_DELTA_E} and they are apart by more than one notation of one token; `
 }
 
 const resolveColour = (input: {
@@ -102,13 +90,10 @@ const resolveColour = (input: {
   readonly property: string
   readonly renders: string | null
   readonly variable: string | null
-  readonly bound: string | null
   readonly dialect: Dialect
 }): Resolved => {
-  const {property, renders, variable, bound} = input
-  const named = bound === null ? null : namesVariable({bound, dialect: input.dialect})
-  if (named !== null) return {tier: 'token', token: named.token, authored: named.authored}
-  const unread = unreadBinding({property, variable, bound})
+  const {property, renders, variable} = input
+  const unread = boundFloor({property, variable})
   const stated = namesColour({value: input.color, dialect: input.dialect})
   if (stated !== null) return {tier: 'token', token: stated.token, authored: stated.authored}
   const written = writtenColor(input.color)
@@ -238,7 +223,6 @@ const resolveValue = (input: {
       property: value.property,
       renders: value.renders,
       variable: value.variable,
-      bound: value.bound,
       dialect,
     })
   return resolveWord({text: value.text, property: value.property, dialect, unit})

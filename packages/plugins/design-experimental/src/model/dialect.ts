@@ -52,7 +52,6 @@ export type DesignValue =
       readonly color: Components
       readonly renders: string | null
       readonly variable: string | null
-      readonly bound: string | null
     }
 
 export type IntrinsicValue = Relation | Ratio | Percent | Ch

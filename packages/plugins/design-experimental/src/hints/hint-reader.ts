@@ -9,8 +9,6 @@ import {
   readSolidComponents,
   scoreColor,
   scorePaint,
-  readTokenName,
-  tokensPainting,
 } from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
@@ -691,11 +689,10 @@ const readPaint = (input: {
   const built = readPageFill(input.style ?? undefined, fill.surface)
   if (built === null) return []
   const property = paintProperty(fill.surface)
-  const names = tokensPainting(input.style ?? undefined, property)
-  if (scorePaint({design: fill.color, page: built, surface: fill.surface, bound: fill.bound, names}) !== 'differs')
+  if (scorePaint({design: fill.color, page: built, surface: fill.surface, variable: fill.variable}) !== 'differs')
     return []
   const resolved = input.reading.resolver.resolve({
-    value: {property, color: fill.color, renders: built, variable: fill.variable, bound: fill.bound},
+    value: {property, color: fill.color, renders: built, variable: fill.variable},
     dialect: input.reading.dialect,
     unit: input.reading.unit,
   })
@@ -848,7 +845,6 @@ const readStroke = (input: {
     color: colour,
     renders: paintedEdge(page),
     variable: strokeVariable,
-    bound: strokeVariable === null ? null : readTokenName(strokeVariable),
   })
   if (weight === null || named === null) return []
   if ('escape' in weight) return [weight.escape]
@@ -935,7 +931,6 @@ const readShadowAmounts = (input: {
       color: readComponents(shadow.color),
       renders: input.page.colour,
       variable: shadow.color.token,
-      bound: shadow.color.token === null ? null : readTokenName(shadow.color.token),
     }),
   )
   if (x === null || y === null || blur === null || spread === null || color === null) return null

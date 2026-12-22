@@ -3,7 +3,7 @@ import type {AnyNode, CssomNode} from '../model/nodes.js'
 import type {Agreement} from '../model/stated.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 
-const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000} = MEASURED_TOLERANCES.color
+const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000, boundNotationDeltaE2000} = MEASURED_TOLERANCES.color
 
 export type ColorValue = string | Components
 
@@ -503,38 +503,7 @@ const readSolid = (paints: readonly FomPaint[]): Color | null => {
   return null
 }
 
-export type DesignFill = {
-  readonly color: Components
-  readonly surface: Surface
-  readonly variable: string | null
-  readonly bound: string | null
-}
-
-const FIGMA_VARIABLE_ID = /^variableid[:=]/u
-
-const TOKEN_SEPARATORS = /[\s/._]+/gu
-
-const TOKEN_RUNS = /-{2,}/gu
-
-const TOKEN_EDGES = /^-+|-+$/gu
-
-export const readTokenName = (variable: string): string | null => {
-  const spoken = variable.trim()
-  if (FIGMA_VARIABLE_ID.test(spoken.toLowerCase())) return null
-  const kebab = spoken
-    .toLowerCase()
-    .replaceAll(TOKEN_SEPARATORS, '-')
-    .replaceAll(TOKEN_RUNS, '-')
-    .replaceAll(TOKEN_EDGES, '')
-  return kebab === '' ? null : `--${kebab}`
-}
-
-const VAR_REFERENCE = /var\(\s*(?<name>--[\w-]+)/gu
-
-export const tokensPainting = (styles: CssomNode | undefined, property: string): readonly string[] =>
-  (styles?.declarations ?? [])
-    .filter((one) => one.property === property)
-    .flatMap((one) => [...one.value.matchAll(VAR_REFERENCE)].flatMap((found) => found.groups?.name ?? []))
+export type DesignFill = {readonly color: Components; readonly surface: Surface; readonly variable: string | null}
 
 const HEX_DIGITS = 2
 
@@ -561,7 +530,6 @@ export const readDesignFill = (node: AnyNode): DesignFill | null => {
     color: readComponents(solid),
     surface: node.text === null ? 'flat' : 'text-or-edge',
     variable: solid.token,
-    bound: solid.token === null ? null : readTokenName(solid.token),
   }
 }
 
@@ -572,16 +540,16 @@ export type PaintComparison = {
   readonly design: ColorValue
   readonly page: ColorValue
   readonly surface: Surface
-  readonly bound: string | null
-  readonly names: readonly string[]
+  readonly variable: string | null
 }
 
-const NO_NAMES = 0
-
 export const scorePaint = (input: PaintComparison): Agreement => {
-  const {bound, names} = input
-  if (bound !== null && names.length !== NO_NAMES) return names.includes(bound) ? 'agrees' : 'differs'
-  return scoreColor(input)
+  const measured = scoreColor(input)
+  if (measured !== 'differs' || input.variable === null) return measured
+  const design = readLab(input.design)
+  const page = readLab(input.page)
+  if (design === null || page === null) return measured
+  return deltaE2000(design, page) <= boundNotationDeltaE2000 ? 'agrees' : 'differs'
 }
 
 export const scoreColor = (input: {

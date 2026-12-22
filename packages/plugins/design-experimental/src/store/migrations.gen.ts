@@ -419,5 +419,16 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797935192000,
     "hash": "306bf756d5f2f5739a37920f333e5464b8b6f38ef5edd86577b765db627f96a8",
     "name": "20261222102632_the_store_keeps_what_a_month_needs"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `settings` ADD `bound_notation_delta_e2000` real DEFAULT 0 NOT NULL;",
+      "\nDROP INDEX `settings_content`;",
+      "\nCREATE UNIQUE INDEX `settings_content` ON `settings` (`strategy_nearness`,`strategy_assignment`,`strategy_text`,`strategy_structure`,`strategy_naming`,`channel_order`,`alignment_px`,`placement_percent_of_separation`,`length_px`,`angle_degrees`,`area_overlap_percent`,`flat_area_delta_e2000`,`provisional_text_and_edge_delta_e2000`,`bound_notation_delta_e2000`,`grouping_wins_by_ratio`,`outranked_by`,`pairing_nearest_ratio`,`missing_cost`,`extra_cost`,`wrapper_open_cost`,`wrapper_extend_cost`,`report_when_expected_by_chance_below`,`band_incumbent`,`band_margin`,`band_confidence`,`band_mint`,`band_retire`);"
+    ],
+    "bps": true,
+    "folderMillis": 1797938801000,
+    "hash": "ac04ff5fa0b784492d8a2bc50fc2d3f41a437d155a5ff4d8940771da465c065a",
+    "name": "20261222112641_a_bound_colour_has_its_own_floor"
   }
 ]

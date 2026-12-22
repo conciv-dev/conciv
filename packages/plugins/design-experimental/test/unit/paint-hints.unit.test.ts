@@ -3,7 +3,6 @@ import {deltaE2000, readComponents, readLab, type Lab} from '../../src/check/col
 import {deltaMachine} from '../../src/check/delta-machine.js'
 import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
 import {readHints} from '../../src/hints/hint-reader.js'
-import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
@@ -87,25 +86,8 @@ describe('a colour the design states is read against the colour the page paints'
 
   const page = {root, byKey: {'0': root}}
 
-  const ONLY_RULE: Declaration['specificity'] = [0, 1, 0]
-
-  const declaring = (written: Readonly<Record<string, string>>): readonly Declaration[] =>
-    Object.entries(written).map(([property, value], order) => ({
-      property,
-      value,
-      authored: value,
-      specificity: ONLY_RULE,
-      order,
-    }))
-
-  const styled = (properties: Readonly<Record<string, string>>, written: Readonly<Record<string, string>>) => {
-    const node: CssomNode = {
-      key: '0',
-      fingerprint: null,
-      declarations: declaring(written),
-      properties,
-      container: null,
-    }
+  const styled = (properties: Readonly<Record<string, string>>) => {
+    const node: CssomNode = {key: '0', fingerprint: null, declarations: [], properties, container: null}
     return {root: node, byKey: {'0': node}}
   }
 
@@ -128,18 +110,15 @@ describe('a colour the design states is read against the colour the page paints'
     standing: {state: 'matched', edge, runs: 2},
   })
 
-  const NOTHING_WRITTEN: Readonly<Record<string, string>> = {}
-
   const read = (input: {
     readonly fills: readonly FomPaint[]
     readonly properties: Readonly<Record<string, string>>
-    readonly declarations?: Readonly<Record<string, string>>
     readonly dialect?: Dialect
   }) => {
     const edges = [pairedTo('0:1', '0')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const design = designed(input.fills)
-    const cssom = styled(input.properties, input.declarations ?? NOTHING_WRITTEN)
+    const cssom = styled(input.properties)
     const measured: Measured = {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
@@ -281,7 +260,7 @@ describe('a colour the design states is read against the colour the page paints'
 
   const BLUE_500 = '--color-blue-500'
 
-  const TEAL_400 = '--color-teal-400'
+  const MUTED = '--muted-foreground'
 
   const TAILWIND_FOUR: Dialect = {
     tokens: [
@@ -295,8 +274,8 @@ describe('a colour the design states is read against the colour the page paints'
         from: 'parsed',
       },
       {
-        name: TEAL_400,
-        value: 'oklch(0.777 0.152 181.912)',
+        name: MUTED,
+        value: 'oklch(0.556 0 0)',
         scheme: 'any',
         condition: '',
         roles: ['color'],
@@ -312,39 +291,48 @@ describe('a colour the design states is read against the colour the page paints'
 
   const KIT_BLUE: Color = {r: 59, g: 130, b: 246, a: 1, token: null}
 
-  const BLUE_VARIABLE = 'color/blue/500'
+  const KIT_GRAY: Color = {r: 75, g: 85, b: 99, a: 1, token: null}
 
-  const TINTED_BLUE = 'oklab(0.623 -0.0378 -0.2106 / 0.1)'
+  const BLUE_VARIABLE = 'other-colors/blue/blue-500-10'
 
-  const TINTS_BLUE = `color-mix(in oklab, var(${BLUE_500}) 10%, transparent)`
+  const GRAY_VARIABLE = 'gray/gray-500'
 
-  const TINTED_TEAL = 'oklab(0.777 -0.1519 -0.0051 / 0.2)'
+  const TINTED_BLUE = 'oklab(0.623 -0.0378409 -0.210628 / 0.1)'
 
-  const TINTS_TEAL = `color-mix(in oklab, var(${TEAL_400}) 20%, transparent)`
+  const RENDERED_MUTED = 'oklch(0.556 0 0)'
 
-  const boundTo = (variable: string | null): readonly FomPaint[] => [
-    {layer: 'solid', color: {...KIT_BLUE, token: variable}},
+  const boundTo = (colour: Color, variable: string | null): readonly FomPaint[] => [
+    {layer: 'solid', color: {...colour, token: variable}},
   ]
 
-  it('says nothing where the fill is bound to the very variable the page writes its colour with, and still measures the distance where nothing is bound', () => {
-    const paired = read({
-      fills: boundTo(BLUE_VARIABLE),
+  const apart = (design: Color, renders: string): number =>
+    deltaE2000(readLab(readComponents(design)) ?? ORIGIN, readLab(renders) ?? ORIGIN)
+
+  it('says nothing where a bound fill and the page are one notation of one token apart, and still departs where the same two colours are bound to nothing', () => {
+    const {flatAreaDeltaE2000, boundNotationDeltaE2000} = MEASURED_TOLERANCES.color
+    const drift = apart(KIT_BLUE, TINTED_BLUE)
+
+    expect(
+      drift,
+      'a notation of a token is further off than the flat floor, which is why distance alone reads it as a departure',
+    ).toBeGreaterThan(flatAreaDeltaE2000)
+    expect(
+      drift,
+      'and no further off than the floor a binding is measured at, which is why the binding settles it',
+    ).toBeLessThanOrEqual(boundNotationDeltaE2000)
+
+    const bound = read({
+      fills: boundTo(KIT_BLUE, BLUE_VARIABLE),
       properties: {'background-color': TINTED_BLUE},
-      declarations: {'background-color': TINTS_BLUE},
       dialect: TAILWIND_FOUR,
     })
 
-    expect(
-      deltaE2000(readLab(readComponents(KIT_BLUE)) ?? ORIGIN, readLab(TINTED_BLUE) ?? ORIGIN),
-      'the two notations of one token measure further apart than the colour floor, which is why distance cannot settle this',
-    ).toBeGreaterThan(MEASURED_TOLERANCES.color.flatAreaDeltaE2000)
-    expect(paired.hints).toEqual([])
-    expect(paired.deltas).toEqual([])
+    expect(bound.hints).toEqual([])
+    expect(bound.deltas).toEqual([])
 
     const unbound = read({
-      fills: boundTo(null),
+      fills: boundTo(KIT_BLUE, null),
       properties: {'background-color': TINTED_BLUE},
-      declarations: {'background-color': TINTS_BLUE},
       dialect: TAILWIND_FOUR,
     })
 
@@ -354,35 +342,28 @@ describe('a colour the design states is read against the colour the page paints'
     expect(unbound.deltas).toMatchObject([{honoured: 'violated', observed: TINTED_BLUE}])
   })
 
-  it('departs in the name of the variable where the fill is bound and the page writes another token, and says the binding settled nothing where it states an identifier alone', () => {
-    const crossed = read({
-      fills: boundTo(BLUE_VARIABLE),
-      properties: {'background-color': TINTED_TEAL},
-      declarations: {'background-color': TINTS_TEAL},
+  it('still departs where a bound fill is further off than one notation of one token, and names the variable and the floor it was measured at', () => {
+    const {boundNotationDeltaE2000} = MEASURED_TOLERANCES.color
+
+    expect(
+      apart(KIT_GRAY, RENDERED_MUTED),
+      'two design systems that name a colour alike state different colours, and that distance is what a binding must not swallow',
+    ).toBeGreaterThan(boundNotationDeltaE2000)
+
+    const built = read({
+      fills: boundTo(KIT_GRAY, GRAY_VARIABLE),
+      properties: {'background-color': RENDERED_MUTED},
       dialect: TAILWIND_FOUR,
     })
-
-    expect(crossed.hints).toMatchObject([
-      {kind: 'paint', stack: [{layer: 'solid', color: {token: BLUE_500, as: `var(${BLUE_500})`}}]},
-    ])
-    expect(crossed.deltas).toMatchObject([{honoured: 'violated', observed: TINTED_TEAL}])
-
-    const unnamed = read({
-      fills: boundTo('VariableID:7:9'),
-      properties: {'background-color': TINTED_BLUE},
-      declarations: {'background-color': TINTS_BLUE},
-      dialect: TAILWIND_FOUR,
-    })
-    const [escaped] = unnamed.hints
+    const [escaped] = built.hints
     const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
 
-    expect(why, 'a binding that states an identifier and no name is unread, and the answer says so').toContain(
-      'the design binds background-color to the Figma variable VariableID:7:9',
-    )
-    expect(why, 'an unread binding is not an agreement, so the distance comparison still answers').toContain(
-      'compared by distance instead',
-    )
-    expect(unnamed.deltas).toMatchObject([{honoured: 'violated', observed: TINTED_BLUE}])
+    expect(why, 'the remedy is the variable the design bound, not the hex it happens to state').toContain(GRAY_VARIABLE)
+    expect(
+      why,
+      'and the answer says which floor the two were measured at, so the reader can tell a binding was read',
+    ).toContain(`compared at ${String(boundNotationDeltaE2000)} delta E`)
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED_MUTED}])
   })
 
   it('says nothing where the page has no colour to read, rather than reporting a difference against nothing', () => {

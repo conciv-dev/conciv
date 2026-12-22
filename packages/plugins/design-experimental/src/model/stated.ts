@@ -30,8 +30,7 @@ export type Stated = {
     readonly design: Components
     readonly page: string
     readonly surface: Surface
-    readonly bound: string | null
-    readonly names: readonly string[]
+    readonly variable: string | null
   } | null
   readonly words: Words | null
 }
