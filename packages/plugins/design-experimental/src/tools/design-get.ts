@@ -57,7 +57,7 @@ export const designGetTool = (input: {
       const declared = yield* (yield* Vocabulary).boundaries()
       const links = readDesignRefs(args.design)
       const [unlinked] = links.unlinked
-      if (unlinked !== undefined) return yield* Effect.fail(designErrors.LINK_UNREAD({link: unlinked}))
+      if (unlinked !== undefined) return yield* Effect.fail(designErrors.LINK_UNREAD({design: unlinked}))
       const designs = links.refs
       const [primary] = designs
       if (primary === undefined) return yield* Effect.fail(designErrors.NAMED_NO_FRAME())

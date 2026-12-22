@@ -9,9 +9,9 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
   },
   LINK_UNREAD: {
     status: 400,
-    message: ({link}: {link: string}) => `the design ${link} is not a link a Figma node can be read from`,
-    why: 'A design target is a Figma URL. A value that is not one names neither a file nor a node, and reading it as the document root would state a design the call never gave and pair the page against the whole document.',
-    fix: 'Pass the Figma URL of the frame on its own, with no quotes around it, then call design_get again.',
+    message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,
+    why: 'A design is either a file key, which names a design the store already holds, or a Figma URL, which names the node in its node-id. A link with no readable node names neither, and reading it as the document root would state a design the call never gave and pair the page against the whole document.',
+    fix: 'Pass the Figma URL of the frame, with its node-id and no quotes around it, then call design_get again.',
   },
   NAMED_NO_FRAME: {
     status: 400,
