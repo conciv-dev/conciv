@@ -62,6 +62,8 @@ const readEdits = (page: LabelledPage): readonly Edit[] => {
 export type Measured = {
   readonly score: PageScore
   readonly recall: number
+  readonly seatsAcrossFamilies: number
+  readonly goldDroppedWithinAFamily: number
   readonly dropped: number
   readonly fitted: FittedText
   readonly dependence: Dependence
@@ -71,6 +73,34 @@ type Ablated = {
   readonly strategy: TextStrategy
   readonly measured: readonly Measured[]
 }
+
+const readFamilySeats = (input: {
+  readonly left: readonly Sided[]
+  readonly rightByAddress: ReadonlyMap<string, Sided>
+  readonly candidacy: Candidacy
+}): number =>
+  input.left.reduce(
+    (across, one) =>
+      across +
+      input.candidacy.of(one.ref).filter((ref) => {
+        const other = input.rightByAddress.get(address(ref))
+        return other !== undefined && other.placement.family !== one.placement.family
+      }).length,
+    0,
+  )
+
+const readDroppedWithinAFamily = (input: {
+  readonly page: LabelledPage
+  readonly leftByKey: ReadonlyMap<string, Sided>
+  readonly rightByAddress: ReadonlyMap<string, Sided>
+  readonly reachable: ReadonlySet<string>
+}): number =>
+  input.page.gold.filter((link) => {
+    if (input.reachable.has(`${link.left.key}|${link.right.key}`)) return false
+    const one = input.leftByKey.get(link.left.key)
+    const other = input.rightByAddress.get(address(link.right))
+    return one !== undefined && other !== undefined && one.placement.family === other.placement.family
+  }).length
 
 const readSamples = (input: {
   readonly page: LabelledPage
@@ -103,6 +133,9 @@ export const measurePage = async (input: {
 }): Promise<Measured> => {
   const {page, strategy} = input
   const left = readPlaced(page.left)
+  const right = readPlaced(page.right)
+  const rightByAddress = new Map(right.map((sided) => [address(sided.ref), sided]))
+  const leftByKey = new Map(left.map((sided) => [sided.ref.key, sided]))
   const candidacy = await Effect.runPromise(
     nearestCandidates({left: page.left, right: page.right, keep: CANDIDATES_KEPT}),
   )
@@ -117,7 +150,6 @@ export const measurePage = async (input: {
   )
   const [score] = report.perPage
   if (score === undefined) throw new Error(`the bench scored no page for ${page.page}`)
-  const right = readPlaced(page.right)
   const fitted = fitTermsWith({
     left,
     right,
@@ -130,6 +162,8 @@ export const measurePage = async (input: {
   return {
     score,
     recall: held / page.gold.length,
+    seatsAcrossFamilies: readFamilySeats({left, rightByAddress, candidacy}),
+    goldDroppedWithinAFamily: readDroppedWithinAFamily({page, leftByKey, rightByAddress, reachable}),
     dropped: candidacy.dropped,
     fitted,
     dependence: measureDependence(readSamples({page, left, right, candidacy, fitted})),
