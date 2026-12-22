@@ -1,20 +1,28 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
-import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
+import {findingsAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
+import {designErrors} from '../errors/errors.js'
 import type {Edge} from '../model/edge.js'
+import type {FomNode} from '../model/nodes.js'
+import type {Tree} from '../model/tree.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
-import {readHints} from '../hints/hint-reader.js'
-import type {Hint} from '../hints/hint.js'
-import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
-import {readDesignRef} from './design-link.js'
-import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
+import {readDesignRefs} from './design-link.js'
+import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
-import {GetInputSchema, GetOutputSchema, RegionSchema, type GetOutput, type IntervalFindings} from './schemas.js'
+import {
+  GetInputSchema,
+  GetOutputSchema,
+  RegionSchema,
+  type DesignRef,
+  type GetOutput,
+  type IntervalFindings,
+  type Region,
+} from './schemas.js'
 import {readPlaces} from './source-place.js'
 import {readScored, readPins, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
@@ -23,7 +31,13 @@ import type {Targets} from './targets.js'
 
 const NO_EDGES: readonly Edge[] = []
 
-const NO_HINTS: readonly Hint[] = []
+const regionOfFrame = (input: {
+  readonly asked: Region | null
+  readonly frame: {readonly design: DesignRef; readonly tree: Tree<FomNode>}
+}): Region =>
+  input.asked !== null && input.asked.key in input.frame.tree.byKey
+    ? input.asked
+    : RegionSchema.parse({model: 'fom', key: input.frame.design.node})
 
 const DESCRIPTION =
   'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame. served says which door answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in. unread says what the door that answered could not read: how is bounded when the call was cut short by the deadline it states, refused when the door said no, and unreadable when it answered with nothing a reader could use, so a thin design is never mistaken for a design that states nothing.'
@@ -41,11 +55,13 @@ export const designGetTool = (input: {
   execute: (args, context) =>
     Effect.gen(function* () {
       const declared = yield* (yield* Vocabulary).boundaries()
-      const design = readDesignRef(args.design)
+      const designs = readDesignRefs(args.design)
+      const [primary] = designs
+      if (primary === undefined) return yield* Effect.fail(designErrors.NAMED_NO_FRAME())
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
       const settled = yield* settleTarget({
         session: context.sessionId,
-        design,
+        designs,
         document: args.document,
         page,
         region: args.region,
@@ -54,49 +70,23 @@ export const designGetTool = (input: {
         deadline: GET_DEADLINE,
         reread: args.reread === true,
       })
-      yield* input.targets.remember({route: page.route, design})
+      yield* input.targets.remember({route: page.route, designs})
       const store = yield* MappingStore
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spoken()
-      const region = args.region ?? RegionSchema.parse({model: 'fom', key: design.node})
-      const unit = settled.design === null ? null : fitUnit(readStatedSpacings(settled.design))
-      const tree = settled.design
-      const intervals: readonly IntervalFindings[] = yield* Effect.sync(() =>
-        tree === null
-          ? []
-          : designAtIntervals({design: tree, readings: settled.readings}).map((at) => {
-              const read =
-                at.design === null
-                  ? NO_HINTS
-                  : comparedAt({
-                      hints: readHints({
-                        design: at.design,
-                        page: at.measured.dom,
-                        cssom: at.measured.cssom,
-                        mapping: settled.value,
-                        dialect,
-                        resolver,
-                        unit,
-                        region,
-                      }),
-                      unevaluable: at.unevaluable,
-                    })
-              const expressible = readExpressible(read)
-              return {
-                interval: at.interval,
-                width: at.width,
-                unevaluable: [...at.unevaluable],
-                hints: [...expressible.hints],
-                unexpressible: [...expressible.unexpressible],
-              }
-            }),
+      const framed = yield* Effect.sync(() =>
+        settled.frames.map((frame) => {
+          const region = regionOfFrame({asked: args.region, frame})
+          return {region, intervals: findingsAtIntervals({frame, dialect, resolver, region})}
+        }),
       ).pipe(Effect.withSpan('design.hints'))
+      const intervals: readonly IntervalFindings[] = framed.flatMap((frame) => frame.intervals)
       yield* sayUnevaluable(intervals)
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)
       const hints = unionOfIntervals(intervals)
-      const related = yield* store.read({route: page.route, design})
+      const related = yield* store.read({route: page.route, design: primary})
       const places = yield* readPlaces({
         hints,
         stamps: settled.stamps,
@@ -105,13 +95,11 @@ export const designGetTool = (input: {
         openings: store.openings,
       })
       const output: GetOutput = {
-        design,
-        regions: [
-          {
-            region,
-            verdict: scorer.verdict(readScored({mapping: settled.value, complete: settled.complete, deltas: []})),
-          },
-        ],
+        design: primary,
+        regions: settled.frames.map((frame, at) => ({
+          region: framed[at]?.region ?? regionOfFrame({asked: args.region, frame}),
+          verdict: scorer.verdict(readScored({mapping: frame.value, complete: frame.complete, deltas: []})),
+        })),
         hints: [...hints],
         unexpressible: [...unexpressible],
         intervals: [...intervals],

@@ -1,10 +1,17 @@
 import {z} from 'zod'
 
-export const IntervalEdgeSchema = z.enum(['range', 'declared', 'declared-unproved', 'bisected'])
+export const IntervalEdgeSchema = z.enum(['range', 'declared', 'declared-unproved', 'bisected', 'unestablished'])
 
 export type IntervalEdge = z.infer<typeof IntervalEdgeSchema>
 
 export type WidthRange = {readonly from: number; readonly to: number}
+
+export const WidthBandSchema = z.strictObject({
+  from: z.number().int().nonnegative(),
+  to: z.number().int().positive().nullable(),
+})
+
+export type WidthBand = z.infer<typeof WidthBandSchema>
 
 export const WidthRunSchema = z.strictObject({
   from: z.number().int().positive(),
@@ -35,6 +42,9 @@ const UNPROBED = 'the page would not lay out at a width this interval needed, so
 
 const SPENT =
   'the page changed structure more often than this call had probes left to pin, so the rest is unestablished'
+
+const SHARED =
+  'the page changed structure more often than this interval had its share of the probes to pin, and the call kept the rest for the intervals after it, so this one is unestablished'
 
 const ONE_PIXEL = 1
 
@@ -110,6 +120,40 @@ export const widthRange = (input: {readonly within: WidthRange; readonly widths:
   to: Math.max(input.within.to, ...input.widths),
 })
 
+type Spend = {count: number}
+
+const sparely = (input: {
+  readonly probe: WidthPrint
+  readonly held: ReadonlyMap<number, string>
+  readonly taken: Spend
+  readonly share: number
+  readonly before: number
+}): WidthPrint => {
+  const overran = (): boolean => input.taken.count - input.before >= input.share
+  return async (width) => (overran() && input.held.get(width) === undefined ? null : input.probe(width))
+}
+
+const cutsOfRun = async (input: {
+  readonly run: WidthRange
+  readonly held: ReadonlyMap<number, string>
+  readonly probe: WidthPrint
+}): Promise<readonly number[] | null> => {
+  const printLo = input.held.get(input.run.from)
+  const printHi = input.held.get(input.run.to)
+  if (printLo === undefined || printHi === undefined) return null
+  return cutsWithin({lo: input.run.from, hi: input.run.to, printLo, printHi, probe: input.probe})
+}
+
+const gaveUpBecause = (input: {
+  readonly taken: Spend
+  readonly budget: number
+  readonly share: number
+  readonly before: number
+}): string => {
+  if (input.taken.count >= input.budget) return SPENT
+  return input.taken.count - input.before >= input.share ? SHARED : UNPROBED
+}
+
 export const establishIntervals = async (input: {
   readonly range: WidthRange
   readonly boundaries: readonly number[]
@@ -117,7 +161,7 @@ export const establishIntervals = async (input: {
   readonly print: WidthPrint
 }): Promise<IntervalSearch> => {
   const held = new Map<number, string>()
-  const taken = {count: NONE}
+  const taken: Spend = {count: NONE}
   const probe = async (width: number): Promise<string | null> => {
     const seen = held.get(width)
     if (seen !== undefined) return seen
@@ -134,15 +178,12 @@ export const establishIntervals = async (input: {
     await probe(run.from)
     if (run.to !== run.from) await probe(run.to)
   }
-  for (const run of runs) {
-    const printLo = held.get(run.from) ?? null
-    const printHi = held.get(run.to) ?? null
-    const inner =
-      printLo === null || printHi === null
-        ? null
-        : await cutsWithin({lo: run.from, hi: run.to, printLo, printHi, probe})
+  for (const [at, run] of runs.entries()) {
+    const share = Math.ceil((input.budget - taken.count) / (runs.length - at))
+    const before = taken.count
+    const inner = await cutsOfRun({run, held, probe: sparely({probe, held, taken, share, before})})
     if (inner === null) {
-      unestablished.push({...run, reason: taken.count >= input.budget ? SPENT : UNPROBED})
+      unestablished.push({...run, reason: gaveUpBecause({taken, budget: input.budget, share, before})})
       continue
     }
     intervals.push(

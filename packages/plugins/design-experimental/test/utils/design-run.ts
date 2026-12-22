@@ -649,7 +649,7 @@ const runDesign = (spoken: Spoken) =>
     const input = spoken.run
     const settled = yield* settleTarget({
       session: SessionId.make('ses_corpus'),
-      design: input.design,
+      designs: [input.design],
       document: null,
       page: {route: input.route, tab: CORPUS_TAB},
       region: null,

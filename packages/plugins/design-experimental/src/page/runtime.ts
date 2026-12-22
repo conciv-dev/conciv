@@ -44,11 +44,11 @@ const readRoot = (input: {
   }
 }
 
-const degenerate = (width: number): WidthRun => ({
+const unestablished = (width: number): WidthRun => ({
   from: width,
   to: width,
-  fromEdge: 'range',
-  toEdge: 'range',
+  fromEdge: 'unestablished',
+  toEdge: 'unestablished',
 })
 
 const pageRoute = (): string => `${location.pathname}${location.search}`
@@ -97,7 +97,7 @@ export const measurePage = async (input: MeasureInput, page: PageTools): Promise
   }
   const fallback = instead ?? range.from
   if (measured.length === NOTHING && refusals.length > NOTHING)
-    measured.push(readRoot({root: document.body, width: fallback, interval: degenerate(fallback), taken: LIVE}))
+    measured.push(readRoot({root: document.body, width: fallback, interval: unestablished(fallback), taken: LIVE}))
   const budget = MEASURE_REPLY_CEILING.bytes - framed(refusals, search.probes)
   const sent = statedIntervals({readings: measured, budget, instead})
   refusals.push(...sent.unserved)

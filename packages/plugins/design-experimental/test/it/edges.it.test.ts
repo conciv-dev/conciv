@@ -47,7 +47,7 @@ describe('every edge kind the pipeline declares is produced by a run and answere
         if (input.openings !== null) yield* store.keep({file: FILE, keyed: input.openings})
         const settled = yield* settleTarget({
           session: SessionId.make('ses_corpus'),
-          design: DESIGN,
+          designs: [DESIGN],
           document: null,
           page: {route: ROUTE, tab: CORPUS_TAB},
           region: null,
@@ -144,7 +144,7 @@ describe('a run whose naming solve does not reach every node it listed', () => {
         yield* store.keep({file: FILE, keyed: authored})
         return yield* settleTarget({
           session: SessionId.make('ses_corpus'),
-          design: DESIGN,
+          designs: [DESIGN],
           document: null,
           page: {route: ROUTE, tab: CORPUS_TAB},
           region: null,

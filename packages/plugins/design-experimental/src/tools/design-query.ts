@@ -100,8 +100,8 @@ export const designQueryTool = (input: {
   output: QueryOutputSchema,
   execute: (args) =>
     Effect.gen(function* () {
-      const design = yield* input.targets.recall(args.route)
-      if (design === null) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: args.route}))
+      const [design] = yield* input.targets.recall(args.route)
+      if (design === undefined) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: args.route}))
       const store = yield* MappingStore
       const target = {route: args.route, design, ...asQuery(args)}
       const taken = yield* swept({store: yield* ImageStore, from: args.from, sweep: args.sweep})

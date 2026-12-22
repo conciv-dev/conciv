@@ -6,7 +6,7 @@ import {EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {ServedSchema, UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
-import {WidthRunSchema} from '../page/intervals.js'
+import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
 import {UnexpressibleSchema} from './expressible.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
@@ -70,6 +70,8 @@ const PastedSchema = z.unknown()
 export type Pasted = z.infer<typeof PastedSchema>
 
 const IntervalFindingsSchema = z.strictObject({
+  design: DesignRefSchema,
+  governs: WidthBandSchema,
   interval: WidthRunSchema,
   width: z.number().int().nonnegative(),
   hints: z.array(HintSchema),
@@ -85,7 +87,7 @@ const nothingPendingWhenComplete = (answer: {complete: boolean; pending: readonl
 const COMPLETE_MEANS_NOTHING_PENDING = 'a complete answer lists nothing pending'
 
 export const GetInputSchema = z.object({
-  design: z.string().trim().min(1),
+  design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
   page: PageRefSchema.nullable(),
   region: RegionSchema.nullable(),
   document: PastedSchema.nullable(),

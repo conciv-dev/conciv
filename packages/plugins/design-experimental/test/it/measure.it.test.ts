@@ -26,7 +26,7 @@ describe('a page the width the design states cannot be served at', () => {
     const settled = await Effect.runPromise(
       settleTarget({
         session: SessionId.make('ses_corpus'),
-        design: DESIGN,
+        designs: [DESIGN],
         document: DOCUMENT,
         page: PAGE,
         region: null,
