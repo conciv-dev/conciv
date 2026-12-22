@@ -40,7 +40,7 @@ const regionOfFrame = (input: {
     : RegionSchema.parse({model: 'fom', key: input.frame.design.node})
 
 const DESCRIPTION =
-  'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame. served says which door answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in. unread says what the door that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a door that states nothing about it: how is bounded when the call was cut short by the deadline it states, refused when the door said no, unreadable when it answered with nothing a reader could use, and uncarried when the call answered in full and its answer does not carry that fact at all, which is how the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts the REST API reads. An empty list means the door that answered carried every fact it is asked for, so silence and agreement are different answers here.'
+  'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame. served says which door answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in. unread says what the door that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a door that states nothing about it: how is bounded when the call was cut short by the deadline it states, refused when the door said no, unreadable when it answered with no content at all, unshaped when it answered in a shape this door does not read that fact from, naming that shape in shape, unparsed when it answered code the parser refused, naming the first thing it refused in detail, unasked when this door did not make the call because the design names a node that call cannot be asked about, which is the document root a Figma link that names no node resolves to, and uncarried when the call answered in full and its answer does not carry that fact at all, which is how the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts the REST API reads. An empty list means the door that answered carried every fact it is asked for, so silence and agreement are different answers here.'
 
 export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
@@ -55,7 +55,10 @@ export const designGetTool = (input: {
   execute: (args, context) =>
     Effect.gen(function* () {
       const declared = yield* (yield* Vocabulary).boundaries()
-      const designs = readDesignRefs(args.design)
+      const links = readDesignRefs(args.design)
+      const [unlinked] = links.unlinked
+      if (unlinked !== undefined) return yield* Effect.fail(designErrors.LINK_UNREAD({link: unlinked}))
+      const designs = links.refs
       const [primary] = designs
       if (primary === undefined) return yield* Effect.fail(designErrors.NAMED_NO_FRAME())
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})

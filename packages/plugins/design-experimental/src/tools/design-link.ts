@@ -11,12 +11,19 @@ const readNode = (link: URL): string => {
   return node === null || node === '' ? DOCUMENT_NODE : node.replace('-', ':')
 }
 
-export const readDesignRefs = (design: string | readonly string[]): readonly DesignRef[] =>
-  (typeof design === 'string' ? [design] : design).map((one) => readDesignRef(one))
+export type ReadLinks = {readonly refs: readonly DesignRef[]; readonly unlinked: readonly string[]}
 
-const readDesignRef = (design: string): DesignRef => {
+export const readDesignRefs = (design: string | readonly string[]): ReadLinks => {
+  const read = (typeof design === 'string' ? [design] : design).map((one) => ({given: one, ref: readDesignRef(one)}))
+  return {
+    refs: read.flatMap((one) => (one.ref === null ? [] : [one.ref])),
+    unlinked: read.flatMap((one) => (one.ref === null ? [one.given] : [])),
+  }
+}
+
+const readDesignRef = (design: string): DesignRef | null => {
   const link = URL.parse(design)
-  if (link === null) return DesignRefSchema.parse({file: design, node: DOCUMENT_NODE})
+  if (link === null) return null
   const segments = link.pathname.split('/').filter((segment) => segment !== '')
   return DesignRefSchema.parse({file: segments[KEY_SEGMENT] ?? design, node: readNode(link)})
 }
