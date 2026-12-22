@@ -83,10 +83,10 @@ const IntervalFindingsSchema = z.strictObject({
 
 export type IntervalFindings = z.infer<typeof IntervalFindingsSchema>
 
-const nothingPendingWhenComplete = (answer: {complete: boolean; pending: readonly unknown[]}) =>
-  !answer.complete || answer.pending.length === 0
+const nothingPendingWhenFinished = (answer: {finished: boolean; pending: readonly unknown[]}) =>
+  !answer.finished || answer.pending.length === 0
 
-const COMPLETE_MEANS_NOTHING_PENDING = 'a complete answer lists nothing pending'
+const FINISHED_MEANS_NOTHING_PENDING = 'an answer that finished the work it set out to do lists nothing pending'
 
 export const GetInputSchema = z.object({
   design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
@@ -106,14 +106,14 @@ export const GetOutputSchema = z
     places: z.array(SourcedTargetSchema),
     unpaired: z.array(RefSchema),
     pins: z.number().int().nonnegative(),
-    complete: z.boolean(),
+    finished: z.boolean(),
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
     served: ServedSchema.nullable(),
   })
-  .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
+  .refine(nothingPendingWhenFinished, FINISHED_MEANS_NOTHING_PENDING)
 
 export type GetOutput = z.infer<typeof GetOutputSchema>
 
@@ -424,13 +424,13 @@ export const CheckOutputSchema = z
     pixels: LookedSchema,
     pictures: PicturesHeldSchema,
     unpaired: z.array(RefSchema),
-    complete: z.boolean(),
+    finished: z.boolean(),
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
     served: ServedSchema.nullable(),
   })
-  .refine(nothingPendingWhenComplete, COMPLETE_MEANS_NOTHING_PENDING)
+  .refine(nothingPendingWhenFinished, FINISHED_MEANS_NOTHING_PENDING)
 
 export type CheckOutput = z.infer<typeof CheckOutputSchema>
