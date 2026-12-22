@@ -137,13 +137,8 @@ export const LookedUnreadSchema = z.strictObject({
   reason: z.string().min(1),
 })
 
-const lookedThatTookNoShotSaysWhy = (looked: {
-  page: string | null
-  design: string | null
-  unread: readonly unknown[]
-}) => (looked.page !== null && looked.design !== null) || looked.unread.length > 0
-
-export type LookedUnread = z.infer<typeof LookedUnreadSchema>
+const lookedThatComparedNothingSaysWhy = (looked: {compared: unknown; unread: readonly unknown[]}) =>
+  looked.compared !== null || looked.unread.length > 0
 
 const LookedComparedSchema = z.strictObject({
   region: LookedBoxSchema,
@@ -168,7 +163,10 @@ export const LookedSchema = z
     unattributed: z.array(LookedDifferenceSchema),
     unread: z.array(LookedUnreadSchema),
   })
-  .refine(lookedThatTookNoShotSaysWhy, 'a comparison that took no shot says why, rather than reporting no difference')
+  .refine(
+    lookedThatComparedNothingSaysWhy,
+    'an answer that states no comparison and reports no difference says why, rather than saying nothing at all',
+  )
   .refine(
     differenceNamesTheRegionItWasFoundIn,
     'a difference names the region it was found in, rather than standing on a comparison the answer does not state',

@@ -70,7 +70,7 @@ describe('the picture Figma renders of a design node', () => {
       const shoot = figmaShoot(cached)
       return yield* Effect.forEach(
         Array.from({length: input.reads}, () => DESIGN),
-        (ref) => shoot({ref, scale: SCALE, deadline: SHOT_DEADLINE}),
+        (ref) => shoot({ref, scale: SCALE, statedWidth: null, deadline: SHOT_DEADLINE}),
       )
     }).pipe(
       Effect.provide(storeDbLayer(input.storage).pipe(Layer.provideMerge(NodeFileSystem.layer))),

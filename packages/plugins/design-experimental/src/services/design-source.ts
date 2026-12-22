@@ -14,6 +14,7 @@ export type DesignSource = {
   readonly shoot: (input: {
     readonly ref: DesignRef
     readonly scale: number
+    readonly statedWidth: number | null
     readonly deadline: Deadline
   }) => Effect.Effect<Exported>
 }

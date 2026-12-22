@@ -36,8 +36,19 @@ describe('the tool schemas', () => {
     expect(CheckOutputSchema.safeParse(output).success).toBe(true)
     expect(
       CheckOutputSchema.safeParse({...output, pixels: {...output.pixels, unread: []}}).success,
-      'a comparison that took no shot and gives no reason is refused',
+      'an answer that states no comparison and gives no reason is refused',
     ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {
+          ...output.pixels,
+          compared: {region: {x: 0, y: 0, w: 8, h: 5}, outside: {page: 0, design: 0}},
+          unread: [],
+        },
+      }).success,
+      'a comparison the answer states stands with neither picture kept, because keeping one is a side effect of comparing them',
+    ).toBe(true)
     expect(
       CheckOutputSchema.safeParse({
         ...output,
