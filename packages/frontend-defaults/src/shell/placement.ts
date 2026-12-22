@@ -206,13 +206,14 @@ function createPlacement(): Placement {
     on(
       panelOpen,
       (open) => {
+        const keepsFocus = panel.takeCloseKeepsFocus()
         const widget = panel.widget()
         if (open) {
           pending = false
           held = widget ? hostFocusTarget(widget) : null
           return
         }
-        if (panel.closeKeepsFocus() || landingKeepsFocus()) return
+        if (keepsFocus || landingKeepsFocus()) return
         const timer = setTimeout(release())
         onCleanup(() => clearTimeout(timer))
       },

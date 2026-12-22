@@ -16,7 +16,7 @@ import {usePreferences, useSettings} from '../app/preferences-provider.js'
 type PanelCommands = {
   openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
   closePanel: (keepsFocus?: boolean) => Promise<void>
-  closeKeepsFocus: () => boolean
+  takeCloseKeepsFocus: () => boolean
   verbs: PanelDefinition
 }
 
@@ -79,9 +79,12 @@ function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelComma
   const closePanel = (keepsFocus = false): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
     keeping = keepsFocus
-    return closePanelAddress(router).finally(() => {
-      keeping = false
-    })
+    return closePanelAddress(router)
+  }
+  const takeCloseKeepsFocus = (): boolean => {
+    const keeps = keeping
+    keeping = false
+    return keeps
   }
   const verbs: PanelDefinition = {
     open: () => {
@@ -94,7 +97,7 @@ function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelComma
     },
     toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),
   }
-  return {openPanel, closePanel, closeKeepsFocus: () => keeping, verbs}
+  return {openPanel, closePanel, takeCloseKeepsFocus, verbs}
 }
 
 export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
