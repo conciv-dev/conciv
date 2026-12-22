@@ -17,7 +17,7 @@ const HubOriginSchema = z.object({
 
 const HubHarnessKindSchema = z.enum(INIT_HARNESS_IDS).nullable().catch(null)
 
-type HubOrigin = {client: string | null; harnessKind: InitHarnessId | null}
+export type HubOrigin = {client: string | null; harnessKind: InitHarnessId | null}
 
 type CallMarker = z.infer<typeof OutsideCallMetadataSchema> | null
 
