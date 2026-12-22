@@ -65,3 +65,31 @@ They cannot be compared. The design door exports a node with its long side cappe
 cover their frames at 0.711x, 0.757x, 0.711x and 0.501x, while every page picture was taken at 1x. Pixel n of one
 is not pixel n of the other, so a graded run states no comparison and no difference: it cuts each side at its own
 box instead, and every finding carries the two crops and the sentence saying why there is no third.
+
+## What it would take for them to be comparable
+
+The disagreement is in the recording, not in the raster. The page capture takes a scale the whole way down —
+`PageShots.read({scale})` in `src/services/page-shots.ts`, carried as `{key, scale}` through
+`src/shots/page-shots.ts:41`, validated by `ShotInputSchema` in `src/page/shot.ts:10`, and handed to snapdom as
+`dpr: scale` at `src/page/shot.ts:55`. snapdom sizes its canvas by that factor and draws the serialised document
+into it, so the browser lays out and rasterises glyphs at the target size through the text renderer: a page asked
+for 0.711x is rendered at 0.711x, never shrunk from a bigger bitmap. `src/check/pixels.ts` asks for exactly that,
+the design's own scale, which is why a live run compares and answers a difference image.
+
+These four recordings predate that: each was taken at 1x and `playground-shots.ts` hands back the one scale it
+holds, whatever scale the check asks for. A recording cannot be re-rasterised — bringing a 1x picture down to
+0.711x resamples pixels that were drawn at another size, which measures the resampler and not the page — so the
+fix is to record them again, through the same capture path, with the scale of the export beside each:
+
+| pair              | taken at 1x | at the export's scale | pixels |
+| ----------------- | ----------- | --------------------- | ------ |
+| `pricing-01-1440` | 1440x900    | 0.711x, 1024x640      | 50.6%  |
+| `pricing-01-375`  | 375x1376    | 0.757x, 284x1042      | 57.4%  |
+| `pricing-02-1440` | 1440x949    | 0.711x, 1024x675      | 50.6%  |
+| `pricing-02-375`  | 375x2099    | 0.501x, 188x1052      | 25.1%  |
+
+Re-recording costs the repository nothing: the four pictures are 536 KB today over 3.97 M pixels, and at the
+export scales they cover 1.84 M pixels, so the half of each picture that goes is bytes the repository stops
+carrying. The run has to be taken the way these were — the browser at the pair's own width, the design door
+reached for the export the scale is read from — and until it is, a graded finding carries its two sides cut apart
+rather than a comparison nobody should trust.
