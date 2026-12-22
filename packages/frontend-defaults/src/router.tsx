@@ -18,8 +18,7 @@ import {useLogin, type Login} from './app/login-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
-import {RouteError} from './shell/route-error.js'
-import {SessionNotFound} from './shell/session-not-found.js'
+import {RouteError, SessionNotFound} from './shell/route-error.js'
 import {ownedInvalidate} from './lib/navigate.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
