@@ -112,6 +112,11 @@ export type Uncovered = {
   readonly seen: readonly Named[]
 }
 
+export type Spanned = {
+  readonly least: number
+  readonly most: number
+}
+
 export type RunGrade = {
   readonly route: string
   readonly width: number
@@ -124,6 +129,8 @@ export type RunGrade = {
   readonly false: number
   readonly ambiguous: number
   readonly ambiguousFalse: number
+  readonly ambiguousMembers: number
+  readonly ambiguousReal: Spanned
   readonly reported: readonly Named[]
   readonly gone: readonly Named[]
   readonly unaccounted: readonly Uncovered[]
@@ -183,8 +190,37 @@ const holds = (label: z.infer<typeof LabelledSchema>, departure: Departure): boo
   return namesThisKind
 }
 
-const readLabel = (judged: JudgedRun, departure: Departure): Label | null =>
-  judged.labels.find((label) => holds(label, departure))?.label ?? null
+type Labelled = z.infer<typeof LabelledSchema>
+
+const labelFor = (judged: JudgedRun, departure: Departure): Labelled | undefined =>
+  judged.labels.find((label) => holds(label, departure))
+
+const readLabel = (judged: JudgedRun, departure: Departure): Label | null => labelFor(judged, departure)?.label ?? null
+
+const ambiguousLabels = (judged: JudgedRun): readonly Labelled[] =>
+  judged.labels.filter((label) => label.label === 'ambiguous')
+
+const heldBy = (judged: JudgedRun, label: Labelled, departures: readonly Departure[]): number =>
+  departures.filter((departure) => labelFor(judged, departure) === label).length
+
+const countedFalse = (label: Labelled): number => label.counted?.false ?? NONE
+
+const membersOfAmbiguity = (judged: JudgedRun): number =>
+  ambiguousLabels(judged).reduce((held, label) => held + label.members.length, NONE)
+
+const splitOfAmbiguity = (judged: JudgedRun, departures: readonly Departure[]): Spanned =>
+  ambiguousLabels(judged).reduce<Spanned>(
+    (held, label) => {
+      const judgedFalse = countedFalse(label)
+      const judgedReal = Math.max(NONE, label.members.length - judgedFalse)
+      const reported = Math.min(heldBy(judged, label, departures), judgedFalse + judgedReal)
+      return {
+        least: held.least + Math.max(NONE, reported - judgedFalse),
+        most: held.most + Math.min(reported, judgedReal),
+      }
+    },
+    {least: NONE, most: NONE},
+  )
 
 const counted = (labels: readonly (Label | null)[], named: Label): number =>
   labels.filter((label) => label === named).length
@@ -220,10 +256,9 @@ const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
     wrongNode: counted(labels, 'wrong-node'),
     false: counted(labels, 'false'),
     ambiguous: counted(labels, 'ambiguous'),
-    ambiguousFalse: judged.labels.reduce(
-      (held, label) => held + (label.label === 'ambiguous' ? (label.counted?.false ?? NONE) : NONE),
-      NONE,
-    ),
+    ambiguousFalse: ambiguousLabels(judged).reduce((held, label) => held + countedFalse(label), NONE),
+    ambiguousMembers: membersOfAmbiguity(judged),
+    ambiguousReal: splitOfAmbiguity(judged, departures),
     reported: reportedNow,
     gone: goneFrom(judged, departures),
     unaccounted: uncoveredBy(judged, groups),
@@ -311,6 +346,39 @@ const runLine = (run: RunGrade): string =>
 const predictionLine = (prediction: PredictionGrade): string =>
   `  ${String(prediction.number)} ${prediction.departure}: judged ${prediction.judged}, reads ${prediction.reads}${prediction.missing.length === NONE ? '' : ` (${prediction.missing.join(', ')})`}`
 
+const sumSpans = (runs: readonly RunGrade[], of: (run: RunGrade) => Spanned): Spanned => ({
+  least: summed(runs, (run) => of(run).least),
+  most: summed(runs, (run) => of(run).most),
+})
+
+const shiftedBy = (span: Spanned, by: number): Spanned => ({least: span.least + by, most: span.most + by})
+
+const invertedWithin = (span: Spanned, whole: number): Spanned => ({
+  least: whole - span.most,
+  most: whole - span.least,
+})
+
+const readSpan = (span: Spanned): string =>
+  span.least === span.most ? String(span.least) : `${String(span.least)} to ${String(span.most)}`
+
+export const realSpan = (grade: Grade): Spanned =>
+  shiftedBy(
+    sumSpans(grade.runs, (run) => run.ambiguousReal),
+    summed(grade.runs, (run) => run.real),
+  )
+
+export const falseSpan = (grade: Grade): Spanned =>
+  shiftedBy(
+    invertedWithin(
+      sumSpans(grade.runs, (run) => run.ambiguousReal),
+      summed(grade.runs, (run) => run.ambiguous),
+    ),
+    summed(grade.runs, (run) => run.false),
+  )
+
+const ambiguityLine = (grade: Grade): string =>
+  `  ambiguous ${String(summed(grade.runs, (run) => run.ambiguous))} reported, of which the document's split puts ${readSpan(sumSpans(grade.runs, (run) => run.ambiguousReal))} real: it counts ${String(summed(grade.runs, (run) => run.ambiguousFalse))} of a family of ${String(summed(grade.runs, (run) => run.ambiguousMembers))} false and the rest inside its real total without naming which, so the fold reconciles to real ${readSpan(realSpan(grade))} and false ${readSpan(falseSpan(grade))}`
+
 export const printedGrade = (grade: Grade): readonly string[] => {
   const unaccounted = grade.runs.flatMap((run) => run.unaccounted.map((one) => ({run, one})))
   const gone = grade.runs.flatMap((run) => run.gone.map((one) => ({run, one})))
@@ -323,7 +391,7 @@ export const printedGrade = (grade: Grade): readonly string[] => {
     `findings: ${String(summed(grade.runs, (run) => run.violated))} reported over ${String(summed(grade.runs, (run) => run.causes))} causes (judged ${String(grade.judged.violated)}), where a cause is one hint kind, one design statement and one observed answer, and the fractions below are counted over the places a person judged`,
     ...grade.runs.map(runLine),
     `  real ${String(summed(grade.runs, (run) => run.real))}/${String(grade.judged.real)}, wrong node ${String(summed(grade.runs, (run) => run.wrongNode))}/${String(grade.judged.wrongNode)}, false ${String(summed(grade.runs, (run) => run.false))}/${String(grade.judged.false)}`,
-    `  ambiguous ${String(summed(grade.runs, (run) => run.ambiguous))}: the document counts ${String(summed(grade.runs, (run) => run.ambiguousFalse))} of them false and the remaining ${String(summed(grade.runs, (run) => run.ambiguous - run.ambiguousFalse))} inside its real total without naming which, which reconciles to real ${String(summed(grade.runs, (run) => run.real + run.ambiguous - run.ambiguousFalse))} and false ${String(summed(grade.runs, (run) => run.false + run.ambiguousFalse))}`,
+    ambiguityLine(grade),
     '',
     `gone, of the findings the judgement names: ${String(gone.length)}`,
     ...gone.map(

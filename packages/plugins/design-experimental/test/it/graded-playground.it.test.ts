@@ -1,7 +1,15 @@
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {gradedAgainst, LABELLED_PLAYGROUND, printedGrade, readJudgement, type GradedRun} from '../utils/grade/grade.js'
+import {
+  falseSpan,
+  gradedAgainst,
+  LABELLED_PLAYGROUND,
+  printedGrade,
+  readJudgement,
+  realSpan,
+  type GradedRun,
+} from '../utils/grade/grade.js'
 import {askedThroughTools} from '../utils/grade/through-tools.js'
 import {PLAYGROUND_PAIRS} from '../utils/playground/playground-pair.js'
 
@@ -49,9 +57,9 @@ describe('the playground is graded through the tools an agent calls, against the
     ).toEqual(grade.runs.map(() => true))
 
     const reported = grade.runs.reduce((held, run) => held + run.violated, NONE)
-    const real = grade.runs.reduce((held, run) => held + run.real + run.ambiguous - run.ambiguousFalse, NONE)
+    const real = realSpan(grade)
     const wrongNode = grade.runs.reduce((held, run) => held + run.wrongNode, NONE)
-    const asFalse = grade.runs.reduce((held, run) => held + run.false + run.ambiguousFalse, NONE)
+    const asFalse = falseSpan(grade)
     const unaccounted = grade.runs.flatMap((run) => run.unaccounted)
     const causes = grade.runs.reduce((held, run) => held + run.causes, NONE)
 
@@ -61,16 +69,17 @@ describe('the playground is graded through the tools an agent calls, against the
     ).toBeLessThan(reported)
 
     expect(reported, 'no call reports more than the 115 findings the document scored').toBeLessThanOrEqual(REPORTED)
-    expect(real, 'every finding the judgement calls real is still reported, so no fix buys silence with truth').toBe(
-      REAL,
-    )
+    expect(
+      real.most,
+      'every finding the judgement calls real is still reported, so no fix buys silence with truth; the document split its ambiguous family without naming which member is which, so the grade reads a range and this is the most of that family which can still be real',
+    ).toBeGreaterThanOrEqual(REAL)
     expect(
       wrongNode,
       'a wrong-node finding may stop being reported by being fixed or by being lost, which only a person can tell apart, so this is recorded and not gated',
     ).toBeLessThanOrEqual(WRONG_NODE)
     expect(
-      asFalse,
-      'no fix adds a false finding, and one that removes some is why this is a ceiling',
+      asFalse.least,
+      'no fix adds a false finding, and one that removes some is why this is a ceiling; the fewest the ambiguous family can contribute is the floor of the range',
     ).toBeLessThanOrEqual(FALSE)
     expect(
       unaccounted,
@@ -82,5 +91,11 @@ describe('the playground is graded through the tools an agent calls, against the
     expect(printed).toContain('predictions: 2 named, 1 named at the wrong node, 3 missed, 0 nobody has judged yet')
     expect(printed).toContain('(judged 115)')
     expect(printed).toContain('unaccounted, which no label covers and a person must judge next: 0')
+    expect(
+      printed,
+      'with every member of the ambiguous family reported the range collapses to the point the document gave',
+    ).toContain(
+      "ambiguous 7 reported, of which the document's split puts 2 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 85 and false 13",
+    )
   })
 })

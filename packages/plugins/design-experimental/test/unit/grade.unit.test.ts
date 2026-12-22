@@ -34,6 +34,10 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
   const TINTED_SIBLING = '2287:90'
 
+  const MOBILE = 375
+
+  const DARK_CIRCLES = ['2682:18660', '2547:17647', '2540:7906', '2540:7913'] as const
+
   const TOOK_NO_SHOT: Looked = {
     page: null,
     design: null,
@@ -211,6 +215,55 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       run?.gone.some((one) => one.design === TINTED_CARD),
       'the background-colour member this run does not report stays gone, however many other escapes its node carries',
     ).toBe(true)
+  })
+
+  it('reads the split the document gave as a point while every member of the ambiguous family is reported', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom(
+      DARK_CIRCLES.map((design) => departs(escape(design, design, 'color'), design, design, 'oklch(0.145 0 0)')),
+    )
+
+    const grade = gradedAgainst({judgement, runs: [{route: TINTED_ROUTE, width: MOBILE, departures}]})
+    const [run] = grade.runs
+
+    expect(run?.ambiguous, 'all four members of the dark-circle family are reported').toBe(4)
+    expect(
+      run?.ambiguousReal,
+      'the document counts three of the four false and leaves one inside its real total, so with all four reported exactly one of them is real',
+    ).toEqual({least: 1, most: 1})
+    expect(printedGrade(grade).join('\n')).toContain(
+      "ambiguous 4 reported, of which the document's split puts 1 real: it counts 3 of a family of 4 false and the rest inside its real total without naming which, so the fold reconciles to real 1 and false 3",
+    )
+  })
+
+  it('reads a range, never a negative remainder, when only some members of the ambiguous family are reported', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom(
+      DARK_CIRCLES.slice(0, 2).map((design) =>
+        departs(escape(design, design, 'color'), design, design, 'oklch(0.145 0 0)'),
+      ),
+    )
+
+    const grade = gradedAgainst({judgement, runs: [{route: TINTED_ROUTE, width: MOBILE, departures}]})
+    const [run] = grade.runs
+
+    expect(run?.ambiguous, 'two of the four members of the dark-circle family are reported').toBe(2)
+    expect(
+      run?.ambiguousFalse,
+      'the judgement still counts three of the family false, which is a fact about the family and not about this run',
+    ).toBe(3)
+    expect(
+      run?.ambiguousReal,
+      'the document never named which member is which, so two survivors of a family it split three false and one real are between none and one real, and the honest answer is the range',
+    ).toEqual({least: 0, most: 1})
+    expect(
+      printedGrade(grade).join('\n'),
+      'the fold states a range rather than subtracting the whole family false count from the survivors, which read -1 real',
+    ).toContain(
+      "ambiguous 2 reported, of which the document's split puts 0 to 1 real: it counts 3 of a family of 4 false and the rest inside its real total without naming which, so the fold reconciles to real 0 to 1 and false 1 to 2",
+    )
   })
 
   it('keeps a label that names no property matching every finding at its members, whatever property the finding carries', async () => {
