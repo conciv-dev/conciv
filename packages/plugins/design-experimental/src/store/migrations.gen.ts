@@ -441,5 +441,17 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797940379000,
     "hash": "843faaab7427192744ad26efea707fc9b23d83a165ce18d7fa3b6ea0a4be4ba8",
     "name": "20261222115259_a_reading_needs_a_confident_pair"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `assets` ADD `pictured_node` text;",
+      "\nDROP INDEX IF EXISTS `assets_of_run`;",
+      "\nCREATE UNIQUE INDEX `assets_of_region` ON `assets` (`run`,`region`,`role`) WHERE \"assets\".\"pictured_node\" is null;",
+      "\nCREATE UNIQUE INDEX `assets_of_node` ON `assets` (`run`,`region`,`role`,`pictured_node`) WHERE \"assets\".\"pictured_node\" is not null;"
+    ],
+    "bps": true,
+    "folderMillis": 1797964311000,
+    "hash": "5f4067c32e2f7734da0d43dc2c88706f8ffa47111337788f09cecd728d87e5f2",
+    "name": "20261222183151_a_finding_carries_its_picture"
   }
 ]

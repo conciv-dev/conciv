@@ -319,11 +319,17 @@ export const assets = sqliteTable(
     node: text('node'),
     render: text('render'),
     scale: real('scale'),
+    picturedNode: text('pictured_node'),
     reclaimed: integer('reclaimed'),
     at: integer('at').notNull(),
   },
   (table) => [
-    uniqueIndex('assets_of_run').on(table.run, table.region, table.role),
+    uniqueIndex('assets_of_region')
+      .on(table.run, table.region, table.role)
+      .where(sql`${table.picturedNode} is null`),
+    uniqueIndex('assets_of_node')
+      .on(table.run, table.region, table.role, table.picturedNode)
+      .where(sql`${table.picturedNode} is not null`),
     uniqueIndex('assets_exported').on(table.file, table.node, table.render, table.scale),
     index('assets_digest').on(table.digest),
     check('assets_of_a_run', sql`(${table.run} is null) = (${table.region} is null)`),

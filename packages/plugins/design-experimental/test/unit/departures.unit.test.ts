@@ -77,7 +77,17 @@ describe('a departure that says nothing says it in its own shape', () => {
       },
     ],
     unattributed: [],
-    pairs: [],
+    pairs: [
+      {
+        level: 'shot',
+        target: {model: 'dom', key: PAGE},
+        design: {model: 'fom', key: DESIGN},
+        box: {x: 0, y: 0, w: 40, h: 20},
+        pixels: 800,
+        differing: 16,
+        pictures: {pictured: 'crops', page: 'page-crop', design: 'design-crop', difference: 'difference-crop'},
+      },
+    ],
     unread: [],
   }
 
@@ -116,7 +126,11 @@ describe('a departure that says nothing says it in its own shape', () => {
     expect(
       never?.pixels,
       'a departure the pass never looked at says unread, carrying the reason the pass stated',
-    ).toEqual({saw: 'unread', unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}]})
+    ).toEqual({
+      saw: 'unread',
+      unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}],
+      pictures: {pictured: 'unread', reason: expect.stringContaining('crop')},
+    })
 
     const [clean] = read({
       hints: [hint],
@@ -126,7 +140,10 @@ describe('a departure that says nothing says it in its own shape', () => {
       pixels: {...LOOKED_AND_SAW_ONE, differences: []},
     })
     expect(clean?.pixels, 'a departure the pass looked at and found nothing in says nothing, and never unread').toEqual(
-      {saw: 'nothing'},
+      {
+        saw: 'nothing',
+        pictures: {pictured: 'crops', page: 'page-crop', design: 'design-crop', difference: 'difference-crop'},
+      },
     )
 
     const [seen] = read({hints: [hint], deltas: [scored], pairs, places: [], pixels: LOOKED_AND_SAW_ONE})
@@ -142,8 +159,8 @@ describe('a departure that says nothing says it in its own shape', () => {
     })
     expect(
       elsewhere[0]?.pixels,
-      'a difference at another node is no evidence at this one, and the entry says the pass found nothing here',
-    ).toEqual({saw: 'nothing'})
+      'a difference at another node is no evidence at this one, and the entry says the pass found nothing here, carrying no picture of a node nothing was cropped at rather than the picture of some other node',
+    ).toEqual({saw: 'nothing', pictures: {pictured: 'unread', reason: expect.stringContaining('crop')}})
 
     expect(never?.place, 'a place no lookup was made for says unsought and carries no source at all').toEqual({
       placed: 'unsought',

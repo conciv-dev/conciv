@@ -50,6 +50,34 @@ describe('the tool schemas', () => {
       }).success,
       'a comparison the answer states stands with neither picture kept, because keeping one is a side effect of comparing them',
     ).toBe(true)
+    const compared = {region: {x: 0, y: 0, w: 8, h: 5}, outside: {page: 0, design: 0}, scale: 1, differing: 3}
+    const pair = {
+      level: 'shot',
+      target: {model: 'dom', key: '1'},
+      design: {model: 'fom', key: '0:3'},
+      box: {x: 0, y: 0, w: 8, h: 5},
+      pixels: 40,
+      differing: 3,
+    }
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {
+          ...output.pixels,
+          compared,
+          unread: [],
+          pairs: [{...pair, pictures: {pictured: 'crops', page: 'a', design: 'b', difference: 'c'}}],
+        },
+      }).success,
+      'a pair the pass read carries the three crops it cut there, each named by the digest the store keeps it under',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {...output.pixels, compared, unread: [], pairs: [pair]},
+      }).success,
+      'a pair that says nothing at all about its crops is refused, because a crop nobody took says so with its reason',
+    ).toBe(false)
     expect(
       CheckOutputSchema.safeParse({
         ...output,

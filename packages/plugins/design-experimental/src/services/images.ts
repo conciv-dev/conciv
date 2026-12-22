@@ -6,7 +6,13 @@ import type {ImageRef} from '../store/images.js'
 import type {SweepStopped} from '../store/sweep-machine.js'
 
 export type AssetName =
-  | {readonly of: 'run'; readonly role: AssetRole; readonly run: Revision; readonly region: string}
+  | {
+      readonly of: 'run'
+      readonly role: AssetRole
+      readonly run: Revision
+      readonly region: string
+      readonly picturedNode: string | null
+    }
   | {
       readonly of: 'export'
       readonly role: AssetRole

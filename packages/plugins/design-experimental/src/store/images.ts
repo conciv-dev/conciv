@@ -48,8 +48,25 @@ const imageFile = (directory: string, digest: string): string => join(directory,
 
 const named = (input: AssetName) =>
   input.of === 'run'
-    ? {role: input.role, run: Number.parseInt(input.run, 10), region: input.region}
+    ? {
+        role: input.role,
+        run: Number.parseInt(input.run, 10),
+        region: input.region,
+        picturedNode: input.picturedNode,
+      }
     : {role: input.role, file: input.file, node: input.node, render: input.render, scale: input.scale}
+
+const PICTURES_THE_REGION = sql`${assets.picturedNode} is null`
+
+const PICTURES_A_NODE = sql`${assets.picturedNode} is not null`
+
+const conflictOn = (name: AssetName) => {
+  if (name.of === 'export')
+    return {target: [assets.file, assets.node, assets.render, assets.scale], targetWhere: undefined}
+  return name.picturedNode === null
+    ? {target: [assets.run, assets.region, assets.role], targetWhere: PICTURES_THE_REGION}
+    : {target: [assets.run, assets.region, assets.role, assets.picturedNode], targetWhere: PICTURES_A_NODE}
+}
 
 export const keepImage = (input: {
   readonly db: StoreDatabase
@@ -73,14 +90,11 @@ export const keepImage = (input: {
       .values({...ref, at, reclaimed: null})
       .onConflictDoUpdate({target: images.digest, set: {reclaimed: null}})
       .pipe(Effect.mapError(storeFailed))
-    const naming =
-      input.name.of === 'run'
-        ? [assets.run, assets.region, assets.role]
-        : [assets.file, assets.node, assets.render, assets.scale]
+    const naming = conflictOn(input.name)
     yield* input.db
       .insert(assets)
       .values({...named(input.name), digest, at, reclaimed: null})
-      .onConflictDoUpdate({target: naming, set: {digest, at, reclaimed: null}})
+      .onConflictDoUpdate({...naming, set: {digest, at, reclaimed: null}})
       .pipe(Effect.mapError(storeFailed))
     return ref
   })

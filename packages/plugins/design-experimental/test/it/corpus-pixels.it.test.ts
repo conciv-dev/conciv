@@ -7,12 +7,17 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {readPixels} from '../../src/check/pixels.js'
 import type {Edge} from '../../src/model/edge.js'
+import {edgeStanding, reviveMapping, type Mapping} from '../../src/model/mapping.js'
+import type {RunFacts} from '../../src/model/run.js'
+import type {SeenNode} from '../../src/store/seen.js'
 import {writePng} from '../../src/raster/raster.js'
-import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {DesignSource} from '../../src/services/design-source.js'
+import {MappingStore} from '../../src/services/mapping-store.js'
 import {PageShots} from '../../src/services/page-shots.js'
 import {imageStoreLayer} from '../../src/store/images.js'
-import {storeDbLayer} from '../../src/store/mapping-store.js'
+import {celLayer} from '../../src/store/cel.js'
+import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
 import {RegionSchema} from '../../src/tools/schemas.js'
 import {CORPUS_DOOR, corpusDesignSource} from '../utils/corpus/design-source.js'
 import {loadPageSides, loadRecordedShot} from '../utils/corpus/corpus.js'
@@ -180,6 +185,46 @@ describe('the page comes down to the scale the design door exported at, rather t
 
   const session = SessionId.make('ses_corpus')
 
+  const PROJECT = '/repo'
+
+  const STORED = {route: ROUTE, design: {file: DESIGN.file, node: DESIGN.node}}
+
+  const seen = (model: SeenNode['model'], key: string): SeenNode => ({
+    model,
+    key,
+    parentKey: null,
+    name: key,
+    box: {x: 0, y: 0, w: 10, h: 10},
+    text: null,
+    fingerprint: null,
+    appearance: null,
+    unitKey: null,
+  })
+
+  const RUN: RunFacts = {
+    strategies: {
+      nearness: 'normalized-gaussian-wasserstein',
+      assignment: 'jonker-volgenant',
+      text: 'blind',
+      structure: 'flat-assignment',
+      naming: 'scored-label',
+    },
+    tolerances: MEASURED_TOLERANCES,
+    band: MEASURED_BAND,
+    designHash: 'design-hash',
+    pageHash: 'page-hash',
+    timings: {designMs: 1, measureMs: 2, pairMs: 3, totalMs: 6},
+    traceId: 'trace',
+    widthProbes: 4,
+  }
+
+  const MAPPING: Mapping = reviveMapping({
+    edges: [...PAIRED],
+    standings: PAIRED.map((edge) => ({at: edgeStanding(edge), standing: {state: 'matched', edge, runs: 1}})),
+    revision: 'r1',
+    fingerprints: null,
+  })
+
   const painted = (input: {readonly scale: number; readonly block: 'before' | 'after'}): Uint8Array => {
     const side = Math.round(STATED_WIDE * input.scale)
     const data = new Uint8Array(side * side * BYTES_PER_PIXEL).fill(OPAQUE)
@@ -235,7 +280,16 @@ describe('the page comes down to the scale the design door exported at, rather t
   }) =>
     Effect.gen(function* lookAtTheRegion() {
       const sides = yield* Effect.promise(() => loadPageSides('chal1-figma3'))
-      return yield* readPixels({
+      const store = yield* MappingStore
+      const revision = yield* store.write({
+        ...STORED,
+        mapping: MAPPING,
+        observation: 'w1280',
+        nodes: [seen('fom', DESIGN.node), seen('dom', TARGET.key)],
+        run: RUN,
+        said: null,
+      })
+      const looking = yield* readPixels({
         session,
         page: PAGE,
         design: DESIGN,
@@ -243,11 +297,19 @@ describe('the page comes down to the scale the design door exported at, rather t
         statedWidth: STATED_WIDE,
         target: TARGET,
         dom: sides.dom,
-        revision: '1',
+        revision,
         pairs: PAIRED,
         tolerances: MEASURED_TOLERANCES,
         deadline: SHOT_DEADLINE,
       })
+      const rows = yield* store.assetsWhere({
+        ...STORED,
+        sort: [
+          {field: 'picturedNode', dir: 'asc'},
+          {field: 'role', dir: 'asc'},
+        ],
+      })
+      return {looked: looking, kept: rows.results.map((row) => [row.picturedNode, row.role, row.digest] as const)}
     }).pipe(
       Effect.provideService(
         PageShots,
@@ -255,8 +317,8 @@ describe('the page comes down to the scale the design door exported at, rather t
       ),
       Effect.provideService(DesignSource, doorAtItsOwnCeiling(input.askedOfTheDesign)),
       Effect.provide(
-        imageStoreLayer(join(input.directory, 'store')).pipe(
-          Layer.provideMerge(storeDbLayer(join(input.directory, 'store'))),
+        Layer.merge(mappingStoreLayer(PROJECT), imageStoreLayer(join(input.directory, 'store'))).pipe(
+          Layer.provideMerge(Layer.merge(storeDbLayer(join(input.directory, 'store')), celLayer)),
           Layer.provideMerge(NodeFileSystem.layer),
         ),
       ),
@@ -286,20 +348,20 @@ describe('the page comes down to the scale the design door exported at, rather t
       'the page is asked for its region at the scale the design picture covers its frame at, which is the design door coming nowhere up and the page coming all the way down',
     ).toEqual([AT_THE_CEILING])
     expect(
-      agreeing.compared,
+      agreeing.looked.compared,
       'the two pictures are commensurate at the design scale, so the whole of each is compared and the answer says at which scale',
     ).toMatchObject({
       region: {x: 0, y: 0, w: CEILING, h: CEILING},
       outside: {page: NONE, design: NONE},
       scale: AT_THE_CEILING,
     })
-    expect(agreeing.unread, 'a comparison that was made states nothing unread').toEqual([])
+    expect(agreeing.looked.unread, 'a comparison that was made states nothing unread').toEqual([])
     expect(
-      (agreeing.compared?.differing ?? NONE) / (CEILING * CEILING),
+      (agreeing.looked.compared?.differing ?? NONE) / (CEILING * CEILING),
       'a page that renders what the design states differs over a small share of the pixels compared',
     ).toBeLessThanOrEqual(AGREEING_SHARE)
     expect(
-      agreeing.pairs,
+      agreeing.looked.pairs,
       'the pair the region was checked through carries its own count, so a reader can tell a pair that was compared and agrees from one that was never compared at all',
     ).toEqual([
       {
@@ -309,7 +371,29 @@ describe('the page comes down to the scale the design door exported at, rather t
         box: expect.objectContaining({x: 0, y: 0}),
         pixels: CEILING * CEILING,
         differing: NONE,
+        pictures: {
+          pictured: 'crops',
+          page: expect.any(String),
+          design: expect.any(String),
+          difference: expect.any(String),
+        },
       },
+    ])
+    const agreed = agreeing.looked.pairs[0]?.pictures
+    expect(
+      agreed?.pictured === 'crops' && agreed.page === agreed.design,
+      'a page that renders what the design states crops to the same bytes on both sides, which content addressing keeps as one picture rather than two',
+    ).toBe(true)
+    expect(
+      agreeing.kept,
+      'the run keeps the pictures of the whole region it compared, and beside them the crops of the one node a pair was read at, named by that node',
+    ).toEqual([
+      [null, 'design', expect.any(String)],
+      [null, 'difference', expect.any(String)],
+      [null, 'page', expect.any(String)],
+      [TARGET.key, 'design', expect.any(String)],
+      [TARGET.key, 'difference', expect.any(String)],
+      [TARGET.key, 'page', expect.any(String)],
     ])
 
     const departing = await Effect.runPromise(
@@ -321,20 +405,29 @@ describe('the page comes down to the scale the design door exported at, rather t
       }),
     )
 
-    expect(departing.compared).toMatchObject({
+    expect(departing.looked.compared).toMatchObject({
       region: {x: 0, y: 0, w: CEILING, h: CEILING},
       outside: {page: NONE, design: NONE},
       scale: AT_THE_CEILING,
     })
     expect(
-      (departing.compared?.differing ?? NONE) / (CEILING * CEILING),
+      (departing.looked.compared?.differing ?? NONE) / (CEILING * CEILING),
       'a page that renders the same block somewhere else differs over a large share of the same pixels, so the number the pass answers means something',
     ).toBeGreaterThanOrEqual(DEPARTING_SHARE)
-    const [pair] = departing.pairs
+    const [pair] = departing.looked.pairs
     expect(pair?.pixels, 'the same pair is reported over the same pixels').toBe(CEILING * CEILING)
     expect(
       (pair?.differing ?? NONE) / (pair?.pixels ?? CEILING),
       'a design node and the page node it was paired to that share almost none of their pixels is evidence about the pair itself, carried per pair rather than only per region',
     ).toBeGreaterThanOrEqual(DEPARTING_SHARE)
+    const departed = pair?.pictures
+    expect(
+      departed?.pictured === 'crops' && departed.page !== departed.design,
+      'a page that renders the block elsewhere crops to bytes the design side does not, so the two crops a reader opens are two different pictures',
+    ).toBe(true)
+    expect(
+      departed?.pictured === 'crops' && agreed?.pictured === 'crops' && departed.difference !== agreed.difference,
+      'the crop of the difference between the two sides is a picture of this departure, not of the agreement the same node showed when the page rendered what the design states',
+    ).toBe(true)
   })
 })
