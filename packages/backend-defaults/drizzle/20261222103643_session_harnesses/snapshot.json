@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "3c9e2637-49c6-4d9c-a054-fa447d7efbba",
+  "id": "4b096b64-a1c5-4d33-b688-577d99f5958a",
   "prevIds": ["e2fe3e3e-f626-465a-a2ef-bee153da08c2"],
   "ddl": [
     {
@@ -896,16 +896,6 @@
     },
     {
       "table": "sessions",
-      "name": "harness_session_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "sessions",
       "name": "harness_kind",
       "type": "text",
       "notNull": true,
@@ -1704,28 +1694,6 @@
         }
       ],
       "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "sessions",
-      "name": "sessions_native_key_unique",
-      "columns": [
-        {
-          "value": "harness_kind",
-          "isExpression": false
-        },
-        {
-          "value": "cwd",
-          "isExpression": false
-        },
-        {
-          "value": "harness_session_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"

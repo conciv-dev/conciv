@@ -331,7 +331,8 @@ function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'on
           }
     },
     ensure: (sessionId) => ensureRow(rows, sessionId),
-    recordNativeId: (sessionId, harnessId, nativeId) => recordNativeId(rows, sessionId, harnessId, nativeId),
+    recordNativeId: (sessionId, harnessId, nativeId) =>
+      recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId}),
     recordUsage: (sessionId, usage) => recordSessionUsage(rows, sessionId, usage),
     recordContextTokens: async (sessionId, contextTokens) => {
       const usage = (await currentRow(rows, sessionId))?.usage
@@ -680,7 +681,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     resumeToken: (sessionId) => nativeIdFor(rows, sessionId),
     recordToken: async (sessionId, token) => {
       await ensureRow(rows, sessionId)
-      await recordNativeId(rows, sessionId, (await harnessFor(sessionId)).id, token)
+      await recordNativeId(rows, {sessionId, harnessKind: (await harnessFor(sessionId)).id, nativeId: token})
     },
     model: async (sessionId) => readModel(rows, sessionId),
   }
