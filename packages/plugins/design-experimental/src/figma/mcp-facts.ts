@@ -107,12 +107,19 @@ const readLength = (styled: readonly Styled[], property: string): number | null 
   return Number.isFinite(measure) ? measure : null
 }
 
-const readPadding = (styled: readonly Styled[]): Insets => ({
-  top: readLength(styled, 'paddingTop') ?? UNMEASURED,
-  right: readLength(styled, 'paddingRight') ?? UNMEASURED,
-  bottom: readLength(styled, 'paddingBottom') ?? UNMEASURED,
-  left: readLength(styled, 'paddingLeft') ?? UNMEASURED,
-})
+const readPadding = (styled: readonly Styled[]): Insets | null => {
+  const top = readLength(styled, 'paddingTop')
+  const right = readLength(styled, 'paddingRight')
+  const bottom = readLength(styled, 'paddingBottom')
+  const left = readLength(styled, 'paddingLeft')
+  if (top === null && right === null && bottom === null && left === null) return null
+  return {
+    top: top ?? UNMEASURED,
+    right: right ?? UNMEASURED,
+    bottom: bottom ?? UNMEASURED,
+    left: left ?? UNMEASURED,
+  }
+}
 
 const readCorners = (styled: readonly Styled[]): Corners | null => {
   const every = readLength(styled, 'cornerRadius')
