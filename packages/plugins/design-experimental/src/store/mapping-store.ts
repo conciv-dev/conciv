@@ -30,7 +30,7 @@ import {MEASURED_RETENTION} from '../pairing/retention.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, matchesRow, type CelProgram} from './cel.js'
 import {migrations} from './migrations.gen.js'
-import {CHECKOUT_SCOPED, objectId, type ObjectTarget} from './objects.js'
+import {objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
 import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
 import {intervalOfObservation, observationOfWidth, type SeenNode} from './seen.js'
@@ -156,7 +156,6 @@ const newestRevision = (db: StoreDatabase, target: number): Effect.Effect<Revisi
 
 const readPrints = (
   db: StoreDatabase,
-  target: number,
   revision: Revision,
 ): Effect.Effect<Readonly<Record<string, SeenPrint>>, DesignError> =>
   db
@@ -168,7 +167,7 @@ const readPrints = (
     })
     .from(observations)
     .innerJoin(objects, eq(observations.object, objects.id))
-    .where(and(eq(objects.target, target), eq(observations.revision, namedRun(revision))))
+    .where(eq(observations.revision, namedRun(revision)))
     .pipe(
       Effect.map((rows) =>
         Object.fromEntries(
@@ -193,7 +192,7 @@ const readRevision = (db: StoreDatabase, target: number, revision: Revision): Ef
       .where(and(eq(ballots.target, target), eq(ballots.revision, namedRun(revision))))
       .orderBy(ballots.seq)
       .pipe(Effect.mapError(storeFailed))
-    const prints = yield* readPrints(db, target, revision)
+    const prints = yield* readPrints(db, revision)
     const fingerprints = carriedFingerprints({edges: edgeRows, prints})
     const stored = yield* Effect.try({
       try: () => mappingOfRows({edges: edgeRows, ballots: ballotRows, revision, fingerprints}),
@@ -303,8 +302,8 @@ const newestCovering = (db: StoreDatabase, target: number, width: number): Effec
   db
     .select({revision: observations.revision})
     .from(observations)
-    .innerJoin(objects, eq(observations.object, objects.id))
-    .where(and(eq(objects.target, target), covering(width)))
+    .innerJoin(runs, eq(observations.revision, runs.id))
+    .where(and(eq(runs.target, target), covering(width)))
     .orderBy(byRevisionDescending)
     .limit(1)
     .pipe(
@@ -625,7 +624,8 @@ export const mappingStoreLayer = (project: string) =>
           .selectDistinct({route: targets.route, name: observations.name})
           .from(observations)
           .innerJoin(objects, eq(observations.object, objects.id))
-          .innerJoin(targets, eq(objects.target, targets.id))
+          .innerJoin(runs, eq(observations.revision, runs.id))
+          .innerJoin(targets, eq(runs.target, targets.id))
           .where(
             and(
               eq(targets.project, project),
@@ -655,7 +655,7 @@ export const mappingStoreLayer = (project: string) =>
           if (target === null) return {}
           const revision = yield* newestRevision(db, target)
           if (revision === null) return {}
-          const prints = yield* readPrints(db, target, revision)
+          const prints = yield* readPrints(db, revision)
           return Object.fromEntries(
             Object.entries(prints).flatMap(([at, print]): readonly (readonly [string, string])[] =>
               print.fingerprint === null ? [] : [[at, print.fingerprint]],
@@ -680,18 +680,10 @@ export const mappingStoreLayer = (project: string) =>
           const revision = yield* db
             .transaction((tx) =>
               Effect.gen(function* () {
-                for (const batch of chunked(known.filter((one) => !CHECKOUT_SCOPED.includes(one.model))))
+                for (const batch of chunked(known))
                   yield* tx
                     .insert(objects)
-                    .values(batch.map((one) => ({...one, target, firstSeen: stamped, lastSeen: stamped})))
-                    .onConflictDoUpdate({
-                      target: [objects.target, objects.model, objects.key],
-                      set: {lastSeen: stamped},
-                    })
-                for (const batch of chunked(known.filter((one) => CHECKOUT_SCOPED.includes(one.model))))
-                  yield* tx
-                    .insert(objects)
-                    .values(batch.map((one) => ({...one, target, firstSeen: stamped, lastSeen: stamped})))
+                    .values(batch.map((one) => ({...one, firstSeen: stamped, lastSeen: stamped})))
                     .onConflictDoUpdate({target: objects.id, set: {lastSeen: stamped}})
                 const configuration = settingsValues(input.run)
                 yield* tx.insert(settings).values(configuration).onConflictDoNothing()
@@ -887,10 +879,10 @@ export const mappingStoreLayer = (project: string) =>
           const rows = yield* db
             .select()
             .from(observations)
-            .innerJoin(objects, eq(observations.object, objects.id))
+            .innerJoin(runs, eq(observations.revision, runs.id))
             .where(
               and(
-                eq(objects.target, found.target),
+                eq(runs.target, found.target),
                 input.width === undefined ? undefined : covering(input.width),
                 covered === null ? undefined : eq(observations.revision, covered),
                 ...window(input, observations.at, observations.revision),
@@ -957,7 +949,7 @@ export const mappingStoreLayer = (project: string) =>
               band: band.mapWith(Number),
               state: edges.state,
               pairs: countDistinct(edges.leftObject),
-              ballots: count(ballots.seq),
+              ballots: countDistinct(ballots.seq),
             })
             .from(edges)
             .innerJoin(leftObjects, eq(edges.leftObject, leftObjects.id))
