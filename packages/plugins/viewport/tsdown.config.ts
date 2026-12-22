@@ -1,6 +1,6 @@
 import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
-import {pageHooks} from '@conciv/plugin-split/vite'
+import {pageHooks} from '@internal/plugin-split/vite'
 
 export default defineConfig([
   {

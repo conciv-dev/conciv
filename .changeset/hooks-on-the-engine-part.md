@@ -1,7 +1,6 @@
 ---
 '@conciv/backend-plugin-api': patch
 '@conciv/frontend-plugin-api': patch
-'@conciv/plugin-split': patch
 '@conciv/plugin-viewport': patch
 '@conciv/app': patch
 ---

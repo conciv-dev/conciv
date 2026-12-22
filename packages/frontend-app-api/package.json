@@ -69,7 +69,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@conciv/plugin-split": "workspace:^",
+    "@internal/plugin-split": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",

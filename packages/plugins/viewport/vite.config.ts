@@ -1,5 +1,5 @@
 import {defineConfig} from 'vitest/config'
-import {experimental} from '@conciv/plugin-split/vite'
+import {experimental} from '@internal/plugin-split/vite'
 import conciv from '@conciv/unplugin/vite'
 import {concivTest} from '@internal/vitest-config/conciv-test'
 
