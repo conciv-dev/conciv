@@ -99,6 +99,8 @@ const WHY_TEXT_IS_LEFT_OUT =
 
 const GLYPHS_THE_PAGE_STATED = `the boxes the page stated for the glyphs of each node\u2019s own text were left out of the comparison, and nothing more of the nodes that hold them, so what is painted behind that text was still weighed; on the design side the box of each text node was left out whole, which is all Figma states. Both were left out ${WHY_TEXT_IS_LEFT_OUT}`
 
+const NO_TEXT_ON_THE_PAGE = `no node of the page region draws text of its own, so nothing of the page side was left out of the comparison and neither reading of what the page states about its glyphs was used; whatever text nodes the design states were left out whole, which is all Figma states, ${WHY_TEXT_IS_LEFT_OUT}`
+
 const BOXES_OF_THE_ELEMENTS = `the page stated no glyph boxes for at least one node that draws its own text, so the whole box of each such node was left out of the comparison, which leaves out whatever is painted behind that text along with it; where the page did state glyph boxes only those were left out, and on the design side the box of each text node was left out whole. All were left out ${WHY_TEXT_IS_LEFT_OUT}`
 
 const DESIGN_UNREAD =
@@ -438,6 +440,11 @@ const readNode = <Node extends {readonly key: string}>(tree: Tree<Node>, key: st
 
 type DrawnText = {readonly box: Box; readonly stated: 'glyphs' | 'element'}
 
+const sayWhatThePageGaveUp = (drawn: readonly DrawnText[]): string => {
+  if (drawn.length === NOTHING) return NO_TEXT_ON_THE_PAGE
+  return drawn.some((one) => one.stated === 'element') ? BOXES_OF_THE_ELEMENTS : GLYPHS_THE_PAGE_STATED
+}
+
 const readEveryNode = <Node extends {readonly children: readonly Node[]}>(node: Node): readonly Node[] => [
   node,
   ...node.children.flatMap(readEveryNode),
@@ -466,7 +473,7 @@ export const readTextRegions = (input: {
   return {
     read: 'boxes',
     inPicture: [...onThePage, ...inTheDesign],
-    reason: drawn.some((one) => one.stated === 'element') ? BOXES_OF_THE_ELEMENTS : GLYPHS_THE_PAGE_STATED,
+    reason: sayWhatThePageGaveUp(drawn),
   }
 }
 

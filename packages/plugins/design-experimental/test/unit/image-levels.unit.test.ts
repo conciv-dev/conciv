@@ -290,6 +290,43 @@ describe('three levels of looking attribute a difference to the node whose box o
     ).toContain('whatever is painted behind that text')
   })
 
+  it('states a page region that draws no text as one that left nothing out, by either reading, rather than as one whose glyph boxes were read and found empty, whether the page read its glyphs or never read them', () => {
+    const region = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
+    const readFor = (byKey: Record<string, DomNode>) =>
+      readTextRegions({
+        dom: {root: dom.root, byKey},
+        fom: {root: region, byKey: {'1:0': region}},
+        region: '1:0',
+        origin: ORIGIN,
+        scale: ACTUAL_SIZE,
+      })
+
+    const glyphsRead = readFor({
+      page: {...dom.root, textBoxes: []},
+      left: {...element('left', LEFT), textBoxes: []},
+      right: {...element('right', RIGHT), textBoxes: []},
+    })
+    const glyphsNeverRead = readFor({page: dom.root, left: element('left', LEFT), right: element('right', RIGHT)})
+
+    for (const [reading, named] of [
+      [glyphsRead, 'a page that read its glyphs and found no node drawing any'],
+      [glyphsNeverRead, 'a page whose glyphs nobody read, holding no node that draws text either'],
+    ] as const) {
+      expect(reading.read === 'boxes' ? reading.inPicture : [null], `${named} leaves nothing out`).toEqual([])
+      expect(
+        reading.read === 'boxes' ? reading.reason : '',
+        `${named} does not claim the boxes the page stated for its glyphs were left out, because none were`,
+      ).not.toContain('the boxes the page stated for the glyphs')
+      expect(
+        reading.read === 'boxes' ? reading.reason : '',
+        `${named} does not claim the box of an element was left out either, because none was`,
+      ).not.toContain('the whole box of each such node was left out')
+      expect(reading.read === 'boxes' ? reading.reason : '').toContain(
+        'no node of the page region draws text of its own',
+      )
+    }
+  })
+
   it('names the box of every node that draws its own text on the page and of every text node the design region holds, each at the scale the pictures were taken at', () => {
     const DOUBLE = 2
     const written = (key: string, box: Box): DomNode => ({...element(key, box), text: 'Starter'})
