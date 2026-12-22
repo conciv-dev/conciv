@@ -319,6 +319,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       outside: {page: 0, design: 466_344},
       scale: 1024 / 1440,
       differing: 11_187,
+      text: {left: 'out', pixels: 0, differing: 0, reason: 'this run states no text mask'},
     }
 
     const run = {route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}
