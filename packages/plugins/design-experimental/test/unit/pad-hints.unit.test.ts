@@ -3,7 +3,7 @@ import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {Box, Insets} from '../../src/model/geometry.js'
+import type {Box, Padding} from '../../src/model/geometry.js'
 import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
@@ -60,7 +60,7 @@ describe('a padding is read from what the page states, side by side', () => {
     children: [],
   })
 
-  const designed = (padding: Insets) => {
+  const designed = (padding: Padding) => {
     const one = slot('one', {x: 16, y: 16, w: 200, h: 40})
     const other = slot('two', {x: 232, y: 16, w: 352, h: 40})
     const frame: FomNode = {
@@ -148,7 +148,7 @@ describe('a padding is read from what the page states, side by side', () => {
   })
 
   const read = (input: {
-    readonly padding: Insets
+    readonly padding: Padding
     readonly children: readonly [Box, Box]
     readonly properties: Readonly<Record<string, string>>
     readonly under?: boolean
@@ -170,9 +170,11 @@ describe('a padding is read from what the page states, side by side', () => {
     }).filter((hint) => hint.kind === 'pad')
   }
 
-  const EVEN: Insets = {top: 16, right: 16, bottom: 16, left: 16}
+  const EVEN: Padding = {top: 16, right: 16, bottom: 16, left: 16}
 
-  const NONE: Insets = {top: 0, right: 0, bottom: 0, left: 0}
+  const NONE: Padding = {top: 0, right: 0, bottom: 0, left: 0}
+
+  const SIDEWAYS: Padding = {top: null, right: 0, bottom: null, left: 0}
 
   it('asks for the padding-left it can read off a row packed at its start and says nothing about the padding-right, which is free space', () => {
     expect(
@@ -218,6 +220,19 @@ describe('a padding is read from what the page states, side by side', () => {
           {x: 300, y: 0, w: 300, h: 72},
         ],
         properties: {'padding-left': '16px'},
+      }),
+    ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: 'none'}])
+  })
+
+  it('says the measured zero out loud and stays silent about the side the door never stated, so a frame read on two sides of four departs on those two alone', () => {
+    expect(
+      read({
+        padding: SIDEWAYS,
+        children: [
+          {x: 0, y: 0, w: 300, h: 72},
+          {x: 300, y: 0, w: 300, h: 72},
+        ],
+        properties: {'padding-left': '16px', 'padding-top': '24px'},
       }),
     ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: 'none'}])
   })

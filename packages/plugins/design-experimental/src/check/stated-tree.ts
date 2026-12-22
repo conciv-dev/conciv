@@ -114,11 +114,11 @@ const designInset = (input: {
   readonly axis: Axis
   readonly side: InsetSide
 }): Spacing | null => {
-  const padding = input.node.autoLayout?.padding
-  if (padding === undefined || padding === null) return null
+  const around = input.node.autoLayout?.padding?.[input.side]
+  if (around === undefined || around === null) return null
   const inside = designGap(input.node, input.axis)
   if (inside === null) return null
-  return {inside, around: padding[input.side], contained: input.node.fills.length !== NONE}
+  return {inside, around, contained: input.node.fills.length !== NONE}
 }
 
 const pageInset = (input: {
@@ -150,10 +150,10 @@ const statedType = (input: {
   readonly node: FomNode
   readonly style: CssomNode | undefined
 }): readonly Stated[] => {
-  const stated = input.node.text?.typography.size
+  const stated = input.node.text?.typography.size ?? null
   const value = input.style?.properties[FONT_SIZE]
   const built = value === undefined ? null : readLengthPx(value)
-  if (stated === undefined || built === null) return []
+  if (stated === null || built === null) return []
   return [
     {
       design: input.design,

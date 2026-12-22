@@ -1,5 +1,5 @@
 import type {Flow} from '../hints/flow.js'
-import {readCornersBy, type Corners, type Insets} from '../model/geometry.js'
+import {readCornersBy, statesASide, type Corners, type Padding} from '../model/geometry.js'
 import type {AutoLayout, FomEffect, FomShadow, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
@@ -17,6 +17,7 @@ export type McpFacts = {
 }
 
 const UNMEASURED = 0
+const UNREAD = null
 
 const HEX = 16
 
@@ -113,18 +114,14 @@ const readLength = (styled: readonly Styled[], property: string): number | null 
   return Number.isFinite(measure) ? measure : null
 }
 
-const readPadding = (styled: readonly Styled[]): Insets | null => {
-  const top = readLength(styled, 'paddingTop')
-  const right = readLength(styled, 'paddingRight')
-  const bottom = readLength(styled, 'paddingBottom')
-  const left = readLength(styled, 'paddingLeft')
-  if (top === null && right === null && bottom === null && left === null) return null
-  return {
-    top: top ?? UNMEASURED,
-    right: right ?? UNMEASURED,
-    bottom: bottom ?? UNMEASURED,
-    left: left ?? UNMEASURED,
+const readPadding = (styled: readonly Styled[]): Padding | null => {
+  const padding: Padding = {
+    top: readLength(styled, 'paddingTop'),
+    right: readLength(styled, 'paddingRight'),
+    bottom: readLength(styled, 'paddingBottom'),
+    left: readLength(styled, 'paddingLeft'),
   }
+  return statesASide(padding) ? padding : null
 }
 
 const readCorners = (styled: readonly Styled[]): Corners | null => {
@@ -252,12 +249,12 @@ const readFamily = (styled: readonly Styled[]): string =>
 
 const readTypography = (styled: readonly Styled[]): Typography => ({
   family: readFamily(styled),
-  weight: readLength(styled, 'fontWeight') ?? UNMEASURED,
-  size: readLength(styled, 'fontSize') ?? UNMEASURED,
-  lineHeight: readLength(styled, 'lineHeight') ?? UNMEASURED,
-  letterSpacing: readLength(styled, 'letterSpacing') ?? UNMEASURED,
-  capHeight: UNMEASURED,
-  baseline: UNMEASURED,
+  weight: readLength(styled, 'fontWeight'),
+  size: readLength(styled, 'fontSize'),
+  lineHeight: readLength(styled, 'lineHeight'),
+  letterSpacing: readLength(styled, 'letterSpacing'),
+  capHeight: UNREAD,
+  baseline: UNREAD,
 })
 
 const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null =>

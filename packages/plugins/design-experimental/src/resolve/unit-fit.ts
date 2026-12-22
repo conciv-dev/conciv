@@ -1,3 +1,4 @@
+import {INSET_SIDES} from '../model/geometry.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 
@@ -27,9 +28,9 @@ export const readStatedSpacings = (tree: Tree<FomNode>): readonly number[] =>
     const layout = node.autoLayout
     if (layout === null) return []
     const padding = layout.padding
-    const edges = padding === null ? [] : [padding.top, padding.right, padding.bottom, padding.left]
+    const edges = padding === null ? [] : INSET_SIDES.map((side) => padding[side])
     return [...(layout.gap === null ? [] : [layout.gap]), ...edges].filter(
-      (spacing) => Number.isFinite(spacing) && spacing > NOTHING,
+      (spacing): spacing is number => spacing !== null && Number.isFinite(spacing) && spacing > NOTHING,
     )
   })
 

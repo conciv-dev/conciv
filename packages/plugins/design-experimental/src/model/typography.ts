@@ -1,11 +1,11 @@
 export type Typography = {
   readonly family: string
-  readonly weight: number
-  readonly size: number
-  readonly lineHeight: number
-  readonly letterSpacing: number
-  readonly capHeight: number
-  readonly baseline: number
+  readonly weight: number | null
+  readonly size: number | null
+  readonly lineHeight: number | null
+  readonly letterSpacing: number | null
+  readonly capHeight: number | null
+  readonly baseline: number | null
 }
 
 export type TextCase = 'original' | 'upper' | 'lower' | 'title' | 'small-caps'

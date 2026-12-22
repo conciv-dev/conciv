@@ -477,10 +477,11 @@ const readPad = (input: {
       property,
     })
   const asked = INSET_SIDES.flatMap((side: InsetSide) => {
+    const want = wanted[side]
+    if (want === null) return []
     const observed = observedPad({style: input.style, side, insets, tellable})
-    if (observed === null || Math.abs(observed - wanted[side]) <= lengthPx) return []
-    const amounted: Amounted | null =
-      wanted[side] === NO_LENGTH ? {amount: ABSENT} : resolve(`padding-${side}`, wanted[side])
+    if (observed === null || Math.abs(observed - want) <= lengthPx) return []
+    const amounted: Amounted | null = want === NO_LENGTH ? {amount: ABSENT} : resolve(`padding-${side}`, want)
     return [[side, amounted] as const]
   })
   if (asked.length === NOTHING_ASKED) return []
@@ -588,9 +589,9 @@ const readType = (input: {
   readonly node: FomNode
   readonly style: CssomNode | null
 }): readonly Hint[] => {
-  const stated = input.node.text?.typography.size
+  const stated = input.node.text?.typography.size ?? null
   const built = readTypeSize(input.style)
-  if (stated === undefined || built === null || Math.abs(built - stated) <= lengthPx) return []
+  if (stated === null || built === null || Math.abs(built - stated) <= lengthPx) return []
   const amounted = readAmounted({
     resolved: input.reading.resolver.resolve({
       value: {property: FONT_SIZE, px: stated},

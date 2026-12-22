@@ -129,6 +129,7 @@ type DomRow = z.infer<typeof DomRowSchema>
 type FomRow = z.infer<typeof FomRowSchema>
 
 const UNMEASURED = 0
+const UNREAD = null
 
 const SHAPE_KINDS: Readonly<Record<string, FomKind>> = {
   FRAME: 'frame',
@@ -184,8 +185,8 @@ const readTextRun = (row: FomRow): TextRun | null => {
           : letterSpacing.unit === 'PERCENT'
             ? (letterSpacing.value * font.size) / 100
             : letterSpacing.value,
-      capHeight: UNMEASURED,
-      baseline: UNMEASURED,
+      capHeight: UNREAD,
+      baseline: UNREAD,
     },
   }
 }
