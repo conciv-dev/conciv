@@ -167,9 +167,11 @@ const readProperty = (departure: Departure): string | null =>
   'property' in departure.hint && typeof departure.hint.property === 'string' ? departure.hint.property : null
 
 const holds = (label: z.infer<typeof LabelledSchema>, departure: Departure): boolean => {
-  if (label.members.some((one) => one.design === departure.design.key && one.kind === departure.hint.kind)) return true
   const matches = label.matches
-  return matches !== undefined && matches.kind === departure.hint.kind && matches.property === readProperty(departure)
+  const namesThisKind = matches !== undefined && matches.kind === departure.hint.kind
+  if (namesThisKind && matches.property !== readProperty(departure)) return false
+  if (label.members.some((one) => one.design === departure.design.key && one.kind === departure.hint.kind)) return true
+  return namesThisKind
 }
 
 const readLabel = (judged: JudgedRun, departure: Departure): Label | null =>

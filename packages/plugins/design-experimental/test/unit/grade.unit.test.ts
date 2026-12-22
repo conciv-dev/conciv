@@ -24,6 +24,8 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
   const HEADLINE = '2756:9453'
 
+  const SEPARATOR = '2547:18051'
+
   const NOBODY_HAS_SEEN = '9999:1'
 
   const TOOK_NO_SHOT: Looked = {
@@ -147,5 +149,34 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       printed,
       'a prediction whose evidence this run does not carry is not scored missed, because nothing here judged it',
     ).toContain('4 casing drift in four Pricing 01 feature strings: judged named, reads unjudged')
+  })
+
+  it('refuses a label that names a property the finding at its own node does not carry, so a radius escape is not scored against a colour mechanism', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom([departs(escape(HEADLINE, 'b', 'border-radius'), HEADLINE, 'b', '14px')])
+
+    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures}]})
+    const [run] = grade.runs
+
+    expect(run?.real, 'a radius escape is not the colour family, even at a node that family lists').toBe(0)
+    expect(
+      run?.unaccounted.flatMap((one) => one.seen.map((place) => place.design)),
+      'an escape of a property no label names is unjudged, not scored against the mechanism that shares its node',
+    ).toEqual([HEADLINE])
+  })
+
+  it('keeps a label that names no property matching every finding at its members, whatever property the finding carries', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom([
+      departs(escape(SEPARATOR, 'e', 'background-color'), SEPARATOR, 'e', 'oklch(0.922 0 0)'),
+    ])
+
+    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures}]})
+    const [run] = grade.runs
+
+    expect(run?.false, 'the separator paint is false by a label that names its node and no property at all').toBe(1)
+    expect(run?.unaccounted, 'a label with no property orphans nothing').toEqual([])
   })
 })
