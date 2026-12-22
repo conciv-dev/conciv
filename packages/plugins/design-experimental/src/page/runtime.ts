@@ -1,5 +1,5 @@
-import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 import type {Unserved} from '../model/tree.js'
+import {MEASURE_REPLY_CEILING} from '../pairing/tolerances.js'
 import {readCssom} from './cssom-reader.js'
 import {readDom} from './dom-reader.js'
 import {establishIntervals, readingPlan, widthRange, PROBE_BUDGET, WIDTH_RANGE, type WidthRun} from './intervals.js'
@@ -98,7 +98,7 @@ export const measurePage = async (input: MeasureInput, page: PageTools): Promise
   const fallback = instead ?? range.from
   if (measured.length === NOTHING && refusals.length > NOTHING)
     measured.push(readRoot({root: document.body, width: fallback, interval: degenerate(fallback), taken: LIVE}))
-  const budget = WS_RPC_PAYLOAD_BUDGET_BYTES - framed(refusals, search.probes)
+  const budget = MEASURE_REPLY_CEILING.bytes - framed(refusals, search.probes)
   const sent = statedIntervals({readings: measured, budget, instead})
   refusals.push(...sent.unserved)
   return {measured: sent.stated, unserved: oncePerWidth(refusals), probes: search.probes}

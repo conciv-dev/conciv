@@ -1,9 +1,9 @@
-import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 import {Effect, Layer} from 'effect'
 import {designErrors} from '../../../src/errors/errors.js'
 import {browserMeasurer, type MeasureDoor} from '../../../src/measure/browser-measurer.js'
 import type {Measurement} from '../../../src/page/measurement.js'
 import {statedIntervals} from '../../../src/page/reply.js'
+import {MEASURE_REPLY_CEILING} from '../../../src/pairing/tolerances.js'
 import {Measurer} from '../../../src/services/measurer.js'
 import type {PageRef} from '../../../src/tools/schemas.js'
 import {CORPUS_PAGES, loadPageSides} from './corpus.js'
@@ -35,7 +35,7 @@ const recordedReply = async (page: string, widths: readonly number[]): Promise<M
         stamps: [],
       },
     ],
-    budget: WS_RPC_PAYLOAD_BUDGET_BYTES,
+    budget: MEASURE_REPLY_CEILING.bytes,
     instead: recorded,
   })
   return {

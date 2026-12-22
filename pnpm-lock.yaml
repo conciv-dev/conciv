@@ -4354,9 +4354,6 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
-      '@conciv/types':
-        specifier: workspace:^
-        version: link:../../types
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
         version: 4.1.5(effect@4.1.5)

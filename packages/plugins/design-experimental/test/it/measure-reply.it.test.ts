@@ -1,6 +1,6 @@
-import {WS_RPC_PAYLOAD_BUDGET_BYTES} from '@conciv/types/rpc-types'
 import {describe, expect, it} from 'vitest'
 import {statedIntervals, wholeIntervals} from '../../src/page/reply.js'
+import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
 import {
   byKeyOrder,
   FIRST,
@@ -21,7 +21,7 @@ describe('a page measured across more width intervals than one reply could carry
     const readings = await recordedReadings()
     expect(readings.length).toBeGreaterThanOrEqual(INTERVALS_THE_SOCKET_CLOSED_ON)
 
-    const sent = statedIntervals({readings, budget: WS_RPC_PAYLOAD_BUDGET_BYTES, instead: null})
+    const sent = statedIntervals({readings, budget: MEASURE_REPLY_CEILING.bytes, instead: null})
 
     expect(sent.unserved).toEqual([])
     expect(sent.stated.map((one) => one.width)).toEqual(readings.map((one) => one.width))
@@ -53,7 +53,7 @@ describe('a page that reads the same at every interval of its range', () => {
       interval: intervalAt(at),
     }))
 
-    const sent = statedIntervals({readings, budget: WS_RPC_PAYLOAD_BUDGET_BYTES, instead: null})
+    const sent = statedIntervals({readings, budget: MEASURE_REPLY_CEILING.bytes, instead: null})
     const after = sent.stated.slice(NEXT)
 
     expect(sent.stated).toHaveLength(REPEATS)
@@ -75,7 +75,7 @@ describe('a reading the page cannot fit into what one reply may carry', () => {
 
   it('is named at its width with the reason it was never sent, and the widths that did fit still come back whole', async () => {
     const readings = await recordedReadings()
-    const [first] = statedIntervals({readings, budget: WS_RPC_PAYLOAD_BUDGET_BYTES, instead: LIVE}).stated
+    const [first] = statedIntervals({readings, budget: MEASURE_REPLY_CEILING.bytes, instead: LIVE}).stated
     if (first === undefined) throw new Error('the corpus holds no recording to state')
 
     const sent = statedIntervals({readings, budget: sizedAsSent(first) + ONE, instead: LIVE})

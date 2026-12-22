@@ -41,3 +41,5 @@ export const CHECK_DEADLINE = {ms: 15_000}
 export const MEASURE_RESERVE = {ms: 10_000}
 
 export const PIXELS_DEADLINE = {ms: 5_000}
+
+export const MEASURE_REPLY_CEILING = {bytes: 8 * 1024 * 1024}
