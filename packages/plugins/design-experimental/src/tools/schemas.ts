@@ -184,12 +184,70 @@ const AddressedSchema = z.strictObject({design: RefSchema, address: AddressSchem
 
 export type Addressed = z.infer<typeof AddressedSchema>
 
+const PlacedAtSchema = z.discriminatedUnion('placed', [
+  z.strictObject({
+    placed: z.literal('source'),
+    target: RefSchema,
+    source: SourcePlaceSchema,
+    component: PlacedComponentSchema.nullable(),
+  }),
+  z.strictObject({placed: z.literal('unresolved'), target: RefSchema, component: PlacedComponentSchema.nullable()}),
+  z.strictObject({placed: z.literal('unsought'), target: RefSchema}),
+  z.strictObject({placed: z.literal('untargeted')}),
+])
+
+export type PlacedAt = z.infer<typeof PlacedAtSchema>
+
+const PixelEvidenceSchema = z.discriminatedUnion('saw', [
+  z.strictObject({saw: z.literal('differences'), differences: z.array(LookedDifferenceSchema).min(1)}),
+  z.strictObject({saw: z.literal('nothing')}),
+  z.strictObject({saw: z.literal('unread'), unread: z.array(LookedUnreadSchema)}),
+])
+
+export type PixelEvidence = z.infer<typeof PixelEvidenceSchema>
+
+const SaidSchema = z.discriminatedUnion('answered', [
+  z.strictObject({
+    answered: z.literal('scored'),
+    page: RefSchema,
+    address: AddressSchema,
+    verdict: z.enum(['honoured', 'violated', 'advisory']),
+    observed: z.string().nullable(),
+  }),
+  z.strictObject({answered: z.literal('absent'), because: z.enum(['untargeted', 'unpaired', 'unscored'])}),
+])
+
+export type Said = z.infer<typeof SaidSchema>
+
+const BallotsBehindSchema = z.strictObject({
+  from: z.literal('ballots'),
+  route: z.string().min(1),
+  revision: z.string().min(1),
+  where: z.string().min(1),
+})
+
+export type BallotsBehind = z.infer<typeof BallotsBehindSchema>
+
+const DepartureSchema = z.strictObject({
+  design: RefSchema,
+  interval: WidthRunSchema,
+  width: z.number().int().nonnegative(),
+  hint: HintSchema,
+  says: SaidSchema,
+  place: PlacedAtSchema,
+  pixels: PixelEvidenceSchema,
+  ballots: BallotsBehindSchema,
+})
+
+export type Departure = z.infer<typeof DepartureSchema>
+
 export const CheckOutputSchema = z
   .object({
     region: RegionSchema,
     verdict: VerdictSchema,
     hints: z.array(HintSchema),
     addressed: z.array(AddressedSchema),
+    departures: z.array(DepartureSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),

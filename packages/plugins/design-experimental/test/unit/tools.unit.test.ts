@@ -12,6 +12,7 @@ describe('the tool schemas', () => {
       verdict: 'not-yet',
       hints: [],
       addressed: [],
+      departures: [],
       unexpressible: [],
       intervals: [],
       places: [],

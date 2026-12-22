@@ -1,0 +1,181 @@
+import {describe, expect, it} from 'vitest'
+import type {Hint} from '../../src/hints/hint.js'
+import type {Delta} from '../../src/model/check.js'
+import type {Edge} from '../../src/model/edge.js'
+import type {Revision} from '../../src/model/mapping.js'
+import type {WidthRun} from '../../src/page/intervals.js'
+import {readDepartures} from '../../src/tools/departures.js'
+import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
+
+describe('a departure that says nothing says it in its own shape', () => {
+  const ROUTE = '/chal1-figma'
+
+  const REVISION = '7' as Revision
+
+  const DESIGN = '408:1243'
+
+  const PAGE = '18'
+
+  const INTERVAL: WidthRun = {from: 360, to: 1920, fromEdge: 'range', toEdge: 'range'}
+
+  const WIDTH = 1440
+
+  const flow = (design: string, page: string): Hint => ({
+    kind: 'flow',
+    target: {model: 'dom', key: page},
+    design: {model: 'fom', key: design},
+    axis: 'row',
+    wrap: 'none',
+    align: 'start',
+    justify: 'start',
+  })
+
+  const pair = (design: string, page: string): Edge => ({
+    kind: 'fom-dom',
+    left: {model: 'fom', key: design},
+    right: {model: 'dom', key: page},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  })
+
+  const delta = (hint: Hint, design: string, page: string): Delta => ({
+    pair: pair(design, page),
+    address: {names: 'node', node: {model: 'dom', key: page}},
+    hint,
+    honoured: 'violated',
+    observed: 'column',
+    commonRegion: {model: 'fom', key: DESIGN},
+    expectedByChance: 0.25,
+  })
+
+  const TOOK_NO_SHOT: Looked = {
+    page: null,
+    design: null,
+    compared: null,
+    differences: [],
+    unattributed: [],
+    unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}],
+  }
+
+  const LOOKED_AND_SAW_ONE: Looked = {
+    page: 'a1',
+    design: 'b2',
+    compared: {region: {x: 0, y: 0, w: 40, h: 20}, outside: {page: 0, design: 0}},
+    differences: [
+      {
+        level: 'shot',
+        target: {model: 'dom', key: PAGE},
+        design: {model: 'fom', key: DESIGN},
+        box: {x: 1, y: 1, w: 4, h: 4},
+        expectedByChance: 0.1,
+      },
+    ],
+    unattributed: [],
+    unread: [],
+  }
+
+  const SOURCED: SourcedTarget = {
+    target: {model: 'dom', key: PAGE},
+    source: {file: 'src/App.tsx', line: 12, column: 4, component: 'Nav', props: []},
+    component: null,
+  }
+
+  const UNRESOLVED: SourcedTarget = {target: {model: 'dom', key: PAGE}, source: null, component: null}
+
+  const read = (input: {
+    readonly hints: readonly Hint[]
+    readonly deltas: readonly Delta[]
+    readonly pairs: readonly Edge[]
+    readonly places: readonly SourcedTarget[]
+    readonly pixels: Looked
+  }) =>
+    readDepartures({
+      route: ROUTE,
+      revision: REVISION,
+      intervals: [{interval: INTERVAL, width: WIDTH, hints: input.hints, deltas: input.deltas}],
+      pairs: input.pairs,
+      places: input.places,
+      pixels: input.pixels,
+    })
+
+  it('tells a pixel pass that never looked from one that looked and found nothing, a place never sought from one that could not be resolved, and says why a hint reached no verdict at all rather than going missing', () => {
+    const hint = flow(DESIGN, PAGE)
+    const scored = delta(hint, DESIGN, PAGE)
+    const pairs = [pair(DESIGN, PAGE)]
+
+    const [never] = read({hints: [hint], deltas: [scored], pairs, places: [], pixels: TOOK_NO_SHOT})
+    expect(
+      never?.pixels,
+      'a departure the pass never looked at says unread, carrying the reason the pass stated',
+    ).toEqual({saw: 'unread', unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}]})
+
+    const [clean] = read({
+      hints: [hint],
+      deltas: [scored],
+      pairs,
+      places: [],
+      pixels: {...LOOKED_AND_SAW_ONE, differences: []},
+    })
+    expect(clean?.pixels, 'a departure the pass looked at and found nothing in says nothing, and never unread').toEqual(
+      {saw: 'nothing'},
+    )
+
+    const [seen] = read({hints: [hint], deltas: [scored], pairs, places: [], pixels: LOOKED_AND_SAW_ONE})
+    expect(seen?.pixels.saw).toBe('differences')
+    expect(seen?.pixels.saw === 'differences' && seen.pixels.differences).toHaveLength(1)
+
+    const elsewhere = read({
+      hints: [flow('408:9999', '99')],
+      deltas: [delta(flow('408:9999', '99'), '408:9999', '99')],
+      pairs: [pair('408:9999', '99')],
+      places: [],
+      pixels: LOOKED_AND_SAW_ONE,
+    })
+    expect(
+      elsewhere[0]?.pixels,
+      'a difference at another node is no evidence at this one, and the entry says the pass found nothing here',
+    ).toEqual({saw: 'nothing'})
+
+    expect(never?.place, 'a place no lookup was made for says unsought and carries no source at all').toEqual({
+      placed: 'unsought',
+      target: {model: 'dom', key: PAGE},
+    })
+
+    const [unresolved] = read({hints: [hint], deltas: [scored], pairs, places: [UNRESOLVED], pixels: TOOK_NO_SHOT})
+    expect(
+      unresolved?.place,
+      'a place that was looked up and could not be resolved says so, and is not shaped like one never sought',
+    ).toEqual({placed: 'unresolved', target: {model: 'dom', key: PAGE}, component: null})
+
+    const [placed] = read({hints: [hint], deltas: [scored], pairs, places: [SOURCED], pixels: TOOK_NO_SHOT})
+    expect(placed?.place).toEqual({
+      placed: 'source',
+      target: {model: 'dom', key: PAGE},
+      source: {file: 'src/App.tsx', line: 12, column: 4, component: 'Nav', props: []},
+      component: null,
+    })
+
+    const [unpaired] = read({hints: [hint], deltas: [], pairs: [], places: [], pixels: TOOK_NO_SHOT})
+    expect(
+      unpaired?.says,
+      'a hint the check read and reached no verdict on names why, rather than being dropped from the join',
+    ).toEqual({answered: 'absent', because: 'unpaired'})
+
+    const [unscored] = read({hints: [hint], deltas: [], pairs, places: [], pixels: TOOK_NO_SHOT})
+    expect(
+      unscored?.says,
+      'a hint whose pair the answer does state and whose verdict it does not says unscored, which is not unpaired',
+    ).toEqual({answered: 'absent', because: 'unscored'})
+
+    expect(unpaired?.ballots, 'an absent entry still reaches the ballots behind the design node it names').toEqual({
+      from: 'ballots',
+      route: ROUTE,
+      revision: '7',
+      where: `leftKey == "${DESIGN}"`,
+    })
+  })
+})
