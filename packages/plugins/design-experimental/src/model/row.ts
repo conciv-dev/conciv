@@ -199,6 +199,7 @@ export const AssetFactsSchema = z.object({
   role: AssetRoleSchema,
   revision: RevisionSchema.nullable(),
   region: z.string().min(1).nullable(),
+  picturedNode: z.string().min(1).nullable(),
   file: z.string().min(1).nullable(),
   node: z.string().min(1).nullable(),
   render: z.string().min(1).nullable(),

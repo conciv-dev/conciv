@@ -39,6 +39,7 @@ export type PairReading = {
   readonly target: Ref
   readonly design: Ref
   readonly box: Box
+  readonly inPicture: Box
   readonly pixels: number
   readonly differing: number
 }
@@ -269,6 +270,7 @@ const readLook = (input: {
         target: frame.target,
         design: frame.design,
         box: unscaleBox(box, look.origin, scale),
+        inPicture: box,
         pixels: tally.pixels,
         differing: tally.differing,
       },

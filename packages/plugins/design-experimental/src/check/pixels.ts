@@ -7,7 +7,7 @@ import type {Shot} from '../model/shot.js'
 import type {Deadline, Tree} from '../model/tree.js'
 import {comparePixels, type Difference} from '../raster/compare.js'
 import {decodeImage} from '../raster/decode.js'
-import {CHANNELS, writePng} from '../raster/raster.js'
+import {CHANNELS, createRaster, writePng, type Pixels} from '../raster/raster.js'
 import {DesignSource} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
 import type {ImageRef} from '../store/images.js'
@@ -15,8 +15,8 @@ import {PageShots} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
 import type {Revision} from '../model/mapping.js'
 import type {AssetRole as LookRole} from '../model/row.js'
-import type {DesignRef, Looked, LookedDifference, LookLevel, PageRef, Region} from '../tools/schemas.js'
-import {readImageLevels, readPairedFrames, type Look} from './image-levels.js'
+import type {DesignRef, Looked, LookedDifference, LookLevel, PageRef, Pictured, Region} from '../tools/schemas.js'
+import {readImageLevels, readPairedFrames, type Look, type PairReading} from './image-levels.js'
 import type {Compare, Mask} from './renders.js'
 
 const SHOT: LookLevel = 'shot'
@@ -49,6 +49,9 @@ const PAGE_ROLE: LookRole = 'page'
 const DESIGN_ROLE: LookRole = 'design'
 
 const DIFFERENCE_ROLE: LookRole = 'difference'
+
+const UNCROPPED =
+  'the box the pair was read at falls outside the pictures the comparison covered, so nothing was cropped'
 
 export const maskedBy =
   (deltaE2000: number): Compare =>
@@ -89,7 +92,8 @@ const keepPictures = (input: {
 }): Effect.Effect<Digests | null> =>
   Effect.gen(function* keepThem() {
     const {design, difference, page, store} = input
-    const names = (role: LookRole) => ({of: 'run', role, run: input.revision, region: input.region.key}) as const
+    const names = (role: LookRole) =>
+      ({of: 'run', role, run: input.revision, region: input.region.key, picturedNode: null}) as const
     const held = yield* Effect.result(
       Effect.all({
         page: store.keep({bytes: page.bytes, width: page.width, height: page.height, name: names(PAGE_ROLE)}),
@@ -117,6 +121,58 @@ const keepPictures = (input: {
         cause: swept.failure.message,
       })
     return Result.isFailure(held) ? null : held.success
+  })
+
+type Pictures = {readonly page: Pixels; readonly design: Pixels; readonly difference: Pixels}
+
+const keepCrops = (input: {
+  readonly store: ImageStore
+  readonly at: Said
+  readonly region: Region
+  readonly revision: Revision
+  readonly pictures: Pictures
+  readonly reading: PairReading
+}): Effect.Effect<Pictured> =>
+  Effect.gen(function* cropThem() {
+    const {pictures, reading, store} = input
+    const cut = (from: Pixels) => createRaster(from).crop(reading.inPicture)
+    const page = cut(pictures.page)
+    if (page.width === NOTHING || page.height === NOTHING) return {pictured: 'unread', reason: UNCROPPED}
+    const design = cut(pictures.design)
+    const difference = cut(pictures.difference)
+    const names = (role: LookRole) =>
+      ({
+        of: 'run',
+        role,
+        run: input.revision,
+        region: input.region.key,
+        picturedNode: reading.target.key,
+      }) as const
+    const held = yield* Effect.result(
+      Effect.all({
+        page: store.keep({bytes: page.png(), width: page.width, height: page.height, name: names(PAGE_ROLE)}),
+        design: store.keep({bytes: design.png(), width: design.width, height: design.height, name: names(DESIGN_ROLE)}),
+        difference: store.keep({
+          bytes: difference.png(),
+          width: difference.width,
+          height: difference.height,
+          name: names(DIFFERENCE_ROLE),
+        }),
+      }),
+    )
+    if (Result.isFailure(held)) {
+      yield* Log.warn(
+        'design cropped the two pictures at a pair it read and could not keep the crops, so the finding there carries no picture',
+        {...input.at, node: reading.target.key, cause: held.failure.message},
+      )
+      return {pictured: 'unread', reason: held.failure.message}
+    }
+    return {
+      pictured: 'crops',
+      page: held.success.page.digest,
+      design: held.success.design.digest,
+      difference: held.success.difference.digest,
+    }
   })
 
 const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}): Looked => ({
@@ -248,6 +304,22 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     compare: maskedBy(input.tolerances.color.provisionalTextAndEdgeDeltaE2000),
     tolerances: input.tolerances,
   })
+  const cropped =
+    difference === null
+      ? []
+      : yield* Effect.forEach(looking.readings, (reading) =>
+          Effect.map(
+            keepCrops({
+              store,
+              at,
+              region,
+              revision,
+              pictures: {page: decoded.success.page, design: decoded.success.design, difference: difference.mask},
+              reading,
+            }),
+            (pictures) => ({reading, pictures}),
+          ),
+        )
   return yield* said(
     {
       page: digests?.page.digest ?? null,
@@ -263,7 +335,15 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
             },
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
-      pairs: looking.readings.map((one) => ({...one})),
+      pairs: cropped.map(({reading, pictures}) => ({
+        level: reading.level,
+        target: reading.target,
+        design: reading.design,
+        box: reading.box,
+        pixels: reading.pixels,
+        differing: reading.differing,
+        pictures,
+      })),
       unread: looking.unread.map((one) => ({...one})),
     },
     at,

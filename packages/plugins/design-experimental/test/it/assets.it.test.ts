@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {Effect, Layer} from 'effect'
+import {Effect, Layer, Result} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
@@ -162,7 +162,7 @@ describe('the pictures a run kept', () => {
             bytes: picture(shade),
             width: SIDE,
             height: SIDE,
-            name: {of: 'run', role, run: revision, region},
+            name: {of: 'run', role, run: revision, region, picturedNode: null},
           })
         const first = yield* keep('page', REGION, 1)
         yield* keep('design', REGION, 2)
@@ -198,5 +198,118 @@ describe('the pictures a run kept', () => {
       kept.rows.results.find((row) => row.region === REGION && row.role === 'page')?.digest,
       'keeping the same name again replaces the digest it held rather than adding a second row',
     ).toBe(kept.again.digest)
+  })
+
+  it('keeps the crops of every node of one region beside the pictures of the region itself, rather than letting one node overwrite another', async () => {
+    const FIRST_NODE = '0:49'
+
+    const SECOND_NODE = '0:50'
+
+    const kept = await inTemporaryStore((store, _db, pictures) =>
+      Effect.gen(function* () {
+        const revision = yield* store.write({
+          ...TARGET,
+          mapping: MAPPING,
+          observation: 'w1280',
+          nodes: [node('fom', 'a'), node('dom', '1')],
+          run: RUN,
+          said: null,
+        })
+        const keep = (role: AssetRole, picturedNode: string | null, shade: number) =>
+          pictures.keep({
+            bytes: picture(shade),
+            width: SIDE,
+            height: SIDE,
+            name: {of: 'run', role, run: revision, region: REGION, picturedNode},
+          })
+        const region = yield* keep('page', null, 1)
+        const first = yield* keep('page', FIRST_NODE, 2)
+        yield* keep('design', FIRST_NODE, 3)
+        yield* keep('difference', FIRST_NODE, 4)
+        const second = yield* keep('page', SECOND_NODE, 5)
+        yield* keep('design', SECOND_NODE, 6)
+        yield* keep('difference', SECOND_NODE, 7)
+        const rows = yield* store.assetsWhere({
+          ...TARGET,
+          sort: [
+            {field: 'picturedNode', dir: 'asc'},
+            {field: 'role', dir: 'asc'},
+          ],
+        })
+        return {rows, region, first, second}
+      }),
+    )
+
+    expect(
+      kept.rows.results.map((row) => [row.picturedNode, row.role]),
+      'a crop is named by the node it pictures, so the three crops of one node stand beside the three of the next and beside the pictures of the whole region, which name no node',
+    ).toEqual([
+      [null, 'page'],
+      [FIRST_NODE, 'design'],
+      [FIRST_NODE, 'difference'],
+      [FIRST_NODE, 'page'],
+      [SECOND_NODE, 'design'],
+      [SECOND_NODE, 'difference'],
+      [SECOND_NODE, 'page'],
+    ])
+    expect(
+      kept.rows.results
+        .filter((row) => row.role === 'page')
+        .map((row) => [row.picturedNode, row.digest, row.reclaimed]),
+      'every crop still names the bytes it was kept as, so a finding at one node can be looked at after a finding at another was kept',
+    ).toEqual([
+      [null, kept.region.digest, null],
+      [FIRST_NODE, kept.first.digest, null],
+      [SECOND_NODE, kept.second.digest, null],
+    ])
+  })
+
+  it('refuses a second picture of the whole region under one run, region and role, the guarantee naming the node alone would have lost', async () => {
+    const refused = await inTemporaryStore((store, db) =>
+      Effect.gen(function* () {
+        const revision = yield* store.write({
+          ...TARGET,
+          mapping: MAPPING,
+          observation: 'w1280',
+          nodes: [node('fom', 'a'), node('dom', '1')],
+          run: RUN,
+          said: null,
+        })
+        const run = Number.parseInt(revision, 10)
+        yield* db.insert(images).values({digest: 'one', bytes: 11, width: 4, height: 4, reclaimed: null, at: 10})
+        const row = {digest: 'one', role: 'page', run, region: REGION, at: 10, reclaimed: null} as const
+        yield* db.insert(assets).values(row)
+        return yield* Effect.result(db.insert(assets).values(row))
+      }),
+    )
+
+    expect(
+      Result.isFailure(refused),
+      'two pictures of the whole of one region under one run and role are the same picture twice, and the store says so rather than keeping both',
+    ).toBe(true)
+  })
+
+  it('refuses a crop that belongs to no run, so a picture of a node is always a picture taken by some run', async () => {
+    const refused = await inTemporaryStore((_store, db) =>
+      Effect.gen(function* () {
+        yield* db.insert(images).values({digest: 'one', bytes: 11, width: 4, height: 4, reclaimed: null, at: 10})
+        const withRegion = yield* Effect.result(
+          db
+            .insert(assets)
+            .values({digest: 'one', role: 'page', run: null, region: REGION, picturedNode: '0:49', at: 10}),
+        )
+        const withoutRegion = yield* Effect.result(
+          db
+            .insert(assets)
+            .values({digest: 'one', role: 'page', run: null, region: null, picturedNode: '0:49', at: 10}),
+        )
+        return {withRegion, withoutRegion}
+      }),
+    )
+
+    expect(
+      [Result.isFailure(refused.withRegion), Result.isFailure(refused.withoutRegion)],
+      'a crop names the region it was cut from and the run that cut it, so one naming a region without a run and one naming neither are both refused',
+    ).toEqual([true, true])
   })
 })

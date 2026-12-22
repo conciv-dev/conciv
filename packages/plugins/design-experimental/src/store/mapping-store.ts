@@ -409,6 +409,7 @@ const assetFacts = (row: {
   role: row.asset.role,
   revision: row.asset.run === null ? null : nameRun(row.asset.run),
   region: row.asset.region,
+  picturedNode: row.asset.picturedNode,
   file: row.asset.file,
   node: row.asset.node,
   render: row.asset.render,

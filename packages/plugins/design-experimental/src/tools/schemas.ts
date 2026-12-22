@@ -138,6 +138,20 @@ export const LookedUnreadSchema = z.strictObject({
   reason: z.string().min(1),
 })
 
+const DigestSchema = z.string().min(1)
+
+export const PicturedSchema = z.discriminatedUnion('pictured', [
+  z.strictObject({
+    pictured: z.literal('crops'),
+    page: DigestSchema,
+    design: DigestSchema,
+    difference: DigestSchema,
+  }),
+  z.strictObject({pictured: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type Pictured = z.infer<typeof PicturedSchema>
+
 export const LookedPairSchema = z.strictObject({
   level: LookLevelSchema,
   target: RefSchema,
@@ -145,6 +159,7 @@ export const LookedPairSchema = z.strictObject({
   box: LookedBoxSchema,
   pixels: z.number().int().positive(),
   differing: z.number().int().nonnegative(),
+  pictures: PicturedSchema,
 })
 
 const lookedThatComparedNothingSaysWhy = (looked: {compared: unknown; unread: readonly unknown[]}) =>
@@ -221,9 +236,13 @@ const PlacedAtSchema = z.discriminatedUnion('placed', [
 export type PlacedAt = z.infer<typeof PlacedAtSchema>
 
 const PixelEvidenceSchema = z.discriminatedUnion('saw', [
-  z.strictObject({saw: z.literal('differences'), differences: z.array(LookedDifferenceSchema).min(1)}),
-  z.strictObject({saw: z.literal('nothing')}),
-  z.strictObject({saw: z.literal('unread'), unread: z.array(LookedUnreadSchema)}),
+  z.strictObject({
+    saw: z.literal('differences'),
+    differences: z.array(LookedDifferenceSchema).min(1),
+    pictures: PicturedSchema,
+  }),
+  z.strictObject({saw: z.literal('nothing'), pictures: PicturedSchema}),
+  z.strictObject({saw: z.literal('unread'), unread: z.array(LookedUnreadSchema), pictures: PicturedSchema}),
 ])
 
 export type PixelEvidence = z.infer<typeof PixelEvidenceSchema>

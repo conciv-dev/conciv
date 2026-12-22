@@ -12,6 +12,7 @@ import type {
   LookedDifference,
   PairBehind,
   PairingBehind,
+  Pictured,
   PixelEvidence,
   PlacedAt,
   Said,
@@ -21,6 +22,10 @@ import type {
 const NOTHING = 0
 
 const PAIRED = '\u0000'
+
+const UNCOMPARED = 'the two pictures were not compared, so nothing was cropped for this finding'
+
+const UNPICTURED = 'the pair this finding stands at was not among the pairs the comparison read, so it carries no crop'
 
 type AtInterval = {
   readonly interval: WidthRun
@@ -77,16 +82,29 @@ const namesTheNode = (input: {
 }): boolean =>
   input.difference.design?.key === input.design || (input.page !== null && input.difference.target?.key === input.page)
 
+const whatThePicturesHold = (input: {
+  readonly looked: Looked
+  readonly design: string
+  readonly page: string | null
+}): Pictured => {
+  if (input.looked.compared === null) return {pictured: 'unread', reason: UNCOMPARED}
+  const held = input.looked.pairs.find(
+    (pair) => pair.design.key === input.design && (input.page === null || pair.target.key === input.page),
+  )
+  return held?.pictures ?? {pictured: 'unread', reason: UNPICTURED}
+}
+
 const whatThePixelsSaw = (input: {
   readonly looked: Looked
   readonly design: string
   readonly page: string | null
 }): PixelEvidence => {
-  if (input.looked.compared === null) return {saw: 'unread', unread: [...input.looked.unread]}
+  const pictures = whatThePicturesHold(input)
+  if (input.looked.compared === null) return {saw: 'unread', unread: [...input.looked.unread], pictures}
   const seen = input.looked.differences.filter((difference) =>
     namesTheNode({difference, design: input.design, page: input.page}),
   )
-  return seen.length === NOTHING ? {saw: 'nothing'} : {saw: 'differences', differences: seen}
+  return seen.length === NOTHING ? {saw: 'nothing', pictures} : {saw: 'differences', differences: seen, pictures}
 }
 
 const ballotsBehind = (input: {
