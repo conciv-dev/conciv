@@ -315,3 +315,28 @@ So, as a rule for anything that claims to measure quality rather than consistenc
 tuned on the playground's margins — true findings at 0.744 and 0.338, false ones under 0.13 — turned
 five corpus channels advisory where they assert violated. Any threshold proposed for the verdict path
 is measured against both sets before it lands, and if no rule separates them, that is the finding.
+
+## The grader does not touch the answer key
+
+Within an hour of writing that a grade must count anything unjudged as unaccounted rather than correct,
+the orchestrator relabelled seven findings in the judgement from ambiguous to real. The grade improved
+immediately — real 85 to 90, false 27 to 22 — while the plugin answered exactly as it had a minute
+before. It was reverted (`0bae150db0`).
+
+The justification was a real measurement: the design states the dark circle as
+`bg-[var(--other-colors/grey/primary,#030712)]`, the page renders `oklch(0.145 0 0)`, and the package's
+own `readLab`/`deltaE2000` put them **4.822 delta E** apart, against a flat floor of 1 and the 2.3 a
+bound colour is measured at. The evidence says those seven are real.
+
+It does not matter. The rule is about who may write it down:
+
+- **The judgement is the person's.** An agent may measure, may present evidence, may argue — and may not
+  edit the file it is scored against. A grader that can relabel its own answer key can always pass.
+- **Evidence goes beside the judgement, never into it.** Measure the thing, write the number in a
+  document or a commit message, and leave the label alone until the person moves it.
+- **A grade that improves without the plugin changing is a red flag, not a win.** If real rises or false
+  falls on a commit that touched no reader, no scorer and no pairing, the yardstick moved and the first
+  question is who moved it.
+
+This is the same failure as a test that cannot fail for the reason the product fails, one level up: there,
+the suite measured the wrong thing; here, the grader quietly made the right thing easier.
