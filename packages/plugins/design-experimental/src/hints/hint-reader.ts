@@ -37,7 +37,7 @@ import {
   type InsetSide,
   type Insets,
 } from '../model/geometry.js'
-import {COVER_ANCHOR, type Edge} from '../model/edge.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import type {
   AutoLayout,
@@ -74,8 +74,6 @@ const PERCENT = 100
 
 const PAIRED: readonly string[] = ['matched', 'tentative']
 
-const anchorsItsDesignNode = (edge: Edge): boolean => (edge.cover?.level ?? COVER_ANCHOR) === COVER_ANCHOR
-
 export type Partnered = {readonly design: Ref; readonly page: Ref}
 
 const partneredBy = (edge: Edge): readonly [string, Partnered] => [edge.left.key, {design: edge.left, page: edge.right}]
@@ -86,8 +84,8 @@ export const readPagePartners = (mapping: Mapping): ReadonlyMap<string, Partnere
     const standing = mapping.at(edgeStanding(edge))
     return standing !== null && PAIRED.includes(standing.state)
   })
-  const partners = new Map(pairs.filter((edge) => !anchorsItsDesignNode(edge)).map(partneredBy))
-  for (const edge of pairs.filter(anchorsItsDesignNode)) partners.set(...partneredBy(edge))
+  const partners = new Map(pairs.filter((edge) => !anchorsItsPair(edge)).map(partneredBy))
+  for (const edge of pairs.filter(anchorsItsPair)) partners.set(...partneredBy(edge))
   return partners
 }
 

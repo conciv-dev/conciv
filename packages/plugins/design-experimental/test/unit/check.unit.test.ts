@@ -7,7 +7,7 @@ import {readHints} from '../../src/hints/hint-reader.js'
 import type {Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
+import {COVER_JOINED, type Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Box} from '../../src/model/geometry.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
@@ -536,6 +536,43 @@ describe('the check reads a built region against the design it came from', () =>
     expect(
       deltas.map((delta) => delta.observed),
       'the reading is kept on the unconfident one too, so a departure the pairing cannot be read against is still there to be read and is not filtered out of existence',
+    ).toEqual(['column', 'column'])
+  })
+
+  it('rests no verdict on a pair the cover joined to a page node another design node already anchors, because that design node is part of the element and not the element itself', () => {
+    const anchors = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE}
+    const joined: Edge = {
+      ...pairedTo('0:2', '0'),
+      confidence: CONFIDENT_ENOUGH_TO_SCORE,
+      relation: 'part-of',
+      reason: {by: 'carried', from: {model: 'dom', key: '0'}},
+      cover: {id: 'dom:0', level: COVER_JOINED},
+    }
+    const edges: readonly Edge[] = [anchors, joined]
+    const hints = edges.map((edge) => flows({design: edge.left.key, target: '0'}))
+    const deltas = deltaMachine(
+      {
+        hash: 'joined',
+        agreements: {},
+        stated: {byPage: {}},
+        hints,
+        observed: [measure(styled(COLUMN))],
+        pairs: edges,
+        region: REGION,
+      },
+      null,
+    ).deltas
+
+    expect(
+      deltas.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
+      'the two design nodes state the same row against the same column, and the only thing between them is that one of them is the pair the assignment decided and the other was joined to it',
+    ).toEqual([
+      ['0:1', 'confident', 'violated'],
+      ['0:2', 'unconfident', 'advisory'],
+    ])
+    expect(
+      deltas.map((delta) => delta.observed),
+      'the joined reading is kept, so a design node the page element only holds a part of is still reported and is not filtered out of existence',
     ).toEqual(['column', 'column'])
   })
 

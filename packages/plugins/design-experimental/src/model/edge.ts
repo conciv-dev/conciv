@@ -109,3 +109,5 @@ export const EdgeSchema = z
   .refine(coveredEdgeSaysHowItJoins, 'a row decided inside a cover says how it joins, and that is never an equivalence')
 
 export type Edge = z.infer<typeof EdgeSchema>
+
+export const anchorsItsPair = (edge: Edge): boolean => (edge.cover?.level ?? COVER_ANCHOR) === COVER_ANCHOR

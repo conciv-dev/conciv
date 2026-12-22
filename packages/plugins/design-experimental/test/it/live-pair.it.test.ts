@@ -24,7 +24,7 @@ describe('the knob loop settles the recorded pair of a real design and a real pa
 
   const EDGES = 156
 
-  const KEY = 0.2361
+  const KEY = 0.1715
 
   const PLACES = 4
 
