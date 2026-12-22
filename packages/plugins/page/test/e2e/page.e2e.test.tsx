@@ -665,12 +665,15 @@ describe('the page plugin in the widget', () => {
     }) => {
       const engine = await openPage(createEngine)
       render(() => (
-        <section id="plants">
-          <h2>Ferns</h2>
-          <button type="button" id="buy" style={{'background-color': 'rgb(0, 128, 0)', 'font-size': '20px'}}>
-            Buy the fern
-          </button>
-        </section>
+        <>
+          <style>{'#buy {background-color: rgb(0, 128, 0); font-size: 20px}'}</style>
+          <section id="plants">
+            <h2>Ferns</h2>
+            <button type="button" id="buy">
+              Buy the fern
+            </button>
+          </section>
+        </>
       ))
 
       expect(screen.getByRole('heading', {name: 'Ferns'})).toBeVisible()
