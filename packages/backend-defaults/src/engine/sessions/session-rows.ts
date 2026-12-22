@@ -219,28 +219,44 @@ export async function recordNativeId(store: RowStore, recording: NativeRecording
           .where(openRow)
           .get()
         if (open?.harnessSessionId === recording.nativeId) return 'recorded' as const
+        const thread = and(
+          eq(sessionHarnesses.harnessKind, recording.harnessKind),
+          eq(sessionHarnesses.cwd, row.cwd),
+          eq(sessionHarnesses.harnessSessionId, recording.nativeId),
+        )
+        const held = yield* tx
+          .select({sessionId: sessionHarnesses.sessionId})
+          .from(sessionHarnesses)
+          .where(thread)
+          .get()
+        if (held !== undefined && held.sessionId !== recording.sessionId) return 'heldElsewhere' as const
         if (open !== undefined) yield* tx.update(sessionHarnesses).set({endedAt: now}).where(openRow)
-        yield* tx.insert(sessionHarnesses).values({
-          sessionId: recording.sessionId,
-          harnessKind: recording.harnessKind,
-          harnessSessionId: recording.nativeId,
-          cwd: row.cwd,
-          createdAt: now,
-          endedAt: null,
-        })
+        if (held === undefined)
+          yield* tx.insert(sessionHarnesses).values({
+            sessionId: recording.sessionId,
+            harnessKind: recording.harnessKind,
+            harnessSessionId: recording.nativeId,
+            cwd: row.cwd,
+            createdAt: now,
+            endedAt: null,
+          })
+        else yield* tx.update(sessionHarnesses).set({endedAt: null}).where(thread)
         yield* tx.update(sessions).set({updatedAt: now}).where(eq(sessions.id, recording.sessionId))
         return 'recorded' as const
       }),
     ),
   )
-  if (landed === 'notOnThisHarness')
-    await store.run(
-      Log.info('[core] a harness session arrived for a session that is not on that harness, dropping it', {
-        sessionId: recording.sessionId,
-        harnessKind: recording.harnessKind,
-        nativeId: recording.nativeId,
-      }),
-    )
+  if (landed === 'recorded') return
+  const told = {
+    sessionId: recording.sessionId,
+    harnessKind: recording.harnessKind,
+    nativeId: recording.nativeId,
+  }
+  await store.run(
+    landed === 'notOnThisHarness'
+      ? Log.info('[core] a harness session arrived for a session that is not on that harness, dropping it', told)
+      : Log.warn('[core] a harness session another session already holds arrived, the session keeps none open', told),
+  )
 }
 
 export async function ensureRow(scope: RowScope, id: SessionId): Promise<void> {
