@@ -38,11 +38,30 @@ own page opens the link in _that_ browser instead — with a persistent profile,
 survives and step 3 is not needed next time:
 
 ```js
-import {chromium} from 'playwright'
+import pkg from '<repo>/node_modules/.pnpm/playwright@<version>/node_modules/playwright/index.js'
+const {chromium} = pkg
 const browser = await chromium.launchPersistentContext('/tmp/<something>/profile', {headless: true})
-const page = await browser.newPage()
-await page.goto(process.argv[2], {waitUntil: 'networkidle', timeout: 60000})
+try {
+  const page = await browser.newPage()
+  await page.goto(process.argv[2], {waitUntil: 'domcontentloaded', timeout: 60000})
+  await page.waitForTimeout(6000)
+} finally {
+  await browser.close()
+}
 ```
+
+Three things that file is easy to get wrong, each of which cost a run:
+
+- `playwright` is not resolvable by bare name from a script outside the workspace, and the path
+  carries the version. Get it from the repo rather than writing one down:
+  `node -e "console.log(require.resolve('playwright'))"`.
+- It is CommonJS, so `import {chromium} from ...` fails with `Named export 'chromium' not found`.
+  Import the default and destructure, as above.
+- **Close the browser in a `finally`.** `launchPersistentContext` without it leaves a headless
+  Chromium running for the life of the machine; three of them were still holding authorized widget
+  sessions hours after the sessions that opened them had ended. The trust is in the profile
+  directory, not in the running browser, so closing it costs nothing — the next run reuses it and
+  skips the login entirely.
 
 ## What the pieces are
 
