@@ -15,7 +15,8 @@ import {usePreferences, useSettings} from '../app/preferences-provider.js'
 
 type PanelCommands = {
   openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
-  closePanel: (keepsFocus?: boolean) => Promise<void>
+  closePanel: () => Promise<void>
+  dismissPanel: () => Promise<void>
   takeCloseKeepsFocus: () => boolean
   verbs: PanelDefinition
 }
@@ -76,11 +77,13 @@ function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelComma
     return router.navigate({to: '/panel', search: {open: true}, state})
   }
   let keeping = false
-  const closePanel = (keepsFocus = false): Promise<void> => {
+  const close = (keepsFocus: boolean): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
     keeping = keepsFocus
     return closePanelAddress(router)
   }
+  const closePanel = (): Promise<void> => close(false)
+  const dismissPanel = (): Promise<void> => close(true)
   const takeCloseKeepsFocus = (): boolean => {
     const keeps = keeping
     keeping = false
@@ -97,7 +100,7 @@ function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelComma
     },
     toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),
   }
-  return {openPanel, closePanel, takeCloseKeepsFocus, verbs}
+  return {openPanel, closePanel, dismissPanel, takeCloseKeepsFocus, verbs}
 }
 
 export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
@@ -150,7 +153,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
       const root = widget?.getRootNode()
       const host = root instanceof ShadowRoot ? root.host : widget
-      if (host && !event.composedPath().includes(host)) void commands.closePanel(true)
+      if (host && !event.composedPath().includes(host)) void commands.dismissPanel()
     })
     return {
       ...commands,
