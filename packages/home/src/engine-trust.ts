@@ -28,6 +28,10 @@ export function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
+export function browserId(token: string): string {
+  return tokenHash(token).slice(0, 8)
+}
+
 export function isMissingFile(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
@@ -70,7 +74,7 @@ export async function grantBrowser(stateDir: string, requester: BrowserRequester
   const hash = tokenHash(token)
   await writeTrustedBrowsers(stateDir, [
     ...(await readTrustedBrowsers(stateDir)),
-    {id: hash.slice(0, 8), hash, browser: requester.browser, origin: requester.origin, grantedAt},
+    {id: browserId(token), hash, browser: requester.browser, origin: requester.origin, grantedAt},
   ])
   return token
 }

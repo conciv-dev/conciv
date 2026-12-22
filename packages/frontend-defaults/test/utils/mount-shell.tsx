@@ -62,7 +62,7 @@ export type ShellPlugin = {
 }
 
 type RealShellEngine = {
-  readonly address: {readonly apiBase: string; readonly token: string}
+  readonly address: {readonly apiBase: string; readonly token?: string}
   readonly timings?: Partial<EngineConnectionTimings>
 }
 
@@ -81,8 +81,13 @@ type MountShellOptions = {
 function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' | 'timings'> {
   if ('address' in options.engine) {
     const {address, timings} = options.engine
+    const {token} = address
     return {
-      engine: {kind: 'address', apiBase: address.apiBase, tokenSource: () => Promise.resolve(address.token)},
+      engine: {
+        kind: 'address',
+        apiBase: address.apiBase,
+        tokenSource: token === undefined ? undefined : () => Promise.resolve(token),
+      },
       timings: {...TIMINGS, engine: {...TIMINGS.engine, ...timings}},
     }
   }

@@ -1,5 +1,5 @@
 import {describe, expect} from 'vitest'
-import {test as it} from '@conciv/backend-test-utils'
+import {browserClient, test as it} from '@conciv/backend-test-utils'
 import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
 import {cli} from '../utils/cli.js'
@@ -61,6 +61,48 @@ describe('auth', () => {
       ok: true,
       data: {revoked: [expect.objectContaining({id: second})], trusted: []},
     })
+  })
+
+  it('grant mints a reusable browser token with the localStorage key to place it under, a browser holding nothing else is trusted with no code, and revoking that row closes its live socket and leaves the next connection untrusted', async ({
+    createEngine,
+  }) => {
+    const engine = await createEngine()
+    const origin = new URL(engine.address.apiBase).origin
+
+    const granted = await cli(['auth', 'grant', 'http://localhost:3001/shop', '--label', 'a CI run'], {
+      cwd: engine.root,
+    })
+    expect(granted.exitCode).toBe(0)
+    const grant = z
+      .object({data: z.object({token: z.string().min(1), id: z.string().min(1), storageKey: z.string()})})
+      .parse(JSON.parse(granted.stdout)).data
+    expect(grant.storageKey).toBe(`conciv:engine-token:${origin}`)
+
+    const browser = browserClient(origin, {token: grant.token})
+    await expect(browser.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
+    await expect(browser.rpc.auth.issueCode()).rejects.toMatchObject({code: 'FORBIDDEN'})
+
+    const revoked = await cli(['auth', 'revoke', grant.id], {cwd: engine.root})
+    expect(JSON.parse(revoked.stdout)).toEqual({
+      ok: true,
+      data: {
+        revoked: [expect.objectContaining({id: grant.id, browser: 'a CI run', origin: 'http://localhost:3001/shop'})],
+        trusted: [],
+      },
+    })
+    await expect
+      .poll(() =>
+        browser.rpc.sessions.list({}).then(
+          () => 'answered',
+          () => 'refused',
+        ),
+      )
+      .toBe('refused')
+    browser.close()
+
+    const after = browserClient(origin, {token: grant.token})
+    expect(await after.trust.requestTrust()).toBe(false)
+    after.close()
   })
 
   it('outside a project that ran the engine, link says no engine state was found', async () => {

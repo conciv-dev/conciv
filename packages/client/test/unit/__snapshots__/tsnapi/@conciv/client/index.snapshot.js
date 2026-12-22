@@ -30,6 +30,7 @@ export function createClientSettings(_, _, _) {}
 export function createConnectionState(_, _) {}
 export function createSettingsStore(_) {}
 export function engineOnline() {}
+export function engineTokenStorageKey(_) {}
 export function engineTooOld(_) {}
 export function engineUnreachable(_) {}
 /** @deprecated */

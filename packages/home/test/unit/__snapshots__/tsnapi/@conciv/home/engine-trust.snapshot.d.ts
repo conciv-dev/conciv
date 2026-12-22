@@ -10,6 +10,7 @@ export type TrustedBrowser = z.infer<typeof TrustedBrowserSchema>;
 // #endregion
 
 // #region Functions
+export declare function browserId(_: string): string;
 export declare function grantBrowser(_: string, _: BrowserRequester, _: number): Promise<string>;
 export declare function isMissingFile(_: unknown): boolean;
 export declare function isTrustedBrowser(_: string, _: string): Promise<boolean>;

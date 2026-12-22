@@ -13,11 +13,13 @@ import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv
 import {createConcivStateDir} from '@conciv/home/state-dir'
 import {
   TRUSTED_BROWSERS_FILE,
+  browserId,
   grantBrowser,
   readTrustedBrowsers,
   tokenHash,
   type BrowserRequester,
 } from '@conciv/home/engine-trust'
+import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
 import {WIDGET_PAGE_PATH} from './api/widget-page.js'
 import {os} from './api/rpc/mount.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
@@ -351,6 +353,13 @@ export function makeAuthRouter(deps: {
       handlerGen(function* ({context}) {
         if (!context.engineCaller) return yield* Effect.fail(engineErrors.FORBIDDEN())
         return yield* Effect.sync(() => deps.codes.issue())
+      }),
+    ),
+    grantBrowser: os.auth.grantBrowser.handler(
+      handlerGen(function* ({input, context}) {
+        if (!context.engineCaller) return yield* Effect.fail(engineErrors.FORBIDDEN())
+        const token = yield* Effect.promise(() => deps.browsers.grant(browserGrantRequester(input), deps.now()))
+        return {token, id: browserId(token)}
       }),
     ),
   }
