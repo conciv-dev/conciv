@@ -10,6 +10,7 @@ import {readStoredDesign} from '../../../src/store/design-cache.js'
 import {StoreDb, type StoreDatabase} from '../../../src/store/mapping-store.js'
 import type {DesignRef} from '../../../src/tools/schemas.js'
 import {livePairOfDesign, readLiveDesign} from '../live/live-pair.js'
+import {playgroundPairOfDesign, readPlaygroundDesign} from '../playground/playground-pair.js'
 import {CORPUS_PAGES, loadDesignTree, loadRecordedShot, readFomDocument} from './corpus.js'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
@@ -87,6 +88,8 @@ const readStored = (db: StoreDatabase, ref: DesignRef): Effect.Effect<Tree<FomNo
 
 const readRecorded = (db: StoreDatabase, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> => {
   if (designs().has(ref.file)) return readFile(ref.file)
+  const playground = playgroundPairOfDesign(ref)
+  if (playground !== null) return readPlaygroundDesign(playground)
   const pair = livePairOfDesign(ref)
   return pair === null ? readStored(db, ref) : readLiveDesign(pair)
 }

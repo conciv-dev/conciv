@@ -1,6 +1,7 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import type {Departure} from '../../src/tools/schemas.js'
 import {corpusSettleServices} from '../utils/corpus-settle.js'
@@ -26,7 +27,7 @@ describe('one entry per departure carries the hint, the verdict, the place and w
     const record = await baselineDesign({
       project: PROJECT,
       directory,
-      run: {route: ROUTE, design: DESIGN, by: 'bench', channels: CHANNELS},
+      run: {route: ROUTE, design: DESIGN, by: 'bench', channels: CHANNELS, widths: PAGE_WIDTHS},
     })
 
     expect(record.departures.length, 'a run that reported findings reports a departure for each').toBeGreaterThan(

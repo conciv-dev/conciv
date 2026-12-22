@@ -610,6 +610,7 @@ export type RunInput = {
   readonly by: RunBy
   readonly channels: readonly Channel[]
   readonly region?: Region
+  readonly widths?: readonly number[]
 }
 
 type Spoken = {readonly run: RunInput; readonly dialect: Dialect | null}
@@ -680,7 +681,7 @@ const runDesign = (spoken: Spoken) =>
       document: null,
       page: {route: input.route, tab: CORPUS_TAB},
       region: input.region ?? null,
-      widths: PAGE_WIDTHS,
+      widths: input.widths ?? PAGE_WIDTHS,
       boundaries: [],
       deadline: GET_DEADLINE,
     })
