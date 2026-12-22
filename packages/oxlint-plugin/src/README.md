@@ -2,7 +2,7 @@
 
 ## Overview
 
-The oxlint JS plugin `conciv`: `plugin.js` registers the rules. A rule with its own concern and real size lives in its own file; the small one-concern rules (`no-delegated-focus`, `tool-card-shell`, `solid-test-render`, `user-event-only`) live in `plugin.js` itself, the two timing rules (`no-timers-in-tests`, `no-inline-timeouts`) in `test-time.js`, and the three vocabulary rules (`banned-vocabulary`, `core-purity`, `no-of-suffix`) live in `vocabulary.js` beside the matcher they share. Rules use oxlint's `createOnce(context)` visitor API, and `ast-walk.js` holds the generic AST walker.
+The oxlint JS plugin `conciv`: `plugin.js` registers the rules. A rule with its own concern and real size lives in its own file; the small one-concern rules (`no-delegated-focus`, `tool-card-shell`, `solid-test-render`, `user-event-only`) live in `plugin.js` itself, the two timing rules (`no-timers-in-tests`, `no-inline-timeouts`) in `test-time.js`, and the three vocabulary rules (`banned-vocabulary`, `core-purity`, `no-of-suffix`) live in `vocabulary.js` beside the matcher they share. Rules use oxlint's `createOnce(context)` visitor API, `ast-walk.js` holds the generic AST walker, and `file-place.js` answers where a file is: `repoPath(context, path)` (the path relative to `context.cwd`, in forward slashes), `nearestPackage(filename)` (the closest directory holding a `package.json`) and `packageFile(packageDirectory, filename)` (the path inside that package).
 
 ## Invariants
 
@@ -30,7 +30,7 @@ The oxlint JS plugin `conciv`: `plugin.js` registers the rules. A rule with its 
 ## Side Effects
 
 - `lucide-per-icon.js:tryResolve` resolves `lucide-solid/icons/<name>` from disk with `createRequire(filename).resolve` and caches results per directory.
-- `test-file-budget.js:packageFiles` reads the package tree with `readdirSync`/`existsSync` and caches it per package in `filesByPackage`; `displayDirectory` reads `process.cwd()`.
+- `test-file-budget.js:packageFiles` reads the package tree with `readdirSync`/`existsSync` and caches it per package in `filesByPackage`; `file-place.js:nearestPackage` walks up with `existsSync` and caches nothing.
 - All other rules are pure AST visitors with no I/O.
 
 ## Verification

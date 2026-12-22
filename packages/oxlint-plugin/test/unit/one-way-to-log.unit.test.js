@@ -287,3 +287,26 @@ tester.run('one-way-to-log', rule, {
     },
   ],
 })
+
+const dotCwd = '/Users/someone/.herdr/worktrees/aidx/a-branch'
+const dotTester = new RuleTester({cwd: dotCwd})
+
+dotTester.run('one-way-to-log in a checkout under a dot directory', rule, {
+  valid: [
+    {
+      name: 'the Log API in an engine file',
+      code: "import {Log} from '@internal/log'\nLog.info('started', {port})",
+      filename: `${dotCwd}/packages/backend-defaults/src/engine/app.ts`,
+      options,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a bare runner in an engine file',
+      code: `${effect}Effect.runPromise(read)`,
+      filename: `${dotCwd}/packages/backend-defaults/src/engine/app.ts`,
+      options,
+      errors: [{messageId: 'bareRun'}],
+    },
+  ],
+})

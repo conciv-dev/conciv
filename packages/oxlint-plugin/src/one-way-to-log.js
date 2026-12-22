@@ -1,6 +1,6 @@
 import {matchesGlob} from 'node:path'
 import {isIdentifier} from './ast-walk.js'
-import {repoPath} from './repo-path.js'
+import {repoPath} from './file-place.js'
 
 const MODULE_SOURCES = {
   'effect/Effect': 'Effect',
