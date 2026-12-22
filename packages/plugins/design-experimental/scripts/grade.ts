@@ -66,7 +66,12 @@ const askedPair = (input: {readonly pair: PlaygroundPair; readonly knobs: unknow
       chosen: knobs.chosen,
     })
     return {
-      run: {route: input.pair.route, width: input.pair.width, departures: answers.check.departures},
+      run: {
+        route: input.pair.route,
+        width: input.pair.width,
+        departures: answers.check.departures,
+        pictures: answers.check.pictures,
+      },
       said: `  ${input.pair.route}@${String(input.pair.width)} design_get ${answers.get.regions.map((one) => one.verdict).join(', ')} by ${answers.get.served === null ? 'a recording, which names no door' : answers.get.served.door}, design_check ${answers.check.verdict}, unserved ${String(answers.get.unserved.length)}, unreached ${String(answers.get.unreached.length)}`,
     }
   })

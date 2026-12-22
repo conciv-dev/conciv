@@ -6,10 +6,15 @@ import type {Edge} from '../../src/model/edge.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 import {groupedByCause, readDepartures} from '../../src/tools/departures.js'
-import type {Looked} from '../../src/tools/schemas.js'
+import type {Looked, PicturesHeld} from '../../src/tools/schemas.js'
 import {gradedAgainst, LABELLED_PLAYGROUND, printedGrade, readJudgement} from '../utils/grade/grade.js'
 
 describe('the grade scores a run against the judgement a person wrote, and says what no label covers', () => {
+  const NO_PICTURES: PicturesHeld = {
+    held: 'unread',
+    reason: 'this grade reads departures a test states, which no run kept a picture of',
+  }
+
   const ROUTE = '/pricing-02'
 
   const WIDTH = 1440
@@ -125,7 +130,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       departs(flow(NOBODY_HAS_SEEN, 'd'), NOBODY_HAS_SEEN, 'd', 'column'),
     ])
 
-    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures}]})
+    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}]})
     const [run] = grade.runs
 
     expect(run).toBeDefined()
@@ -167,7 +172,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
     const departures = departuresFrom([departs(escape(HEADLINE, 'b', 'border-radius'), HEADLINE, 'b', '14px')])
 
-    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures}]})
+    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}]})
     const [run] = grade.runs
 
     expect(run?.real, 'a radius escape is not the colour family, even at a node that family lists').toBe(0)
@@ -184,7 +189,10 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       departs(escape(TINTED_CARD, 'f', 'background-color'), TINTED_CARD, 'f', 'oklab(0.623 -0.0378 -0.2106 / 0.1)'),
     ])
 
-    const grade = gradedAgainst({judgement, runs: [{route: TINTED_ROUTE, width: WIDTH, departures}]})
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: TINTED_ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}],
+    })
     const [run] = grade.runs
 
     expect(run?.false, 'the tint the alpha mechanism is about is still false at the member that names it').toBe(1)
@@ -204,7 +212,10 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
     const departures = departuresFrom([departs(escape(TINTED_CARD, 'f', 'border-radius'), TINTED_CARD, 'f', '14px')])
 
-    const grade = gradedAgainst({judgement, runs: [{route: TINTED_ROUTE, width: WIDTH, departures}]})
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: TINTED_ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}],
+    })
     const [run] = grade.runs
 
     expect(run?.false, 'a radius escape is not the alpha mechanism, even at the node that mechanism lists').toBe(0)
@@ -225,7 +236,10 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       DARK_CIRCLES.map((design) => departs(escape(design, design, 'color'), design, design, 'oklch(0.145 0 0)')),
     )
 
-    const grade = gradedAgainst({judgement, runs: [{route: TINTED_ROUTE, width: MOBILE, departures}]})
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: TINTED_ROUTE, width: MOBILE, departures, pictures: NO_PICTURES}],
+    })
     const [run] = grade.runs
 
     expect(run?.ambiguous, 'all four members of the dark-circle family are reported').toBe(4)
@@ -247,7 +261,10 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       ),
     )
 
-    const grade = gradedAgainst({judgement, runs: [{route: TINTED_ROUTE, width: MOBILE, departures}]})
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: TINTED_ROUTE, width: MOBILE, departures, pictures: NO_PICTURES}],
+    })
     const [run] = grade.runs
 
     expect(run?.ambiguous, 'two of the four members of the dark-circle family are reported').toBe(2)
@@ -274,7 +291,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       departs(escape(SEPARATOR, 'e', 'background-color'), SEPARATOR, 'e', 'oklch(0.922 0 0)'),
     ])
 
-    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures}]})
+    const grade = gradedAgainst({judgement, runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES}]})
     const [run] = grade.runs
 
     expect(run?.false, 'the separator paint is false by a label that names its node and no property at all').toBe(1)

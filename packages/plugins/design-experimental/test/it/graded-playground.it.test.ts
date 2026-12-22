@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
@@ -15,6 +18,10 @@ import {PLAYGROUND_PAIRS} from '../utils/playground/playground-pair.js'
 
 describe('the playground is graded through the tools an agent calls, against the judgement a person wrote', () => {
   const NONE = 0
+
+  const FIRST = 0
+
+  const DIGEST = 'sha256'
 
   it('asks design_get and design_check for all four pairs, scores the departures they answer with, and reads the two fractions the document states while accounting for every finding', async () => {
     const runs: GradedRun[] = []
@@ -36,7 +43,12 @@ describe('the playground is graded through the tools an agent calls, against the
         'every cause the answer carries names at least one place it was seen at',
       ).toEqual([])
 
-      runs.push({route: pair.route, width: pair.width, departures: answers.check.departures})
+      runs.push({
+        route: pair.route,
+        width: pair.width,
+        departures: answers.check.departures,
+        pictures: answers.check.pictures,
+      })
     }
 
     const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
@@ -97,5 +109,37 @@ describe('the playground is graded through the tools an agent calls, against the
     ).toContain(
       "ambiguous 7 reported, of which the document's split puts 2 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 85 and false 13",
     )
+  })
+
+  it('names the folder its pictures are kept in, so the digest one finding states opens as a file nobody had to find by querying the store', async () => {
+    const pair = PLAYGROUND_PAIRS[FIRST]
+    expect(pair, 'the playground names the pairs this grade asks about').toBeDefined()
+    if (pair === undefined) return
+
+    const directory = tempDir('design-pictured-')
+    const answers = await Effect.runPromise(askedThroughTools({pair, directory}))
+    const held = answers.check.pictures
+
+    expect(
+      held,
+      'a run that kept the crops of its findings says where it kept them, once for the whole answer',
+    ).toEqual({held: 'folder', folder: join(directory, 'store', 'images'), suffix: '.png'})
+    if (held.held !== 'folder') return
+
+    const digests = answers.check.departures
+      .flatMap((group) => group.seen)
+      .flatMap((departure) => (departure.pixels.pictures.pictured === 'unread' ? [] : [departure.pixels.pictures.page]))
+    expect(digests.length, 'the findings this pair reports carry a crop of the node they are about').toBeGreaterThan(
+      NONE,
+    )
+
+    const digest = digests[FIRST]
+    if (digest === undefined) return
+    const bytes = await readFile(join(held.folder, `${digest}${held.suffix}`))
+
+    expect(
+      createHash(DIGEST).update(bytes).digest('hex'),
+      'the file the answer names holds the bytes the finding names, so a reader opens the crop and sees the node',
+    ).toBe(digest)
   })
 })

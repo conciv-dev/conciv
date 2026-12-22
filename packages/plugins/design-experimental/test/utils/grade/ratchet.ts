@@ -143,7 +143,12 @@ export const heldToTheRatchet = (scratch: () => string): Effect.Effect<HeldToThe
     const runs: GradedRun[] = []
     for (const pair of PLAYGROUND_PAIRS) {
       const answers = yield* askedThroughTools({pair, directory: scratch()})
-      runs.push({route: pair.route, width: pair.width, departures: answers.check.departures})
+      runs.push({
+        route: pair.route,
+        width: pair.width,
+        departures: answers.check.departures,
+        pictures: answers.check.pictures,
+      })
     }
     const grade = gradedAgainst({judgement, runs})
     const moved = ratchetFailures({ratchet, grade})

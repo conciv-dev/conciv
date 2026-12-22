@@ -24,6 +24,7 @@ describe('the tool schemas', () => {
       unreached: [],
       unread: [],
       served: {door: 'the Figma REST API', read: 'fresh', age: 0},
+      pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
       pixels: {
         page: null,
         design: null,

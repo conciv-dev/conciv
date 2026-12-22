@@ -160,6 +160,13 @@ export const PicturedSchema = z.discriminatedUnion('pictured', [
 
 export type Pictured = z.infer<typeof PicturedSchema>
 
+const PicturesHeldSchema = z.discriminatedUnion('held', [
+  z.strictObject({held: z.literal('folder'), folder: z.string().min(1), suffix: z.string().min(1)}),
+  z.strictObject({held: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type PicturesHeld = z.infer<typeof PicturesHeldSchema>
+
 export const LookedPairSchema = z.strictObject({
   level: LookLevelSchema,
   target: RefSchema,
@@ -415,6 +422,7 @@ export const CheckOutputSchema = z
     places: z.array(SourcedTargetSchema),
     honoured: z.array(RefSchema),
     pixels: LookedSchema,
+    pictures: PicturesHeldSchema,
     unpaired: z.array(RefSchema),
     complete: z.boolean(),
     pending: z.array(RefSchema),
