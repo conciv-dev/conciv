@@ -169,13 +169,22 @@ describe('the offset a page and a design share', () => {
     expect(readChosen(kept)).toEqual({
       nearness: `${MODAL_OFFSET}>normalized-gaussian-wasserstein`,
       assignment: 'jonker-volgenant>minimum-weight-edge-cover',
-      text: 'blind',
+      text: 'levels',
       structure: 'flat-assignment',
       naming: 'scored-label',
     })
     expect(readChosen(voted).nearness).toBe(
       `${VOTED_OFFSET}>0.75*normalized-gaussian-wasserstein+0.25*intersection-over-union`,
     )
+
+    expect(
+      readChosen(kept).text,
+      'the string the run records names the strategy the composition holds, not a constant beside it',
+    ).toBe(kept.text[0].strategy.name)
+    expect(
+      kept.text[0].strategy.use,
+      'and that strategy is the reader the scorer is built from, so the row cannot name one and score another',
+    ).toBe(strategies.byDefault('text').use)
 
     const refused = (pairing: unknown) =>
       Effect.runPromise(

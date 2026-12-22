@@ -2,8 +2,14 @@ import type {Hint} from '../hints/hint.js'
 import type {Edge} from './edge.js'
 import type {Ref} from './ref.js'
 
+export type Address =
+  | {readonly names: 'node'; readonly node: Ref}
+  | {readonly names: 'unit'; readonly node: Ref; readonly unit: Ref; readonly members: readonly Ref[]}
+  | {readonly names: 'unread'; readonly node: Ref}
+
 export type Delta = {
   readonly pair: Edge
+  readonly address: Address
   readonly hint: Hint
   readonly honoured: 'honoured' | 'violated' | 'advisory'
   readonly observed: string | null

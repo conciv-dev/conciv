@@ -19,11 +19,11 @@ export const measureDice = (left: ReadonlySet<string>, right: ReadonlySet<string
   return (BIGRAM * shared) / (left.size + right.size)
 }
 
-const TEXT_STRATEGIES = ['blind', 'dice', 'none', 'levels', 'frequency'] as const
+export const TEXT_STRATEGIES = ['blind', 'dice', 'none', 'levels', 'frequency'] as const
 
 export type TextStrategy = (typeof TEXT_STRATEGIES)[number]
 
-export const KEPT_TEXT: TextStrategy = 'blind'
+export const KEPT_TEXT: TextStrategy = 'levels'
 
 export type Texted = {
   readonly text: string
@@ -79,7 +79,7 @@ const readLevels = (input: {readonly candidates: TextCandidates; readonly drawn:
   return {
     strategy: 'levels',
     text: (one, other) => {
-      if (!bothSaid(one, other)) return missing
+      if (!bothSaid(one, other)) return NOTHING
       return one.text === other.text ? AGREES : NOTHING
     },
     label: readDiceLabel,

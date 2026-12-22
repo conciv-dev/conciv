@@ -8,6 +8,7 @@ import {corpusDesignSourceLayer} from './corpus/design-source.js'
 import {corpusMeasurerLayer} from './corpus/measurer.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
+import {KEPT_TEXT} from '../../src/pairing/text.js'
 import {coverResidue} from '../../src/pairing/cover.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
@@ -42,7 +43,7 @@ const corpusPairing = (): Pairing => ({
 const CORPUS_CHOSEN: ChosenStrategies = {
   nearness: 'normalized-gaussian-wasserstein',
   assignment: 'jonker-volgenant',
-  text: 'blind',
+  text: KEPT_TEXT,
   structure: 'flat-assignment',
   naming: 'scored-label',
 }

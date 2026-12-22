@@ -5,7 +5,8 @@ import {namePairing, scoredPairing} from './joins.js'
 import {measuredPairing} from './measured.js'
 import {EXACT_LABEL, SCORED_LABEL} from './pair.js'
 import {assignmentSolver} from './solver.js'
-import {makeStrategies, type Completion, type Stage, type Strategies} from './strategies.js'
+import {makeStrategies, type Completion, type Stage, type Strategies, type Strategy} from './strategies.js'
+import {KEPT_TEXT, TEXT_STRATEGIES, type TextStrategy} from './text.js'
 import {treePairing} from './tree-match.js'
 
 const FLAT_ASSIGNMENT = 'flat-assignment'
@@ -36,6 +37,54 @@ const votedCentreOffset: Stage<'nearness'> = {
 }
 
 const edgeCover: Completion<'assignment'> = {slot: 'assignment', ...edgeCoverStage}
+
+const TEXT_READERS: Readonly<Record<TextStrategy, Strategy<'text'>>> = {
+  blind: {
+    slot: 'text',
+    name: 'blind',
+    does: 'drops the text and the label term both, so no content reaches the assignment cost',
+    cites: null,
+    use: 'blind',
+  },
+  dice: {
+    slot: 'text',
+    name: 'dice',
+    does: 'scores the bigram overlap of the two strings and feeds it straight into the cost',
+    cites: 'Dice, Measures of the amount of ecologic association between species, Ecology 26(3):297-302 (1945)',
+    use: 'dice',
+  },
+  none: {
+    slot: 'text',
+    name: 'none',
+    does: 'takes the text term out and leaves the label term, so content reaches the cost through the layer name alone',
+    cites: null,
+    use: 'none',
+  },
+  levels: {
+    slot: 'text',
+    name: 'levels',
+    does: 'three agreement levels, agree, disagree and missing, each weighted by what the page measures for it',
+    cites:
+      'Fellegi and Sunter, A Theory for Record Linkage, JASA 64(328):1183-1210 (1969); Winkler, Near Automatic Weight Computation in the Fellegi-Sunter Model (1989)',
+    use: 'levels',
+  },
+  frequency: {
+    slot: 'text',
+    name: 'frequency',
+    does: 'weights an agreement by how rare the agreeing string is on this page, scaled by the page typical weight',
+    cites:
+      'Winkler, Near Automatic Weight Computation in the Fellegi-Sunter Model of Record Linkage, eqs 3.1a and 3.1b (1989)',
+    use: 'frequency',
+  },
+}
+
+const keptFirst = (
+  readers: Readonly<Record<TextStrategy, Strategy<'text'>>>,
+  kept: TextStrategy,
+): readonly [Strategy<'text'>, ...(readonly Strategy<'text'>[])] => [
+  readers[kept],
+  ...TEXT_STRATEGIES.filter((name) => name !== kept).map((name) => readers[name]),
+]
 
 export const designStrategies = (): Strategies =>
   makeStrategies({
@@ -84,45 +133,7 @@ export const designStrategies = (): Strategies =>
           use: greedySolver,
         },
       ],
-      text: [
-        {
-          slot: 'text',
-          name: 'blind',
-          does: 'drops the text and the label term both, so no content reaches the assignment cost',
-          cites: null,
-          use: 'blind',
-        },
-        {
-          slot: 'text',
-          name: 'dice',
-          does: 'scores the bigram overlap of the two strings and feeds it straight into the cost',
-          cites: 'Dice, Measures of the amount of ecologic association between species, Ecology 26(3):297-302 (1945)',
-          use: 'dice',
-        },
-        {
-          slot: 'text',
-          name: 'none',
-          does: 'takes the text term out and leaves the label term, so content reaches the cost through the layer name alone',
-          cites: null,
-          use: 'none',
-        },
-        {
-          slot: 'text',
-          name: 'levels',
-          does: 'three agreement levels, agree, disagree and missing, each weighted by what the page measures for it',
-          cites:
-            'Fellegi and Sunter, A Theory for Record Linkage, JASA 64(328):1183-1210 (1969); Winkler, Near Automatic Weight Computation in the Fellegi-Sunter Model (1989)',
-          use: 'levels',
-        },
-        {
-          slot: 'text',
-          name: 'frequency',
-          does: 'weights an agreement by how rare the agreeing string is on this page, scaled by the page typical weight',
-          cites:
-            'Winkler, Near Automatic Weight Computation in the Fellegi-Sunter Model of Record Linkage, eqs 3.1a and 3.1b (1989)',
-          use: 'frequency',
-        },
-      ],
+      text: keptFirst(TEXT_READERS, KEPT_TEXT),
       structure: [
         {
           slot: 'structure',

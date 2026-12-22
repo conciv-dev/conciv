@@ -27,7 +27,14 @@ import {Vocabulary} from '../services/vocabulary.js'
 import type {SettleServices} from '../pairing/settle.js'
 import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
-import {CheckInputSchema, CheckOutputSchema, type CheckOutput, type IntervalFindings, type Region} from './schemas.js'
+import {
+  CheckInputSchema,
+  CheckOutputSchema,
+  type Addressed,
+  type CheckOutput,
+  type IntervalFindings,
+  type Region,
+} from './schemas.js'
 import {readPlaces} from './source-place.js'
 import {readRunScored, readScored, readUnpaired} from './standings.js'
 import {toolFailure} from './tool-error.js'
@@ -35,7 +42,7 @@ import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
 
 const DESCRIPTION =
-  'Check one region of the page against the design it was built from: the stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done. Call design_get first; a region outside a pairing it made comes back unpaired.'
+  'Check one region of the page against the design it was built from: the stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done. addressed names every finding whose page address is not the node the pairing happened to pick: a finding on a node the pairing absorbed into a canonical unit names the unit and lists the page nodes that unit holds, because the member is arbitrary and the unit is the identity, and a finding whose unit could not be read says unread rather than naming the node as itself. Call design_get first; a region outside a pairing it made comes back unpaired.'
 
 const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   edges: mapping.edges.filter((edge) => held.has(edge.left.key)),
@@ -122,6 +129,14 @@ const scoreRun = (input: {
     scored,
   )
 }
+
+const addressedBy = (deltas: readonly Delta[]): readonly Addressed[] =>
+  deltas.flatMap((delta): readonly Addressed[] => {
+    const {address} = delta
+    if (address.names === 'node') return []
+    if (address.names === 'unread') return [{design: delta.pair.left, address}]
+    return [{design: delta.pair.left, address: {...address, members: [...address.members]}}]
+  })
 
 const violatedHints = (deltas: readonly Delta[]): readonly Hint[] =>
   deltas.flatMap((delta) => (delta.honoured === 'violated' ? [delta.hint] : []))
@@ -249,6 +264,7 @@ export const designCheckTool = (input: {
         region: args.region,
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
         hints: [...violated],
+        addressed: [...addressedBy(deltas)],
         unexpressible: [...unexpressible],
         intervals: [...intervals],
         places: [...places],

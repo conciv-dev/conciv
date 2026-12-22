@@ -172,7 +172,7 @@ describe('the pairing inputs', () => {
       'nearness:normalized-gaussian-wasserstein',
       'assignment:minimum-weight-edge-cover',
       'assignment:jonker-volgenant',
-      'text:blind',
+      'text:levels',
       'structure:flat-assignment',
       'naming:scored-label',
     ])
@@ -181,7 +181,18 @@ describe('the pairing inputs', () => {
       'intersection-over-union',
     ])
     expect(strategies.of('assignment').map((one) => one.name)).toEqual(['jonker-volgenant', 'greedy-nearest-first'])
-    expect(strategies.of('text').map((one) => one.name)).toEqual(['blind', 'dice', 'none', 'levels', 'frequency'])
+    expect(strategies.of('text').map((one) => `${one.name}:${one.use}`)).toEqual([
+      'levels:levels',
+      'blind:blind',
+      'dice:dice',
+      'none:none',
+      'frequency:frequency',
+    ])
+    const [firstRegisteredText] = strategies.of('text')
+    expect(
+      firstRegisteredText?.name,
+      'the slot lists the strategy it hands out first, so a reader of the list and the scorer agree',
+    ).toBe(strategies.byDefault('text').name)
     expect(strategies.of('structure').map((one) => one.name)).toEqual(['flat-assignment', 'gumtree'])
     expect(strategies.named('structure', 'gumtree')?.cites).toContain('Falleri')
     expect(strategies.named('assignment', 'jonker-volgenant')?.cites).toContain('Jonker')

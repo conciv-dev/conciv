@@ -1,5 +1,6 @@
 import type {Edge, EdgeKind} from '../model/edge.js'
 import {edgeModels} from '../model/edge.js'
+import type {Box} from '../model/geometry.js'
 import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
 import type {DomNode, FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
@@ -17,6 +18,8 @@ const FIRST_RUN = 1
 const SVG_TAG = 'svg'
 
 const RUN_TAGS: readonly string[] = ['span', 'b', 'i', 'em', 'strong', 'small', 'u', 's', 'sub', 'sup', 'mark', 'code']
+
+const FILLER_TAG = 'div'
 
 type Nested = {readonly key: string; readonly children: readonly Nested[]}
 
@@ -42,9 +45,27 @@ const readRuns = (children: readonly DomNode[]): readonly AbsorbedUnit[] => {
   return units
 }
 
+const sameBox = (one: Box, other: Box): boolean =>
+  one.x === other.x && one.y === other.y && one.w === other.w && one.h === other.h
+
+const fillsWhatHoldsIt = (parent: DomNode, child: DomNode): boolean =>
+  child.tag === FILLER_TAG &&
+  child.children.length === NOTHING_BELOW &&
+  child.text === null &&
+  child.rendered === null &&
+  child.marks.length === NOTHING_BELOW &&
+  child.role === null &&
+  child.label === null &&
+  sameBox(child.box, parent.box)
+
+const readFillers = (node: DomNode): readonly AbsorbedUnit[] =>
+  node.children
+    .filter((child) => fillsWhatHoldsIt(node, child))
+    .map((child): AbsorbedUnit => ({unit: node.key, member: child.key, level: DEEPER}))
+
 const readPageUnits = (node: DomNode): readonly AbsorbedUnit[] => {
   if (node.tag === SVG_TAG) return absorbBelow(node.key, node, DEEPER)
-  return [...readRuns(node.children), ...node.children.flatMap(readPageUnits)]
+  return [...readRuns(node.children), ...readFillers(node), ...node.children.flatMap(readPageUnits)]
 }
 
 export const pageUnits = (tree: Tree<DomNode>): readonly AbsorbedUnit[] => readPageUnits(tree.root)

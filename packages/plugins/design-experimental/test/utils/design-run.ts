@@ -60,6 +60,7 @@ export type RunBy = 'tool' | 'bench' | 'test'
 export type Finding = {
   readonly design: string
   readonly page: string
+  readonly node: string
   readonly kind: Hint['kind']
   readonly verdict: Delta['honoured']
   readonly observed: string | null
@@ -688,7 +689,8 @@ const runDesign = (spoken: Spoken) =>
       findings: deltas
         .map((delta): Finding => ({
           design: delta.pair.left.key,
-          page: delta.pair.right.key,
+          page: delta.address.names === 'unit' ? delta.address.unit.key : delta.address.node.key,
+          node: delta.pair.right.key,
           kind: delta.hint.kind,
           verdict: delta.honoured,
           observed: delta.observed,
@@ -806,6 +808,7 @@ export const sweepDesign = (input: {
 export type Move = {
   readonly design: string
   readonly page: string
+  readonly node: string
   readonly kind: Hint['kind']
   readonly before: string | null
   readonly after: string | null
@@ -832,6 +835,7 @@ export const movedBetween = (baseline: RunRecord, against: RunRecord): readonly 
       {
         design: named.design,
         page: named.page,
+        node: named.node,
         kind: named.kind,
         before: said,
         after: says,
@@ -879,13 +883,13 @@ const touchedBy = (input: {
     departs: input.departs,
     subtree,
     pageNodes: countPageNodes(input.baseline.parents),
-    inside: moves.filter((move) => within.has(move.page)),
-    outside: moves.filter((move) => !within.has(move.page)),
+    inside: moves.filter((move) => within.has(move.page) || within.has(move.node)),
+    outside: moves.filter((move) => !within.has(move.page) && !within.has(move.node)),
   }
 }
 
 const movedLine = (where: string, move: Move): string =>
-  `  ${where} ${move.design}/${move.page} ${move.kind}: ${move.before ?? 'none'} -> ${move.after ?? 'none'}`
+  `  ${where} ${move.design}/${move.page} at ${move.node} ${move.kind}: ${move.before ?? 'none'} -> ${move.after ?? 'none'}`
 
 const movedLines = (where: string, moves: readonly Move[]): readonly string[] =>
   moves.length === NONE ? [`  ${where} nothing moved`] : moves.map((move) => movedLine(where, move))
