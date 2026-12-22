@@ -12,6 +12,7 @@ import {createSimpleContext} from '../app/simple-context.js'
 import {useRoutedSessions} from './routed-sessions.js'
 import type {ShellScreen} from '../router.js'
 import {usePreferences, useSettings} from '../app/preferences-provider.js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 
 type PanelCommands = {
   openPanel: (state?: typeof SYSTEM_MOVE, sessionId?: string) => Promise<void>
@@ -40,8 +41,10 @@ export function usePanelOpen(): () => boolean {
   return useRouterState({select: (state) => state.location.search.open ?? false})
 }
 
-function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?: typeof SYSTEM_MOVE}): Promise<void> {
-  return router.navigate({
+type Navigate = AnyRouter['navigate']
+
+function openPanelOnSession(navigate: Navigate, input: {sessionId: string; state?: typeof SYSTEM_MOVE}): Promise<void> {
+  return navigate({
     to: '/panel/$sessionId',
     params: {sessionId: input.sessionId},
     search: {open: true},
@@ -49,8 +52,8 @@ function openPanelOnSession(router: AnyRouter, input: {sessionId: string; state?
   })
 }
 
-function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Promise<void> {
-  return router.navigate({
+function openPanelHere(navigate: Navigate, state?: typeof SYSTEM_MOVE): Promise<void> {
+  return navigate({
     to: '.',
     search: (prev: Record<string, unknown>) => ({...prev, open: true}),
     replace: true,
@@ -58,8 +61,8 @@ function openPanelHere(router: AnyRouter, state?: typeof SYSTEM_MOVE): Promise<v
   })
 }
 
-function closePanelAddress(router: AnyRouter): Promise<void> {
-  return router.navigate({
+function closePanelAddress(navigate: Navigate): Promise<void> {
+  return navigate({
     to: '.',
     search: (prev: Record<string, unknown>) => ({...prev, open: false}),
     replace: true,
@@ -69,20 +72,25 @@ function closePanelAddress(router: AnyRouter): Promise<void> {
 function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelCommands {
   const platform = usePlatform()
   const router = useRouter()
+  const log = useLog()
+  const navigate: Navigate = (options) =>
+    router.navigate(options).catch((error: unknown) => {
+      log.error({message: 'the panel could not reach its address', action: 'panel', error})
+    })
   const settings = useSettings()
   const panelOpen = usePanelOpen()
   const onPanel = useShellRoute('panel')
   const onLogin = useShellRoute('login')
   const openPanel = (state?: typeof SYSTEM_MOVE, sessionId = waiting().at(-1)?.sessionId): Promise<void> => {
-    if (sessionId !== undefined) return openPanelOnSession(router, {sessionId, state})
-    if (onPanel()) return openPanelHere(router, state)
-    return router.navigate({to: '/panel', search: {open: true}, state})
+    if (sessionId !== undefined) return openPanelOnSession(navigate, {sessionId, state})
+    if (onPanel()) return openPanelHere(navigate, state)
+    return navigate({to: '/panel', search: {open: true}, state})
   }
   let keeping = false
   const close = (keepsFocus: boolean): Promise<void> => {
     if (settings.surface === 'dock') return Promise.resolve()
     keeping = keepsFocus
-    return closePanelAddress(router)
+    return closePanelAddress(navigate)
   }
   const closePanel = (): Promise<void> => close(false)
   const dismissPanel = (): Promise<void> => close(true)
@@ -97,7 +105,7 @@ function usePanelCommands(waiting: () => readonly AttentionNotice[]): PanelComma
       return openPanel()
     },
     close: () => {
-      if (onLogin()) return router.navigate({to: '/', search: {open: false}})
+      if (onLogin()) return navigate({to: '/', search: {open: false}})
       return panelOpen() ? closePanel() : Promise.resolve()
     },
     toggle: () => ((settings.surface === 'dock' && revealDock(platform)) || !panelOpen() ? openPanel() : closePanel()),
@@ -125,13 +133,13 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
     const onClosed = useShellRoute('closed')
     const settled = useRouterState({select: (state) => state.status === 'idle'})
     const openDock = () => {
-      if (settings.surface === 'dock' && onPanel() && !addressOpen()) void commands.openPanel(SYSTEM_MOVE)
+      if (settings.surface === 'dock' && onPanel() && !addressOpen()) commands.openPanel(SYSTEM_MOVE)
     }
     const openForHost = () => {
-      if (settings.fromHost.defaultOpen && onClosed() && settings.defaultOpen) void commands.openPanel(SYSTEM_MOVE)
+      if (settings.fromHost.defaultOpen && onClosed() && settings.defaultOpen) commands.openPanel(SYSTEM_MOVE)
     }
     const openForUser = () => {
-      if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) void commands.openPanel(SYSTEM_MOVE)
+      if (!settings.fromHost.defaultOpen && onClosed() && preferences.openOnLoad()) commands.openPanel(SYSTEM_MOVE)
     }
     const armOpenForUser = createReaction(openForUser)
     const openOnPreferences = () => {
@@ -155,7 +163,7 @@ export const {use: usePanel, provider: PanelProvider} = createSimpleContext({
       if (!preferences.read('closeOnOutsideClick') || !panelOpen() || settings.surface === 'dock') return
       const root = widget?.getRootNode()
       const host = root instanceof ShadowRoot ? root.host : widget
-      if (host && !event.composedPath().includes(host)) void commands.dismissPanel()
+      if (host && !event.composedPath().includes(host)) commands.dismissPanel()
     })
     return {
       ...commands,
