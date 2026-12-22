@@ -27,6 +27,7 @@ import type {AuthRouter} from '../../engine-login.js'
 import type {createSessionSearch} from '../../sessions/session-search.js'
 import type {createHubInstaller} from './hub.js'
 import type * as Settings from '../../settings/settings-storage.js'
+import {resolveCaller} from '../call-session.js'
 import type {McpVars} from '../mcp.js'
 import type {ProjectDeps} from '../../lib/project.js'
 import {Context, Effect, Option, type ManagedRuntime} from 'effect'
@@ -214,15 +215,17 @@ export function headerNativeId(context: RpcContext): HarnessSessionId | null {
 export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<SessionScope, EvlogError> {
   return headerSessionId(context).pipe(
     Effect.flatMap((sessionId) => {
-      if (sessionId !== null) return Effect.succeed(deps.runtime.forSession(sessionId))
-      if (hubOrigin((header) => rpcHeader(context, header)) === null)
+      const hub = hubOrigin((header) => rpcHeader(context, header))
+      if (sessionId === null && hub === null)
         return Effect.fail(
           engineErrors.BAD_REQUEST({
             message: `this procedure acts on behalf of one session and the caller sent no ${CONCIV_SESSION_HEADER} header; resolve a session with sessions.resolve and send it on every call`,
             fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
           }),
         )
-      return Effect.promise(() => deps.code.sessionFor(null, headerNativeId(context)))
+      return Effect.promise(() =>
+        resolveCaller(deps.code, {session: sessionId, nativeId: headerNativeId(context), hub}).open(),
+      )
     }),
   )
 }

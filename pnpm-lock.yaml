@@ -4717,6 +4717,9 @@ importers:
 
   packages/plugins/tanstack:
     dependencies:
+      '@conciv/errors':
+        specifier: workspace:^
+        version: link:../../errors
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
@@ -5129,6 +5132,9 @@ importers:
 
   packages/plugins/viewport:
     dependencies:
+      '@conciv/errors':
+        specifier: workspace:^
+        version: link:../../errors
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol

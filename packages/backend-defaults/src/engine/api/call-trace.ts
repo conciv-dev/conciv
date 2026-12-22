@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {generateMessageId, outsideCallMessageId, type OutsideCallMetadataSchema} from '@conciv/types/chat-message-types'
 import {ChatEventType, outsideCallEvent, type ChatEvent, type OutsideCallPhase} from '@conciv/types/chat-event-types'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
+import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {safeStringify} from '@conciv/protocol'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
@@ -14,7 +15,9 @@ const HubOriginSchema = z.object({
   client: z.string().max(64).optional().catch(undefined),
 })
 
-type HubOrigin = {client: string | null}
+const HubHarnessKindSchema = z.enum(INIT_HARNESS_IDS).nullable().catch(null)
+
+export type HubOrigin = {client: string | null; harnessKind: InitHarnessId | null}
 
 type CallMarker = z.infer<typeof OutsideCallMetadataSchema> | null
 
@@ -113,7 +116,8 @@ export function hubOrigin(header: (name: string) => string | null): HubOrigin | 
     client: header(CONCIV_CLIENT_HEADER) ?? undefined,
   })
   if (parsed.origin === undefined) return null
-  return {client: parsed.client ?? null}
+  const client = parsed.client ?? null
+  return {client, harnessKind: HubHarnessKindSchema.parse(client)}
 }
 
 function marked(chunk: ChatEvent, marker: CallMarker): ChatEvent {

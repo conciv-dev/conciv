@@ -452,7 +452,10 @@ function perform(
         return ok({initiated: true})
       })
     case 'text':
-      return touching(call, () => ({text: (call.read(action).textContent ?? '').slice(0, DOM_CAP)}))
+      return touching(call, () => {
+        const root = hasLocator(action) ? call.read(action) : call.page.body
+        return {text: (root.textContent ?? '').slice(0, DOM_CAP)}
+      })
     case 'value':
       return touching(call, () => {
         const el = call.read(action)
