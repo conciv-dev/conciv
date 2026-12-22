@@ -253,3 +253,31 @@ The open question those numbers do not yet answer: whether 27 false findings is 
 modelling one. If a weight or a floor moves them, the knob loop settles it in an afternoon. If the
 readers are asking questions a real design cannot answer, that is a different and larger piece of work.
 The next measurement distinguishes them, which is why it outranks new capabilities.
+
+## The de-risking ledger
+
+The risk is not that the plugin is unfinished. It is that nobody knows whether its output is useful,
+and a fix that is not re-graded is a claim rather than an improvement. This table is kept honest:
+a row moves to "measured" only when a graded run says so.
+
+| finding, from a graded run                                              | action                                          | measured since?                                                                 |
+| ----------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| 46 colour findings prescribed from the design's side alone              | fixed, `9ca5c086e0`                             | no                                                                              |
+| `fom-src` scored layer names where the stamps carried the answer        | fixed, `60e7ff09e3`                             | partly — 66 departures now name a component file, which is a count, not a grade |
+| the design was a hand-made mobile frame, not the kit the page came from | `apps/examples/design-playground`, `74aa83ece4` | yes — it is what the graded run measured                                        |
+| the pixel pass compares a 1:1 page against a 1024-ceiling design        | lane                                            | no                                                                              |
+| a false finding is joined as richly as a true one                       | lane                                            | no                                                                              |
+| the boundary search gave up and said `range`                            | fixed, `0584744c06`                             | no                                                                              |
+| **why 27 of 115 findings are false**                                    | lane                                            | **this is the measurement**                                                     |
+
+The sequence that actually reduces risk, in order:
+
+1. Classify the 27 by cause. Tuning and modelling need different work, and nobody should delete a
+   reader on a hunch.
+2. Make re-grading cheap, by turning the judgement a person made into a fixture and the grade into a
+   command. Until that exists every fix above is unverified.
+3. Re-grade with the pixel and confidence work merged, and report the two fractions rather than
+   adjectives.
+
+Completeness work — more channels, retention, `checkouts` — does not move any of this and is not
+queued behind it.
