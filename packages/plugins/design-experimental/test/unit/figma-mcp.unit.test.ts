@@ -117,9 +117,9 @@ describe('the Figma desktop server is a second design source', () => {
     expect(tree.root.autoLayout).toBeNull()
     expect(tree.root.fills).toEqual([])
     expect(tree.byKey['2423:2758']?.text).toBeNull()
-    expect(tree.unread?.map((said) => said.how)).toEqual(['uncarried', 'refused'])
-    expect(tree.unread?.[1]?.facts).toEqual(['text', 'fills', 'autoLayout'])
-    expect(tree.unread?.[1]?.reason).toContain('get_design_context')
+    expect(tree.unread?.map((said) => said.how)).toEqual(['uncarried', 'uncarried', 'refused'])
+    expect(tree.unread?.[2]?.facts).toEqual(['text', 'fills', 'autoLayout'])
+    expect(tree.unread?.[2]?.reason).toContain('get_design_context')
   })
 
   it('states the facts it carries out of no answer at all, so a design that states no stroke reads differently from a door that states nothing about strokes', async () => {
@@ -130,11 +130,18 @@ describe('the Figma desktop server is a second design source', () => {
       'every call answered, and the facts get_design_context does not express are still the facts this door did not read',
     ).toEqual([
       {
-        facts: ['opacity', 'reflow', 'sizing', 'constraints'],
+        facts: ['opacity', 'reflow', 'constraints'],
         how: 'uncarried',
         door: FIGMA_DESKTOP_DOOR,
         call: 'get_design_context',
-        reason: expect.stringContaining('the REST API reads all four'),
+        reason: expect.stringContaining('the REST API reads all three'),
+      },
+      {
+        facts: ['sizing'],
+        how: 'uncarried',
+        door: FIGMA_DESKTOP_DOOR,
+        call: 'get_design_context',
+        reason: expect.stringContaining('a fact this door could state and does not'),
       },
     ])
 

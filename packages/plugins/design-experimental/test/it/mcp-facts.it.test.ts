@@ -88,9 +88,20 @@ describe('the facts the Figma desktop door does carry are read off the class nam
     ).toEqual([7.5, 3])
   })
 
-  it('still states the facts it does not carry, so landing one fact did not turn the rest into silence', async () => {
+  it('still states the facts it does not carry, and tells a fact its answer never expresses from one its answer does express and it will not trust', async () => {
     const tree = await readDesktop()
 
-    expect(tree.unread?.flatMap((said) => said.facts)).toEqual(['opacity', 'reflow', 'sizing', 'constraints'])
+    expect(
+      tree.unread?.map((said) => said.facts),
+      'landing three facts did not turn the four that are left into silence',
+    ).toEqual([['opacity', 'reflow', 'constraints'], ['sizing']])
+    expect(
+      tree.unread?.[0]?.reason,
+      'the three it never expresses are refused because no utility in the answer states them',
+    ).toContain('writes no utility anywhere in that tree')
+    expect(
+      tree.unread?.[1]?.reason,
+      'the growth is refused for another reason entirely, which a reader deciding whether to go to the REST API needs told apart from the first',
+    ).toContain('a fact this door could state and does not')
   })
 })

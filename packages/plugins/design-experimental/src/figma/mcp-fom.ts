@@ -17,18 +17,32 @@ export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbse
 
 const CONTEXT_CALL: McpTool = 'get_design_context'
 
-const UNCARRIED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'sizing', 'constraints']
+const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints']
 
-const UNCARRIED =
-  'get_design_context states the open document as class names on a React tree, and no opacity, reflow, growth or constraint anchor is carried out of them, so this door states none of those however fully it answered; the REST API reads all four'
+const UNTRUSTED_FACTS: readonly UnreadFact[] = ['sizing']
 
-const uncarriedByTheDesktopDoor = (): Unread => ({
-  facts: [...UNCARRIED_FACTS],
-  how: 'uncarried',
-  door: FIGMA_DESKTOP_DOOR,
-  call: CONTEXT_CALL,
-  reason: UNCARRIED,
-})
+const UNEXPRESSED =
+  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API reads all three'
+
+const UNTRUSTED =
+  'get_design_context does state a width and a height, and reading them makes a design one that is re-laid out at every width, which the check then reads departures off that the pairing used to drop: five times as many departures at a worse grade. The growth is left unread until that re-layout holds its grade, so this is a fact this door could state and does not, which is not a design that states no growth; the REST API reads it'
+
+const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
+  {
+    facts: [...UNEXPRESSED_FACTS],
+    how: 'uncarried',
+    door: FIGMA_DESKTOP_DOOR,
+    call: CONTEXT_CALL,
+    reason: UNEXPRESSED,
+  },
+  {
+    facts: [...UNTRUSTED_FACTS],
+    how: 'uncarried',
+    door: FIGMA_DESKTOP_DOOR,
+    call: CONTEXT_CALL,
+    reason: UNTRUSTED,
+  },
+]
 
 const NONE = 0
 
@@ -100,7 +114,7 @@ export const readMcpDesign = (
   const byKey: Record<string, FomNode> = {}
   const tally: Tally = {nodes: NONE, withoutStyles: NONE, textWithoutContent: NONE}
   const root = grown(shape, {x: NONE, y: NONE, w: NONE, h: NONE}, {styles, names, origin: shape.box, byKey, tally})
-  return {tree: keepUnread({root, byKey}, [uncarriedByTheDesktopDoor()]), absence: {...tally}}
+  return {tree: keepUnread({root, byKey}, uncarriedByTheDesktopDoor()), absence: {...tally}}
 }
 
 const foundIn = (shapes: readonly McpShape[], node: string): McpShape | null => {
