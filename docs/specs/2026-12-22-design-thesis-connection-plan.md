@@ -1,7 +1,8 @@
 # Connecting the thesis: what is written, what is proved, and what each gap needs
 
-The branch is `feat/design-experimental-skeleton` at `4cf9c96dab`. Everything below is measured
-against that commit, not estimated.
+The branch is `feat/design-experimental-skeleton`, written first at `4cf9c96dab` and brought up to
+`60e7ff09e3` where the three kinds below were proved. Everything below is measured against the
+commit the section names, not estimated.
 
 ## The rule this plan is written under
 
@@ -25,15 +26,20 @@ Three things follow from that, and they are the whole plan:
 |                                                | count    |
 | ---------------------------------------------- | -------- |
 | hint kinds declared and emitting               | 17 of 17 |
-| hint kinds proved by a thesis channel          | 12       |
+| hint kinds proved by a thesis channel          | 16 of 17 |
+| hint kinds proved at all                       | 17 of 17 |
 | edge kinds the pipeline asks for               | 8 of 8   |
 | `src/` files unreachable from the plugin entry | 0        |
-| tests                                          | 287      |
+| tests                                          | 258      |
 
-Twelve channels pass: `retext`, `padding`, `gap`, `font size`, `fill`, `control`, `flow`, `reflow`,
-`paint`, `align`, `media`, `bleed`. Each is a design node stating a property, a deviation, and two
-assertions — the finding moves to `violated` at the moved node, and nothing moves outside its
-subtree.
+Fifteen channels pass: `retext`, `padding`, `gap`, `font size`, `fill`, `control`, `flow`, `reflow`,
+`paint`, `align`, `media`, `bleed`, `stroke`, `effect`, `painted-by`. Each is a design node stating a
+property, a deviation, and two assertions — the finding at the node that moved moved to the verdict
+the channel asks for, and nothing moved outside its subtree. Fourteen of the fifteen ask for
+`violated`; `painted-by` asks for `advisory`, for the measured reason below. `escape` is the
+sixteenth kind, covered by every channel whose departure resolves through the escape tier and proved
+in its own right by the suspect case below. `setup` names no node and is proved by a run-level case
+rather than a channel.
 
 ## The kinds that emit without proof, and what each one actually needs
 
@@ -87,26 +93,89 @@ shadow the page departs from produces a verdict rather than an advisory, with a 
 `/tag2-figma4-3` where the corpus already carries 36 stroked nodes with area and 18 effects
 including a placed drop shadow. No re-recording needed.
 
-### `painted-by` — reshaped, never proved
+### `painted-by` — proved, on `figma4-tagged-nodes` at `/chal1-figma4`, and its verdict has a ceiling
 
-`painted-by` was reshaped to target+design so `deltaMachine` could score it. Nothing proves that it
-does. It needs a channel on a corpus design that states a paint source, with a deviation that moves
-the verdict at the painted node and nowhere else.
+The channel holds. Design `54:8749` ("Companies/Google") states the flat paint `#ffffff`; the page
+node it pairs to, dom `209`, declares `rgba(0, 0, 0, 0)`, and so does every one of its seven
+ancestors up to dom `1`, so the paint it shows is the frame's, eight levels above. Declaring
+`rgb(8, 16, 40)` — the colour that frame already paints — on dom `208`, its page parent, moves the
+painter to dom `208` at one level, and the finding at dom `209` moves with it.
 
-### `setup` — cannot host a node-level channel, and that is a fact to write down, not a gap to hide
+**The verdict cannot move, and that is a property of the reader, measured rather than assumed.**
+`readPaintedBy` emits only where `readOwnPaint` of the page node answers `transparent`, and
+`scorePaintedBy` reads `readOwnPaint` of that same node. Within one measurement the emit condition
+fixes the answer the scorer reads, so the `honoured` branch is unreachable and `violated` is not in
+`scorePaintedBy`'s outcome set at all: every painted-by finding is `advisory`. That is correct
+behaviour and not a defect — the hint exists to give the silence its own shape, saying that the
+design states a fill here, the node paints nothing of its own, and the colour arrives from `layer`
+levels above. The only way `honoured` is ever reached is a node transparent at one width and painted
+at another, which needs more than one observation and which this harness, holding one, cannot stage.
 
-`setup` emits key and page facts; it names no node. Every channel asserts at a node, so `setup`
-cannot host one in the current shape. This is not a defect and it is not a deletion candidate: the
-honest answer is a run-level assertion that `setup` states what the run actually read, proved by a
-run whose setup differs. Until that is written, this document is where the reason lives.
+So the channel asks for `advisory` rather than `violated`, and what it proves is the reading rather
+than a departure: that `readPainter` climbs to the nearest painted ancestor and counts the levels up
+to it, and that `deltaMachine` carries that reading to the painted node. Reverting `readPainter`'s
+climb to the immediate parent leaves the baseline with no painted-by hint at dom `209` and the
+channel red; reverting `scorePaintedBy` to `ABSENT` leaves nothing to move and the channel red.
 
-### `escape` — real, but every case it states is currently stated better by another kind
+Two readings were measured and rejected on the way, both worth keeping written down. Scoring the
+ancestor the hint names is self-fulfilling for the same reason — `readPainter` names whichever
+ancestor paints. Comparing that ancestor's colour against the design's fill, which looks like the
+right reading in English, is wrong on this corpus: every painted-by it reaches is a vector icon
+stating its own white or brand colour inside a dark card, so the ancestor's colour agrees with
+nothing and the comparison would report all 35 of them as departures.
 
-`escape` exists so a value no token names can still be reported. Measured on the corpus, every
-escape it emits is duplicated by `gap`, `font size` or `fill`. It needs a case only `escape` can
-state — a property the vocabulary has no tier for — recorded into the corpus as a fixture, and a
-channel on that. The reader stays either way: on a real project, where the token vocabulary is
-narrower than the corpus suggests, `escape` is the tier that keeps the answer honest.
+It is also the one channel whose touched page is not the page its finding sits on: painting the node
+itself stops the hint being read at all, so the deviation has to land on the parent.
+
+### `setup` — proved by a run-level case, because it names no node
+
+`setup` emits key and page facts and names no node, and every channel asserts at a node, so it hosts
+no channel. It is proved instead by its own `it` over three runs of `/chal1-figma3` that differ in the
+region alone, which is the knob `design_get` already takes from its caller:
+
+- the region the design root names: the page pairs under it, the answer states no setup, and it
+  reports what it read of the page;
+- `0:1`, which `figma3-tagged-nodes` holds no node for: `need: 'key'`, naming the region it was
+  given;
+- `0:27`, the 399x0 `LINE` the pairing leaves unplaced: `need: 'page'`, naming the region and the one
+  design node it held.
+
+In both silent runs the answer carries the setup alone and no hint beside it, and reports no finding,
+which is the claim — the silence that follows a setup says nothing about the page. Reverting
+`readSetup` to `[]` leaves those runs reporting nothing at all and the case red.
+
+It belongs beside the channels rather than inside the channel loop for two reasons, both structural
+rather than stylistic: the loop's assertions are "the finding at this page node moved" and "nothing
+moved outside this page node's subtree", and `setup` has no page node for either; and the case is
+three runs told apart by a region, where a channel is a baseline and a deviation told apart by a
+declaration. The harness now threads the region through `RunInput` the way `design-get.ts` threads
+`args.region`, defaulting to the design root, so no product branch exists for the test.
+
+### `escape` — proved by what the hint carries, not by a property only it can state
+
+The earlier reading of this gap was right about the property and wrong about what needed proving.
+Every escape the corpus reaches is still a property another channel deviates — `gap` takes
+`column-gap`, `font size` takes `font-size`, `fill` takes `background-color` — and recording a
+fixture for a property the vocabulary has no tier for is still the only way to prove the property
+side. But `escape` carries a field no other kind has, the `departure` of `renders` and `suspect`, and
+that is a case only `escape` can state and no channel assertion reads.
+
+It is proved on the page root of `/chal1-figma3`, which design `0:3` states the flat paint `#f9f1f0`
+for. Two scenarios declare the same `#05c168` on that node and differ in the token table alone:
+
+- a project naming `--surface: #05c168`, the colour the page renders and not the one the design
+  states, must report `departure.suspect: 'design'` and a remedy reading
+  `leave background-color on --surface`, prescribing the token the page already has rather than a
+  token for the value the design states;
+- a project naming only `--ink: #000000` must report `departure.suspect: 'undecided'` and say that
+  which of the two is wrong is not established here.
+
+Both must name `renders` as what the page rendered. Reverting the colour value to the design side
+alone — `departure: null` and no `renders` — leaves both scenarios with nothing to read and the case
+red; reverting the suspect branch alone leaves the first scenario red.
+
+The reader stays either way: on a real project, where the token vocabulary is narrower than the
+corpus suggests, `escape` is the tier that keeps the answer honest.
 
 ## The live blockers, which gate everything above
 
@@ -127,9 +196,10 @@ four are in flight.
 fom-src merge. Ceiling is five or six concurrent, set by how much diff can be read properly, not by
 what the machine can run.
 
-**Wave 2, the connection wave.** `stroke` and `effect` scored by `delta-machine` with channels on
-`figma4`; `painted-by` channel; `escape` given a case only it can state; `setup` given its run-level
-assertion. Target: 17 of 17 kinds proved, or a written reason here for each one that cannot be.
+**Wave 2, the connection wave — landed.** `stroke` and `effect` scored by `delta-machine` with
+channels on `figma4`; the `painted-by` channel, with its verdict ceiling written down; `escape` given
+the case only it can state; `setup` given its run-level case. 17 of 17 kinds proved, 16 of them by a
+channel, and the one verdict that cannot move is measured and explained rather than left silent.
 
 **Wave 3, the loop itself.** This is what the whole project is for:
 
@@ -158,3 +228,28 @@ Every brief carries this, and a lane is not done until all three hold:
   file is reachable; it cannot prove anything asks it for anything. `PageShots` was imported,
   provided and never asked for a month.
 - **No orphans**: nothing is added that no default path selects or asks for by name.
+
+## What "good enough to act on" means, measured
+
+Added after the first graded measurement, so the bar is written down rather than argued each time.
+
+The tool is scored by running it against `apps/examples/design-playground`, whose pages were built from
+the Shadcn Space kit's own frames and whose builder wrote down, in advance, the departures it had to
+infer rather than read. That list is the prediction; the run is the grade.
+
+Measured on 2026-12-22, across four route and width pairs:
+
+|                                                         | then                | the bar                              |
+| ------------------------------------------------------- | ------------------- | ------------------------------------ |
+| predicted departures named usefully                     | **2 of 6**          | 5 of 6                               |
+| findings that are false                                 | **27 of 115**, 23%  | under 5%                             |
+| findings naming a component file rather than a DOM node | 66 on the real pair | stays                                |
+| pixel comparisons carrying information                  | **none**            | every comparison or a stated refusal |
+
+A false finding costs more than a miss, because it teaches a reader to stop reading. That is why the
+false rate, not the hit rate, is the number that decides whether this is usable.
+
+The open question those numbers do not yet answer: whether 27 false findings is a tuning problem or a
+modelling one. If a weight or a floor moves them, the knob loop settles it in an afternoon. If the
+readers are asking questions a real design cannot answer, that is a different and larger piece of work.
+The next measurement distinguishes them, which is why it outranks new capabilities.

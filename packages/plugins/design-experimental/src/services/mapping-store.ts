@@ -27,7 +27,7 @@ export type MappingTarget = {readonly route: string; readonly design: DesignRef}
 
 export type MappingStore = {
   readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>
-  readonly designFor: (route: string) => Effect.Effect<DesignRef | null, DesignError>
+  readonly designsFor: (route: string) => Effect.Effect<readonly DesignRef[], DesignError>
   readonly observedRoutes: () => Effect.Effect<readonly ObservedRoute[], DesignError>
   readonly write: (
     input: MappingTarget & {

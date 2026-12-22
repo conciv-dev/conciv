@@ -1,10 +1,17 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import {evaluateFomAtWidth, type Unevaluable} from '../figma/fom-at-width.js'
+import {readHints} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
+import type {Dialect} from '../model/dialect.js'
+import type {Mapping} from '../model/mapping.js'
 import type {FomNode, Measured} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
-import type {WidthRun} from '../page/intervals.js'
+import type {WidthBand, WidthRun} from '../page/intervals.js'
+import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
+import type {Resolver} from '../services/resolver.js'
+import {readExpressible} from '../tools/expressible.js'
+import type {DesignRef, IntervalFindings, Region} from '../tools/schemas.js'
 
 export type DesignAtInterval = {
   readonly interval: WidthRun
@@ -15,6 +22,8 @@ export type DesignAtInterval = {
 }
 
 const NO_REASONS: readonly Unevaluable[] = []
+
+const NO_HINTS: readonly Hint[] = []
 
 const NONE = 0
 
@@ -74,4 +83,49 @@ export const unionOfIntervals = (grouped: readonly {readonly hints: readonly Hin
   const held = new Map<string, Hint>()
   for (const one of grouped) for (const hint of one.hints) held.set(JSON.stringify(hint), hint)
   return [...held.values()]
+}
+
+export type FramedReadings = {
+  readonly design: DesignRef
+  readonly band: WidthBand
+  readonly tree: Tree<FomNode>
+  readonly readings: readonly Measured[]
+  readonly value: Mapping
+}
+
+export const findingsAtIntervals = (input: {
+  readonly frame: FramedReadings
+  readonly dialect: Dialect
+  readonly resolver: Resolver
+  readonly region: Region
+}): readonly IntervalFindings[] => {
+  const unit = fitUnit(readStatedSpacings(input.frame.tree))
+  return designAtIntervals({design: input.frame.tree, readings: input.frame.readings}).map((at): IntervalFindings => {
+    const read =
+      at.design === null
+        ? NO_HINTS
+        : comparedAt({
+            hints: readHints({
+              design: at.design,
+              page: at.measured.dom,
+              cssom: at.measured.cssom,
+              mapping: input.frame.value,
+              dialect: input.dialect,
+              resolver: input.resolver,
+              unit,
+              region: input.region,
+            }),
+            unevaluable: at.unevaluable,
+          })
+    const expressible = readExpressible(read)
+    return {
+      design: input.frame.design,
+      governs: input.frame.band,
+      interval: at.interval,
+      width: at.width,
+      unevaluable: [...at.unevaluable],
+      hints: [...expressible.hints],
+      unexpressible: [...expressible.unexpressible],
+    }
+  })
 }

@@ -13,7 +13,8 @@ import {keysKnown, mappingOfKind, type Mapping} from '../model/mapping.js'
 import type {DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
-import type {Tree} from '../model/tree.js'
+import type {Tree, Unreached} from '../model/tree.js'
+import {EVERY_WIDTH} from '../pairing/governs.js'
 import {CHECK_DEADLINE, MEASURED_TOLERANCES, PAGE_WIDTHS, PIXELS_DEADLINE} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
@@ -33,6 +34,7 @@ import {
   CheckOutputSchema,
   type Addressed,
   type CheckOutput,
+  type DesignRef,
   type Departure,
   type IntervalFindings,
   type Region,
@@ -151,6 +153,21 @@ const honouredRefs = (deltas: readonly Delta[]): readonly Ref[] => {
   return [...held.values()]
 }
 
+const frameOfRegion = (input: {
+  readonly source: DesignSource
+  readonly designs: readonly DesignRef[]
+  readonly region: Region
+}): Effect.Effect<{design: DesignRef; tree: Tree<FomNode> | null; unreached: readonly Unreached[]} | null> =>
+  Effect.gen(function* readFrame() {
+    const read = yield* Effect.forEach(input.designs, (design) =>
+      Effect.map(readDesignTree(input.source.read({ref: design})), (answered) => ({design, ...answered})),
+    )
+    const states = read.find((one) => one.tree !== null && input.region.key in one.tree.byKey)
+    if (states !== undefined) return states
+    const [first] = read
+    return first ?? null
+  })
+
 export const designCheckTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary | PageShots | ImageStore>
   readonly tabs: OpenTabs
@@ -164,12 +181,13 @@ export const designCheckTool = (input: {
   execute: (args, context) =>
     Effect.gen(function* () {
       const page = yield* readPageRef({page: args.page, tabId: null, tabs: input.tabs})
-      const design = yield* input.targets.recall(page.route)
-      if (design === null) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: page.route}))
+      const framed = yield* input.targets.recall(page.route)
       const source = yield* DesignSource
       const measurer = yield* Measurer
       const store = yield* MappingStore
-      const read = yield* readDesignTree(source.read({ref: design}))
+      const read = yield* frameOfRegion({source, designs: framed, region: args.region})
+      if (read === null) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: page.route}))
+      const design = read.design
       const tree = read.tree
       const declared = yield* (yield* Vocabulary).boundaries()
       const measured = yield* measurer.read({
@@ -236,6 +254,8 @@ export const designCheckTool = (input: {
       ).pipe(Effect.withSpan('design.deltas'))
       const deltas = perInterval.flatMap((at) => at.deltas)
       const intervals: readonly IntervalFindings[] = perInterval.map((at) => ({
+        design,
+        governs: EVERY_WIDTH,
         interval: at.interval,
         width: at.width,
         unevaluable: [...at.unevaluable],

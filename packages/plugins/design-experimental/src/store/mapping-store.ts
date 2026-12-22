@@ -664,16 +664,15 @@ export const mappingStoreLayer = (project: string) =>
           return revision === null ? null : yield* readRevision(db, target, revision)
         })
 
-      const designFor: MappingStore['designFor'] = (route) =>
+      const designsFor: MappingStore['designsFor'] = (route) =>
         db
-          .select({file: targets.designFile, node: targets.designNode})
+          .selectDistinct({file: targets.designFile, node: targets.designNode})
           .from(targets)
           .where(and(eq(targets.project, project), eq(targets.route, route)))
           .orderBy(desc(targets.id))
-          .limit(ONE_TARGET)
           .pipe(
             Effect.mapError((cause) => designErrors.STORE({detail: readDetail(cause)})),
-            Effect.map(([found]) => (found === undefined ? null : {file: found.file, node: found.node})),
+            Effect.map((found) => found.map((one) => ({file: one.file, node: one.node}))),
           )
 
       const observedRoutes: MappingStore['observedRoutes'] = () =>
@@ -1074,7 +1073,7 @@ export const mappingStoreLayer = (project: string) =>
         sweepKept,
         reclaimedRows,
         seen,
-        designFor,
+        designsFor,
         observedRoutes,
         openings: readOpenings,
         keep,

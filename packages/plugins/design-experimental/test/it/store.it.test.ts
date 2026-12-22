@@ -878,7 +878,7 @@ describe('a corpus target settled twice', () => {
   const settle = () =>
     settleTarget({
       session: SessionId.make('ses_corpus'),
-      design: DESIGN,
+      designs: [DESIGN],
       document: null,
       page: PAGE,
       region: null,
