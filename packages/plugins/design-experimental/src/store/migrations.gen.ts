@@ -343,5 +343,17 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797896848000,
     "hash": "bb8a776fb1a6af00558a8a96289ba033b19b62e9720bc22d1ce5c78edf67151c",
     "name": "20261221234728_naming_slot_and_confidence_floor"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `ballots` RENAME COLUMN `won` TO `chosen`;",
+      "\nALTER TABLE `edges` ADD `refused_tests` text;",
+      "\nALTER TABLE `edges` ADD `refused_confidence` real;",
+      "\nALTER TABLE `edges` ADD `refused_margin` real;"
+    ],
+    "bps": true,
+    "folderMillis": 1797898953000,
+    "hash": "ee32ec1448f0d922801828fc41203744d236cb08913c0ee9822d846c8d8d633e",
+    "name": "20261222002233_refused_by_the_band"
   }
 ]

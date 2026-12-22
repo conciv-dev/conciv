@@ -20,7 +20,7 @@ const readOffers = (costs: CostMatrix): Asked => {
       const score = known.has(address(right)) ? costs.at(left, right) : null
       if (score === null) return []
       offers.push({left, right, total: score.total})
-      return [{candidate: right, score, won: false}]
+      return [{candidate: right, score, chosen: false}]
     })
     ballots.set(address(left), tried)
   }
@@ -65,7 +65,7 @@ const readEdge = (input: {
     total: input.won.total,
     ballots: input.tried.map((ballot) => ({
       ...ballot,
-      won: address(ballot.candidate) === address(input.won.right),
+      chosen: address(ballot.candidate) === address(input.won.right),
     })),
   })
 
@@ -77,7 +77,7 @@ const readPairings = (input: {readonly costs: CostMatrix; readonly kind: EdgeKin
   for (const left of input.costs.left) {
     const tried = asked.ballots.get(address(left)) ?? []
     const won = chosen.get(address(left))
-    if (won === undefined) refused.push({node: left, tried})
+    if (won === undefined) refused.push({node: left, tried, unseparated: null})
     else edges.push(readEdge({kind: input.kind, left, won, tried}))
   }
   return {edges, refused} satisfies Pairings

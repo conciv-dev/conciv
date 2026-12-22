@@ -17,11 +17,27 @@ export const BandSchema = z.strictObject({
 
 export type Band = z.infer<typeof BandSchema>
 
+export const BandTestSchema = z.enum(['confidence', 'margin'])
+
+export type BandTest = z.infer<typeof BandTestSchema>
+
+const UnseparatedSchema = z.strictObject({
+  failed: z.array(BandTestSchema).min(1).readonly(),
+  confidence: z.number(),
+  margin: z.number(),
+})
+
+export type Unseparated = z.infer<typeof UnseparatedSchema>
+
 export const StandingSchema = z.discriminatedUnion('state', [
   z.strictObject({state: z.literal('matched'), edge: EdgeSchema, runs: RunsSchema}),
   z.strictObject({state: z.literal('tentative'), edge: EdgeSchema, runs: RunsSchema}),
   z.strictObject({state: z.literal('lost'), was: EdgeSchema, missing: RunsSchema}),
-  z.strictObject({state: z.literal('orphan'), tried: z.array(BallotSchema)}),
+  z.strictObject({
+    state: z.literal('orphan'),
+    tried: z.array(BallotSchema),
+    unseparated: UnseparatedSchema.nullable(),
+  }),
 ])
 
 export type Standing = z.infer<typeof StandingSchema>

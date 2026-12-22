@@ -62,10 +62,10 @@ describe('the mapping the store keeps', () => {
     widthProbes: 4,
   }
 
-  const ballot = (key: string, score: number, won: boolean): Ballot => ({
+  const ballot = (key: string, score: number, chosen: boolean): Ballot => ({
     candidate: {model: 'dom', key},
     score: {total: score, terms: {structure: score}},
-    won,
+    chosen,
   })
 
   const pair = (input: {
@@ -105,7 +105,10 @@ describe('the mapping the store keeps', () => {
     held(WIDE, 3),
     {at: edgeStanding(THIN), standing: {state: 'tentative', edge: THIN, runs: 1}},
     {at: edgeStanding(GONE), standing: {state: 'lost', was: GONE, missing: 2}},
-    {at: {kind: 'fom-dom', left: ORPHAN, right: null}, standing: {state: 'orphan', tried: [ballot('7', 0.2, false)]}},
+    {
+      at: {kind: 'fom-dom', left: ORPHAN, right: null},
+      standing: {state: 'orphan', tried: [ballot('7', 0.2, false)], unseparated: null},
+    },
   ]
 
   const MAPPING: Mapping = reviveMapping({edges: [WIDE, THIN], standings, revision: 'r1', fingerprints: null})
@@ -361,7 +364,9 @@ describe('the mapping the store keeps', () => {
     ])
   })
 
-  it('records each candidate of a design node once, whether the run both refused it and voted on it or kept a partner it lost', async () => {
+  it('records each candidate of a design node once, whether the run both refused it and voted on it or kept a partner it lost, and keeps the band test that refused a pair with the reading it was refused on', async () => {
+    const UNSEPARATED = {failed: ['confidence', 'margin'] as const, confidence: 0.21, margin: 0.04}
+
     const cast = await inTemporaryStore((store, db) =>
       Effect.gen(function* () {
         const dropped = pair({
@@ -378,7 +383,7 @@ describe('the mapping the store keeps', () => {
             {at: edgeStanding(dropped), standing: {state: 'lost', was: dropped, missing: 1}},
             {
               at: {kind: 'fom-dom', left: WIDE.left, right: null},
-              standing: {state: 'orphan', tried: [ballot('9', 1, false)]},
+              standing: {state: 'orphan', tried: [ballot('9', 1, false)], unseparated: UNSEPARATED},
             },
           ],
           revision: 'r1',
@@ -386,17 +391,30 @@ describe('the mapping the store keeps', () => {
         })
         const written = yield* Effect.exit(store.write(wrote(mapping)))
         const rows = yield* db.select().from(ballots).orderBy(ballots.seq)
-        return {failed: Exit.isFailure(written), rows}
+        const refused = yield* db.select().from(edges).where(eq(edges.state, 'orphan'))
+        const read = yield* store.read(TARGET)
+        return {failed: Exit.isFailure(written), rows, refused, read}
       }),
     )
 
     expect(cast.failed).toBe(false)
-    expect(cast.rows.map((row) => [row.leftKey, row.candidateKey, row.won])).toEqual([
+    expect(cast.rows.map((row) => [row.leftKey, row.candidateKey, row.chosen])).toEqual([
       ['a', '1', true],
       ['a', '9', false],
       ['b', '2', true],
       ['b', '8', false],
     ])
+    expect(
+      cast.refused.map((row) => [row.refusedTests, row.refusedConfidence, row.refusedMargin]),
+      'the row that holds no edge is the row that holds the reading the band refused',
+    ).toEqual([[['confidence', 'margin'], UNSEPARATED.confidence, UNSEPARATED.margin]])
+
+    const standing = cast.read?.at({kind: 'fom-dom', left: WIDE.left, right: null}) ?? null
+
+    expect(
+      standing !== null && standing.state === 'orphan' ? standing.unseparated : null,
+      'a run that reads the mapping back learns which test the pair failed, not only that it was refused',
+    ).toEqual(UNSEPARATED)
   })
 
   it('refuses a mapping that casts the same candidate twice for one design node', async () => {
@@ -588,7 +606,7 @@ describe('the mapping the store keeps', () => {
     expect(asked.standing.total).toBe(1)
   })
 
-  it('counts the ballots of each margin band and the share that won', async () => {
+  it('counts the ballots of each margin band and the share the assignment chose', async () => {
     const bands = await inTemporaryStore((store) =>
       Effect.gen(function* () {
         yield* store.write(wrote(MAPPING))

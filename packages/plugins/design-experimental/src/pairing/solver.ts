@@ -86,7 +86,7 @@ const readBallots = (candidates: readonly Candidate[], chosen: Ref | null): Ball
   candidates.map((candidate) => ({
     candidate: candidate.node,
     score: candidate.score,
-    won: chosen !== null && address(candidate.node) === address(chosen),
+    chosen: chosen !== null && address(candidate.node) === address(chosen),
   }))
 
 const buildMatrix = (input: {
@@ -141,7 +141,7 @@ export const readVoted = (input: {
   readonly ballots: readonly Ballot[]
 }): Edge => {
   const [second = NOTHING] = input.ballots
-    .filter((ballot) => !ballot.won)
+    .filter((ballot) => !ballot.chosen)
     .map((ballot) => ballot.score.total)
     .toSorted((first, next) => next - first)
   return {
@@ -180,7 +180,8 @@ const solveBlock = (
     const taken = at >= NOTHING ? block.columns[at] : undefined
     const chosen =
       taken === undefined ? undefined : seat.candidates.find((candidate) => candidate.column === taken.column)
-    if (chosen === undefined) refused.push({node: seat.node, tried: readBallots(seat.candidates, null)})
+    if (chosen === undefined)
+      refused.push({node: seat.node, tried: readBallots(seat.candidates, null), unseparated: null})
     else edges.push(readEdge({seat, chosen, kind: input.kind}))
   }
   return {edges, refused}

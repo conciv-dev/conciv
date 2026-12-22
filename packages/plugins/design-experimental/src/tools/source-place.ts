@@ -102,7 +102,7 @@ export const readSourcePlaces = (input: {
         file: at.file,
         line: at.line,
         column: at.column,
-        component: authored?.component ?? stamp.tag,
+        component: authored?.component ?? authored?.element ?? stamp.tag,
         props: shaped(authored?.props ?? []),
       },
     }

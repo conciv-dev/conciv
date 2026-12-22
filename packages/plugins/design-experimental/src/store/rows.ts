@@ -19,6 +19,7 @@ import {
   type StandingAt,
   type StandingEntry,
   type StoredMapping,
+  type Unseparated,
 } from '../model/mapping.js'
 import type {BallotRow, EdgeRow} from '../model/row.js'
 import type {Model, Ref} from '../model/ref.js'
@@ -70,6 +71,23 @@ const readDetail = (reason: EdgeReason): Readonly<Record<string, unknown>> | nul
   const {by: _tag, ...rest} = reason
   return rest
 }
+
+const NO_REFUSAL = {refusedTests: null, refusedConfidence: null, refusedMargin: null}
+
+const refusalColumns = (standing: Standing) => {
+  const unseparated = standing.state === 'orphan' ? standing.unseparated : null
+  if (unseparated === null) return NO_REFUSAL
+  return {
+    refusedTests: unseparated.failed,
+    refusedConfidence: unseparated.confidence,
+    refusedMargin: unseparated.margin,
+  }
+}
+
+const refusalOfRow = (row: EdgeRow): Unseparated | null =>
+  row.refusedTests === null || row.refusedConfidence === null || row.refusedMargin === null
+    ? null
+    : {failed: row.refusedTests, confidence: row.refusedConfidence, margin: row.refusedMargin}
 
 const NO_EDGE = {
   rightObject: null,
@@ -124,6 +142,7 @@ export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly 
       runs: entry.standing.state === 'matched' || entry.standing.state === 'tentative' ? entry.standing.runs : 0,
       missing: entry.standing.state === 'lost' ? entry.standing.missing : 0,
       ...edgeColumns(edge, target),
+      ...refusalColumns(entry.standing),
       ballots: readBallots({at: entry.at, standing: entry.standing, edge, voted}),
     }
   })
@@ -185,7 +204,7 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
 }
 
 const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot[]): Standing | null => {
-  if (row.state === 'orphan') return {state: 'orphan', tried: [...ballots]}
+  if (row.state === 'orphan') return {state: 'orphan', tried: [...ballots], unseparated: refusalOfRow(row)}
   if (edge === null) return null
   if (row.state === 'matched' || row.state === 'tentative') return {state: row.state, edge, runs: row.runs}
   return row.state === 'lost' ? {state: 'lost', was: edge, missing: row.missing} : null
@@ -194,7 +213,7 @@ const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot
 const ballotOfRow = (row: BallotRow, kind: EdgeKind): Ballot => ({
   candidate: {model: edgeModels(kind)[1], key: row.candidateKey},
   score: {total: row.score, terms: row.terms},
-  won: row.won,
+  chosen: row.chosen,
 })
 
 const standingAtOfRow = (row: EdgeRow): StandingAt => {

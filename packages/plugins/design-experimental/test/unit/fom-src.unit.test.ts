@@ -1,11 +1,12 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
 import type {CssomNode, FomNode, Props, SrcNode} from '../../src/model/nodes.js'
+import {readOpenedComponent} from '../../src/model/opening.js'
 import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {designStrategies} from '../../src/pairing/registry.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
-import {assignmentSolver} from '../../src/pairing/solver.js'
+import {assignmentSolver, readConfidence} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {CANDIDATES_KEPT, EXACT_LABEL, runPairing, SCORED_LABEL} from '../../src/pairing/pair.js'
@@ -38,7 +39,7 @@ describe('pairing a design layer with the component a page has not built yet', (
   })
 
   const src = (input: {
-    readonly component: string
+    readonly element: string
     readonly site: string
     readonly props: Props
     readonly children: readonly SrcNode[]
@@ -46,7 +47,8 @@ describe('pairing a design layer with the component a page has not built yet', (
     key: input.site,
     fingerprint: null,
     site: input.site,
-    component: input.component,
+    component: readOpenedComponent(input.element),
+    element: input.element,
     props: input.props,
     source: null,
     children: input.children,
@@ -60,7 +62,9 @@ describe('pairing a design layer with the component a page has not built yet', (
 
   const OTHER_NAV = 'src/b/nav.tsx:1:1'
 
-  const ROOT_SITE = 'src/root.tsx:1:1'
+  const DOCUMENT = 'document'
+
+  const ROOT_SITE = '/report:12:34'
 
   const designTree = (): Tree<FomNode> => {
     const button = fom('Primary Button', [])
@@ -75,16 +79,16 @@ describe('pairing a design layer with the component a page has not built yet', (
 
   const sourceTree = (): Tree<SrcNode> => {
     const button = src({
-      component: 'PrimaryButton',
+      element: 'PrimaryButton',
       site: BUTTON_SITE,
       props: [{name: 'variant', kind: 'enum', values: ['primary', 'ghost']}],
       children: [],
     })
-    const card = src({component: 'Card', site: CARD_SITE, props: [], children: []})
-    const one = src({component: 'Nav', site: ONE_NAV, props: [], children: []})
-    const other = src({component: 'Nav', site: OTHER_NAV, props: [], children: []})
+    const card = src({element: 'Card', site: CARD_SITE, props: [], children: []})
+    const one = src({element: 'Nav', site: ONE_NAV, props: [], children: []})
+    const other = src({element: 'Nav', site: OTHER_NAV, props: [], children: []})
     const root = src({
-      component: 'Document',
+      element: DOCUMENT,
       site: ROOT_SITE,
       props: [],
       children: [button, card, one, other],
@@ -141,16 +145,20 @@ describe('pairing a design layer with the component a page has not built yet', (
     return {named: found.name, use: found.use}
   }
 
-  const settleWith = (naming: NamedMatcher) =>
+  const settleTrees = (input: {
+    readonly naming: NamedMatcher
+    readonly left: Tree<FomNode>
+    readonly right: Tree<SrcNode>
+  }) =>
     Effect.runPromise(
       runPairing({
         kind: 'fom-src',
-        left: designTree(),
-        right: sourceTree(),
+        left: input.left,
+        right: input.right,
         seeds: [],
         previous: null,
         explained: null,
-        pairing: pairingWith(naming),
+        pairing: pairingWith(input.naming),
         deadline: {ms: 30_000},
         rules: MEASURED_TOLERANCES,
         dialect: NO_DIALECT,
@@ -159,6 +167,40 @@ describe('pairing a design layer with the component a page has not built yet', (
         revision: 'r1',
       }),
     )
+
+  const settleWith = (naming: NamedMatcher) => settleTrees({naming, left: designTree(), right: sourceTree()})
+
+  const KIT = 'src/ui/kit.tsx'
+
+  const onePage = (input: {readonly layer: string; readonly elements: readonly string[]}) => {
+    const leaf = fom(input.layer, [])
+    const root = fom('Page', [leaf])
+    const children = input.elements.map((element, at) =>
+      src({element, site: `${KIT}:${String(at + 1)}:1`, props: [], children: []}),
+    )
+    const document = src({element: DOCUMENT, site: ROOT_SITE, props: [], children})
+    return {
+      left: {root, byKey: {Page: root, [input.layer]: leaf}},
+      right: {
+        root: document,
+        byKey: Object.fromEntries([document, ...children].map((node) => [node.key, node])),
+      },
+    }
+  }
+
+  const settleOne = async (input: {readonly layer: string; readonly elements: readonly string[]}) => {
+    const answer = await settleTrees({naming: slotted(SCORED_LABEL), ...onePage(input)})
+    const [edge] = answer.value.edges
+    const standing = answer.value.at({kind: 'fom-src', left: {model: 'fom', key: input.layer}, right: null})
+    const orphan = standing !== null && standing.state === 'orphan' ? standing : null
+    return {
+      paired: edge?.right.key ?? null,
+      confidence: edge?.confidence ?? null,
+      margin: edge?.margin ?? null,
+      refused: orphan?.unseparated ?? null,
+      weighed: (orphan?.tried ?? []).map((ballot) => readConfidence(ballot.score.total)),
+    }
+  }
 
   it('names a component whose name is close but not equal, refuses the two it cannot tell apart, and beats the exact baseline on the bench', async () => {
     const strategies = designStrategies()
@@ -213,5 +255,64 @@ describe('pairing a design layer with the component a page has not built yet', (
 
     expect(contest.won).toBe(1)
     expect(contest.lost).toBe(0)
+  })
+
+  it('scores a layer against the component a candidate names, never against the element it opens, and says which band test a pair it cannot stand behind failed', async () => {
+    const SOLE_CANDIDATE = `${KIT}:1:1`
+
+    const perfect = await settleOne({layer: 'Button', elements: ['Button']})
+
+    expect(
+      [perfect.paired, perfect.refused],
+      'one layer, one candidate and the same name is a pair the band stands behind, with nothing refused',
+    ).toEqual([SOLE_CANDIDATE, null])
+    expect(perfect.confidence, 'an agreeing name is evidence, never proof').toBeCloseTo(0.6321, 4)
+    expect(perfect.margin).toBe(1)
+
+    const opened = await settleOne({layer: 'Pricing Section', elements: ['section']})
+
+    expect(
+      [opened.paired, opened.weighed],
+      'a candidate that names no component carries no name to score, so the layer has nothing to be paired with',
+    ).toEqual([null, []])
+    expect(
+      opened.refused,
+      'the band refused nothing here: the element never reached it, which is a miss and not a failed test',
+    ).toBeNull()
+
+    const named = await settleOne({layer: 'Primary Button', elements: ['Button']})
+    const partly = await settleOne({layer: 'Primary CTA Button', elements: ['Button']})
+
+    expect([named.paired, partly.paired], 'a real component name is admitted however long the layer name is').toEqual([
+      SOLE_CANDIDATE,
+      SOLE_CANDIDATE,
+    ])
+    expect(named.confidence).toBeCloseTo(0.4262, 4)
+    expect(partly.confidence, 'a longer layer name scores lower on the same component and is still named').toBeCloseTo(
+      0.3653,
+      4,
+    )
+    expect(
+      [named.confidence, partly.confidence].every((one) => (one ?? 0) >= MEASURED_BAND.confidence),
+      'the floor admits both components the layers name',
+    ).toBe(true)
+
+    const weak = await settleOne({layer: 'Hero', elements: ['Footer']})
+
+    expect(weak.paired, 'a lone candidate that agrees on almost nothing is not a pair').toBeNull()
+    expect(weak.refused?.failed, 'the margin says nothing about a singleton, so only the floor can refuse it').toEqual([
+      'confidence',
+    ])
+    expect([weak.refused?.confidence, weak.refused?.margin]).toEqual([weak.weighed[0], 1])
+    expect(weak.refused?.confidence).toBeCloseTo(0.2212, 4)
+
+    const twinned = await settleOne({layer: 'Hero', elements: ['Footer', 'Poster']})
+
+    expect(
+      twinned.refused?.failed,
+      'a pair that is neither separated from its runner up nor evident on its own says both, not one',
+    ).toEqual(['confidence', 'margin'])
+    expect(twinned.refused?.confidence).toBeCloseTo(0.2212, 4)
+    expect(twinned.refused?.margin, 'two candidates the layer cannot tell apart leave no margin at all').toBe(0)
   })
 })

@@ -45,7 +45,9 @@ describe('the pairing inputs', () => {
 
     expect(solved.complete).toBe(true)
     expect(solved.value.edges).toEqual([])
-    expect(solved.value.refused).toEqual([{node: LEFT, tried: [{candidate: RIGHT, score: SCORE, won: false}]}])
+    expect(solved.value.refused).toEqual([
+      {node: LEFT, tried: [{candidate: RIGHT, score: SCORE, chosen: false}], unseparated: null},
+    ])
 
     const mapping = await Effect.runPromise(
       bandStabiliser({
@@ -61,7 +63,7 @@ describe('the pairing inputs', () => {
 
     expect(standing?.state).toBe('orphan')
     expect(standing !== null && standing.state === 'orphan' ? standing.tried : []).toEqual([
-      {candidate: RIGHT, score: SCORE, won: false},
+      {candidate: RIGHT, score: SCORE, chosen: false},
     ])
     const PAIRING = {
       matchers: testMatchers(),
@@ -120,6 +122,7 @@ describe('the pairing inputs', () => {
       fingerprint: null,
       site: `app.tsx:1:${String(children.length)}`,
       component,
+      element: component,
       props: [],
       source: null,
       children,
