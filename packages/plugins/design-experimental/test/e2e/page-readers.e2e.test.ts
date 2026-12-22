@@ -57,3 +57,56 @@ describe('the width the user is at is read from the live page itself', () => {
     expect(document.documentElement.clientWidth).toBe(before)
   })
 })
+
+describe('the reader states the boxes the glyphs of an element own text occupy, apart from the box of the element itself', () => {
+  const WIDE = 400
+
+  const NOTHING = 0
+
+  test('a paragraph wider than its own text states glyph boxes narrower than its box, states the boxes of a nested element own text under that element rather than under the paragraph, and states an element that draws no text of its own as drawing none rather than as unread', () => {
+    const host = document.createElement('div')
+    host.style.width = `${String(WIDE)}px`
+    const paragraph = document.createElement('p')
+    paragraph.style.margin = '0'
+    const bold = document.createElement('b')
+    bold.textContent = 'world'
+    paragraph.append(document.createTextNode('Hello '), bold)
+    host.append(paragraph)
+    document.body.append(host)
+
+    const dom = readDom({root: host})
+    const paragraphKey = dom.root.children[0]?.key ?? ''
+    const boldKey = dom.root.children[0]?.children[0]?.key ?? ''
+    const read = dom.byKey[paragraphKey]
+    const nested = dom.byKey[boldKey]
+    const rightEdge = (boxes: readonly {x: number; w: number}[]) =>
+      boxes.reduce((furthest, box) => Math.max(furthest, box.x + box.w), NOTHING)
+
+    expect(read?.text, 'the paragraph own text is the text node it holds, not the text of the element inside it').toBe(
+      'Hello',
+    )
+    expect(read?.box.w, 'the paragraph is as wide as the block it sits in').toBe(WIDE)
+    expect(read?.textBoxes, 'the reader read this element, so it states boxes rather than nothing').not.toBeNull()
+    expect(
+      (read?.textBoxes ?? []).length,
+      'the own text of the paragraph is drawn, so it occupies at least one box',
+    ).toBeGreaterThan(NOTHING)
+    expect(
+      rightEdge(read?.textBoxes ?? []),
+      'the glyphs of the paragraph own text stop well short of its right edge, which is the whole reason its box over-states what a pixel comparison should leave out for it',
+    ).toBeLessThan(read?.box.w ?? NOTHING)
+    expect(
+      nested?.textBoxes,
+      'the text of the nested element is its own, so its boxes are stated under it',
+    ).not.toBeNull()
+    expect((nested?.textBoxes ?? []).length).toBeGreaterThan(NOTHING)
+    expect(
+      Math.min(...(nested?.textBoxes ?? []).map((box) => box.x)),
+      'the nested glyphs follow the paragraph own glyphs in the line, so neither element claims the other boxes',
+    ).toBeGreaterThanOrEqual(rightEdge(read?.textBoxes ?? []))
+    expect(
+      dom.root.textBoxes,
+      'the block holds no text of its own, which the reader states as no boxes rather than as a box it could not read',
+    ).toEqual([])
+  })
+})

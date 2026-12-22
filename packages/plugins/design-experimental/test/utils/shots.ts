@@ -38,6 +38,7 @@ export const pageWhoseRegionIs = (key: string, box: Box, holds: readonly Held[] 
     tag: 'main',
     box: at.box,
     text: null,
+    textBoxes: null,
     rendered: null,
     marks: [],
     role: null,

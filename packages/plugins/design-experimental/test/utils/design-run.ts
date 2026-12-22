@@ -630,6 +630,7 @@ const reprinted = (node: DomNode): DomNode => ({
     tag: node.tag,
     box: node.box,
     text: node.text,
+    textBoxes: null,
     rendered: node.rendered,
     marks: node.marks,
     role: node.role,

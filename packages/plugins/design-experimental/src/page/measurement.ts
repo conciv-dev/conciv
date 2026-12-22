@@ -61,6 +61,7 @@ export const WholeDomSchema = z.strictObject({
   tag: z.string().min(1),
   box: BoxSchema,
   text: z.string().nullable(),
+  textBoxes: z.array(BoxSchema).readonly().nullable().default(null),
   rendered: z.string().nullable(),
   marks: z.array(MarkSchema).readonly(),
   role: z.string().nullable(),

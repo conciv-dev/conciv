@@ -52,6 +52,7 @@ describe('the offset a page and a design share', () => {
       tag: 'div',
       box: box(y),
       text: null,
+      textBoxes: null,
       rendered: null,
       marks: [],
       role: null,

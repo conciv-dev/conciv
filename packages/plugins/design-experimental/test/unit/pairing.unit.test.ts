@@ -82,6 +82,7 @@ describe('the pairing inputs', () => {
       tag: 'div',
       box: BOX,
       text: null,
+      textBoxes: null,
       rendered: null,
       marks: [],
       role: null,

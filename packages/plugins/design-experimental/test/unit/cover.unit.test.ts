@@ -17,6 +17,7 @@ describe('the canonicalization', () => {
       tag,
       box,
       text: null,
+      textBoxes: null,
       rendered: null,
       marks: [],
       role: null,

@@ -49,6 +49,7 @@ describe('the control hint', () => {
       tag,
       box: {x: 0, y: 0, w: 600, h: 48},
       text: null,
+      textBoxes: null,
       rendered: null,
       marks: [],
       role,

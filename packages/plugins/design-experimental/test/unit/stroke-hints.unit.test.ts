@@ -183,6 +183,7 @@ describe('a border and a shadow the design states are read against the page', ()
     tag: 'div',
     box: {x: 0, y: 0, w: 600, h: 72},
     text: null,
+    textBoxes: null,
     rendered: null,
     marks: [],
     role: null,

@@ -49,6 +49,7 @@ describe('a pixel the design states a paint for, which the page element does not
     tag: 'div',
     box: {x: 0, y: 0, w: 600, h: 72},
     text: null,
+    textBoxes: null,
     rendered: null,
     marks: [],
     role: null,

@@ -16,6 +16,26 @@ const readText = (element: HTMLElement): string | null => {
   return own === '' ? null : own
 }
 
+const ownTextNodes = (element: HTMLElement): readonly ChildNode[] =>
+  Array.from(element.childNodes).filter(
+    (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '',
+  )
+
+const readTextBoxes = (element: HTMLElement): readonly Box[] | null => {
+  const view = element.ownerDocument.defaultView
+  if (view === null) return null
+  return ownTextNodes(element).flatMap((node) => {
+    const range = element.ownerDocument.createRange()
+    range.selectNodeContents(node)
+    return Array.from(range.getClientRects()).map((rect) => ({
+      x: rect.left + view.scrollX,
+      y: rect.top + view.scrollY,
+      w: rect.width,
+      h: rect.height,
+    }))
+  })
+}
+
 const readRendered = (element: HTMLElement): string | null => {
   const whole = (element.textContent ?? '').replace(/\s+/gu, ' ').trim()
   return whole === '' ? null : whole
@@ -70,7 +90,13 @@ export const readDom: DomReader = (input) => {
       role: element.getAttribute('role'),
       label: element.getAttribute('aria-label'),
     }
-    const node: DomNode = {key: keyed.key, fingerprint: mintFingerprint(content), ...content, children}
+    const node: DomNode = {
+      key: keyed.key,
+      fingerprint: mintFingerprint(content),
+      ...content,
+      textBoxes: readTextBoxes(element),
+      children,
+    }
     byKey[keyed.key] = node
     return node
   }

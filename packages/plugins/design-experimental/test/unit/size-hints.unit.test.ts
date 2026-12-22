@@ -77,6 +77,7 @@ describe('a size the design fixes is read against the box the page lays out, and
     tag: 'div',
     box,
     text: null,
+    textBoxes: null,
     rendered: null,
     marks: [],
     role: null,

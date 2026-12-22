@@ -38,6 +38,7 @@ describe('a region the check could not set up', () => {
     tag: 'div',
     box: {x: 0, y: 0, w: 600, h: 72},
     text: null,
+    textBoxes: null,
     rendered: null,
     marks: [],
     role: null,

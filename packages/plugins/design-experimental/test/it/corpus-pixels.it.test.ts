@@ -496,6 +496,7 @@ describe('the page comes down to the scale the design door exported at, rather t
       tag: 'p',
       box: IN_THE_PAGE,
       text: 'Starter',
+      textBoxes: null,
       rendered: 'Starter',
       marks: [],
       role: null,
@@ -508,6 +509,7 @@ describe('the page comes down to the scale the design door exported at, rather t
       tag: 'main',
       box: {x: NONE, y: NONE, w: STATED_WIDE, h: STATED_WIDE},
       text: null,
+      textBoxes: null,
       rendered: null,
       children: [written],
     }
