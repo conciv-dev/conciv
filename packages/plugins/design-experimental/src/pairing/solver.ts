@@ -13,10 +13,8 @@ const NOTHING = 0
 
 export const readConfidence = (total: number): number => CERTAINTY - Math.exp(-Math.max(0, total))
 
-export const readMargin = (input: {readonly best: number; readonly second: number}): number => {
-  if (input.best <= 0) return 0
-  return Math.max(0, CERTAINTY - Math.max(0, input.second) / input.best)
-}
+export const readMargin = (input: {readonly best: number; readonly second: number}): number =>
+  input.best <= NOTHING ? NOTHING : CERTAINTY - input.second / input.best
 
 export const readEdgeKind = (left: Model, right: Model): EdgeKind | null =>
   EdgeKindSchema.options.find((kind) => edgeModels(kind).join('-') === `${left}-${right}`) ?? null

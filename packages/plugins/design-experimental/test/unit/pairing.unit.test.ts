@@ -10,12 +10,28 @@ import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
 import {measuredScorer} from '../../src/pairing/scorer.js'
-import {assignmentSolver} from '../../src/pairing/solver.js'
+import {assignmentSolver, readMargin} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
 
 describe('the pairing inputs', () => {
+  it('reads a margin that says which side the runner-up is on, and nothing where there is no best to measure against', () => {
+    const best = 2
+    const alone = readMargin({best, second: 0})
+    const halfway = readMargin({best, second: 1})
+    const beaten = readMargin({best, second: 3})
+    const opposed = readMargin({best, second: -2})
+
+    expect(alone, 'a pair nothing else bid for keeps the whole of its best').toBe(1)
+    expect(halfway).toBe(0.5)
+    expect(beaten, 'a pair its own runner-up outscored reads below nothing, not nothing').toBeLessThan(0)
+    expect(opposed, 'and a runner-up the evidence opposes reads wider than one, not the same as alone').toBeGreaterThan(
+      alone,
+    )
+    expect(readMargin({best: 0, second: -1}), 'with no positive best there is no ratio to read').toBe(0)
+  })
+
   it('weighs a seed in range, counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
     const seed = {left: {model: 'fom', key: 'n1'}, right: {model: 'dom', key: 'e1'}, why: {by: 'stamp'}}
     expect(SeedSchema.safeParse({...seed, weight: 4}).success).toBe(true)
