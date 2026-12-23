@@ -109,14 +109,25 @@ export type Shown = {
   readonly difference: string | null
 }
 
+export type Claimed = 'enumerated' | 'covered-by-family' | 'no-label-covers-it'
+
 export type Named = {
   readonly design: string
   readonly kind: string
   readonly place: string
   readonly label: Label | null
+  readonly claimed: Claimed
   readonly pictured: boolean
   readonly shown: Shown | null
   readonly states: string | null
+}
+
+export type FamilyClaim = {
+  readonly label: Label
+  readonly kind: string
+  readonly mechanism: string
+  readonly enumerated: number
+  readonly byFamily: number
 }
 
 export type Unpictured = {
@@ -151,6 +162,9 @@ export type RunGrade = {
   readonly pictured: number
   readonly sided: number
   readonly unpictured: readonly Unpictured[]
+  readonly enumerated: number
+  readonly byFamily: number
+  readonly familyClaims: readonly FamilyClaim[]
   readonly reported: readonly Named[]
   readonly gone: readonly Named[]
   readonly unaccounted: readonly Uncovered[]
@@ -227,13 +241,14 @@ const statedBy = (hint: Departure['hint']): string => {
 
 const namedBy = (input: {
   readonly departure: Departure
-  readonly label: Label | null
+  readonly held: Labelled | undefined
   readonly pictures: PicturesHeld
 }): Named => ({
   design: input.departure.design.key,
   kind: input.departure.hint.kind,
   place: readPlace(input.departure),
-  label: input.label,
+  label: input.held?.label ?? null,
+  claimed: claimedBy(input.held, input.departure),
   pictured: pictures(input.departure),
   shown: openedAt(input),
   states: statedBy(input.departure.hint),
@@ -257,6 +272,14 @@ const claims = (member: z.infer<typeof MemberSchema>, departure: Departure): boo
   member.kind === departure.hint.kind &&
   (member.property === undefined || member.property === readProperty(departure))
 
+const enumerates = (label: Labelled, departure: Departure): boolean =>
+  label.members.some((one) => claims(one, departure))
+
+const claimedBy = (label: Labelled | undefined, departure: Departure): Claimed => {
+  if (label === undefined) return 'no-label-covers-it'
+  return enumerates(label, departure) ? 'enumerated' : 'covered-by-family'
+}
+
 const holds = (label: z.infer<typeof LabelledSchema>, departure: Departure): boolean => {
   const matches = label.matches
   const namesThisKind = matches !== undefined && matches.kind === departure.hint.kind
@@ -269,8 +292,6 @@ type Labelled = z.infer<typeof LabelledSchema>
 
 const labelFor = (judged: JudgedRun, departure: Departure): Labelled | undefined =>
   judged.labels.find((label) => holds(label, departure))
-
-const readLabel = (judged: JudgedRun, departure: Departure): Label | null => labelFor(judged, departure)?.label ?? null
 
 const ambiguousLabels = (judged: JudgedRun): readonly Labelled[] =>
   judged.labels.filter((label) => label.label === 'ambiguous')
@@ -309,6 +330,7 @@ const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly
         kind: member.kind,
         place: label.mechanism,
         label: label.label,
+        claimed: 'enumerated',
         pictured: false,
         shown: null,
         states: null,
@@ -318,17 +340,39 @@ const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly
 const uncoveredBy = (input: {readonly judged: JudgedRun; readonly run: GradedRun}): readonly Uncovered[] =>
   readViolated(input.run).flatMap((group): readonly Uncovered[] => {
     const seen = group.seen
-      .map((departure) => namedBy({departure, label: readLabel(input.judged, departure), pictures: input.run.pictures}))
+      .map((departure) => namedBy({departure, held: labelFor(input.judged, departure), pictures: input.run.pictures}))
       .filter((one) => one.label === null)
     return seen.length === NONE ? [] : [{kind: group.cause.kind, seen}]
   })
 
+const familyClaimsIn = (judged: JudgedRun, departures: readonly Departure[]): readonly FamilyClaim[] =>
+  judged.labels.flatMap((label): readonly FamilyClaim[] => {
+    const matches = label.matches
+    if (matches === undefined) return []
+    const claimedHere = departures.filter((departure) => labelFor(judged, departure) === label)
+    const byFamily = claimedHere.filter((departure) => !enumerates(label, departure)).length
+    if (byFamily === NONE) return []
+    return [
+      {
+        label: label.label,
+        kind: matches.kind,
+        mechanism: label.mechanism,
+        enumerated: claimedHere.length - byFamily,
+        byFamily,
+      },
+    ]
+  })
+
+const claimedAs = (named: readonly Named[], claimed: Claimed): number =>
+  named.filter((one) => one.claimed === claimed).length
+
 const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
   const groups = readViolated(run)
   const departures = seenIn(groups)
-  const labels = departures.map((departure) => readLabel(judged, departure))
+  const labelling = departures.map((departure) => labelFor(judged, departure))
+  const labels = labelling.map((one) => one?.label ?? null)
   const reportedNow = departures.map((departure, at) =>
-    namedBy({departure, label: labels[at] ?? null, pictures: run.pictures}),
+    namedBy({departure, held: labelling[at], pictures: run.pictures}),
   )
   return {
     route: judged.route,
@@ -347,6 +391,9 @@ const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
     pictured: departures.filter(carriesCrops).length,
     sided: departures.filter(carriesSides).length,
     unpictured: unpicturedBy(departures),
+    enumerated: claimedAs(reportedNow, 'enumerated'),
+    byFamily: claimedAs(reportedNow, 'covered-by-family'),
+    familyClaims: familyClaimsIn(judged, departures),
     reported: reportedNow,
     gone: goneFrom(judged, departures),
     unaccounted: uncoveredBy({judged, run}),
@@ -514,6 +561,15 @@ export const falseSpan = (grade: Grade): Spanned =>
 const ambiguityLine = (grade: Grade): string =>
   `  ambiguous ${String(summed(grade.runs, (run) => run.ambiguous))} reported, of which the document's split puts ${readSpan(sumSpans(grade.runs, (run) => run.ambiguousReal))} real: it counts ${String(summed(grade.runs, (run) => run.ambiguousFalse))} of a family of ${String(summed(grade.runs, (run) => run.ambiguousMembers))} false and the rest inside its real total without naming which, so the fold reconciles to real ${readSpan(realSpan(grade))} and false ${readSpan(falseSpan(grade))}`
 
+const familyLine = (grade: Grade): string =>
+  `covered by family alone: ${String(summed(grade.runs, (run) => run.byFamily))} of the ${String(summed(grade.runs, (run) => run.enumerated + run.byFamily))} findings a label covers, where a label naming a kind through its matches claims every finding of that kind on its run and the other ${String(summed(grade.runs, (run) => run.enumerated))} are findings the judgement enumerates one by one; a family claim is a person saying a kind is wrong here, not a person having looked at each finding it covers, so a finding counted here is carried inside the real, wrong node and false fractions above without a person having seen it`
+
+const claimLine = (input: {readonly run: RunGrade; readonly claim: FamilyClaim}): string =>
+  `  ${input.run.route}@${String(input.run.width)} ${input.claim.label} ${input.claim.kind}: ${String(input.claim.byFamily)} covered by family alone and ${String(input.claim.enumerated)} enumerated, by ${input.claim.mechanism}`
+
+const familyLines = (grade: Grade): readonly string[] =>
+  grade.runs.flatMap((run) => run.familyClaims.map((claim) => claimLine({run, claim})))
+
 export const printedGrade = (grade: Grade): readonly string[] => {
   const unaccounted = grade.runs.flatMap((run) => run.unaccounted.map((one) => ({run, one})))
   const gone = grade.runs.flatMap((run) => run.gone.map((one) => ({run, one})))
@@ -528,6 +584,8 @@ export const printedGrade = (grade: Grade): readonly string[] => {
     ...grade.runs.map(runLine),
     `  real ${String(summed(grade.runs, (run) => run.real))}/${String(grade.judged.real)}, wrong node ${String(summed(grade.runs, (run) => run.wrongNode))}/${String(grade.judged.wrongNode)}, false ${String(summed(grade.runs, (run) => run.false))}/${String(grade.judged.false)}`,
     ambiguityLine(grade),
+    familyLine(grade),
+    ...familyLines(grade),
     '',
     `findings carrying a picture of the node they are about: ${String(summed(grade.runs, (run) => run.pictured + run.sided))} of ${String(summed(grade.runs, (run) => run.violated))}, of which ${String(summed(grade.runs, (run) => run.pictured))} carry the three crops of a comparison and ${String(summed(grade.runs, (run) => run.sided))} carry the two sides apart, with the reason the pictures were not compared; a reader who can see nothing is told why`,
     ...unpicturedAcross(grade.runs).map((one) => `  ${String(one.places)} places: ${one.reason}`),
