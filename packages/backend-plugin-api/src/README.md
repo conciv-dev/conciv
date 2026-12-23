@@ -201,6 +201,45 @@ For the engine-side host only: `resolve(target)` finds a plugin's `server`, `rpc
 - Built-in skills: the engine's `conciv.skill` plugin adds `conciv` (points the agent at conciv's documentation) and `report` (how to report a conciv issue with the GitHub CLI), at `skill://conciv/SKILL.md` and `skill://report/SKILL.md`. Their text is conciv's own, kept in `skill/conciv.md` and `skill/report.md` beside the plugin. The report skill ends with a snapshot taken when it is registered: conciv's version, Node, the OS and the configured plugins (sorted, or `None found in config`); it has no terminal or shell lines (they would read environment variables, and the snapshot reads none), and no harness line (the harness is chosen per session).
 - Skills are not found by a walk up from the project to more `conciv/` folders, in a managed system directory, or through a `skills` config key (paths and URLs), and nothing rescans on `config.updated` (conciv has no config service). `.claude/skills` and `.agents/skills` are not scanned: the agent CLIs conciv runs load those folders themselves, so listing them again would offer every such skill twice.
 
+### Why the splitter's scope analysis is not a dead-code-elimination pass (`split/analyse.ts`)
+
+`analyse.ts` decides which module-level bindings travel with a function lifted out of a definition into a page half:
+a declaration map, a dependency graph, transitive expansion and shadowing tracked while descending. That looks like
+work a published DCE pass should do. Three routes were measured against the fixtures in
+`test/fixtures/bundles/` and all three were rejected; the readout is here so nobody re-derives it.
+
+- **Whole module plus the oxc pass already in the pipeline.** `buildPageHalf` runs the half through rolldown with
+  `minify: {compress: true}` and tree-shaking, which is the same oxc minifier `oxc-minify` wraps, so the pass costs
+  nothing extra. Emitting the whole engine module (default export cut, exports stripped) plus the generated
+  `definition` and letting the pass drop the rest **converges on the body**: `hooks-module-scope`'s half comes out
+  byte-identical, all five pinned bindings, same order, same mangled names. It fails on imports. **Rolldown does not
+  drop an unused external import**, with `treeshake.moduleSideEffects` set to `false` or to
+  `(module, external) => !external`:
+
+      hooks-node-import  chunk.imports: ["node:fs", "@conciv/backend-plugin-api/effect"]
+
+  `@conciv/backend-plugin-api/effect` is unused there once the default export is cut, and survives anyway. Every
+  engine module that declares hooks imports that package by definition - that is where `defineBundlerHook` comes
+  from - so the half build would refuse every plugin with `the host page loads it before conciv exists`, and the
+  refusal the fixture is about (`node:fs cannot be part of ...`) would never fire. A reference to an imported binding
+  survives too, as an effect: `const describes = mentioned` keeps `./mentions.js` alive in
+  `hooks-mentioned-elsewhere`.
+
+- **`babel-dead-code-elimination`,** what TanStack Router uses (`packages/router-utils`, and
+  `router-plugin/src/core/code-splitter/compilers.ts`). Same gap on imports, and it costs more: 56-58 ms of cold
+  module load per build process, paid by every plugin whether or not it declares hooks (measured against builds from
+  a deleted `dist` of 2.4-2.6 s for whiteboard and 1.34-1.37 s for viewport), a published babel dependency on this
+  package, a re-drift of the `e2e/*/fixture-lock.yaml` packed fixture locks, and - with its generator, as TanStack
+  uses it - a reprinted engine lift: a parse/generate round-trip of viewport's 92-line entry changes 176 lines.
+- **`oxc-minify`'s DCE as a package.** Not installed, and not needed: it is the pass above, already in the pipeline,
+  with the same import gap.
+
+The reason none of them replaces the analysis is in `keptSource`: **import declarations are bindings in that map**,
+so the expansion is simultaneously what drops the imports the lifted function does not reach. Delete the expansion
+and the unreached imports come with it and stay; keep an exact import decision and the binding graph is what answers
+it. The removable set is empty - a measured zero, not an estimate. The refusals are a separate job again: they are
+about what may be in the half's graph at all, and `split.unit.test.ts` asserts each message verbatim.
+
 ### Files outside this package
 
 - TanStack's code mode runs programs, so `toolExpression` (`packages/backend-defaults/src/codemode/tool-runtime.ts`) answers `external_x_y`: in TanStack's code mode a tool is a global function and there is no `tools` object.
