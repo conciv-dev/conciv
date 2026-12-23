@@ -167,5 +167,13 @@ describe('a pixel the design states a paint for, which the page element does not
 
     expect(built.hints).toEqual([])
     expect(built.deltas).toEqual([])
+
+    const unreadable = read({outerPaint: 'rgb(17, 17, 17)', innerPaint: 'color(rec2020 0.5 0.2 0.1)'})
+
+    expect(
+      unreadable.hints,
+      'a background the reader cannot read is not a background it paints none of, so the pixel is left unattributed',
+    ).toEqual([])
+    expect(unreadable.deltas).toEqual([])
   })
 })

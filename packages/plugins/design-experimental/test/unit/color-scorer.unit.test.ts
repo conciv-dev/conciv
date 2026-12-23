@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {deltaE2000, readLab, scoreColor} from '../../src/check/color-scorer.js'
+import {deltaE2000, readLab, scoreColor, statesTransparent} from '../../src/check/color-scorer.js'
 
 describe('the scorer reproduces the published CIEDE2000 test vectors', () => {
   const SHARMA_PAIRS = [
@@ -80,6 +80,13 @@ describe('the scorer reads colour in the shapes the plugin holds', () => {
   it('takes a Figma fill against a computed style, and says nothing it cannot parse', () => {
     expect(scoreColor({design: SLATE_950, page: 'rgb(2, 6, 23)', surface: 'flat'})).toBe('agrees')
     expect(scoreColor({design: SLATE_950, page: '#020617', surface: 'flat'})).toBe('agrees')
+    expect(readLab(undefined)).toBeNull()
+    expect(statesTransparent('rgba(0, 0, 0, 0)')).toBe(true)
+    expect(statesTransparent('transparent')).toBe(true)
+    expect(statesTransparent('oklch(0.62798 0.2577 29.248 / 0)')).toBe(true)
+    expect(statesTransparent('color(rec2020 0.5 0.2 0.1)')).toBe(false)
+    expect(statesTransparent('oklch(0.97 0 0)')).toBe(false)
+    expect(readLab(null)).toBeNull()
     expect(readLab('rgb(2 6 23 / 0.5)')).toEqual(readLab('rgb(2, 6, 23)'))
     expect(readLab('#fff')).toEqual(readLab('#ffffff'))
     expect(readLab('rgb(100%, 100%, 100%)')).toEqual(readLab('#ffffff'))
