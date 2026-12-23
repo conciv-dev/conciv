@@ -1,8 +1,6 @@
 import type {Components, Surface} from './paint.js'
 import type {Ref} from './ref.js'
 
-export type Channel = 'position' | 'length' | 'angle' | 'area' | 'color' | 'text'
-
 export type Agreement = 'agrees' | 'differs' | 'unstated'
 
 export type Spacing = {
@@ -20,7 +18,7 @@ export type Words = {
 export type Stated = {
   readonly design: Ref
   readonly page: Ref
-  readonly channel: Channel
+  readonly channel: 'position' | 'length' | 'angle' | 'area' | 'color' | 'text'
   readonly property: string
   readonly spacing: {readonly design: Spacing; readonly page: Spacing} | null
   readonly inset: {readonly design: Spacing; readonly page: Spacing} | null
