@@ -462,8 +462,28 @@ const PairingBehindSchema = z.strictObject({
 
 export type PairingBehind = z.infer<typeof PairingBehindSchema>
 
+const BySchema = z.strictObject({dx: z.number().int(), dy: z.number().int()})
+
+const DisplacedSchema = z.discriminatedUnion('moved', [
+  z.strictObject({
+    moved: z.literal('by'),
+    shifted: RefSchema,
+    mover: z.strictObject({design: RefSchema, page: RefSchema}),
+    by: BySchema,
+    why: z.string().min(1),
+  }),
+  z.strictObject({
+    moved: z.literal('unattributed'),
+    shifted: RefSchema,
+    by: BySchema,
+    why: z.string().min(1),
+  }),
+])
+
 const DepartureSchema = z.strictObject({
   design: RefSchema,
+  stated: RefSchema,
+  displaced: DisplacedSchema.nullable(),
   interval: WidthRunSchema,
   width: z.number().int().nonnegative(),
   hint: HintSchema,

@@ -1,6 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Delta} from '../../src/model/check.js'
+import type {DomNode} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
@@ -143,6 +145,7 @@ describe('a departure that says nothing says it in its own shape', () => {
     readonly named?: readonly Edge[]
     readonly places: readonly SourcedTarget[]
     readonly pixels: Looked
+    readonly dom?: Tree<DomNode> | null
   }) =>
     readDepartures({
       route: ROUTE,
@@ -152,6 +155,7 @@ describe('a departure that says nothing says it in its own shape', () => {
       named: input.named ?? [],
       places: input.places,
       pixels: input.pixels,
+      dom: input.dom ?? null,
     })
 
   it('tells a pixel pass that never looked from one that looked and found nothing, a place never sought from one that could not be resolved, and says why a hint reached no verdict at all rather than going missing', () => {

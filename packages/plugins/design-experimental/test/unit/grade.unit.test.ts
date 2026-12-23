@@ -120,6 +120,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
         named: [],
         places: [],
         pixels: TOOK_NO_SHOT,
+        dom: null,
       }),
     )
 

@@ -1,7 +1,11 @@
 import {describe, expect, it} from 'vitest'
+import {readDisplaced} from '../../src/check/displaced.js'
 import {readUnexplained} from '../../src/check/unexplained.js'
 import type {Delta} from '../../src/model/check.js'
 import type {Hint} from '../../src/hints/hint.js'
+import type {Edge} from '../../src/model/edge.js'
+import type {DomNode} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
 import type {Looked, LookedDifference, LookedPair} from '../../src/tools/schemas.js'
 
 describe('a region that differs and no statement explains is a finding of its own, which a verdict of a channel is not', () => {
@@ -146,5 +150,133 @@ describe('a region that differs and no statement explains is a finding of its ow
     expect(found[0]?.why, 'and says how far it agrees better, so a reader can go looking for what moved it').toContain(
       '12 down',
     )
+  })
+})
+
+describe('a finding at a node that merely shifted names what moved it, and says so rather than guessing when nothing around it stayed put', () => {
+  const NONE = 0
+
+  const BOX = {x: 10, y: 10, w: 40, h: 20}
+
+  const design = (key: string) => ({model: 'fom', key}) as const
+
+  const page = (key: string) => ({model: 'dom', key}) as const
+
+  const paired = (key: string): Edge => ({
+    kind: 'fom-dom',
+    left: design(key),
+    right: page(key),
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  })
+
+  const cut = {
+    sides: 'both',
+    inPage: BOX,
+    inDesign: BOX,
+    grew: {grew: 'nothing', reason: 'the design states nothing outside this box'},
+  } as const
+
+  const held = (input: {readonly key: string; readonly dy: number}): LookedPair => ({
+    level: 'shot',
+    target: page(input.key),
+    design: design(input.key),
+    box: BOX,
+    cut,
+    pixels: 800,
+    differing: 100,
+    excluded: NONE,
+    pictures: {pictured: 'crops', page: 'a', design: 'b', difference: 'c', alike: false},
+    registered:
+      input.dy === NONE
+        ? {put: 'measured', dx: NONE, dy: NONE, atZero: 900, atOffset: 900}
+        : {put: 'measured', dx: NONE, dy: input.dy, atZero: 400, atOffset: 900},
+  })
+
+  const looked = (pairs: readonly LookedPair[]): Looked => ({
+    page: 'p',
+    design: 'd',
+    compared: {
+      region: {x: NONE, y: NONE, w: 100, h: 100},
+      outside: {page: NONE, design: NONE},
+      scale: 1,
+      differing: 400,
+      text: {left: 'out', pixels: NONE, differing: NONE, reason: 'the design states no text here'},
+    },
+    differences: [],
+    unattributed: [],
+    pairs: [...pairs],
+    sides: [],
+    unread: [],
+  })
+
+  const readTree = (keys: readonly string[]): Tree<DomNode> => {
+    const node = (key: string, children: readonly DomNode[]): DomNode => ({
+      key,
+      fingerprint: null,
+      tag: 'div',
+      box: BOX,
+      text: null,
+      textBoxes: null,
+      rendered: null,
+      marks: [],
+      role: null,
+      label: null,
+      children,
+    })
+    const built = [...keys].reverse().reduce<DomNode[]>((under, key) => [node(key, under)], [])
+    const [root] = built
+    if (root === undefined) throw new Error('a tree states at least one node')
+    const byKey: Record<string, DomNode> = {}
+    const walk = (one: DomNode): void => {
+      byKey[one.key] = one
+      for (const child of one.children) walk(child)
+    }
+    walk(root)
+    return {root, byKey}
+  }
+
+  it('names the nearest node that held it and did not shift with it, so the finding is reported where the fault is', () => {
+    const displaced = readDisplaced({
+      at: {design: design('badge'), page: page('badge')},
+      read: {
+        pixels: looked([held({key: 'card', dy: NONE}), held({key: 'wrapper', dy: 8}), held({key: 'badge', dy: 8})]),
+        dom: readTree(['card', 'wrapper', 'badge']),
+        pairs: [paired('card'), paired('wrapper'), paired('badge')],
+      },
+    })
+
+    expect(
+      displaced?.moved === 'by' ? displaced.mover.design.key : null,
+      'the wrapper shifted with the badge, so it did not move it; the card above both stayed put, and that is where the fault is reported',
+    ).toBe('card')
+    expect(
+      displaced?.moved === 'by' ? displaced.by.dy : null,
+      'and the finding carries how far the node it was stated at agrees better, which is the evidence it rests on',
+    ).toBe(8)
+  })
+
+  it('leaves a finding where it was stated, saying nothing here names what moved it, rather than moving it to a guess', () => {
+    const displaced = readDisplaced({
+      at: {design: design('badge'), page: page('badge')},
+      read: {
+        pixels: looked([held({key: 'wrapper', dy: 8}), held({key: 'badge', dy: 8})]),
+        dom: readTree(['wrapper', 'badge']),
+        pairs: [paired('wrapper'), paired('badge')],
+      },
+    })
+
+    expect(
+      displaced?.moved,
+      'every node that holds it shifted with it, so the pass cannot say what moved it and does not pretend to',
+    ).toBe('unattributed')
+    expect(
+      displaced?.moved === 'unattributed' ? displaced.why : '',
+      'and says that in words, because could not attribute this is not the same claim as this belongs here',
+    ).toContain('nothing here names what moved it')
   })
 })
