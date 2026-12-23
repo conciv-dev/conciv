@@ -1,8 +1,11 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import type {Dialect} from '../model/dialect.js'
+import type {CssomNode} from '../model/nodes.js'
 import {NO_DIALECT} from '../pairing/tolerances.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {readDeclaredBreakpoints, type DeclaredBreakpoints} from './declared-breakpoints.js'
+import {readReading} from './reading-harvest.js'
 import {
   readDialect,
   harvestCss,
@@ -28,6 +31,10 @@ const NOT_A_PROJECT_STYLESHEET: readonly string[] = [
 ]
 
 const MAX_STYLESHEETS = 200
+
+const NOTHING = 0
+
+const HARVEST_ALONE = 'the dialect is the harvest of the project files alone and names only what those files declare'
 
 const readProjectHarvest = (input: {
   readonly fs: FileSystem.FileSystem
@@ -63,7 +70,18 @@ export const projectVocabularyLayer = (input: {readonly root: string; readonly h
         })
       const spoken = (): Effect.Effect<Dialect> =>
         Effect.map(harvested(), (joined) => (isEmptyHarvest(joined) ? NO_DIALECT : readDialect(joined)))
+      const spokenAt = (asked: {readonly nodes: readonly CssomNode[]}): Effect.Effect<Dialect> =>
+        Effect.gen(function* () {
+          const reading = readReading({nodes: asked.nodes})
+          if (reading.account.carrying === NOTHING)
+            yield* Log.warn('design read no custom property resolved at any element of the page', {
+              ...reading.account,
+              detail: HARVEST_ALONE,
+            })
+          const joined = joinHarvests([reading.harvest, yield* harvested()])
+          return isEmptyHarvest(joined) ? NO_DIALECT : readDialect(joined)
+        })
       const boundaries = (): Effect.Effect<DeclaredBreakpoints> => Effect.map(harvested(), readDeclaredBreakpoints)
-      return {spoken, boundaries}
+      return {spoken, spokenAt, boundaries}
     }),
   )
