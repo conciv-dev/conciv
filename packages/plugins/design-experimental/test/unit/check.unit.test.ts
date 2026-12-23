@@ -7,7 +7,7 @@ import {readHints} from '../../src/hints/hint-reader.js'
 import type {Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import {COVER_JOINED, type Edge} from '../../src/model/edge.js'
+import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Box} from '../../src/model/geometry.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
@@ -204,6 +204,7 @@ describe('the check reads a built region against the design it came from', () =>
           hints,
           observed,
           pairs: edges,
+          standings: edges.map(standing),
           region: REGION,
         },
         null,
@@ -435,6 +436,7 @@ describe('the check reads a built region against the design it came from', () =>
         hints,
         observed: [built],
         pairs: edges,
+        standings: edges.map(standing),
         region,
       },
       null,
@@ -492,6 +494,7 @@ describe('the check reads a built region against the design it came from', () =>
         hints,
         observed: [built],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,
@@ -535,6 +538,7 @@ describe('the check reads a built region against the design it came from', () =>
         hints,
         observed: [measure(styled(COLUMN))],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,
@@ -572,6 +576,7 @@ describe('the check reads a built region against the design it came from', () =>
         hints,
         observed: [measure(styled(COLUMN))],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,
@@ -588,6 +593,106 @@ describe('the check reads a built region against the design it came from', () =>
       deltas.map((delta) => delta.observed),
       'the joined reading is kept, so a design node the page element only holds a part of is still reported and is not filtered out of existence',
     ).toEqual(['column', 'column'])
+  })
+
+  const A_NEAR_TIE_THE_ASSIGNMENT_FORCED = 0
+  const A_NARROW_COVER_JOIN = 0.187
+  const A_COVER_JOIN_THAT_SEPARATED = 0.744
+
+  const says = (node: string): Hint => ({
+    kind: 'text',
+    target: {model: 'dom', key: '0'},
+    design: {model: 'fom', key: node},
+    says: 'Pick the plan that fits',
+    renders: 'PICK THE PLAN THAT FITS',
+    difference: 'different-words',
+  })
+
+  const tentatively = (edge: Edge): StandingEntry => ({
+    at: edgeStanding(edge),
+    standing: {state: 'tentative', edge, runs: 1},
+  })
+
+  const DIFFERING_WORDS: Agreements = {'0': {content: 'differs'}}
+
+  const joinedNarrowly = (node: string): Edge => ({
+    ...pairedTo(node, '0'),
+    relation: 'part-of',
+    reason: {by: 'carried', from: {model: 'dom', key: '0'}},
+    margin: A_NARROW_COVER_JOIN,
+    cover: {id: 'dom:0', level: COVER_JOINED},
+  })
+
+  it('names which doubt a departure rests on rather than folding every doubt into one word, so a cover join that is not an equivalence says covered whatever it was asked, a pair the stabiliser never settled says tentative where the reading is of the element\u2019s box, and the reading is kept and still reported in every case', () => {
+    const settled = pairedTo('0:1', '0')
+    const unsettled = {...pairedTo('0:2', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
+    const narrowlyJoined = joinedNarrowly('0:3')
+    const separatedCover: Edge = {
+      ...pairedTo('0:4', '0'),
+      relation: 'contains',
+      margin: A_COVER_JOIN_THAT_SEPARATED,
+      cover: {id: 'dom:0', level: COVER_ANCHOR},
+    }
+    const edges: readonly Edge[] = [settled, unsettled, narrowlyJoined, separatedCover]
+    const standings = [standing(settled), tentatively(unsettled), standing(narrowlyJoined), standing(separatedCover)]
+    const worded = deltaMachine(
+      {
+        hash: 'doubted-words',
+        agreements: DIFFERING_WORDS,
+        stated: {byPage: {}},
+        hints: edges.map((edge) => says(edge.left.key)),
+        observed: [measure(styled(COLUMN))],
+        pairs: edges,
+        standings,
+        region: REGION,
+      },
+      null,
+    ).deltas
+    const asLaidOut = deltaMachine(
+      {
+        hash: 'doubted-boxes',
+        agreements: {},
+        stated: {byPage: {}},
+        hints: edges.map((edge) => flows({design: edge.left.key, target: '0'})),
+        observed: [measure(styled(COLUMN))],
+        pairs: edges,
+        standings,
+        region: REGION,
+      },
+      null,
+    ).deltas
+
+    expect(
+      worded.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
+      'four design nodes state the same words against the same page node rendering other words: the cover join is covered because one of its two nodes merely holds the other and too little separated it, while the near-tie is between a node and its own ancestor chain, which renders those same words, so a reading that never asks what the box is still rests on it',
+    ).toEqual([
+      ['0:1', 'confident', 'violated'],
+      ['0:2', 'confident', 'violated'],
+      ['0:3', 'covered', 'advisory'],
+      ['0:4', 'confident', 'violated'],
+    ])
+    expect(
+      asLaidOut.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
+      'asked instead what the element is laid out as, the same near-tie says tentative, because the box is the one thing an ancestor the assignment settled on does not share with the node it was forced onto',
+    ).toEqual([
+      ['0:1', 'confident', 'violated'],
+      ['0:2', 'tentative', 'advisory'],
+      ['0:3', 'covered', 'advisory'],
+      ['0:4', 'confident', 'violated'],
+    ])
+    expect(
+      [...worded, ...asLaidOut].map((delta) => delta.observed),
+      'a departure on a doubted pair is qualified and never hidden, because a real departure can sit on a doubted pair too and dropping it would buy a quieter false count with a true finding',
+    ).toEqual([
+      'PICK THE PLAN THAT FITS',
+      'PICK THE PLAN THAT FITS',
+      'PICK THE PLAN THAT FITS',
+      'PICK THE PLAN THAT FITS',
+      'column',
+      'column',
+      'column',
+      'column',
+    ])
   })
 
   const SPACED = {token: '--space-4', as: 'var(--space-4)'} as const
@@ -665,6 +770,7 @@ describe('the check reads a built region against the design it came from', () =>
         hints: input.hints ?? spacingHints,
         observed: [built],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,
@@ -793,7 +899,16 @@ describe('the check reads a built region against the design it came from', () =>
     const edges = [pairedTo('0:1', '0')]
     const built = measure(shorthandStyle)
     return deltaMachine(
-      {hash: 'four', agreements: {}, stated, hints: escaped, observed: [built], pairs: edges, region: REGION},
+      {
+        hash: 'four',
+        agreements: {},
+        stated,
+        hints: escaped,
+        observed: [built],
+        pairs: edges,
+        standings: edges.map(standing),
+        region: REGION,
+      },
       null,
     ).deltas
   }

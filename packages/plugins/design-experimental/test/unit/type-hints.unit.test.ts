@@ -189,6 +189,7 @@ describe('a typography the design states is read against the type the page rende
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

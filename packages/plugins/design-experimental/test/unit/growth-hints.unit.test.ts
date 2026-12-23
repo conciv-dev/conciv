@@ -150,6 +150,7 @@ describe('a column whose width the page fixes where the design fills, and the si
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

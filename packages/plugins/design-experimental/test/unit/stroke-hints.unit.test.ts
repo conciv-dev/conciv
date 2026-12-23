@@ -265,6 +265,7 @@ describe('a border and a shadow the design states are read against the page', ()
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

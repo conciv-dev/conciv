@@ -154,6 +154,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

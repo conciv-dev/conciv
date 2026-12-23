@@ -339,6 +339,7 @@ describe('the words a design states are read against the words the page renders'
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

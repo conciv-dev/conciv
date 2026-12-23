@@ -148,6 +148,7 @@ describe('a colour the design states is read against the colour the page paints'
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

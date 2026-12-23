@@ -122,6 +122,7 @@ describe('a pixel the design states a paint for, which the page element does not
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

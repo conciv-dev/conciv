@@ -173,6 +173,7 @@ describe('the floor a length is read at follows what the two sides of it are', (
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

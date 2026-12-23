@@ -119,6 +119,7 @@ describe('the control hint', () => {
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

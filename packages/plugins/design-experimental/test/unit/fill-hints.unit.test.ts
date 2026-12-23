@@ -142,6 +142,7 @@ describe('a share the design states for a child of an auto layout, read against 
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

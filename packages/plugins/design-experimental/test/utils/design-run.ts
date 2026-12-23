@@ -868,6 +868,7 @@ const deltaInput = (input: {
     observed: input.observed,
     pairs: input.mapping.edges,
     region: input.region,
+    standings: input.mapping.standings,
   }
 }
 

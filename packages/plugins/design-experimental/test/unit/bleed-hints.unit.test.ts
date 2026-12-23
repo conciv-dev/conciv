@@ -153,6 +153,7 @@ describe('a design edge that runs past its frame is read against the page that w
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

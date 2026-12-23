@@ -158,6 +158,7 @@ describe('a size the design fixes is read against the box the page lays out, and
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,
