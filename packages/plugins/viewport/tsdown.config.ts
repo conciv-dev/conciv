@@ -1,5 +1,5 @@
 import {defineConfig} from 'tsdown'
-import {experimental} from '@conciv/backend-plugin-api/vite'
+import {experimental} from '@conciv/backend-plugin-api/rolldown'
 import solid from 'unplugin-solid/rolldown'
 
 export default defineConfig([
@@ -16,7 +16,7 @@ export default defineConfig([
     },
     unbundle: true,
     fixedExtension: false,
-    plugins: [experimental.rolldown({root: import.meta.dirname})],
+    plugins: [experimental({root: import.meta.dirname})],
   },
   {
     entry: ['src/plugin-experimental.tsx'],

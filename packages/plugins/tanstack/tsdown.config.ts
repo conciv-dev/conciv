@@ -1,6 +1,6 @@
 import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
-import {experimental} from '@conciv/backend-plugin-api/vite'
+import {experimental} from '@conciv/backend-plugin-api/rolldown'
 
 export default defineConfig([
   {
@@ -16,7 +16,7 @@ export default defineConfig([
     },
     unbundle: true,
     fixedExtension: false,
-    plugins: [experimental.rolldown({root: import.meta.dirname})],
+    plugins: [experimental({root: import.meta.dirname})],
   },
   ...['src/devtools-wrapper/router.ts', 'src/devtools-wrapper/query.ts', 'src/devtools-wrapper/unified.ts'].map(
     (file) => ({
