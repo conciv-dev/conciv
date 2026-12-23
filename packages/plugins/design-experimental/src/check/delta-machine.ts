@@ -27,9 +27,9 @@ import type {FixedSize, SizeAxis} from '../hints/size.js'
 import type {Address, Delta, Stands} from '../model/check.js'
 import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
 import {edgeStanding, standsAt, type Standing, type StandingEntry} from '../model/mapping.js'
-import {CORNERS, INSET_SIDES} from '../model/geometry.js'
+import {CORNERS, INSET_SIDES, type Box} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
-import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Hashed, Tree} from '../model/tree.js'
 import {pageUnits} from '../pairing/canonical.js'
@@ -56,6 +56,7 @@ import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = Hashed & {
   readonly agreements: Agreements
+  readonly design: Tree<FomNode>
   readonly hints: readonly Hint[]
   readonly observed: readonly Measured[]
   readonly pairs: readonly Edge[]
@@ -76,9 +77,9 @@ const BOX_READINGS: readonly Hint['kind'][] = ['flow', 'gap', 'pad', 'align', 'b
 
 const readsTheElementsBox = (hint: Hint): boolean => BOX_READINGS.includes(hint.kind)
 
-const EQUIVALENT: EdgeRelation = 'equivalent'
+const A_PART_OF_ITS_PARTNER: EdgeRelation = 'part-of'
 
-const COVER_CARRIES_A_VERDICT_FROM = 0.5
+const A_COVER_JOIN_CARRIES_A_VERDICT_FROM = 0.5
 
 const SETTLED: Standing['state'] = 'matched'
 
@@ -88,14 +89,42 @@ const settledPairs = (standings: readonly StandingEntry[]): ReadonlySet<string> 
   return held
 }
 
-const theSameElement = (pair: Edge): boolean =>
-  pair.relation === EQUIVALENT || pair.margin >= COVER_CARRIES_A_VERDICT_FROM
+type Boxes = {readonly design: Box; readonly page: Box}
 
-const standsOn = (input: {readonly pair: Edge; readonly hint: Hint; readonly settled: ReadonlySet<string>}): Stands => {
+const boxesOf = (input: {
+  readonly pair: Edge
+  readonly read: {readonly design: Tree<FomNode>; readonly observed: readonly Measured[]}
+}): Boxes | null => {
+  const design = input.read.design.byKey[input.pair.left.key]?.box
+  const [page] = input.read.observed.flatMap((one) => {
+    const box = one.dom.byKey[input.pair.right.key]?.box
+    return box === undefined ? [] : [box]
+  })
+  return design === undefined || page === undefined ? null : {design, page}
+}
+
+const theSameBox = (boxes: Boxes): boolean =>
+  Math.abs(boxes.page.w - boxes.design.w) <= lengthPx && Math.abs(boxes.page.h - boxes.design.h) <= lengthPx
+
+const readsAnotherElement = (input: {readonly pair: Edge; readonly boxes: Boxes | null}): boolean =>
+  input.pair.relation === A_PART_OF_ITS_PARTNER &&
+  input.pair.margin < A_COVER_JOIN_CARRIES_A_VERDICT_FROM &&
+  input.boxes !== null &&
+  !theSameBox(input.boxes)
+
+const tookSomethingThatHoldsIt = (boxes: Boxes | null): boolean =>
+  boxes !== null && boxes.page.w - boxes.design.w > lengthPx && boxes.page.h - boxes.design.h > lengthPx
+
+const standsOn = (input: {
+  readonly pair: Edge
+  readonly hint: Hint
+  readonly doubt: {readonly settled: ReadonlySet<string>; readonly boxes: Boxes | null}
+}): Stands => {
   if (input.pair.confidence < scoredFrom) return 'unconfident'
-  if (!theSameElement(input.pair)) return 'covered'
+  if (readsAnotherElement({pair: input.pair, boxes: input.doubt.boxes})) return 'covered'
   if (!readsTheElementsBox(input.hint)) return 'confident'
-  if (!input.settled.has(standsAt(edgeStanding(input.pair)))) return 'tentative'
+  const settled = input.doubt.settled.has(standsAt(edgeStanding(input.pair)))
+  if (!settled && tookSomethingThatHoldsIt(input.doubt.boxes)) return 'tentative'
   return anchorsItsPair(input.pair) ? 'confident' : 'unconfident'
 }
 
@@ -739,7 +768,11 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const expectedByChance = ONE / outcome.alternatives
     const undistinguished = expectedByChance >= reportWhenExpectedByChanceBelow
     return named.map((pair): Delta => {
-      const stands = standsOn({pair, hint, settled})
+      const stands = standsOn({
+        pair,
+        hint,
+        doubt: {settled, boxes: boxesOf({pair, read: {design: input.design, observed: input.observed}})},
+      })
       return {
         pair,
         address: readAddress({node: pair.right, units}),

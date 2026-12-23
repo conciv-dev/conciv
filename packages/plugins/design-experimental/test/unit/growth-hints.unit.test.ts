@@ -146,6 +146,7 @@ describe('a column whose width the page fixes where the design fills, and the si
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],

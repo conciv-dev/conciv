@@ -138,6 +138,7 @@ describe('a share the design states for a child of an auto layout, read against 
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],

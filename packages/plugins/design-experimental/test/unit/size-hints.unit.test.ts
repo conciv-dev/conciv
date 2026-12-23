@@ -154,6 +154,7 @@ describe('a size the design fixes is read against the box the page lays out, and
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],

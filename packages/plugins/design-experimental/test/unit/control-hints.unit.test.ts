@@ -115,6 +115,7 @@ describe('the control hint', () => {
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],

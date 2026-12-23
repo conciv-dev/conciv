@@ -199,6 +199,7 @@ describe('the check reads a built region against the design it came from', () =>
       deltas: deltaMachine(
         {
           hash: 'one',
+          design,
           agreements: scoreAgreements(stated),
           stated,
           hints,
@@ -431,6 +432,7 @@ describe('the check reads a built region against the design it came from', () =>
     const deltas = deltaMachine(
       {
         hash: 'two',
+        design: fanned,
         agreements: scoreAgreements(readStated({design: fanned, page: built, mapping})),
         stated: readStated({design: fanned, page: built, mapping}),
         hints,
@@ -489,6 +491,7 @@ describe('the check reads a built region against the design it came from', () =>
     const deltas = deltaMachine(
       {
         hash: 'addressed',
+        design,
         agreements: {},
         stated: NO_STATED,
         hints,
@@ -533,6 +536,7 @@ describe('the check reads a built region against the design it came from', () =>
     const deltas = deltaMachine(
       {
         hash: 'confident',
+        design,
         agreements: {},
         stated: {byPage: {}},
         hints,
@@ -571,6 +575,7 @@ describe('the check reads a built region against the design it came from', () =>
     const deltas = deltaMachine(
       {
         hash: 'joined',
+        design,
         agreements: {},
         stated: {byPage: {}},
         hints,
@@ -596,7 +601,7 @@ describe('the check reads a built region against the design it came from', () =>
   })
 
   const A_NEAR_TIE_THE_ASSIGNMENT_FORCED = 0
-  const A_NARROW_COVER_JOIN = 0.187
+  const A_COVER_JOIN = 0.187
   const A_COVER_JOIN_THAT_SEPARATED = 0.744
 
   const says = (node: string): Hint => ({
@@ -615,30 +620,61 @@ describe('the check reads a built region against the design it came from', () =>
 
   const DIFFERING_WORDS: Agreements = {'0': {content: 'differs'}}
 
-  const joinedNarrowly = (node: string): Edge => ({
+  const SMALLER_THAN_THE_PAGE_NODE = slot('0:2', 16, 224)
+
+  const doubted: Tree<FomNode> = {
+    root: card,
+    byKey: {
+      '0:1': card,
+      '0:2': SMALLER_THAN_THE_PAGE_NODE,
+      '0:3': SMALLER_THAN_THE_PAGE_NODE,
+      '0:4': card,
+      '0:5': card,
+      '0:6': card,
+    },
+  }
+
+  const joinedTo = (node: string): Edge => ({
     ...pairedTo(node, '0'),
     relation: 'part-of',
     reason: {by: 'carried', from: {model: 'dom', key: '0'}},
-    margin: A_NARROW_COVER_JOIN,
+    margin: A_COVER_JOIN,
     cover: {id: 'dom:0', level: COVER_JOINED},
   })
 
-  it('names which doubt a departure rests on rather than folding every doubt into one word, so a cover join that is not an equivalence says covered whatever it was asked, a pair the stabiliser never settled says tentative where the reading is of the element\u2019s box, and the reading is kept and still reported in every case', () => {
+  it('names which doubt a departure rests on rather than folding every doubt into one word, and asks of each doubt whether it bears on this reading: a cover join whose two boxes are not the same element says covered, a near-tie that took something holding it says tentative where the reading is of that box, a pair whose boxes agree carries its verdict however the pairing arrived at it, and the reading is kept and still reported in every case', () => {
     const settled = pairedTo('0:1', '0')
-    const unsettled = {...pairedTo('0:2', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
-    const narrowlyJoined = joinedNarrowly('0:3')
-    const separatedCover: Edge = {
+    const swallowed = {...pairedTo('0:2', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
+    const joinedElsewhere = joinedTo('0:3')
+    const holdsAnExtraPageNode: Edge = {
       ...pairedTo('0:4', '0'),
       relation: 'contains',
       margin: A_COVER_JOIN_THAT_SEPARATED,
       cover: {id: 'dom:0', level: COVER_ANCHOR},
     }
-    const edges: readonly Edge[] = [settled, unsettled, narrowlyJoined, separatedCover]
-    const standings = [standing(settled), tentatively(unsettled), standing(narrowlyJoined), standing(separatedCover)]
+    const agreeingNearTie = {...pairedTo('0:5', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
+    const joinedOnTheSameBox = joinedTo('0:6')
+    const edges: readonly Edge[] = [
+      settled,
+      swallowed,
+      joinedElsewhere,
+      holdsAnExtraPageNode,
+      agreeingNearTie,
+      joinedOnTheSameBox,
+    ]
+    const standings = [
+      standing(settled),
+      tentatively(swallowed),
+      standing(joinedElsewhere),
+      standing(holdsAnExtraPageNode),
+      tentatively(agreeingNearTie),
+      standing(joinedOnTheSameBox),
+    ]
     const worded = deltaMachine(
       {
         hash: 'doubted-words',
         agreements: DIFFERING_WORDS,
+        design: doubted,
         stated: {byPage: {}},
         hints: edges.map((edge) => says(edge.left.key)),
         observed: [measure(styled(COLUMN))],
@@ -652,6 +688,7 @@ describe('the check reads a built region against the design it came from', () =>
       {
         hash: 'doubted-boxes',
         agreements: {},
+        design: doubted,
         stated: {byPage: {}},
         hints: edges.map((edge) => flows({design: edge.left.key, target: '0'})),
         observed: [measure(styled(COLUMN))],
@@ -664,34 +701,32 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       worded.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'four design nodes state the same words against the same page node rendering other words: the cover join is covered because one of its two nodes merely holds the other and too little separated it, while the near-tie is between a node and its own ancestor chain, which renders those same words, so a reading that never asks what the box is still rests on it',
+      'six design nodes state the same words against the same 600x72 page node rendering other words, and the only one qualified is the cover join whose 224x40 design box is not that element: the cover join sitting on the page node box to the pixel says those words as much as the pair the assignment decided does, and so do the node that merely holds an extra page child and the near-tie against a page node of its own size',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'confident', 'violated'],
       ['0:3', 'covered', 'advisory'],
       ['0:4', 'confident', 'violated'],
+      ['0:5', 'confident', 'violated'],
+      ['0:6', 'confident', 'violated'],
     ])
     expect(
       asLaidOut.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'asked instead what the element is laid out as, the same near-tie says tentative, because the box is the one thing an ancestor the assignment settled on does not share with the node it was forced onto',
+      'asked instead what the element is laid out as, the near-tie whose 224x40 design box sits inside the 600x72 page box says tentative, because a node the assignment forced onto something that holds it is reading a box that is not its own, while the near-tie whose design box is the page box to the pixel is reading the right box and keeps its verdict, and the cover join on that same box still reaches no verdict on a box reading, because a page node another design node anchors is not this one laid out',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'tentative', 'advisory'],
       ['0:3', 'covered', 'advisory'],
       ['0:4', 'confident', 'violated'],
+      ['0:5', 'confident', 'violated'],
+      ['0:6', 'unconfident', 'advisory'],
     ])
     expect(
       [...worded, ...asLaidOut].map((delta) => delta.observed),
       'a departure on a doubted pair is qualified and never hidden, because a real departure can sit on a doubted pair too and dropping it would buy a quieter false count with a true finding',
     ).toEqual([
-      'PICK THE PLAN THAT FITS',
-      'PICK THE PLAN THAT FITS',
-      'PICK THE PLAN THAT FITS',
-      'PICK THE PLAN THAT FITS',
-      'column',
-      'column',
-      'column',
-      'column',
+      ...Array.from({length: edges.length}, () => 'PICK THE PLAN THAT FITS'),
+      ...Array.from({length: edges.length}, () => 'column'),
     ])
   })
 
@@ -765,6 +800,7 @@ describe('the check reads a built region against the design it came from', () =>
     return deltaMachine(
       {
         hash: 'three',
+        design,
         agreements: input.agreements,
         stated: input.stated,
         hints: input.hints ?? spacingHints,
@@ -901,6 +937,7 @@ describe('the check reads a built region against the design it came from', () =>
     return deltaMachine(
       {
         hash: 'four',
+        design,
         agreements: {},
         stated,
         hints: escaped,

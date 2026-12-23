@@ -863,6 +863,7 @@ const deltaInput = (input: {
   return {
     hash: `${input.page.dom.root.key}:${input.region.key}:${input.mapping.revision}`,
     agreements: scoreAgreements(stated),
+    design: input.design,
     stated,
     hints: input.hints,
     observed: input.observed,

@@ -169,6 +169,7 @@ describe('the floor a length is read at follows what the two sides of it are', (
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],

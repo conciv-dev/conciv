@@ -261,6 +261,7 @@ describe('a border and a shadow the design states are read against the page', ()
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],

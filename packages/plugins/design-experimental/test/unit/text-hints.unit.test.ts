@@ -335,6 +335,7 @@ describe('the words a design states are read against the words the page renders'
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],

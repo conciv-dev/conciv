@@ -150,6 +150,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],
