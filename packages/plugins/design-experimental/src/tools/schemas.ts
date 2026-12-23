@@ -167,15 +167,33 @@ const PicturesHeldSchema = z.discriminatedUnion('held', [
 
 export type PicturesHeld = z.infer<typeof PicturesHeldSchema>
 
+export const LookedCutSchema = z.discriminatedUnion('sides', [
+  z.strictObject({sides: z.literal('both'), inPage: LookedBoxSchema, inDesign: LookedBoxSchema}),
+  z.strictObject({sides: z.literal('page'), inPage: LookedBoxSchema, reason: z.string().min(1)}),
+])
+
+export const RegisteredSchema = z.discriminatedUnion('put', [
+  z.strictObject({
+    put: z.literal('measured'),
+    dx: z.number().int(),
+    dy: z.number().int(),
+    atZero: z.number().int().nonnegative(),
+    atOffset: z.number().int().nonnegative(),
+  }),
+  z.strictObject({put: z.literal('unread'), reason: z.string().min(1)}),
+])
+
 export const LookedPairSchema = z.strictObject({
   level: LookLevelSchema,
   target: RefSchema,
   design: RefSchema,
   box: LookedBoxSchema,
+  cut: LookedCutSchema,
   pixels: z.number().int().nonnegative(),
   differing: z.number().int().nonnegative(),
   excluded: z.number().int().nonnegative().nullable(),
   pictures: PicturedSchema,
+  registered: RegisteredSchema,
 })
 
 const LookedSideSchema = z.strictObject({

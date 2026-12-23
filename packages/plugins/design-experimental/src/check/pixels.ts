@@ -31,12 +31,15 @@ import {
   atOneScale,
   readImageLevels,
   readPairedFrames,
+  readRegistration,
   readSideFrames,
   readTextRegions,
   sayWhatNoCropWasCutFor,
+  NO_CROP_TO_MEASURE,
   type Look,
   type Looking,
   type PairReading,
+  type Registered,
   type SideFrames,
 } from './image-levels.js'
 import type {Compare, Mask} from './renders.js'
@@ -172,6 +175,13 @@ const keepPictures = (input: {
 
 type Pictures = {readonly page: Pixels; readonly design: Pixels; readonly difference: Pixels}
 
+type Held = {readonly pictures: Pictured; readonly registered: Registered}
+
+const unmeasured = (reason: string): Held => ({
+  pictures: {pictured: 'unread', reason},
+  registered: {put: 'unread', reason: NO_CROP_TO_MEASURE},
+})
+
 const keepCrops = (input: {
   readonly store: ImageStore
   readonly at: Said
@@ -179,23 +189,24 @@ const keepCrops = (input: {
   readonly revision: Revision
   readonly pictures: Pictures
   readonly reading: PairReading
-}): Effect.Effect<Pictured> =>
+}): Effect.Effect<Held> =>
   Effect.gen(function* cropThem() {
     const {pictures, reading, store} = input
     const {cut} = reading
-    if (cut.sides === 'page') return {pictured: 'unread', reason: cut.reason}
+    if (cut.sides === 'page') return unmeasured(cut.reason)
     const page = createRaster(pictures.page).crop(cut.inPage)
-    if (page.width === NOTHING || page.height === NOTHING) return {pictured: 'unread', reason: UNCROPPED}
+    if (page.width === NOTHING || page.height === NOTHING) return unmeasured(UNCROPPED)
     if (!holdsTheBox({box: cut.inDesign, picture: pictures.design})) {
       const reason = sayTheDesignBoxFallsOutside({box: cut.inDesign, picture: pictures.design})
       yield* Log.warn(
         'design read a pair whose two sides cannot be cut on one grid, so the finding there carries no picture',
         {...input.at, node: reading.target.key, cause: reason},
       )
-      return {pictured: 'unread', reason}
+      return unmeasured(reason)
     }
     const design = createRaster(pictures.design).crop(cut.inDesign)
     const difference = createRaster(pictures.difference).crop(cut.inPage)
+    const registered = readRegistration({page, design})
     const names = (role: LookRole) =>
       ({
         of: 'run',
@@ -221,14 +232,17 @@ const keepCrops = (input: {
         'design cropped the two pictures at a pair it read and could not keep the crops, so the finding there carries no picture',
         {...input.at, node: reading.target.key, cause: held.failure.message},
       )
-      return {pictured: 'unread', reason: held.failure.message}
+      return {pictures: {pictured: 'unread', reason: held.failure.message}, registered}
     }
     return {
-      pictured: 'crops',
-      page: held.success.page.digest,
-      design: held.success.design.digest,
-      difference: held.success.difference.digest,
-      alike: held.success.page.digest === held.success.design.digest,
+      pictures: {
+        pictured: 'crops',
+        page: held.success.page.digest,
+        design: held.success.design.digest,
+        difference: held.success.difference.digest,
+        alike: held.success.page.digest === held.success.design.digest,
+      },
+      registered,
     }
   })
 
@@ -306,7 +320,7 @@ const comparedLooked = (input: {
                 pictures: {page: pictures.page, design: pictures.design, difference: difference.mask},
                 reading,
               }),
-              (held) => ({reading, pictures: held}),
+              (held) => ({reading, held}),
             ),
           )
     return {
@@ -325,15 +339,17 @@ const comparedLooked = (input: {
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
       sides: [],
-      pairs: cropped.map(({reading, pictures: held}) => ({
+      pairs: cropped.map(({reading, held}) => ({
         level: reading.level,
         target: reading.target,
         design: reading.design,
         box: reading.box,
+        cut: reading.cut,
         pixels: reading.pixels,
         differing: reading.differing,
         excluded: reading.excluded,
-        pictures: held,
+        pictures: held.pictures,
+        registered: held.registered,
       })),
       unread: looking.unread.map((one) => ({...one})),
     }

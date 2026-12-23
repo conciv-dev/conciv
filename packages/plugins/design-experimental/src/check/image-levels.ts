@@ -4,6 +4,7 @@ import type {DomNode, FomKind, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {overlapFromTheCorner} from '../raster/compare.js'
+import {CHANNELS, type Pixels} from '../raster/raster.js'
 import type {Compare, Mask, Render} from './renders.js'
 
 export type Level = 'asset' | 'shot' | 'screen'
@@ -33,6 +34,16 @@ export type SideFrames = {readonly frames: readonly SideFrame[]; readonly unmeas
 export type Cut =
   | {readonly sides: 'both'; readonly inPage: Box; readonly inDesign: Box}
   | {readonly sides: 'page'; readonly inPage: Box; readonly reason: string}
+
+export type Registered =
+  | {
+      readonly put: 'measured'
+      readonly dx: number
+      readonly dy: number
+      readonly atZero: number
+      readonly atOffset: number
+    }
+  | {readonly put: 'unread'; readonly reason: string}
 
 export type TextRegions =
   | {readonly read: 'boxes'; readonly inPicture: readonly Box[]; readonly reason: string}
@@ -150,6 +161,90 @@ const NEIGHBOURS: readonly (readonly [number, number])[] = [
   [NOTHING, -STEP],
   [NOTHING, STEP],
 ]
+
+const EDGE_APART = 24
+
+const WITHIN = 16
+
+const RED_LUMINANCE = 0.299
+
+const GREEN_LUMINANCE = 0.587
+
+const BLUE_LUMINANCE = 0.114
+
+const AT_GREEN = 1
+
+const AT_BLUE = 2
+
+export const A_CROP_IS_UNMARKED =
+  'one of the two crops of this pair carries no edge of its own, so nothing in them states whether they were cut of the same thing, and an offset of zero here would claim they agree where nothing was read'
+
+export const NO_CROP_TO_MEASURE =
+  'no crop was kept on both sides of this pair, so there was nothing to measure one against the other; why none was kept is said in the pictures of this pair'
+
+type Profile = {readonly rows: Int32Array; readonly columns: Int32Array; readonly marked: number}
+
+const luminanceAt = (pixels: Pixels, at: number): number =>
+  RED_LUMINANCE * (pixels.data[at * CHANNELS] ?? NOTHING) +
+  GREEN_LUMINANCE * (pixels.data[at * CHANNELS + AT_GREEN] ?? NOTHING) +
+  BLUE_LUMINANCE * (pixels.data[at * CHANNELS + AT_BLUE] ?? NOTHING)
+
+const readProfile = (pixels: Pixels): Profile => {
+  const rows = new Int32Array(pixels.height)
+  const columns = new Int32Array(pixels.width)
+  let marked = NOTHING
+  for (let y = STEP; y < pixels.height; y += STEP)
+    for (let x = STEP; x < pixels.width; x += STEP) {
+      const here = luminanceAt(pixels, y * pixels.width + x)
+      const left = luminanceAt(pixels, y * pixels.width + x - STEP)
+      const above = luminanceAt(pixels, (y - STEP) * pixels.width + x)
+      if (Math.abs(here - left) <= EDGE_APART && Math.abs(here - above) <= EDGE_APART) continue
+      rows[y] = (rows[y] ?? NOTHING) + STEP
+      columns[x] = (columns[x] ?? NOTHING) + STEP
+      marked += STEP
+    }
+  return {rows, columns, marked}
+}
+
+const agreementAt = (profiles: {readonly page: Int32Array; readonly design: Int32Array}, at: number): number => {
+  let total = NOTHING
+  for (let index = NOTHING; index < profiles.design.length; index += STEP) {
+    const from = index + at
+    if (from < NOTHING || from >= profiles.page.length) continue
+    total += Math.min(profiles.page[from] ?? NOTHING, profiles.design[index] ?? NOTHING)
+  }
+  return total
+}
+
+const bestOffset = (profiles: {
+  readonly page: Int32Array
+  readonly design: Int32Array
+}): {readonly at: number; readonly agreement: number} => {
+  let best = {at: NOTHING, agreement: agreementAt(profiles, NOTHING)}
+  for (let away = STEP; away <= WITHIN; away += STEP)
+    for (const at of [-away, away]) {
+      const agreement = agreementAt(profiles, at)
+      if (agreement > best.agreement) best = {at, agreement}
+    }
+  return best
+}
+
+export const readRegistration = (crops: {readonly page: Pixels; readonly design: Pixels}): Registered => {
+  const page = readProfile(crops.page)
+  const design = readProfile(crops.design)
+  if (page.marked === NOTHING || design.marked === NOTHING) return {put: 'unread', reason: A_CROP_IS_UNMARKED}
+  const down = bestOffset({page: page.rows, design: design.rows})
+  const across = bestOffset({page: page.columns, design: design.columns})
+  return {
+    put: 'measured',
+    dx: across.at,
+    dy: down.at,
+    atZero:
+      agreementAt({page: page.rows, design: design.rows}, NOTHING) +
+      agreementAt({page: page.columns, design: design.columns}, NOTHING),
+    atOffset: down.agreement + across.agreement,
+  }
+}
 
 export const atOneScale = (page: number, design: number): boolean =>
   Math.abs(page - design) <= Math.max(page, design) * AT_ONE_SCALE
