@@ -68,15 +68,21 @@ const pairingBehind = (input: {readonly page: Edge | undefined; readonly source:
   source: pairBehind(input.source),
 })
 
-const placedAt = (input: {readonly hint: Hint; readonly places: ReadonlyMap<string, SourcedTarget>}): PlacedAt => {
-  if (!('target' in input.hint)) return {placed: 'untargeted'}
-  const {target} = input.hint
+export const placedAtTheNode = (input: {
+  readonly target: Ref | null
+  readonly places: ReadonlyMap<string, SourcedTarget>
+}): PlacedAt => {
+  const {target} = input
+  if (target === null) return {placed: 'untargeted'}
   const found = input.places.get(target.key)
   if (found === undefined) return {placed: 'unsought', target}
   if (found.unread !== null) return {placed: 'unread', target, component: found.component, reason: found.unread}
   if (found.source === null) return {placed: 'unresolved', target, component: found.component}
   return {placed: 'source', target, source: found.source, component: found.component}
 }
+
+const placedAt = (input: {readonly hint: Hint; readonly places: ReadonlyMap<string, SourcedTarget>}): PlacedAt =>
+  placedAtTheNode({target: 'target' in input.hint ? input.hint.target : null, places: input.places})
 
 const namesTheNode = (input: {
   readonly difference: LookedDifference

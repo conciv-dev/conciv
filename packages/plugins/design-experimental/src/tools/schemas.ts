@@ -258,6 +258,8 @@ const LookedSideSchema = z.strictObject({
 
 export type LookedSide = z.infer<typeof LookedSideSchema>
 
+export type LookedPair = z.infer<typeof LookedPairSchema>
+
 const lookedThatComparedNothingSaysWhy = (looked: {compared: unknown; unread: readonly unknown[]}) =>
   looked.compared !== null || looked.unread.length > 0
 
@@ -386,6 +388,20 @@ const PlacedAtSchema = z.discriminatedUnion('placed', [
 ])
 
 export type PlacedAt = z.infer<typeof PlacedAtSchema>
+export const UnexplainedSchema = z.strictObject({
+  design: RefSchema.nullable(),
+  target: RefSchema.nullable(),
+  box: LookedBoxSchema,
+  pixels: z.number().int().nonnegative(),
+  differing: z.number().int().nonnegative(),
+  expectedByChance: z.number(),
+  says: z.enum(['unstated', 'honoured', 'unnamed', 'moved']),
+  why: z.string().min(1),
+  place: PlacedAtSchema,
+  pictures: PicturedSchema,
+})
+
+export type Unexplained = z.infer<typeof UnexplainedSchema>
 
 const PixelEvidenceSchema = z.discriminatedUnion('saw', [
   z.strictObject({
@@ -489,6 +505,7 @@ export const CheckOutputSchema = z
     hints: z.array(HintSchema),
     addressed: z.array(AddressedSchema),
     departures: z.array(DepartureGroupSchema),
+    unexplained: z.array(UnexplainedSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),
