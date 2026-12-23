@@ -106,7 +106,7 @@ describe('the playground is graded through the tools an agent calls, against the
     const printed = printedGrade(grade).join('\n')
 
     expect(printed).toContain(
-      'predictions: 2 named, 1 named at the wrong node, 2 missed, 1 nobody has judged yet (judged 2/1/3 of 6)',
+      'predictions: 2 named, 1 named at the wrong node, 1 missed, 2 nobody has judged yet (judged 2/1/3 of 6)',
     )
     expect(printed).toContain('(judged 115)')
     expect(

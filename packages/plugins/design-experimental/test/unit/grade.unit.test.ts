@@ -217,7 +217,10 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     const printed = printedGrade(grade).join('\n')
 
     expect(printed).toContain('unaccounted, which no label covers and a person must judge next: 1')
-    expect(printed).toContain('predictions: 1 named, 0 named at the wrong node, 3 missed')
+    expect(
+      printed,
+      'the radius prediction names the escape kind as what can carry it, so a run reporting an escape at its node reads unjudged rather than missed: the tool found it and nobody has judged the cause',
+    ).toContain('predictions: 1 named, 0 named at the wrong node, 2 missed, 3 nobody has judged yet')
     expect(
       printed,
       'a prediction whose evidence this run does not carry is not scored missed, because nothing here judged it',

@@ -47,8 +47,8 @@
       "verdict": "missed",
       "evidence": [],
       "wrongNode": [],
-      "expressedBy": [],
-      "note": "no radius hint of any kind exists, so no finding can carry it; the page reports border-radius: 14px on every card at both widths"
+      "expressedBy": ["escape"],
+      "note": "measured 2026-12-24: the escape kind carries this, naming the token the page builds the corner from - the page builds border-radius at this element from --radius, declared calc(var(--radius) + 4px). A radius hint kind now exists in src/hints/radius.ts and reports nothing on these four pairs, so it is not listed. The earlier note said no radius hint of any kind existed, which was true when it was written. The page reports border-radius: 14px on every card at both widths"
     },
     {
       "number": 4,
@@ -90,8 +90,8 @@
       "verdict": "missed",
       "evidence": [],
       "wrongNode": [],
-      "expressedBy": [],
-      "note": "no size, width or dimension hint kind exists; at 375 the page reports both columns at w=279 and the tool says nothing about either"
+      "expressedBy": ["growth"],
+      "note": "measured 2026-12-24: a growth hint kind now exists in src/hints/growth.ts and states whether an axis fills, hugs or is fixed, which is the shape this departure has, so it is the candidate kind. It reports nothing on these four pairs, so this still reads missed - but now because the kind fires nowhere here rather than because no such kind exists, which is what the earlier note said and was true when it was written. At 375 the page reports both columns at w=279"
     },
     {
       "number": 6,
