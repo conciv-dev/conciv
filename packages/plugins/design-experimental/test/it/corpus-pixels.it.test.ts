@@ -416,6 +416,7 @@ describe('the page comes down to the scale the design door exported at, rather t
           sides: 'both',
           inPage: expect.objectContaining({x: NONE, y: NONE}),
           inDesign: expect.objectContaining({x: NONE, y: NONE}),
+          grew: {grew: 'nothing', reason: expect.any(String)},
         },
         pixels: CEILING * CEILING,
         differing: NONE,
@@ -653,6 +654,7 @@ describe('the page comes down to the scale the design door exported at, rather t
       target: TARGET,
       design: {model: 'fom', key: DESIGN.node},
       box: expect.objectContaining({x: 0, y: 0}),
+      grew: {grew: 'nothing', reason: expect.any(String)},
       pictures: {
         pictured: 'sides',
         page: expect.any(String),

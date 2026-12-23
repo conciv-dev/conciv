@@ -19,6 +19,7 @@ import type {AssetRole as LookRole} from '../model/row.js'
 import type {
   DesignRef,
   Looked,
+  LookedCut,
   LookedDifference,
   LookedSide,
   LookedText,
@@ -42,6 +43,7 @@ import {
   type Registered,
   type SideFrames,
 } from './image-levels.js'
+import {grownToHold, type Grew} from './outside.js'
 import type {Compare, Mask} from './renders.js'
 
 const SHOT: LookLevel = 'shot'
@@ -175,11 +177,24 @@ const keepPictures = (input: {
 
 type Pictures = {readonly page: Pixels; readonly design: Pixels; readonly difference: Pixels}
 
-type Held = {readonly pictures: Pictured; readonly registered: Registered}
+type Held = {readonly pictures: Pictured; readonly registered: Registered; readonly cut: LookedCut}
 
-const unmeasured = (reason: string): Held => ({
-  pictures: {pictured: 'unread', reason},
+const unmeasured = (input: {readonly reason: string; readonly cut: LookedCut}): Held => ({
+  pictures: {pictured: 'unread', reason: input.reason},
   registered: {put: 'unread', reason: NO_CROP_TO_MEASURE},
+  cut: input.cut,
+})
+
+type Scales = {readonly page: number; readonly design: number}
+
+const NO_CROP_GREW =
+  'no crop was cut at these two boxes, so neither was grown to hold whatever the design states paints outside them; why none was cut is said in the pictures of this pair'
+
+const uncut = (cut: {readonly inPage: Box; readonly inDesign: Box}): LookedCut => ({
+  sides: 'both',
+  inPage: cut.inPage,
+  inDesign: cut.inDesign,
+  grew: {grew: 'nothing', reason: NO_CROP_GREW},
 })
 
 const keepCrops = (input: {
@@ -189,23 +204,31 @@ const keepCrops = (input: {
   readonly revision: Revision
   readonly pictures: Pictures
   readonly reading: PairReading
+  readonly scales: Scales
 }): Effect.Effect<Held> =>
   Effect.gen(function* cropThem() {
     const {pictures, reading, store} = input
     const {cut} = reading
-    if (cut.sides === 'page') return unmeasured(cut.reason)
-    const page = createRaster(pictures.page).crop(cut.inPage)
-    if (page.width === NOTHING || page.height === NOTHING) return unmeasured(UNCROPPED)
+    if (cut.sides === 'page') return unmeasured({reason: cut.reason, cut})
+    const grown = grownToHold({
+      cut,
+      outside: cut.outside,
+      within: {page: pictures.difference, design: pictures.design},
+      scales: input.scales,
+    })
+    const page = createRaster(pictures.page).crop(grown.inPage)
+    if (page.width === NOTHING || page.height === NOTHING) return unmeasured({reason: UNCROPPED, cut: uncut(grown)})
     if (!holdsTheBox({box: cut.inDesign, picture: pictures.design})) {
       const reason = sayTheDesignBoxFallsOutside({box: cut.inDesign, picture: pictures.design})
       yield* Log.warn(
         'design read a pair whose two sides cannot be cut on one grid, so the finding there carries no picture',
         {...input.at, node: reading.target.key, cause: reason},
       )
-      return unmeasured(reason)
+      return unmeasured({reason, cut: uncut(cut)})
     }
-    const design = createRaster(pictures.design).crop(cut.inDesign)
-    const difference = createRaster(pictures.difference).crop(cut.inPage)
+    const cutAt: LookedCut = {sides: 'both', inPage: grown.inPage, inDesign: grown.inDesign, grew: grown.grew}
+    const design = createRaster(pictures.design).crop(grown.inDesign)
+    const difference = createRaster(pictures.difference).crop(grown.inPage)
     const registered = readRegistration({page, design})
     const names = (role: LookRole) =>
       ({
@@ -232,9 +255,10 @@ const keepCrops = (input: {
         'design cropped the two pictures at a pair it read and could not keep the crops, so the finding there carries no picture',
         {...input.at, node: reading.target.key, cause: held.failure.message},
       )
-      return {pictures: {pictured: 'unread', reason: held.failure.message}, registered}
+      return {pictures: {pictured: 'unread', reason: held.failure.message}, registered, cut: cutAt}
     }
     return {
+      cut: cutAt,
       pictures: {
         pictured: 'crops',
         page: held.success.page.digest,
@@ -319,6 +343,7 @@ const comparedLooked = (input: {
                 revision,
                 pictures: {page: pictures.page, design: pictures.design, difference: difference.mask},
                 reading,
+                scales: {page: pageScale, design: designScale},
               }),
               (held) => ({reading, held}),
             ),
@@ -344,7 +369,7 @@ const comparedLooked = (input: {
         target: reading.target,
         design: reading.design,
         box: reading.box,
-        cut: reading.cut,
+        cut: held.cut,
         pixels: reading.pixels,
         differing: reading.differing,
         excluded: reading.excluded,
@@ -401,6 +426,7 @@ const cutApart = (input: {
   readonly pictures: {readonly page: Pixels; readonly design: Pixels}
   readonly frames: SideFrames
   readonly reason: string
+  readonly scales: Scales
 }): Effect.Effect<Looked> =>
   Effect.gen(function* cutThem() {
     const {at, region, revision, store} = input
@@ -422,6 +448,7 @@ const cutApart = (input: {
       pictures: input.pictures,
       frames: input.frames,
       reason: input.reason,
+      scales: input.scales,
     })
     return {
       page: kept?.page.digest ?? null,
@@ -454,16 +481,31 @@ const keepSides = (input: {
   readonly pictures: {readonly page: Pixels; readonly design: Pixels}
   readonly frames: SideFrames
   readonly reason: string
+  readonly scales: Scales
 }): Effect.Effect<readonly LookedSide[]> =>
   Effect.forEach(input.frames.frames, (frame) =>
     Effect.gen(function* keepOne() {
       const named = {target: frame.target, design: frame.design, box: frame.box}
       if (frame.inDesign.states === 'nothing')
-        return {...named, pictures: {pictured: 'unread', reason: frame.inDesign.reason} satisfies Pictured}
-      const page = createRaster(input.pictures.page).crop(frame.inPage)
-      const design = createRaster(input.pictures.design).crop(frame.inDesign.box)
+        return {
+          ...named,
+          grew: {grew: 'nothing', reason: NO_CROP_GREW} satisfies Grew,
+          pictures: {pictured: 'unread', reason: frame.inDesign.reason} satisfies Pictured,
+        }
+      const grown = grownToHold({
+        cut: {inPage: frame.inPage, inDesign: frame.inDesign.box},
+        outside: frame.inDesign.outside,
+        within: {page: input.pictures.page, design: input.pictures.design},
+        scales: input.scales,
+      })
+      const page = createRaster(input.pictures.page).crop(grown.inPage)
+      const design = createRaster(input.pictures.design).crop(grown.inDesign)
       if (page.width === NOTHING || design.width === NOTHING || page.height === NOTHING || design.height === NOTHING)
-        return {...named, pictures: {pictured: 'unread', reason: UNCROPPED} satisfies Pictured}
+        return {
+          ...named,
+          grew: {grew: 'nothing', reason: NO_CROP_GREW} satisfies Grew,
+          pictures: {pictured: 'unread', reason: UNCROPPED} satisfies Pictured,
+        }
       const names = (role: LookRole) =>
         ({
           of: 'run',
@@ -488,10 +530,15 @@ const keepSides = (input: {
           'design cut the two sides of a pair apart and could not keep them, so the finding there carries no picture',
           {...input.at, node: frame.target.key, cause: held.failure.message},
         )
-        return {...named, pictures: {pictured: 'unread', reason: held.failure.message} satisfies Pictured}
+        return {
+          ...named,
+          grew: {grew: 'nothing', reason: NO_CROP_GREW} satisfies Grew,
+          pictures: {pictured: 'unread', reason: held.failure.message} satisfies Pictured,
+        }
       }
       return {
         ...named,
+        grew: grown.grew,
         pictures: {
           pictured: 'sides',
           page: held.success.page.digest,
@@ -605,6 +652,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
         pictures: decoded.success,
         frames: sideFrames,
         reason: uncomparable,
+        scales: {page: pageScale, design: designScale},
       }),
       at,
     )
