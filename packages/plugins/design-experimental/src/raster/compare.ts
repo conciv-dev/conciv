@@ -24,7 +24,7 @@ const NEUTRAL_LEVELS_AT_FULL_THRESHOLD = Math.sqrt(MAX_SQUARED_YIQ_DISTANCE / SQ
 export const perceptualThreshold = (deltaE2000: number): number =>
   (deltaE2000 * SRGB_LEVELS_PER_DELTA_E2000_AT_MID_GREY) / NEUTRAL_LEVELS_AT_FULL_THRESHOLD
 
-export const sharedRegion = (input: {
+export const overlapFromTheCorner = (input: {
   readonly page: {readonly width: number; readonly height: number}
   readonly design: {readonly width: number; readonly height: number}
 }): Box | null => {
@@ -44,7 +44,7 @@ export const comparePixels = (input: {
   readonly deltaE2000: number
 }): Difference | null => {
   const {page, design} = input
-  const region = sharedRegion({page, design})
+  const region = overlapFromTheCorner({page, design})
   if (region === null) return null
   const compared = region.w * region.h
   const mask: Pixels = {width: region.w, height: region.h, data: new Uint8Array(compared * CHANNELS)}

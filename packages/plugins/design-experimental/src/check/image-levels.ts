@@ -3,14 +3,35 @@ import type {Box} from '../model/geometry.js'
 import type {DomNode, FomKind, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import {sharedRegion} from '../raster/compare.js'
+import {overlapFromTheCorner} from '../raster/compare.js'
 import type {Compare, Mask, Render} from './renders.js'
 
 export type Level = 'asset' | 'shot' | 'screen'
 
 export type Point = {readonly x: number; readonly y: number}
 
+type Sized = {readonly width: number; readonly height: number}
+
 export type Framed = {readonly target: Ref; readonly design: Ref; readonly box: Box}
+
+export type SideFrame = {
+  readonly target: Ref
+  readonly design: Ref
+  readonly box: Box
+  readonly inPage: Box
+  readonly inDesign: Box
+}
+
+export type PairedFrames = {readonly frames: readonly Framed[]; readonly unmeasured: readonly Ref[]}
+
+export type SideFrames =
+  | {
+      readonly read: 'frames'
+      readonly frames: readonly SideFrame[]
+      readonly unmeasured: readonly Ref[]
+      readonly unstated: readonly Ref[]
+    }
+  | {readonly read: 'unread'; readonly reason: string}
 
 export type TextRegions =
   | {readonly read: 'boxes'; readonly inPicture: readonly Box[]; readonly reason: string}
@@ -24,7 +45,7 @@ export type Look = {
   readonly level: Level
   readonly at: Ref | null
   readonly origin: Point
-  readonly frames: readonly Framed[]
+  readonly frames: readonly SideFrame[]
   readonly text: TextRegions
   readonly taken: Taken
 }
@@ -44,7 +65,8 @@ export type PairReading = {
   readonly target: Ref
   readonly design: Ref
   readonly box: Box
-  readonly inPicture: Box
+  readonly inPage: Box
+  readonly inDesign: Box
   readonly pixels: number
   readonly differing: number
   readonly excluded: number | null
@@ -92,6 +114,16 @@ const NOTHING_LOOKED: Looking = {differences: [], readings: [], text: [], unread
 
 const EXCLUDED = 1
 
+const AT_ONE_SCALE = 0.01
+
+const FEW = 3
+
+const FRAMES_DESIGN_UNREAD =
+  'the design side of this region was not read here, so no pair of it names a box of its own in the design picture and no crop of a pair was cut'
+
+const FRAMES_REGION_UNSTATED =
+  'the design states no node at the key this region names, so no pair of it names a box of its own in the design picture and no crop of a pair was cut'
+
 const TEXT_KIND: FomKind = 'text'
 
 const WHY_TEXT_IS_LEFT_OUT =
@@ -116,6 +148,32 @@ const NEIGHBOURS: readonly (readonly [number, number])[] = [
   [NOTHING, STEP],
 ]
 
+export const atOneScale = (page: number, design: number): boolean =>
+  Math.abs(page - design) <= Math.max(page, design) * AT_ONE_SCALE
+
+const forExample = (refs: readonly Ref[]): string =>
+  refs
+    .slice(NOTHING, FEW)
+    .map((one) => one.key)
+    .join(', ')
+
+const sayPairsTheDesignStatesNoBoxFor = (unstated: readonly Ref[]): string =>
+  `the design states no node at the key ${String(unstated.length)} of the pairs name on its side, so no box of its own could be cut there, and neither crop of those pairs was kept nor any reading of them reported, for example ${forExample(unstated)}`
+
+const sayPairsThePageMeasuredNoBoxFor = (unmeasured: readonly Ref[]): string =>
+  `the page measured no box for ${String(unmeasured.length)} of the nodes the pairing named, so no box of its own could be cut there, and neither crop of those pairs was kept nor any reading of them reported, for example ${forExample(unmeasured)}`
+
+export const sayWhatNoCropWasCutFor = (frames: SideFrames): readonly string[] => {
+  if (frames.read === 'unread') return [frames.reason]
+  return [
+    ...(frames.unmeasured.length === NOTHING ? [] : [sayPairsThePageMeasuredNoBoxFor(frames.unmeasured)]),
+    ...(frames.unstated.length === NOTHING ? [] : [sayPairsTheDesignStatesNoBoxFor(frames.unstated)]),
+  ]
+}
+
+export const readCutFrames = (frames: SideFrames): readonly SideFrame[] =>
+  frames.read === 'unread' ? [] : frames.frames
+
 const entropyAgainstChance = (observed: number, chance: number): number => {
   const agreeing = CERTAIN - observed
   const expectedAgreeing = CERTAIN - chance
@@ -139,13 +197,20 @@ const readExpectedByChance = (input: {
 
 const readArea = (box: Box): number => box.w * box.h
 
-const clipToMask = (box: Box, mask: Mask): Box => {
+const clipTo = (box: Box, within: Sized): Box => {
   const left = Math.max(NOTHING, Math.floor(box.x))
   const top = Math.max(NOTHING, Math.floor(box.y))
-  const right = Math.min(mask.width, Math.ceil(box.x + box.w))
-  const bottom = Math.min(mask.height, Math.ceil(box.y + box.h))
+  const right = Math.min(within.width, Math.ceil(box.x + box.w))
+  const bottom = Math.min(within.height, Math.ceil(box.y + box.h))
   return {x: left, y: top, w: Math.max(NOTHING, right - left), h: Math.max(NOTHING, bottom - top)}
 }
+
+const movedToWhereTheDesignStatesIt = (input: {readonly cut: Box; readonly frame: SideFrame}): Box => ({
+  x: input.cut.x + Math.floor(input.frame.inDesign.x) - Math.floor(input.frame.inPage.x),
+  y: input.cut.y + Math.floor(input.frame.inDesign.y) - Math.floor(input.frame.inPage.y),
+  w: input.cut.w,
+  h: input.cut.h,
+})
 
 const assignOwners = (mask: Mask, boxes: readonly Box[]): Int32Array => {
   const owners = new Int32Array(mask.width * mask.height).fill(UNCLAIMED)
@@ -282,7 +347,7 @@ const sayWhatWasLeftOut = (look: Look, counted: LeftOut): LevelTextLeftOut =>
 
 const claimDifferences = (input: {
   readonly mask: Mask
-  readonly frames: readonly Framed[]
+  readonly frames: readonly SideFrame[]
   readonly boxes: readonly Box[]
   readonly owners: Int32Array
   readonly tallies: readonly Tally[]
@@ -323,9 +388,9 @@ const unreadAt = (look: Look, reason: string): Looking => ({
 const readScaled = (look: Look): {readonly page: Render; readonly design: Render} | Looking => {
   if (look.taken.took === 'unread') return unreadAt(look, look.taken.reason)
   const {page, design} = look.taken
-  if (page.scale !== design.scale)
+  if (!atOneScale(page.scale, design.scale))
     return unreadAt(look, `the page is at ${page.scale}x and the design at ${design.scale}x`)
-  if (sharedRegion({page: page.bitmap, design: design.bitmap}) === null)
+  if (overlapFromTheCorner({page: page.bitmap, design: design.bitmap}) === null)
     return unreadAt(
       look,
       `the page is ${page.bitmap.width} by ${page.bitmap.height} pixels and the design ${design.bitmap.width} by ${design.bitmap.height}, so they share no region`,
@@ -345,17 +410,16 @@ const readLook = (input: {
   const pixels = mask.width * mask.height
   if (pixels === NOTHING) return unreadAt(look, 'the comparison covered no pixels')
   const {scale} = scaled.page
-  const framed = look.frames.map((frame) => ({...frame, box: scaleBox(frame.box, look.origin, scale)}))
-  const boxes = framed.map((frame) => clipToMask(frame.box, mask))
+  const boxes = look.frames.map((frame) => clipTo(frame.inPage, mask))
   const excluded = markExcluded(
     mask,
-    look.text.read === 'boxes' ? look.text.inPicture.map((box) => clipToMask(box, mask)) : [],
+    look.text.read === 'boxes' ? look.text.inPicture.map((box) => clipTo(box, mask)) : [],
   )
   const leftOut = countLeftOut(mask, excluded)
   const weighed = withoutExcluded(mask, excluded)
   const owners = assignOwners(mask, boxes)
-  const tallies = tallyFrames({mask: weighed, owners, excluded, frames: framed.length})
-  const readings = framed.flatMap((frame, at): readonly PairReading[] => {
+  const tallies = tallyFrames({mask: weighed, owners, excluded, frames: look.frames.length})
+  const readings = look.frames.flatMap((frame, at): readonly PairReading[] => {
     const tally = tallies[at]
     const box = boxes[at]
     if (tally === undefined || box === undefined || tally.pixels + tally.excluded === NOTHING) return []
@@ -364,8 +428,9 @@ const readLook = (input: {
         level: look.level,
         target: frame.target,
         design: frame.design,
-        box: unscaleBox(box, look.origin, scale),
-        inPicture: box,
+        box: frame.box,
+        inPage: box,
+        inDesign: movedToWhereTheDesignStatesIt({cut: box, frame}),
         pixels: tally.pixels,
         differing: tally.differing,
         excluded: look.text.read === 'boxes' ? tally.excluded : null,
@@ -383,7 +448,7 @@ const readLook = (input: {
     }
   const rate = countDiffering(weighed) / weighedPixels
   const tests = look.frames.length + weighedPixels
-  const differences = claimDifferences({mask: weighed, frames: framed, boxes, owners, tallies}).flatMap(
+  const differences = claimDifferences({mask: weighed, frames: look.frames, boxes, owners, tallies}).flatMap(
     (claim): readonly LevelDifference[] => {
       const expectedByChance = readExpectedByChance({tests, pixels: claim.pixels, differing: claim.differing, rate})
       if (expectedByChance >= input.tolerances.reportWhenExpectedByChanceBelow) return []
@@ -427,13 +492,10 @@ const pairedFrames = (input: {
     return [{frame: {target: pair.right, design: pair.left, box: page.box}, page}]
   })
 
-export type SideFrame = {
-  readonly target: Ref
-  readonly design: Ref
-  readonly box: Box
-  readonly inPage: Box
-  readonly inDesign: Box
-}
+const unmeasuredPairs = (input: {readonly pairs: readonly Edge[]; readonly dom: Tree<DomNode>}): readonly Ref[] =>
+  input.pairs.flatMap((pair) =>
+    pair.kind === 'fom-dom' && input.dom.byKey[pair.right.key] === undefined ? [pair.right] : [],
+  )
 
 const readNode = <Node extends {readonly key: string}>(tree: Tree<Node>, key: string): Node | undefined =>
   tree.root.key === key ? tree.root : tree.byKey[key]
@@ -455,7 +517,8 @@ export const readTextRegions = (input: {
   readonly fom: Tree<FomNode> | null
   readonly region: string
   readonly origin: Point
-  readonly scale: number
+  readonly pageScale: number
+  readonly designScale: number
 }): TextRegions => {
   const tree = input.fom
   if (tree === null) return {read: 'unread', reason: DESIGN_UNREAD}
@@ -466,10 +529,10 @@ export const readTextRegions = (input: {
     if (node.textBoxes !== null) return node.textBoxes.map((box) => ({box, stated: 'glyphs'}) as const)
     return node.text === null ? [] : [{box: node.box, stated: 'element'}]
   })
-  const onThePage = drawn.map((one) => scaleBox(one.box, input.origin, input.scale))
+  const onThePage = drawn.map((one) => scaleBox(one.box, input.origin, input.pageScale))
   const inTheDesign = readEveryNode(region)
     .filter((node) => node.kind === TEXT_KIND)
-    .map((node) => scaleBox(node.box, designOrigin, input.scale))
+    .map((node) => scaleBox(node.box, designOrigin, input.designScale))
   return {
     read: 'boxes',
     inPicture: [...onThePage, ...inTheDesign],
@@ -478,37 +541,43 @@ export const readTextRegions = (input: {
 }
 
 export const readSideFrames = (input: {
-  readonly frames: readonly Framed[]
+  readonly paired: PairedFrames
   readonly origin: Point
   readonly pageScale: number
   readonly fom: Tree<FomNode> | null
   readonly region: string
   readonly designScale: number
-}): readonly SideFrame[] => {
+}): SideFrames => {
   const tree = input.fom
-  if (tree === null) return []
+  if (tree === null) return {read: 'unread', reason: FRAMES_DESIGN_UNREAD}
   const region = readNode(tree, input.region)
-  if (region === undefined) return []
+  if (region === undefined) return {read: 'unread', reason: FRAMES_REGION_UNSTATED}
   const origin = {x: region.box.x, y: region.box.y}
-  return input.frames.flatMap((frame): readonly SideFrame[] => {
-    const design = readNode(tree, frame.design.key)
-    if (design === undefined) return []
-    return [
-      {
-        target: frame.target,
-        design: frame.design,
-        box: frame.box,
-        inPage: scaleBox(frame.box, input.origin, input.pageScale),
-        inDesign: scaleBox(design.box, origin, input.designScale),
-      },
-    ]
-  })
+  const stated = input.paired.frames.map((frame) => ({frame, design: readNode(tree, frame.design.key)}))
+  return {
+    read: 'frames',
+    unmeasured: input.paired.unmeasured,
+    frames: stated.flatMap(({frame, design}): readonly SideFrame[] =>
+      design === undefined
+        ? []
+        : [
+            {
+              target: frame.target,
+              design: frame.design,
+              box: frame.box,
+              inPage: scaleBox(frame.box, input.origin, input.pageScale),
+              inDesign: scaleBox(design.box, origin, input.designScale),
+            },
+          ],
+    ),
+    unstated: stated.flatMap(({frame, design}) => (design === undefined ? [frame.design] : [])),
+  }
 }
 
 export const readPairedFrames = (input: {
   readonly pairs: readonly Edge[]
   readonly dom: Tree<DomNode>
-}): readonly Framed[] => pairedFrames(input).map(({frame}) => frame)
+}): PairedFrames => ({frames: pairedFrames(input).map(({frame}) => frame), unmeasured: unmeasuredPairs(input)})
 
 export const readAssetCandidates = (input: {
   readonly pairs: readonly Edge[]
