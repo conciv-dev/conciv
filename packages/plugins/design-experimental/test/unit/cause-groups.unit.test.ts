@@ -79,6 +79,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
         named: [],
         places: [],
         pixels: TOOK_NO_SHOT,
+        dom: null,
       }),
     )
 
@@ -147,6 +148,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
         named: [],
         places: [],
         pixels: TOOK_NO_SHOT,
+        dom: null,
       }),
     )
     expect(

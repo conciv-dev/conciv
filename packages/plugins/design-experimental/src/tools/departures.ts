@@ -1,7 +1,10 @@
+import {movedTo, readDisplaced} from '../check/displaced.js'
 import {HintSchema, type Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Edge} from '../model/edge.js'
 import type {Revision} from '../model/mapping.js'
+import type {DomNode} from '../model/nodes.js'
+import type {Tree} from '../model/tree.js'
 import type {Ref} from '../model/ref.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {
@@ -184,6 +187,7 @@ export const readDepartures = (input: {
   readonly named: readonly Edge[]
   readonly places: readonly SourcedTarget[]
   readonly pixels: Looked
+  readonly dom: Tree<DomNode> | null
 }): readonly Departure[] => {
   const paired = pairedEdges(input.pairs)
   const sources = namedEdges(input.named)
@@ -198,7 +202,16 @@ export const readDepartures = (input: {
       const place = placedAt({hint, places})
       const ballots = ballotsBehind({route: input.route, revision: input.revision, design: design.key})
       const source = sources.get(design.key)
-      const common = {design, interval: at.interval, width: at.width, hint, place, ballots}
+      const common = {
+        design,
+        stated: design,
+        displaced: null,
+        interval: at.interval,
+        width: at.width,
+        hint,
+        place,
+        ballots,
+      }
       const deltas = scored.get(hint)
       if (deltas === undefined) {
         const named = pairedAt(hint)
@@ -212,13 +225,22 @@ export const readDepartures = (input: {
           },
         ]
       }
-      return deltas.map((delta) => ({
-        ...common,
-        says: saidBy(delta),
-        pairing: pairingBehind({page: delta.pair, source}),
-        pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key}),
-        assets: picturesBehind({route: input.route, revision: input.revision, page: delta.pair.right.key}),
-      }))
+      return deltas.map((delta) => {
+        const displaced = readDisplaced({
+          at: {design, page: delta.pair.right},
+          read: {pixels: input.pixels, dom: input.dom, pairs: input.pairs},
+        })
+        const mover = movedTo(displaced)
+        return {
+          ...common,
+          design: mover?.design ?? design,
+          displaced,
+          says: saidBy(delta),
+          pairing: pairingBehind({page: delta.pair, source}),
+          pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key}),
+          assets: picturesBehind({route: input.route, revision: input.revision, page: delta.pair.right.key}),
+        }
+      })
     })
   })
 }

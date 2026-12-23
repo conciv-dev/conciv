@@ -996,6 +996,7 @@ const runDesign = (spoken: Spoken) =>
       named: mapping.edges,
       places,
       pixels: TOOK_NO_SHOT,
+      dom: first?.dom ?? null,
     })
     const held = (yield* db
       .select()
