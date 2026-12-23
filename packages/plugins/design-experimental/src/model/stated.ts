@@ -3,6 +3,8 @@ import type {Ref} from './ref.js'
 
 export type Agreement = 'agrees' | 'differs' | 'unstated'
 
+export type Read = 'declared' | 'measured'
+
 export type Spacing = {
   readonly inside: number
   readonly around: number
@@ -22,7 +24,7 @@ export type Stated = {
   readonly property: string
   readonly spacing: {readonly design: Spacing; readonly page: Spacing} | null
   readonly inset: {readonly design: Spacing; readonly page: Spacing} | null
-  readonly size: {readonly design: number; readonly page: number} | null
+  readonly size: {readonly design: number; readonly page: number; readonly read: Read} | null
   readonly share: {readonly design: number; readonly page: number} | null
   readonly separation: {readonly design: number; readonly page: number; readonly apart: number} | null
   readonly paint: {

@@ -17,7 +17,7 @@ import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {castPlaces, type CssomNode, type DomNode, type FomNode, type FomShadow, type Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Surface} from '../model/paint.js'
-import type {Agreement, Spacing, Stated, StatedTree} from '../model/stated.js'
+import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
 import {readLengthPx} from '../vocabulary/css-harvest.js'
@@ -32,6 +32,10 @@ type Parented<N> = {readonly children: readonly N[]}
 
 const readKeys = <N>(tree: Tree<N>): ReadonlyMap<N, string> =>
   new Map(Object.entries(tree.byKey).map(([key, node]): [N, string] => [node, key]))
+
+const DECLARED: Read = 'declared'
+
+const MEASURED: Read = 'measured'
 
 const readParents = <N extends Parented<N>>(tree: Tree<N>): ReadonlyMap<string, N> => {
   const keys = readKeys(tree)
@@ -163,7 +167,7 @@ const statedType = (input: {
       property: FONT_SIZE,
       spacing: null,
       inset: null,
-      size: {design: stated, page: built},
+      size: {design: stated, page: built, read: DECLARED},
       separation: null,
       paint: null,
       words: null,
@@ -193,7 +197,7 @@ const statedRadius = (input: {
         property: cornerProperty(corner),
         spacing: null,
         inset: null,
-        size: {design, page},
+        size: {design, page, read: DECLARED},
         separation: null,
         paint: null,
         words: null,
@@ -223,7 +227,7 @@ const statedGapLength = (input: {
       property: STATED_GAP,
       spacing: null,
       inset: null,
-      size: {design: layout.gap, page},
+      size: {design: layout.gap, page, read: MEASURED},
       separation: null,
       paint: null,
       words: null,
@@ -251,7 +255,7 @@ const statedSmallestChild = (input: {
       property: SMALLEST_CHILD_WIDTH,
       spacing: null,
       inset: null,
-      size: {design: smallest, page: input.dom.box.w / children},
+      size: {design: smallest, page: input.dom.box.w / children, read: MEASURED},
       separation: null,
       paint: null,
       words: null,
@@ -277,7 +281,7 @@ const statedFixed = (input: {
             property: one.axis,
             spacing: null,
             inset: null,
-            size: {design: input.node.box[one.dim], page: input.dom.box[one.dim]},
+            size: {design: input.node.box[one.dim], page: input.dom.box[one.dim], read: MEASURED},
             separation: null,
             paint: null,
             words: null,
@@ -375,7 +379,7 @@ const statedStroke = (input: {
       property: borderWidthProperty(side),
       spacing: null,
       inset: null,
-      size: {design: stroke.sides?.[side] ?? stroke.weight, page: width},
+      size: {design: stroke.sides?.[side] ?? stroke.weight, page: width, read: DECLARED},
       separation: null,
       paint: null,
       words: null,
@@ -448,7 +452,7 @@ const statedShadow = (input: {
       property: BOX_SHADOW_PROPERTY,
       spacing: null,
       inset: null,
-      size: apart,
+      size: {...apart, read: DECLARED},
       separation: null,
       paint: null,
       words: null,
@@ -590,18 +594,20 @@ export type Shares = {readonly design: number; readonly page: number}
 export const shareAt = (input: {readonly stated: StatedTree; readonly key: string}): Shares | null =>
   input.stated.byPage[input.key]?.[FILLED_SHARE]?.share ?? null
 
-export type Lengths = {readonly design: number; readonly page: number}
+export type Lengths = {readonly design: number; readonly page: number; readonly read: Read}
+
+export type DesignLength = {readonly px: number; readonly read: Read}
 
 export const designLengthAt = (input: {
   readonly stated: StatedTree
   readonly key: string
   readonly property: string
-}): number | null => {
+}): DesignLength | null => {
   const one = input.stated.byPage[input.key]?.[input.property]
   if (one === undefined) return null
-  if (one.size !== null) return one.size.design
-  if (one.inset !== null) return one.inset.design.around
-  if (one.spacing !== null) return one.spacing.design.inside
+  if (one.size !== null) return {px: one.size.design, read: one.size.read}
+  if (one.inset !== null) return {px: one.inset.design.around, read: DECLARED}
+  if (one.spacing !== null) return {px: one.spacing.design.inside, read: MEASURED}
   return null
 }
 
@@ -618,8 +624,8 @@ export const lengthAt = (input: {
 }): Lengths | null => {
   const one = input.stated.byPage[input.key]?.[input.property]
   if (one === undefined) return null
-  if (one.inset !== null) return {design: one.inset.design.around, page: one.inset.page.around}
-  if (one.spacing !== null) return {design: one.spacing.design.inside, page: one.spacing.page.inside}
+  if (one.inset !== null) return {design: one.inset.design.around, page: one.inset.page.around, read: DECLARED}
+  if (one.spacing !== null) return {design: one.spacing.design.inside, page: one.spacing.page.inside, read: MEASURED}
   return null
 }
 

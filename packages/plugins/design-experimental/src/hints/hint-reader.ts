@@ -40,6 +40,7 @@ import {
   type Insets,
 } from '../model/geometry.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
+import type {Read} from '../model/stated.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {
   castPlaces,
@@ -59,7 +60,7 @@ import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
 import {readOwnPaint, readPainter, type PaintedBy} from './painted-by.js'
 import {readSetup} from './setup.js'
-import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import type {Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
@@ -96,6 +97,8 @@ export const readPagePartners = (mapping: Mapping): ReadonlyMap<string, Partnere
 const SHARE_BAND = Number.parseFloat(MEASURED_TOLERANCES.areaOverlapPercent) / PERCENT
 
 const {lengthPx} = MEASURED_TOLERANCES
+
+const AUTHORED_PX = lengthFloor('declared')
 
 const keysOfTree = (tree: Tree<FomNode>): ReadonlyMap<FomNode, string> =>
   new Map(Object.entries(tree.byKey).map(([key, node]): [FomNode, string] => [node, key]))
@@ -443,16 +446,18 @@ const statedPad = (style: CssomNode | null, side: InsetSide): number | null => {
   return value === undefined ? null : readLengthPx(value)
 }
 
+type ObservedPad = {readonly px: number; readonly read: Read}
+
 const observedPad = (input: {
   readonly style: CssomNode | null
   readonly side: InsetSide
   readonly insets: Insets | null
   readonly tellable: ReadonlySet<InsetSide>
-}): number | null => {
+}): ObservedPad | null => {
   const stated = statedPad(input.style, input.side)
-  if (stated !== null) return stated
+  if (stated !== null) return {px: stated, read: 'declared'}
   if (input.insets === null || !input.tellable.has(input.side)) return null
-  return input.insets[input.side]
+  return {px: input.insets[input.side], read: 'measured'}
 }
 
 const containsItsChildren = (insets: Insets): boolean => INSET_SIDES.every((side) => insets[side] >= -lengthPx)
@@ -491,7 +496,7 @@ const readPad = (input: {
     const want = wanted[side]
     if (want === null) return []
     const observed = observedPad({style: input.style, side, insets, tellable})
-    if (observed === null || Math.abs(observed - want) <= lengthPx) return []
+    if (observed === null || Math.abs(observed.px - want) <= lengthFloor(observed.read)) return []
     const amounted: Amounted | null = want === NO_LENGTH ? {amount: ABSENT} : resolve(`padding-${side}`, want)
     return [[side, amounted] as const]
   })
@@ -602,7 +607,7 @@ const readType = (input: {
 }): readonly Hint[] => {
   const stated = input.node.text?.typography.size ?? null
   const built = readTypeSize(input.style)
-  if (stated === null || built === null || Math.abs(built - stated) <= lengthPx) return []
+  if (stated === null || built === null || Math.abs(built - stated) <= AUTHORED_PX) return []
   const amounted = readAmounted({
     resolved: input.reading.resolver.resolve({
       value: {property: FONT_SIZE, px: stated},
@@ -678,11 +683,11 @@ type StatedCorner = {readonly corner: Corner; readonly px: number}
 const departsAt = (input: {readonly stated: Corners; readonly built: Corners; readonly corner: Corner}): boolean => {
   const design = input.stated[input.corner]
   const page = input.built[input.corner]
-  return design !== null && page !== null && Math.abs(page - design) > lengthPx
+  return design !== null && page !== null && Math.abs(page - design) > AUTHORED_PX
 }
 
 const sameAmount = (named: readonly StatedCorner[], first: StatedCorner): boolean =>
-  named.every((one) => Math.abs(one.px - first.px) <= lengthPx)
+  named.every((one) => Math.abs(one.px - first.px) <= AUTHORED_PX)
 
 const readRounded = (input: {
   readonly reading: HintReading
@@ -1068,7 +1073,7 @@ const readStroke = (input: {
   const unread = () => [strokeUnread({target: input.target, design: input.design, stroke})]
   const page = readPageStroke(input.style)
   if (page === null) return unread()
-  const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > lengthPx)
+  const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > AUTHORED_PX)
   if (!weights && !colourDeparts({stroke, page})) return []
   const colour = readSolidComponents(stroke.paints)
   if (colour === null) return unread()
@@ -1147,7 +1152,7 @@ const shadowDeparts = (input: {readonly shadow: FomShadow; readonly page: PageSh
   const {lengths} = input.page
   if (lengths.length < SHADOW_PARTS) return true
   const stated = castPlaces(input.shadow)
-  if (stated.some((px, at) => px !== UNSTATED && Math.abs(px - (lengths[at] ?? NO_LENGTH)) > lengthPx)) return true
+  if (stated.some((px, at) => px !== UNSTATED && Math.abs(px - (lengths[at] ?? NO_LENGTH)) > AUTHORED_PX)) return true
   const {colour} = input.page
   if (colour === null || readLab(colour) === null) return false
   return scoreColor({design: readComponents(input.shadow.color), page: colour, surface: EDGE}) === 'differs'
