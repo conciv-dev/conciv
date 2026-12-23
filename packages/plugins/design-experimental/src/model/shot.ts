@@ -15,7 +15,7 @@ export type Shot = {
   readonly scale: number
 }
 
-export type Size = {readonly width: number; readonly height: number}
+type Size = {readonly width: number; readonly height: number}
 
 export const readPngSize = (bytes: Uint8Array): Size | null => {
   if (bytes.length < HEADER_BYTES) return null

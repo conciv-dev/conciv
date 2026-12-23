@@ -1,4 +1,5 @@
 import {Buffer} from 'node:buffer'
+import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
@@ -13,7 +14,7 @@ import type {Tree} from '../../src/model/tree.js'
 import {edgeStanding, reviveMapping, type Mapping} from '../../src/model/mapping.js'
 import type {RunFacts} from '../../src/model/run.js'
 import type {SeenNode} from '../../src/store/seen.js'
-import {writePng} from '../../src/raster/raster.js'
+import {readPng, writePng} from '../../src/raster/raster.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {DesignSource} from '../../src/services/design-source.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
@@ -301,6 +302,9 @@ describe('the page comes down to the scale the design door exported at, rather t
       }),
   })
 
+  const THE_REGION_ITSELF = (): Tree<FomNode> =>
+    designWhoseRegionIs(DESIGN.node, {x: NONE, y: NONE, w: STATED_WIDE, h: STATED_WIDE})
+
   const looked = (input: {
     readonly directory: string
     readonly block: 'before' | 'after'
@@ -375,6 +379,7 @@ describe('the page comes down to the scale the design door exported at, rather t
         wide: STATED_WIDE,
         askedOfTheDesign,
         askedOfThePage,
+        fom: THE_REGION_ITSELF(),
       }),
     )
 
@@ -410,7 +415,7 @@ describe('the page comes down to the scale the design door exported at, rather t
         box: expect.objectContaining({x: 0, y: 0}),
         pixels: CEILING * CEILING,
         differing: NONE,
-        excluded: null,
+        excluded: NONE,
         pictures: {
           pictured: 'crops',
           page: expect.any(String),
@@ -448,6 +453,7 @@ describe('the page comes down to the scale the design door exported at, rather t
         wide: STATED_WIDE,
         askedOfTheDesign: [],
         askedOfThePage: [],
+        fom: THE_REGION_ITSELF(),
       }),
     )
 
@@ -701,5 +707,278 @@ describe('the page comes down to the scale the design door exported at, rather t
       'a comparison whose boxes name no part of the picture is no comparison at all',
     ).toBeNull()
     expect(elsewhere.kept, 'a pass that compared nothing keeps no picture of it either').toEqual([])
+  })
+})
+
+describe('a crop names its own side: each side of a pair is cut at the box its own picture states for it', () => {
+  const SIDE = 64
+
+  const CHANNELS = 4
+
+  const OPAQUE = 255
+
+  const BLACK = 0
+
+  const DARK = 128
+
+  const NONE = 0
+
+  const ONE = 1
+
+  const ROUTE = '/chal1-figma3'
+
+  const DESIGN = {file: 'figma3-tagged-nodes', node: '0:3'}
+
+  const PAGE = {route: ROUTE, tab: BrowserTab.shape.id.parse('tab_9535e222-f724-48ac-8009-4c90c14ac2ed')}
+
+  const TARGET = {model: 'dom', key: '1'} as const
+
+  const DESIGN_ORIGIN = {x: 100, y: 200}
+
+  const PROJECT = '/repo'
+
+  const STORED = {route: ROUTE, design: {file: DESIGN.file, node: DESIGN.node}}
+
+  const RED = 0.299
+
+  const GREEN = 0.587
+
+  const BLUE = 0.114
+
+  const AT_GREEN = 1
+
+  const AT_BLUE = 2
+
+  const AT_ALPHA = 3
+
+  type Placed = {readonly key: string; readonly inPage: Box; readonly inDesign: Box}
+
+  const PLACED: readonly Placed[] = [
+    {key: 'badge', inPage: {x: 10, y: 12, w: 20, h: 10}, inDesign: {x: 10, y: 2, w: 20, h: 10}},
+    {key: 'title', inPage: {x: 4, y: 40, w: 30, h: 8}, inDesign: {x: 9, y: 40, w: 30, h: 8}},
+    {key: 'price', inPage: {x: 36, y: 20, w: 12, h: 12}, inDesign: {x: 36, y: 20, w: 12, h: 12}},
+    {key: 'rule', inPage: {x: 2, y: 54, w: 40, h: 4}, inDesign: {x: 20, y: 50, w: 40, h: 4}},
+  ]
+
+  const OFF_THE_EDGE: Placed = {
+    key: 'offEdge',
+    inPage: {x: 20, y: 24, w: 14, h: 6},
+    inDesign: {x: -6, y: 24, w: 14, h: 6},
+  }
+
+  const painted = (boxes: readonly Box[]): Uint8Array => {
+    const data = new Uint8Array(SIDE * SIDE * CHANNELS).fill(OPAQUE)
+    for (const box of boxes)
+      for (let y = box.y; y < box.y + box.h; y += ONE)
+        for (let x = box.x; x < box.x + box.w; x += ONE) {
+          if (x < NONE || y < NONE || x >= SIDE || y >= SIDE) continue
+          const at = (y * SIDE + x) * CHANNELS
+          data[at] = BLACK
+          data[at + AT_GREEN] = BLACK
+          data[at + AT_BLUE] = BLACK
+        }
+    return writePng({width: SIDE, height: SIDE, data})
+  }
+
+  const inkBox = (bytes: Uint8Array): Box | null => {
+    const picture = readPng(bytes)
+    if (picture === null) return null
+    let left = picture.width
+    let top = picture.height
+    let right = NONE
+    let bottom = NONE
+    for (let y = NONE; y < picture.height; y += ONE)
+      for (let x = NONE; x < picture.width; x += ONE) {
+        const at = (y * picture.width + x) * CHANNELS
+        const luma =
+          RED * (picture.data[at] ?? NONE) +
+          GREEN * (picture.data[at + AT_GREEN] ?? NONE) +
+          BLUE * (picture.data[at + AT_BLUE] ?? NONE)
+        if ((picture.data[at + AT_ALPHA] ?? NONE) === NONE || luma >= DARK) continue
+        left = Math.min(left, x)
+        top = Math.min(top, y)
+        right = Math.max(right, x + ONE)
+        bottom = Math.max(bottom, y + ONE)
+      }
+    return right <= left || bottom <= top ? null : {x: left, y: top, w: right - left, h: bottom - top}
+  }
+
+  const pairedTo = (key: string): Edge => ({
+    kind: 'fom-dom',
+    left: {model: 'fom', key},
+    right: {model: 'dom', key},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  })
+
+  const seen = (model: SeenNode['model'], key: string): SeenNode => ({
+    model,
+    key,
+    parentKey: null,
+    name: key,
+    box: {x: NONE, y: NONE, w: 10, h: 10},
+    text: null,
+    fingerprint: null,
+    appearance: null,
+    unitKey: null,
+  })
+
+  const RUN: RunFacts = {
+    strategies: {
+      nearness: 'normalized-gaussian-wasserstein',
+      assignment: 'jonker-volgenant',
+      text: 'blind',
+      structure: 'flat-assignment',
+      naming: 'scored-label',
+    },
+    tolerances: MEASURED_TOLERANCES,
+    band: MEASURED_BAND,
+    designHash: 'design-hash',
+    pageHash: 'page-hash',
+    timings: {designMs: 1, measureMs: 2, pairMs: 3, totalMs: 6},
+    traceId: 'trace',
+    widthProbes: 4,
+  }
+
+  const inTheDesignPicture = (one: Placed): Box => ({
+    x: one.inDesign.x + DESIGN_ORIGIN.x,
+    y: one.inDesign.y + DESIGN_ORIGIN.y,
+    w: one.inDesign.w,
+    h: one.inDesign.h,
+  })
+
+  const looked = (input: {readonly directory: string; readonly placed: readonly Placed[]}) =>
+    Effect.gen(function* lookAtThePairs() {
+      const {placed} = input
+      const pairs = placed.map((one) => pairedTo(one.key))
+      const mapping: Mapping = reviveMapping({
+        edges: [...pairs],
+        standings: pairs.map((edge) => ({at: edgeStanding(edge), standing: {state: 'matched', edge, runs: 1}})),
+        revision: 'r1',
+        fingerprints: null,
+      })
+      const store = yield* MappingStore
+      const revision = yield* store.write({
+        ...STORED,
+        mapping,
+        observation: 'w1280',
+        nodes: [seen('dom', TARGET.key), ...placed.flatMap((one) => [seen('fom', one.key), seen('dom', one.key)])],
+        run: RUN,
+        said: null,
+      })
+      return yield* readPixels({
+        session: SessionId.make('ses_corpus'),
+        page: PAGE,
+        design: DESIGN,
+        region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
+        statedWidth: SIDE,
+        target: TARGET,
+        fom: designWhoseRegionIs(
+          DESIGN.node,
+          {...DESIGN_ORIGIN, w: SIDE, h: SIDE},
+          placed.map((one) => ({key: one.key, box: inTheDesignPicture(one)})),
+        ),
+        dom: pageWhoseRegionIs(
+          TARGET.key,
+          {x: NONE, y: NONE, w: SIDE, h: SIDE},
+          placed.map((one) => ({key: one.key, box: one.inPage})),
+        ),
+        revision,
+        pairs,
+        tolerances: MEASURED_TOLERANCES,
+        deadline: SHOT_DEADLINE,
+      })
+    }).pipe(
+      Effect.provideService(
+        PageShots,
+        pageShots({
+          byId: () =>
+            Effect.succeed({
+              id: PAGE.tab,
+              url: `https://app.test${ROUTE}`,
+              title: 'Corpus',
+              focused: true,
+              visible: true,
+            }),
+          operate: () =>
+            Effect.succeed({
+              image: Buffer.from(painted(input.placed.map((one) => one.inPage))).toString('base64'),
+              scale: ONE,
+              devicePixelRatio: ONE,
+            }),
+        }),
+      ),
+      Effect.provideService(DesignSource, {
+        read: corpusDesignSource.read,
+        shoot: () =>
+          Effect.succeed({
+            shot: {
+              bytes: painted(input.placed.map((one) => one.inDesign)),
+              width: SIDE,
+              height: SIDE,
+              scale: ONE,
+            },
+          }),
+      }),
+      Effect.provide(
+        Layer.merge(mappingStoreLayer(PROJECT), imageStoreLayer(join(input.directory, 'store'))).pipe(
+          Layer.provideMerge(Layer.merge(storeDbLayer(join(input.directory, 'store')), celLayer)),
+          Layer.provideMerge(NodeFileSystem.layer),
+        ),
+      ),
+      Effect.scoped,
+      Effect.orDie,
+    )
+
+  it('crops a pair whose design node sits elsewhere in its own frame to the same element on both sides, which one box over both pictures does not', async () => {
+    const directory = tempDir('design-pixels-in-register-')
+    const seenPixels = await Effect.runPromise(looked({directory, placed: PLACED}))
+    const folder = join(directory, 'store', 'images')
+    const held = await Promise.all(
+      seenPixels.pairs.map(async (one) => {
+        if (one.pictures.pictured !== 'crops') return {key: one.design.key, page: null, design: null}
+        return {
+          key: one.design.key,
+          page: inkBox(await readFile(join(folder, `${one.pictures.page}.png`))),
+          design: inkBox(await readFile(join(folder, `${one.pictures.design}.png`))),
+        }
+      }),
+    )
+
+    expect(
+      seenPixels.pairs.map((one) => one.design.key),
+      'every pair both sides state a box for is read',
+    ).toEqual(PLACED.map((one) => one.key))
+    expect(
+      held.map((one) => [one.key, one.page, one.design]),
+      'the ink of the page crop and the ink of the design crop sit at the same place in each, because each side was cut where its own picture states the node',
+    ).toEqual(
+      PLACED.map((one) => [
+        one.key,
+        {x: NONE, y: NONE, w: one.inPage.w, h: one.inPage.h},
+        {x: NONE, y: NONE, w: one.inPage.w, h: one.inPage.h},
+      ]),
+    )
+  })
+
+  it('keeps no crop of a pair whose design box falls outside the design picture, and says why, rather than keeping two crops a reader cannot set side by side', async () => {
+    const seenPixels = await Effect.runPromise(
+      looked({directory: tempDir('design-pixels-off-the-edge-'), placed: [...PLACED, OFF_THE_EDGE]}),
+    )
+    const offTheEdge = seenPixels.pairs.find((one) => one.design.key === OFF_THE_EDGE.key)
+
+    expect(offTheEdge?.pictures.pictured, 'a pair that cannot be cut on one grid keeps neither crop').toBe('unread')
+    expect(
+      offTheEdge?.pictures.pictured === 'unread' ? offTheEdge.pictures.reason : '',
+      'the reason names the box and the picture it falls outside of',
+    ).toContain('falls outside')
+    expect(
+      seenPixels.pairs.filter((one) => one.pictures.pictured === 'crops').map((one) => one.design.key),
+      'the pairs that can be cut at two boxes are kept as before',
+    ).toEqual(PLACED.map((one) => one.key))
   })
 })

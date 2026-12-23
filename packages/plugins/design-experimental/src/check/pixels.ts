@@ -1,6 +1,7 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, Result} from 'effect'
 import type {Edge} from '../model/edge.js'
+import type {Box} from '../model/geometry.js'
 import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Shot} from '../model/shot.js'
@@ -27,23 +28,22 @@ import type {
   Region,
 } from '../tools/schemas.js'
 import {
+  atOneScale,
   readImageLevels,
   readPairedFrames,
   readSideFrames,
   readTextRegions,
-  type Framed,
+  sayWhatNoCropWasCutFor,
   type Look,
   type Looking,
   type PairReading,
-  type SideFrame,
+  type SideFrames,
 } from './image-levels.js'
 import type {Compare, Mask} from './renders.js'
 
 const SHOT: LookLevel = 'shot'
 
 const SHOT_SCALE = 1
-
-const AT_ONE_SCALE = 0.01
 
 const THOUSANDTHS = 1000
 
@@ -76,6 +76,19 @@ const DIFFERENCE_ROLE: LookRole = 'difference'
 const UNCROPPED =
   'the box the pair was read at falls outside the pictures the comparison covered, so nothing was cropped'
 
+const sized = (one: Pixels): string => `${String(one.width)} by ${String(one.height)}`
+
+const boxSaid = (box: Box): string => `${String(box.w)} by ${String(box.h)} at ${String(box.x)}, ${String(box.y)}`
+
+const holdsTheBox = (input: {readonly box: Box; readonly picture: Pixels}): boolean =>
+  input.box.x >= NOTHING &&
+  input.box.y >= NOTHING &&
+  input.box.x + input.box.w <= input.picture.width &&
+  input.box.y + input.box.h <= input.picture.height
+
+const sayTheDesignBoxFallsOutside = (input: {readonly box: Box; readonly picture: Pixels}): string =>
+  `the design picture is ${sized(input.picture)} pixels and the box this pair names in it is ${boxSaid(input.box)}, which falls outside, so a crop cut there would picture somewhere else: the two sides of this pair cannot be put on one grid, and no crop of it was kept rather than two a reader cannot set side by side`
+
 const UNWEIGHED =
   'the levels weighed no pixels of this region, so nothing is known about how much of it the boxes of text-bearing nodes cover'
 
@@ -100,9 +113,6 @@ export const maskedBy =
   }
 
 const roughly = (scale: number): string => String(Math.round(scale * THOUSANDTHS) / THOUSANDTHS)
-
-const atOneScale = (page: number, design: number): boolean =>
-  Math.abs(page - design) <= Math.max(page, design) * AT_ONE_SCALE
 
 const sayScales = (input: {
   readonly page: Shot
@@ -172,11 +182,20 @@ const keepCrops = (input: {
 }): Effect.Effect<Pictured> =>
   Effect.gen(function* cropThem() {
     const {pictures, reading, store} = input
-    const cut = (from: Pixels) => createRaster(from).crop(reading.inPicture)
-    const page = cut(pictures.page)
+    const {cut} = reading
+    if (cut.sides === 'page') return {pictured: 'unread', reason: cut.reason}
+    const page = createRaster(pictures.page).crop(cut.inPage)
     if (page.width === NOTHING || page.height === NOTHING) return {pictured: 'unread', reason: UNCROPPED}
-    const design = cut(pictures.design)
-    const difference = cut(pictures.difference)
+    if (!holdsTheBox({box: cut.inDesign, picture: pictures.design})) {
+      const reason = sayTheDesignBoxFallsOutside({box: cut.inDesign, picture: pictures.design})
+      yield* Log.warn(
+        'design read a pair whose two sides cannot be cut on one grid, so the finding there carries no picture',
+        {...input.at, node: reading.target.key, cause: reason},
+      )
+      return {pictured: 'unread', reason}
+    }
+    const design = createRaster(pictures.design).crop(cut.inDesign)
+    const difference = createRaster(pictures.difference).crop(cut.inPage)
     const names = (role: LookRole) =>
       ({
         of: 'run',
@@ -213,6 +232,17 @@ const keepCrops = (input: {
     }
   })
 
+const sayNoCropWasCut = (input: {readonly at: Said; readonly frames: SideFrames}): Effect.Effect<void> =>
+  Effect.forEach(
+    sayWhatNoCropWasCutFor(input.frames),
+    (reason) =>
+      Log.info('design cut no crop for some of the pairs of this region, and what it did compare stands', {
+        ...input.at,
+        reason,
+      }),
+    {discard: true},
+  )
+
 const comparedLooked = (input: {
   readonly store: ImageStore
   readonly at: Said
@@ -222,14 +252,15 @@ const comparedLooked = (input: {
   readonly origin: {readonly x: number; readonly y: number}
   readonly taken: {readonly page: Shot; readonly design: Shot}
   readonly pictures: {readonly page: Pixels; readonly design: Pixels}
-  readonly frames: readonly Framed[]
+  readonly frames: SideFrames
   readonly dom: Tree<DomNode>
   readonly fom: Tree<FomNode> | null
+  readonly pageScale: number
   readonly designScale: number
   readonly tolerances: Tolerances
 }): Effect.Effect<Looked> =>
   Effect.gen(function* compareThem() {
-    const {at, designScale, pictures, region, revision, store, tolerances} = input
+    const {at, designScale, pageScale, pictures, region, revision, store, tolerances} = input
     const deltaE2000 = tolerances.color.provisionalTextAndEdgeDeltaE2000
     const difference = comparePixels({page: pictures.page, design: pictures.design, deltaE2000})
     const digests = yield* keepPictures({
@@ -245,20 +276,22 @@ const comparedLooked = (input: {
       level: SHOT,
       at: input.target,
       origin: input.origin,
-      frames: input.frames,
+      frames: input.frames.frames,
       text: readTextRegions({
         dom: input.dom,
         fom: input.fom,
         region: region.key,
         origin: input.origin,
-        scale: designScale,
+        pageScale,
+        designScale,
       }),
       taken: {
         took: 'rendered',
-        page: {bitmap: pictures.page, scale: designScale},
+        page: {bitmap: pictures.page, scale: pageScale},
         design: {bitmap: pictures.design, scale: designScale},
       },
     }
+    yield* sayNoCropWasCut({at, frames: input.frames})
     const looking = readImageLevels({looks: [look], compare: maskedBy(deltaE2000), tolerances})
     const cropped =
       difference === null
@@ -350,7 +383,7 @@ const cutApart = (input: {
   readonly target: Ref
   readonly taken: {readonly page: Shot; readonly design: Shot}
   readonly pictures: {readonly page: Pixels; readonly design: Pixels}
-  readonly frames: readonly SideFrame[]
+  readonly frames: SideFrames
   readonly reason: string
 }): Effect.Effect<Looked> =>
   Effect.gen(function* cutThem() {
@@ -364,6 +397,7 @@ const cutApart = (input: {
       design: input.taken.design,
       difference: null,
     })
+    yield* sayNoCropWasCut({at, frames: input.frames})
     const sides = yield* keepSides({
       store,
       at,
@@ -402,14 +436,16 @@ const keepSides = (input: {
   readonly region: Region
   readonly revision: Revision
   readonly pictures: {readonly page: Pixels; readonly design: Pixels}
-  readonly frames: readonly SideFrame[]
+  readonly frames: SideFrames
   readonly reason: string
 }): Effect.Effect<readonly LookedSide[]> =>
-  Effect.forEach(input.frames, (frame) =>
+  Effect.forEach(input.frames.frames, (frame) =>
     Effect.gen(function* keepOne() {
       const named = {target: frame.target, design: frame.design, box: frame.box}
+      if (frame.inDesign.states === 'nothing')
+        return {...named, pictures: {pictured: 'unread', reason: frame.inDesign.reason} satisfies Pictured}
       const page = createRaster(input.pictures.page).crop(frame.inPage)
-      const design = createRaster(input.pictures.design).crop(frame.inDesign)
+      const design = createRaster(input.pictures.design).crop(frame.inDesign.box)
       if (page.width === NOTHING || design.width === NOTHING || page.height === NOTHING || design.height === NOTHING)
         return {...named, pictures: {pictured: 'unread', reason: UNCROPPED} satisfies Pictured}
       const names = (role: LookRole) =>
@@ -533,6 +569,14 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     }),
   )
   if (Result.isFailure(decoded)) return yield* said(nothingLooked({reason: decoded.failure.message, at: target}), at)
+  const sideFrames = readSideFrames({
+    paired: readPairedFrames({pairs: input.pairs, dom}),
+    origin: {x: node.box.x, y: node.box.y},
+    pageScale,
+    fom: input.fom,
+    region: region.key,
+    designScale,
+  })
   if (uncomparable !== null)
     return yield* said(
       yield* cutApart({
@@ -543,14 +587,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
         target,
         taken: {page, design: shot},
         pictures: decoded.success,
-        frames: readSideFrames({
-          frames: readPairedFrames({pairs: input.pairs, dom}),
-          origin: {x: node.box.x, y: node.box.y},
-          pageScale,
-          fom: input.fom,
-          region: region.key,
-          designScale,
-        }),
+        frames: sideFrames,
         reason: uncomparable,
       }),
       at,
@@ -565,9 +602,10 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
       origin: {x: node.box.x, y: node.box.y},
       taken: {page, design: shot},
       pictures: decoded.success,
-      frames: readPairedFrames({pairs: input.pairs, dom}),
+      frames: sideFrames,
       dom,
       fom: input.fom,
+      pageScale,
       designScale,
       tolerances: input.tolerances,
     }),
