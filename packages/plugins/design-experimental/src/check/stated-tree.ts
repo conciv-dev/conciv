@@ -19,6 +19,7 @@ import type {Ref} from '../model/ref.js'
 import type {Surface} from '../model/paint.js'
 import type {Agreement, Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
+import {hasArea} from '../pairing/placement.js'
 import {readLengthPx} from '../vocabulary/css-harvest.js'
 
 const NONE = 0
@@ -94,7 +95,7 @@ export const BOX_SHADOW_PROPERTY = 'box-shadow'
 
 export const padProperty = (side: InsetSide): string => `padding-${side}`
 
-const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
+export const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
 
 const borderColourProperty = (side: InsetSide): string => `border-${side}-color`
 
@@ -200,6 +201,63 @@ const statedRadius = (input: {
       },
     ]
   })
+}
+
+export const STATED_GAP = 'stated-gap'
+
+const statedGapLength = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+}): readonly Stated[] => {
+  const layout = input.node.autoLayout
+  if (layout === null || layout.gap === null) return []
+  const page = pageGap(input.dom, layout.axis)
+  if (page === null) return []
+  return [
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'length',
+      property: STATED_GAP,
+      spacing: null,
+      inset: null,
+      size: {design: layout.gap, page},
+      separation: null,
+      paint: null,
+      words: null,
+      share: null,
+    },
+  ]
+}
+
+export const SMALLEST_CHILD_WIDTH = 'smallest-child-width'
+
+const statedSmallestChild = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+}): readonly Stated[] => {
+  const smallest = input.node.reflow?.minChildWidth ?? null
+  const children = input.dom.children.filter(hasArea).length
+  if (smallest === null || children === NONE) return []
+  return [
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'length',
+      property: SMALLEST_CHILD_WIDTH,
+      spacing: null,
+      inset: null,
+      size: {design: smallest, page: input.dom.box.w / children},
+      separation: null,
+      paint: null,
+      words: null,
+      share: null,
+    },
+  ]
 }
 
 const statedFixed = (input: {
@@ -480,6 +538,8 @@ export const readStated = (reading: StatedReading): StatedTree => {
         dom,
       }),
       ...statedShadow({design: edge.left, page: edge.right, node, style}),
+      ...statedSmallestChild({design: edge.left, page: edge.right, node, dom}),
+      ...statedGapLength({design: edge.left, page: edge.right, node, dom}),
     ]
     const axis = node.autoLayout?.axis
     const designParent = designParents.get(edge.left.key)
@@ -531,6 +591,25 @@ export const shareAt = (input: {readonly stated: StatedTree; readonly key: strin
   input.stated.byPage[input.key]?.[FILLED_SHARE]?.share ?? null
 
 export type Lengths = {readonly design: number; readonly page: number}
+
+export const designLengthAt = (input: {
+  readonly stated: StatedTree
+  readonly key: string
+  readonly property: string
+}): number | null => {
+  const one = input.stated.byPage[input.key]?.[input.property]
+  if (one === undefined) return null
+  if (one.size !== null) return one.size.design
+  if (one.inset !== null) return one.inset.design.around
+  if (one.spacing !== null) return one.spacing.design.inside
+  return null
+}
+
+export const keepsItsSmallestChild = (input: {readonly stated: StatedTree; readonly key: string}): boolean => {
+  const one = input.stated.byPage[input.key]?.[SMALLEST_CHILD_WIDTH]
+  if (one === undefined || one.size === null) return true
+  return one.size.page >= one.size.design
+}
 
 export const lengthAt = (input: {
   readonly stated: StatedTree

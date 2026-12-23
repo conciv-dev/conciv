@@ -12,7 +12,7 @@ import {
 } from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
-import type {Escape, EscapeDeparture} from './escape.js'
+import {namedVariable, NOTHING_NAMEABLE, type Authored, type Escape, type EscapeDeparture} from './escape.js'
 import type {Align, Bleed, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
@@ -179,16 +179,17 @@ const escapes = (input: {
   readonly target: Ref
   readonly design: Ref
   readonly property: string
-  readonly px: number
+  readonly states?: Authored
+  readonly built?: Authored
   readonly departure?: EscapeDeparture | null
-  readonly variable?: string | null
   readonly why: string
 }) =>
   ({
     kind: 'escape',
     ...input,
+    states: input.states ?? NOTHING_NAMEABLE,
+    built: input.built ?? NOTHING_NAMEABLE,
     departure: input.departure ?? null,
-    variable: input.variable ?? null,
   }) satisfies Escape
 
 const authoredCount = (input: {readonly name: string; readonly multiple: number}): string =>
@@ -198,11 +199,11 @@ const written = (form: string): boolean => form.trim() !== ''
 
 const readAmounted = (input: {
   readonly resolved: Resolved
+  readonly value: DesignValue
   readonly target: Ref
   readonly design: Ref
-  readonly property: string
 }): Amounted | null => {
-  const {resolved} = input
+  const {resolved, value} = input
   if (resolved.tier === 'token')
     return written(resolved.authored) ? {amount: {token: resolved.token, as: resolved.authored}} : null
   if (resolved.tier === 'utility') return written(resolved.className) ? {amount: {utility: resolved.className}} : null
@@ -212,13 +213,14 @@ const readAmounted = (input: {
     return {amount: {token: name, as: authoredCount({name, multiple: resolved.multiple})}}
   }
   if (resolved.tier === 'escape') {
-    if (resolved.px === NO_LENGTH) return null
+    if (!('px' in value) || value.px === NO_LENGTH) return null
     return {
       escape: escapes({
         target: input.target,
         design: input.design,
-        property: input.property,
-        px: resolved.px,
+        property: value.property,
+        states: resolved.states,
+        built: resolved.built,
         departure: resolved.departure,
         why: resolved.why,
       }),
@@ -239,13 +241,13 @@ const countsFromTheUnit = (hint: Hint): boolean => {
 
 const declareUnit = (input: {readonly unit: Unit; readonly target: Ref; readonly design: Ref}): Escape => {
   const {unit} = input
-  const left = unit.residuals.length === NOTHING ? '' : `, and does not explain ${unit.residuals.join('px, ')}px`
+  const left =
+    unit.residuals.length === NOTHING ? '' : `, and does not explain ${String(unit.residuals.length)} of them`
   return escapes({
     target: input.target,
     design: input.design,
     property: PROPOSED_UNIT,
-    px: unit.base,
-    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of ${unit.base}px${left}; declare ${PROPOSED_UNIT}: ${unit.base}px once at the root, and every spacing below is a count of it`,
+    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base${left}; declare ${PROPOSED_UNIT} once at the root as that base, which the design states and this finding does not repeat, and every spacing below is a count of it`,
   })
 }
 
@@ -292,7 +294,7 @@ export const readArrangement = (input: {
   return lines === ONCE ? 'row' : 'wrap'
 }
 
-export const fitsEveryChild = (input: {readonly dom: DomNode; readonly minChildWidth: number | null}): boolean => {
+const fitsEveryChild = (input: {readonly dom: DomNode; readonly minChildWidth: number | null}): boolean => {
   const min = input.minChildWidth
   if (min === null) return true
   const count = childrenWithArea(input.dom).length
@@ -304,16 +306,15 @@ const BECOMES: Readonly<Record<FomReflow['kind'], Arrangement>> = {stack: 'colum
 const whyItReads = (input: {
   readonly reflow: FomReflow
   readonly arranges: Arrangement
-  readonly width: number
   readonly count: number
   readonly roomy: boolean
 }): string => {
   const {kind, minChildWidth} = input.reflow
   if (!input.roomy)
-    return `the design states ${kind} once a child would go under ${minChildWidth}px, and at ${input.width}px the page lays its children out as a ${input.arranges}`
+    return `the design states ${kind} once a child would go under the smallest it states for one, and at the width this run read the page lays its children out as a ${input.arranges}`
   if (minChildWidth === null)
     return `the design states ${kind} without the width it holds from, so no measured width tells ${kind} from the ${input.arranges} the page lays out`
-  return `at ${input.width}px every one of the ${input.count} children still keeps ${minChildWidth}px, so this width is consistent with ${kind} and does not establish it, and the ${ARRANGEMENTS.length} arrangements are indistinguishable here`
+  return `every one of the ${input.count} children still keeps the smallest width the design states for one, so the width this run read is consistent with ${kind} and does not establish it, and the ${ARRANGEMENTS.length} arrangements are indistinguishable here`
 }
 
 const readReflow = (input: {
@@ -334,14 +335,13 @@ const readReflow = (input: {
     target: input.target,
     design: input.design,
     on: 'container',
-    at: minChildWidth === null ? null : Math.round(minChildWidth),
+    holds: minChildWidth === null ? 'states-no-smallest-child' : roomy ? 'keeps-it' : 'under-it',
     becomes,
     arranges,
     order: null,
     why: whyItReads({
       reflow: input.reflow,
       arranges,
-      width: input.dom.box.w,
       count: childrenWithArea(input.dom).length,
       roomy,
     }),
@@ -374,9 +374,9 @@ const readGap = (input: {
       dialect: input.reading.dialect,
       unit: input.reading.unit,
     }),
+    value: {property, px: wanted},
     target: input.target,
     design: input.design,
-    property,
   })
   if (amounted === null) return []
   const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - wanted) <= lengthPx
@@ -479,9 +479,9 @@ const readPad = (input: {
         dialect: input.reading.dialect,
         unit: input.reading.unit,
       }),
+      value: {property, px},
       target: input.target,
       design: input.design,
-      property,
     })
   const asked = INSET_SIDES.flatMap((side: InsetSide) => {
     const want = wanted[side]
@@ -605,9 +605,9 @@ const readType = (input: {
       dialect: input.reading.dialect,
       unit: input.reading.unit,
     }),
+    value: {property: FONT_SIZE, px: stated},
     target: input.target,
     design: input.design,
-    property: FONT_SIZE,
   })
   if (amounted === null) return []
   if ('escape' in amounted) return [amounted.escape]
@@ -618,7 +618,6 @@ const readType = (input: {
         target: input.target,
         design: input.design,
         property: FONT_SIZE,
-        px: stated,
         why: `the project answers ${FONT_SIZE} with ${amount}, a relation, and a type step is a token`,
       }),
     ]
@@ -705,9 +704,9 @@ const readRounded = (input: {
         dialect: input.reading.dialect,
         unit: input.reading.unit,
       }),
+      value: {property, px},
       target: input.target,
       design: input.design,
-      property,
     })
   const roundedBy = (px: number, property: string): Token | Escape | null => {
     const amounted = readAmount(px, property)
@@ -718,7 +717,6 @@ const readRounded = (input: {
         target: input.target,
         design: input.design,
         property,
-        px,
         why: `the project answers ${property} with ${amounted.amount}, a relation, and a corner radius is a token`,
       })
     return amounted.amount
@@ -784,9 +782,9 @@ const readFixedSize = (input: {
         dialect: input.reading.dialect,
         unit: input.reading.unit,
       }),
+      value: {property: axis, px},
       target: input.target,
       design: input.design,
-      property: axis,
     })
     if (amounted === null) return null
     if ('escape' in amounted) return amounted.escape
@@ -795,8 +793,7 @@ const readFixedSize = (input: {
         target: input.target,
         design: input.design,
         property: axis,
-        px,
-        why: `the project answers ${axis} with ${amounted.amount}, a relation, and a fixed ${axis} is a number`,
+        why: `the project answers ${axis} with ${amounted.amount}, a relation, and a fixed ${axis} names a step`,
       })
     return amounted.amount
   }
@@ -910,9 +907,9 @@ const readPaint = (input: {
         target: input.target,
         design: input.design,
         property,
-        px: resolved.px,
+        states: resolved.states,
+        built: resolved.built,
         departure: resolved.departure,
-        variable: fill.variable,
         why: resolved.why,
       }),
     ]
@@ -974,8 +971,8 @@ const strokeUnread = (input: {readonly target: Ref; readonly design: Ref; readon
     target: input.target,
     design: input.design,
     property: BORDER_WIDTH,
-    px: input.stroke.weight,
-    why: `the design states a ${input.stroke.weight}px stroke and the page was not read for ${BORDER_WIDTH} or ${BORDER_COLOR}, so neither a departure nor an agreement is established here`,
+    states: namedVariable(readSolidBinding(input.stroke.paints)),
+    why: `the design states a stroke and the page was not read for ${BORDER_WIDTH} or ${BORDER_COLOR}, so neither a departure nor an agreement is established here`,
   })
 
 const paintedEdge = (page: PageStroke): string | null =>
@@ -999,9 +996,9 @@ type Ask = {readonly reading: HintReading; readonly target: Ref; readonly design
 const asked = (ask: Ask, value: DesignValue): Amounted | null =>
   readAmounted({
     resolved: ask.reading.resolver.resolve({value, dialect: ask.reading.dialect, unit: ask.reading.unit}),
+    value,
     target: ask.target,
     design: ask.design,
-    property: value.property,
   })
 
 const namedAmount = (amounted: Amounted | null): Token | null => {
@@ -1150,7 +1147,7 @@ const whyNoShadowAmount = (input: {readonly reading: HintReading; readonly shado
   const {dialect, unit, resolver} = input.reading
   const refused = resolver.resolve({value: {property: BOX_SHADOW, px: input.shadow.blur}, dialect, unit})
   if (refused.tier === 'escape') return refused.why
-  return `the project writes no token or utility a ${input.shadow.layer} can state its blur of ${input.shadow.blur}px and its colour with`
+  return `the project writes no token or utility a ${input.shadow.layer} can state its blur and its colour with`
 }
 
 const readEffect = (input: {
@@ -1162,7 +1159,12 @@ const readEffect = (input: {
 }): readonly Hint[] => {
   const [shadow] = readShadows(input.node.effects)
   if (shadow === undefined) return []
-  const unsaid = {target: input.target, design: input.design, property: BOX_SHADOW, px: shadow.blur}
+  const unsaid = {
+    target: input.target,
+    design: input.design,
+    property: BOX_SHADOW,
+    states: namedVariable(shadow.color.token),
+  }
   const page = readPageShadow({style: input.style, layer: shadow.layer})
   if (typeof page === 'string') return [escapes({...unsaid, why: page})]
   if (!shadowDeparts({shadow, page})) return []
@@ -1207,9 +1209,9 @@ const readMedia = (input: {
       dialect: input.reading.dialect,
       unit: input.reading.unit,
     }),
+    value: {property: HEIGHT, px: node.box.h},
     target: input.target,
     design: input.design,
-    property: HEIGHT,
   })
   const media: Media = {
     kind: 'media',
@@ -1256,7 +1258,7 @@ const readBleed = (input: {
     frame: input.frame.ref,
     edge: readBleedEdge(sides),
     to,
-    why: `the design runs ${spokenBleed(insets, sides)} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in`,
+    why: `the design runs past the ${sides.join(' and the ')} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in, by a measure this finding does not repeat`,
   }
   return [bleed]
 }

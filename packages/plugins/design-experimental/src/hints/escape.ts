@@ -8,14 +8,28 @@ const EscapeDepartureSchema = z.strictObject({
 
 export type EscapeDeparture = z.infer<typeof EscapeDepartureSchema>
 
+export const AuthoredSchema = z.discriminatedUnion('authored', [
+  z.strictObject({authored: z.literal('token'), token: z.string().trim().min(1)}),
+  z.strictObject({authored: z.literal('utility'), utility: z.string().trim().min(1)}),
+  z.strictObject({authored: z.literal('variable'), variable: z.string().trim().min(1)}),
+  z.strictObject({authored: z.literal('nothing-nameable')}),
+])
+
+export type Authored = z.infer<typeof AuthoredSchema>
+
+export const NOTHING_NAMEABLE: Authored = {authored: 'nothing-nameable'}
+
+export const namedVariable = (variable: string | null): Authored =>
+  variable === null || variable.trim() === '' ? NOTHING_NAMEABLE : {authored: 'variable', variable}
+
 export const EscapeSchema = z.strictObject({
   kind: z.literal('escape'),
   target: RefSchema,
   design: RefSchema,
   property: z.string().trim().min(1),
-  px: z.number(),
+  states: AuthoredSchema,
+  built: AuthoredSchema,
   departure: EscapeDepartureSchema.nullable(),
-  variable: z.string().trim().min(1).nullable(),
   why: z.string().trim().min(1),
 })
 
