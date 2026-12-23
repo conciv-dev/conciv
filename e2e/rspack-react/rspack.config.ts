@@ -26,6 +26,7 @@ export default defineConfig({
       },
     ],
   },
+  lazyCompilation: false,
   devServer: {
     static: {directory: join(here, 'public')},
     hot: false,
