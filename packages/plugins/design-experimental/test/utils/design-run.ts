@@ -288,6 +288,15 @@ export type Target = {
   readonly fact: string
 }
 
+const NO_SELECTORS: readonly Selector[] = []
+
+export type Found = {
+  readonly named: string
+  readonly design: string
+  readonly page: string | null
+  readonly fact: string
+}
+
 export type RunRow = Omit<typeof settings.$inferSelect, 'id'> & typeof runs.$inferSelect
 
 export type Touched = {
@@ -336,6 +345,7 @@ export type RunRecord = {
   readonly findings: readonly Finding[]
   readonly departures: readonly Departure[]
   readonly targets: readonly Target[]
+  readonly found: readonly Found[]
   readonly parents: Readonly<Record<string, string>>
   readonly touched: Touched | null
   readonly gaps: readonly string[]
@@ -353,6 +363,8 @@ type Stated = {
   readonly laid: Laid | null
   readonly painter: Painter | null
 }
+
+export type Selector = {readonly named: string; readonly states: (stated: Stated) => string | null}
 
 const statedText = ({node}: Stated): string | null =>
   node.text === null ? null : `states the text ${JSON.stringify(node.text.content)}`
@@ -484,6 +496,11 @@ const statedPaintSource = ({node, laid, painter}: Stated): string | null => {
   return `states the flat paint ${writtenColor(fill.color)} the page node paints nothing of, carrying it from ${painter.key} ${String(painter.layer)} above`
 }
 
+export const PAINTS_ITS_BACKGROUND: Selector = {
+  named: 'a node whose background paints',
+  states: statedPaint,
+}
+
 const STATES: Readonly<Record<Channel, (stated: Stated) => string | null>> = {
   retext: statedText,
   padding: statedPadding,
@@ -522,7 +539,8 @@ const readTargets = (input: {
   readonly page: Tree<DomNode> | null
   readonly cssom: Tree<CssomNode> | null
   readonly channels: readonly Channel[]
-}): readonly Target[] => {
+  readonly selectors: readonly Selector[]
+}): {readonly targets: readonly Target[]; readonly found: readonly Found[]} => {
   const paired = new Map([...readPagePartners(input.mapping)].map(([key, partner]) => [key, partner.page.key] as const))
   const ordered = inDesignOrder(input.design.root, null, null)
   const laidOut = (key: string): Laid | null => {
@@ -534,8 +552,7 @@ const readTargets = (input: {
   const ancestry = input.page === null ? new Map<string, DomNode>() : readDomParents(input.page)
   const painting = (laid: Laid | null): Painter | null =>
     laid === null ? null : readPainter({dom: laid.dom, parents: ancestry, cssom: input.cssom})
-  return input.channels.flatMap((channel): readonly Target[] => {
-    const states = STATES[channel]
+  const firstStating = (states: (stated: Stated) => string | null): Found | null => {
     const [first] = ordered.flatMap((descended) => {
       const laid = laidOut(descended.node.key)
       const fact = states({
@@ -548,9 +565,19 @@ const readTargets = (input: {
       })
       return fact === null ? [] : [{design: descended.node.key, fact}]
     })
-    if (first === undefined) return []
-    return [{channel, design: first.design, page: paired.get(first.design) ?? null, fact: first.fact}]
-  })
+    if (first === undefined) return null
+    return {named: '', design: first.design, page: paired.get(first.design) ?? null, fact: first.fact}
+  }
+  return {
+    targets: input.channels.flatMap((channel): readonly Target[] => {
+      const stating = firstStating(STATES[channel])
+      return stating === null ? [] : [{channel, design: stating.design, page: stating.page, fact: stating.fact}]
+    }),
+    found: input.selectors.flatMap((selector): readonly Found[] => {
+      const stating = firstStating(selector.states)
+      return stating === null ? [] : [{...stating, named: selector.named}]
+    }),
+  }
 }
 
 const RUN_GAPS: readonly string[] = [
@@ -817,6 +844,7 @@ export type RunInput = {
   readonly design: DesignRef
   readonly by: RunBy
   readonly channels: readonly Channel[]
+  readonly selectors?: readonly Selector[]
   readonly region?: Region
   readonly widths?: readonly number[]
 }
@@ -1037,7 +1065,14 @@ const runDesign = (spoken: Spoken) =>
           `${one.design}|${one.page}|${one.kind}`.localeCompare(`${other.design}|${other.page}|${other.kind}`),
         ),
       departures,
-      targets: readTargets({design, mapping, page, cssom, channels: input.channels}),
+      ...readTargets({
+        design,
+        mapping,
+        page,
+        cssom,
+        channels: input.channels,
+        selectors: input.selectors ?? NO_SELECTORS,
+      }),
       parents: pageParents(page),
       touched: null,
       gaps: RUN_GAPS,

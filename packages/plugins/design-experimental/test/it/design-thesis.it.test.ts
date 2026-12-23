@@ -31,6 +31,7 @@ import {
   formatRun,
   movedBetween,
   narrowed,
+  PAINTS_ITS_BACKGROUND,
   printRecord,
   spokenDialect,
   sweepDesign,
@@ -756,7 +757,7 @@ describe('the check compares a page region with a design node of another height 
 describe('a colour the project cannot express is reported against the colour the page renders, and the remedy names the token the page already has rather than the value the design states', () => {
   const PROJECT = '/repo'
 
-  const FILL: Channel = 'fill'
+  const NO_CHANNELS: readonly Channel[] = []
 
   const DEPARTS: Finding['verdict'] = 'violated'
 
@@ -797,7 +798,8 @@ describe('a colour the project cannot express is reported against the colour the
       route: '/chal1-figma3',
       design: {file: 'figma3-tagged-nodes', node: '0:1'} as DesignRef,
       by: 'test' as const,
-      channels: [FILL],
+      channels: NO_CHANNELS,
+      selectors: [PAINTS_ITS_BACKGROUND],
     }
     const found = await baselineDesign({
       project: PROJECT,
@@ -805,9 +807,9 @@ describe('a colour the project cannot express is reported against the colour the
       run,
     })
     printRecord('suspect target', found)
-    const target = found.targets.find((one) => one.channel === FILL)
+    const target = found.found.find((one) => one.named === PAINTS_ITS_BACKGROUND.named)
     const page = target?.page ?? ''
-    expect(page, 'the fill channel found no page node to repaint').not.toBe('')
+    expect(page, `no node of this design ${PAINTS_ITS_BACKGROUND.named}, so there is nothing to repaint`).not.toBe('')
 
     const scenarios: readonly Scenario[] = [
       {
