@@ -173,6 +173,46 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     ).toContain('4 casing drift in four Pricing 01 feature strings: judged named, reads unjudged')
   })
 
+  it('counts a finding a family claims by its kind alone apart from the findings the judgement enumerates, and says what the count is without calling it judged', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom([
+      departs(escape(HEADLINE, 'b', 'color'), HEADLINE, 'b', 'oklch(0.145 0 0)'),
+      departs(escape(NOBODY_HAS_SEEN, 'd', 'color'), NOBODY_HAS_SEEN, 'd', 'oklch(0.145 0 0)'),
+    ])
+
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: ROUTE, width: WIDTH, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
+    })
+    const [run] = grade.runs
+
+    expect(
+      run?.real,
+      'the colour family claims a colour escape at any node of its run, so both are scored real and neither is unaccounted',
+    ).toBe(2)
+    expect(run?.unaccounted).toEqual([])
+    expect(run?.enumerated, 'the headline is a member the document lists one by one').toBe(1)
+    expect(run?.byFamily, 'the node nobody has seen is claimed by the kind the family names and by nothing else').toBe(
+      1,
+    )
+    expect(run?.familyClaims).toEqual([
+      {
+        label: 'real',
+        kind: 'escape',
+        mechanism: 'colour: the kit\u2019s gray ramp against shadcn\u2019s neutrals',
+        enumerated: 1,
+        byFamily: 1,
+      },
+    ])
+    expect(
+      run?.reported.map((one) => one.claimed),
+      'each place says how it was claimed, and a place no label covers says that rather than naming a claim',
+    ).toEqual(['enumerated', 'covered-by-family'])
+
+    expect(printedGrade(grade).join('\n')).toContain('covered by family alone: 1 of the 2 findings a label covers')
+  })
+
   it('refuses a label that names a property the finding at its own node does not carry, so a radius escape is not scored against a colour mechanism', async () => {
     const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
 
