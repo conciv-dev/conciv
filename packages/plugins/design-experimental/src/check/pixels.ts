@@ -6,7 +6,7 @@ import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Shot} from '../model/shot.js'
 import type {Deadline, Tree} from '../model/tree.js'
-import {comparePixels, type Difference} from '../raster/compare.js'
+import {comparePixels} from '../raster/compare.js'
 import {decodeImage} from '../raster/decode.js'
 import {CHANNELS, createRaster, writePng, type Pixels} from '../raster/raster.js'
 import {DesignSource} from '../services/design-source.js'
@@ -58,6 +58,12 @@ const ONE = 1
 
 const ALPHA = 3
 
+const SHOWN = 255
+
+const RED = 0
+
+const FLAT = 128
+
 const PAGE_DOOR = 'the page'
 
 const UNPAIRED = 'the region under check is not paired to a node this page renders'
@@ -105,6 +111,38 @@ const leftOutOfTheComparison = (looking: Looking): LookedText => {
     : {left: 'out', pixels: first.pixels, differing: first.differing, reason: first.reason}
 }
 
+const paintedDifference = (mask: Mask): Pixels => {
+  const data = new Uint8Array(mask.width * mask.height * CHANNELS)
+  for (let at = NOTHING; at < mask.differs.length; at += ONE) {
+    if (mask.differs[at] === NOTHING) continue
+    data[at * CHANNELS + RED] = SHOWN
+    data[at * CHANNELS + ALPHA] = SHOWN
+  }
+  return {width: mask.width, height: mask.height, data}
+}
+
+const withoutWhatWasLeftOut = (input: {
+  readonly picture: Pixels
+  readonly boxes: readonly Box[]
+  readonly from: Box
+}): Pixels => {
+  const {boxes, from, picture} = input
+  const data = new Uint8Array(picture.data)
+  for (const box of boxes) {
+    const left = Math.max(NOTHING, Math.round(box.x - from.x))
+    const top = Math.max(NOTHING, Math.round(box.y - from.y))
+    const right = Math.min(picture.width, Math.round(box.x + box.w - from.x))
+    const bottom = Math.min(picture.height, Math.round(box.y + box.h - from.y))
+    for (let y = top; y < bottom; y += ONE)
+      for (let x = left; x < right; x += ONE) {
+        const at = (y * picture.width + x) * CHANNELS
+        data.fill(FLAT, at, at + CHANNELS - ONE)
+        data[at + ALPHA] = SHOWN
+      }
+  }
+  return {width: picture.width, height: picture.height, data}
+}
+
 export const maskedBy =
   (deltaE2000: number): Compare =>
   (page, design) => {
@@ -128,6 +166,16 @@ const sayScales = (input: {
 }): string =>
   `the page region is ${String(input.page.width)} by ${String(input.page.height)} pixels taken at ${roughly(input.pageScale)}x, and the design picture is ${String(input.design.width)} by ${String(input.design.height)} pixels of a frame that states ${String(input.statedWidth)} wide, which is ${roughly(input.designScale)}x; pixel n of one picture is not pixel n of the other, so the two were not compared`
 
+const sayThePageIsAtAnotherWidth = (input: {readonly region: number; readonly stated: number}): string =>
+  `the design frame states ${String(input.stated)} wide and the page renders this region ${String(Math.round(input.region))} wide, so the two pictures are of two layouts rather than of one layout at two scales: nothing was compared, and the two sides are kept apart. Put the page at ${String(input.stated)} and check again`
+
+const sayTheDoorStatesAnotherScale = (input: {
+  readonly picture: Shot
+  readonly stated: number
+  readonly read: number
+}): string =>
+  `the page door states it took this picture at ${roughly(input.stated)}x and the picture is ${String(input.picture.width)} pixels wide, which over the box the reading states for this region is ${roughly(input.read)}x, so the picture’s own reading is what every page box here is scaled by`
+
 const sayUnframed = (input: {readonly picture: number; readonly box: number; readonly scale: number}): string =>
   `the picture of the page region is ${String(input.picture)} pixels wide while the reading the boxes come from makes it ${String(Math.round(input.box))} at the ${roughly(input.scale)}x the design was exported at, so those boxes name no part of this picture and nothing was cropped at them`
 
@@ -140,7 +188,7 @@ const keepPictures = (input: {
   readonly revision: Revision
   readonly page: Shot
   readonly design: Shot
-  readonly difference: Difference | null
+  readonly difference: Pixels | null
 }): Effect.Effect<Digests | null> =>
   Effect.gen(function* keepThem() {
     const {design, difference, page, store} = input
@@ -154,9 +202,9 @@ const keepPictures = (input: {
           difference === null
             ? Effect.succeed(null)
             : store.keep({
-                bytes: writePng(difference.mask),
-                width: difference.mask.width,
-                height: difference.mask.height,
+                bytes: writePng(difference),
+                width: difference.width,
+                height: difference.height,
                 name: names(DIFFERENCE_ROLE),
               }),
       }),
@@ -205,6 +253,7 @@ const keepCrops = (input: {
   readonly pictures: Pictures
   readonly reading: PairReading
   readonly scales: Scales
+  readonly leftOut: readonly Box[]
 }): Effect.Effect<Held> =>
   Effect.gen(function* cropThem() {
     const {pictures, reading, store} = input
@@ -229,7 +278,10 @@ const keepCrops = (input: {
     const cutAt: LookedCut = {sides: 'both', inPage: grown.inPage, inDesign: grown.inDesign, grew: grown.grew}
     const design = createRaster(pictures.design).crop(grown.inDesign)
     const difference = createRaster(pictures.difference).crop(grown.inPage)
-    const registered = readRegistration({page, design})
+    const registered = readRegistration({
+      page: withoutWhatWasLeftOut({picture: page, boxes: input.leftOut, from: grown.inPage}),
+      design: withoutWhatWasLeftOut({picture: design, boxes: input.leftOut, from: grown.inDesign}),
+    })
     const names = (role: LookRole) =>
       ({
         of: 'run',
@@ -301,15 +353,6 @@ const comparedLooked = (input: {
     const {at, designScale, pageScale, pictures, region, revision, store, tolerances} = input
     const deltaE2000 = tolerances.color.provisionalTextAndEdgeDeltaE2000
     const difference = comparePixels({page: pictures.page, design: pictures.design, deltaE2000})
-    const digests = yield* keepPictures({
-      store,
-      at,
-      region,
-      revision,
-      page: input.taken.page,
-      design: input.taken.design,
-      difference,
-    })
     const look: Look = {
       level: SHOT,
       at: input.target,
@@ -331,8 +374,19 @@ const comparedLooked = (input: {
     }
     yield* sayNoCropWasCut({at, frames: input.frames})
     const looking = readImageLevels({looks: [look], compare: maskedBy(deltaE2000), tolerances})
+    const [weighed] = looking.weighed
+    const painted = weighed === undefined ? null : paintedDifference(weighed.mask)
+    const digests = yield* keepPictures({
+      store,
+      at,
+      region,
+      revision,
+      page: input.taken.page,
+      design: input.taken.design,
+      difference: painted,
+    })
     const cropped =
-      difference === null
+      painted === null || weighed === undefined
         ? []
         : yield* Effect.forEach(looking.readings, (reading) =>
             Effect.map(
@@ -341,9 +395,10 @@ const comparedLooked = (input: {
                 at,
                 region,
                 revision,
-                pictures: {page: pictures.page, design: pictures.design, difference: difference.mask},
+                pictures: {page: pictures.page, design: pictures.design, difference: painted},
                 reading,
                 scales: {page: pageScale, design: designScale},
+                leftOut: weighed.text,
               }),
               (held) => ({reading, held}),
             ),
@@ -612,10 +667,21 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   if ('refused' in both) return yield* said(nothingLooked({reason: both.refused, at: target}), at)
   const {designScale, page} = both
   const shot = both.design
-  const pageScale = page.scale
-  const uncomparable = !atOneScale(pageScale, designScale)
-    ? sayScales({page, design: shot, statedWidth, pageScale, designScale})
-    : null
+  const pageScale = page.width / node.box.w
+  if (!atOneScale(pageScale, page.scale))
+    yield* Log.info(
+      'design took a picture of the page region at another scale than the door it came through states, and the picture itself is what the boxes are scaled by',
+      {
+        ...at,
+        node: target.key,
+        cause: sayTheDoorStatesAnotherScale({picture: page, stated: page.scale, read: pageScale}),
+      },
+    )
+  const uncomparable = !atOneScale(node.box.w, statedWidth)
+    ? sayThePageIsAtAnotherWidth({region: node.box.w, stated: statedWidth})
+    : !atOneScale(pageScale, designScale)
+      ? sayScales({page, design: shot, statedWidth, pageScale, designScale})
+      : null
   const shownAt = uncomparable === null ? designScale : pageScale
   if (!atOneScale(page.width, node.box.w * shownAt))
     return yield* said(

@@ -693,7 +693,7 @@ describe('the page comes down to the scale the design door exported at, rather t
     ).toBe(true)
   })
 
-  it('crops nothing, and says why, when the reading the boxes come from describes the page at another width than the picture it took', async () => {
+  it('keeps the two sides apart, naming both widths and the width to set, when the page renders the region at another width than the design frame states', async () => {
     const elsewhere = await Effect.runPromise(
       looked({
         directory: tempDir('design-thesis-pixels-another-width-'),
@@ -706,19 +706,24 @@ describe('the page comes down to the scale the design door exported at, rather t
 
     expect(
       elsewhere.looked.unread,
-      'a reading taken at another width names boxes that fall nowhere in this picture, so the pass crops nothing and names both widths rather than cropping somewhere wrong',
+      'a page rendered at another width than the frame states is another layout, not the same one at another scale, so the reason names both widths and the width to put the page at',
     ).toEqual([
       {
         level: SHOT_LEVEL,
         at: TARGET,
-        reason: expect.stringContaining(`${String(CEILING)} pixels wide`),
+        reason: expect.stringContaining(
+          `states ${String(STATED_WIDE)} wide and the page renders this region ${String(STATED_WIDE * TWICE)} wide`,
+        ),
       },
     ])
-    expect(elsewhere.looked.pairs, 'nothing was cropped, so no pair carries a picture').toEqual([])
     expect(
       elsewhere.looked.compared,
-      'a comparison whose boxes name no part of the picture is no comparison at all',
+      'two layouts are not one comparison, however alike their pixels happen to look',
     ).toBeNull()
-    expect(elsewhere.kept, 'a pass that compared nothing keeps no picture of it either').toEqual([])
+    expect(elsewhere.looked.pairs, 'nothing was compared, so no pair carries a count of its pixels').toEqual([])
+    expect(
+      elsewhere.looked.sides.map((one) => one.target),
+      'the pair is still carried, with its two sides apart rather than compared, so a reader is handed what there is of it instead of nothing',
+    ).toEqual([TARGET])
   })
 })
