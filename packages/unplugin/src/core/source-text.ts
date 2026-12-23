@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto'
+
 const HASHBANG = /^#![^\n]*\n?/u
 
 const BLANK = /^\s+/u
@@ -48,8 +50,16 @@ function afterPrologue(code: string, text: string): string {
   return head.endsWith('\n') ? `${head}${text}${body}` : `${head}\n${text}${body}`
 }
 
+const BINDING_PREFIX = '__concivPageHooks'
+
+function bindingFor(specifier: string): string {
+  return `${BINDING_PREFIX}${createHash('sha256').update(specifier).digest('hex').slice(0, 8)}`
+}
+
 export function withRuntimeImport(code: string, specifier: string): string {
-  return afterPrologue(code, `import ${JSON.stringify(specifier)}\n`)
+  const binding = bindingFor(specifier)
+
+  return afterPrologue(code, `import * as ${binding} from ${JSON.stringify(specifier)}\nvoid ${binding}\n`)
 }
 
 export function addPrelude(code: string, specifiers: readonly string[]): string {

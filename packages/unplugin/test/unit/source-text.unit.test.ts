@@ -3,7 +3,8 @@ import {addPrelude, asInlineBlock, withInlinedSource, withRuntimeImport} from '.
 
 describe('prepending a plugin\u2019s page hooks to a module the app loads', () => {
   const HOOKS = 'virtual:conciv-hooks/app'
-  const injected = `import ${JSON.stringify(HOOKS)}\n`
+  const BINDING = '__concivPageHooks10c645ab'
+  const injected = `import * as ${BINDING} from ${JSON.stringify(HOOKS)}\nvoid ${BINDING}\n`
 
   it('lands after the whole directive prologue, keeps a hashbang first, and prepends once', () => {
     expect(withRuntimeImport('export const a = 1\n', HOOKS)).toBe(`${injected}export const a = 1\n`)
@@ -44,9 +45,12 @@ describe('prepending a plugin\u2019s page hooks to a module the app loads', () =
 
     expect(withRuntimeImport(once, HOOKS)).toBe(once)
 
-    expect(addPrelude("'use client'\nexport const a = 1\n", ['first', 'second'])).toBe(
-      `'use client'\nimport "first"\nimport "second"\nexport const a = 1\n`,
+    const prelude = addPrelude("'use client'\nexport const a = 1\n", ['first', 'second'])
+
+    expect(prelude).toMatch(
+      /^'use client'\nimport \* as (\w+) from "first"\nvoid \1\nimport \* as (\w+) from "second"\nvoid \2\nexport const a = 1\n$/u,
     )
+    expect(prelude).not.toContain('import "first"')
 
     const source = 'globalThis.__inlined = 1\n'
     const inlined = withInlinedSource("'use client'\nexport const a = 1\n", source)
