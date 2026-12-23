@@ -44,13 +44,13 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
     icon: 'eye',
     tone: 'warning',
     run: () =>
-      void router.navigate({
+      router.navigate({
         to: '/panel/$sessionId/settings/advanced',
         params: {sessionId: sessionId()},
         search: {from: returnView()},
       }),
   }
-  const inspectable = createMemo(() => preferences.stored().inspectable === true)
+  const inspectable = createMemo(() => preferences.read('inspectable'))
   const lockedLabel = createMemo(() => (login === undefined ? null : lockedMessage(reachability.locked())))
   const locked = createMemo((): TitlebarItem | undefined => {
     const label = lockedLabel()
@@ -61,7 +61,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
       icon: 'lock',
       tone: 'warning',
       description: 'Log in',
-      run: () => void router.navigate(loginLink(sessionId(), view())),
+      run: () => router.navigate(loginLink(sessionId(), view())),
     }
   })
   const outdated = createMemo(() => engineVersion.isSuccess && engineOlderThanWidget(engineVersion.data))

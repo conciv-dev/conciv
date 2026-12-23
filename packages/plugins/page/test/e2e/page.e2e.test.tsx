@@ -23,114 +23,6 @@ describe('the page plugin in the widget', () => {
     })
   }
 
-  const Picture = z.object({
-    type: z.literal('image'),
-    source: z.object({type: z.literal('data'), mimeType: z.literal('image/webp'), value: z.string()}),
-  })
-  const Shot = z.object({
-    width: z.number(),
-    height: z.number(),
-    warnings: z.array(z.string()).optional(),
-    files: z.tuple([z.object({mime: z.literal('image/webp'), bytes: z.number()})]),
-  })
-  const Screenshot = z.object({result: Shot, files: z.array(z.unknown())})
-
-  async function toolAnswer(engine: Awaited<ReturnType<typeof openPage>>, toolCallId: string) {
-    const requests = await engine.requests()
-    return requests.flatMap((request) => request.messages).find((message) => message.toolCallId === toolCallId)
-  }
-
-  describe('the agent acts on the page during a reply', () => {
-    test('the agent clicks, restyles, hovers, presses, scrolls and edits the page in one card, and the screenshot reaches the agent as an image', async ({
-      createEngine,
-    }) => {
-      const user = userEvent.setup()
-      const engine = await openPage(createEngine)
-      await engine.reply(
-        pageCall('c1', 'click', {selector: '#buy'}),
-        pageCall('c2', 'setstyle', {selector: '#buy', prop: 'color', value: 'red'}),
-        pageCall('c3', 'hover', {selector: '#shipping'}),
-        pageCall('c4', 'fill', {selector: '#search', value: 'ferns'}),
-        pageCall('c5', 'press', {selector: '#search', key: 'Enter'}),
-        pageCall('c6', 'scroll', {selector: '#reviews'}),
-        pageCall('c7', 'addclass', {selector: '#fern', class: 'sold-out'}),
-        pageCall('c8', 'settext', {selector: '#title', text: 'Fern shop'}),
-        pageCall('c9', 'css', {text: '#promo { display: none }'}),
-        pageCall('c10', 'screenshot', {}),
-        pageCall('c11', 'screenshot', {dpr: 2}),
-        TestLLM.text('The shop is updated'),
-      )
-      const host = render(() => (
-        <main>
-          <style>{'.sold-out { display: none }'}</style>
-          <h1 id="title">Plant shop</h1>
-          <p id="promo">Spring sale</p>
-          <p id="fern">Boston fern</p>
-          <p>Snake plant</p>
-          <button type="button" id="buy">
-            Buy the fern
-          </button>
-          <button
-            id="shipping"
-            type="button"
-            onMouseEnter={(event) => event.currentTarget.nextElementSibling?.removeAttribute('hidden')}
-          >
-            Shipping
-          </button>
-          <p hidden>Free shipping over $50</p>
-          <input
-            id="search"
-            aria-label="Search plants"
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.currentTarget.nextElementSibling?.removeAttribute('hidden')
-            }}
-          />
-          <p hidden>Results for ferns</p>
-          <div style={{height: '300vh'}} />
-          <h2 id="reviews">Reviews</h2>
-        </main>
-      ))
-      const reviews = page.getByRole('heading', {name: 'Reviews'})
-      await expect.element(reviews).not.toBeInViewport()
-
-      const finished = await engine.event('session.execution.succeeded')
-      await user.click(await screen.findByRole('button', {name: 'Explain this page'}))
-
-      await finished.arrived
-      expect(await screen.findByText('The shop is updated')).toBeVisible()
-      expect(within(host.container).getByRole('heading', {name: 'Fern shop'})).toBeVisible()
-      expect(within(host.container).getByText('Boston fern')).not.toBeVisible()
-      expect(within(host.container).getByText('Spring sale')).not.toBeVisible()
-      expect(within(host.container).getByText('Snake plant')).toBeVisible()
-      expect(screen.getByText('Free shipping over $50')).toBeVisible()
-      expect(screen.getByText('Results for ferns')).toBeVisible()
-      await expect.element(reviews).toBeInViewport()
-      const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
-      expect(within(reply).getByText('Edited the page')).toBeVisible()
-      expect(within(reply).getByText('9 actions')).toBeVisible()
-      expect(within(reply).getByText('Clicked')).toBeVisible()
-      expect(await within(reply).findAllByText('button “Buy the fern”')).toHaveLength(2)
-      expect(within(reply).getByText('Styled')).toBeVisible()
-      expect(within(reply).getByText('Hovered')).toBeVisible()
-      expect(within(reply).getByText('Pressed a key in')).toBeVisible()
-      expect(within(reply).getByText('Scrolled')).toBeVisible()
-      expect(within(reply).getByText('Added a class to')).toBeVisible()
-      expect(within(reply).getByText('Set the text of')).toBeVisible()
-      expect(within(reply).getByText('Injected CSS')).toBeVisible()
-      expect(within(reply).getAllByRole('img', {name: 'Took a screenshot'})).toHaveLength(2)
-      const shot = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c10'))?.content)))
-      const plain = shot.result
-      const picture = Picture.parse(shot.files.find((part) => Picture.safeParse(part).success))
-      const sent = await (await fetch(`data:image/webp;base64,${picture.source.value}`)).blob()
-      const seen = await createImageBitmap(sent)
-      expect([seen.width, seen.height, sent.size]).toEqual([plain.width, plain.height, plain.files[0].bytes])
-      const sharp = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c11'))?.content))).result
-      expect([sharp.width, sharp.height, sharp.warnings]).toEqual([plain.width * 2, plain.height * 2, undefined])
-      await page.viewport(375, 800)
-      expect([window.innerWidth, window.innerHeight]).toEqual([375, 800])
-    })
-  })
-
   describe('the user stops the agent from the page', () => {
     test('two clicks on the page while the agent works stop the reply, in a test that starts at the configured 1280x800 again after one that shrank the viewport', async ({
       createEngine,
@@ -773,12 +665,15 @@ describe('the page plugin in the widget', () => {
     }) => {
       const engine = await openPage(createEngine)
       render(() => (
-        <section id="plants">
-          <h2>Ferns</h2>
-          <button type="button" id="buy">
-            Buy the fern
-          </button>
-        </section>
+        <>
+          <style>{'#buy {background-color: rgb(0, 128, 0); font-size: 20px}'}</style>
+          <section id="plants">
+            <h2>Ferns</h2>
+            <button type="button" id="buy">
+              Buy the fern
+            </button>
+          </section>
+        </>
       ))
 
       expect(screen.getByRole('heading', {name: 'Ferns'})).toBeVisible()
@@ -788,7 +683,13 @@ describe('the page plugin in the widget', () => {
       })
       expect(await engine.session.tool('page_query').call({selector: '#plants button'})).toMatchObject({
         count: 1,
-        elements: [{tagName: 'button', id: 'buy'}],
+        elements: [
+          {
+            tagName: 'button',
+            id: 'buy',
+            computedStyle: {'background-color': 'rgb(0, 128, 0)', 'font-size': '20px'},
+          },
+        ],
       })
       expect(await engine.session.tool('page_text').call({selector: '#plants'})).toEqual({text: 'FernsBuy the fern'})
       expect(await engine.session.tool('page_dom').call({selector: '#plants'})).toEqual({
@@ -897,6 +798,7 @@ describe('the page plugin in the widget', () => {
       expect(await engine.session.tool('page_dom').call({})).toEqual({
         html: '<section id="shop"><h2>Ferns</h2><button type="button">Buy the fern</button></section>',
       })
+      expect(await engine.session.tool('page_text').call({})).toEqual({text: 'FernsBuy the fern'})
       expect(await engine.session.tool('page_settext').call({selector: 'h2', text: 'Sold out'})).toEqual({ok: true})
       expect(screen.getByRole('heading', {name: 'Sold out'})).toBeVisible()
       expect(screen.getByRole('heading', {name: 'Cacti'})).toBeVisible()

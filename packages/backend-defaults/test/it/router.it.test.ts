@@ -605,4 +605,33 @@ describe.concurrent('terminal access', () => {
       expect.objectContaining({id: engine.session.id, lastRunAt: null}),
     ])
   })
+
+  test("an outside agent's session is keyed by the agent's own harness, so a thread id two agents share does not collide on one session", async ({
+    createEngine,
+    connect,
+    mcpAgent,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'open'})
+    const rpc = connect(engine)
+    const thread = 'thread-both-agents-call-their-own'
+    const arrives = async (client: string) => {
+      withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, client, Date.now()))
+      const mcp = await mcpAgent(engine, {
+        [CONCIV_ORIGIN_HEADER]: 'hub',
+        [CONCIV_CLIENT_HEADER]: client,
+        [CONCIV_HARNESS_SESSION_HEADER]: thread,
+      })
+      await mcp.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo']}})
+    }
+
+    await arrives('codex')
+    await arrives('claude')
+
+    const listed = await rpc.sessions.list({includeHidden: true})
+    const keyed = listed.sessions.filter((session) => session.native?.nativeId === thread)
+    expect(keyed.map((session) => session.harnessKind).toSorted()).toEqual(['claude', 'codex'])
+    expect(keyed).toHaveLength(2)
+    expect(keyed.map((session) => session.id)).not.toContain(engine.session.id)
+  })
 })

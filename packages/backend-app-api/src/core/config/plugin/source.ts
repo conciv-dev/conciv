@@ -7,7 +7,7 @@ import {fileURLToPath, pathToFileURL} from 'url'
 import * as Watcher from '../../filesystem/watcher.js'
 import * as Location from '../../location.js'
 import * as PluginSourceDirectory from '../../plugin/source-directory.js'
-import {pluginHostErrors} from '@conciv/errors'
+import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {LogSettings, unit} from '@internal/log/server'
 
@@ -24,7 +24,7 @@ export type Operation =
     }
 
 export interface Interface {
-  readonly operations: () => Effect.Effect<readonly Operation[], never, Scope.Scope>
+  readonly operations: (running?: ReadonlySet<string>) => Effect.Effect<readonly Operation[], never, Scope.Scope>
   readonly changes: () => Stream.Stream<void>
 }
 
@@ -146,8 +146,8 @@ export const layer = Layer.effect(
     yield* reloadLock.withPermit(reconcile())
 
     return Service.of({
-      operations: Effect.fn('ConfigPluginSource.operations')(function* () {
-        const operations = yield* scan(fs, path, location, concivDirectory, plugins)
+      operations: Effect.fn('ConfigPluginSource.operations')(function* (running?: ReadonlySet<string>) {
+        const operations = yield* scan(fs, path, location, concivDirectory, plugins, running ?? new Set())
         yield* watchConfiguredSources()
         return operations
       }),
@@ -209,12 +209,25 @@ function configuredOperations(path: Path.Path, location: Location.Interface, plu
   })
 }
 
+const resolveEntrypoints = (target: string) =>
+  Effect.tryPromise({
+    try: () => Host.resolve({directory: target}),
+    catch: (cause) => pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)}),
+  }).pipe(
+    Effect.catch((error) =>
+      Log.warn('a plugin target could not be resolved while scanning', {target, cause: error}).pipe(
+        Effect.as<Host.Entrypoints>({}),
+      ),
+    ),
+  )
+
 const scan = Effect.fn('ConfigPluginSource.scan')(function* (
   fs: FSUtil.Interface,
   path: Path.Path,
   location: Location.Interface,
   concivDirectory: string,
   plugins: readonly ConfigPlugin.Plugin[],
+  running: ReadonlySet<string>,
 ) {
   const discovered = yield* PluginSourceDirectory.discover(fs, concivDirectory).pipe(
     Effect.map((targets) => targets.map((target): Operation => ({type: 'add', target, options: {}}))),
@@ -236,10 +249,10 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
       if (!(yield* fs.existsSafe(operation.target))) return [operation]
       const directory = yield* fs.isDir(operation.target)
       const entrypoints: Host.Entrypoints = directory
-        ? yield* Effect.promise(() => Host.resolve({directory: operation.target}))
+        ? yield* resolveEntrypoints(operation.target)
         : {server: pathToFileURL(operation.target).href}
       const entrypoint = entrypoints.server ?? entrypoints.experimental
-      if (!entrypoint) return []
+      if (!entrypoint) return running.has(operation.target) ? [operation] : []
       if (directory) {
         const root = yield* fs.resolve(operation.target)
         const resolved = yield* fs.resolve(fileURLToPath(entrypoint))

@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {join, matchesGlob} from 'node:path'
+import {repoPath} from './file-place.js'
 
 const COLOR_LITERAL = /(?<![\w/])#[0-9a-f]{3,8}\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/i
 const TOKEN_NAME = /--(chat-[a-z0-9-]+)/g
@@ -22,7 +23,7 @@ function isModuleSource(node) {
 }
 
 function allowEntries(filename, allow) {
-  return allow.filter((entry) => matchesGlob(filename, `**/${entry.file}`))
+  return allow.filter((entry) => matchesGlob(filename, entry.file))
 }
 
 function readSettings(context, knownByTokenFiles) {
@@ -30,7 +31,10 @@ function readSettings(context, knownByTokenFiles) {
   const paths = options.tokens.map((token) => join(context.cwd, token))
   const key = paths.join('\n')
   if (!knownByTokenFiles.has(key)) knownByTokenFiles.set(key, readDeclaredNames(paths))
-  return {known: knownByTokenFiles.get(key), allow: allowEntries(context.filename, options.allow ?? [])}
+  return {
+    known: knownByTokenFiles.get(key),
+    allow: allowEntries(repoPath(context), options.allow ?? []),
+  }
 }
 
 function check(context, node, text, settings) {

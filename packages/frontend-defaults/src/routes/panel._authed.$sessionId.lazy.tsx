@@ -13,13 +13,14 @@ import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugi
 import {SessionHeader} from '../shell/session-header.js'
 import {NoticeSurface, useAnnounce} from '../shell/notice-context.js'
 import {TitleBar} from '../shell/title-bar/title-bar.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId')({component: PanelSession})
 
 function PanelSession(): JSX.Element {
   const params = Route.useParams()
   const search = Route.useSearch()
-  const navigate = Route.useNavigate()
+  const {navigate} = useWidgetAddress('session-views')
   const announce = useAnnounce()
   const {utils} = useRpc()
   const newChat = () => search().new === params().sessionId
@@ -49,7 +50,7 @@ function PanelSession(): JSX.Element {
   const viewLink = (view: string) => viewLinkOptions(params().sessionId, view)
   const openView = (view: string) => {
     announce(statusBarViews().find((entry) => entry.id === view)?.label ?? 'Chat')
-    void navigate(viewLink(view))
+    navigate(viewLink(view))
   }
 
   const pane = createPaneSession({sessionId: () => params().sessionId, session: row, activeView})

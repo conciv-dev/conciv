@@ -12,7 +12,7 @@ import type {Attention} from './attention.js'
 import {useEngine, useRpc} from './engine-provider.js'
 
 type ActingInput = {
-  readonly active: Accessor<string | null>
+  readonly active: Accessor<string | undefined>
   readonly panelOpen: Accessor<boolean>
   readonly open: (sessionId: string) => Promise<void>
 }

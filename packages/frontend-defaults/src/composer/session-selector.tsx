@@ -18,7 +18,7 @@ import {Markdown} from '@conciv/ui-kit-chat'
 import {usePlatform, type ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
-import {useLocation, useNavigate, useSearch} from '@tanstack/solid-router'
+import {useLocation, useSearch} from '@tanstack/solid-router'
 import {keepPreviousData, useInfiniteQuery} from '@conciv/client'
 import {groupBy, isEqual, uniqBy} from 'es-toolkit'
 import Check from 'lucide-solid/icons/check'
@@ -36,6 +36,7 @@ import {SKELETON_FILL, SKELETON_PULSE} from '../shell/skeleton-classes.js'
 import {HIGHLIGHT_MARKS} from './highlight-classes.js'
 import {useRpc} from '../app/engine-provider.js'
 import {useSessions} from '../app/sessions-provider.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const RUNNING_LABEL = 'running'
 
@@ -167,12 +168,11 @@ export function SessionSelector(props: {
   const waits = readPickerWaits(usePlatform().timings)
   const announce = useAnnounce()
   const routeSearch = useSearch({strict: false})
-  const navigate = useNavigate()
+  const {navigate} = useWidgetAddress('session-selector')
   const search = () => (routeSearch().sessionSearch ?? '').trim()
   const allProjects = useLocation({select: (location) => location.search.allProjects ?? false})
   const searchWriter = createDebouncer(
-    (sessionSearch: string) =>
-      void navigate({to: '.', search: (previous) => ({...previous, sessionSearch}), replace: true}),
+    (sessionSearch: string) => navigate({to: '.', search: (previous) => ({...previous, sessionSearch}), replace: true}),
     {
       wait: waits.searchWaitMs,
     },
@@ -402,7 +402,7 @@ export function SessionSelector(props: {
               class="px-optical-inset min-h-11"
               checked={allProjects()}
               onCheckedChange={(details) =>
-                void navigate({to: '.', search: (previous) => ({...previous, allProjects: details.checked})})
+                navigate({to: '.', search: (previous) => ({...previous, allProjects: details.checked})})
               }
             >
               <Switch.Control>

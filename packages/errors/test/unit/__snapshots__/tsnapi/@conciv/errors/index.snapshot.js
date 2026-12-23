@@ -40,6 +40,7 @@ export var simulationErrors /* const */
 export var siteErrors /* const */
 export var storyErrors /* const */
 export var tabErrors /* const */
+export var TABS_LIST_TOOLS /* const */
 export var terminalKitErrors /* const */
 export var testKitErrors /* const */
 export var toolErrors /* const */

@@ -6,6 +6,7 @@ import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {StatusBarView} from '../pane/status-bar.js'
 import type {AddressItem} from './address-item.js'
 import {viewLinkOptions} from '../lib/view-link.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 type Place = {item: AddressItem; open: () => boolean}
 
@@ -26,6 +27,7 @@ export function usePlaces(props: {
   sessionName: () => string
 }): {items: () => AddressItem[]; current: () => AddressItem | undefined} {
   const router = useRouter()
+  const {navigate} = useWidgetAddress('places')
   const matchRoute = useMatchRoute()
   const settingsPages = createSettingsPages()
   const sections = Object.values({...router.routesById['/panel/_authed/$sessionId/settings'].children})
@@ -35,7 +37,7 @@ export function usePlaces(props: {
     })
     .toSorted((left, right) => left.tab.order - right.tab.order)
   const place = (item: Omit<AddressItem, 'action'>, link: NavigateOptions, open: () => unknown): Place => ({
-    item: {...item, action: () => void router.navigate(link)},
+    item: {...item, action: () => navigate(link)},
     open: () => open() !== false,
   })
   const places = createMemo((): Place[] => {

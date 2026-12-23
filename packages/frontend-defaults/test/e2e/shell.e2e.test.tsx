@@ -220,7 +220,7 @@ describe('settings inside the session', () => {
   test('a Shift-click on the board tab leaves the chat on screen, settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, the pressed Settings button or Escape return to the board, and settings a plugin opens from the board return to the board too', async () => {
     const user = userEvent.setup()
     await mountShell({engine: boardEngine()})
-    expect(await findSettingsRow(user, false)).toBeVisible()
+    expect(await findSettingsRow(false)).toBeVisible()
     await browserInput.keyboard('{Shift>}')
     await browserInput.click(await screen.findByRole('tab', {name: 'Board'}))
     await browserInput.keyboard('{/Shift}')
@@ -236,14 +236,14 @@ describe('settings inside the session', () => {
     expect(views).toBeVisible()
     expect(within(views).getByRole('tab', {name: 'Board'})).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', {name: 'Session options'})).toBeVisible()
-    expect(await findSettingsRow(user, 'page')).toBeVisible()
+    expect(await findSettingsRow('page')).toBeVisible()
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(general)
     await user.keyboard('{Tab>10/}')
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(await findSettingsRow(user, false)).toBeVisible()
+    expect(await findSettingsRow(false)).toBeVisible()
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
@@ -252,7 +252,7 @@ describe('settings inside the session', () => {
     await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
     await pressSettings(user, 'page')
-    expect(await findSettingsRow(user, false)).toBeVisible()
+    expect(await findSettingsRow(false)).toBeVisible()
     const board = await screen.findByRole('tabpanel', {name: 'Board'})
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toBeVisible()
 
@@ -264,7 +264,7 @@ describe('settings inside the session', () => {
 })
 
 describe('a toolbar tooltip', () => {
-  test('a composer toolbar button shows the tooltip on hover and on Tab focus, and the label goes away when the member closes while the docked chat stays, and pointing from it to New session in the header shows that tooltip at once', async () => {
+  test('a composer toolbar button shows the tooltip on hover and on Tab focus, and the label goes away when the member closes while the docked chat stays, and pointing from it to New session in the header shows that tooltip at once and following that link starts a session', async () => {
     await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel']})
 
     const attach = await screen.findByRole('button', {name: 'Add an attachment'})
@@ -273,7 +273,6 @@ describe('a toolbar tooltip', () => {
     await browserUserEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-
     await browserUserEvent.unhover(attach)
     await browserUserEvent.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
     await browserUserEvent.tab()
@@ -282,11 +281,13 @@ describe('a toolbar tooltip', () => {
     await browserUserEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
     expect(attach).toHaveFocus()
-
     await browserUserEvent.hover(attach)
     await expect.element(page.getByRole('tooltip', {name: 'Add an attachment'})).toBeVisible()
-    await browserUserEvent.hover(screen.getByRole('button', {name: 'New session'}))
+    const fresh = screen.getByRole('link', {name: 'New session'})
+    await browserUserEvent.hover(fresh)
     expect(page.getByRole('tooltip', {name: 'New session'}).query()).toBeVisible()
+    await browserUserEvent.click(fresh)
+    await expect.element(page.getByText('Started a new session')).toBeVisible()
   })
 })
 

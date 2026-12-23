@@ -6,6 +6,9 @@ repeats only what they do not catch.
 - Functions, not classes. (Sole exception: `DelegatingTextAdapter` behind `makeTextAdapter`
   in `packages/harness/src/adapters.ts`, which the library's typing forces.)
 - No IIFEs unless explicitly required.
+- At most two parameters. A function that wants a third takes one call bundle instead, named for what the
+  bundle is rather than `Options` or `Args`: `ensureAgentRow(scope, {nativeId, harnessKind})`, not
+  `ensureAgentRow(scope, nativeId, harnessKind)`. Nothing lints this yet, so it is on the reader of a diff.
 - No identifier ending in "Of" (`conciv/no-of-suffix`): name a function with a verb first that says what its body does,
   e.g. `readApprovalAsk`, not `approvalAskOf`. The files in `packages/backend-app-api/src`,
   `packages/frontend-plugin-api/src`, `packages/frontend-defaults/src/runtime/{plugin,persistence}` and `packages/ui-kit-system/src/agent` keep the names they have.

@@ -16,7 +16,7 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useRouter, useRouterState} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery, useQueryClient} from '@conciv/client'
 import {SessionId} from '@conciv/types/chat-types'
@@ -43,9 +43,10 @@ import type {
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {useLiveSessions} from '../../app/context'
+import {useRoutedSessions} from '../../lib/routed-sessions.js'
+import {usePanelOpen} from '../../lib/panel.js'
 import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
-import {createSessionRun} from '../../app/live-sessions.js'
+import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
 import {createPrefersDark} from '@solid-primitives/media'
 import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
@@ -84,6 +85,7 @@ import {
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
 import {usePageHost} from '../../app/page-host-provider.js'
+import {useWidgetAddress} from '../../lib/navigate.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -331,7 +333,7 @@ export function createHostApis() {
       channel: import.meta.env.DEV ? 'dev' : 'prod',
       platform: 'web',
       packaged: false,
-      inspectable: () => preferences.stored().inspectable,
+      inspectable: () => preferences.read('inspectable'),
     }),
     appearance: () => ({
       font: () => 'var(--font-mono)',
@@ -450,22 +452,6 @@ export type HostApis = ReturnType<typeof createHostApis>
 
 export {PluginAttachmentProvider} from './attachment'
 
-function useRoutedSessions() {
-  const params = useParams({strict: false})
-  const search = useSearch({strict: false})
-
-  return createMemo(() => {
-    const id = params().sessionId
-
-    if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
-    const shown: string[] | undefined = search().panes
-
-    if (shown === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
-
-    return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
-  })
-}
-
 export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
   const host = usePluginHost()
@@ -476,6 +462,7 @@ export function createPluginAttachment(apis: HostApis) {
   const connection = useConnected()
   const theme = useHostTheme()
   const router = useRouter()
+  const {navigate} = useWidgetAddress('plugin')
   const route = useRoutedSessions()
   const inSettings = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
   const engine = apis.engine
@@ -574,7 +561,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
-  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
+  const widgetOpen = usePanelOpen()
 
   const showsTab = (key: string, session: SessionRef) => {
     const mounted = mountedRegion(session)
@@ -596,16 +583,25 @@ export function createPluginAttachment(apis: HostApis) {
     return moving ? 'opening' : shown
   }
 
-  const show = (key: string, session: SessionRef) =>
-    void router.navigate({to: '/panel/$sessionId/$view', params: {sessionId: session.id, view: key}})
+  const pluginOf = (key: string) => (isPluginView(key) ? key.slice(0, key.indexOf(':')) : undefined)
 
-  const chat = (session: SessionRef) => void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
+  const show = (key: string, session: SessionRef) =>
+    navigate(
+      {to: '/panel/$sessionId/$view', params: {sessionId: session.id, view: key}, search: {open: true}},
+      pluginOf(key),
+    )
+
+  const showChat = (session: SessionRef) =>
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
+
+  const leaveToChat = (session: SessionRef, plugin?: string) =>
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}}, plugin)
 
   const open = (key: string, session: SessionRef) => located.hold(session, () => show(key, session))
 
   const hide = (key: string, session: SessionRef) =>
     located.hold(session, () => {
-      if (showsTab(key, session)) chat(session)
+      if (showsTab(key, session)) leaveToChat(session, pluginOf(key))
     })
 
   const closeAt = (key: string, session: SessionRef) => {
@@ -613,7 +609,7 @@ export function createPluginAttachment(apis: HostApis) {
 
     if (mounted) return mounted.close(key)
 
-    if (showsTab(key, session)) chat(session)
+    if (showsTab(key, session)) leaveToChat(session, pluginOf(key))
   }
 
   const close = (key: string, session: SessionRef) => located.hold(session, () => closeAt(key, session))
@@ -627,7 +623,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const openSession: Tabs['open'] = (session, options) => {
     if (session.server !== engine.id || !options?.focus) return
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
   }
 
   const shell: Omit<Tabs, 'move'> = {
@@ -639,8 +635,11 @@ export function createPluginAttachment(apis: HostApis) {
 
       if (index === -1) return
 
-      if (!shown.quick) return void router.navigate({to: '/panel/$sessionId', params: {sessionId: key}})
-      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index)})
+      navigate(
+        shown.quick
+          ? {to: '/quick', search: quickSearchFor(shown.shown, index)}
+          : {to: '/panel/$sessionId', params: {sessionId: key}, search: {open: true}},
+      )
     },
     close: () => undefined,
   }
@@ -648,7 +647,7 @@ export function createPluginAttachment(apis: HostApis) {
   const openDraft = async (prompt: string) => {
     const sessionId = SessionId.parse(`ses_${crypto.randomUUID()}`)
     settleKeptSave(paneDrafts, keepDraft, sessionId, await appendDraft(paneDrafts, keepDraft, sessionId, prompt))
-    await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId}})
+    await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId, open: true}})
   }
 
   const draft = (plugin: string, prompt: string) =>
@@ -673,7 +672,9 @@ export function createPluginAttachment(apis: HostApis) {
         .navigate({
           to: '/panel/$sessionId/settings/plugins/$page',
           params: {sessionId, page: panelKey(plugin, page)},
-          search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat'},
+          search: untrack(inSettings)
+            ? (prev: Record<string, unknown>) => ({...prev, open: true})
+            : {from: untrack(route).view ?? 'chat', open: true},
         })
         .catch((cause: unknown) =>
           log.error({message: 'settings did not open', action: 'plugin', plugin, error: cause}),
@@ -724,7 +725,7 @@ export function createPluginAttachment(apis: HostApis) {
         const session = current()
 
         if (!session) return
-        if (view === 'session') return chat(session)
+        if (view === 'session') return showChat(session)
         show(view, session)
       },
     },

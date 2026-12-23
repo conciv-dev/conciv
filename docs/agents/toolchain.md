@@ -103,6 +103,13 @@
 - On large commits the prek hook can abort with a `next-index-*.lock.lock` error (file-lock race).
   Recover by running `pnpm format:fix` manually, then `git commit --no-verify`.
 - Never kill a dev server with `kill $(lsof -ti tcp:PORT)`. That also matches the user's connected
-  browser and kills their tab. Use `lsof -ti tcp:PORT -sTCP:LISTEN`, and never a pattern kill such as
-  `pkill -f vite`, which stops servers other sessions and the user are using. Running a host with its
-  widget logged in: `dev-server.md`.
+  browser and kills their tab. Use `lsof -ti tcp:PORT -sTCP:LISTEN`.
+- Never `pkill -f` a bundler name either. `pkill -f vite`, `pkill -f "vite dev"` and `pkill -f vite.js`
+  are all machine-wide: sessions run in parallel worktrees with a server each, so one lane tidying up
+  stops every other lane's server mid-task, and that reaches them as a server that died on its own
+  with no reason in its log.
+- Narrowing the pattern does not rescue it. pnpm rewrites the script it runs, so a server started as
+  `dev:vite --port 24312` is really `vite dev --port 3000 --port 24312`, and a pattern written against
+  the name you passed matches nothing: the kill reports success, the old server keeps serving, and the
+  next measurement reads a process you believe you restarted. A pattern narrow enough to be safe is
+  narrow enough to miss, which leaves no width at which `pkill -f` is the right tool.

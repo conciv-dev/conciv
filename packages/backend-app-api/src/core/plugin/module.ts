@@ -1,11 +1,11 @@
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Host from '@conciv/backend-plugin-api/host'
-import {ExperimentalBundle, type Source} from '@conciv/protocol/schema/plugin'
+import {ExperimentalBundle, type Features, type Source} from '@conciv/protocol/schema/plugin'
 import {createPluginSources} from '../../plugin/source.js'
 import {Hash} from '../../util/hash.js'
 import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import * as Npm from '../../util/npm.js'
-import {Deferred, Duration, Effect, FiberSet, PubSub, RcMap, Schema, Stream} from 'effect'
+import {Deferred, Duration, Effect, FiberSet, PubSub, RcMap, Schedule, Schema, Stream} from 'effect'
 import path from 'path'
 import {readFile, stat} from 'node:fs/promises'
 import {z} from 'zod'
@@ -42,7 +42,7 @@ export const make = Effect.fn('PluginModule.make')(function* () {
     (created) => Effect.sync(() => created.dispose()),
   )
   return {
-    load: (operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>, options?: {readonly install?: boolean}) =>
+    load: (operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>, options?: LoadOptions) =>
       Effect.gen(function* () {
         const version = operation.target.lastIndexOf('@')
         const target =
@@ -54,6 +54,8 @@ export const make = Effect.fn('PluginModule.make')(function* () {
     changes: () => Stream.fromPubSub(changes),
   }
 })
+
+type LoadOptions = {readonly install?: boolean; readonly running?: Features}
 
 export function source(target: string, version?: string): Source {
   if (path.isAbsolute(target)) return {type: 'local', path: target}
@@ -89,11 +91,52 @@ const Module = Schema.Struct({
   ]),
 })
 
+const RebuildCode = z.object({code: z.enum(['ENOENT', 'ENOTDIR'])})
+
+const midRebuild = (cause: unknown) => RebuildCode.safeParse(cause).success
+
+const MissingModule = z.object({code: z.literal('ERR_MODULE_NOT_FOUND'), url: z.string()})
+
+const sameFile = (url: string, entrypoint: string) => new URL(url).pathname === new URL(entrypoint).pathname
+
+const importFailure = (target: string, entrypoint: string, cause: unknown) => {
+  if (midRebuild(cause)) return pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+  const missing = MissingModule.safeParse(cause)
+  if (!missing.success) return pluginHostErrors.ENTRYPOINT_UNLOADABLE({entry: entrypoint, ...causeFrom(cause)})
+  return sameFile(missing.data.url, entrypoint)
+    ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+    : pluginHostErrors.MODULE_FILE_MISSING({resolved: missing.data.url, ...causeFrom(cause)})
+}
+
+const rebuildAttempts = 20
+
+const rebuildDelay = Duration.millis(25)
+
+const rebuildable = [pluginHostErrors.TARGET_UNREADABLE, pluginHostErrors.ENTRYPOINT_NOT_FOUND]
+
+const onDisk = <A>(target: string, read: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: read,
+    catch: (cause) =>
+      midRebuild(cause)
+        ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+        : pluginHostErrors.TARGET_READ_FAILED({target, ...causeFrom(cause)}),
+  })
+
+const whileRebuilding = <A, E>(attempt: Effect.Effect<A, E>) =>
+  attempt.pipe(
+    Effect.retry({
+      while: (failure: E) => rebuildable.some((error) => error.is(failure)),
+      times: rebuildAttempts,
+      schedule: Schedule.spaced(rebuildDelay),
+    }),
+  )
+
 const load = Effect.fn('PluginModule.load')(function* (
   operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>,
   sources: ReturnType<typeof createPluginSources>,
   watch: (file: string) => Effect.Effect<void>,
-  options?: {readonly install?: boolean},
+  options?: LoadOptions,
 ) {
   const local = path.isAbsolute(operation.target)
   const npm = yield* Npm.Service
@@ -102,37 +145,46 @@ const load = Effect.fn('PluginModule.load')(function* (
     : options?.install === false
       ? yield* npm.resolve(operation.target)
       : yield* npm.add(operation.target)
-  const entrypoints: Host.Entrypoints =
-    local && (yield* Effect.promise(() => stat(operation.target))).isFile()
-      ? {server: pathToFileURL(operation.target).href}
-      : yield* Effect.promise(() => Host.resolve(installed ?? {directory: operation.target}))
-  const entrypoint = entrypoints.server
-  const found = entrypoint || entrypoints.experimental
-  if (!local && options?.install === false && !found) return {pending: true as const}
-  if (!found) return yield* Effect.fail(pluginHostErrors.ENTRYPOINT_NOT_FOUND({target: operation.target}))
-  yield* Log.info('loading plugin', {id: operation.target, entrypoint: found})
-  const server = entrypoint
-    ? yield* loadServer(entrypoint, local ? sources : undefined, installed?.revision)
-    : undefined
-  const plugin = server?.plugin ?? {
-    id: yield* Effect.promise(() => Host.packageId(installed ?? {directory: operation.target})),
-    effect: () => Effect.void,
-  }
-  const revision = JSON.stringify([operation, server ? server.version : installed?.revision])
-  const experimental = entrypoints.experimental
-    ? yield* loadExperimental(entrypoints.experimental, local ? watch : undefined, revision, operation.options)
+  const target = installed ?? {directory: operation.target}
+  const discover = Effect.gen(function* () {
+    const entrypoints: Host.Entrypoints =
+      local && (yield* onDisk(operation.target, () => stat(operation.target))).isFile()
+        ? {server: pathToFileURL(operation.target).href}
+        : yield* onDisk(operation.target, () => Host.resolve(target))
+    const entrypoint = entrypoints.server
+    const found = entrypoint || entrypoints.experimental
+    if (!found && !local && options?.install === false) return {pending: true as const}
+    if (!found) return yield* Effect.fail(pluginHostErrors.ENTRYPOINT_NOT_FOUND({target: operation.target}))
+    if (!entrypoint && options?.running?.server)
+      return yield* Effect.fail(pluginHostErrors.TARGET_UNREADABLE({target: operation.target}))
+    yield* Log.info('loading plugin', {id: operation.target, entrypoint: found})
+    const server = entrypoint
+      ? yield* loadServer(operation.target, entrypoint, local ? sources : undefined, installed?.revision)
+      : undefined
+    const plugin = server?.plugin ?? {
+      id: yield* onDisk(operation.target, () => Host.packageId(target)),
+      effect: () => Effect.void,
+    }
+    return {entrypoints, server, plugin}
+  })
+  const loaded = yield* local && options?.running !== undefined ? whileRebuilding(discover) : discover
+  if ('pending' in loaded) return {pending: true as const}
+  const entrypoint = loaded.entrypoints.server
+  const revision = JSON.stringify([operation, loaded.server ? loaded.server.version : installed?.revision])
+  const experimental = loaded.entrypoints.experimental
+    ? yield* loadExperimental(loaded.entrypoints.experimental, local ? watch : undefined, revision, operation.options)
     : undefined
   return {
-    id: plugin.id,
+    id: loaded.plugin.id,
     features: {
       ...(entrypoint ? {server: true as const} : {}),
-      ...(entrypoint && entrypoints.rpc ? {rpc: true as const} : {}),
-      ...(entrypoints.experimental ? {experimental: true as const} : {}),
+      ...(entrypoint && loaded.entrypoints.rpc ? {rpc: true as const} : {}),
+      ...(loaded.entrypoints.experimental ? {experimental: true as const} : {}),
     },
     experimental,
     revision,
     source: source(operation.target, installed?.version),
-    effect: (host) => plugin.effect({...host, options: operation.options}),
+    effect: (host) => loaded.plugin.effect({...host, options: operation.options}),
   } satisfies Generation
 })
 
@@ -222,13 +274,16 @@ const readChunks = Effect.fn('PluginModule.readChunks')(function* (entry: string
 })
 
 const loadServer = Effect.fn('PluginModule.loadServer')(function* (
+  target: string,
   entrypoint: string,
   sources: ReturnType<typeof createPluginSources> | undefined,
   revision: string | undefined,
 ) {
-  const loaded = yield* Effect.promise(() =>
-    sources ? sources.read(entrypoint) : Host.load(entrypoint).then((module) => ({module, version: revision})),
-  )
+  const loaded = yield* Effect.tryPromise({
+    try: () =>
+      sources ? sources.read(entrypoint) : Host.load(entrypoint).then((module) => ({module, version: revision})),
+    catch: (cause) => importFailure(target, entrypoint, cause),
+  })
   const value = (yield* Schema.decodeUnknownEffect(Module)(loaded.module).pipe(
     Effect.mapError((cause) => pluginHostErrors.DEFINITION_INVALID({cause})),
   )).default

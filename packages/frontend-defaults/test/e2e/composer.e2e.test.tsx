@@ -8,10 +8,11 @@ import {FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {test as engineTest} from '@conciv/backend-test-utils'
 import drive from '../../src/drive/drive.js'
 import {readSession, sentJson, sentTexts} from '../utils/engine-client.js'
-import {mountShell} from '../utils/mount-shell.js'
+import {forgetPlace, mountShell} from '../utils/mount-shell.js'
 import {composerEngine} from '../utils/sample-engines.js'
 import {elsewhereSession, ENGINE_HARNESS, harness, mentionAgent} from '../utils/sample-data.js'
 import {reviewNotesPlugin} from '../utils/sample-plugins.js'
+import {PLACED_SIZE} from '../utils/returning-user.js'
 
 describe('the composer menus', () => {
   test('a pick from the slash list or the model menu, Escape and an outside click each close the menu and give the composer its focus back at once', async () => {
@@ -802,10 +803,11 @@ describe('plugin pills', () => {
 })
 
 describe('the composer actions menu', () => {
-  test('Start a new session opens an empty session, announced once it shows, and its model menu stays open while its models load', async () => {
+  test('the menu opens above the composer inside a panel smaller than the window, and Start a new session opens an empty session, announced once it shows, with its model menu open while its models load', async () => {
     const user = userEvent.setup({delay: null})
     const engine = composerEngine()
     engine.reply(FakeLLM.text('Done with it'))
+    forgetPlace({...PLACED_SIZE, 'launcher-spot': {triggerCorner: 'top-left'}})
     await mountShell({engine})
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
@@ -814,7 +816,12 @@ describe('the composer actions menu', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('article', {name: 'Reply to: First task'})).toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'More composer actions'}))
+    const trigger = screen.getByRole('button', {name: 'More composer actions'})
+    await user.click(trigger)
+    const menu = await screen.findByRole('menu', {name: 'More composer actions'})
+    await expect.poll(() => menu.getBoundingClientRect().top).toBeGreaterThan(0)
+    expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top)
+
     await user.click(await screen.findByRole('menuitem', {name: 'Start a new session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
     expect(screen.queryByRole('article', {name: 'You: First task'})).not.toBeInTheDocument()

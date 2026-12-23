@@ -56,4 +56,9 @@ function StatusRows(props: {items: readonly TitlebarItem[]}): JSX.Element {
   )
 }
 
-export const SiteCard = {Row, StatusRows}
+function Narrow(props: {children: JSX.Element}): JSX.Element {
+  const titleBar = useTitleBar()
+  return <Show when={!(titleBar?.().roomy ?? false)}>{props.children}</Show>
+}
+
+export const SiteCard = {Row, StatusRows, Narrow}

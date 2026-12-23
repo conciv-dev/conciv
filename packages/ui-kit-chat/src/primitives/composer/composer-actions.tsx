@@ -55,11 +55,12 @@ function usePlacement(source: ActionSource): () => boolean {
 export type ComposerActionsHostProps = {
   maxInlineAuto?: number
   onOverflowDismissed?: () => void
+  boundary?: () => Element | undefined
   children: JSX.Element
 }
 
 export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Element {
-  const [local] = splitProps(props, ['maxInlineAuto', 'onOverflowDismissed', 'children'])
+  const [local] = splitProps(props, ['maxInlineAuto', 'onOverflowDismissed', 'boundary', 'children'])
   const [widths, setWidths] = createStore<RegionWidths>({row: 0, leading: 0, trailing: 0})
   let rowElement: Element | undefined
   let leadingElement: Element | undefined
@@ -96,7 +97,10 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
           when={coordinator.anyCollapsed()}
           fallback={<span aria-hidden="true" class="shrink-0 size-8 invisible" />}
         >
-          <Menu.Root ids={{trigger: triggerId}}>
+          <Menu.Root
+            ids={{trigger: triggerId}}
+            positioning={{boundary: () => local.boundary?.() ?? 'clippingAncestors'}}
+          >
             <Tooltip.Root ids={{trigger: triggerId}}>
               <Tooltip.Trigger
                 class={TRIGGER_CLASS}

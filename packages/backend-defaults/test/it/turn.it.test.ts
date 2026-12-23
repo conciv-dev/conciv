@@ -155,7 +155,7 @@ describe.concurrent('model and harness', () => {
     expect(await rpc.sessions.get({sessionId})).toMatchObject({model: 'claude-haiku-4-5', effort: null})
   })
 
-  test('a harness picked before the first message makes the session, a session switched to another harness sends its next turn there with the whole history, two first sends to one new chat at once both answer and make one session, and a model pick on a session whose harness is not configured is refused at once', async ({
+  test('a harness picked before the first message makes the session, a session switched to another harness sends its next turn there with the whole history, the harness it left keeps its thread so that thread still answers with this chat and is reopened when the chat switches back, two first sends to one new chat at once both answer and make one session, and a model pick on a session whose harness is not configured is refused at once', async ({
     createEngine,
     connect,
     expect,
@@ -169,6 +169,7 @@ describe.concurrent('model and harness', () => {
     await engine.reply(
       TestLLM.text('Hello Ada'),
       TestLLM.text('You said your name is Ada'),
+      TestLLM.text('Back where it started'),
       TestLLM.text('Hi'),
       TestLLM.text('Hi again'),
     )
@@ -179,8 +180,18 @@ describe.concurrent('model and harness', () => {
     expect((await rpc.markers.list({sessionId: unsent})).map((marker) => marker.kind)).toEqual(['new'])
 
     await engine.session.send('My name is Ada')
+    const onFirst = (await rpc.sessions.get({sessionId})).native
+    expect(onFirst).toEqual({harnessKind: 'engine', cwd: expect.any(String), nativeId: expect.any(String)})
+    if (onFirst === null) throw new Error('the first harness recorded no thread')
+
     await rpc.sessions.switchHarness({sessionId, harnessId: 'second', model: 'gpt-6'})
+
+    await expect(rpc.sessions.get({sessionId})).resolves.toMatchObject({native: null})
+    await expect(rpc.sessions.resolve({id: onFirst.nativeId})).resolves.toEqual({sessionId})
+    await expect(rpc.sessions.open(onFirst)).resolves.toEqual({sessionId})
+
     await engine.session.send('What is my name?')
+    await expect(rpc.sessions.get({sessionId})).resolves.toMatchObject({native: {...onFirst, harnessKind: 'second'}})
 
     const [, second] = await engine.requests()
     expect(second?.model).toBe('gpt-6')
@@ -190,6 +201,12 @@ describe.concurrent('model and harness', () => {
       {role: 'user', content: 'What is my name?'},
     ])
     await expect(rpc.sessions.get({sessionId})).resolves.toMatchObject({harnessKind: 'second', model: 'gpt-6'})
+
+    await rpc.sessions.switchHarness({sessionId, harnessId: 'engine'})
+    await engine.session.send('Where am I?')
+
+    await expect(rpc.sessions.get({sessionId})).resolves.toMatchObject({harnessKind: 'engine', native: onFirst})
+    await expect(rpc.sessions.resolve({id: onFirst.nativeId})).resolves.toEqual({sessionId})
 
     const twice = 'ses_00000000-0000-4000-8000-000000000003'
     await Promise.all([

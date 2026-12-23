@@ -7,9 +7,9 @@
 :host,
 [data-theme='conciv'] {
   --chat-canvas: light-dark(#fffdfd, #1c1515);
-  --chat-surface: light-dark(#fcf6f6, #1c1515);
+  --chat-surface: light-dark(#fcf6f6, #241c1c);
   --chat-raised: light-dark(oklch(0.978 0.006 21.1 / 0.97), oklch(0.205 0.012 21.1 / 0.97));
-  --chat-sunken: light-dark(oklch(0.25 0.03 21.1 / 0.05), oklch(0 0 0 / 0.35));
+  --chat-sunken: light-dark(oklch(0.25 0.03 21.1 / 0.05), oklch(0 0 0 / 0.5));
   --chat-backdrop: light-dark(oklch(0 0 0 / 0.55), oklch(0 0 0 / 0.55));
   --chat-text: light-dark(#2f1c1b, #e9dede);
   --chat-text-secondary: light-dark(#624847, #beacab);
@@ -83,18 +83,21 @@
 :host,
 [data-theme] {
   --chat-fill: color-mix(in oklch, var(--chat-text) 6%, transparent);
-  --chat-fill-strong: color-mix(in oklch, var(--chat-text) 11%, transparent);
+  --chat-fill-strong: light-dark(
+    color-mix(in oklch, var(--chat-text) 11%, transparent),
+    color-mix(in oklch, var(--chat-text) 16%, transparent)
+  );
   --chat-border: light-dark(
     color-mix(in oklch, var(--chat-text) 23.5%, transparent),
-    color-mix(in oklch, var(--chat-text) 19.5%, transparent)
+    color-mix(in oklch, var(--chat-text) 26%, transparent)
   );
   --chat-border-strong: light-dark(
     color-mix(in oklch, var(--chat-text) 38.5%, transparent),
-    color-mix(in oklch, var(--chat-text) 31.5%, transparent)
+    color-mix(in oklch, var(--chat-text) 38%, transparent)
   );
   --chat-border-control: light-dark(
     color-mix(in oklch, var(--chat-text) 48.5%, transparent),
-    color-mix(in oklch, var(--chat-text) 41%, transparent)
+    color-mix(in oklch, var(--chat-text) 48%, transparent)
   );
   --chat-accent-hover: light-dark(
     color-mix(in oklch, var(--chat-accent), black 30%),

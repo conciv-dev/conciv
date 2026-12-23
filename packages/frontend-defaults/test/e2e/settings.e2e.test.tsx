@@ -374,7 +374,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, closes the panel with a page click, which leaves no open in the address while opening puts open=true there, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
@@ -398,6 +398,19 @@ describe('the general settings change the panel', () => {
     expect(screen.queryByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', {name: 'Position'})).not.toBeInTheDocument()
 
+    await browserUserEvent.keyboard('{ControlOrMeta>}.{/ControlOrMeta}')
+    await expect.element(panel).not.toBeVisible()
+    await browserUserEvent.keyboard('{ControlOrMeta>}.{/ControlOrMeta}')
+    await expect.element(panel).toBeVisible()
+    const outsideClickSwitch = screen.getByRole('switch', {name: 'Close on outside click'})
+    outsideClickSwitch.focus()
+    const otherClient = createORPCClient<EngineClient>(engine.connect().link)
+    await otherClient.settings.set({scope: 'project', namespace: 'conciv', key: 'launcher', value: 'mascot'})
+    await expect.element(page.getByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    await expect.element(page.getByRole('switch', {name: 'Close on outside click'})).toHaveFocus()
+    await otherClient.settings.set({scope: 'project', namespace: 'conciv', key: 'launcher', value: 'hidden'})
+    await expect.element(page.getByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
+
     await user.click(screen.getByRole('combobox', {name: 'Launcher'}))
     await user.click(await screen.findByRole('option', {name: 'Mascot'}))
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
@@ -418,9 +431,35 @@ describe('the general settings change the panel', () => {
     await expect.element(page.getByRole('combobox', {name: 'Position'})).toHaveTextContent('Floating')
 
     render(() => <p>The host page</p>)
+    render(() => <input aria-label="A host field" />)
+    expect(new URLSearchParams(history.location.search).get('open')).toBe('true')
     await user.click(screen.getByText('The host page'))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+    expect(new URLSearchParams(history.location.search).has('open')).toBe(false)
+
+    const hostField = screen.getByRole('textbox', {name: 'A host field'})
+    hostField.focus()
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(panel).toBeVisible()
+    await user.click(screen.getByText('The host page'))
+    await expect.element(panel).not.toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(panel).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+    await expect.element(panel).not.toBeVisible()
+    await expect.element(hostField).toHaveFocus()
+    expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
+
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(panel).toBeVisible()
+    await user.click(screen.getByText('The host page'))
+    await expect.element(panel).not.toBeVisible()
+    history.push('/panel?open=true')
+    await expect.element(panel).toBeVisible()
+    history.back()
+    await expect.element(panel).not.toBeVisible()
+    await expect.element(hostField).toHaveFocus()
 
     const closed = Promise.withResolvers<string>()
     const unsubscribe = history.subscribe(({location}) => {
@@ -433,6 +472,7 @@ describe('the general settings change the panel', () => {
     unsubscribe()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+
     cleanup()
 
     await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel?open=true']})})
@@ -440,16 +480,40 @@ describe('the general settings change the panel', () => {
     expect(await screen.findByRole('radio', {name: 'Wide'})).toBeChecked()
   })
 
-  test('a project that chose to open on page load shows the panel when the page loads', async () => {
+  test('a project that chose to open on page load shows the panel when the page loads, and leaves the quick terminal alone', async () => {
     await mountShell({
       engine: shellEngine(createFakeEngine({settings: {'project:conciv': {openOnLoad: true}}})),
       initialEntries: ['/'],
     })
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    cleanup()
+
+    const quickEngine = shellEngine()
+    const pane = await addSession(quickEngine, 'Quick')
+    await mountShell({
+      engine: quickEngine,
+      settings: {defaultOpen: true},
+      initialEntries: [`/quick?panes=${JSON.stringify([pane])}&focus=0`],
+    })
+
+    expect(await screen.findByRole('separator', {name: 'Resize quick terminal height'})).toBeVisible()
+    expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    cleanup()
+
+    const docked = shellEngine()
+    const dockedPane = await addSession(docked, 'Docked')
+    const dockedHistory = createMemoryHistory({
+      initialEntries: [`/quick?panes=${JSON.stringify([dockedPane])}&focus=0`],
+    })
+    await mountShell({engine: docked, settings: {surface: 'dock'}, history: dockedHistory})
+
+    expect(await screen.findByRole('separator', {name: 'Resize quick terminal height'})).toBeVisible()
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(dockedHistory.location.pathname).toBe('/quick')
   })
 
-  test('a launcher and an open on load set by the page are shown locked in settings', async () => {
+  test('a launcher and an open on load set by the page are shown locked in settings, and the page opens the panel even while the preferences never load', async () => {
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), settings: {launcher: 'native', defaultOpen: true}, initialEntries: ['/']})
 
@@ -458,6 +522,21 @@ describe('the general settings change the panel', () => {
     expect(await screen.findByRole('combobox', {name: 'Launcher'})).toHaveTextContent('Native')
     expect(screen.getByText('Set in conciv({launcher}) by this project.')).toBeVisible()
     expect(screen.getByText('Set in conciv({defaultOpen}) by this project.')).toBeVisible()
+    cleanup()
+
+    await mountShell({
+      engine: shellEngine(createFakeEngine({handlers: {settings: {changes: () => new Promise<never>(() => {})}}})),
+      settings: {launcher: 'native', defaultOpen: true},
+      initialEntries: ['/'],
+    })
+
+    const openedWithoutPreferences = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await pressSettings(user)
+    expect(await within(openedWithoutPreferences).findByRole('progressbar')).toBeVisible()
+    expect(screen.queryByRole('combobox', {name: 'Launcher'})).not.toBeInTheDocument()
+    expect(openedWithoutPreferences).toBeVisible()
+    expect(screen.queryByRole('combobox', {name: 'Launcher'})).not.toBeInTheDocument()
+    expect(openedWithoutPreferences).toBeVisible()
   })
 })
 

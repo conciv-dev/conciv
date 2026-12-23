@@ -64,15 +64,15 @@ import {differenceBy, memoize} from 'es-toolkit'
 import {
   Cause,
   Config,
+  ConfigProvider,
   Context,
-  type ConfigProvider,
   Effect,
   Exit,
   Fiber,
   FiberHandle,
   FiberSet,
   FiberMap,
-  type Layer,
+  Layer,
   Option,
   Scope,
   Stream,
@@ -86,7 +86,10 @@ import {showPageOn, type ShowPage} from '../core/tab/show-page.js'
 import {rpcSocketGate} from './socket-gate.js'
 import {readModel} from '../db/read-model.js'
 import {openDb} from '../db/connection.js'
-import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
+import * as Settings from './settings/settings-storage.js'
+import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import * as NodePath from '@effect/platform-node/NodePath'
 import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
@@ -327,7 +330,8 @@ function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'on
           }
     },
     ensure: (sessionId) => ensureRow(rows, sessionId),
-    recordNativeId: (sessionId, harnessId, nativeId) => recordNativeId(rows, sessionId, harnessId, nativeId),
+    recordNativeId: (sessionId, harnessId, nativeId) =>
+      recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId}),
     recordUsage: (sessionId, usage) => recordSessionUsage(rows, sessionId, usage),
     recordContextTokens: async (sessionId, contextTokens) => {
       const usage = (await currentRow(rows, sessionId))?.usage
@@ -525,16 +529,6 @@ function publishRunEnd(sessionId: SessionId, run: RunLifecycle, interrupted: 'us
   }).pipe(Effect.asVoid)
 }
 
-async function mcpSessionId(
-  rows: RowScope,
-  header: SessionId | null,
-  nativeId: HarnessSessionId | null,
-): Promise<SessionId> {
-  if (header !== null) return header
-  if (nativeId !== null) return (await ensureAgentRow(rows, nativeId)).id
-  return anonymousExternalRow(rows)
-}
-
 export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const configProvider = opts.configProvider ?? defaultConfigProvider()
   const stateDir = concivStateDir(opts.cfg.stateRoot)
@@ -641,11 +635,26 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 
   const systemPromptText = opts.systemPromptText ?? opts.cfg.systemPrompt
 
-  const settings = createSettingsStorage(
-    settingsOnDisk({global: appEnv.home, project: stateDir}),
-    earlyRuntime,
-    opts.ids,
-  )
+  const settingsScope = Scope.makeUnsafe()
+  const closeSettings = (): Promise<void> => earlyRuntime.runUnit('engine.stop', Scope.close(settingsScope, Exit.void))
+  const settingsContext = await inSpan(tracer, 'Engine.openSettings', {}, () =>
+    earlyRuntime.startOutsideUnits(
+      Layer.build(
+        Settings.layer(Settings.settingsOnDisk({global: appEnv.home, project: stateDir}), opts.ids).pipe(
+          Layer.provide(Watcher.layer().pipe(Layer.orDie, Layer.provide(Watcher.nativeLayer))),
+          Layer.provide(
+            Layer.mergeAll(
+              NodeFileSystem.layer,
+              NodePath.layer,
+              ConfigProvider.layer(configProvider),
+              Layer.succeedContext(observability.context),
+            ),
+          ),
+        ),
+      ).pipe(Scope.provide(settingsScope)),
+    ),
+  ).catch(failedStart([]))
+  const settings = Context.get(settingsContext, Settings.Service)
   const primitives = makeSessionPrimitives()
   const {stream} = primitives
   const rows: RowScope = {
@@ -664,7 +673,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     resumeToken: (sessionId) => nativeIdFor(rows, sessionId),
     recordToken: async (sessionId, token) => {
       await ensureRow(rows, sessionId)
-      await recordNativeId(rows, sessionId, (await harnessFor(sessionId)).id, token)
+      await recordNativeId(rows, {sessionId, harnessKind: (await harnessFor(sessionId)).id, nativeId: token})
     },
     model: async (sessionId) => readModel(rows, sessionId),
   }
@@ -774,8 +783,13 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         )
         if (!answer.allowed) return {refused: answer.message}
       }
-      await (await settings.file('global', 'conciv')).set('logLevel', input.level)
-      return settings.effectiveLogs(opts.cfg.logs)
+      return await earlyRuntime.runUnit(
+        'settings.write',
+        settings.file('global', 'conciv').pipe(
+          Effect.flatMap((file) => file.set('logLevel', input.level)),
+          Effect.andThen(settings.effectiveLogs(opts.cfg.logs)),
+        ),
+      )
     },
     queryLogs: (input) =>
       pluginHost.runUnit(
@@ -788,10 +802,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
   })
 
-  const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
+  const inspectable = await earlyRuntime.startOutsideUnits(settings.inspectable).catch(failedStart([closeSettings]))
   const logSettings = Context.get(observability.context, LogSettings.Service)
   await earlyRuntime.startOutsideUnits(logSettings.follow(settings.logs(opts.cfg.logs)))
-  const closeSettings = (): Promise<void> => settings.close()
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
@@ -1069,8 +1082,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
-    sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     forSession: (sessionId) => runtime.forSession(sessionId),
+    agentSession: async (ref) => (await ensureAgentRow(rows, ref)).id,
+    anonymousSession: () => anonymousExternalRow(rows),
+    engine: {harnessKind: rows.harnessKind, cwd: rows.cwd},
     tabRows: (only) => readTabRows(tabRowDeps, only),
     tabOpen: (tabId) =>
       pluginHost.runUnit(
@@ -1279,12 +1294,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 async function ensureConfiguredRows(rows: RowScope, cfg: ResolvedConcivConfig): Promise<void> {
   const {sessionId, harnessSessionId} = cfg
   if (harnessSessionId !== undefined) {
-    await ensureAgentRow(rows, harnessSessionId).catch((error: unknown) => {
-      throw engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({
-        harnessSessionId,
-        ...causeFrom(error),
-      })
-    })
+    await ensureAgentRow(rows, {harnessKind: rows.harnessKind, cwd: rows.cwd, nativeId: harnessSessionId}).catch(
+      (error: unknown) => {
+        throw engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({
+          harnessSessionId,
+          ...causeFrom(error),
+        })
+      },
+    )
   }
   if (sessionId !== undefined) {
     await ensureRow(rows, sessionId).catch((error: unknown) => {

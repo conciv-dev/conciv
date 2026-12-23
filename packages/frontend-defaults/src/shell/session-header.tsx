@@ -10,7 +10,7 @@ import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {AddressBar} from './address-bar.js'
 import {useCoreTitlebarItems} from './core-titlebar-items.js'
-import {TITLEBAR_BUTTON} from './title-bar/title-bar-classes.js'
+import {TITLEBAR_BAR_ICON, TITLEBAR_BUTTON} from './title-bar/title-bar-classes.js'
 import {TitlebarItem} from '@conciv/frontend-plugin-api'
 import type {SessionMeta} from '@conciv/protocol'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
@@ -18,17 +18,19 @@ import type {StatusBarView} from '../pane/status-bar.js'
 import {useSettings} from '../app/preferences-provider.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
-import {ContextSummary} from '../pane/context-tracker.js'
+import {usePanel} from '../lib/panel.js'
+import {usePlacement} from './placement.js'
+import {ContextSummary, hasContextUsage} from '../pane/context-tracker.js'
 import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices, useAnnounce} from './notice-context.js'
 import {usePopOut} from './pop-out.js'
 import {Link} from '../lib/link.js'
 import {useSettingsExitLink, useSettingsReturnView} from '../lib/view-link.js'
 import {PositionMenu} from './panel/position-menu.js'
-import type {PanelPlace} from './panel/place.js'
+import type {Placement} from './placement.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -37,6 +39,7 @@ const LIGHTS = 'flex items-center gap-2'
 const LIGHT =
   'relative before:content-empty before:absolute before:-inset-1 size-3.5 shrink-0 p-0 rounded-pill cursor-pointer focus-ring hover:opacity-80'
 const ROW_BUTTON = `focus-ring rounded-lg ${TITLEBAR_BUTTON}`
+const BAR_ACTION = `focus-ring rounded-lg ${TITLEBAR_BAR_ICON} shrink-0`
 const ROW_ICON = 'block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
 const POP_OUT_LIGHT = `${LIGHT} trans-press press-scale bg-warning`
@@ -57,16 +60,55 @@ const SESSIONS_HOLD = 'sessions'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 
-function SettingsRow(props: {sessionId: string}): JSX.Element {
+const NEW_SESSION_LINK = linkOptions({to: '/panel'})
+
+function useSettingsLink(sessionId: () => string) {
   const exit = useSettingsExitLink()
   const fromView = useSettingsReturnView()
-  const link = () =>
+  return () =>
     exit() ??
     linkOptions({
       to: '/panel/$sessionId/settings',
-      params: {sessionId: props.sessionId},
+      params: {sessionId: sessionId()},
       search: {from: fromView()},
     })
+}
+
+function SettingsButton(props: {sessionId: string}): JSX.Element {
+  const link = useSettingsLink(() => props.sessionId)
+  const open = useSettingsExitLink()
+  const titleBar = useTitleBar()
+  return (
+    <Show when={titleBar?.().roomy ?? false}>
+      <TitleBar.Fade
+        asChild={(fadeProps) => (
+          <Tooltip.Root>
+            <Tooltip.Trigger
+              {...fadeProps({class: `${BAR_ACTION} ${CURRENT}`})}
+              asChild={(triggerProps) => (
+                <Link
+                  {...link()}
+                  {...triggerProps({
+                    class: cn(buttonClass({variant: 'ghost', size: 'none'})),
+                    'aria-label': 'Settings',
+                    'aria-current': open() === undefined ? undefined : 'page',
+                  })}
+                >
+                  <SlidersHorizontal class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              )}
+            />
+            <Tooltip.Content>Settings</Tooltip.Content>
+          </Tooltip.Root>
+        )}
+      />
+    </Show>
+  )
+}
+
+function SettingsRow(props: {sessionId: string}): JSX.Element {
+  const exit = useSettingsExitLink()
+  const link = useSettingsLink(() => props.sessionId)
   return (
     <Popover.Context>
       {(popover) => (
@@ -90,7 +132,7 @@ function SettingsRow(props: {sessionId: string}): JSX.Element {
   )
 }
 
-function PositionRow(props: {place: PanelPlace}): JSX.Element {
+function PositionRow(props: {place: Placement}): JSX.Element {
   return (
     <Popover.Context>
       {(popover) => (
@@ -114,7 +156,7 @@ function PositionRow(props: {place: PanelPlace}): JSX.Element {
 }
 
 function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Element {
-  const panelChrome = usePanelChrome()
+  const panel = usePanel()
   const settings = useSettings()
   return (
     <TitleBar.Fade
@@ -128,7 +170,7 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
               <Tooltip.Trigger
                 asChild={(triggerProps) => (
                   <Button
-                    {...triggerProps({onClick: () => panelChrome.close()})}
+                    {...triggerProps({onClick: () => void panel.verbs.close()})}
                     variant="danger"
                     size="none"
                     class={LIGHT}
@@ -186,13 +228,17 @@ function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnTyp
 export function SessionHeader(props: {views: readonly StatusBarView[]; session: SessionMeta | undefined}): JSX.Element {
   const params = sessionRoute.useParams()
   const router = useRouter()
+  const {navigate, invalidate} = useWidgetAddress('session-header')
   const canGoBack = useCanGoBack()
   const pane = usePane()
   const announce = useAnnounce()
   const sessionMenu = useSessionMenu(() => params().sessionId)
   const pluginHost = usePluginHost()
   const coreItems = useCoreTitlebarItems()
-  const newSession = () => router.navigate({to: '/panel'}).then(() => announce('Started a new session'))
+  const newSession = () =>
+    navigate(NEW_SESSION_LINK).then((arrived) => {
+      if (arrived) announce('Started a new session')
+    })
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const popOut = usePopOut(() => params().sessionId)
@@ -206,17 +252,17 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
   const optionsId = createUniqueId()
   let backButton: HTMLButtonElement | null = null
 
-  const panelChrome = usePanelChrome()
+  const place = usePlacement()
   const working = () => pane.chat().runInProgress()
   const reload = () => {
     if (chatShown()) return pane.refresh()
-    void router.invalidate()
+    invalidate()
   }
 
   return (
     <TitleBar.Bar
-      class={panelChrome.place.movable() ? BAR_MOVABLE : ''}
-      {...(panelChrome.place.movable() ? panelChrome.place.api().getDragHandleProps({from: 'header'}) : {})}
+      class={place.movable() ? BAR_MOVABLE : ''}
+      {...(place.movable() ? place.api().getDragHandleProps({from: 'header'}) : {})}
     >
       <TitleBar.Start>
         <TrafficLights popOut={popOut} />
@@ -254,10 +300,13 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
           status={[...coreItems(), ...pluginHost.items(TitlebarItem).map((item) => item.value)]}
           onReload={reload}
           onStop={() => void pane.chat().stop()}
+          actions={<SettingsButton sessionId={params().sessionId} />}
         >
-          <SettingsRow sessionId={params().sessionId} />
-          <Show when={panelChrome.place.positionable()}>
-            <PositionRow place={panelChrome.place} />
+          <SiteCard.Narrow>
+            <SettingsRow sessionId={params().sessionId} />
+          </SiteCard.Narrow>
+          <Show when={place.positionable()}>
+            <PositionRow place={place} />
           </Show>
         </AddressBar>
       </TitleBar.Center>
@@ -268,14 +317,16 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
               <Tooltip.Trigger
                 {...fadeProps({class: ROW_BUTTON})}
                 asChild={(triggerProps) => (
-                  <Button
-                    {...triggerProps({onClick: () => void newSession()})}
-                    variant="ghost"
-                    size="none"
-                    aria-label="New session"
+                  <Link
+                    {...NEW_SESSION_LINK}
+                    {...triggerProps({
+                      class: cn(buttonClass({variant: 'ghost', size: 'none'})),
+                      'aria-label': 'New session',
+                      onClick: () => announce('Started a new session'),
+                    })}
                   >
                     <Plus class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
+                  </Link>
                 )}
               />
               <Tooltip.Content>New session</Tooltip.Content>
@@ -332,21 +383,23 @@ export function SessionHeader(props: {views: readonly StatusBarView[]; session: 
                     activeId={() => params().sessionId}
                     session={props.session}
                     onActivate={sessionMenu.activate}
-                    onNewSession={() => void newSession()}
+                    onNewSession={() => newSession()}
                   />
                 </Suspense>
                 <div class="py-0.5">
                   <hr class={RAIL_MENU_SEPARATOR} />
                 </div>
-                <span class={RAIL_MENU_LABEL}>
-                  <span class="block text-cap-box">Context</span>
-                </span>
-                <Suspense fallback={<UsagePending />}>
-                  <ContextSummary usage={usage()} />
-                </Suspense>
-                <div class="py-0.5">
-                  <hr class={RAIL_MENU_SEPARATOR} />
-                </div>
+                <Show when={hasContextUsage(usage())}>
+                  <span class={RAIL_MENU_LABEL}>
+                    <span class="block text-cap-box">Context</span>
+                  </span>
+                  <Suspense fallback={<UsagePending />}>
+                    <ContextSummary usage={usage()} />
+                  </Suspense>
+                  <div class="py-0.5">
+                    <hr class={RAIL_MENU_SEPARATOR} />
+                  </div>
+                </Show>
                 <Show when={chatShown()}>
                   <Popover.CloseTrigger
                     asChild={(closeProps) => (
@@ -389,6 +442,7 @@ function useSessionMenu(sessionId: () => string): {
   activate: (id: string) => Promise<void>
 } {
   const router = useRouter()
+  const {navigate} = useWidgetAddress('session-menu')
   const matchRoute = useMatchRoute()
   const canGoBack = useCanGoBack()
   const view = useMatch({
@@ -403,7 +457,7 @@ function useSessionMenu(sessionId: () => string): {
   const show = () => {
     const activeView = view()
     if (activeView === undefined) {
-      void router.navigate({
+      navigate({
         to: '/panel/$sessionId/options',
         params: {sessionId: sessionId()},
         search: true,
@@ -411,7 +465,7 @@ function useSessionMenu(sessionId: () => string): {
       })
       return
     }
-    void router.navigate({
+    navigate({
       to: '/panel/$sessionId/$view/options',
       params: {sessionId: sessionId(), view: activeView},
       search: true,
@@ -422,10 +476,10 @@ function useSessionMenu(sessionId: () => string): {
     if (openedInApp()) return router.history.back()
     const activeView = view()
     if (activeView === undefined) {
-      void router.navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
+      navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
       return
     }
-    void router.navigate({
+    navigate({
       to: '/panel/$sessionId/$view',
       params: {sessionId: sessionId(), view: activeView},
       search: true,

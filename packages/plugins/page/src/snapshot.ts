@@ -13,7 +13,7 @@ export type SnapNode = {
 
 const DOM_CAP = 20_000
 
-const CURATED_STYLE = ['display', 'color', 'backgroundColor', 'fontSize', 'padding', 'margin']
+const CURATED_STYLE = ['display', 'color', 'background-color', 'font-size', 'padding', 'margin']
 
 export function describeElement(el: Element): Record<string, unknown> {
   const rect = el.getBoundingClientRect()

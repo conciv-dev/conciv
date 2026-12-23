@@ -54,17 +54,19 @@ export const Keyboard: Story = {
 
     await userEvent.click(change)
     await expect(canvas.getByText('Press a shortcut. Esc cancels.')).toBeVisible()
+    await waitFor(() => expect(change).not.toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(canvas.queryByText('Press a shortcut. Esc cancels.')).toBeNull())
-    await expect(change).toHaveFocus()
+    await waitFor(() => expect(change).toHaveFocus())
 
     await userEvent.keyboard('{Enter}')
     await userEvent.keyboard(`{${MOD}>}u{/${MOD}}`)
     await expect(canvas.getByRole('group', {name: 'Modifiers'})).toBeVisible()
+    await waitFor(() => expect(change).not.toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(canvas.queryByRole('group', {name: 'Modifiers'})).toBeNull())
     await expect(canvas.getByText(/^Search /)).toHaveTextContent('Search Mod+K')
-    await expect(change).toHaveFocus()
+    await waitFor(() => expect(change).toHaveFocus())
 
     await userEvent.keyboard('{Enter}')
     await expect(canvas.getByText('Press a shortcut. Esc cancels.')).toBeVisible()

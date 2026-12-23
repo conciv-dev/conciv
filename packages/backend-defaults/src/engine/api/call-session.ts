@@ -13,7 +13,7 @@ import {
   type CodeExecuteResult,
   type CodeReply,
 } from '@conciv/protocol'
-import type {BrowserTabId, HarnessSessionId, SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, HarnessSessionId, NativeSessionRef, SessionId} from '@conciv/types/chat-types'
 import {EXECUTE_TOOL_NAME, ExecuteResultSchema, type ExecuteResult} from '@conciv/protocol/execute-schemas'
 import {aiErrors, declaredText} from '@conciv/errors'
 import {EvlogError} from 'evlog'
@@ -38,7 +38,7 @@ import {
   type ProgramEmit,
   type ProgramSink,
 } from '../../code-mode-job.js'
-import type {callTrace, CallEnd} from './call-trace.js'
+import type {callTrace, CallEnd, HubOrigin} from './call-trace.js'
 import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
 import type {TabRow} from './tab-rows.js'
 
@@ -53,8 +53,10 @@ export type CallDeps = {
   catalog: () => Promise<ToolCatalog>
   unavailable: (tool: UnavailableTool) => void
   driving: ChatPlane['driving']
-  sessionFor: (header: SessionId | null, nativeId: HarnessSessionId | null) => Promise<SessionScope>
   forSession: (sessionId: SessionId) => SessionScope
+  agentSession: (ref: NativeSessionRef) => Promise<SessionId>
+  anonymousSession: () => Promise<SessionId>
+  engine: {harnessKind: string; cwd: string}
   tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRow[]>
   tabOpen: (tabId: BrowserTabId) => Promise<boolean>
   sessionExists: (sessionId: SessionId) => Promise<boolean>
@@ -76,13 +78,51 @@ export type CallDeps = {
 type CallTrace = ReturnType<typeof callTrace>
 
 export type CallRequest = {
-  header: SessionId | null
-  nativeId: HarnessSessionId | null
+  caller: CallerSession
+  clientSession: HarnessSessionId | null
   trace: CallTrace
   signal: AbortSignal
 }
 
 export type CallKind = 'act' | 'read'
+
+export type CallerSession = {
+  bound: boolean
+  open: () => Promise<SessionScope>
+}
+
+export type CallerAsk = {
+  session: SessionId | null
+  nativeId: HarnessSessionId | null
+  hub: HubOrigin | null
+}
+
+export function resolveCaller(deps: CallDeps, ask: CallerAsk): CallerSession {
+  const resolution: {opened: Promise<SessionScope> | null} = {opened: null}
+  const resolve = async (): Promise<SessionScope> => {
+    if (ask.session !== null) return deps.forSession(ask.session)
+    if (ask.nativeId === null) return deps.forSession(await deps.anonymousSession())
+    return deps.forSession(
+      await deps.agentSession({
+        harnessKind: ask.hub?.harnessKind ?? deps.engine.harnessKind,
+        cwd: deps.engine.cwd,
+        nativeId: ask.nativeId,
+      }),
+    )
+  }
+  return {
+    bound: ask.hub === null && (ask.session !== null || ask.nativeId !== null),
+    open: () => (resolution.opened ??= resolve()),
+  }
+}
+
+export type AdmissionAsk = {
+  request: CallRequest
+  target: {tab?: BrowserTabId; session?: SessionId}
+  kind: CallKind
+}
+
+export type AdmittedCall = {admitted: Admitted; request: CallRequest}
 
 export type Admitted = {
   scope: SessionScope
@@ -122,12 +162,8 @@ export function admitCaller(deps: CallDeps, request: CallRequest): Promise<strin
   return origin === null ? Promise.resolve(null) : deps.hubRefusal(origin.client)
 }
 
-export async function admit(
-  deps: CallDeps,
-  request: CallRequest,
-  target: {tab?: BrowserTabId; session?: SessionId},
-  kind: CallKind,
-): Promise<Admitted | string> {
+export async function admit(deps: CallDeps, call: AdmissionAsk): Promise<Admitted | string> {
+  const {request, target, kind} = call
   const refused = await admitCaller(deps, request)
   if (refused !== null) return refused
   const {tab, session} = target
@@ -135,14 +171,11 @@ export async function admit(
     return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   const browserTabId = tab ?? null
   const hub = request.trace.hub
-  if (hub !== null) return admitHub(deps, {client: hub.client, nativeId: request.nativeId, browserTabId, session, kind})
-  const scope =
-    request.header !== null || request.nativeId !== null
-      ? await deps.sessionFor(request.header, request.nativeId)
-      : null
+  if (hub !== null) return admitHub(deps, {caller: request.caller, client: hub.client, browserTabId, session, kind})
+  const scope = request.caller.bound ? await request.caller.open() : null
   if (session !== undefined && session !== scope?.id) return declaredText(aiErrors.SESSION_NOT_YOURS({session}))
   return {
-    scope: scope ?? (await deps.sessionFor(null, null)),
+    scope: scope ?? (await request.caller.open()),
     session: session ?? null,
     browserTabId,
     outside: false,
@@ -153,8 +186,8 @@ export async function admit(
 async function admitHub(
   deps: CallDeps,
   ask: {
+    caller: CallerSession
     client: string | null
-    nativeId: HarnessSessionId | null
     browserTabId: BrowserTabId | null
     session: SessionId | undefined
     kind: CallKind
@@ -162,7 +195,7 @@ async function admitHub(
 ): Promise<Admitted | string> {
   const {client, browserTabId, session, kind} = ask
   if (session !== undefined && !(await deps.sessionExists(session))) return `session "${session}" does not exist`
-  const scope = session === undefined ? await deps.sessionFor(null, ask.nativeId) : deps.forSession(session)
+  const scope = session === undefined ? await ask.caller.open() : deps.forSession(session)
   const named = session !== undefined || browserTabId !== null
   const allow = async (signal: AbortSignal) =>
     (await deps.admitOutside(scope, {client, browserTabId}, signal)) ?? (await deps.hubRefusal(client))
@@ -203,13 +236,14 @@ async function allowedRun(
   return refused === null ? run() : refusedReply(refused)
 }
 
-export async function openCodeSession(deps: CallDeps, admitted: Admitted, request: CallRequest): Promise<CodeSession> {
+export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): Promise<CodeSession> {
+  const {admitted, request} = admission
   const {scope, session, browserTabId} = admitted
   const hub = request.trace.hub
   const caller: Caller =
     hub === null
       ? {origin: 'mcp', client: null, clientSession: null, browserTabId}
-      : {origin: 'hub', client: hub.client, clientSession: request.nativeId, browserTabId}
+      : {origin: 'hub', client: hub.client, clientSession: request.clientSession, browserTabId}
   const run = {threadId: scope.id, live: await scope.run.live()}
   const mirror = request.trace.mirror(run, {
     publish: scope.stream.publish,

@@ -1,6 +1,7 @@
 import {existsSync, readdirSync} from 'node:fs'
-import {basename, dirname, join, matchesGlob, relative, sep} from 'node:path'
+import {basename, join, matchesGlob} from 'node:path'
 import {readTestKind} from '@internal/vitest-config/test-layout'
+import {nearestPackage, packageFile, repoPath} from './file-place.js'
 
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
 const CODE_FILE = /(?<!\.d|\.gen)\.(?:ts|tsx|js|jsx)$/
@@ -25,13 +26,6 @@ function hasPackageJson(directory) {
   return existsSync(join(directory, 'package.json'))
 }
 
-function findPackageDirectory(filename) {
-  const parent = dirname(filename)
-  if (hasPackageJson(parent)) return parent
-  if (parent === dirname(parent)) return undefined
-  return findPackageDirectory(parent)
-}
-
 function isWalkedDirectory(path, name) {
   return !IGNORED_DIRECTORIES.includes(name) && !hasPackageJson(path)
 }
@@ -46,12 +40,8 @@ function codeFilesUnder(directory) {
   return readdirSync(directory, {withFileTypes: true}).flatMap((entry) => entryCodeFiles(directory, entry))
 }
 
-function packagePath(packageDirectory, filename) {
-  return relative(packageDirectory, filename).split(sep).join('/')
-}
-
 function isSourceFile(packageDirectory, filename) {
-  return packagePath(packageDirectory, filename).startsWith('src/') && !TEST_FILE.test(basename(filename))
+  return packageFile(packageDirectory, filename).startsWith('src/') && !TEST_FILE.test(basename(filename))
 }
 
 function readPackageFiles(packageDirectory) {
@@ -72,14 +62,14 @@ function packageFiles(filesByPackage, packageDirectory) {
   return files
 }
 
-function displayDirectory(packageDirectory) {
-  return relative(process.cwd(), packageDirectory).split(sep).join('/') || basename(packageDirectory)
+function displayDirectory(context, packageDirectory) {
+  return repoPath(context, packageDirectory) || basename(packageDirectory)
 }
 
-function findLayoutPackage(filename, patterns) {
-  const packageDirectory = findPackageDirectory(filename)
+function findLayoutPackage(context, patterns) {
+  const packageDirectory = nearestPackage(context.filename)
   if (packageDirectory === undefined) return undefined
-  const shown = displayDirectory(packageDirectory)
+  const shown = displayDirectory(context, packageDirectory)
   return patterns.some((pattern) => matchesGlob(shown, pattern)) ? packageDirectory : undefined
 }
 
@@ -89,7 +79,7 @@ function checkFolders(node, context, packageDirectory, filesByPackage) {
   context.report({
     node,
     messageId: 'missingFolders',
-    data: {packageDirectory: displayDirectory(packageDirectory), folders: missing.join(', ')},
+    data: {packageDirectory: displayDirectory(context, packageDirectory), folders: missing.join(', ')},
   })
 }
 
@@ -99,7 +89,7 @@ function checkOverSources(node, context, packageDirectory, filesByPackage) {
   context.report({
     node,
     messageId: 'overSources',
-    data: {packageDirectory: displayDirectory(packageDirectory), count: tests.length, sources: sources.length},
+    data: {packageDirectory: displayDirectory(context, packageDirectory), count: tests.length, sources: sources.length},
   })
 }
 
@@ -121,9 +111,9 @@ function checkLength(node, context) {
 
 function checkProgram(node, context, filesByPackage) {
   const patterns = context.options[0]?.packages ?? DEFAULT_PACKAGES
-  const packageDirectory = findLayoutPackage(context.filename, patterns)
+  const packageDirectory = findLayoutPackage(context, patterns)
   if (packageDirectory === undefined) return
-  const file = packagePath(packageDirectory, context.filename)
+  const file = packageFile(packageDirectory, context.filename)
   if (FIXTURE_FOLDER.test(file)) return
   checkFolders(node, context, packageDirectory, filesByPackage)
   if (!TEST_FILE.test(basename(context.filename))) return
