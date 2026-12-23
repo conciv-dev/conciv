@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises'
-import {join} from 'node:path'
+import {basename, join} from 'node:path'
 import {Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../../../src/errors/errors.js'
@@ -19,7 +19,7 @@ const LabelledSchema = z.strictObject({
   mechanism: z.string().min(1),
   why: z.string().min(1),
   counted: z.strictObject({false: z.number().int().nonnegative()}).optional(),
-  matches: z.strictObject({kind: z.string().min(1), property: z.string().min(1)}).optional(),
+  matches: z.strictObject({kind: z.string().min(1), property: z.string().min(1).optional()}).optional(),
   members: z.array(MemberSchema).nonempty(),
 })
 
@@ -103,13 +103,19 @@ export type GradedRun = {
   readonly compared: Looked['compared']
 }
 
+export type Shown = {
+  readonly page: string
+  readonly design: string
+  readonly difference: string | null
+}
+
 export type Named = {
   readonly design: string
   readonly kind: string
   readonly place: string
   readonly label: Label | null
   readonly pictured: boolean
-  readonly picture: string | null
+  readonly shown: Shown | null
 }
 
 export type Unpictured = {
@@ -190,12 +196,23 @@ const carriesSides = (departure: Departure): boolean => departure.pixels.picture
 
 const pictures = (departure: Departure): boolean => carriesCrops(departure) || carriesSides(departure)
 
-const pageCrop = (held: Pictured): string | null => (held.pictured === 'unread' ? null : held.page)
+const readDigests = (held: Pictured): Shown | null =>
+  held.pictured === 'unread'
+    ? null
+    : {page: held.page, design: held.design, difference: held.pictured === 'crops' ? held.difference : null}
 
-const openedAt = (input: {readonly departure: Departure; readonly pictures: PicturesHeld}): string | null => {
-  const digest = pageCrop(input.departure.pixels.pictures)
-  if (digest === null || input.pictures.held !== 'folder') return null
-  return join(input.pictures.folder, `${digest}${input.pictures.suffix}`)
+const fileAt = (kept: {readonly folder: string; readonly suffix: string}, digest: string): string =>
+  join(kept.folder, `${digest}${kept.suffix}`)
+
+const openedAt = (input: {readonly departure: Departure; readonly pictures: PicturesHeld}): Shown | null => {
+  const digests = readDigests(input.departure.pixels.pictures)
+  const kept = input.pictures
+  if (digests === null || kept.held !== 'folder') return null
+  return {
+    page: fileAt(kept, digests.page),
+    design: fileAt(kept, digests.design),
+    difference: digests.difference === null ? null : fileAt(kept, digests.difference),
+  }
 }
 
 const namedBy = (input: {
@@ -208,7 +225,7 @@ const namedBy = (input: {
   place: readPlace(input.departure),
   label: input.label,
   pictured: pictures(input.departure),
-  picture: openedAt(input),
+  shown: openedAt(input),
 })
 
 const unpicturedBy = (departures: readonly Departure[]): readonly Unpictured[] => {
@@ -232,7 +249,7 @@ const claims = (member: z.infer<typeof MemberSchema>, departure: Departure): boo
 const holds = (label: z.infer<typeof LabelledSchema>, departure: Departure): boolean => {
   const matches = label.matches
   const namesThisKind = matches !== undefined && matches.kind === departure.hint.kind
-  if (namesThisKind && matches.property !== readProperty(departure)) return false
+  if (namesThisKind && matches.property !== undefined && matches.property !== readProperty(departure)) return false
   if (label.members.some((one) => claims(one, departure))) return true
   return namesThisKind
 }
@@ -282,7 +299,7 @@ const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly
         place: label.mechanism,
         label: label.label,
         pictured: false,
-        picture: null,
+        shown: null,
       })),
   )
 
@@ -411,12 +428,28 @@ const unpicturedAcross = (runs: readonly RunGrade[]): readonly Unpictured[] => {
   return [...across].toSorted(([, held], [, next]) => next - held).map(([reason, places]) => ({reason, places}))
 }
 
-const picturesLine = (run: RunGrade): string =>
+const shownAt = (shown: Shown | null): string =>
+  shown === null
+    ? ''
+    : `, page ${shown.page}, design ${shown.design}${shown.difference === null ? '' : `, difference ${shown.difference}`}`
+
+const fileNames = (shown: Shown): Shown => ({
+  page: basename(shown.page),
+  design: basename(shown.design),
+  difference: shown.difference === null ? null : basename(shown.difference),
+})
+
+const placeLine = (one: Named): string =>
+  `    ${one.label ?? 'unjudged'} ${one.kind} ${one.design} placed ${one.place}${shownAt(one.shown === null ? null : fileNames(one.shown))}`
+
+const picturesLines = (run: RunGrade): readonly string[] => [
   `  ${run.route}@${String(run.width)} keeps its pictures ${
     run.pictures.held === 'folder'
       ? `at ${run.pictures.folder}, one file per digest a finding names, each suffixed ${run.pictures.suffix}`
       : `nowhere it can name: ${run.pictures.reason}`
-  }`
+  }`,
+  ...run.reported.filter((one) => one.shown !== null).map(placeLine),
+]
 
 const THOUSANDTHS = 1000
 
@@ -481,7 +514,7 @@ export const printedGrade = (grade: Grade): readonly string[] => {
     '',
     `findings carrying a picture of the node they are about: ${String(summed(grade.runs, (run) => run.pictured + run.sided))} of ${String(summed(grade.runs, (run) => run.violated))}, of which ${String(summed(grade.runs, (run) => run.pictured))} carry the three crops of a comparison and ${String(summed(grade.runs, (run) => run.sided))} carry the two sides apart, with the reason the pictures were not compared; a reader who can see nothing is told why`,
     ...unpicturedAcross(grade.runs).map((one) => `  ${String(one.places)} places: ${one.reason}`),
-    ...grade.runs.map(picturesLine),
+    ...grade.runs.flatMap(picturesLines),
     ...(compared.length === NONE
       ? []
       : [
@@ -498,7 +531,7 @@ export const printedGrade = (grade: Grade): readonly string[] => {
     `unaccounted, which no label covers and a person must judge next: ${String(unaccounted.length)}`,
     ...unaccounted.map(
       ({run, one}) =>
-        `  ${one.kind} at ${run.route}@${String(run.width)}, over ${String(one.seen.length)} places of which ${String(one.seen.filter((place) => place.pictured).length)} carry a picture: ${one.seen.map((place) => `${place.design} placed ${place.place}${place.picture === null ? '' : `, pictured ${place.picture}`}`).join(', ')}`,
+        `  ${one.kind} at ${run.route}@${String(run.width)}, over ${String(one.seen.length)} places of which ${String(one.seen.filter((place) => place.pictured).length)} carry a picture: ${one.seen.map((place) => `${place.design} placed ${place.place}${shownAt(place.shown)}`).join(', ')}`,
     ),
     '',
     `pairs the judgement names that this grade could not settle: ${String(grade.unsettled.length)}`,
