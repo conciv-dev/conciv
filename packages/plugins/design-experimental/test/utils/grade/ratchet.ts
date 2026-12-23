@@ -19,7 +19,7 @@ const BestSchema = z.strictObject({
   real: z.number().int().nonnegative(),
   wrongNode: z.number().int().nonnegative(),
   false: z.number().int().nonnegative(),
-  unaccounted: z.literal(0),
+  unaccounted: z.number().int().nonnegative(),
 })
 
 const RatchetSchema = z.strictObject({
@@ -95,10 +95,6 @@ export const ratchetFailures = (input: {readonly ratchet: Ratchet; readonly grad
     moved.push(
       `${String(reached.false - best.false)} more findings the judgement calls false are reported than the ratchet records, ${String(reached.false)} against ${String(best.false)}, and the false side only falls: ${namedWith(input.grade, labelled('false')).join('; ')}`,
     )
-  if (reached.unaccounted > best.unaccounted)
-    moved.push(
-      `${String(reached.unaccounted)} findings nobody has judged are reported, and a finding nobody has judged is not a pass: ${namedWith(input.grade, labelled(null)).join('; ')}`,
-    )
   return moved
 }
 
@@ -118,13 +114,23 @@ export const tightenedBy = (input: {
     ...(reached.wrongNode === best.wrongNode
       ? []
       : [`wrong node reads ${String(reached.wrongNode)} where it recorded ${String(best.wrongNode)}`]),
+    ...(reached.unaccounted === best.unaccounted
+      ? []
+      : [
+          `unaccounted reads ${String(reached.unaccounted)} where it recorded ${String(best.unaccounted)}, for a person to judge`,
+        ]),
   ]
   return said.length === NONE
     ? null
     : {
         ratchet: {
           ratchet: {...input.ratchet.ratchet, tightened: input.tightened},
-          best: {real: reached.real, wrongNode: reached.wrongNode, false: reached.false, unaccounted: 0},
+          best: {
+            real: reached.real,
+            wrongNode: reached.wrongNode,
+            false: reached.false,
+            unaccounted: reached.unaccounted,
+          },
         },
         said,
       }

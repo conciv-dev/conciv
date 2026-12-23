@@ -41,9 +41,9 @@ const USAGE = [
   '',
   '  {"pairing": {"nearness": [{"use": "intersection-over-union"}]}}',
   '',
-  `It then holds the grade to the bar recorded in test/fixtures/graded/${GRADE_RATCHET}: real may never fall,`,
-  'false may never rise and unaccounted may never rise above zero. With --tighten, a run that does better',
-  'rewrites that file, so the bar only ever tightens.',
+  `It then holds the grade to the bar recorded in test/fixtures/graded/${GRADE_RATCHET}: real may never fall and`,
+  'false may never rise. Wrong node and unaccounted are recorded for a person to judge, not gated. With --tighten,',
+  'a run that does better rewrites that file, so the bar only ever tightens.',
 ].join('\n')
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'design-grade-'))

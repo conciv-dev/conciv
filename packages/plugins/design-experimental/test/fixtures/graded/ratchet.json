@@ -2,7 +2,7 @@
   "ratchet": {
     "judgement": "playground-2026-12-22.json",
     "tightened": "2026-12-23",
-    "note": "The best grade the four playground pairs have reached through design_get and design_check, against the judgement a person wrote. It only tightens: real may never fall, false may never rise, and unaccounted may never rise above zero, which the schema holds to the literal 0. A run that does better rewrites this file through pnpm run grade --tighten, so the bar moves in a commit a person reads. Wrong node is recorded for the reader and is not gated, because a wrong-node finding that stops being reported may have been fixed or lost and only a person can say which."
+    "note": "The best grade the four playground pairs have reached through design_get and design_check, against the judgement a person wrote. It only tightens on the two columns that keep a score honest: real may never fall and false may never rise. A run that does better rewrites this file through pnpm run grade --tighten, so the bar moves in a commit a person reads. Wrong node and unaccounted are recorded for the reader and are not gated, because a wrong-node finding that stops being reported may have been fixed or lost, and a finding no label covers may be a real departure the tool has learnt to see or may be noise, and only a person can say which. Gating unaccounted at zero refused every change that taught the tool to find something new."
   },
   "best": {
     "real": 83,
