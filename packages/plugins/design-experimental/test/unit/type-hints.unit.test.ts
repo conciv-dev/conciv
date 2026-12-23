@@ -40,7 +40,7 @@ describe('a typography the design states is read against the type the page rende
     containerQueries: false,
   }
 
-  const designed = (size: number) => {
+  const designed = (size: number, family: string = 'Inter') => {
     const line: FomNode = {
       key: 'line',
       fingerprint: null,
@@ -51,7 +51,7 @@ describe('a typography the design states is read against the type the page rende
         content: 'Starter',
         case: 'original',
         typography: {
-          family: 'Inter',
+          family,
           weight: 400,
           size,
           lineHeight: size,
@@ -153,10 +153,14 @@ describe('a typography the design states is read against the type the page rende
     standing: {state: 'matched', edge, runs: 2},
   })
 
-  const read = (input: {readonly size: number; readonly properties: Readonly<Record<string, string>>}) => {
+  const read = (input: {
+    readonly size: number
+    readonly properties: Readonly<Record<string, string>>
+    readonly family?: string
+  }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
-    const design = designed(input.size)
+    const design = designed(input.size, input.family)
     const cssom = styled(input.properties)
     const measured: Measured = {
       width: 1280,
@@ -210,6 +214,70 @@ describe('a typography the design states is read against the type the page rende
       },
     ])
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: '24px', pair: {left: {key: '0:2'}}}])
+  })
+
+  const SYSTEM_STACK =
+    '-apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji"'
+
+  it('reports the typeface when the page names a different family, in the names both sides use and with no pixel', () => {
+    const built = read({size: 14, properties: {'font-size': '0.875rem', 'font-family': 'Satoshi, sans-serif'}})
+
+    expect(
+      built.hints,
+      'the design states Inter and the page names Satoshi, which is a departure a reader can act on without a machine to compare it on',
+    ).toMatchObject([
+      {
+        kind: 'type',
+        target: {model: 'dom', key: '1'},
+        design: {model: 'fom', key: '0:2'},
+        token: null,
+        typeface: {states: {family: 'Inter', style: null}, renders: 'Satoshi'},
+        measure: null,
+        lines: null,
+        trim: null,
+      },
+    ])
+    expect(
+      JSON.stringify(built.hints).match(/\d+px/u),
+      'and it carries no pixel, because no arm of this vocabulary does',
+    ).toBeNull()
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Satoshi', pair: {left: {key: '0:2'}}}])
+  })
+
+  it('separates the style Figma bakes into the family from the family itself, so a weight is never read as a different typeface', () => {
+    const agreeing = read({
+      size: 14,
+      properties: {'font-size': '0.875rem', 'font-family': '"Inter", sans-serif'},
+    })
+
+    expect(
+      agreeing.hints,
+      'the design states Inter:Bold only because Figma writes the style into the name, and the page renders Inter, so the family agrees and nothing is reported',
+    ).toEqual([])
+
+    const departing = read({
+      size: 14,
+      properties: {'font-size': '0.875rem', 'font-family': 'Satoshi'},
+      family: 'Inter:Bold',
+    })
+
+    expect(
+      departing.hints,
+      'and where the family really does depart, the style is kept beside it rather than thrown away or compared',
+    ).toMatchObject([{typeface: {states: {family: 'Inter', style: 'Bold'}, renders: 'Satoshi'}}])
+  })
+
+  it('says nothing where the page defers its family to the operating system, because what that renders is the machine and not a departure', () => {
+    const built = read({size: 14, properties: {'font-size': '0.875rem', 'font-family': SYSTEM_STACK}})
+
+    expect(
+      built.hints,
+      'the design states Inter and the page asks the system for a family: the same page answers a different name on a different machine, so there is nothing here a design can be said to depart from',
+    ).toEqual([])
+    expect(
+      built.deltas,
+      'and nothing is scored, so no verdict rests on which machine the page was measured on',
+    ).toEqual([])
   })
 
   it('says nothing about a text the page renders at the size the design states', () => {

@@ -17,6 +17,8 @@ import {
 } from '../hints/hint-reader.js'
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
+import type {Type} from '../hints/type.js'
+import {FONT_FAMILY, namesTheSameTypeface, readRenderedFamily} from '../hints/typeface.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
@@ -317,6 +319,8 @@ const RADIUS_PROPERTIES: readonly string[] = [BORDER_RADIUS, ...CORNERS.map(corn
 
 const TYPE_PROPERTIES: readonly string[] = [FONT_SIZE, 'font']
 
+const TYPEFACE_PROPERTIES: readonly string[] = [FONT_FAMILY, 'font']
+
 const PAINT_PROPERTIES: readonly string[] = [BACKGROUND_COLOR, TEXT_COLOR]
 
 const WITHIN_OR_BEYOND_TOLERANCE = 2
@@ -400,6 +404,44 @@ const sized = (input: {
   observed: observedIn(input.style, TYPE_PROPERTIES),
   alternatives: input.agreement === 'unstated' ? ONE : bandsAcross(input.extent),
 })
+
+const DEFERRED_TO_THE_SYSTEM =
+  'the page asks the operating system for this family rather than naming one, so what it renders is the machine it runs on and not a departure from the design'
+
+const typefaced = (input: {readonly hint: Type; readonly style: CssomNode}): Outcome => {
+  const {typeface} = input.hint
+  const written = input.style.properties[FONT_FAMILY]
+  const rendered = readRenderedFamily(written)
+  if (typeface === null || rendered === null) return unscored(input.style, TYPEFACE_PROPERTIES)
+  if (rendered.renders === 'deferred') return {verdict: 'advisory', observed: DEFERRED_TO_THE_SYSTEM, alternatives: ONE}
+  return {
+    verdict: namesTheSameTypeface(typeface.states, rendered.family) ? 'honoured' : 'violated',
+    observed: rendered.family,
+    alternatives: SAME_WORDS_OR_NOT,
+  }
+}
+
+const scoredType = (input: {
+  readonly hint: Type
+  readonly agreements: Agreements
+  readonly target: string
+  readonly style: CssomNode
+  readonly extent: number
+}): Outcome => {
+  const {hint} = input
+  const step =
+    hint.token === null
+      ? []
+      : [
+          sized({
+            agreement: agreementAt({agreements: input.agreements, key: input.target, property: FONT_SIZE}),
+            style: input.style,
+            extent: input.extent,
+          }),
+        ]
+  const face = hint.typeface === null ? [] : [typefaced({hint, style: input.style})]
+  return worst([...step, ...face])
+}
 
 const painted = (input: {
   readonly agreements: Agreements
@@ -567,12 +609,7 @@ const scoreStated = (input: Scoring): Outcome => {
     })
     return sides.length === NOTHING ? unscored(style, PAD_PROPERTIES) : worst(sides)
   }
-  if (hint.kind === 'type')
-    return sized({
-      agreement: agreementAt({agreements: input.agreements, key: input.target, property: FONT_SIZE}),
-      style,
-      extent,
-    })
+  if (hint.kind === 'type') return scoredType({hint, agreements: input.agreements, target: input.target, style, extent})
   if (hint.kind === 'text')
     return said({
       agreement: agreementAt({agreements: input.agreements, key: input.target, property: TEXT_PROPERTY}),
