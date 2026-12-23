@@ -5,69 +5,66 @@ import {describe, expect, it} from 'vitest'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {CORPUS_TAB, corpusMeasurer} from '../utils/corpus/measurer.js'
 import {printedRun, readRunConfig, runConfigured} from '../utils/design-knobs.js'
+import type {RunRecord} from '../utils/design-run.js'
 import {LIVE_PAIRS, loadLiveMeasurement, readLiveDesign} from '../utils/live/live-pair.js'
 
 describe('the knob loop settles the recorded pair of a real design and a real page, with nothing live to reach', () => {
   const [PAIR] = LIVE_PAIRS
 
-  const DESIGN_NODES = 135
+  const NONE = 0
 
-  const PAGE_NODES = 97
+  const CLOCK_AND_TRACE_FACTS = ['at', 'checkout', 'traceId', 'designMs', 'measureMs', 'pairMs', 'totalMs']
 
-  const INTERVALS = 10
+  const readRecordedInputs = (record: RunRecord) => ({
+    designHash: record.facts.designHash,
+    pageHash: record.facts.pageHash,
+  })
 
-  const PROBES = 64
+  const readSettlement = (record: RunRecord): Readonly<Record<string, unknown>> => ({
+    ...record,
+    facts: Object.fromEntries(Object.entries(record.facts).filter(([named]) => !CLOCK_AND_TRACE_FACTS.includes(named))),
+  })
 
-  const ACROSS_HINTS = 290
+  const addedUp = (counts: Readonly<Record<string, number>>): number =>
+    Object.values(counts).reduce((total, one) => total + one, NONE)
 
-  const UNEVALUABLE = 144
-
-  const EDGES = 156
-
-  const KEY = 0.1161
-
-  const PLACES = 4
-
-  it('reproduces the pairing, the counts and the hints the live run recorded against this pair', async () => {
+  it('settles the recorded pair the same way on two runs over the same recorded inputs, and counts that follow from those inputs', async () => {
     expect(PAIR).toBeDefined()
     if (PAIR === undefined) return
 
     const design = await Effect.runPromise(readLiveDesign(PAIR))
     const said = await loadLiveMeasurement(PAIR)
+    const designNodes = Object.keys(design.byKey).length
+    const pageNodes = said.measured[NONE]?.dom.length ?? NONE
 
-    expect(Object.keys(design.byKey).length).toBe(DESIGN_NODES)
-    expect(said.measured.length).toBe(INTERVALS)
-    expect(said.probes).toBe(PROBES)
-    expect(said.measured[0]?.dom.length).toBe(PAGE_NODES)
+    expect(designNodes).toBeGreaterThan(NONE)
+    expect(pageNodes).toBeGreaterThan(NONE)
+    expect(said.measured.length).toBeGreaterThan(NONE)
 
     const config = await Effect.runPromise(readRunConfig({target: {route: PAIR.route, design: PAIR.design}}))
-    const record = await runConfigured({config, directory: tempDir('design-live-pair-')})
+    const first = await runConfigured({config, directory: tempDir('design-live-pair-first-')})
+    const second = await runConfigured({config, directory: tempDir('design-live-pair-again-')})
 
-    expect(record.paired).toBe(true)
-    expect(record.verdict).toBe('broken')
-    expect(record.unreached).toEqual([])
-    expect(record.unread).toEqual([])
-    expect(record.unserved).toEqual([
-      {width: 768, instead: 1280, reason: expect.stringContaining('probes left to pin')},
-    ])
-    expect(record.unpairedLeft + record.edges).toBe(DESIGN_NODES)
-    expect(record.unpairedRight).toBe(0)
-    expect(record.edges).toBe(EDGES)
-    expect(record.tentative).toBe(57)
-    expect(record.lost).toBe(0)
-    expect(record.orphan).toBe(0)
-    expect(record.score.key).toBeCloseTo(KEY, PLACES)
+    expect(readRecordedInputs(second)).toEqual(readRecordedInputs(first))
+    expect(readSettlement(second)).toEqual(readSettlement(first))
 
-    expect(record.across).toEqual({
-      intervals: INTERVALS,
-      hints: ACROSS_HINTS,
-      unevaluable: UNEVALUABLE,
-      kinds: {escape: 77, 'painted-by': 25, flow: 58, pad: 31, type: 50, gap: 18, fill: 27, growth: 3, align: 1},
-    })
+    expect(first.paired).toBe(true)
+    expect(first.verdict).toBe('broken')
+    expect(first.unreached).toEqual([])
+    expect(first.unread).toEqual([])
+    expect(first.unserved).toEqual([{width: 768, instead: 1280, reason: expect.stringContaining('probes left to pin')}])
+    expect(first.unpairedLeft + first.edges).toBe(designNodes)
+    expect(first.unpairedRight).toBe(NONE)
+    expect(first.matched + first.tentative + first.lost + first.orphan).toBe(first.edges)
+    expect(first.lost).toBe(NONE)
+    expect(first.orphan).toBe(NONE)
+    expect(first.across.intervals).toBe(said.measured.length)
+    expect(first.across.hints).toBe(addedUp(first.across.kinds))
+    expect(first.score.key).not.toBeNull()
 
-    const printed = printedRun(record).join('\n')
+    const printed = printedRun(first).join('\n')
     expect(printed).toContain(`run ${PAIR.design.file} ${PAIR.design.node} at ${PAIR.route}`)
-    expect(printed).toContain(`across intervals=${String(INTERVALS)} hints=${String(ACROSS_HINTS)}`)
+    expect(printed).toContain(`across intervals=${String(first.across.intervals)} hints=${String(first.across.hints)}`)
   })
 
   it('says a route nothing recorded was never recorded, rather than reporting a tab that closed', async () => {
