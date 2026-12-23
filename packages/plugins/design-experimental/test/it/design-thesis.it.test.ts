@@ -8,6 +8,7 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {readPixels} from '../../src/check/pixels.js'
 import type {Escape} from '../../src/hints/escape.js'
+import type {Hint} from '../../src/hints/hint.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
 import {MEASURED_TOLERANCES, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
@@ -230,6 +231,36 @@ describe('the check reports where the page departs from the design it was built 
     'painted-by': CARRIES_ITS_PAINT_FROM_ABOVE,
   }
 
+  const proves: Readonly<Record<Channel, Hint['kind']>> = {
+    retext: 'text',
+    'fixed size': 'size',
+    padding: 'pad',
+    gap: 'gap',
+    'font size': 'type',
+    fill: 'fill',
+    control: 'control',
+    flow: 'flow',
+    reflow: 'reflow',
+    paint: 'paint',
+    align: 'align',
+    media: 'media',
+    bleed: 'bleed',
+    stroke: 'stroke',
+    radius: 'radius',
+    effect: 'effect',
+    'painted-by': 'painted-by',
+  }
+
+  const ESCAPES_INSTEAD: Readonly<Partial<Record<Channel, string>>> = {
+    gap: 'a gap the project states no token for',
+    'font size': 'a type step the project states no token for',
+    fill: 'a fill colour the project states no token for',
+    'fixed size': 'a width the project states no token for',
+  }
+
+  const provenBy = (channel: Channel): Hint['kind'] =>
+    ESCAPES_INSTEAD[channel] === undefined ? proves[channel] : 'escape'
+
   type Proving = {
     readonly named: string
     readonly route: string
@@ -280,6 +311,11 @@ describe('the check reports where the page departs from the design it was built 
     movedBetween(baseline, record)
       .filter((move) => namesPage(move, page))
       .map((move) => `${move.kind} ${move.before ?? 'none'} -> ${move.after ?? 'none'}`)
+
+  const kindsMovedAt = (record: RunRecord, baseline: RunRecord, page: string): readonly Hint['kind'][] =>
+    movedBetween(baseline, record)
+      .filter((move) => namesPage(move, page))
+      .map((move) => move.kind)
 
   const misreadAt = (input: {
     readonly record: RunRecord
@@ -393,6 +429,8 @@ describe('the check reports where the page departs from the design it was built 
           page,
           touches: deviatedPage(deviation),
           asked: asks[one.channel],
+          proven: provenBy(one.channel),
+          escaping: ESCAPES_INSTEAD[one.channel] ?? null,
           scenario: {
             named: one.channel,
             ground: grounds[one.channel],
@@ -426,6 +464,13 @@ describe('the check reports where the page departs from the design it was built 
           )
           .toBe(wanted)
         expect.soft(movedAt(deviated, held, page), `${named} is blind at ${page}`).not.toEqual([])
+        const kinds = kindsMovedAt(deviated, held, page)
+        expect
+          .soft(
+            kinds,
+            `${named}: nothing of kind ${proven?.proven ?? 'unnamed'} moved at ${page}, which moved ${kinds.join(' ') || 'nothing'}; ${proven?.escaping === null || proven?.escaping === undefined ? `the channel is named for ${proves[named as Channel]} and must move it, not a neighbour\u2019s kind` : `this channel deviates ${proven.escaping}, so it answers with an escape and ${proves[named as Channel]} itself stays unproven`}`,
+          )
+          .toContain(proven?.proven ?? 'unnamed')
         const misread = misreadAt({record: deviated, baseline: held, page, asked})
         expect
           .soft(
