@@ -4445,6 +4445,9 @@ importers:
       '@conciv/plugin-tanstack':
         specifier: workspace:^
         version: link:../tanstack
+      '@conciv/plugin-viewport':
+        specifier: workspace:^
+        version: link:../viewport
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol

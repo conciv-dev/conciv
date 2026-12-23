@@ -128,6 +128,16 @@ const sayScales = (input: {
 }): string =>
   `the page region is ${String(input.page.width)} by ${String(input.page.height)} pixels taken at ${roughly(input.pageScale)}x, and the design picture is ${String(input.design.width)} by ${String(input.design.height)} pixels of a frame that states ${String(input.statedWidth)} wide, which is ${roughly(input.designScale)}x; pixel n of one picture is not pixel n of the other, so the two were not compared`
 
+const sayThePageIsAtAnotherWidth = (input: {readonly region: number; readonly stated: number}): string =>
+  `the design frame states ${String(input.stated)} wide and the page renders this region ${String(Math.round(input.region))} wide, so the two pictures are of two layouts rather than of one layout at two scales: nothing was compared, and the two sides are kept apart. Put the page at ${String(input.stated)} and check again`
+
+const sayTheDoorStatesAnotherScale = (input: {
+  readonly picture: Shot
+  readonly stated: number
+  readonly read: number
+}): string =>
+  `the page door states it took this picture at ${roughly(input.stated)}x and the picture is ${String(input.picture.width)} pixels wide, which over the box the reading states for this region is ${roughly(input.read)}x, so the picture’s own reading is what every page box here is scaled by`
+
 const sayUnframed = (input: {readonly picture: number; readonly box: number; readonly scale: number}): string =>
   `the picture of the page region is ${String(input.picture)} pixels wide while the reading the boxes come from makes it ${String(Math.round(input.box))} at the ${roughly(input.scale)}x the design was exported at, so those boxes name no part of this picture and nothing was cropped at them`
 
@@ -612,10 +622,21 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   if ('refused' in both) return yield* said(nothingLooked({reason: both.refused, at: target}), at)
   const {designScale, page} = both
   const shot = both.design
-  const pageScale = page.scale
-  const uncomparable = !atOneScale(pageScale, designScale)
-    ? sayScales({page, design: shot, statedWidth, pageScale, designScale})
-    : null
+  const pageScale = page.width / node.box.w
+  if (!atOneScale(pageScale, page.scale))
+    yield* Log.info(
+      'design took a picture of the page region at another scale than the door it came through states, and the picture itself is what the boxes are scaled by',
+      {
+        ...at,
+        node: target.key,
+        cause: sayTheDoorStatesAnotherScale({picture: page, stated: page.scale, read: pageScale}),
+      },
+    )
+  const uncomparable = !atOneScale(node.box.w, statedWidth)
+    ? sayThePageIsAtAnotherWidth({region: node.box.w, stated: statedWidth})
+    : !atOneScale(pageScale, designScale)
+      ? sayScales({page, design: shot, statedWidth, pageScale, designScale})
+      : null
   const shownAt = uncomparable === null ? designScale : pageScale
   if (!atOneScale(page.width, node.box.w * shownAt))
     return yield* said(

@@ -616,8 +616,6 @@ describe('the check compares a page region with a design node of another height 
 
   const TWICE = 2
 
-  const HALF = 0.5
-
   const ROUTE = '/chal1-figma3'
 
   const DESIGN: DesignRef = {file: 'figma3-tagged-nodes', node: '0:3'}
@@ -725,7 +723,7 @@ describe('the check compares a page region with a design node of another height 
     ).toEqual([])
   })
 
-  it('states the two pictures unread, naming the scale each was taken at, when the design picture covers its frame at another scale than the page shot covers the page, and compares again over the shared region as soon as the two are at one scale', async () => {
+  it('states the two pictures unread, naming the width the page renders the region at against the width the frame states, when the two pictures cannot be put on one grid, and compares again over the shared region as soon as they can', async () => {
     const asThePageRenders = await loadRecordedShotShortened({name: RECORDED_PAGE, height: SHOT_HEIGHT})
 
     const refused = await Effect.runPromise(
@@ -738,7 +736,10 @@ describe('the check compares a page region with a design node of another height 
     ).toBeNull()
     expect([...refused.differences, ...refused.unattributed]).toEqual([])
     expect(refused.unread.map((one) => one.level)).toEqual([SHOT_LEVEL])
-    expect(refused.unread.map((one) => one.reason)).toEqual([expect.stringContaining(`${String(HALF)}x`)])
+    expect(
+      refused.unread.map((one) => one.reason),
+      'a page rendered at another width than the frame states is another layout, and the pass says that before it says anything about scale, because no scale reconciles two layouts',
+    ).toEqual([expect.stringContaining('wide, so the two pictures are of two layouts')])
 
     const compared = await Effect.runPromise(looked(tempDir('design-thesis-pixels-at-one-scale-'), asThePageRenders))
 

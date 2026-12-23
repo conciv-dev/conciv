@@ -323,8 +323,8 @@ const cutAtItsOwnBox = (input: {readonly inPage: Box; readonly frame: SideFrame}
     inDesign: {
       x: inPage.x + Math.floor(frame.inDesign.box.x) - Math.floor(frame.inPage.x),
       y: inPage.y + Math.floor(frame.inDesign.box.y) - Math.floor(frame.inPage.y),
-      w: inPage.w,
-      h: inPage.h,
+      w: Math.round(frame.inDesign.box.w),
+      h: Math.round(frame.inDesign.box.h),
     },
   }
 }

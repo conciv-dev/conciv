@@ -3,6 +3,7 @@ import {Context, Effect} from 'effect'
 import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {deltaMachine} from '../check/delta-machine.js'
 import {readPixels} from '../check/pixels.js'
+import {picturedAtTheWidthTheDesignStates, type Picturing} from '../check/picture-width.js'
 import {readStated, scoreAgreements} from '../check/stated-tree.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
@@ -20,6 +21,7 @@ import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
 import {PageShots} from '../services/page-shots.js'
+import {PageWidths} from '../services/page-widths.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
@@ -34,6 +36,7 @@ import {
   CheckOutputSchema,
   type Addressed,
   type CheckOutput,
+  type Looked,
   type DesignRef,
   type Departure,
   type IntervalFindings,
@@ -179,8 +182,33 @@ const frameOfRegion = (input: {
     return first ?? null
   })
 
+const pixelsOfTheRegion = (input: {
+  readonly at: Picturing
+  readonly read: {
+    readonly design: DesignRef
+    readonly held: {readonly mapping: Mapping; readonly built: Tree<DomNode>; readonly tree: Tree<FomNode>} | null
+    readonly readings: readonly Measured[]
+  }
+}): Effect.Effect<Looked, never, PageWidths | Measurer | PageShots | DesignSource | ImageStore> =>
+  picturedAtTheWidthTheDesignStates({
+    at: input.at,
+    stated: input.read.held === null ? null : statedWidth(input.read.held.tree, input.at.region),
+    live: readingOfThePageItself(input.read.readings),
+    take: (pictured) =>
+      readPixels({
+        session: input.at.session,
+        page: input.at.page,
+        design: input.read.design,
+        tolerances: MEASURED_TOLERANCES,
+        deadline: PIXELS_DEADLINE,
+        ...askPixels({held: input.read.held, pictured, region: input.at.region}),
+      }),
+  })
+
 export const designCheckTool = (input: {
-  readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary | PageShots | ImageStore>
+  readonly services: Context.Context<
+    SettleServices | CheckScorer | Resolver | Vocabulary | PageShots | PageWidths | ImageStore
+  >
   readonly tabs: OpenTabs
   readonly targets: Targets
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
@@ -276,13 +304,15 @@ export const designCheckTool = (input: {
       }))
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)
-      const pixels = yield* readPixels({
-        session: context.sessionId,
-        page,
-        design,
-        tolerances: MEASURED_TOLERANCES,
-        deadline: PIXELS_DEADLINE,
-        ...askPixels({held, pictured: readingOfThePageItself(measured.value), region: args.region}),
+      const pixels = yield* pixelsOfTheRegion({
+        at: {
+          session: context.sessionId,
+          page,
+          region: args.region,
+          boundaries: declared.viewport.map((boundary) => boundary.px),
+          deadline: CHECK_DEADLINE,
+        },
+        read: {design, held, readings: measured.value},
       })
       const pictures = yield* (yield* ImageStore).where
       const scored = yield* scoreRun({store, target: {route: page.route, design}, mapping, complete, deltas})

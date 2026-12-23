@@ -9,16 +9,19 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {NO_CROP_TO_MEASURE} from '../../src/check/image-levels.js'
 import {readPixels} from '../../src/check/pixels.js'
+import {picturedAtTheWidthTheDesignStates} from '../../src/check/picture-width.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
-import type {FomEffect, FomShadow} from '../../src/model/nodes.js'
+import type {FomEffect, FomShadow, Measured} from '../../src/model/nodes.js'
 import {edgeStanding, reviveMapping, type Mapping} from '../../src/model/mapping.js'
 import type {RunFacts} from '../../src/model/run.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {readPng, writePng} from '../../src/raster/raster.js'
 import {DesignSource} from '../../src/services/design-source.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
+import {Measurer} from '../../src/services/measurer.js'
 import {PageShots} from '../../src/services/page-shots.js'
+import {PageWidths} from '../../src/services/page-widths.js'
 import {pageShots} from '../../src/shots/page-shots.js'
 import {celLayer} from '../../src/store/cel.js'
 import {imageStoreLayer} from '../../src/store/images.js'
@@ -407,5 +410,199 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
       seenPixels.pairs.filter((one) => one.pictures.pictured === 'crops').map((one) => one.design.key),
       'the pairs that can be cut at two boxes are kept as before',
     ).toEqual(PLACED.map((one) => one.key))
+  })
+
+  it('puts the page at the width the design frame states before it pictures it, so the two crops of the region sit on one grid, where the page as the tab happens to stand is not compared at all', async () => {
+    const TAB_WIDE = 96
+
+    const AT_THE_TAB: Placed = {
+      key: 'band',
+      inPage: {x: 40, y: 20, w: 20, h: 10},
+      inDesign: {x: 14, y: 20, w: 20, h: 10},
+    }
+
+    const AT_THE_FRAME: Placed = {
+      key: 'band',
+      inPage: {x: 14, y: 20, w: 20, h: 10},
+      inDesign: {x: 14, y: 20, w: 20, h: 10},
+    }
+
+    const REGION: Placed = {
+      key: DESIGN.node,
+      inPage: {x: NONE, y: NONE, w: SIDE, h: SIDE},
+      inDesign: {x: NONE, y: NONE, w: SIDE, h: SIDE},
+    }
+
+    const shown: {size: {readonly width: number; readonly height: number} | null} = {size: null}
+
+    const widthNow = (): number => shown.size?.width ?? TAB_WIDE
+
+    const placedNow = (): Placed => (widthNow() === SIDE ? AT_THE_FRAME : AT_THE_TAB)
+
+    const paintedPage = (): Uint8Array => {
+      const width = widthNow()
+      const one = placedNow()
+      const data = new Uint8Array(width * SIDE * CHANNELS).fill(OPAQUE)
+      for (let y = one.inPage.y; y < one.inPage.y + one.inPage.h; y += ONE)
+        for (let x = one.inPage.x; x < one.inPage.x + one.inPage.w; x += ONE) {
+          const outline =
+            x === one.inPage.x ||
+            y === one.inPage.y ||
+            x === one.inPage.x + one.inPage.w - ONE ||
+            y === one.inPage.y + one.inPage.h - ONE
+          if (!outline || x >= width || y >= SIDE) continue
+          const at = (y * width + x) * CHANNELS
+          data[at] = BLACK
+          data[at + AT_GREEN] = BLACK
+          data[at + AT_BLUE] = BLACK
+        }
+      return writePng({width, height: SIDE, data})
+    }
+
+    const readingAt = (width: number): Measured => ({
+      width,
+      interval: {from: width, to: width, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
+      dom: pageWhoseRegionIs(TARGET.key, {x: NONE, y: NONE, w: width, h: SIDE}, [
+        {key: placedNow().key, box: placedNow().inPage},
+      ]),
+      cssom: {root: {key: TARGET.key, fingerprint: null, declarations: [], properties: {}, container: null}, byKey: {}},
+      stamps: [],
+    })
+
+    const wholeRegion: Edge = {...pairedTo(DESIGN.node), left: {model: 'fom', key: DESIGN.node}, right: TARGET}
+
+    const pairs = [pairedTo(AT_THE_TAB.key), wholeRegion]
+
+    const pictured = (directory: string, through: 'the tab' | 'the frame') =>
+      Effect.gen(function* lookOnce() {
+        const mapping: Mapping = reviveMapping({
+          edges: [...pairs],
+          standings: pairs.map((edge) => ({at: edgeStanding(edge), standing: {state: 'matched', edge, runs: 1}})),
+          revision: 'r1',
+          fingerprints: null,
+        })
+        const store = yield* MappingStore
+        const revision = yield* store.write({
+          ...STORED,
+          mapping,
+          observation: 'w1280',
+          nodes: [
+            seen('dom', TARGET.key),
+            seen('fom', DESIGN.node),
+            seen('fom', AT_THE_TAB.key),
+            seen('dom', AT_THE_TAB.key),
+          ],
+          run: RUN,
+          said: null,
+        })
+        const take = (reading: Measured | null) =>
+          readPixels({
+            session: SessionId.make('ses_corpus'),
+            page: PAGE,
+            design: DESIGN,
+            region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
+            statedWidth: SIDE,
+            target: TARGET,
+            fom: designWhoseRegionIs(DESIGN.node, {...DESIGN_ORIGIN, w: SIDE, h: SIDE}, [
+              {key: AT_THE_TAB.key, box: inTheDesignPicture(AT_THE_FRAME)},
+            ]),
+            dom: reading?.dom ?? null,
+            revision,
+            pairs,
+            tolerances: MEASURED_TOLERANCES,
+            deadline: SHOT_DEADLINE,
+          })
+        return through === 'the tab'
+          ? yield* take(readingAt(TAB_WIDE))
+          : yield* picturedAtTheWidthTheDesignStates({
+              at: {
+                session: SessionId.make('ses_corpus'),
+                page: PAGE,
+                region: RegionSchema.parse({model: 'fom', key: DESIGN.node}),
+                boundaries: [],
+                deadline: SHOT_DEADLINE,
+              },
+              stated: SIDE,
+              live: readingAt(TAB_WIDE),
+              take,
+            })
+      }).pipe(
+        Effect.provideService(Measurer, {
+          read: (asked) =>
+            Effect.succeed({
+              value: [readingAt(asked.widths[NONE] ?? widthNow())],
+              complete: true,
+              pending: [],
+              unserved: [],
+              probes: ONE,
+              said: null,
+            }),
+        }),
+        Effect.provideService(PageWidths, {
+          read: () => Effect.succeed(shown.size),
+          put: (asked) =>
+            Effect.sync(() => {
+              shown.size = asked.size
+              return shown.size
+            }),
+        }),
+        Effect.provideService(
+          PageShots,
+          pageShots({
+            byId: () =>
+              Effect.succeed({
+                id: PAGE.tab,
+                url: `https://app.test${ROUTE}`,
+                title: 'Corpus',
+                focused: true,
+                visible: true,
+              }),
+            operate: () =>
+              Effect.succeed({image: Buffer.from(paintedPage()).toString('base64'), scale: ONE, devicePixelRatio: ONE}),
+          }),
+        ),
+        Effect.provideService(DesignSource, {
+          read: corpusDesignSource.read,
+          shoot: () =>
+            Effect.succeed({
+              shot: {bytes: painted([REGION.inDesign, AT_THE_FRAME.inDesign]), width: SIDE, height: SIDE, scale: ONE},
+            }),
+        }),
+        Effect.provide(
+          Layer.merge(mappingStoreLayer(PROJECT), imageStoreLayer(join(directory, 'store'))).pipe(
+            Layer.provideMerge(Layer.merge(storeDbLayer(join(directory, 'store')), celLayer)),
+            Layer.provideMerge(NodeFileSystem.layer),
+          ),
+        ),
+        Effect.scoped,
+        Effect.orDie,
+      )
+
+    const asTheTabStands = await Effect.runPromise(pictured(tempDir('design-pixels-tab-width-'), 'the tab'))
+
+    expect(
+      asTheTabStands.compared,
+      'a page rendered at the width the tab happens to be is another layout than the frame states, so nothing is compared and no crop pretends otherwise',
+    ).toBeNull()
+    expect(
+      asTheTabStands.unread.map((one) => one.reason),
+      'and the answer names both widths and the width to put the page at',
+    ).toEqual([
+      expect.stringContaining(`states ${String(SIDE)} wide and the page renders this region ${String(TAB_WIDE)} wide`),
+    ])
+
+    const atTheDesignsWidth = await Effect.runPromise(pictured(tempDir('design-pixels-frame-width-'), 'the frame'))
+    const region = atTheDesignsWidth.pairs.find((one) => one.design.key === DESIGN.node)
+
+    expect(
+      region?.registered,
+      'the page was put at the width the frame states before it was pictured, so the two crops of the region sit on one grid at no offset either way',
+    ).toMatchObject({put: 'measured', dx: NONE, dy: NONE})
+    expect(
+      region?.registered.put === 'measured' && region.registered.atOffset === region.registered.atZero,
+      'and nothing inside the window agrees better than no offset at all, so this is register rather than a tie',
+    ).toBe(true)
+    expect(shown.size, 'the page is handed back at the size it was shown at before the check borrowed it').toBeNull()
   })
 })
