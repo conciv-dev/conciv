@@ -9,6 +9,7 @@ import {
   readSolidComponents,
   scoreColor,
   scorePaint,
+  statesTransparent,
 } from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
@@ -1091,7 +1092,8 @@ const SHADOW_LAYERS = /(?:[^(,]|\([^)]*\))+/gu
 
 const paintsAnything = (layer: string): boolean => {
   const colour = SHADOW_COLOUR.exec(layer)?.[0]
-  return colour === undefined || readLab(colour) !== null
+  if (colour === undefined) return true
+  return readLab(colour) !== null || !statesTransparent(colour)
 }
 
 export const castShadow = (value: string): PageShadow | null => {
