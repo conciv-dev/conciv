@@ -2,6 +2,7 @@ import {SessionId} from '@conciv/protocol/schema/session-id'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {PROBE_BUDGET} from '../../src/page/intervals.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../../src/pairing/tolerances.js'
 import {CORPUS_TAB, corpusMeasurer} from '../utils/corpus/measurer.js'
 import {printedRun, readRunConfig, runConfigured} from '../utils/design-knobs.js'
@@ -12,6 +13,10 @@ describe('the knob loop settles the recorded pair of a real design and a real pa
   const [PAIR] = LIVE_PAIRS
 
   const NONE = 0
+
+  const RATE_FLOOR = 0
+
+  const RATE_CEILING = 1
 
   const CLOCK_AND_TRACE_FACTS = ['at', 'checkout', 'traceId', 'designMs', 'measureMs', 'pairMs', 'totalMs']
 
@@ -60,7 +65,25 @@ describe('the knob loop settles the recorded pair of a real design and a real pa
     expect(first.orphan).toBe(NONE)
     expect(first.across.intervals).toBe(said.measured.length)
     expect(first.across.hints).toBe(addedUp(first.across.kinds))
-    expect(first.score.key).not.toBeNull()
+    expect(first.facts.widthProbes).toBe(said.probes)
+    expect(said.probes).toBeGreaterThan(NONE)
+    expect(said.probes).toBeLessThanOrEqual(PROBE_BUDGET)
+
+    const decided = first.score.decided ?? Number.NaN
+    const agreed = first.score.agreed ?? Number.NaN
+    const key = first.score.key ?? Number.NaN
+
+    expect(Number.isFinite(decided)).toBe(true)
+    expect(Number.isFinite(agreed)).toBe(true)
+    expect(Number.isFinite(key)).toBe(true)
+    expect(decided).toBeGreaterThanOrEqual(RATE_FLOOR)
+    expect(decided).toBeLessThanOrEqual(RATE_CEILING)
+    expect(agreed).toBeGreaterThanOrEqual(RATE_FLOOR)
+    expect(agreed).toBeLessThanOrEqual(RATE_CEILING)
+    expect(key).toBeGreaterThanOrEqual(RATE_FLOOR)
+    expect(key).toBeLessThanOrEqual(RATE_CEILING)
+    expect(key).toBe(decided * agreed)
+    expect(decided).toBe(first.matched / first.edges)
 
     const printed = printedRun(first).join('\n')
     expect(printed).toContain(`run ${PAIR.design.file} ${PAIR.design.node} at ${PAIR.route}`)
