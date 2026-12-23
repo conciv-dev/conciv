@@ -76,19 +76,56 @@ const namesColour = (input: {readonly value: ColorValue; readonly dialect: Diale
   return authored === null ? null : {token: nearest.entry.name, authored}
 }
 
+const CUSTOM_PROPERTY = '--'
+
+const customProperty = (variable: string): string =>
+  variable.startsWith(CUSTOM_PROPERTY) ? variable : `${CUSTOM_PROPERTY}${variable}`
+
+type Bound = {readonly entry: TokenEntry; readonly authored: AuthoredForm}
+
+const namesBoundToken = (input: {readonly variable: string | null; readonly dialect: Dialect}): Bound | null => {
+  if (input.variable === null) return null
+  const name = customProperty(input.variable.trim())
+  const entry = input.dialect.tokens.find((token) => token.name === name && readLab(token.value) !== null)
+  if (entry === undefined) return null
+  const authored = input.dialect.authored(entry.name)
+  return authored === null ? null : {entry, authored}
+}
+
 const UNBOUND_COLOUR = ''
+
+const DELTA_E_PLACES = 1
 
 const BOUND_DELTA_E = MEASURED_TOLERANCES.color.boundNotationDeltaE2000
 
-const boundFloor = (input: {readonly property: string; readonly variable: string | null}): string => {
-  const {variable, property} = input
+const apartBy = (input: {readonly value: ColorValue; readonly entry: TokenEntry}): number | null => {
+  const stated = readLab(input.value)
+  const held = readLab(input.entry.value)
+  return stated === null || held === null ? null : deltaE2000(held, stated)
+}
+
+const statesWhatItNames = (input: {readonly value: ColorValue; readonly bound: Bound}): boolean => {
+  const off = apartBy({value: input.value, entry: input.bound.entry})
+  return off !== null && off <= BOUND_DELTA_E
+}
+
+const sharesAName = (input: {readonly value: ColorValue; readonly bound: Bound; readonly variable: string}): string => {
+  const off = apartBy({value: input.value, entry: input.bound.entry})
+  const apart = off === null ? 'a colour it cannot read' : `${off.toFixed(DELTA_E_PLACES)} delta E apart`
+  return `the design binds ${input.variable} and the project names ${input.bound.entry.name}, so both sides name one token and state ${apart} for it; `
+}
+
+const boundFloor = (input: {
+  readonly property: string
+  readonly variable: string | null
+  readonly shared: string
+}): string => {
+  const {variable, property, shared} = input
   if (variable === null) return UNBOUND_COLOUR
-  return `the design binds ${property} to a variable, so the two were compared at ${BOUND_DELTA_E} delta E rather than ${COLOUR_DELTA_E} and they are apart by more than one notation of one token; `
+  return `${shared}the design binds ${property} to a variable, so the two were compared at ${BOUND_DELTA_E} delta E rather than ${COLOUR_DELTA_E} and they are apart by more than one notation of one token; `
 }
 
 const NO_COLOUR_TOKENS = 0
-
-const DELTA_E_PLACES = 1
 
 const whatItWouldTake = (input: {readonly written: string; readonly dialect: Dialect}): string => {
   const {written, dialect} = input
@@ -113,7 +150,12 @@ const resolveColour = (input: {
   readonly dialect: Dialect
 }): Resolved => {
   const {property, renders, variable} = input
-  const unread = boundFloor({property, variable})
+  const bound = namesBoundToken({variable, dialect: input.dialect})
+  if (bound !== null && statesWhatItNames({value: input.color, bound}))
+    return {tier: 'token', token: bound.entry.name, authored: bound.authored}
+  const shared =
+    bound === null || variable === null ? UNBOUND_COLOUR : sharesAName({value: input.color, bound, variable})
+  const unread = boundFloor({property, variable, shared})
   const stated = namesColour({value: input.color, dialect: input.dialect})
   if (stated !== null) return {tier: 'token', token: stated.token, authored: stated.authored}
   const written = writtenColor(input.color)
