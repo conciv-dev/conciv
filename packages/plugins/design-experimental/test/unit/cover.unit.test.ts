@@ -156,4 +156,40 @@ describe('the edge cover', () => {
     expect(covered.edges).toEqual(solved.value.edges)
     expect(covered.refused).toEqual(solved.value.refused)
   })
+
+  it('pairs two nodes the assignment left over with each other when each is the other best remaining candidate, and leaves a leftover pair that beats neither price refused', async () => {
+    const left: readonly Ref[] = [
+      {model: 'fom', key: 'worth'},
+      {model: 'fom', key: 'thin'},
+    ]
+    const right: readonly Ref[] = [
+      {model: 'dom', key: 'badge'},
+      {model: 'dom', key: 'rule'},
+    ]
+    const together: Readonly<Record<string, string>> = {worth: 'badge', thin: 'rule'}
+    const totals: Readonly<Record<string, number>> = {worth: 1.5, thin: 0.5}
+    const {solved, costs} = await solve({
+      left,
+      right,
+      of: (node) =>
+        node.model === 'fom'
+          ? right.filter((other) => together[node.key] === other.key)
+          : left.filter((other) => together[other.key] === node.key),
+      at: (one, other) => score(together[one.key] === other.key ? (totals[one.key] ?? 0) : 0),
+    })
+
+    expect(solved.value.edges).toEqual([])
+    expect(solved.value.refused.map((refusal) => refusal.node.key).toSorted()).toEqual(['thin', 'worth'])
+
+    const covered = coverResidue({solved: solved.value, costs, refuse: () => price})
+    const [paired] = covered.edges
+
+    expect(covered.edges).toHaveLength(1)
+    expect(paired?.left).toEqual({model: 'fom', key: 'worth'})
+    expect(paired?.right).toEqual({model: 'dom', key: 'badge'})
+    expect(paired?.relation).toBe('equivalent')
+    expect(paired?.cover).toBeUndefined()
+    expect(paired?.reason.by).toBe('vote')
+    expect(covered.refused.map((refusal) => refusal.node.key)).toEqual(['thin'])
+  })
 })

@@ -2,7 +2,7 @@ import {COVER_ANCHOR, COVER_JOINED, type Edge, type EdgeRelation, type Score} fr
 import {seenAt} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
 import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
-import {readConfidence, readMargin} from './solver.js'
+import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
 
 export type CoverInput = {
   readonly solved: Pairings
@@ -77,58 +77,131 @@ const readJoin = (input: {
   return standing.cover !== undefined && standing.cover.id !== id ? null : {anchor, chosen, id}
 }
 
-export const coverResidue = (input: CoverInput): Pairings => {
-  const {solved, costs, refuse} = input
+const scoredAgainst = (input: {
+  readonly node: Ref
+  readonly lefts: boolean
+  readonly among: (partner: Ref) => boolean
+  readonly costs: CostMatrix
+}): readonly Scored[] =>
+  input.costs.of(input.node).flatMap((partner): readonly Scored[] => {
+    const score = input.lefts ? input.costs.at(partner, input.node) : input.costs.at(input.node, partner)
+    return score === null || !input.among(partner) ? [] : [{partner, score}]
+  })
+
+type Leftover = {readonly left: (node: Ref) => boolean; readonly right: (node: Ref) => boolean}
+
+const readMutual = (input: {
+  readonly refusal: Refusal
+  readonly costs: CostMatrix
+  readonly refuse: RefusalPrice
+  readonly leftover: Leftover
+}): Edge | null => {
+  const {refusal, costs, refuse, leftover} = input
+  const chosen = readBest(scoredAgainst({node: refusal.node, lefts: false, among: leftover.right, costs}))
+  if (chosen === null || chosen.score.total <= Math.max(refuse(refusal.node), refuse(chosen.partner))) return null
+  const back = readBest(scoredAgainst({node: chosen.partner, lefts: true, among: leftover.left, costs}))
+  const kind = readEdgeKind(refusal.node.model, chosen.partner.model)
+  if (back === null || seenAt(back.partner) !== seenAt(refusal.node) || kind === null) return null
+  return readVoted({
+    kind,
+    left: refusal.node,
+    right: chosen.partner,
+    total: chosen.score.total,
+    ballots: refusal.tried.map((ballot) => ({
+      ...ballot,
+      chosen: seenAt(ballot.candidate) === seenAt(chosen.partner),
+    })),
+  })
+}
+
+type Carried = {readonly at: string; readonly cover: Edge; readonly joined: Edge}
+
+const coverJoin = (input: {
+  readonly leftover: Ref
+  readonly lefts: boolean
+  readonly costs: CostMatrix
+  readonly refuse: RefusalPrice
+  readonly seated: {readonly held: ReadonlyMap<string, Edge>; readonly covers: ReadonlyMap<string, Edge>}
+}): Carried | null => {
+  const {leftover, lefts, costs, refuse, seated} = input
+  const scored = scoredAgainst({node: leftover, lefts, among: (partner) => seated.held.has(seenAt(partner)), costs})
+  const join = readJoin({scored, price: refuse(leftover), held: seated.held, covers: seated.covers})
+  if (join === null) return null
+  const relation: EdgeRelation = lefts ? 'contains' : 'part-of'
+  return {
+    at: sits(join.anchor),
+    cover: anchored(join.anchor, relation, join.id),
+    joined: joinedEdge({
+      join,
+      left: lefts ? join.chosen.partner : leftover,
+      right: lefts ? leftover : join.chosen.partner,
+      relation,
+      carried: lefts ? join.anchor.right : join.anchor.left,
+      scored,
+    }),
+  }
+}
+
+const readSeats = (
+  edges: readonly Edge[],
+): {readonly byLeft: Map<string, Edge>; readonly byRight: Map<string, Edge>} => {
   const byLeft = new Map<string, Edge>()
   const byRight = new Map<string, Edge>()
-  for (const edge of solved.edges) {
+  for (const edge of edges) {
     if (!byLeft.has(seenAt(edge.left))) byLeft.set(seenAt(edge.left), edge)
     if (!byRight.has(seenAt(edge.right))) byRight.set(seenAt(edge.right), edge)
   }
+  return {byLeft, byRight}
+}
+
+const mutualResidue = (input: CoverInput & {readonly byRight: ReadonlyMap<string, Edge>}): readonly Edge[] => {
+  const refusedAt = new Set(input.solved.refused.map((refusal) => seenAt(refusal.node)))
+  const leftover: Leftover = {
+    left: (node) => refusedAt.has(seenAt(node)),
+    right: (node) => !input.byRight.has(seenAt(node)),
+  }
+  return input.solved.refused.flatMap((refusal): readonly Edge[] => {
+    const edge = readMutual({refusal, costs: input.costs, refuse: input.refuse, leftover})
+    return edge === null ? [] : [edge]
+  })
+}
+
+export const coverResidue = (input: CoverInput): Pairings => {
+  const {solved, costs, refuse} = input
+  const {byLeft, byRight} = readSeats(solved.edges)
+  const paired = mutualResidue({...input, byRight})
+  for (const edge of paired) {
+    byLeft.set(seenAt(edge.left), edge)
+    byRight.set(seenAt(edge.right), edge)
+  }
   const covers = new Map<string, Edge>()
   const joined: Edge[] = []
-  const scoredAgainst = (node: Ref, lefts: boolean): readonly Scored[] =>
-    costs.of(node).flatMap((partner): readonly Scored[] => {
-      const score = lefts ? costs.at(partner, node) : costs.at(node, partner)
-      const held = lefts ? byLeft : byRight
-      return score === null || !held.has(seenAt(partner)) ? [] : [{partner, score}]
-    })
-  for (const right of costs.right) {
-    if (byRight.has(seenAt(right))) continue
-    const scored = scoredAgainst(right, true)
-    const join = readJoin({scored, price: refuse(right), held: byLeft, covers})
-    if (join === null) continue
-    covers.set(sits(join.anchor), anchored(join.anchor, 'contains', join.id))
-    joined.push(
-      joinedEdge({join, left: join.chosen.partner, right, relation: 'contains', carried: join.anchor.right, scored}),
-    )
+  const take = (made: Carried | null) => {
+    if (made === null) return false
+    covers.set(made.at, made.cover)
+    joined.push(made.joined)
+    return true
   }
+  for (const right of costs.right)
+    if (!byRight.has(seenAt(right)))
+      take(coverJoin({leftover: right, lefts: true, costs, refuse, seated: {held: byLeft, covers}}))
   const refused: Refusal[] = []
   for (const refusal of solved.refused) {
-    const scored = scoredAgainst(refusal.node, false)
-    const join = readJoin({scored, price: refuse(refusal.node), held: byRight, covers})
-    if (join === null) {
-      refused.push(refusal)
-      continue
-    }
-    covers.set(sits(join.anchor), anchored(join.anchor, 'part-of', join.id))
-    joined.push(
-      joinedEdge({
-        join,
-        left: refusal.node,
-        right: join.chosen.partner,
-        relation: 'part-of',
-        carried: join.anchor.left,
-        scored,
-      }),
+    if (byLeft.has(seenAt(refusal.node))) continue
+    const joinedIn = take(
+      coverJoin({leftover: refusal.node, lefts: false, costs, refuse, seated: {held: byRight, covers}}),
     )
+    if (!joinedIn) refused.push(refusal)
   }
-  return {edges: [...solved.edges.map((edge) => covers.get(sits(edge)) ?? edge), ...joined], refused}
+  return {
+    edges: [...[...solved.edges, ...paired].map((edge) => covers.get(sits(edge)) ?? edge), ...joined],
+    refused,
+  }
 }
 
 export const edgeCoverStage = {
   name: 'minimum-weight-edge-cover',
-  does: 'completes the optimal one-to-one assignment into an edge cover, so a node the assignment left over joins the pair its best candidate already decided instead of going unpaired, and says per row whether it contains that partner or is part of it',
+  does: 'completes the optimal one-to-one assignment into an edge cover: two nodes the assignment left over pair with each other when each is the other best remaining candidate and the score beats both refusal prices, and a node still left over joins the pair its best candidate already decided instead of going unpaired, saying per row whether it contains that partner or is part of it',
   cites:
     'Padó and Lapata, Optimal Constituent Alignment with Edge Covers for Semantic Projection, ACL 2006:1161-1168; DeNero and Klein, The Complexity of Phrase Alignment Problems, ACL 2008:25-28',
   use: coverResidue,
