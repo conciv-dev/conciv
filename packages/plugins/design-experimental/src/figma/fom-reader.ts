@@ -241,7 +241,7 @@ const readLineHeight = (style: FigmaStyle, size: number | null): number | null =
   style.lineHeightUnit === PIXELS ? (style.lineHeightPx ?? size) : size
 
 const readTypography = (style: FigmaStyle, size: number | null): Typography => ({
-  family: style.fontFamily ?? '',
+  family: style.fontFamily ?? UNREAD,
   weight: style.fontWeight ?? REGULAR_WEIGHT,
   size,
   lineHeight: readLineHeight(style, size),
