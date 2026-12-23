@@ -234,6 +234,11 @@ const AT_LEAST_ONE_PIXEL = 1
 const shareOfIts = (input: {readonly node: Box; readonly parent: Box; readonly axis: Axis}): number =>
   along(input.node, input.axis).size / Math.max(along(input.parent, input.axis).size, AT_LEAST_ONE_PIXEL)
 
+const STRETCHED = 'stretch'
+
+const claimsAShareOfIts = (input: {readonly node: FomNode; readonly axis: Axis}): boolean =>
+  input.node.sizing?.[input.axis === 'row' ? 'h' : 'v'] === 'fill' || input.node.constraints?.horizontal === STRETCHED
+
 const statedShare = (input: {
   readonly design: Ref
   readonly page: Ref
@@ -244,6 +249,7 @@ const statedShare = (input: {
 }): readonly Stated[] => {
   const axis = input.parent?.autoLayout?.axis
   if (axis === undefined || input.parent === null || input.pageParent === null) return []
+  if (!claimsAShareOfIts({node: input.node, axis})) return []
   return [
     {
       design: input.design,
