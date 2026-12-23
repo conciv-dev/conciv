@@ -38,9 +38,12 @@ export const StatedTypefaceSchema = z.strictObject({
 
 export type StatedTypeface = z.infer<typeof StatedTypefaceSchema>
 
-export type RenderedFamily =
-  | {readonly renders: 'family'; readonly family: string}
-  | {readonly renders: 'deferred'; readonly to: string}
+export const RendersSchema = z.discriminatedUnion('renders', [
+  z.strictObject({renders: z.literal('family'), family: z.string().min(1)}),
+  z.strictObject({renders: z.literal('deferred'), to: z.string().min(1), stack: z.string().min(1)}),
+])
+
+export type RenderedFamily = z.infer<typeof RendersSchema>
 
 const spelled = (name: string): string => name.replaceAll(QUOTES, '').replaceAll(SPACES, ' ').trim()
 
@@ -63,8 +66,14 @@ export const readRenderedFamily = (value: string | null | undefined): RenderedFa
     .map(spelled)
     .filter((name) => name !== '')
   if (first === undefined) return null
-  return defers(first) ? {renders: 'deferred', to: first} : {renders: 'family', family: first}
+  return defers(first) ? {renders: 'deferred', to: first, stack: spelled(value)} : {renders: 'family', family: first}
 }
+
+export const stackNames = (value: string, family: string): boolean =>
+  value
+    .split(',')
+    .map((name) => spelled(name).toLowerCase())
+    .includes(spelled(family).toLowerCase())
 
 export const namesTheSameTypeface = (stated: StatedTypeface, rendered: string): boolean =>
   stated.family.toLowerCase() === spelled(rendered).toLowerCase()

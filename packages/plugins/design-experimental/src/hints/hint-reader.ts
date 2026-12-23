@@ -24,7 +24,7 @@ import type {Fixed, FixedSize, SizeAxis} from './size.js'
 import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
-import {FONT_FAMILY, namesTheSameTypeface, readRenderedFamily, readStatedTypeface} from './typeface.js'
+import {FONT_FAMILY, namesTheSameTypeface, readRenderedFamily, readStatedTypeface, stackNames} from './typeface.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {FomPaint, Surface} from '../model/paint.js'
 import {
@@ -596,9 +596,10 @@ const readTypeSize = (style: CssomNode | null): number | null => {
 const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Typeface | null => {
   const states = readStatedTypeface(input.node.text?.typography.family)
   if (states === null) return null
-  const rendered = readRenderedFamily(input.style?.properties[FONT_FAMILY])
-  if (rendered === null || rendered.renders === 'deferred') return null
-  return namesTheSameTypeface(states, rendered.family) ? null : {states, renders: rendered.family}
+  const asks = readRenderedFamily(input.style?.properties[FONT_FAMILY])
+  if (asks === null) return null
+  if (asks.renders === 'deferred') return stackNames(asks.stack, states.family) ? null : {states, asks}
+  return namesTheSameTypeface(states, asks.family) ? null : {states, asks}
 }
 
 const typefaceOnly = (

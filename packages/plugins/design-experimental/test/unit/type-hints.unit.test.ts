@@ -231,7 +231,7 @@ describe('a typography the design states is read against the type the page rende
         target: {model: 'dom', key: '1'},
         design: {model: 'fom', key: '0:2'},
         token: null,
-        typeface: {states: {family: 'Inter', style: null}, renders: 'Satoshi'},
+        typeface: {states: {family: 'Inter', style: null}, asks: {renders: 'family', family: 'Satoshi'}},
         measure: null,
         lines: null,
         trim: null,
@@ -264,19 +264,61 @@ describe('a typography the design states is read against the type the page rende
     expect(
       departing.hints,
       'and where the family really does depart, the style is kept beside it rather than thrown away or compared',
-    ).toMatchObject([{typeface: {states: {family: 'Inter', style: 'Bold'}, renders: 'Satoshi'}}])
+    ).toMatchObject([
+      {typeface: {states: {family: 'Inter', style: 'Bold'}, asks: {renders: 'family', family: 'Satoshi'}}},
+    ])
   })
 
-  it('says nothing where the page defers its family to the operating system, because what that renders is the machine and not a departure', () => {
+  it('reports a page that defers to the system where the design named a face, without claiming which face the system gives it', () => {
     const built = read({size: 14, properties: {'font-size': '0.875rem', 'font-family': SYSTEM_STACK}})
 
     expect(
       built.hints,
-      'the design states Inter and the page asks the system for a family: the same page answers a different name on a different machine, so there is nothing here a design can be said to depart from',
-    ).toEqual([])
+      'the design asked for Inter and the page never asks for it: whether the system answers one face or another is the machine, but that the page does not ask is the page, and that is what is reported',
+    ).toMatchObject([
+      {
+        kind: 'type',
+        token: null,
+        typeface: {states: {family: 'Inter', style: null}, asks: {renders: 'deferred', to: '-apple-system'}},
+      },
+    ])
+
+    const [hint] = built.hints
+    const asks = hint?.kind === 'type' ? hint.typeface?.asks : undefined
     expect(
-      built.deltas,
-      'and nothing is scored, so no verdict rests on which machine the page was measured on',
+      asks?.renders === 'deferred' ? asks.stack : null,
+      'it carries every face the page asked for, in the order the page wrote them and without the quotes CSS needs, because the stack is the same on every machine where a resolved face is not',
+    ).toBe(SYSTEM_STACK.replaceAll('"', ''))
+    expect(
+      JSON.stringify(built.hints),
+      'and it never names a face as the one the page renders, because that is the thing it cannot know',
+    ).not.toContain('"family":"-apple-system"')
+
+    expect(built.deltas).toMatchObject([{honoured: 'violated', pair: {left: {key: '0:2'}}}])
+    expect(
+      built.deltas[0]?.observed,
+      'what was observed is what the page asks for, said as a deferral and not as a rendered face',
+    ).toContain(SYSTEM_STACK.replaceAll('"', ''))
+  })
+
+  it('says nothing where the page defers but names the face the design states somewhere in the stack, because then the page does ask for it', () => {
+    const built = read({
+      size: 14,
+      properties: {'font-size': '0.875rem', 'font-family': '-apple-system, Inter, sans-serif'},
+    })
+
+    expect(
+      built.hints,
+      'the page writes a stack that names Inter, so the design\u2019s face is one the page asks for and nothing here is a departure the product can establish',
+    ).toEqual([])
+  })
+
+  it('says nothing where the design states no face at all, because a page that defers departs from nothing', () => {
+    const built = read({size: 14, properties: {'font-size': '0.875rem', 'font-family': SYSTEM_STACK}, family: ''})
+
+    expect(
+      built.hints,
+      'a design that names no family asks for no face, so the page deferring to the system is not a departure from anything',
     ).toEqual([])
   })
 
