@@ -27,7 +27,12 @@ export const openShotTab = () =>
     visible: true,
   })
 
-export type Held = {readonly key: string; readonly box: Box; readonly effects?: readonly FomEffect[]}
+export type Held = {
+  readonly key: string
+  readonly box: Box
+  readonly effects?: readonly FomEffect[]
+  readonly textBoxes?: readonly Box[]
+}
 
 const NO_CHILDREN: readonly Held[] = []
 
@@ -37,8 +42,8 @@ export const pageWhoseRegionIs = (key: string, box: Box, holds: readonly Held[] 
     fingerprint: null,
     tag: 'main',
     box: at.box,
-    text: null,
-    textBoxes: null,
+    text: at.textBoxes === undefined ? null : at.key,
+    textBoxes: at.textBoxes ?? null,
     rendered: null,
     marks: [],
     role: null,
@@ -55,7 +60,7 @@ export const designWhoseRegionIs = (key: string, box: Box, holds: readonly Held[
     key: at.key,
     fingerprint: null,
     name: at.key,
-    kind: 'frame',
+    kind: at.textBoxes === undefined ? 'frame' : 'text',
     box: at.box,
     clips: null,
     radius: null,

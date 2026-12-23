@@ -95,10 +95,17 @@ export type LevelTextLeftOut =
     }
   | {readonly level: Level; readonly at: Ref | null; readonly left: 'unread'; readonly reason: string}
 
+export type Weighed = {
+  readonly level: Level
+  readonly mask: Mask
+  readonly text: readonly Box[]
+}
+
 export type Looking = {
   readonly differences: readonly LevelDifference[]
   readonly readings: readonly PairReading[]
   readonly text: readonly LevelTextLeftOut[]
+  readonly weighed: readonly Weighed[]
   readonly unread: readonly UnreadLevel[]
 }
 
@@ -122,7 +129,7 @@ const UNCLAIMED = -1
 
 const PAINTED_MARKS: readonly string[] = ['image', 'svg']
 
-const NOTHING_LOOKED: Looking = {differences: [], readings: [], text: [], unread: []}
+const NOTHING_LOOKED: Looking = {differences: [], readings: [], text: [], weighed: [], unread: []}
 
 const EXCLUDED = 1
 
@@ -499,6 +506,7 @@ const unreadAt = (look: Look, reason: string): Looking => ({
   differences: [],
   readings: [],
   text: [],
+  weighed: [],
   unread: [{level: look.level, at: look.at, reason}],
 })
 
@@ -528,12 +536,11 @@ const readLook = (input: {
   if (pixels === NOTHING) return unreadAt(look, 'the comparison covered no pixels')
   const {scale} = scaled.page
   const boxes = look.frames.map((frame) => clipTo(frame.inPage, mask))
-  const excluded = markExcluded(
-    mask,
-    look.text.read === 'boxes' ? look.text.inPicture.map((box) => clipTo(box, mask)) : [],
-  )
+  const leftOutBoxes = look.text.read === 'boxes' ? look.text.inPicture.map((box) => clipTo(box, mask)) : []
+  const excluded = markExcluded(mask, leftOutBoxes)
   const leftOut = countLeftOut(mask, excluded)
   const weighed = withoutExcluded(mask, excluded)
+  const whatWasWeighed: Weighed = {level: look.level, mask: weighed, text: leftOutBoxes}
   const owners = assignOwners(mask, boxes)
   const tallies = tallyFrames({mask: weighed, owners, excluded, frames: look.frames.length})
   const readings = look.frames.flatMap((frame, at): readonly PairReading[] => {
@@ -560,6 +567,7 @@ const readLook = (input: {
       differences: [],
       readings,
       text: [leftOutSaid],
+      weighed: [whatWasWeighed],
       unread: [{level: look.level, at: look.at, reason: sayNothingWasWeighed(pixels)}],
     }
   const rate = countDiffering(weighed) / weighedPixels
@@ -579,7 +587,7 @@ const readLook = (input: {
       ]
     },
   )
-  return {differences, readings, text: [leftOutSaid], unread: []}
+  return {differences, readings, text: [leftOutSaid], weighed: [whatWasWeighed], unread: []}
 }
 
 export const readImageLevels = (input: {
@@ -593,6 +601,7 @@ export const readImageLevels = (input: {
       differences: [...held.differences, ...looked.differences],
       readings: [...held.readings, ...looked.readings],
       text: [...held.text, ...looked.text],
+      weighed: [...held.weighed, ...looked.weighed],
       unread: [...held.unread, ...looked.unread],
     }
   }, NOTHING_LOOKED)
