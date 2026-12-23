@@ -1,5 +1,7 @@
 import {describe, expect, it} from 'vitest'
-import {statedIntervals, wholeIntervals} from '../../src/page/reply.js'
+import {statedIntervals, wholeIntervals, type WholeRead} from '../../src/page/reply.js'
+import type {Box} from '../../src/model/geometry.js'
+import type {StatedDom} from '../../src/page/measurement.js'
 import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
 import {
   byKeyOrder,
@@ -141,35 +143,58 @@ describe('a page whose glyph boxes hold still while the boxes around them move',
   })
 })
 
-describe('a page that states no glyph boxes at the first interval it is read at', () => {
+describe('a measurement whose row for a node it never stated whole says nothing about the glyph boxes', () => {
   const ONLY_WIDTH = 1280
 
-  it('comes back as a page that states none, because the merge seeds what nothing has stated yet where a default on the whole shape would have spoken for every later interval too', async () => {
-    const [recorded] = await recordedReadings()
-    if (recorded === undefined) throw new Error('the corpus holds no recording to read at one interval')
-    const written = {...recorded.dom, textBoxes: null, children: []}
-    const readings = [
+  const GLYPHS = [{x: 1, y: 1, w: 2, h: 2}]
+
+  const DRAWS_NO_TEXT: readonly Box[] = []
+
+  const whole: StatedDom & {readonly textBoxes: readonly Box[] | null} = {
+    key: '/a',
+    fingerprint: null,
+    tag: 'main',
+    box: {x: 0, y: 0, w: 10, h: 10},
+    text: null,
+    textBoxes: GLYPHS,
+    rendered: null,
+    marks: [],
+    role: null,
+    label: null,
+    children: [],
+  }
+
+  const readAtOneInterval = (dom: readonly StatedDom[]): WholeRead =>
+    wholeIntervals([
       {
-        ...recorded,
         width: ONLY_WIDTH,
         interval: intervalAt(FIRST),
-        dom: written,
-        cssom: recorded.cssom.filter((one) => one.key === written.key),
+        taken: {how: 'live'},
+        root: whole.key,
+        dom,
+        cssom: [],
+        gone: [],
+        stamps: [],
       },
-    ]
+    ])
 
-    const sent = statedIntervals({readings, budget: MEASURE_REPLY_CEILING.bytes, instead: null})
+  const readGlyphs = (read: WholeRead): readonly Box[] | null | string =>
+    read.read === 'unstated' ? read.detail : (read.readings[FIRST]?.dom.textBoxes ?? null)
 
+  it('comes back as a node stating none rather than being dropped, and still tells an element that draws no text from a node nobody read the glyph boxes of', () => {
+    const {textBoxes: unsaid, ...silent} = whole
+    void unsaid
+
+    expect(readGlyphs(readAtOneInterval([whole])), 'a row stated whole carries the glyph boxes it states').toEqual(
+      GLYPHS,
+    )
     expect(
-      sent.stated[FIRST]?.dom.every((one) => one.textBoxes === undefined),
-      'the page stated no glyph boxes, so the interval says nothing about them',
-    ).toBe(true)
-
-    const reading = await readThroughReply({measured: sent.stated, unserved: [], probes: readings.length}, [ONLY_WIDTH])
-
+      readGlyphs(readAtOneInterval([silent])),
+      'nothing was stated before it, so the merge seeds what nothing has said yet and the node is whole with no glyph boxes, where without the seed it is dropped for a field nothing stated',
+    ).toBeNull()
     expect(
-      reading.value.map((one) => one.dom.root.textBoxes),
-      'the node still parses as whole, with no glyph boxes, rather than being dropped for a field nothing stated',
-    ).toEqual([null])
+      readGlyphs(readAtOneInterval([{...whole, textBoxes: DRAWS_NO_TEXT}])),
+      'an element that owns no text of its own states an empty array, and that is not the same answer as nobody having read them',
+    ).toEqual(DRAWS_NO_TEXT)
   })
 })
