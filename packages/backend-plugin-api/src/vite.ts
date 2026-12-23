@@ -1,4 +1,5 @@
-import {readFileSync, rmSync} from 'node:fs'
+import {existsSync, readFileSync, rmSync} from 'node:fs'
+import {createRequire} from 'node:module'
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
 import {build, type OutputChunk, type Plugin} from 'rolldown'
@@ -233,6 +234,56 @@ interface BundleBuild {
   readonly outFile: string
 }
 
+const INLINE_QUERY = 'inline'
+
+function inlineTarget(id: string, root: string): string | undefined {
+  if (readQuery(id) !== INLINE_QUERY) return undefined
+
+  const file = readFile(id)
+
+  if (file.startsWith('.') || path.isAbsolute(file)) return path.resolve(path.dirname(root), file)
+
+  const parts = file.split('/')
+  const name = parts.slice(0, file.startsWith('@') ? 2 : 1).join('/')
+  const inside = parts.slice(file.startsWith('@') ? 2 : 1).join('/')
+  try {
+    return createRequire(path.join(root, 'package.json')).resolve(file)
+  } catch {
+    return installedFile({name, inside}, root)
+  }
+}
+
+function installedFile(target: {readonly name: string; readonly inside: string}, root: string): string | undefined {
+  for (let at = root; at !== path.dirname(at); at = path.dirname(at)) {
+    const found = path.join(at, 'node_modules', target.name, target.inside)
+
+    if (existsSync(found)) return found
+  }
+
+  return undefined
+}
+
+function inlineCss(root: string): Plugin {
+  return {
+    name: 'conciv-inline-css',
+    resolveId: (source: string, importer: string | undefined) =>
+      readQuery(source) !== INLINE_QUERY
+        ? undefined
+        : readFile(source).startsWith('.')
+          ? `${path.resolve(path.dirname(importer ?? root), readFile(source))}?${INLINE_QUERY}`
+          : source,
+    load(id: string) {
+      const target = inlineTarget(id, root)
+
+      if (target === undefined) return undefined
+
+      const text = readSource(target)
+
+      return text === undefined ? undefined : {code: `export default ${JSON.stringify(text)}`, moduleType: 'js'}
+    },
+  }
+}
+
 function bundlePlugin(bundle: BundleBuild, splits: boolean): Plugin {
   return {
     name: 'conciv-experimental-split',
@@ -286,7 +337,7 @@ async function buildBundle(bundle: BundleBuild, splits: boolean): Promise<readon
     logLevel: 'warn',
     write: false,
     transform: {define: {'process.env.NODE_ENV': '"production"', 'import.meta': '{}'}},
-    plugins: [solid(), bundlePlugin(bundle, splits)],
+    plugins: [solid(), inlineCss(bundle.root), bundlePlugin(bundle, splits)],
     output: {
       format: 'cjs',
       exports: 'named',

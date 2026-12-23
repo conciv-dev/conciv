@@ -36,7 +36,7 @@
   },
   "scripts": {
     "build:css": "node scripts/build-css.ts",
-    "build": "pnpm run build:css && tsdown && vite build",
+    "build": "pnpm run build:css && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only",
