@@ -718,6 +718,25 @@ describe('a crop holds what the design states paints outside the box, so a findi
       }),
       'a node the design states nothing outside its box for is cut at the box itself, with no padding of any kind',
     ).toMatchObject({inPage: BOX, inDesign: BOX, grew: {grew: 'nothing'}})
+    const unstated = grownToHold({
+      cut: cutAt(BOX),
+      outside: paintedOutside(stating([{...SHADOW, spread: null}])),
+      within: roomFor(WIDE),
+      scales: {page: PAGE_SCALE, design: DESIGN_SCALE},
+    })
+
+    expect(
+      unstated.grew.grew,
+      'a shadow the design states no spread for reaches a distance nothing states, so a crop grown by the blur alone is not a crop that showed the whole shadow',
+    ).toBe('unstated')
+    expect(
+      unstated.grew.grew === 'unstated' ? unstated.grew.outside : null,
+      'it still grows by every part of that reach the design does state, which is the blur against the offset',
+    ).toEqual({top: NONE, right: 7.5, bottom: 17.5, left: 7.5})
+    expect(
+      unstated.grew.grew === 'unstated' ? unstated.grew.unstated.join('') : '',
+      'and names the part it could not grow by, so this crop is not read as one that holds the whole of its subject',
+    ).toContain('states no spread for that drop-shadow')
   })
 
   it('holds the reach as far as the two pictures go and says what their edge cut away, rather than looking like a crop that showed it all', () => {

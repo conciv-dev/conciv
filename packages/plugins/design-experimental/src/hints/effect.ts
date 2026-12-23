@@ -2,11 +2,17 @@ import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 import {AmountSchema, TokenSchema} from './amount.js'
 
+const UnstatedSchema = z.literal('unstated')
+
+export type Unstated = z.infer<typeof UnstatedSchema>
+
+export const UNSTATED_SPREAD: Unstated = 'unstated'
+
 const shadowFields = {
   x: AmountSchema,
   y: AmountSchema,
   blur: AmountSchema,
-  spread: AmountSchema,
+  spread: z.union([AmountSchema, UnstatedSchema]),
   color: TokenSchema,
 }
 

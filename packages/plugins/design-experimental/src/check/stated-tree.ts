@@ -14,7 +14,7 @@ import {
 import type {Declaration} from '../model/declaration.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import type {CssomNode, DomNode, FomNode, FomShadow, Measured} from '../model/nodes.js'
+import {castPlaces, type CssomNode, type DomNode, type FomNode, type FomShadow, type Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Surface} from '../model/paint.js'
 import type {Agreement, Spacing, Stated, StatedTree} from '../model/stated.js'
@@ -406,15 +406,17 @@ const castLengths = (style: CssomNode | undefined): readonly number[] | null => 
   const value = style?.properties[BOX_SHADOW_PROPERTY]
   if (value === undefined) return null
   if (value.trim() === CAST_NOTHING) return UNCAST
-  return castShadow(value)?.lengths ?? null
+  const cast = castShadow(value)
+  if (cast === null) return null
+  return cast.lengths.length === NONE ? UNCAST : cast.lengths
 }
 
 type Apart = {readonly design: number; readonly page: number}
 
-const widestApart = (design: readonly number[], page: readonly number[]): Apart | null => {
+const widestApart = (design: readonly (number | null)[], page: readonly number[]): Apart | null => {
   const compared = design.flatMap((px, at): readonly Apart[] => {
     const built = page[at]
-    return built === undefined ? [] : [{design: px, page: built}]
+    return built === undefined || px === null ? [] : [{design: px, page: built}]
   })
   const [first, ...rest] = compared
   if (first === undefined) return null
@@ -423,8 +425,6 @@ const widestApart = (design: readonly number[], page: readonly number[]): Apart 
     first,
   )
 }
-
-const castBy = (shadow: FomShadow): readonly number[] => [shadow.x, shadow.y, shadow.blur, shadow.spread]
 
 const firstShadow = (node: FomNode): FomShadow | null =>
   node.effects.find((effect): effect is FomShadow => 'blur' in effect) ?? null
@@ -438,7 +438,7 @@ const statedShadow = (input: {
   const shadow = firstShadow(input.node)
   if (shadow === null) return []
   const lengths = castLengths(input.style)
-  const apart = lengths === null ? null : widestApart(castBy(shadow), lengths)
+  const apart = lengths === null ? null : widestApart(castPlaces(shadow), lengths)
   if (apart === null) return []
   return [
     {
