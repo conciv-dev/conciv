@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {BACKGROUND_COLOR, readLab} from '../check/color-scorer.js'
+import {BACKGROUND_COLOR, readLab, statesTransparent} from '../check/color-scorer.js'
 import type {Ancestry} from '../check/text-scorer.js'
 import type {CssomNode, DomNode} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
@@ -26,7 +26,8 @@ export type OwnPaint = 'unread' | 'painted' | 'transparent'
 export const readOwnPaint = (style: CssomNode | null): OwnPaint => {
   const own = style?.properties[BACKGROUND_COLOR]
   if (own === undefined) return 'unread'
-  return readLab(own) === null ? 'transparent' : 'painted'
+  if (readLab(own) !== null) return 'painted'
+  return statesTransparent(own) ? 'transparent' : 'unread'
 }
 
 export const readPainter = (input: {
