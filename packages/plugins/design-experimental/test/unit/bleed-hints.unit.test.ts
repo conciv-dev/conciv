@@ -178,7 +178,7 @@ describe('a design edge that runs past its frame is read against the page that w
         frame: {model: 'dom', key: '0'},
         edge: 'inline',
         to: 'viewport',
-        why: 'the design runs 24px past the right and 24px past the left of the root frame it sits in',
+        why: 'the design runs past the right and the left of the root frame it sits in, by a measure this finding does not repeat',
       },
     ])
     expect(built.deltas).toMatchObject([

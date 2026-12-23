@@ -2,7 +2,7 @@ import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {Effect} from 'effect'
 import type {Box} from '../../src/model/geometry.js'
-import type {DomNode, FomNode} from '../../src/model/nodes.js'
+import type {DomNode, FomEffect, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 
 export const ONE_PIXEL_PNG =
@@ -27,7 +27,7 @@ export const openShotTab = () =>
     visible: true,
   })
 
-export type Held = {readonly key: string; readonly box: Box}
+export type Held = {readonly key: string; readonly box: Box; readonly effects?: readonly FomEffect[]}
 
 const NO_CHILDREN: readonly Held[] = []
 
@@ -62,7 +62,7 @@ export const designWhoseRegionIs = (key: string, box: Box, holds: readonly Held[
     text: null,
     fills: [],
     stroke: null,
-    effects: [],
+    effects: at.effects ?? [],
     opacity: null,
     autoLayout: null,
     reflow: null,

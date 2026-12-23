@@ -90,7 +90,12 @@ describe('a departure that says nothing says it in its own shape', () => {
         target: {model: 'dom', key: PAGE},
         design: {model: 'fom', key: DESIGN},
         box: {x: 0, y: 0, w: 40, h: 20},
-        cut: {sides: 'both', inPage: {x: 0, y: 0, w: 40, h: 20}, inDesign: {x: 0, y: 0, w: 40, h: 20}},
+        cut: {
+          sides: 'both',
+          inPage: {x: 0, y: 0, w: 40, h: 20},
+          inDesign: {x: 0, y: 0, w: 40, h: 20},
+          grew: {grew: 'nothing', reason: 'the design states nothing at this node that paints outside its own box'},
+        },
         pixels: 800,
         differing: 16,
         excluded: 0,

@@ -302,8 +302,8 @@ describe('a border and a shadow the design states are read against the page', ()
       {
         kind: 'escape',
         property: 'border-width',
-        px: 1,
-        why: 'the design states a 1px stroke and the page was not read for border-width or border-color, so neither a departure nor an agreement is established here',
+        states: {authored: 'nothing-nameable'},
+        why: 'the design states a stroke and the page was not read for border-width or border-color, so neither a departure nor an agreement is established here',
       },
     ])
   })
@@ -318,7 +318,9 @@ describe('a border and a shadow the design states are read against the page', ()
   it('states the shadow in pixels where the project names no token a shadow can be written with', () => {
     const built = read({effects: [SHADOW], properties: {'box-shadow': 'none'}})
 
-    expect(built.hints).toMatchObject([{kind: 'escape', property: 'box-shadow', px: 8, design: {key: '0:1'}}])
+    expect(built.hints).toMatchObject([
+      {kind: 'escape', property: 'box-shadow', states: {authored: 'nothing-nameable'}, design: {key: '0:1'}},
+    ])
   })
 
   it('says the effect was unread where the page was never read for a shadow', () => {

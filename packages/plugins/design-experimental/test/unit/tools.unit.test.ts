@@ -72,7 +72,12 @@ describe('the tool schemas', () => {
       target: {model: 'dom', key: '1'},
       design: {model: 'fom', key: '0:3'},
       box: {x: 0, y: 0, w: 8, h: 5},
-      cut: {sides: 'both', inPage: {x: 0, y: 0, w: 8, h: 5}, inDesign: {x: 2, y: 0, w: 8, h: 5}},
+      cut: {
+        sides: 'both',
+        inPage: {x: 0, y: 0, w: 8, h: 5},
+        inDesign: {x: 2, y: 0, w: 8, h: 5},
+        grew: {grew: 'nothing', reason: 'the design states nothing at this node that paints outside its own box'},
+      },
       pixels: 40,
       differing: 3,
       excluded: 0,
@@ -101,6 +106,7 @@ describe('the tool schemas', () => {
       target: {model: 'dom', key: '1'},
       design: {model: 'fom', key: '0:3'},
       box: {x: 0, y: 0, w: 8, h: 5},
+      grew: {grew: 'nothing', reason: 'the design states nothing at this node that paints outside its own box'},
       pictures: {
         pictured: 'sides',
         page: 'a',

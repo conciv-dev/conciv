@@ -12,10 +12,11 @@ import {
   type SideFrame,
   type TextRegions,
 } from '../../src/check/image-levels.js'
+import {grownToHold, paintedOutside} from '../../src/check/outside.js'
 import type {Compare, Bitmap, Render} from '../../src/check/renders.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
-import type {DomNode, FomNode, Mark} from '../../src/model/nodes.js'
+import type {DomNode, FomEffect, FomNode, FomShadow, Mark} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 
@@ -656,5 +657,127 @@ describe('a pair says whether its two crops were cut of the same thing, not mere
       registered.put === 'unread' ? registered.reason : '',
       'the reason says a crop carries no edge, so an offset of zero would claim an agreement nothing was read for',
     ).toBe(A_CROP_IS_UNMARKED)
+  })
+})
+
+describe('a crop holds what the design states paints outside the box, so a finding about it can be seen', () => {
+  const NONE = 0
+
+  const BOX = {x: 100, y: 100, w: 200, h: 120}
+
+  const PAGE_SCALE = 1
+
+  const DESIGN_SCALE = 0.5
+
+  const WIDE = 1000
+
+  const SHADOW: FomShadow = {
+    layer: 'drop-shadow',
+    x: 0,
+    y: 10,
+    blur: 7.5,
+    spread: 0,
+    color: {r: NONE, g: NONE, b: NONE, a: 0.1, token: null},
+  }
+
+  const stating = (effects: readonly FomEffect[]): FomNode => ({
+    key: '1:1',
+    fingerprint: null,
+    name: 'Card',
+    kind: 'frame',
+    box: BOX,
+    clips: null,
+    radius: null,
+    text: null,
+    fills: [],
+    stroke: null,
+    effects,
+    opacity: null,
+    autoLayout: null,
+    reflow: null,
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    children: [],
+  })
+
+  const cutAt = (box: Box) => ({inPage: box, inDesign: box})
+
+  const roomFor = (side: number) => ({page: {width: side, height: side}, design: {width: side, height: side}})
+
+  it('grows each crop by the reach the shadow the design states has, scaled in its own picture rather than in the other one', () => {
+    const grown = grownToHold({
+      cut: cutAt(BOX),
+      outside: paintedOutside(stating([SHADOW])),
+      within: roomFor(WIDE),
+      scales: {page: PAGE_SCALE, design: DESIGN_SCALE},
+    })
+
+    expect(
+      grown.grew.grew === 'whole' ? grown.grew.outside : null,
+      'a drop-shadow ten below with a blur of seven and a half reaches that far below the box and the blur alone to the sides, and nothing above',
+    ).toEqual({top: NONE, right: 7.5, bottom: 17.5, left: 7.5})
+    expect(
+      [grown.inPage.y, grown.inPage.h],
+      'the page picture is at one to one, so the page crop grows by the reach itself',
+    ).toEqual([BOX.y, BOX.h + 17.5])
+    expect(
+      [grown.inDesign.y, grown.inDesign.h],
+      'the design picture covers the same frame at half the scale, so the same reach is half as many pixels there and the two crops still name one region',
+    ).toEqual([BOX.y, BOX.h + 8.75])
+    expect(
+      grownToHold({
+        cut: cutAt(BOX),
+        outside: paintedOutside(stating([])),
+        within: roomFor(WIDE),
+        scales: {page: PAGE_SCALE, design: DESIGN_SCALE},
+      }),
+      'a node the design states nothing outside its box for is cut at the box itself, with no padding of any kind',
+    ).toMatchObject({inPage: BOX, inDesign: BOX, grew: {grew: 'nothing'}})
+    const unstated = grownToHold({
+      cut: cutAt(BOX),
+      outside: paintedOutside(stating([{...SHADOW, spread: null}])),
+      within: roomFor(WIDE),
+      scales: {page: PAGE_SCALE, design: DESIGN_SCALE},
+    })
+
+    expect(
+      unstated.grew.grew,
+      'a shadow the design states no spread for reaches a distance nothing states, so a crop grown by the blur alone is not a crop that showed the whole shadow',
+    ).toBe('unstated')
+    expect(
+      unstated.grew.grew === 'unstated' ? unstated.grew.outside : null,
+      'it still grows by every part of that reach the design does state, which is the blur against the offset',
+    ).toEqual({top: NONE, right: 7.5, bottom: 17.5, left: 7.5})
+    expect(
+      unstated.grew.grew === 'unstated' ? unstated.grew.unstated.join('') : '',
+      'and names the part it could not grow by, so this crop is not read as one that holds the whole of its subject',
+    ).toContain('states no spread for that drop-shadow')
+  })
+
+  it('holds the reach as far as the two pictures go and says what their edge cut away, rather than looking like a crop that showed it all', () => {
+    const TIGHT = BOX.y + BOX.h + 4
+
+    const grown = grownToHold({
+      cut: cutAt(BOX),
+      outside: paintedOutside(stating([SHADOW])),
+      within: {page: {width: WIDE, height: TIGHT}, design: {width: WIDE, height: WIDE}},
+      scales: {page: PAGE_SCALE, design: DESIGN_SCALE},
+    })
+
+    expect(grown.grew.grew, 'a crop cut at the edge of a picture is not a crop that showed its subject').toBe('short')
+    expect(
+      grown.grew.grew === 'short' ? grown.grew.held.bottom : null,
+      'the page picture ends four rows under the box, so four of the seventeen and a half below are all either crop holds',
+    ).toBe(4)
+    expect(
+      [grown.inPage.h, grown.inDesign.h],
+      'both crops hold those four, each in its own scale, so the two still name one region',
+    ).toEqual([BOX.h + 4, BOX.h + 2])
+    expect(
+      grown.grew.grew === 'short' ? grown.grew.reason : '',
+      'the reason says what the edge cut away, so a reader can tell this crop from one that shows the whole shadow',
+    ).toContain('does not show the whole of what the finding is about')
   })
 })

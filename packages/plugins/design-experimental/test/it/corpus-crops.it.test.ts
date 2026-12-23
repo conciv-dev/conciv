@@ -11,6 +11,7 @@ import {NO_CROP_TO_MEASURE} from '../../src/check/image-levels.js'
 import {readPixels} from '../../src/check/pixels.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
+import type {FomEffect, FomShadow} from '../../src/model/nodes.js'
 import {edgeStanding, reviveMapping, type Mapping} from '../../src/model/mapping.js'
 import type {RunFacts} from '../../src/model/run.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
@@ -68,7 +69,12 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
 
   const AT_ALPHA = 3
 
-  type Placed = {readonly key: string; readonly inPage: Box; readonly inDesign: Box}
+  type Placed = {
+    readonly key: string
+    readonly inPage: Box
+    readonly inDesign: Box
+    readonly effects?: readonly FomEffect[]
+  }
 
   const PLACED: readonly Placed[] = [
     {key: 'badge', inPage: {x: 10, y: 12, w: 20, h: 10}, inDesign: {x: 10, y: 2, w: 20, h: 10}},
@@ -76,6 +82,24 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
     {key: 'price', inPage: {x: 36, y: 20, w: 12, h: 12}, inDesign: {x: 36, y: 20, w: 12, h: 12}},
     {key: 'rule', inPage: {x: 2, y: 54, w: 40, h: 4}, inDesign: {x: 20, y: 50, w: 40, h: 4}},
   ]
+
+  const CAST: FomShadow = {
+    layer: 'drop-shadow',
+    x: 0,
+    y: 2,
+    blur: 3,
+    spread: 0,
+    color: {r: NONE, g: NONE, b: NONE, a: 0.1, token: null},
+  }
+
+  const SHADOW_REACH = {top: 1, right: 3, bottom: 5, left: 3}
+
+  const SHADOWED: Placed = {
+    key: 'card',
+    inPage: {x: 20, y: 20, w: 16, h: 10},
+    inDesign: {x: 24, y: 26, w: 16, h: 10},
+    effects: [CAST],
+  }
 
   const OFF_THE_EDGE: Placed = {
     key: 'offEdge',
@@ -199,7 +223,7 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
         fom: designWhoseRegionIs(
           DESIGN.node,
           {...DESIGN_ORIGIN, w: SIDE, h: SIDE},
-          placed.map((one) => ({key: one.key, box: inTheDesignPicture(one)})),
+          placed.map((one) => ({key: one.key, box: inTheDesignPicture(one), effects: one.effects})),
         ),
         dom: pageWhoseRegionIs(
           TARGET.key,
@@ -297,6 +321,7 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
           sides: 'both',
           inPage: one.inPage,
           inDesign: {x: one.inDesign.x, y: one.inDesign.y, w: one.inPage.w, h: one.inPage.h},
+          grew: {grew: 'nothing', reason: expect.any(String)},
         },
       ]),
     )
@@ -328,6 +353,43 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
       offTheEdge?.registered.put === 'unread' ? offTheEdge.registered.reason : '',
       'and says so in its own words, not in the words of the crop it never kept',
     ).toBe(NO_CROP_TO_MEASURE)
+  })
+
+  it('cuts a pair whose design states a drop-shadow wide enough to hold it, on both sides, so the crop shows the thing the finding is about', async () => {
+    const directory = tempDir('design-pixels-shadow-')
+    const seenPixels = await Effect.runPromise(looked({directory, placed: [SHADOWED]}))
+    const folder = join(directory, 'store', 'images')
+    const shadowed = seenPixels.pairs.find((one) => one.design.key === SHADOWED.key)
+    const crops = shadowed?.pictures.pictured === 'crops' ? shadowed.pictures : null
+    const readBytes = async (digest: string | undefined): Promise<Uint8Array> =>
+      digest === undefined ? new Uint8Array(NONE) : new Uint8Array(await readFile(join(folder, `${digest}.png`)))
+    const page = await readBytes(crops?.page)
+    const design = await readBytes(crops?.design)
+    const readSize = (bytes: Uint8Array): readonly [number, number] | null => {
+      const read = readPng(bytes)
+      return read === null ? null : [read.width, read.height]
+    }
+    const inside = {x: SHADOW_REACH.left, y: SHADOW_REACH.top, w: SHADOWED.inPage.w, h: SHADOWED.inPage.h}
+
+    expect(
+      shadowed?.cut.sides === 'both' ? shadowed.cut.grew : null,
+      'the extent comes from the shadow the design states, two below with a blur of three, which reaches five under the box and three to each side, and from no padding of any kind',
+    ).toMatchObject({grew: 'whole', outside: SHADOW_REACH})
+    expect(
+      readSize(page),
+      'the page crop is the box plus that reach, so what the page paints outside its box is in the picture',
+    ).toEqual([
+      SHADOWED.inPage.w + SHADOW_REACH.left + SHADOW_REACH.right,
+      SHADOWED.inPage.h + SHADOW_REACH.top + SHADOW_REACH.bottom,
+    ])
+    expect(
+      readSize(design),
+      'and the design crop covers the same region of its own picture, which is what keeps the two in register',
+    ).toEqual(readSize(page))
+    expect(
+      [inkBox(page), inkBox(design)],
+      'the box itself sits inside each crop at the reach rather than at its corner, so what paints outside it has room on every side and the two crops still sit on one grid',
+    ).toEqual([inside, inside])
   })
 
   it('keeps no crop of a pair whose design box falls outside the design picture, and says why, rather than keeping two crops a reader cannot set side by side', async () => {

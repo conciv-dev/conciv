@@ -221,13 +221,21 @@ describe('a corner radius the design states is read against the corners the page
     expect(RadiusSchema.safeParse({...said, corners: said.corners.slice(0, 3)}).success).toBe(true)
   })
 
-  it('states a corner no token names through the escape beside it, naming the pixel the design rounds by', () => {
+  it('states a corner no token names through the escape beside it, saying that neither side authored a step rather than naming the pixel the design rounds by', () => {
     const built = read({
       radius: {'top-left': 7, 'top-right': 7, 'bottom-right': 7, 'bottom-left': 7},
       properties: {'border-radius': '24px'},
     })
 
-    expect(built.hints).toMatchObject([{kind: 'escape', property: 'border-radius', px: 7, departure: null}])
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'escape',
+        property: 'border-radius',
+        states: {authored: 'nothing-nameable'},
+        built: {authored: 'nothing-nameable'},
+        departure: null,
+      },
+    ])
     expect(built.deltas).toEqual([])
   })
 

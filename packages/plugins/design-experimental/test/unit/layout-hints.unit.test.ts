@@ -61,27 +61,17 @@ describe('the layout hints', () => {
       target: {model: 'dom', key: 'n1'},
       design: {model: 'fom', key: 'n1'},
       on: 'container',
-      at: 390,
+      holds: 'under-it',
       becomes: 'column',
       arranges: 'row',
       order: null,
       why: 'the page still lays its children out in a row',
     }
     expect(ReflowSchema.safeParse(hint).success).toBe(true)
-  })
-
-  it.each([0, -390, 1.5])('refuses a breakpoint of %s', (at) => {
-    const hint = {
-      kind: 'reflow',
-      target: {model: 'dom', key: 'n1'},
-      design: {model: 'fom', key: 'n1'},
-      on: 'container',
-      at,
-      becomes: 'column',
-      arranges: 'row',
-      order: null,
-      why: 'the page still lays its children out in a row',
-    }
-    expect(ReflowSchema.safeParse(hint).success).toBe(false)
+    expect(
+      ReflowSchema.safeParse({...hint, holds: 'at-390px'}).success,
+      'a reflow says whether the children keep the smallest width the design states for one, and never the measure itself',
+    ).toBe(false)
+    expect(ReflowSchema.safeParse({...hint, at: 390}).success).toBe(false)
   })
 })

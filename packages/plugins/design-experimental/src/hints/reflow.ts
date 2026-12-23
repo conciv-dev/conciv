@@ -12,7 +12,7 @@ export const ReflowSchema = z.strictObject({
   target: RefSchema,
   design: RefSchema,
   on: z.enum(['container', 'viewport']),
-  at: z.number().int().positive().nullable(),
+  holds: z.enum(['keeps-it', 'under-it', 'states-no-smallest-child']),
   becomes: ArrangementSchema,
   arranges: ArrangementSchema,
   order: z.array(RefSchema).nullable(),
