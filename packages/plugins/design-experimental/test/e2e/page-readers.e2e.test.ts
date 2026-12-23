@@ -110,3 +110,62 @@ describe('the reader states the boxes the glyphs of an element own text occupy, 
     ).toEqual([])
   })
 })
+
+describe('the one reading resolves a custom property at the element that uses it and names the rule it read it from', () => {
+  const SHEET = `
+    .theme { --radius: 10px }
+    .theme .inverted { --radius: 2px }
+    .rounded { border-top-left-radius: calc(var(--radius) + 4px); gap: var(--unimported) }
+  `
+
+  const AUTHORED = 'calc(var(--radius) + 4px)'
+
+  test('the same token resolves to one value under the theme and another under the class that redeclares it, the declaration keeps the text its rule wrote together with the sheet and selector it came from, and a property the page never declares resolves to nothing rather than being left out', () => {
+    const host = document.createElement('div')
+    const sheet = document.createElement('style')
+    sheet.textContent = SHEET
+    host.className = 'theme'
+    const outer = document.createElement('div')
+    outer.className = 'rounded'
+    const inverted = document.createElement('div')
+    inverted.className = 'inverted'
+    const inner = document.createElement('div')
+    inner.className = 'rounded'
+    inverted.append(inner)
+    host.append(sheet, outer, inverted)
+    document.body.append(host)
+
+    const cssom = readCssom({element: host})
+    const nodes = Object.values(cssom.byKey)
+    const rounded = nodes.filter((node) =>
+      node.declarations.some((declaration) => declaration.property === 'border-top-left-radius'),
+    )
+    const corner = (node: (typeof nodes)[number]) =>
+      node.declarations.find((declaration) => declaration.property === 'border-top-left-radius')
+
+    expect(
+      rounded.map((node) => node.variables?.['--radius']).toSorted(),
+      'one token legitimately holds two values in one page, and each element resolves the one its own cascade gives it',
+    ).toEqual(['10px', '2px'])
+    expect(
+      rounded.map((node) => corner(node)?.value),
+      'the declaration carries the text the rule wrote, beside the value the element resolves it to',
+    ).toEqual([AUTHORED, AUTHORED])
+    expect(
+      rounded.map((node) => corner(node)?.selector),
+      'the declaration names the rule it was read from, so no reader has to go hunting for where a token was declared',
+    ).toEqual(['.rounded', '.rounded'])
+    expect(
+      new Set(rounded.map((node) => corner(node)?.sheet)).size,
+      'every declaration names the sheet it was read from, and these rules all came from the one style element',
+    ).toBe(1)
+    expect(
+      cssom.byKey[cssom.root.key]?.variables?.['--radius'],
+      'the element that declares the token resolves it too, which is what counting what the page names reads',
+    ).toBe('10px')
+    expect(
+      rounded.map((node) => node.variables?.['--unimported']),
+      'a property this page never declares resolves to nothing at the element that names it, which is how a stylesheet that was never imported shows up as a broken use rather than as agreement',
+    ).toEqual([undefined, undefined])
+  })
+})
