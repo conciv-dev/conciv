@@ -575,23 +575,28 @@ export type PaintComparison = {
   readonly variable: string | null
 }
 
-export const scorePaint = (input: PaintComparison): Agreement => {
-  const measured = scoreColor(input)
-  if (measured !== 'differs' || input.variable === null) return measured
+const unboundTolerance = (surface: Surface): number =>
+  surface === 'flat' ? flatAreaDeltaE2000 : provisionalTextAndEdgeDeltaE2000
+
+const colourTolerance = (input: {readonly surface: Surface; readonly variable: string | null}): number =>
+  input.variable === null ? unboundTolerance(input.surface) : boundNotationDeltaE2000
+
+const comparedWithin = (input: {
+  readonly design: ColorValue
+  readonly page: ColorValue
+  readonly tolerance: number
+}): Agreement => {
   const design = readLab(input.design)
   const page = readLab(input.page)
-  if (design === null || page === null) return measured
-  return deltaE2000(design, page) <= boundNotationDeltaE2000 ? 'agrees' : 'differs'
+  if (design === null || page === null) return 'unstated'
+  return deltaE2000(design, page) <= input.tolerance ? 'agrees' : 'differs'
 }
+
+export const scorePaint = (input: PaintComparison): Agreement =>
+  comparedWithin({design: input.design, page: input.page, tolerance: colourTolerance(input)})
 
 export const scoreColor = (input: {
   readonly design: ColorValue
   readonly page: ColorValue
   readonly surface: Surface
-}): Agreement => {
-  const design = readLab(input.design)
-  const page = readLab(input.page)
-  if (design === null || page === null) return 'unstated'
-  const tolerance = input.surface === 'flat' ? flatAreaDeltaE2000 : provisionalTextAndEdgeDeltaE2000
-  return deltaE2000(design, page) <= tolerance ? 'agrees' : 'differs'
-}
+}): Agreement => comparedWithin({design: input.design, page: input.page, tolerance: unboundTolerance(input.surface)})
