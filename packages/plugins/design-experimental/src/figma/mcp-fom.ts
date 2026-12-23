@@ -19,13 +19,13 @@ const CONTEXT_CALL: McpTool = 'get_design_context'
 
 const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints']
 
-const UNTRUSTED_FACTS: readonly UnreadFact[] = ['sizing']
+const WITHHELD_FACTS: readonly UnreadFact[] = ['sizing']
 
 const UNEXPRESSED =
   'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API reads all three'
 
-const UNTRUSTED =
-  'get_design_context does state a growth word for every node it writes classes for, and the re-layout that reading it turns on is now measured: at the width a design was drawn at it places every node back where it was drawn, and away from that width a design states nothing unless it states a reflow rule, which this door never reads. What the growth is left unread for is the grade: stating it reports a fixed width the page departs from, and the judgement cannot yet tell those findings from the colour findings at the same nodes, while a 16px node still pairs to a 279px row. So this is a fact this door could state and does not, which is not a design that states no growth; the REST API reads it'
+const WITHHELD =
+  'get_design_context does state a growth word for every node it writes classes for, and the re-layout that reading it turns on is now measured: at the width a design was drawn at it places every node back where it was drawn, and away from that width a design states nothing unless it states a reflow rule, which this door never reads. What the growth is left unread for is the grade: stating it reports a fixed width the page departs from, and the judgement cannot yet tell those findings from the colour findings at the same nodes, while a 16px node still pairs to a 279px row. So this is a fact this door could state and does not, which is not a design that states no growth; the REST API reads it. It is read on the day the judgement can tell a fixed width the page departs from apart from the colour departure at the same node, and a design node of 16px no longer pairs to a page row of 279px; until then the growth is withheld rather than untrusted, and what withholds it is the judgement rather than the fact'
 
 const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
   {
@@ -36,11 +36,11 @@ const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
     reason: UNEXPRESSED,
   },
   {
-    facts: [...UNTRUSTED_FACTS],
+    facts: [...WITHHELD_FACTS],
     how: 'uncarried',
     door: FIGMA_DESKTOP_DOOR,
     call: CONTEXT_CALL,
-    reason: UNTRUSTED,
+    reason: WITHHELD,
   },
 ]
 
