@@ -19,6 +19,14 @@ export type Authored = z.infer<typeof AuthoredSchema>
 
 export const NOTHING_NAMEABLE: Authored = {authored: 'nothing-nameable'}
 
+export const TokenReadSchema = z.strictObject({
+  token: z.string().trim().min(1),
+  property: z.string().trim().min(1),
+  declared: z.string().trim().min(1),
+})
+
+export type TokenRead = z.infer<typeof TokenReadSchema>
+
 export const namedVariable = (variable: string | null): Authored =>
   variable === null || variable.trim() === '' ? NOTHING_NAMEABLE : {authored: 'variable', variable}
 
@@ -29,6 +37,7 @@ export const EscapeSchema = z.strictObject({
   property: z.string().trim().min(1),
   states: AuthoredSchema,
   built: AuthoredSchema,
+  read: TokenReadSchema.nullable(),
   departure: EscapeDepartureSchema.nullable(),
   why: z.string().trim().min(1),
 })

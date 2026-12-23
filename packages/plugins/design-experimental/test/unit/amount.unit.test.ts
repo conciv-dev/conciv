@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
 import {AmountSchema, PercentSchema} from '../../src/hints/amount.js'
+import type {CssomNode} from '../../src/model/nodes.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit} from '../../src/resolve/unit-fit.js'
@@ -36,15 +37,17 @@ describe('an amount', () => {
     expect(dialect.authored('--space-2')).toBe('var(--space-2)')
     expect(dialect.authored('--space-9')).toBe(null)
 
-    const gap = ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect, unit: null})
+    const gap = ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect, unit: null, element: null})
     expect(gap).toEqual({tier: 'token', token: '--space-2', authored: 'var(--space-2)'})
     expect(gap.tier === 'token' && AmountSchema.safeParse({token: gap.token, as: gap.authored}).success).toBe(true)
-    expect(ladderResolver.resolve({value: {property: 'padding-block', px: 12}, dialect, unit: null})).toMatchObject({
+    expect(
+      ladderResolver.resolve({value: {property: 'padding-block', px: 12}, dialect, unit: null, element: null}),
+    ).toMatchObject({
       tier: 'token',
       token: '--space-3',
     })
 
-    const offScale = ladderResolver.resolve({value: {property: 'gap', px: 30}, dialect, unit: null})
+    const offScale = ladderResolver.resolve({value: {property: 'gap', px: 30}, dialect, unit: null, element: null})
     expect(offScale).toMatchObject({
       tier: 'escape',
       states: {authored: 'nothing-nameable'},
@@ -90,10 +93,17 @@ describe('an amount', () => {
     expect(build.tokens.find((token) => token.name === '--accent')?.roles).toEqual(['color'])
     expect(build.scale).toEqual({name: '--spacing', value: '0.25rem', px: 4})
 
-    const columnGap = ladderResolver.resolve({value: {property: 'column-gap', px: 16}, dialect: build, unit: null})
+    const columnGap = ladderResolver.resolve({
+      value: {property: 'column-gap', px: 16},
+      dialect: build,
+      unit: null,
+      element: null,
+    })
     expect(columnGap).toEqual({tier: 'utility', className: 'gap-x-4'})
     expect(columnGap.tier === 'utility' && AmountSchema.safeParse({utility: columnGap.className}).success).toBe(true)
-    expect(ladderResolver.resolve({value: {property: 'padding-inline', px: 24}, dialect: build, unit: null})).toEqual({
+    expect(
+      ladderResolver.resolve({value: {property: 'padding-inline', px: 24}, dialect: build, unit: null, element: null}),
+    ).toEqual({
       tier: 'unit',
       multiple: 6,
       declaration: {name: '--spacing', value: '0.25rem'},
@@ -140,23 +150,27 @@ describe('an amount', () => {
       ['bg-card', 'background-color', null, ''],
       ['md:gap-8', 'gap', 32, '@media (min-width: 48rem)'],
     ])
-    expect(ladderResolver.resolve({value: {property: 'gap', px: 16}, dialect: shipped, unit: null})).toEqual({
+    expect(
+      ladderResolver.resolve({value: {property: 'gap', px: 16}, dialect: shipped, unit: null, element: null}),
+    ).toEqual({
       tier: 'utility',
       className: 'gap-4',
     })
-    expect(ladderResolver.resolve({value: {property: 'gap', px: 4}, dialect: shipped, unit: null})).toEqual({
+    expect(
+      ladderResolver.resolve({value: {property: 'gap', px: 4}, dialect: shipped, unit: null, element: null}),
+    ).toEqual({
       tier: 'token',
       token: '--spacing',
       authored: 'var(--spacing)',
     })
 
     expect(
-      ladderResolver.resolve({value: {property: 'gap', px: 3}, dialect: shipped, unit: null}),
+      ladderResolver.resolve({value: {property: 'gap', px: 3}, dialect: shipped, unit: null, element: null}),
       'a token one pixel off the 3px stated names another number, so the class that states 3px is the only thing here that states it',
     ).toEqual({tier: 'utility', className: 'gap-[3px]'})
 
     const rounded = (px: number) =>
-      ladderResolver.resolve({value: {property: 'border-radius', px}, dialect: shipped, unit: null})
+      ladderResolver.resolve({value: {property: 'border-radius', px}, dialect: shipped, unit: null, element: null})
     expect(rounded(8), 'the only radius token the project uses states 8px, and it names that number').toEqual({
       tier: 'token',
       token: '--radius-lg',
@@ -179,7 +193,66 @@ describe('an amount', () => {
       'a pixel off is a pixel off, for the class the project wrote at 8px as much as for the token',
     ).toMatchObject({tier: 'escape'})
 
-    const bracketed = ladderResolver.resolve({value: {property: 'width', px: 368}, dialect: shipped, unit: null})
+    const card: CssomNode = {
+      key: '/card',
+      fingerprint: 'card',
+      declarations: [
+        {
+          property: 'border-radius',
+          value: '0px',
+          authored: '0px',
+          specificity: [0, 0, 1],
+          order: 1,
+        },
+        {
+          property: 'border-radius',
+          value: 'calc(var(--radius-lg) + 4px)',
+          authored: 'calc(var(--radius-lg) + 4px)',
+          specificity: [0, 1, 0],
+          order: 2,
+        },
+      ],
+      properties: {'border-radius': '12px'},
+      container: null,
+    }
+    expect(
+      ladderResolver.resolve({
+        value: {property: 'border-radius', px: 10},
+        dialect: shipped,
+        unit: null,
+        element: card,
+      }),
+      'no token states 10px, and the declaration the cascade carries to this element says the page builds its radius from --radius-lg, which is read from that declaration rather than guessed from the number; the element itself is the finding\u2019s own target, so the read does not repeat it',
+    ).toEqual({
+      tier: 'escape',
+      states: {authored: 'nothing-nameable'},
+      built: {authored: 'token', token: '--radius-lg'},
+      read: {token: '--radius-lg', property: 'border-radius', declared: 'calc(var(--radius-lg) + 4px)'},
+      departure: null,
+      why: 'the design states border-radius off --radius-lg, the nearest token the project has, so no token of the project names it, and the page builds border-radius at this element from --radius-lg, declared calc(var(--radius-lg) + 4px)',
+    })
+    expect(
+      ladderResolver.resolve({
+        value: {property: 'font-size', px: 10},
+        dialect: shipped,
+        unit: null,
+        element: card,
+      }).tier === 'escape' &&
+        ladderResolver.resolve({
+          value: {property: 'font-size', px: 10},
+          dialect: shipped,
+          unit: null,
+          element: card,
+        }),
+      'the element declares nothing for font-size, so the answer says it read nothing rather than naming a token for it',
+    ).toMatchObject({built: {authored: 'nothing-nameable'}, read: null})
+
+    const bracketed = ladderResolver.resolve({
+      value: {property: 'width', px: 368},
+      dialect: shipped,
+      unit: null,
+      element: null,
+    })
     expect(
       bracketed,
       'width carries no token role, so no token can be named for it and the class the project wrote is the whole answer',
@@ -191,14 +264,19 @@ describe('an amount', () => {
       'the shape this answer used to take is the shape that refused it, and is still refused',
     ).toBe(false)
 
-    expect(ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT, unit: null})).toEqual({
+    expect(
+      ladderResolver.resolve({value: {property: 'flex', text: 'FILL'}, dialect: NO_DIALECT, unit: null, element: null}),
+    ).toEqual({
       tier: 'intrinsic',
       value: 'remaining',
     })
-    expect(ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect: NO_DIALECT, unit: null})).toEqual({
+    expect(
+      ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect: NO_DIALECT, unit: null, element: null}),
+    ).toEqual({
       tier: 'escape',
       states: {authored: 'nothing-nameable'},
       built: {authored: 'nothing-nameable'},
+      read: null,
       why: 'the project names no spacing token and the design has no unit worth proposing, so gap has none to use',
       departure: null,
     })
@@ -210,14 +288,16 @@ describe('an amount', () => {
     expect(fitUnit([24, 24, 24])).toBe(null)
 
     const unit = fitUnit([4, 8, 8, 12, 16, 24, 6])
-    const counted = ladderResolver.resolve({value: {property: 'gap', px: 12}, dialect: NO_DIALECT, unit})
+    const counted = ladderResolver.resolve({value: {property: 'gap', px: 12}, dialect: NO_DIALECT, unit, element: null})
     expect(counted).toEqual({tier: 'unit', multiple: 3, declaration: {name: '--space', value: '4px'}})
     expect(AmountSchema.safeParse({token: '--space', as: 'calc(var(--space) * 3)'}).success).toBe(true)
-    expect(ladderResolver.resolve({value: {property: 'gap', px: 4}, dialect: NO_DIALECT, unit})).toMatchObject({
+    expect(
+      ladderResolver.resolve({value: {property: 'gap', px: 4}, dialect: NO_DIALECT, unit, element: null}),
+    ).toMatchObject({
       tier: 'unit',
       multiple: 1,
     })
-    const residual = ladderResolver.resolve({value: {property: 'gap', px: 6}, dialect: NO_DIALECT, unit})
+    const residual = ladderResolver.resolve({value: {property: 'gap', px: 6}, dialect: NO_DIALECT, unit, element: null})
     expect(residual).toMatchObject({tier: 'escape', states: {authored: 'nothing-nameable'}})
     expect(
       residual.tier === 'escape' && residual.why,

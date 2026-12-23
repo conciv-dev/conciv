@@ -12,6 +12,7 @@ describe('the escape valve', () => {
       property: 'rotate',
       states: {authored: 'variable', variable: 'curve/rotation'},
       built: {authored: 'nothing-nameable'},
+      read: null,
       departure: null,
       why: 'rotated art positioned off a curve',
     }
@@ -39,6 +40,21 @@ describe('the escape valve', () => {
       EscapeSchema.safeParse({...hint, states: {authored: 'nothing-nameable', px: 368}}).success,
       'and it carries nothing beside that word, so no reader finds a measurement folded into the miss',
     ).toBe(false)
+    expect(
+      EscapeSchema.safeParse({
+        ...hint,
+        read: {token: '--radius', property: 'border-radius', declared: 'var(--radius)'},
+      }).success,
+      'a token the element declared is read from that declaration, so the answer names the declaration it was read from and leaves the element to the target it already carries',
+    ).toBe(true)
+    expect(
+      EscapeSchema.safeParse({...hint, read: undefined}).success,
+      'and an answer that read no declaration says so with null, so a token read is never confused with a token nobody looked for',
+    ).toBe(false)
+    expect(
+      EscapeSchema.safeParse({...hint, read: {token: '--radius', property: 'border-radius'}}).success,
+      'a read with no declaration behind it is not a read',
+    ).toBe(false)
   })
 
   it('refuses a pixel, because an escape states what each side authored and the measure is the design to read, not a number to paste', () => {
@@ -49,6 +65,7 @@ describe('the escape valve', () => {
       property: 'width',
       states: {authored: 'nothing-nameable'},
       built: {authored: 'nothing-nameable'},
+      read: null,
       departure: null,
       why: 'the project names no size token, so width has none to use',
     }
@@ -82,6 +99,7 @@ describe('the escape valve', () => {
       property: 'rotate',
       states: {authored: 'nothing-nameable'},
       built: {authored: 'nothing-nameable'},
+      read: null,
       departure: null,
       why,
     }

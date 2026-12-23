@@ -1,8 +1,9 @@
 import {Layer} from 'effect'
 import {deltaE2000, readLab, writtenColor, type ColorValue, type Lab} from '../check/color-scorer.js'
+import type {CssomNode} from '../model/nodes.js'
 import type {Components} from '../model/paint.js'
 import type {Relation} from '../hints/amount.js'
-import {namedVariable, NOTHING_NAMEABLE} from '../hints/escape.js'
+import {namedVariable, NOTHING_NAMEABLE, type TokenRead} from '../hints/escape.js'
 import type {
   AuthoredForm,
   Dialect,
@@ -14,10 +15,13 @@ import type {
 } from '../model/dialect.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
+import {readDeclaredToken} from '../tools/tokens.js'
 import {readLengthPx, readRoles} from '../vocabulary/css-harvest.js'
 import {countsWhole, type Unit} from './unit-fit.js'
 
 const NO_ROLES = 0
+
+const NOTHING_READ: TokenRead | null = null
 
 export const PROPOSED_UNIT = '--space'
 
@@ -36,6 +40,7 @@ type Length = {
   readonly property: string
   readonly dialect: Dialect
   readonly unit: Unit | null
+  readonly element: CssomNode | null
 }
 
 const SPACING: TokenRole = 'spacing'
@@ -163,6 +168,7 @@ const resolveColour = (input: {
       tier: 'escape',
       states: namedVariable(variable),
       built: NOTHING_NAMEABLE,
+      read: NOTHING_READ,
       departure: null,
       why: `${unread}the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
     }
@@ -173,6 +179,7 @@ const resolveColour = (input: {
       tier: 'escape',
       states: namedVariable(variable),
       built: {authored: 'token', token: rendered.token},
+      read: NOTHING_READ,
       departure: {renders, suspect: 'design'},
       why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; ${needed}, and the design states ${written} through no variable of its own while the page states a token, so the design is the side more likely wrong`,
     }
@@ -181,6 +188,7 @@ const resolveColour = (input: {
       tier: 'escape',
       states: namedVariable(variable),
       built: {authored: 'token', token: rendered.token},
+      read: NOTHING_READ,
       departure: {renders, suspect: 'undecided'},
       why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; ${needed}, and the design states ${written} through a variable of its own, so which of them is wrong is not established here`,
     }
@@ -188,6 +196,7 @@ const resolveColour = (input: {
     tier: 'escape',
     states: namedVariable(variable),
     built: NOTHING_NAMEABLE,
+    read: NOTHING_READ,
     departure: {renders, suspect: 'undecided'},
     why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names no color token for either; ${needed}, so the two depart and which of them is wrong is not established here`,
   }
@@ -262,33 +271,57 @@ const whyNoAmount = (input: Length): string => {
   return `the project names no ${roleWord(input)} token${unproposed}, so ${input.property} has none to use`
 }
 
+const declaredAt = (input: Length): TokenRead | null =>
+  input.element === null ? NOTHING_READ : readDeclaredToken({node: input.element, property: input.property})
+
+const builtFrom = (read: TokenRead | null): string =>
+  read === null
+    ? ''
+    : `, and the page builds ${read.property} at this element from ${read.token}, declared ${read.declared}`
+
+const refusesTheLength = (input: Length): Resolved => {
+  const read = declaredAt(input)
+  return {
+    tier: 'escape',
+    states: NOTHING_NAMEABLE,
+    built: read === null ? NOTHING_NAMEABLE : {authored: 'token', token: read.token},
+    read,
+    departure: null,
+    why: `${whyNoAmount(input)}${builtFrom(read)}`,
+  }
+}
+
 const resolveLength = (input: Length): Resolved =>
   resolveToken(input) ??
   resolveUtility(input) ??
   resolveScale(input) ??
-  resolveMultiple(input) ?? {
-    tier: 'escape',
-    states: NOTHING_NAMEABLE,
-    built: NOTHING_NAMEABLE,
-    departure: null,
-    why: whyNoAmount(input),
-  }
+  resolveMultiple(input) ??
+  refusesTheLength(input)
 
 const resolveWord = (input: {
   readonly text: string
   readonly property: string
   readonly dialect: Dialect
   readonly unit: Unit | null
+  readonly element: CssomNode | null
 }): Resolved => {
   const spoken = input.text.trim()
   const relation = RELATION_OF_DESIGN_WORD[spoken.toUpperCase()]
   if (relation !== undefined) return {tier: 'intrinsic', value: relation}
   const px = readLengthPx(spoken) ?? (spoken !== '' && Number.isFinite(Number(spoken)) ? Number(spoken) : null)
-  if (px !== null) return resolveLength({px, property: input.property, dialect: input.dialect, unit: input.unit})
+  if (px !== null)
+    return resolveLength({
+      px,
+      property: input.property,
+      dialect: input.dialect,
+      unit: input.unit,
+      element: input.element,
+    })
   return {
     tier: 'escape',
     states: NOTHING_NAMEABLE,
     built: NOTHING_NAMEABLE,
+    read: NOTHING_READ,
     departure: null,
     why: `the design gave ${input.property} as "${spoken}", which names neither a relation nor a length`,
   }
@@ -298,9 +331,10 @@ const resolveValue = (input: {
   readonly value: DesignValue
   readonly dialect: Dialect
   readonly unit: Unit | null
+  readonly element: CssomNode | null
 }): Resolved => {
-  const {value, dialect, unit} = input
-  if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit})
+  const {value, dialect, unit, element} = input
+  if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit, element})
   if ('color' in value)
     return resolveColour({
       color: value.color,
@@ -309,7 +343,7 @@ const resolveValue = (input: {
       variable: value.variable,
       dialect,
     })
-  return resolveWord({text: value.text, property: value.property, dialect, unit})
+  return resolveWord({text: value.text, property: value.property, dialect, unit, element})
 }
 
 export const ladderResolver: Resolver = {resolve: resolveValue}

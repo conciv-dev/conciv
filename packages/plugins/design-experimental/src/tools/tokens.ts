@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import type {TokenRead} from '../hints/escape.js'
 import type {Declaration} from '../model/declaration.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
@@ -63,6 +64,28 @@ export const unreadTokens = (reason: string): readonly Unread[] => [
 const tokensIn = (value: string): readonly string[] => [
   ...new Set(Array.from(value.matchAll(VARIABLE), (found) => found[1] ?? '')),
 ]
+
+const outranks = (one: Declaration, other: Declaration): boolean => {
+  const [ids, classes, types] = one.specificity
+  const [otherIds, otherClasses, otherTypes] = other.specificity
+  if (ids !== otherIds) return ids > otherIds
+  if (classes !== otherClasses) return classes > otherClasses
+  if (types !== otherTypes) return types > otherTypes
+  return one.order >= other.order
+}
+
+const cascadedTo = (input: {readonly node: CssomNode; readonly property: string}): Declaration | null =>
+  input.node.declarations
+    .filter((declaration) => declaration.property === input.property)
+    .reduce<Declaration | null>((held, one) => (held === null || outranks(one, held) ? one : held), null)
+
+export const readDeclaredToken = (input: {readonly node: CssomNode; readonly property: string}): TokenRead | null => {
+  const winning = cascadedTo(input)
+  if (winning === null) return null
+  const [token] = tokensIn(winning.value)
+  if (token === undefined) return null
+  return {token, property: input.property, declared: winning.value.trim()}
+}
 
 const rowKey = (row: TokenRow): string =>
   [

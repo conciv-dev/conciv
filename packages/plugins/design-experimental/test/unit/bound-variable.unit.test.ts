@@ -23,6 +23,7 @@ describe('a bound design variable names which token to compare against, and the 
       value: {property: 'color', color: input.color, renders: PROJECT_INK, variable: input.variable},
       dialect,
       unit: null,
+      element: null,
     })
 
   it('names the token where the design states the colour that token holds, keeps a shared name whose colours differ as a departure that says so, and refuses a name it would have to guess at', () => {

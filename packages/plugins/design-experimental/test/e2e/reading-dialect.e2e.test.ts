@@ -76,6 +76,7 @@ describe('the dialect is read from the page, wherever the page declares its cust
       },
       dialect,
       unit: null,
+      element: null,
     })
     expect(resolved.tier).toBe('escape')
     expect(resolved.tier === 'escape' && resolved.why).toContain(
