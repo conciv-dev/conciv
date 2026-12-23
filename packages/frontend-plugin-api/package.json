@@ -25,7 +25,7 @@
     "./grab": "./dist/grab.js",
     "./host": "./dist/host.js",
     "./page": "./dist/page.js",
-    "./vite": "./dist/vite.js",
+    "./page-hooks": "./dist/page-hooks.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -60,26 +60,15 @@
     "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plugin-solid": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "solid-js": "^1.9.13",
-    "vite": ">=8",
-    "vite-plugin-solid": "^2.11.14"
-  },
-  "peerDependenciesMeta": {
-    "vite": {
-      "optional": true
-    },
-    "vite-plugin-solid": {
-      "optional": true
-    }
+    "solid-js": "^1.9.13"
   },
   "engines": {
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 4
+    "testBudget": 2
   }
 }

@@ -27,7 +27,7 @@ import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
 import {dehydrate} from './dehydrate.js'
-import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
+import {describe, followRootFibers, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {createReactGrab} from './grab.js'
 import {makeGrabNotePicker} from './grab-note.js'
 import {capturePlugins} from './screenshot.js'
@@ -40,7 +40,6 @@ const PageOptionsSchema = z
 
 export default Plugin.define({
   enforce: 'pre',
-  beforeRegister: installReactBridge,
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const routed = () => ctx.sessions.current()

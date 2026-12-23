@@ -1,7 +1,6 @@
 export * as StampMachine from './stamp-machine.js'
 import {createHash} from 'node:crypto'
 import {isAbsolute, relative, sep} from 'node:path'
-import {diffArrays} from 'diff'
 import {takeWhile} from 'es-toolkit'
 import MagicString from 'magic-string'
 import {Visitor} from 'oxc-parser'
@@ -74,13 +73,10 @@ const JSX_EXTENSIONS = ['.jsx', '.tsx']
 const FRAMEWORK_PACKAGES = ['solid-js', 'react', 'react-dom']
 const REF = 'ref'
 
-export type Opening = {readonly text: string; readonly tag: string}
-
 export type Place = {readonly line: number; readonly column: number}
 
 export type KeyedFile = {
   readonly relative: string
-  readonly openings: readonly Opening[]
   readonly keys: readonly (string | null)[]
   readonly places: readonly Place[]
 }
@@ -96,29 +92,19 @@ export type Parsed = {
 
 export type Disk = {readonly text: string; readonly openings: readonly JSXOpeningElement[]}
 
-export type Stamped = {
-  readonly output: {readonly code: string; readonly map: ReturnType<MagicString['generateMap']>} | null
-  readonly keyed: KeyedFile | null
-}
+export type Stamped = {readonly code: string; readonly map: ReturnType<MagicString['generateMap']>} | null
 
-type Pair = readonly [number, number]
-
-type Gap = {readonly from: number; readonly fromEnd: number; readonly to: number; readonly toEnd: number}
-
-type Walk = {
-  readonly from: number
-  readonly to: number
-  readonly gapFrom: number
-  readonly gapTo: number
-  readonly pairs: readonly Pair[]
-  readonly gaps: readonly Gap[]
-}
-
-type Stamp = {
+export type Stamp = {
   readonly index: number
   readonly node: JSXOpeningElement
   readonly key: string | null
   readonly site: boolean
+}
+
+export type Keys = {
+  readonly relativePath: string
+  readonly stamps: readonly Stamp[]
+  readonly keyed: KeyedFile | null
 }
 
 export function moduleFile(id: string): string | null {
@@ -207,58 +193,14 @@ export function placeAt(starts: readonly number[], offset: number): Place {
   return {line: index + 1, column: offset - (starts[index] ?? 0) + 1}
 }
 
-export function readOpenings(text: string, openings: readonly JSXOpeningElement[]): Opening[] {
-  return openings.map((node) => ({
-    text: text.slice(node.start, node.end),
-    tag: text.slice(node.name.start, node.name.end),
-  }))
+function openingTexts(source: Disk): readonly string[] {
+  return source.openings.map((node) => source.text.slice(node.start, node.end))
 }
 
 export function mintKey(input: {readonly relativePath: string; readonly index: number; readonly text: string}): string {
   return createHash('shake256', {outputLength: 4})
     .update(JSON.stringify([input.relativePath, input.index, input.text]))
     .digest('base64url')
-}
-
-export function carriedKeys(
-  before: KeyedFile | undefined,
-  after: readonly Opening[],
-): Readonly<Record<number, string>> {
-  if (before === undefined) return {}
-  const exact = align(before.openings, after, (left, right) => left.text === right.text)
-  const retagged = exact.gaps.flatMap((gap) =>
-    align(before.openings.slice(gap.from, gap.fromEnd), after.slice(gap.to, gap.toEnd), (left, right) => {
-      return left.tag === right.tag
-    }).pairs.map(([from, to]): Pair => [from + gap.from, to + gap.to]),
-  )
-  return Object.fromEntries(
-    [...exact.pairs, ...retagged].flatMap(([from, to]) => {
-      const key = before.keys[from]
-      return key === null || key === undefined ? [] : [[to, key] as const]
-    }),
-  )
-}
-
-function align(
-  before: readonly Opening[],
-  after: readonly Opening[],
-  same: (left: Opening, right: Opening) => boolean,
-): {readonly pairs: readonly Pair[]; readonly gaps: readonly Gap[]} {
-  const start: Walk = {from: 0, to: 0, gapFrom: 0, gapTo: 0, pairs: [], gaps: []}
-  const walked = diffArrays([...before], [...after], {comparator: same}).reduce((walk, change): Walk => {
-    if (change.added) return {...walk, to: walk.to + change.count}
-    if (change.removed) return {...walk, from: walk.from + change.count}
-    const kept = Array.from({length: change.count}, (_unused, offset): Pair => [walk.from + offset, walk.to + offset])
-    const from = walk.from + change.count
-    const to = walk.to + change.count
-    return {from, to, gapFrom: from, gapTo: to, pairs: [...walk.pairs, ...kept], gaps: withGap(walk)}
-  }, start)
-  return {pairs: walked.pairs, gaps: withGap(walked)}
-}
-
-function withGap(walk: Walk): readonly Gap[] {
-  if (walk.from === walk.gapFrom || walk.to === walk.gapTo) return walk.gaps
-  return [...walk.gaps, {from: walk.gapFrom, fromEnd: walk.from, to: walk.gapTo, toEnd: walk.to}]
 }
 
 function inside(root: string, file: string): boolean {
@@ -269,17 +211,15 @@ function inside(root: string, file: string): boolean {
 function readStamps(input: {
   readonly parsed: Parsed
   readonly disk: Disk | null
-  readonly carried: Readonly<Record<number, string>>
+  readonly texts: readonly string[]
   readonly relativePath: string
-  readonly code: string
 }): Stamp[] {
-  const {parsed, disk, carried, relativePath, code} = input
+  const {parsed, disk, texts, relativePath} = input
   return parsed.openings.flatMap((node, index): Stamp[] => {
     const site = calledComponent(node, parsed.imported)
     if (!hostElement(node.name) && !site) return []
     if (!site && readAttribute(node, KEY_ATTRIBUTE) !== undefined) return [{index, node, key: null, site}]
-    const key =
-      literalKey(disk?.openings[index]) ?? carried[index] ?? mintKey({relativePath, index, text: disk?.text ?? code})
+    const key = literalKey(disk?.openings[index]) ?? mintKey({relativePath, index, text: texts[index] ?? ''})
     return [{index, node, key, site}]
   })
 }
@@ -327,8 +267,30 @@ export function functionRefs(react: string | null): boolean {
   return Number.isNaN(major) || major >= 19
 }
 
+export function readKeys(input: {
+  readonly root: string
+  readonly file: string
+  readonly code: string
+  readonly parsed: Parsed
+  readonly disk: Disk | null
+}): Keys {
+  const {root, file, code, parsed, disk} = input
+  const relativePath = inside(root, file) ? relative(root, file) : file
+  const texts = openingTexts(disk ?? {text: code, openings: parsed.openings})
+  const stamps = readStamps({parsed, disk, texts, relativePath})
+  const diskStarts = disk === null ? [] : lineStarts(disk.text)
+  const keyed: KeyedFile | null =
+    disk === null || stamps.length === 0
+      ? null
+      : {
+          relative: relativePath,
+          keys: disk.openings.map((_node, index) => stamps.find((stamp) => stamp.index === index)?.key ?? null),
+          places: disk.openings.map((node) => placeAt(diskStarts, node.start)),
+        }
+  return {relativePath, stamps, keyed}
+}
+
 export function stampModule(input: {
-  readonly before: KeyedFile | undefined
   readonly root: string
   readonly file: string
   readonly code: string
@@ -336,23 +298,12 @@ export function stampModule(input: {
   readonly disk: Disk | null
   readonly functionRefs: boolean
 }): Stamped {
-  const {root, file, code, parsed, disk} = input
-  const relativePath = inside(root, file) ? relative(root, file) : file
-  const now = disk === null ? [] : readOpenings(disk.text, disk.openings)
-  const stamps = readStamps({parsed, disk, carried: carriedKeys(input.before, now), relativePath, code})
-  if (stamps.length === 0) return {output: null, keyed: null}
+  const {file, code, parsed, disk} = input
+  const {relativePath, stamps} = readKeys(input)
+  if (stamps.length === 0) return null
   const diskStarts = disk === null ? [] : lineStarts(disk.text)
-  const keyed: KeyedFile | null =
-    disk === null
-      ? null
-      : {
-          relative: relativePath,
-          openings: now,
-          keys: now.map((_opening, index) => stamps.find((stamp) => stamp.index === index)?.key ?? null),
-          places: disk.openings.map((node) => placeAt(diskStarts, node.start)),
-        }
   const minted = stamps.filter((stamp) => stamp.key !== null)
-  if (minted.length === 0) return {output: null, keyed}
+  if (minted.length === 0) return null
   const starts = lineStarts(code)
   const magic = new MagicString(code)
   const stamped = minted.map((stamp) => {
@@ -380,7 +331,7 @@ export function stampModule(input: {
       parsed.importAt,
       `${parsed.importAt === 0 ? '' : '\n'}import {${STAMP_FUNCTION}, ${STAMP_PROPS_FUNCTION}} from '${STAMP_MODULE}'\n`,
     )
-  return {output: {code: magic.toString(), map: magic.generateMap({source: file, hires: true})}, keyed}
+  return {code: magic.toString(), map: magic.generateMap({source: file, hires: true})}
 }
 
 export function keySources(files: KeyFiles): Readonly<Record<string, string>> {

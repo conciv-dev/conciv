@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@conciv/it": "workspace:*",
+    "@conciv/plugin-viewport": "workspace:*",
     "@modelcontextprotocol/sdk": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
@@ -37,6 +38,6 @@
     }
   },
   "conciv": {
-    "testBudget": 3
+    "testBudget": 6
   }
 }

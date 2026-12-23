@@ -42,6 +42,8 @@ export interface Context {
 }
 export interface Plugin<R = Scope.Scope, E extends Error = never> {
   readonly id: string;
+  readonly hooks?: BundlerHook;
+  readonly enforce?: 'pre' | 'post';
   readonly effect: (_: Context) => Effect.Effect<void, E, R>;
 }
 // #endregion

@@ -6,6 +6,9 @@ import {makeEngineBooter, type Builtins} from './core/boot.js'
 import {CONCIV_DEFAULT_PORT, WIDGET_START_SPECIFIER, chooseEnginePort} from './core/nextjs.js'
 import {makeViteHook} from './core/vite.js'
 import {isScriptModule, makePluginBundlerHooks} from './core/plugin-bundlers.js'
+import {bundlerHooksFiles} from './core/hooks-files.js'
+import {concivPrelude} from './core/page-hooks.js'
+import {concivBundlerHooks} from './core/bundler-hooks.js'
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {concivStateDir} from '@conciv/home/state-dir'
@@ -101,7 +104,7 @@ function reportStartFailure(error: unknown): never {
 }
 
 export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<ConcivConfig | undefined> {
-  return createUnplugin<ConcivConfig | undefined>((options = {}) => {
+  return createUnplugin<ConcivConfig | undefined>((options = {}, meta) => {
     const hostLog = startHostLog(options, process.cwd())
     const askedPort = options.port ?? CONCIV_DEFAULT_PORT
     const state: {slot: EngineSlot} = {slot: {stage: 'idle'}}
@@ -166,6 +169,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
 
     const [vite, serverGate] = makeViteHook(options, builtins)
     const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
+
     return [
       {
         name: 'conciv',
@@ -183,6 +187,8 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
         vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
       },
+      concivPrelude(options.enabled === false ? [] : options.plugins, process.cwd(), meta.framework),
+      concivBundlerHooks(bundlerHooksFiles(options.enabled === false ? [] : options.plugins, process.cwd())),
       {name: 'conciv:server-gate', vite: serverGate},
     ]
   })

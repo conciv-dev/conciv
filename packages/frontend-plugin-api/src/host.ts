@@ -3,6 +3,8 @@ import type {Declarations} from './declarations.js'
 
 export {Scope} from './scope.js'
 
+export {pluginSharedModules, pluginWindowModules, type PluginModule} from '@conciv/types/plugin-modules'
+
 export {
   DrawerContext,
   LifetimeContext,
@@ -35,5 +37,3 @@ export interface Entry extends Declarations {
 export function compose(entries: Readonly<Record<string, Omit<Entry, 'id'>>>): Entry[] {
   return Object.entries(entries).map(([id, entry]) => ({...entry, id}))
 }
-
-export {pluginSharedModules, pluginWindowModules, type PluginModule} from './modules.js'

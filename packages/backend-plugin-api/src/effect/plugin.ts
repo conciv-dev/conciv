@@ -1,3 +1,4 @@
+import type {BundlerHook} from '../hooks.js'
 import type * as Location from '@conciv/protocol/schema/location'
 import type * as PluginSchema from '@conciv/protocol/schema/plugin'
 import type {Effect, FileSystem, Path, Scope} from 'effect'
@@ -76,6 +77,25 @@ export type Services =
 
 export interface Plugin<R = Scope.Scope, E extends Error = never> {
   readonly id: string
+  /**
+   * The plugin's bundler side, from `defineBundlerHook`. Its `transform`, `resolveId` and `load` run in Node, inside
+   * the bundler; the function it hands to `ctx.inject` runs in the host page's own module graph, before the app's code
+   * and before React, for page-wide hooks that must exist before the host page's own code reads them. The build lifts
+   * that function out of this file and deletes it here, so the engine bundle carries none of it, and the runtime never
+   * calls the value. `enforce` orders the injected functions as Vite orders plugins: every `pre`, then those without,
+   * then every `post`.
+   *
+   * @example
+   * ```ts
+   * export default Plugin.define({
+   *   id: "viewport",
+   *   hooks: defineBundlerHook((ctx) => ctx.inject(() => void install())),
+   *   effect: (ctx) => Effect.void,
+   * })
+   * ```
+   */
+  readonly hooks?: BundlerHook
+  readonly enforce?: 'pre' | 'post'
   readonly effect: (context: Context) => Effect.Effect<void, E, R>
 }
 

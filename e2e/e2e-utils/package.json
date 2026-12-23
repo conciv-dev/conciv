@@ -5,11 +5,12 @@
   "description": "Shared helpers for the repo-wide e2e apps: playwright config factory, widget boot assertions, free server ports.",
   "type": "module",
   "exports": {
+    "./cli": "./src/cli.ts",
     "./config": "./src/config.ts",
     "./dev-endpoint": "./src/dev-endpoint.ts",
     "./fixtures": "./src/fixtures.ts",
-    "./widget": "./src/widget.ts",
-    "./pack": "./src/pack.ts"
+    "./pack": "./src/pack.ts",
+    "./widget": "./src/widget.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit"

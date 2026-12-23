@@ -357,7 +357,7 @@ because the browser API can still change. Add a Vite config that builds it:
 ```ts twoslash title="conciv/plugins/project-version/vite.config.ts"
 // @types: node
 import {defineConfig} from 'vite'
-import {experimental} from '@conciv/frontend-plugin-api/vite'
+import {experimental} from '@conciv/backend-plugin-api/vite'
 
 export default defineConfig({
   root: import.meta.dirname, // <- entry and outFile resolve from the plugin folder
@@ -467,7 +467,7 @@ because the browser API can still change. Add a Vite config that builds it:
 ```ts twoslash title="conciv/plugins/project-version/vite.config.ts"
 // @types: node
 import {defineConfig} from 'vite'
-import {experimental} from '@conciv/frontend-plugin-api/vite'
+import {experimental} from '@conciv/backend-plugin-api/vite'
 
 export default defineConfig({
   root: import.meta.dirname, // <- entry and outFile resolve from the plugin folder

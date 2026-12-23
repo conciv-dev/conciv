@@ -34,7 +34,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "pnpm run build:css && tsdown && vite build",
+    "build": "pnpm run build:css && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "publint": "publint",
@@ -51,7 +51,6 @@
     "@zumer/snapdom": "catalog:",
     "color-blend": "catalog:",
     "culori": "catalog:",
-    "diff": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
@@ -100,6 +99,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 0
+    "testBudget": 1
   }
 }

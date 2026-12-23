@@ -36,6 +36,7 @@ function sameSize(one: Size | null, other: Size | null): boolean {
 }
 
 const viewport: Plugin.Definition = Plugin.define({
+  enforce: 'pre',
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const key = `page.${ctx.browserTab.id}`

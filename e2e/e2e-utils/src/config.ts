@@ -1,6 +1,7 @@
 import {delimiter, dirname, join} from 'node:path'
 import {defineConfig, devices, type PlaywrightTestConfig, type ReporterDescription} from '@playwright/test'
 import getPort from 'get-port'
+import {concivStateDir} from '@conciv/home/state-dir'
 import {e2ePluginCopyDir, e2eStateDir} from './dev-endpoint.js'
 
 export type E2EApp =
@@ -11,6 +12,7 @@ export type E2EApp =
   | 'solid-start'
   | 'tanstack-start'
   | 'nextjs'
+  | 'rspack-react'
   | 'astro'
   | 'vite-react-component'
   | 'nextjs-component'
@@ -92,11 +94,14 @@ export async function e2ePort(server: string): Promise<number> {
   return port
 }
 
+const SERVER_TIMEOUT = 180_000
+
 function serverEntry(entry: {
   configDir: string
   prepare: string
   command: string
   port: number
+  timeout?: number
   env: {CONCIV_HOME: string} & Record<string, string>
 }) {
   return {
@@ -104,7 +109,7 @@ function serverEntry(entry: {
     url: `http://localhost:${entry.port}`,
     reuseExistingServer: false,
     stdout: 'pipe' as const,
-    timeout: 180_000,
+    timeout: entry.timeout ?? SERVER_TIMEOUT,
     env: entry.env,
   }
 }
@@ -145,6 +150,15 @@ function runConcivHome(configDir: string): {CONCIV_HOME: string} {
   return {CONCIV_HOME: home}
 }
 
+export type AlsoRun = {
+  name: string
+  command: (port: number, coldStart: string) => string
+  home: string
+  stateRoot: string
+  timeout?: number
+  env?: Record<string, string>
+}
+
 export async function e2eConfig(
   app: E2EApp,
   opts: {
@@ -154,16 +168,38 @@ export async function e2eConfig(
     pluginCopies?: readonly string[]
     fakeClis?: readonly string[]
     command: (port: number, coldStart: string) => string
+    alsoRun?: AlsoRun
   },
 ): Promise<ReturnType<typeof defineConfig>> {
   const home = runConcivHome(opts.dir)
-  const prepare = [
-    freshFolder(e2eStateDir(opts.dir)),
-    ...copyPlugins(opts.dir, opts.pluginCopies ?? []),
-    ...writeFakeClis(opts.dir, opts.fakeClis ?? []),
-  ].join(' && ')
+  const copies = [...copyPlugins(opts.dir, opts.pluginCopies ?? []), ...writeFakeClis(opts.dir, opts.fakeClis ?? [])]
   const path = pathWithOnly(opts.dir, opts.fakeClis ?? [])
   const port = await e2ePort(app)
+  const {alsoRun} = opts
+  const second = alsoRun === undefined ? undefined : {...alsoRun, port: await e2ePort(`${app}-${alsoRun.name}`)}
+  const shared = e2eStateDir(opts.dir)
+  const share = second === undefined ? freshFolder(shared) : `mkdir -p '${shared}'`
+  const prepare = [share, ...copies].join(' && ')
+  const first = serverEntry({
+    configDir: opts.dir,
+    prepare,
+    command: `rm -rf .conciv && ${opts.command(port, VITE_COLD_START)}`,
+    port,
+    env: {...home, ...path},
+  })
+  const browsers = appProjects(opts.browserSettings ?? [])
+  if (second === undefined) {
+    return defineConfig({
+      testDir: './test',
+      testIgnore: PACKED_SPECS,
+      workers: 1,
+      ...DEFAULTS,
+      reporter: reporters(opts.dir, ['.conciv'], opts.runFolders),
+      use: {...DEFAULTS.use, baseURL: `http://localhost:${port}`},
+      webServer: first,
+      projects: browsers,
+    })
+  }
   return defineConfig({
     testDir: './test',
     testIgnore: PACKED_SPECS,
@@ -171,14 +207,26 @@ export async function e2eConfig(
     ...DEFAULTS,
     reporter: reporters(opts.dir, ['.conciv'], opts.runFolders),
     use: {...DEFAULTS.use, baseURL: `http://localhost:${port}`},
-    webServer: serverEntry({
-      configDir: opts.dir,
-      prepare,
-      command: `rm -rf .conciv && ${opts.command(port, VITE_COLD_START)}`,
-      port,
-      env: {...home, ...path},
-    }),
-    projects: appProjects(opts.browserSettings ?? []),
+    webServer: [
+      first,
+      serverEntry({
+        configDir: opts.dir,
+        prepare: [freshFolder(second.home), ...copies].join(' && '),
+        command: second.command(second.port, VITE_COLD_START),
+        port: second.port,
+        timeout: second.timeout,
+        env: {...path, ...second.env, CONCIV_HOME: second.home},
+      }),
+    ],
+    projects: [
+      ...browsers,
+      {
+        name: second.name,
+        testIgnore: [PACKED_SPECS, ...Object.values(BROWSER_SETTING_PROJECTS).map((one) => one.testMatch)],
+        use: {...devices['Desktop Chrome'], baseURL: `http://localhost:${second.port}`},
+        metadata: {stateDir: concivStateDir(join(opts.dir, second.stateRoot)), concivHome: second.home},
+      },
+    ],
   })
 }
 

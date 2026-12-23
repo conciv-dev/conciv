@@ -1,5 +1,6 @@
 import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
+import {experimental} from '@conciv/backend-plugin-api/rolldown'
 
 export default defineConfig([
   {
@@ -7,14 +8,9 @@ export default defineConfig([
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: true,
-    exports: {
-      customExports: (exports) => ({
-        ...exports,
-        './plugin-experimental': {types: './dist/plugin-experimental.d.cts', default: './dist/plugin-experimental.cjs'},
-      }),
-    },
     unbundle: true,
     fixedExtension: false,
+    plugins: [experimental()],
   },
   {
     entry: ['src/plugin-experimental.tsx'],

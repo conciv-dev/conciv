@@ -11,13 +11,13 @@ what each row is for. The [guides](/docs/plugins) show each one in use.
 | Import                                     | You import it when you                                       |
 | ------------------------------------------ | ------------------------------------------------------------ |
 | `@conciv/backend-plugin-api`               | write an engine part with async and await                    |
+| `@conciv/backend-plugin-api/vite`          | build a browser part, and emit what its hooks inject         |
 | `@conciv/backend-plugin-api/effect`        | write an engine part with Effect                             |
 | `@conciv/backend-plugin-api/effect/plugin` | type a helper function that takes the Effect `ctx`           |
 | `@conciv/backend-plugin-api/effect/rpc`    | type the registration your RPC handlers belong to, in Effect |
 | `@conciv/protocol/schema/rpc`              | declare an RPC contract that both parts import               |
 | `@conciv/protocol/schema/tool`             | fail a tool call with a `Tool.Error` in Effect               |
 | `@conciv/frontend-plugin-api`              | write a browser part: panels, slots, pills, cards, settings  |
-| `@conciv/frontend-plugin-api/vite`         | build a browser part into the bundle the engine serves       |
 | `@conciv/react`                            | draw a browser part's UI with React components, in your app  |
 | `@conciv/preact`                           | draw a browser part's UI with Preact components, in your app |
 | `@conciv/client`                           | read data in a browser part through the widget's query cache |
@@ -52,8 +52,9 @@ What the browser part's `Plugin.define` takes:
 
 - `stores`: values the widget keeps for the plugin. See [Add settings](/docs/plugins/guides/settings).
 - `icons`: SVG icons of your own, named for `ctx.ui.Icon`.
-- `beforeRegister`: runs once with the options, before any plugin's setup, for hooks the page needs early.
-- `enforce`: orders `beforeRegister` calls: every `pre`, then the rest, then every `post`.
+- `hooks`: your plugin's bundler side, from `defineBundlerHook`. Its `transform`, `resolveId` and `load` run inside
+  the bundler; the function it hands to `ctx.inject` runs in the page, before the app's own code.
+- `enforce`: orders the injected functions: every `pre`, then the rest, then every `post`.
 - `setup`: runs once when the widget loads the browser part. It has no `id`. It takes the engine part's.
 
 ## Engine ctx

@@ -639,6 +639,7 @@ jobs:
             e2e/init/test-results/
             e2e/nextjs-component/test-results/
             e2e/nextjs/test-results/
+            e2e/rspack-react/test-results/
             e2e/solid-start/test-results/
             e2e/svelte/test-results/
             e2e/tanstack-start-redact/test-results/

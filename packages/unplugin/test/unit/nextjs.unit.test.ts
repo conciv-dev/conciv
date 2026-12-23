@@ -10,6 +10,25 @@ import {test} from '../utils/unplugin-test.js'
 
 describe('withConciv', () => {
   const EngineOptionsSchema = z.object({port: z.number()})
+
+  const SCRIPT_GLOBS = ['*.js', '*.jsx', '*.mjs', '*.cjs', '*.ts', '*.tsx', '*.mts', '*.cts']
+
+  const builtinRule = {
+    loaders: [
+      {
+        loader: expect.stringContaining('prelude-loader'),
+        options: {specifiers: ['conciv-hooks/app'], root: process.cwd()},
+      },
+    ],
+    condition: {not: {path: expect.any(RegExp)}},
+  }
+
+  const hooksAlias = {'conciv-hooks/app': expect.stringMatching(/^\.\.?\/.*dist\/runtime-entry\.js$/u)}
+
+  const hooksAliasPath = {'conciv-hooks/app': expect.stringMatching(/^\/.*dist\/runtime-entry\.js$/u)}
+
+  const builtinRules = {rules: Object.fromEntries(SCRIPT_GLOBS.map((glob) => [glob, [builtinRule]]))}
+
   const enginePort = (config: {env: Record<string, string | undefined>}) =>
     EngineOptionsSchema.parse(JSON.parse(config.env['CONCIV_OPTIONS'] ?? '{}')).port
 
@@ -83,7 +102,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {},
+        turbopack: {resolveAlias: {...hooksAlias}, ...builtinRules},
         webpack: expect.any(Function),
       }),
     },
@@ -110,7 +129,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {resolveAlias: {lodash: 'lodash-es'}},
+        turbopack: {resolveAlias: {lodash: 'lodash-es', ...hooksAlias}, ...builtinRules},
         webpack: expect.any(Function),
       }),
     },
@@ -127,13 +146,30 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {},
+        turbopack: {resolveAlias: {...hooksAlias}, ...builtinRules},
         webpack: expect.any(Function),
       }),
     },
   ])('$name', async ({nextConfig, options, expected}) => {
     const config = await withConciv(nextConfig, options)
     expect(config).toEqual(expected(enginePort(config)))
+  })
+
+  test("a rule the app already declares for a script glob keeps its own loaders and conditions beside conciv's", async () => {
+    const ownRule = {loaders: ['svg-loader'], condition: {path: /icons/u}, as: '*.js'}
+    const config = await withConciv({turbopack: {rules: {'*.tsx': ownRule, '*.svg': ['svg-loader']}}}, {port: 3998})
+    const rules = config.turbopack?.rules ?? {}
+
+    expect(rules['*.tsx']).toEqual([builtinRule, ownRule])
+    expect(rules['*.svg']).toEqual(['svg-loader'])
+    expect(Object.keys(rules).toSorted()).toEqual([...SCRIPT_GLOBS, '*.svg'].toSorted())
+
+    const Condition = z.object({not: z.object({path: z.instanceof(RegExp)})})
+    const ours = z.object({condition: Condition}).parse(z.array(z.unknown()).parse(rules['*.js'])[0])
+
+    expect(ours.condition.not.path.test(join('node_modules', 'react', 'index.js'))).toBe(true)
+    expect(ours.condition.not.path.test(join(process.cwd(), 'node_modules', 'react', 'index.js'))).toBe(true)
+    expect(ours.condition.not.path.test(join('app', 'page.js'))).toBe(false)
   })
 
   test('enabled false adds only the engine packages kept on the server', async () => {
@@ -158,6 +194,7 @@ describe('withConciv', () => {
     expect(edge?.resolve?.alias).toEqual({
       '@conciv/it/plugin/nextjs': false,
       '@conciv/unplugin/nextjs': false,
+      ...hooksAliasPath,
       user: 'kept',
     })
 
@@ -165,7 +202,7 @@ describe('withConciv', () => {
       {entry: async () => ({main: './main.js'})},
       {nextRuntime: 'nodejs', dev: true, dir: project, config: {pageExtensions: ['tsx', 'ts']}},
     )
-    expect(node?.resolve?.alias).toEqual({user: 'kept'})
+    expect(node?.resolve?.alias).toEqual({...hooksAliasPath, user: 'kept'})
     await expect(node?.entry?.()).resolves.toEqual({
       main: './main.js',
       instrumentation: {

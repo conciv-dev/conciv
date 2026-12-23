@@ -1,5 +1,6 @@
 import {Effect, FileSystem, Path} from 'effect'
-import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {instrument} from 'bippy'
+import {defineBundlerHook, Plugin} from '@conciv/backend-plugin-api/effect'
 import {PageConnection} from './connection.js'
 import {addPictures, makeGrabStore} from './grabs.js'
 import {PageTools} from './tools.js'
@@ -7,6 +8,8 @@ import {makeSymbolicator} from './symbolicate.js'
 
 export default Plugin.define({
   id: 'conciv.page',
+  enforce: 'pre',
+  hooks: defineBundlerHook((ctx) => ctx.inject(() => void instrument({}))),
   effect: (ctx) =>
     Effect.gen(function* () {
       const symbolicator = yield* makeSymbolicator({root: ctx.location.directory})

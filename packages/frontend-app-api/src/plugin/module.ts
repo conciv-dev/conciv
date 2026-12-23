@@ -11,7 +11,7 @@ import * as protocolRpc from '@conciv/protocol/schema/rpc'
 import * as errors from '@conciv/errors'
 import * as client from '@conciv/client'
 import type {Plugin} from '@conciv/frontend-plugin-api'
-import type {PluginModule, Entry} from '@conciv/frontend-plugin-api/host'
+import type {Entry, PluginModule} from '@conciv/frontend-plugin-api/host'
 import type {PluginChunk} from './installed'
 import type {BridgePluginExperimental} from './startup'
 import {widgetPluginErrors} from '@conciv/errors'
@@ -91,9 +91,27 @@ export async function pluginDefinition(
 
   if (!bundle.ok) return {id, windowEntry: () => Promise.reject(bundle.cause)}
 
-  const setup = bundle.value.setup
+  const setup = bundleSetup(bundle.value)
 
-  return {...bundle.value.definition, id, windowEntry: async () => ({default: (ctx: never) => setup?.(ctx)})}
+  return {
+    ...bundle.value.definition,
+    id,
+    windowEntry: async () => {
+      const real = await setup()
+
+      return {default: (ctx: never) => real?.(ctx)}
+    },
+  }
+}
+
+function isSplitSetup(value: unknown): value is SplitSetup {
+  return typeof value === 'function'
+}
+
+function bundleSetup(bundle: PluginBundle): SplitSetup {
+  const split: unknown = '__splitSetup' in bundle.exports ? bundle.exports.__splitSetup : undefined
+
+  return isSplitSetup(split) ? split : () => Promise.resolve(bundle.setup)
 }
 
 const nodeBuiltins: readonly string[] = [
@@ -188,6 +206,8 @@ type BundlePlugin = Plugin.Declarations & {
   readonly setup?: (ctx: never) => Plugin.Cleanup | void
 }
 
+type SplitSetup = () => Promise<BundlePlugin['setup']>
+
 type PluginBundle = {
   readonly definition: Plugin.Declarations
   readonly setup?: (ctx: never) => Plugin.Cleanup | void
@@ -239,7 +259,6 @@ const BundleDefinition = z.object({
     .optional(),
   icons: z.record(z.string(), z.string()).optional(),
   setup: z.custom((value) => typeof value === 'function').optional(),
-  beforeRegister: z.custom((value) => typeof value === 'function').optional(),
   enforce: z.enum(['pre', 'post']).optional(),
 })
 

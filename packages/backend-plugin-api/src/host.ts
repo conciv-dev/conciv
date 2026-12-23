@@ -32,9 +32,18 @@ export async function resolve(input: Target): Promise<Entrypoints> {
     }
     return undefined
   }
-  const experimental = await (target.name
-    ? entry(['plugin-experimental'])
-    : entry(['plugin-experimental.cjs', 'plugin-experimental.js']))
+  const beside = async () => {
+    for (const subpath of ['dist/plugin-experimental.cjs', 'plugin-experimental.cjs', 'plugin-experimental.js']) {
+      try {
+        const resolved = await resolveModule(path.resolve(target.directory, subpath), target.directory)
+        if (resolved) return resolved
+      } catch (error) {
+        if (!hasCode(error, resolutionMisses)) throw error
+      }
+    }
+    return undefined
+  }
+  const experimental = (await (target.name ? entry(['plugin-experimental']) : entry([]))) ?? (await beside())
   return {
     server: await entry(['server', '']),
     rpc: await entry(['rpc']),

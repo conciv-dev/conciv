@@ -1,25 +1,20 @@
-import {readFile} from 'node:fs/promises'
 import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import {z} from 'zod'
-import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
+import {defineBundlerHook, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {RpcClient} from '@conciv/backend-plugin-api/effect/rpc'
 import {Definition as PageDefinition} from '@conciv/protocol/page'
 import type {SystemError} from '@conciv/protocol/schema/rpc'
 import {viewportErrors} from './errors/errors.js'
-import {RESOLVED_RUNTIME_ID, RUNTIME_ID, claims, withRuntimeImport} from './inject.js'
 import {Viewport, ViewportStateSchema, type Size} from './rpc.js'
 import {info} from './skill.js'
+import {install} from './runtime.js'
 import {register, type Dispatch, type Target} from './tools.js'
 
 const GET_OPERATION = 'viewport.get'
 
 const SET_OPERATION = 'viewport.set'
-
-const RUNTIME_FILE = new URL('../dist/runtime-entry.js', import.meta.url)
-
-const IDLE_RUNTIME = 'export {}\n'
 
 const NO_RUNTIME_CODES = ['unsupported']
 
@@ -84,30 +79,14 @@ function registerRpc(ctx: Pick<Context, 'rpc'>, page: Dispatch) {
   })
 }
 
-const runtimeSource = Effect.tryPromise(() => readFile(RUNTIME_FILE, 'utf8')).pipe(
-  Effect.catchCause((cause) =>
-    Log.warn('the viewport runtime bundle is missing, so no page can be emulated', {cause}).pipe(
-      Effect.as(IDLE_RUNTIME),
-    ),
-  ),
-)
-
-function hooks(source: Effect.Effect<string>) {
-  return {
-    resolveId: (id: string) => Effect.succeed(id === RUNTIME_ID ? RESOLVED_RUNTIME_ID : null),
-    load: (id: string) => (id === RESOLVED_RUNTIME_ID ? source : Effect.succeed(null)),
-    transform: (code: string, id: string) => Effect.succeed(claims(id) ? withRuntimeImport(code) : null),
-  }
-}
-
 export default Plugin.define({
   id: 'viewport',
+  enforce: 'pre',
+  hooks: defineBundlerHook((ctx) => ctx.inject(() => void install())),
   effect: Effect.fn('Viewport.plugin')(function* (ctx: Context) {
     const page = dispatch(ctx)
     yield* register(ctx, page)
     yield* ctx.skill.transform((editor) => editor.add(info))
     yield* registerRpc(ctx, page).pipe(Effect.orDie)
-    const source = yield* Effect.cached(runtimeSource)
-    yield* ctx.bundler.transform((editor) => editor.add(hooks(source)))
   }),
 })

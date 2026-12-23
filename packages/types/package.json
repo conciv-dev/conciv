@@ -36,6 +36,7 @@
     "./json": "./dist/json.js",
     "./min-delay": "./dist/min-delay.js",
     "./permission-rows": "./dist/permission-rows.js",
+    "./plugin-modules": "./dist/plugin-modules.js",
     "./preferences": "./dist/preferences.js",
     "./rpc-types": "./dist/rpc-types.js",
     "./secret-key": "./dist/secret-key.js",

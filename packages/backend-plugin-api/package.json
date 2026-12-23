@@ -28,8 +28,14 @@
     "./effect/rpc": "./dist/effect/rpc.js",
     "./effect/session": "./dist/effect/session.js",
     "./effect/tool": "./dist/effect/tool.js",
+    "./esbuild": "./dist/esbuild.js",
     "./host": "./dist/host.js",
     "./promise/adapter": "./dist/promise/adapter.js",
+    "./rolldown": "./dist/rolldown.js",
+    "./rollup": "./dist/rollup.js",
+    "./rspack": "./dist/rspack.js",
+    "./vite": "./dist/vite.js",
+    "./webpack": "./dist/webpack.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -51,6 +57,8 @@
     "@orpc/evlog": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
+    "unplugin": "catalog:",
+    "unplugin-solid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -58,16 +66,24 @@
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "rolldown": "catalog:",
     "tsdown": "catalog:",
     "tsnapi": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "rolldown": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "rolldown": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 2
+    "testBudget": 10
   }
 }

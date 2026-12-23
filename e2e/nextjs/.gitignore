@@ -15,7 +15,12 @@
 
 # next.js
 /.next/
+/.next-webpack/
 /out/
+
+# the webpack dev server the playwright webpack project runs
+/.conciv-webpack/
+/.conciv-e2e-webpack/
 
 # production
 /build
@@ -39,3 +44,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+!plugin-sources/*/dist
+!plugin-sources/*/dist/**

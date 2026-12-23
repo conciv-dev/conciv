@@ -53,6 +53,7 @@ import {
   type PluginDialogEffect,
   type PluginDialogEvent,
 } from './dialog-machine'
+import {drainPageHooks} from '@conciv/frontend-plugin-api/page-hooks'
 import {PluginArea} from './plugin-area'
 import {PluginLoader} from './plugin-loader'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
@@ -487,8 +488,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
         (cause: unknown) => dispatch({type: 'failed', id: effect.id, attempt: effect.attempt, cause}),
       )
 
-    if (effect.type === 'register')
-      return effect.definition.beforeRegister?.(input.plugin?.(effect.id)?.options ?? input.options?.(effect.id) ?? {})
+    if (effect.type === 'register') return register(effect)
 
     if (effect.type === 'create')
       return void runWithOwner(owner, () =>
@@ -541,6 +541,25 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
       })
 
     log.error({message: 'plugin failed', action: 'plugin', plugin: effect.id, error: effect.cause})
+  }
+
+  const register = (effect: Extract<PluginHostEffect<Instance>, {type: 'register'}>) => {
+    const ran = drainPageHooks(effect.id)
+    const written = {error: log.error, warn: log.warn, info: log.info}
+
+    for (const line of ran.logs) {
+      const write = line.level === 'error' ? written.error : line.level === 'warn' ? written.warn : written.info
+
+      write({message: line.message, error: line.error, action: 'plugin', plugin: effect.id})
+    }
+
+    if (ran.error !== undefined)
+      log.error({
+        message: "the plugin's hooks failed on the page",
+        action: 'plugin',
+        plugin: effect.id,
+        error: ran.error,
+      })
   }
 
   const start = (effect: Extract<PluginHostEffect<Instance>, {type: 'start'}>) => {
