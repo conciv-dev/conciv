@@ -165,9 +165,15 @@ catalogs:
     '@rrweb/types':
       specifier: ^2.2.0
       version: 2.2.0
+    '@rspack/cli':
+      specifier: 2.3.6
+      version: 2.3.6
     '@rspack/core':
       specifier: 2.3.2
       version: 2.3.2
+    '@rspack/dev-server':
+      specifier: 2.2.3
+      version: 2.2.3
     '@sentry/cloudflare':
       specifier: 11.18.0
       version: 11.18.0
@@ -1651,6 +1657,55 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  e2e/rspack-react:
+    dependencies:
+      '@conciv/it':
+        specifier: workspace:*
+        version: link:../../packages/it
+      '@conciv/plugin-viewport':
+        specifier: workspace:*
+        version: link:../../packages/plugins/viewport
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@internal/e2e-utils':
+        specifier: workspace:*
+        version: link:../e2e-utils
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.64.1
+      '@rspack/cli':
+        specifier: 'catalog:'
+        version: 2.3.6(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@rspack/dev-server@2.2.3(@rspack/core@2.3.2(@swc/helpers@0.5.23)))
+      '@rspack/core':
+        specifier: 'catalog:'
+        version: 2.3.2(@swc/helpers@0.5.23)
+      '@rspack/dev-server':
+        specifier: 'catalog:'
+        version: 2.2.3(@rspack/core@2.3.2(@swc/helpers@0.5.23))
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.90.0
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -12675,6 +12730,16 @@ packages:
   '@rspack/binding@2.3.2':
     resolution: {integrity: sha512-JlzyN4N6sRykZVwEFz3Kb8IsrTg8mlbNd/AqVmVyqr35Pg7OvxelTcYRL/Dpb2IMhmfpbzYbFigHyXS2CzibVQ==}
 
+  '@rspack/cli@2.3.6':
+    resolution: {integrity: sha512-3HkWXbXN+URwtCQhuI9PytOPk6R/jqIk6VABVkCRbjJ/5MzRt+vDRuB4giSV89ydyVENfC07l3ioszYLVHQkLA==}
+    hasBin: true
+    peerDependencies:
+      '@rspack/core': ^2.3.0-0
+      '@rspack/dev-server': ^2.0.0-0
+    peerDependenciesMeta:
+      '@rspack/dev-server':
+        optional: true
+
   '@rspack/core@2.3.2':
     resolution: {integrity: sha512-1gnot46X+O6z1qtnMw7KAFSuNDTaybn+I5rc1o0czwmRu80wbXNTCtPRstwmeQOuUU6tp5gYFRTIPrFH1YUxaQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -12685,6 +12750,25 @@ packages:
       '@module-federation/runtime-tools':
         optional: true
       '@swc/helpers':
+        optional: true
+
+  '@rspack/dev-middleware@2.0.6':
+    resolution: {integrity: sha512-Rcx7dlDZQ9ddUJGuutFvnSeAKl+ZOc1fnC3htibs8yew3zMD9VgvSUe4MAwEn94Gb390l5heA+s/j5KhoSG5MQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      '@rspack/core': ^2.0.0
+    peerDependenciesMeta:
+      '@rspack/core':
+        optional: true
+
+  '@rspack/dev-server@2.2.3':
+    resolution: {integrity: sha512-MGv34e1xJaTLUUNVMFv5t1jKAO91POds8Tr0dg65XEO7a3BT3Vyw4XqfQEV9JmwZSg/6kw0NzfcDZz+ZxtN/9Q==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      '@rspack/core': ^2.0.0
+      selfsigned: ^5.0.0
+    peerDependenciesMeta:
+      selfsigned:
         optional: true
 
   '@rtsao/scc@1.1.0':
@@ -27417,11 +27501,26 @@ snapshots:
       '@rspack/binding-win32-ia32-msvc': 2.3.2
       '@rspack/binding-win32-x64-msvc': 2.3.2
 
+  '@rspack/cli@2.3.6(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@rspack/dev-server@2.2.3(@rspack/core@2.3.2(@swc/helpers@0.5.23)))':
+    dependencies:
+      '@rspack/core': 2.3.2(@swc/helpers@0.5.23)
+    optionalDependencies:
+      '@rspack/dev-server': 2.2.3(@rspack/core@2.3.2(@swc/helpers@0.5.23))
+
   '@rspack/core@2.3.2(@swc/helpers@0.5.23)':
     dependencies:
       '@rspack/binding': 2.3.2
     optionalDependencies:
       '@swc/helpers': 0.5.23
+
+  '@rspack/dev-middleware@2.0.6(@rspack/core@2.3.2(@swc/helpers@0.5.23))':
+    optionalDependencies:
+      '@rspack/core': 2.3.2(@swc/helpers@0.5.23)
+
+  '@rspack/dev-server@2.2.3(@rspack/core@2.3.2(@swc/helpers@0.5.23))':
+    dependencies:
+      '@rspack/core': 2.3.2(@swc/helpers@0.5.23)
+      '@rspack/dev-middleware': 2.0.6(@rspack/core@2.3.2(@swc/helpers@0.5.23))
 
   '@rtsao/scc@1.1.0': {}
 

@@ -16,6 +16,7 @@ const OFF_PRESET_PACKAGES = [
   'e2e/harnesses',
   'e2e/nextjs',
   'e2e/nextjs-component',
+  'e2e/rspack-react',
   'e2e/solid-start',
   'e2e/svelte',
   'e2e/tanstack-start',

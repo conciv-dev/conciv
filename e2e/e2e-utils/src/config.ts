@@ -12,6 +12,7 @@ export type E2EApp =
   | 'solid-start'
   | 'tanstack-start'
   | 'nextjs'
+  | 'rspack-react'
   | 'astro'
   | 'vite-react-component'
   | 'nextjs-component'
