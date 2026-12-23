@@ -87,7 +87,7 @@ const SPACING_PROPERTY = /^(?:gap|row-gap|column-gap|padding|margin|inset)(?:-|$
 const COLOUR_PROPERTY =
   /^(?:color|background-color|border-color|border-(?:top|right|bottom|left|block|inline)(?:-start|-end)?-color|outline-color)$/
 
-const TYPE_PROPERTY = /^font(?:-size)?$/
+const TYPE_PROPERTY = /^(?:font(?:-size)?|line-height|letter-spacing)$/
 
 const RADIUS_PROPERTY = /^border-(?:(?:top|bottom)-(?:left|right)-)?radius$/
 

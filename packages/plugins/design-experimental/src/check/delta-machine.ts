@@ -20,6 +20,7 @@ import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Type} from '../hints/type.js'
 import {FONT_FAMILY, namesTheSameTypeface, readRenderedFamily, stackNames} from '../hints/typeface.js'
+import {FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../model/typography.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
@@ -91,7 +92,7 @@ const settledPairs = (standings: readonly StandingEntry[]): ReadonlySet<string> 
 
 type Boxes = {readonly design: Box; readonly page: Box}
 
-const boxesOf = (input: {
+const readPairBoxes = (input: {
   readonly pair: Edge
   readonly read: {readonly design: Tree<FomNode>; readonly observed: readonly Measured[]}
 }): Boxes | null => {
@@ -380,9 +381,15 @@ const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-ri
 
 const RADIUS_PROPERTIES: readonly string[] = [BORDER_RADIUS, ...CORNERS.map(cornerProperty)]
 
-const TYPE_PROPERTIES: readonly string[] = [FONT_SIZE, 'font']
+const FONT_SHORTHAND = 'font'
 
-const TYPEFACE_PROPERTIES: readonly string[] = [FONT_FAMILY, 'font']
+const TYPE_PROPERTIES: readonly string[] = [FONT_SIZE, LINE_HEIGHT, LETTER_SPACING, FONT_SHORTHAND]
+
+const TYPEFACE_PROPERTIES: readonly string[] = [FONT_FAMILY, FONT_SHORTHAND]
+
+const WEIGHT_PROPERTIES: readonly string[] = [FONT_WEIGHT, FONT_SHORTHAND]
+
+const WEIGHT_STEPS = 9
 
 const PAINT_PROPERTIES: readonly string[] = [BACKGROUND_COLOR, TEXT_COLOR]
 
@@ -462,9 +469,10 @@ const sized = (input: {
   readonly agreement: Agreement
   readonly style: CssomNode
   readonly extent: number
+  readonly property: string
 }): Outcome => ({
   verdict: VERDICTS[input.agreement],
-  observed: observedIn(input.style, TYPE_PROPERTIES),
+  observed: observedIn(input.style, [input.property, FONT_SHORTHAND]),
   alternatives: input.agreement === 'unstated' ? ONE : bandsAcross(input.extent),
 })
 
@@ -486,6 +494,17 @@ const typefaced = (input: {readonly hint: Type; readonly style: CssomNode}): Out
   }
 }
 
+const weighted = (input: {readonly hint: Type; readonly style: CssomNode}): Outcome => {
+  const {weight} = input.hint
+  const asks = readRenderedWeight(input.style.properties[FONT_WEIGHT])
+  if (weight === null || asks === null) return unscored(input.style, WEIGHT_PROPERTIES)
+  return {
+    verdict: asks === Number(weight) ? 'honoured' : 'violated',
+    observed: observedIn(input.style, WEIGHT_PROPERTIES),
+    alternatives: WEIGHT_STEPS,
+  }
+}
+
 const scoredType = (input: {
   readonly hint: Type
   readonly agreements: Agreements
@@ -494,18 +513,27 @@ const scoredType = (input: {
   readonly extent: number
 }): Outcome => {
   const {hint} = input
-  const step =
-    hint.token === null
+  const named: readonly (readonly [Type['token'], string])[] = [
+    [hint.token, FONT_SIZE],
+    [hint.leading, LINE_HEIGHT],
+    [hint.tracking, LETTER_SPACING],
+  ]
+  const steps = named.flatMap(([token, property]): readonly Outcome[] =>
+    token === null
       ? []
       : [
           sized({
-            agreement: agreementAt({agreements: input.agreements, key: input.target, property: FONT_SIZE}),
+            agreement: agreementAt({agreements: input.agreements, key: input.target, property}),
             style: input.style,
             extent: input.extent,
+            property,
           }),
-        ]
+        ],
+  )
   const face = hint.typeface === null ? [] : [typefaced({hint, style: input.style})]
-  return worst([...step, ...face])
+  const heft = hint.weight === null ? [] : [weighted({hint, style: input.style})]
+  const scored = [...steps, ...face, ...heft]
+  return scored.length === NOTHING ? unscored(input.style, TYPE_PROPERTIES) : worst(scored)
 }
 
 const painted = (input: {
@@ -771,7 +799,7 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
       const stands = standsOn({
         pair,
         hint,
-        doubt: {settled, boxes: boxesOf({pair, read: {design: input.design, observed: input.observed}})},
+        doubt: {settled, boxes: readPairBoxes({pair, read: {design: input.design, observed: input.observed}})},
       })
       return {
         pair,

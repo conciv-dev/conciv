@@ -39,7 +39,6 @@ import {
 
 const UNREAD = null
 const OMITTED_IS_NOTHING = 0
-const REGULAR_WEIGHT = 400
 const PERCENT = 100
 const DEGREES = 180
 const PIXELS = 'PIXELS'
@@ -242,7 +241,7 @@ const readLineHeight = (style: FigmaStyle, size: number | null): number | null =
 
 const readTypography = (style: FigmaStyle, size: number | null): Typography => ({
   family: style.fontFamily ?? UNREAD,
-  weight: style.fontWeight ?? REGULAR_WEIGHT,
+  weight: style.fontWeight ?? UNREAD,
   size,
   lineHeight: readLineHeight(style, size),
   letterSpacing: style.letterSpacing ?? 0,

@@ -1,3 +1,5 @@
+import {readLengthPx} from '../vocabulary/css-harvest.js'
+
 export type Typography = {
   readonly family: string | null
   readonly weight: number | null
@@ -6,6 +8,79 @@ export type Typography = {
   readonly letterSpacing: number | null
   readonly capHeight: number | null
   readonly baseline: number | null
+}
+
+export const FONT_WEIGHT = 'font-weight'
+
+export const LINE_HEIGHT = 'line-height'
+
+export const LETTER_SPACING = 'letter-spacing'
+
+const NORMAL = 'normal'
+
+const NO_SPACING = 0
+
+const TIMES_THE_FONT_SIZE = /^(-?\d+(?:\.\d+)?)(em)?$/u
+
+export const readTypeLength = (input: {
+  readonly property: string
+  readonly value: string | undefined
+  readonly fontSize: number | null
+}): number | null => {
+  const written = (input.value ?? '').trim().toLowerCase()
+  if (written === '') return null
+  if (written === NORMAL) return input.property === LETTER_SPACING ? NO_SPACING : null
+  const absolute = readLengthPx(written)
+  if (absolute !== null) return absolute
+  const read = TIMES_THE_FONT_SIZE.exec(written)
+  const times = read?.[1]
+  if (read === null || times === undefined) return null
+  if (Number(times) === NO_SPACING) return NO_SPACING
+  if (input.fontSize === null) return null
+  if (read[2] === undefined && input.property !== LINE_HEIGHT) return null
+  return Number(times) * input.fontSize
+}
+
+const SLANTS: readonly string[] = ['italic', 'oblique']
+
+const APART_FROM_LETTERS = /[^a-z]+/u
+
+const STYLE_WEIGHTS: Readonly<Record<string, number>> = {
+  thin: 100,
+  hairline: 100,
+  extralight: 200,
+  ultralight: 200,
+  light: 300,
+  regular: 400,
+  normal: 400,
+  book: 400,
+  medium: 500,
+  semibold: 600,
+  demibold: 600,
+  bold: 700,
+  extrabold: 800,
+  ultrabold: 800,
+  black: 900,
+  heavy: 900,
+}
+
+export const readStyleWeight = (style: string | null | undefined): number | null => {
+  const named = (style ?? '')
+    .toLowerCase()
+    .split(APART_FROM_LETTERS)
+    .filter((word) => word !== '' && !SLANTS.includes(word))
+    .join('')
+  return STYLE_WEIGHTS[named] ?? null
+}
+
+const WRITTEN_WEIGHTS: Readonly<Record<string, number>> = {normal: 400, bold: 700}
+
+export const readRenderedWeight = (value: string | null | undefined): number | null => {
+  const written = (value ?? '').trim().toLowerCase()
+  const named = WRITTEN_WEIGHTS[written]
+  if (named !== undefined) return named
+  const counted = Number(written)
+  return written !== '' && Number.isFinite(counted) ? counted : null
 }
 
 export type TextCase = 'original' | 'upper' | 'lower' | 'title' | 'small-caps'

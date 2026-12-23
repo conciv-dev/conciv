@@ -33,6 +33,14 @@ import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
 import {FONT_FAMILY, namesTheSameTypeface, readRenderedFamily, readStatedTypeface, stackNames} from './typeface.js'
+import {
+  FONT_WEIGHT,
+  LETTER_SPACING,
+  LINE_HEIGHT,
+  readRenderedWeight,
+  readStyleWeight,
+  readTypeLength,
+} from '../model/typography.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {FomPaint, Surface} from '../model/paint.js'
 import {
@@ -623,23 +631,80 @@ const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: C
   return namesTheSameTypeface(states, asks.family) ? null : {states, asks}
 }
 
-const typefaceOnly = (
-  input: {readonly target: Ref; readonly design: Ref},
-  typeface: Typeface | null,
-): readonly Hint[] => {
-  if (typeface === null) return []
-  const type: Type = {
-    kind: 'type',
+type StatedType = {readonly typeface: Typeface | null; readonly weight: string | null}
+
+const readWeightDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): string | null => {
+  const typography = input.node.text?.typography
+  if (typography === undefined) return null
+  const states = typography.weight ?? readStyleWeight(readStatedTypeface(typography.family)?.style)
+  const asks = readRenderedWeight(input.style?.properties[FONT_WEIGHT])
+  if (states === null || asks === null || asks === states) return null
+  return String(Math.round(states))
+}
+
+type TypeLength = {readonly property: string; readonly stated: number}
+
+const departingLengths = (input: {readonly node: FomNode; readonly style: CssomNode | null}): readonly TypeLength[] => {
+  const typography = input.node.text?.typography
+  if (typography === undefined) return []
+  const fontSize = readTypeSize(input.style)
+  const stated: readonly (readonly [string, number | null])[] = [
+    [FONT_SIZE, typography.size],
+    [LINE_HEIGHT, typography.lineHeight],
+    [LETTER_SPACING, typography.letterSpacing],
+  ]
+  return stated.flatMap(([property, px]): readonly TypeLength[] => {
+    if (px === null) return []
+    const built = readTypeLength({property, value: input.style?.properties[property], fontSize})
+    if (built === null || Math.abs(built - px) <= AUTHORED_PX) return []
+    return [{property, stated: px}]
+  })
+}
+
+type TypeAmount = {readonly property: string; readonly token: Type['token']; readonly escape: Escape | null}
+
+const readTypeAmount = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly style: CssomNode | null
+  readonly length: TypeLength
+}): TypeAmount => {
+  const {property, stated} = input.length
+  const value: DesignValue = {property, px: stated}
+  const amounted = readAmounted({
+    resolved: input.reading.resolver.resolve({
+      value,
+      dialect: input.reading.dialect,
+      unit: input.reading.unit,
+      element: input.style,
+    }),
+    value,
     target: input.target,
     design: input.design,
-    token: null,
-    typeface,
-    measure: null,
-    lines: null,
-    trim: null,
+  })
+  const unnamed: TypeAmount = {property, token: null, escape: null}
+  if (amounted === null) return unnamed
+  if ('escape' in amounted) return {...unnamed, escape: amounted.escape}
+  const {amount} = amounted
+  if (typeof amount !== 'string') return {property, token: amount, escape: null}
+  return {
+    ...unnamed,
+    escape: escapes({
+      target: input.target,
+      design: input.design,
+      property,
+      why: `the project answers ${property} with ${amount}, a relation, and a type step is a token`,
+    }),
   }
-  return [type]
 }
+
+const statesType = (type: Type): boolean =>
+  type.token !== null ||
+  type.leading !== null ||
+  type.tracking !== null ||
+  type.typeface !== null ||
+  type.weight !== null
 
 const readType = (input: {
   readonly reading: HintReading
@@ -648,45 +713,29 @@ const readType = (input: {
   readonly node: FomNode
   readonly style: CssomNode | null
 }): readonly Hint[] => {
-  const typeface = readTypefaceDeparture({node: input.node, style: input.style})
-  const stated = input.node.text?.typography.size ?? null
-  const built = readTypeSize(input.style)
-  if (stated === null || built === null || Math.abs(built - stated) <= AUTHORED_PX) return typefaceOnly(input, typeface)
-  const amounted = readAmounted({
-    resolved: input.reading.resolver.resolve({
-      value: {property: FONT_SIZE, px: stated},
-      dialect: input.reading.dialect,
-      unit: input.reading.unit,
-      element: input.style,
-    }),
-    value: {property: FONT_SIZE, px: stated},
-    target: input.target,
-    design: input.design,
-  })
-  if (amounted === null) return typefaceOnly(input, typeface)
-  if ('escape' in amounted) return [amounted.escape, ...typefaceOnly(input, typeface)]
-  const {amount} = amounted
-  if (typeof amount === 'string')
-    return [
-      escapes({
-        target: input.target,
-        design: input.design,
-        property: FONT_SIZE,
-        why: `the project answers ${FONT_SIZE} with ${amount}, a relation, and a type step is a token`,
-      }),
-      ...typefaceOnly(input, typeface),
-    ]
+  const faced: StatedType = {
+    typeface: readTypefaceDeparture({node: input.node, style: input.style}),
+    weight: readWeightDeparture({node: input.node, style: input.style}),
+  }
+  const amounts = departingLengths({node: input.node, style: input.style}).map((length) =>
+    readTypeAmount({reading: input.reading, target: input.target, design: input.design, style: input.style, length}),
+  )
+  const tokenAt = (property: string): Type['token'] => amounts.find((one) => one.property === property)?.token ?? null
+  const departures = amounts.flatMap((one): readonly Escape[] => (one.escape === null ? [] : [one.escape]))
   const type: Type = {
     kind: 'type',
     target: input.target,
     design: input.design,
-    token: amount,
-    typeface,
+    token: tokenAt(FONT_SIZE),
+    leading: tokenAt(LINE_HEIGHT),
+    tracking: tokenAt(LETTER_SPACING),
+    typeface: faced.typeface,
+    weight: faced.weight,
     measure: null,
     lines: null,
     trim: null,
   }
-  return [type]
+  return statesType(type) ? [...departures, type] : departures
 }
 
 export const BORDER_RADIUS = 'border-radius'

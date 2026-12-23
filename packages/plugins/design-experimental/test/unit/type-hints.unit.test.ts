@@ -40,7 +40,17 @@ describe('a typography the design states is read against the type the page rende
     containerQueries: false,
   }
 
-  const designed = (size: number, family: string = 'Inter') => {
+  type Stated = {
+    readonly size: number
+    readonly family?: string
+    readonly weight?: number | null
+    readonly lineHeight?: number | null
+    readonly letterSpacing?: number | null
+  }
+
+  const designed = (stated: Stated) => {
+    const size = stated.size
+    const family = stated.family ?? 'Inter'
     const line: FomNode = {
       key: 'line',
       fingerprint: null,
@@ -52,10 +62,10 @@ describe('a typography the design states is read against the type the page rende
         case: 'original',
         typography: {
           family,
-          weight: 400,
+          weight: stated.weight === undefined ? 400 : stated.weight,
           size,
-          lineHeight: size,
-          letterSpacing: 0,
+          lineHeight: stated.lineHeight === undefined ? size : stated.lineHeight,
+          letterSpacing: stated.letterSpacing === undefined ? 0 : stated.letterSpacing,
           capHeight: 0,
           baseline: 0,
         },
@@ -153,14 +163,10 @@ describe('a typography the design states is read against the type the page rende
     standing: {state: 'matched', edge, runs: 2},
   })
 
-  const read = (input: {
-    readonly size: number
-    readonly properties: Readonly<Record<string, string>>
-    readonly family?: string
-  }) => {
+  const read = (input: Stated & {readonly properties: Readonly<Record<string, string>>}) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
-    const design = designed(input.size, input.family)
+    const design = designed(input)
     const cssom = styled(input.properties)
     const measured: Measured = {
       width: 1280,
@@ -329,6 +335,91 @@ describe('a typography the design states is read against the type the page rende
 
     expect(built.hints).toEqual([])
     expect(built.deltas).toEqual([])
+  })
+
+  it('reads the weight the design states, including the one Figma bakes into the family name, and reports a departure only where both sides state one', () => {
+    const PAGE: Readonly<Record<string, string>> = {
+      'font-size': '0.875rem',
+      'font-family': 'Inter',
+      'font-weight': '400',
+    }
+    const baked = read({size: 14, family: 'Inter:Medium', weight: null, properties: PAGE})
+
+    expect(
+      baked.hints,
+      'the design states its weight in the one word Figma bakes into the family name, and Medium is 500 where the page renders 400',
+    ).toMatchObject([{kind: 'type', token: null, typeface: null, weight: '500'}])
+    expect(baked.deltas).toMatchObject([{honoured: 'violated', observed: '400', pair: {left: {key: '0:2'}}}])
+
+    expect(
+      read({size: 14, family: 'Inter:Medium', weight: 700, properties: PAGE}).hints,
+      'a weight the design states outright is the weight, and the baked style never overwrites it',
+    ).toMatchObject([{weight: '700'}])
+
+    expect(
+      read({size: 14, family: 'Inter:Italic', weight: null, properties: PAGE}).hints,
+      'a slant is no weight, so a family baked with one states nothing for this channel to compare',
+    ).toEqual([])
+
+    expect(
+      read({
+        size: 14,
+        family: 'Inter:Medium',
+        weight: null,
+        properties: {'font-size': '0.875rem', 'font-family': 'Inter'},
+      }).hints,
+      'and a weight the page never renders leaves nothing to depart from, rather than a difference against nothing',
+    ).toEqual([])
+  })
+
+  it('compares the leading and the tracking in one unit, and says nothing of a page value it cannot bring into that unit', () => {
+    const departing = read({
+      size: 14,
+      lineHeight: 14,
+      properties: {'font-size': '0.875rem', 'font-family': 'Inter', 'line-height': '24px'},
+    })
+
+    expect(
+      departing.hints,
+      'the leading departs where the size does not, so the hint names the step the project has for the leading alone',
+    ).toMatchObject([{kind: 'type', token: null, leading: {token: '--text-sm', as: 'var(--text-sm)'}, tracking: null}])
+    expect(departing.deltas).toMatchObject([{honoured: 'violated', observed: '24px', pair: {left: {key: '0:2'}}}])
+
+    expect(
+      read({
+        size: 16,
+        lineHeight: 24,
+        properties: {'font-size': '16px', 'font-family': 'Inter', 'line-height': '1.5'},
+      }).hints,
+      'a unitless leading is a multiple of the size the page renders, which is the 24 pixels the design states',
+    ).toEqual([])
+
+    expect(
+      read({
+        size: 16,
+        letterSpacing: -0.32,
+        properties: {'font-size': '16px', 'font-family': 'Inter', 'letter-spacing': '-0.02em'},
+      }).hints,
+      'and an em tracking is a multiple of that same size',
+    ).toEqual([])
+
+    expect(
+      read({
+        size: 14,
+        lineHeight: 14,
+        properties: {'font-size': '0.875rem', 'font-family': 'Inter', 'line-height': '0'},
+      }).hints,
+      'a bare zero is zero in every unit, so a reset leading is read and compared rather than passed over',
+    ).toMatchObject([{leading: {token: '--text-sm', as: 'var(--text-sm)'}}])
+
+    expect(
+      read({
+        size: 16,
+        lineHeight: 24,
+        properties: {'font-size': '16px', 'font-family': 'Inter', 'line-height': 'normal'},
+      }).hints,
+      'a normal leading is the face\u2019s own and no number, so there is no one unit to compare it in and nothing is reported',
+    ).toEqual([])
   })
 
   it('says nothing where the page has no type to read, rather than reporting a difference against nothing', () => {

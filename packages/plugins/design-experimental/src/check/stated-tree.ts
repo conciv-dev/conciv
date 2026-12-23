@@ -21,6 +21,7 @@ import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
 import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {LETTER_SPACING, LINE_HEIGHT, readTypeLength} from '../model/typography.js'
 
 const NONE = 0
 
@@ -155,25 +156,34 @@ const statedType = (input: {
   readonly node: FomNode
   readonly style: CssomNode | undefined
 }): readonly Stated[] => {
-  const stated = input.node.text?.typography.size ?? null
+  const typography = input.node.text?.typography
+  if (typography === undefined) return []
   const value = input.style?.properties[FONT_SIZE]
-  const built = value === undefined ? null : readLengthPx(value)
-  if (stated === null || built === null) return []
-  return [
-    {
-      design: input.design,
-      page: input.page,
-      channel: 'length',
-      property: FONT_SIZE,
-      spacing: null,
-      inset: null,
-      size: {design: stated, page: built, read: DECLARED},
-      separation: null,
-      paint: null,
-      words: null,
-      share: null,
-    },
+  const fontSize = value === undefined ? null : readLengthPx(value)
+  const stated: readonly (readonly [string, number | null])[] = [
+    [FONT_SIZE, typography.size],
+    [LINE_HEIGHT, typography.lineHeight],
+    [LETTER_SPACING, typography.letterSpacing],
   ]
+  return stated.flatMap(([property, design]): readonly Stated[] => {
+    const built = readTypeLength({property, value: input.style?.properties[property], fontSize})
+    if (design === null || built === null) return []
+    return [
+      {
+        design: input.design,
+        page: input.page,
+        channel: 'length',
+        property,
+        spacing: null,
+        inset: null,
+        size: {design, page: built, read: DECLARED},
+        separation: null,
+        paint: null,
+        words: null,
+        share: null,
+      },
+    ]
+  })
 }
 
 const statedRadius = (input: {

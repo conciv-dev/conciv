@@ -111,10 +111,13 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     target: {model: 'dom', key: input.page},
     design: {model: 'fom', key: input.design},
     token: input.step ? {token: '--text-lg', as: 'var(--text-lg)'} : null,
+    leading: null,
+    tracking: null,
     typeface: {
       states: {family: KIT_FACE, style: input.style},
       asks: {renders: 'deferred', to: '-apple-system', stack: input.stack},
     },
+    weight: null,
     measure: null,
     lines: null,
     trim: null,

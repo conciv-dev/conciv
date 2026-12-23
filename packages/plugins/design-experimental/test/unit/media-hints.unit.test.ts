@@ -82,7 +82,10 @@ describe('the media hints', () => {
       target: {model: 'dom', key: 'n1'},
       design: {model: 'fom', key: 'n1'},
       token: {token: 'text.display', as: 'text-display'},
+      leading: null,
+      tracking: null,
       typeface: null,
+      weight: null,
       measure: '24ch',
       lines: null,
       trim: 'cap-alphabetic',
@@ -90,7 +93,7 @@ describe('the media hints', () => {
     expect(TypeSchema.safeParse(hint).success).toBe(true)
     expect(
       TypeSchema.safeParse({...hint, token: null}).success,
-      'a type hint that states neither a step nor a typeface states nothing, and is refused',
+      'a type hint that states no step, no leading, no tracking, no typeface and no weight states nothing, and is refused',
     ).toBe(false)
   })
 

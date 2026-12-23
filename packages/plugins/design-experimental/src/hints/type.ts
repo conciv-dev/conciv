@@ -3,7 +3,7 @@ import {RefSchema} from '../model/ref.js'
 import {ChSchema, PercentSchema, TokenSchema} from './amount.js'
 import {RendersSchema, StatedTypefaceSchema} from './typeface.js'
 
-const TYPE_SAYS_SOMETHING = 'a type hint states a step, a typeface, or both'
+const TYPE_SAYS_SOMETHING = 'a type hint states a step, a leading, a tracking, a typeface, a weight, or any of them'
 
 const AngleSchema = z.string().regex(/^-?\d+(\.\d+)?deg$/, 'an angle in degrees, such as 135deg')
 
@@ -19,18 +19,31 @@ const TypefaceSchema = z.strictObject({
 
 export type Typeface = z.infer<typeof TypefaceSchema>
 
+const WeightSchema = z.string().regex(/^\d{1,4}$/, 'a font weight, such as 600')
+
 export const TypeSchema = z
   .strictObject({
     kind: z.literal('type'),
     target: RefSchema,
     design: RefSchema,
     token: TokenSchema.nullable(),
+    leading: TokenSchema.nullable(),
+    tracking: TokenSchema.nullable(),
     typeface: TypefaceSchema.nullable(),
+    weight: WeightSchema.nullable(),
     measure: ChSchema.nullable(),
     lines: LinesAtWidthSchema.nullable(),
     trim: z.enum(['none', 'cap-alphabetic']).nullable(),
   })
-  .refine((type) => type.token !== null || type.typeface !== null, TYPE_SAYS_SOMETHING)
+  .refine(
+    (type) =>
+      type.token !== null ||
+      type.leading !== null ||
+      type.tracking !== null ||
+      type.typeface !== null ||
+      type.weight !== null,
+    TYPE_SAYS_SOMETHING,
+  )
 
 export type Type = z.infer<typeof TypeSchema>
 
