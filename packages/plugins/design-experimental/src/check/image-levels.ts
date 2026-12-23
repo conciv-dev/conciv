@@ -5,6 +5,7 @@ import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {overlapFromTheCorner} from '../raster/compare.js'
 import {CHANNELS, type Pixels} from '../raster/raster.js'
+import {paintedOutside, type PaintedOutside} from './outside.js'
 import type {Compare, Mask, Render} from './renders.js'
 
 export type Level = 'asset' | 'shot' | 'screen'
@@ -16,7 +17,7 @@ type Sized = {readonly width: number; readonly height: number}
 export type Framed = {readonly target: Ref; readonly design: Ref; readonly box: Box}
 
 export type DesignBox =
-  | {readonly states: 'box'; readonly box: Box}
+  | {readonly states: 'box'; readonly box: Box; readonly outside: PaintedOutside}
   | {readonly states: 'nothing'; readonly reason: string}
 
 export type SideFrame = {
@@ -32,7 +33,7 @@ export type PairedFrames = {readonly frames: readonly Framed[]; readonly unmeasu
 export type SideFrames = {readonly frames: readonly SideFrame[]; readonly unmeasured: readonly Ref[]}
 
 export type Cut =
-  | {readonly sides: 'both'; readonly inPage: Box; readonly inDesign: Box}
+  | {readonly sides: 'both'; readonly inPage: Box; readonly inDesign: Box; readonly outside: PaintedOutside}
   | {readonly sides: 'page'; readonly inPage: Box; readonly reason: string}
 
 export type Registered =
@@ -318,6 +319,7 @@ const cutAtItsOwnBox = (input: {readonly inPage: Box; readonly frame: SideFrame}
   return {
     sides: 'both',
     inPage,
+    outside: frame.inDesign.outside,
     inDesign: {
       x: inPage.x + Math.floor(frame.inDesign.box.x) - Math.floor(frame.inPage.x),
       y: inPage.y + Math.floor(frame.inDesign.box.y) - Math.floor(frame.inPage.y),
@@ -671,7 +673,7 @@ export const readSideFrames = (input: {
     const design = readNode(tree, frame.design.key)
     return design === undefined
       ? {states: 'nothing', reason: NODE_UNSTATED}
-      : {states: 'box', box: scaleBox(design.box, origin, input.designScale)}
+      : {states: 'box', box: scaleBox(design.box, origin, input.designScale), outside: paintedOutside(design)}
   }
   return {
     unmeasured: input.paired.unmeasured,
