@@ -167,6 +167,27 @@ const PicturesHeldSchema = z.discriminatedUnion('held', [
 
 export type PicturesHeld = z.infer<typeof PicturesHeldSchema>
 
+export const AssetOpensSchema = z.discriminatedUnion('opens', [
+  z.strictObject({opens: z.literal('file'), path: z.string().min(1)}),
+  z.strictObject({opens: z.literal('reclaimed'), at: z.number().int(), reason: z.string().min(1)}),
+  z.strictObject({opens: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type AssetOpens = z.infer<typeof AssetOpensSchema>
+
+export const PicturesBehindSchema = z.discriminatedUnion('kept', [
+  z.strictObject({
+    kept: z.literal('asked'),
+    from: z.literal('assets'),
+    route: z.string().min(1),
+    revision: z.string().min(1),
+    where: z.string().min(1),
+  }),
+  z.strictObject({kept: z.literal('none'), reason: z.string().min(1)}),
+])
+
+export type PicturesBehind = z.infer<typeof PicturesBehindSchema>
+
 const LookedInsetsSchema = z.strictObject({
   top: z.number(),
   right: z.number(),
@@ -435,6 +456,7 @@ const DepartureSchema = z.strictObject({
   pixels: PixelEvidenceSchema,
   pairing: PairingBehindSchema,
   ballots: BallotsBehindSchema,
+  assets: PicturesBehindSchema,
 })
 
 export type Departure = z.infer<typeof DepartureSchema>

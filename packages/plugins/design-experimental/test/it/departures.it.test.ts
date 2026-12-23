@@ -108,5 +108,38 @@ describe('one entry per departure carries the hint, the verdict, the place and w
     expect(reached.results.map((ballot) => ballot.leftKey)).toEqual(
       reached.results.map(() => departure?.design.key ?? null),
     )
+
+    const asked = departure?.assets
+    expect(
+      asked?.kept,
+      'a departure the check scored names a page node, and a crop is kept under the page node it was cut at, so the entry asks for its own pictures rather than leaving a reader to join digests by hand',
+    ).toBe('asked')
+    if (departure === undefined || asked === undefined || asked.kept !== 'asked') return
+    expect(
+      {from: asked.from, route: asked.route, revision: asked.revision},
+      'it asks the assets table of this route and this revision, which is the query design_query already answers',
+    ).toEqual({from: 'assets', route: ROUTE, revision: departure.ballots.revision})
+    expect(
+      asked.where,
+      'and it asks for the page node the finding was read at, because that is the node a crop is filed under',
+    ).toBe(`picturedNode == ${JSON.stringify(departure.says.answered === 'scored' ? departure.says.page.key : '')}`)
+
+    const pictured = await Effect.runPromise(
+      Effect.gen(function* behind() {
+        const store = yield* MappingStore
+        return yield* store.assetsWhere({route: ROUTE, design: DESIGN, where: asked.where, revision: asked.revision})
+      }).pipe(Effect.provide(corpusSettleServices({project: PROJECT, directory})), Effect.scoped, Effect.orDie),
+    )
+
+    expect(
+      pictured.results.map((row) => row.picturedNode),
+      'the query the entry names answers with the pictures of that one node and of no other, so a reader asking for a finding gets that finding',
+    ).toEqual(pictured.results.map(() => (departure.says.answered === 'scored' ? departure.says.page.key : null)))
+
+    const unscored = record.departures.find((one) => one.says.answered === 'absent')
+    expect(
+      unscored === undefined ? 'none on this target' : unscored.assets.kept,
+      'a finding no pair names a page node for asks for nothing and says why, because a query that would match nothing must not be shaped like one that would',
+    ).toBe(unscored === undefined ? 'none on this target' : 'none')
   })
 })

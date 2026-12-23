@@ -11,6 +11,7 @@ import {
   LABELLED_PLAYGROUND,
   printedGrade,
   readJudgement,
+  realSpan,
   type GradedRun,
 } from '../test/utils/grade/grade.js'
 import {
@@ -97,6 +98,7 @@ const graded = (input: {readonly knobs: unknown; readonly tighten: boolean}): Ef
       ...printedGrade(scored),
       '',
       `the ratchet records ${readReached(ratchet.best)}, and this run reads ${readReached(reachedBy(scored))}`,
+      `the most of that real, once the ambiguous family the judgement split without naming which is folded in: real.most ${String(realSpan(scored).most)}`,
       ...moved.map((one) => `  ${one}`),
       ...(tightening === null
         ? []
