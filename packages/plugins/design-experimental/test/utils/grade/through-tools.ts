@@ -8,6 +8,7 @@ import {Context, Effect, Layer, Ref} from 'effect'
 import {checkScorerLayer} from '../../../src/check/check-scorer.js'
 import {ladderResolverLayer} from '../../../src/resolve/ladder-resolver.js'
 import {PageShots} from '../../../src/services/page-shots.js'
+import {PageWidths} from '../../../src/services/page-widths.js'
 import {imageStoreLayer} from '../../../src/store/images.js'
 import {MappingStore} from '../../../src/services/mapping-store.js'
 import {designCheckTool} from '../../../src/tools/design-check.js'
@@ -22,6 +23,7 @@ import {
   type GetOutput,
 } from '../../../src/tools/schemas.js'
 import {makeTargets} from '../../../src/tools/targets.js'
+import {unreadable} from '../../../src/measure/reading.js'
 import type {BundlerHarvest} from '../../../src/vocabulary/css-harvest.js'
 import {projectVocabularyLayer} from '../../../src/vocabulary/project-vocabulary.js'
 import {corpusSettleServices} from '../corpus-settle.js'
@@ -35,6 +37,14 @@ const GRADE_SESSION = SessionId.make('ses_grade')
 const FIGMA_LINK = 'https://www.figma.com/design'
 
 export type ToolAnswers = {readonly get: GetOutput; readonly check: CheckOutput}
+
+const NO_VIEWPORT =
+  'this run reads recordings, which picture the page at the width they were taken at, so no viewport can be set here'
+
+const pageWidthsThePlaygroundCannotChange = (): PageWidths => ({
+  read: (input) => Effect.fail(unreadable(input.page, NO_VIEWPORT)),
+  put: (input) => Effect.fail(unreadable(input.page, NO_VIEWPORT)),
+})
 
 const openTabs: OpenTabs = {
   byId: (tabId) =>
@@ -75,6 +85,7 @@ const servicesFor = (input: {
       ladderResolverLayer,
       imageStoreLayer(store),
       Layer.succeed(PageShots)(playgroundShots()),
+      Layer.succeed(PageWidths)(pageWidthsThePlaygroundCannotChange()),
       Layer.unwrap(
         Effect.map(Ref.make<BundlerHarvest>(new Map()), (harvest) =>
           projectVocabularyLayer({root: PLAYGROUND_PROJECT, harvest}),
