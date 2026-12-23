@@ -72,9 +72,11 @@ describe('the tool schemas', () => {
       target: {model: 'dom', key: '1'},
       design: {model: 'fom', key: '0:3'},
       box: {x: 0, y: 0, w: 8, h: 5},
+      cut: {sides: 'both', inPage: {x: 0, y: 0, w: 8, h: 5}, inDesign: {x: 2, y: 0, w: 8, h: 5}},
       pixels: 40,
       differing: 3,
       excluded: 0,
+      registered: {put: 'measured', dx: 0, dy: 0, atZero: 12, atOffset: 12},
     }
     expect(
       CheckOutputSchema.safeParse({

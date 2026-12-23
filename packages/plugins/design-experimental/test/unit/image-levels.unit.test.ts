@@ -1,8 +1,10 @@
 import {describe, expect, it} from 'vitest'
 import {
+  A_CROP_IS_UNMARKED,
   readAssetCandidates,
   readImageLevels,
   readPairedFrames,
+  readRegistration,
   readSideFrames,
   readTextRegions,
   sayWhatNoCropWasCutFor,
@@ -590,5 +592,69 @@ describe('three levels of looking attribute a difference to the node whose box o
         loaded: '/art/placeholder.png',
       },
     ])
+  })
+})
+
+describe('a pair says whether its two crops were cut of the same thing, not merely to the same size', () => {
+  const CHANNELS = 4
+  const SIDE = 60
+  const OPAQUE = 255
+  const WHITE = 255
+  const BLACK = 0
+  const NONE = 0
+  const STEP = 1
+  const MARK: Box = {x: 12, y: 10, w: 24, h: 8}
+  const LOWER = 10
+
+  const drawn = (mark: Box | null) => {
+    const data = new Uint8Array(SIDE * SIDE * CHANNELS)
+    for (let y = NONE; y < SIDE; y += STEP)
+      for (let x = NONE; x < SIDE; x += STEP) {
+        const at = (y * SIDE + x) * CHANNELS
+        const inside = mark !== null && x >= mark.x && x < mark.x + mark.w && y >= mark.y && y < mark.y + mark.h
+        data.fill(inside ? BLACK : WHITE, at, at + CHANNELS - STEP)
+        data[at + CHANNELS - STEP] = OPAQUE
+      }
+    return {width: SIDE, height: SIDE, data}
+  }
+
+  const movedDown = (box: Box, by: number): Box => ({...box, y: box.y + by})
+
+  it('answers no offset, and nothing better off it, for two crops cut of the same element', () => {
+    const registered = readRegistration({page: drawn(MARK), design: drawn(MARK)})
+
+    expect(registered.put, 'two crops with edges of their own are measured against each other').toBe('measured')
+    expect(
+      registered.put === 'measured' ? [registered.dx, registered.dy] : null,
+      'the crops of one element sit on one grid, so neither axis is offset',
+    ).toEqual([NONE, NONE])
+    expect(
+      registered.put === 'measured' ? registered.atOffset === registered.atZero : null,
+      'no offset within the window agrees better than none at all',
+    ).toBe(true)
+  })
+
+  it('answers the offset, and a better agreement at it than at none, for two crops whose content sits apart', () => {
+    const registered = readRegistration({page: drawn(MARK), design: drawn(movedDown(MARK, LOWER))})
+
+    expect(
+      registered.put === 'measured' ? registered.dy : null,
+      'the page crop carries its mark where the design crop carries it ten rows lower, and the offset says so',
+    ).toBe(-LOWER)
+    expect(registered.put === 'measured' ? registered.dx : null, 'neither crop is moved across').toBe(NONE)
+    expect(
+      registered.put === 'measured' ? registered.atOffset > registered.atZero : null,
+      'the agreement at that offset is above the agreement at none, which is what names the two misregistered',
+    ).toBe(true)
+  })
+
+  it('says it read nothing, with the reason, where a crop carries no edge of its own, rather than answering an offset of zero', () => {
+    const registered = readRegistration({page: drawn(MARK), design: drawn(null)})
+
+    expect(registered.put, 'a crop with nothing in it is not a crop in register').toBe('unread')
+    expect(
+      registered.put === 'unread' ? registered.reason : '',
+      'the reason says a crop carries no edge, so an offset of zero would claim an agreement nothing was read for',
+    ).toBe(A_CROP_IS_UNMARKED)
   })
 })
