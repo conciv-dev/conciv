@@ -271,4 +271,47 @@ describe('a design is laid out at a width it was not drawn at', () => {
       {key: 'frame', reason: 'frame states no auto-layout, so its 2 children keep the geometry they were drawn with'},
     ])
   })
+
+  it('says a growth the door never carried is unread rather than saying the design states none', () => {
+    const stated = readTree(
+      node(
+        'frame',
+        {x: 0, y: 0, w: 600, h: 80},
+        {
+          autoLayout: row,
+          children: [{...node('one', {x: 0, y: 0, w: 200, h: 40}), sizing: null}],
+        },
+      ),
+    )
+
+    const states = evaluateFomAtWidth({tree: stated, width: 360})
+
+    expect(states.unevaluable).toEqual([
+      {key: 'one', reason: 'one states no sizing, so it keeps the 200x40 it was drawn with'},
+    ])
+
+    const withheld = evaluateFomAtWidth({
+      tree: {
+        ...stated,
+        unread: [
+          {
+            facts: ['sizing'],
+            how: 'uncarried',
+            door: 'the Figma desktop server',
+            call: 'get_design_context',
+            reason: 'this door writes a growth word it is not read for',
+          },
+        ],
+      },
+      width: 360,
+    })
+
+    expect(withheld.unevaluable).toEqual([
+      {
+        key: 'one',
+        reason:
+          'the growth of one is uncarried by the Figma desktop server at get_design_context, so whether it states one is unread rather than none, and it keeps the 200x40 it was drawn with',
+      },
+    ])
+  })
 })

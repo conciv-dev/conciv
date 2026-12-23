@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import type {Axis, Insets, InsetSide, Padding, Size} from '../model/geometry.js'
 import type {AutoLayout, FomGrowth, FomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
+import type {Tree, Unread, UnreadFact} from '../model/tree.js'
 
 export const UnevaluableSchema = z.strictObject({key: z.string().min(1), reason: z.string().min(1)})
 
@@ -20,6 +20,8 @@ type Assigned = {readonly w: number | null; readonly h: number | null}
 type Arrangement = {readonly axis: Axis; readonly wrap: boolean; readonly overflows: boolean}
 
 type Sized = {readonly source: FomNode; readonly placed: FomNode}
+
+type Found = {readonly reasons: Unevaluable[]; readonly growthUnread: Unread | null}
 
 const NONE = 0
 const ONE = 1
@@ -135,9 +137,17 @@ const crossOffsetFor = (align: AutoLayout['align'], room: number): number => {
 const statesNoGrowth = (node: FomNode): boolean =>
   node.sizing === null || (node.sizing.h === null && node.sizing.v === null)
 
-const sayNoSizing = (node: FomNode): Unevaluable => ({
+const GROWTH_FACT: UnreadFact = 'sizing'
+
+const growthUnreadBy = (tree: Tree<FomNode>): Unread | null =>
+  tree.unread?.find((one) => one.facts.includes(GROWTH_FACT)) ?? null
+
+const sayNoSizing = (node: FomNode, unread: Unread | null): Unevaluable => ({
   key: node.key,
-  reason: `${node.name} states no sizing, so it keeps the ${node.box.w}x${node.box.h} it was drawn with`,
+  reason:
+    unread === null
+      ? `${node.name} states no sizing, so it keeps the ${node.box.w}x${node.box.h} it was drawn with`
+      : `the growth of ${node.name} is ${unread.how} by ${unread.door} at ${unread.call}, so whether it states one is unread rather than none, and it keeps the ${node.box.w}x${node.box.h} it was drawn with`,
 })
 
 const sayNoAutoLayout = (node: FomNode): Unevaluable => ({
@@ -167,7 +177,7 @@ const growFills = (input: {
   readonly innerCross: number | null
   readonly gap: number
   readonly align: AutoLayout['align']
-  readonly found: Unevaluable[]
+  readonly found: Found
 }): readonly Sized[] => {
   const main = MAIN[input.axis]
   const cross = CROSS[input.axis]
@@ -230,7 +240,7 @@ const evaluateLaidOut = (input: {
   readonly node: FomNode
   readonly layout: AutoLayout
   readonly assigned: Assigned
-  readonly found: Unevaluable[]
+  readonly found: Found
 }): FomNode => {
   const {node, layout, assigned, found} = input
   const pad = readLaidOutPad(layout.padding)
@@ -277,15 +287,16 @@ const evaluateLaidOut = (input: {
   return {...node, box: {x: NONE, y: NONE, w: size.w, h: size.h}, children}
 }
 
-const evaluate = (node: FomNode, assigned: Assigned, laidOut: boolean, found: Unevaluable[]): FomNode => {
-  if (laidOut && statesNoGrowth(node)) found.push(sayNoSizing(node))
-  if (node.reflow !== null && node.reflow.minChildWidth === null) found.push(sayNoReflowWidth(node))
+const evaluate = (node: FomNode, assigned: Assigned, laidOut: boolean, found: Found): FomNode => {
+  if (laidOut && statesNoGrowth(node)) found.reasons.push(sayNoSizing(node, found.growthUnread))
+  if (node.reflow !== null && node.reflow.minChildWidth === null) found.reasons.push(sayNoReflowWidth(node))
   const layout = node.autoLayout
   if (layout !== null) return evaluateLaidOut({node, layout, assigned, found})
   const size = {w: assigned.w ?? node.box.w, h: assigned.h ?? node.box.h}
-  if (node.children.length > NONE) found.push(sayNoAutoLayout(node))
-  if (node.reflow !== null) found.push(sayReflowWithoutLayout(node))
-  if (node.kind === 'text' && node.reflow === null && size.w !== node.box.w) found.push(sayTextUnreflowed(node, size.w))
+  if (node.children.length > NONE) found.reasons.push(sayNoAutoLayout(node))
+  if (node.reflow !== null) found.reasons.push(sayReflowWithoutLayout(node))
+  if (node.kind === 'text' && node.reflow === null && size.w !== node.box.w)
+    found.reasons.push(sayTextUnreflowed(node, size.w))
   return keepDrawn(node, size)
 }
 
@@ -301,7 +312,7 @@ const firstReasons = (found: readonly Unevaluable[]): readonly Unevaluable[] => 
 }
 
 export const evaluateFomAtWidth = (input: {readonly tree: Tree<FomNode>; readonly width: number}): FomAtWidth => {
-  const found: Unevaluable[] = []
+  const found: Found = {reasons: [], growthUnread: growthUnreadBy(input.tree)}
   const laid = evaluate(input.tree.root, {w: input.width, h: null}, false, found)
   const root = translate(laid, input.tree.root.box.x, input.tree.root.box.y)
   const placed = new Map<string, FomNode>()
@@ -309,5 +320,5 @@ export const evaluateFomAtWidth = (input: {readonly tree: Tree<FomNode>; readonl
   const byKey = Object.fromEntries(
     Object.entries(input.tree.byKey).map(([key, node]): [string, FomNode] => [key, placed.get(node.key) ?? node]),
   )
-  return {tree: {...input.tree, root, byKey}, width: input.width, unevaluable: firstReasons(found)}
+  return {tree: {...input.tree, root, byKey}, width: input.width, unevaluable: firstReasons(found.reasons)}
 }
