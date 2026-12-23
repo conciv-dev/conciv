@@ -244,8 +244,14 @@ const readStroke = (classes: readonly string[], styled: readonly Styled[]): FomS
   return {align: INSIDE, weight, sides: null, paints: readPaints(styled, 'strokes')}
 }
 
-const readFamily = (styled: readonly Styled[]): string =>
-  (valued(styled, 'fontFamily') ?? '').replaceAll("'", '').replaceAll('_', ' ')
+const NAMES_NOTHING = ''
+
+const readFamily = (styled: readonly Styled[]): string | null => {
+  const stated = valued(styled, 'fontFamily')
+  if (stated === null) return UNREAD
+  const named = stated.replaceAll("'", '').replaceAll('"', '').replaceAll('_', ' ').trim()
+  return named === NAMES_NOTHING ? UNREAD : named
+}
 
 const readTypography = (styled: readonly Styled[]): Typography => ({
   family: readFamily(styled),

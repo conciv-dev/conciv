@@ -1,5 +1,5 @@
 export type Typography = {
-  readonly family: string
+  readonly family: string | null
   readonly weight: number | null
   readonly size: number | null
   readonly lineHeight: number | null
