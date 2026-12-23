@@ -19,6 +19,7 @@ import {
 } from './split/analyse.js'
 import type {Lang} from './split/lang.js'
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
+import {bundlerArtefacts, bundlerSpecifier, publishedEnginePath} from '@conciv/types/plugin-layout'
 
 export interface ExperimentalOptions {
   readonly entry?: string
@@ -31,7 +32,7 @@ const DEFAULT_ENTRY = 'src/plugin-experimental.tsx'
 
 const MARKER = 'defineBundlerHook'
 
-const DEFAULT_OUT_FILE = 'dist/plugin-experimental.cjs'
+const DEFAULT_OUT_FILE = publishedEnginePath('bundle')
 
 const HOOKS_MODULE = 'conciv:split-hooks'
 
@@ -43,13 +44,7 @@ const SETUP_QUERY = 'conciv-setup'
 
 const SPLIT_SETUP = '__splitSetup'
 
-const DEFAULT_HOOKS_FILE = 'dist/runtime-entry.js'
-
-const SHARED_HOOKS_FILE = 'dist/runtime-entry-shared.js'
-
-const SHARED_SPECIFIER = './runtime-entry-shared.js'
-
-const DEFAULT_BUNDLER_FILE = 'dist/bundler-hooks.js'
+const SHARED_SPECIFIER = bundlerSpecifier('pageHalfShared')
 
 const PAGE_HOOKS_ENTRY = '__conciv-page-hooks.tsx'
 
@@ -98,8 +93,8 @@ function named(root: string, file: string): string {
   return relative.startsWith('..') ? file : relative
 }
 
-function inlineHooksFile(hooksFile: string): string {
-  return path.join(path.dirname(hooksFile), `${path.basename(hooksFile, '.js')}.inline.js`)
+function halfFile(outDir: string, artefact: keyof typeof bundlerArtefacts): string {
+  return path.join(outDir, bundlerArtefacts[artefact])
 }
 
 function resolvedHere(source: string, id: string): boolean {
@@ -436,8 +431,12 @@ interface Halves {
   readonly bundler: string
 }
 
-async function builtHalves(options: {readonly root: string; readonly engine: Engine}): Promise<Halves | undefined> {
-  const {root} = options
+async function builtHalves(options: {
+  readonly root: string
+  readonly outDir: string
+  readonly engine: Engine
+}): Promise<Halves | undefined> {
+  const {root, outDir} = options
   const {code, file: engine} = options.engine
   const lang = readLang(engine)
   const problem = hooksProblem(code, lang)
@@ -448,7 +447,7 @@ async function builtHalves(options: {readonly root: string; readonly engine: Eng
 
   if (bundler === undefined || !injectsOnPage(code, lang)) return undefined
 
-  const hooksFile = path.resolve(root, DEFAULT_HOOKS_FILE)
+  const hooksFile = halfFile(outDir, 'pageHalf')
   const declared = declaredId(code, lang)
 
   if (declared.problem !== undefined) throw new Error(`${named(root, engine)} ${declared.problem}`)
@@ -464,7 +463,7 @@ async function builtHalves(options: {readonly root: string; readonly engine: Eng
 
   if (sources === undefined || inline === undefined) return undefined
 
-  const bundlerFile = path.resolve(root, DEFAULT_BUNDLER_FILE)
+  const bundlerFile = halfFile(outDir, 'bundlerHalf')
 
   const shared =
     sources.shared === '' ? '' : await buildPageHalf({root, entry: engine, hooksFile, source: sources.shared})
@@ -472,30 +471,24 @@ async function builtHalves(options: {readonly root: string; readonly engine: Eng
   return {
     page: await buildPageHalf({root, entry: engine, hooksFile, source: sources.entry, imports: SHARED_SPECIFIER}),
     shared,
-    inline: await buildPageHalf({root, entry: engine, hooksFile: inlineHooksFile(hooksFile), source: inline}),
+    inline: await buildPageHalf({root, entry: engine, hooksFile: halfFile(outDir, 'pageHalfInline'), source: inline}),
     bundler: await buildBundlerHalf({root, entry: engine, hooksFile: bundlerFile, source: bundler}),
   }
 }
 
-function dropStaleHalves(root: string): void {
-  const hooksFile = path.resolve(root, DEFAULT_HOOKS_FILE)
-
-  rmSync(hooksFile, {force: true})
-  rmSync(path.resolve(root, SHARED_HOOKS_FILE), {force: true})
-  rmSync(inlineHooksFile(hooksFile), {force: true})
-  rmSync(path.resolve(root, DEFAULT_BUNDLER_FILE), {force: true})
+function dropStaleHalves(outDir: string): void {
+  for (const artefact of Object.keys(bundlerArtefacts) as (keyof typeof bundlerArtefacts)[])
+    rmSync(halfFile(outDir, artefact), {force: true})
 }
 
 function emitHalves(context: UnpluginBuildContext, halves: Halves): void {
-  const page = path.basename(DEFAULT_HOOKS_FILE)
-
-  context.emitFile({type: 'asset', fileName: page, source: halves.page})
+  context.emitFile({type: 'asset', fileName: bundlerArtefacts.pageHalf, source: halves.page})
 
   if (halves.shared !== '')
-    context.emitFile({type: 'asset', fileName: path.basename(SHARED_HOOKS_FILE), source: halves.shared})
+    context.emitFile({type: 'asset', fileName: bundlerArtefacts.pageHalfShared, source: halves.shared})
 
-  context.emitFile({type: 'asset', fileName: path.basename(inlineHooksFile(page)), source: halves.inline})
-  context.emitFile({type: 'asset', fileName: path.basename(DEFAULT_BUNDLER_FILE), source: halves.bundler})
+  context.emitFile({type: 'asset', fileName: bundlerArtefacts.pageHalfInline, source: halves.inline})
+  context.emitFile({type: 'asset', fileName: bundlerArtefacts.bundlerHalf, source: halves.bundler})
 }
 
 function emitBundle(context: UnpluginBuildContext, chunks: readonly OutputChunk[], outFile: string): void {
@@ -662,9 +655,10 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
     },
     async buildEnd() {
       const root = path.resolve(path.dirname(found.engine?.file ?? entry), '..')
-      const halves = found.engine === undefined ? undefined : await builtHalves({root, engine: found.engine})
+      const outDir = path.dirname(outFile)
+      const halves = found.engine === undefined ? undefined : await builtHalves({root, outDir, engine: found.engine})
 
-      if (halves === undefined) dropStaleHalves(root)
+      if (halves === undefined) dropStaleHalves(outDir)
       else emitHalves(this, halves)
 
       if (readSource(entry) === undefined) return

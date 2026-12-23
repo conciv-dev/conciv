@@ -30,9 +30,9 @@ describe('the order a plugin\u2019s hooks run in on the page', () => {
       mkdirSync(join(directory, 'dist'), {recursive: true})
       writeFileSync(
         join(directory, 'package.json'),
-        JSON.stringify({name, version: '0.0.0', exports: {'./runtime-entry': './dist/runtime-entry.js'}}),
+        JSON.stringify({name, version: '0.0.0', exports: {'./page-half': './dist/page-half.js'}}),
       )
-      writeFileSync(join(directory, 'dist', 'runtime-entry.js'), pageHooks(record, name, enforce))
+      writeFileSync(join(directory, 'dist', 'page-half.js'), pageHooks(record, name, enforce))
 
       return directory
     })

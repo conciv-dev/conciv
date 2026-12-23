@@ -4,13 +4,8 @@ import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
 import {resolvePackageJSON} from 'pkg-types'
 import type {ConcivConfig} from '@conciv/types/config-types'
+import {bundlerArtefacts, publishedBundlerPath} from '@conciv/types/plugin-layout'
 import {declaredEnforce, evaluatedAfter, type Enforce} from './hooks-order.js'
-
-const PAGE_FILE_NAME = 'runtime-entry.js'
-
-const BUNDLER_FILE_NAME = 'bundler-hooks.js'
-
-const HOOKS_DIR = 'dist'
 
 const WIDGET_PACKAGE = '@conciv/app'
 
@@ -43,11 +38,11 @@ export function hooksSource(file: string): string {
 }
 
 export function inlineHooksPath(file: string): string {
-  return join(dirname(file), `${basename(file, '.js')}.inline.js`)
+  return join(dirname(file), bundlerArtefacts.pageHalfInline)
 }
 
-function hooksFile(directory: string, name: string): Hooks | undefined {
-  const file = join(directory, HOOKS_DIR, name)
+function hooksFile(directory: string, artefact: 'pageHalf' | 'bundlerHalf'): Hooks | undefined {
+  const file = join(directory, publishedBundlerPath(artefact))
 
   if (!existsSync(file)) return undefined
 
@@ -55,8 +50,8 @@ function hooksFile(directory: string, name: string): Hooks | undefined {
 }
 
 function hooksIn(directory: string): PluginHooks {
-  const page = hooksFile(directory, PAGE_FILE_NAME)
-  const bundler = hooksFile(directory, BUNDLER_FILE_NAME)
+  const page = hooksFile(directory, 'pageHalf')
+  const bundler = hooksFile(directory, 'bundlerHalf')
 
   return {page, bundler: bundler === undefined ? undefined : {...bundler, enforce: page?.enforce}}
 }

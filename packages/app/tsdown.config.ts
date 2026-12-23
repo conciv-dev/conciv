@@ -1,5 +1,6 @@
 import {fileURLToPath} from 'node:url'
 import {defineConfig} from 'tsdown'
+import {publishedBundlerPath} from '@conciv/types/plugin-layout'
 import solid from 'unplugin-solid/rolldown'
 
 function pageHalf(name: string): string {
@@ -16,9 +17,9 @@ export default defineConfig({
   copy: [
     {
       from: [
-        pageHalf('dist/runtime-entry.js'),
-        pageHalf('dist/runtime-entry-shared.js'),
-        pageHalf('dist/runtime-entry.inline.js'),
+        pageHalf(publishedBundlerPath('pageHalf')),
+        pageHalf(publishedBundlerPath('pageHalfShared')),
+        pageHalf(publishedBundlerPath('pageHalfInline')),
       ],
     },
   ],

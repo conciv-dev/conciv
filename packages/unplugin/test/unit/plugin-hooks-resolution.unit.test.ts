@@ -2,6 +2,7 @@ import {mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
+import {bundlerArtefacts, publishedOutDir} from '@conciv/types/plugin-layout'
 import {inlineHooksPath, pageHooksFiles} from '../../src/core/hooks-files.js'
 
 describe('finding the file of a plugin that the page loads', () => {
@@ -9,13 +10,13 @@ describe('finding the file of a plugin that the page loads', () => {
     const root = tempDir('hooks-')
     const plugin = (path: string, manifest: object, hooks?: string): string => {
       const directory = join(root, path)
-      mkdirSync(join(directory, 'dist'), {recursive: true})
+      mkdirSync(join(directory, publishedOutDir), {recursive: true})
       writeFileSync(join(directory, 'package.json'), JSON.stringify({name: path, version: '0.0.0', ...manifest}))
-      if (hooks !== undefined) writeFileSync(join(directory, 'dist', 'runtime-entry.js'), hooks)
+      if (hooks !== undefined) writeFileSync(join(directory, publishedOutDir, bundlerArtefacts.pageHalf), hooks)
       return directory
     }
-    const plain = {exports: {'.': './dist/index.js'}}
-    const elsewhere = {exports: {'./runtime-entry': './hooks.js'}}
+    const plain = {exports: {'.': `./${publishedOutDir}/index.js`}}
+    const elsewhere = {exports: {'./page-half': './hooks.js'}}
 
     const files = await pageHooksFiles(
       [
@@ -31,13 +32,13 @@ describe('finding the file of a plugin that the page loads', () => {
     expect(files.map((found) => found.name)).toEqual(['app', 'built-hooks', 'shared-name', 'shared-name-2'])
 
     expect(files.slice(1).map((found) => found.file)).toEqual([
-      join(root, 'built-hooks', 'dist', 'runtime-entry.js'),
-      join(root, 'nested', 'shared-name', 'dist', 'runtime-entry.js'),
-      join(root, 'shared-name', 'dist', 'runtime-entry.js'),
+      join(root, 'built-hooks', publishedOutDir, bundlerArtefacts.pageHalf),
+      join(root, 'nested', 'shared-name', publishedOutDir, bundlerArtefacts.pageHalf),
+      join(root, 'shared-name', publishedOutDir, bundlerArtefacts.pageHalf),
     ])
 
-    expect(inlineHooksPath(join('plugin', 'dist', 'runtime-entry.js'))).toBe(
-      join('plugin', 'dist', 'runtime-entry.inline.js'),
+    expect(inlineHooksPath(join('plugin', publishedOutDir, bundlerArtefacts.pageHalf))).toBe(
+      join('plugin', publishedOutDir, bundlerArtefacts.pageHalfInline),
     )
   })
 })

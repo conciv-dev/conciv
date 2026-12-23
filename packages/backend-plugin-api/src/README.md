@@ -261,16 +261,21 @@ separately published package in `node_modules`: nothing in the user's graph impo
 `isAppModule` (`packages/unplugin/src/core/page-hooks.ts`) excludes `node_modules` on purpose, so our transform never
 sees it. There is no file in the user's project to hang the query on.
 
+The names of these files, and the directory a published plugin keeps them in, are declared once in
+`@conciv/types/plugin-layout` and derived everywhere else, including the specifier a half uses for its sibling. The
+halves were called `runtime-entry*.js` until that declaration existed; quoted output further down this file predates
+the rename.
+
 Which artefact exists for whom, measured against what the engine actually asks for
 (`Host.resolve` answers `server`, `rpc` and `experimental` only, `packages/backend-app-api/src/core/plugin/module.ts`):
 
-| artefact                                      | consumer                                   | bundler involved |
-| --------------------------------------------- | ------------------------------------------ | ---------------- |
-| `index.js`, `rpc.js`                          | the engine, at runtime                     | none             |
-| `plugin-experimental.cjs` and its chunks      | the engine, over its socket                | none             |
-| `runtime-entry.js`, `runtime-entry-shared.js` | the user's bundler, via `@conciv/unplugin` | yes              |
-| `runtime-entry.inline.js`                     | Next's `instrumentation-client`            | yes              |
-| `bundler-hooks.js`                            | the user's bundler, in Node                | yes              |
+| artefact                                 | consumer                                   | bundler involved |
+| ---------------------------------------- | ------------------------------------------ | ---------------- |
+| `index.js`, `rpc.js`                     | the engine, at runtime                     | none             |
+| `plugin-experimental.cjs` and its chunks | the engine, over its socket                | none             |
+| `page-half.js`, `page-half-shared.js`    | the user's bundler, via `@conciv/unplugin` | yes              |
+| `page-half.inline.js`                    | Next's `instrumentation-client`            | yes              |
+| `bundler-hooks.js`                       | the user's bundler, in Node                | yes              |
 
 So three of the four written files exist only for a bundler, which is what makes "split in the user's build" look
 right. What stops it is where the declaration lives after a plugin is published. `engineWithoutHooks` lifts

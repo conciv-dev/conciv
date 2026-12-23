@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
+import {bundlerArtefacts, bundlerSpecifier} from '@conciv/types/plugin-layout'
 import {describe, expect, test} from 'vitest'
 
 describe('the hooks entry the host page loads before its own modules', () => {
@@ -13,14 +14,14 @@ describe('the hooks entry the host page loads before its own modules', () => {
     )
 
   test('it imports nothing but the sibling holding what it reaches, and neither file carries Solid, Effect, zod or a plugin API', () => {
-    const entry = half('runtime-entry.js')
-    const shared = half('runtime-entry-shared.js')
+    const entry = half(bundlerArtefacts.pageHalf)
+    const shared = half(bundlerArtefacts.pageHalfShared)
     const bundled = bundledSources(shared)
 
     expect(bundled.filter((source) => source.includes('/node_modules/'))).not.toEqual([])
     expect(bundledSources(entry).filter((source) => source.endsWith('__conciv-page-hooks.tsx'))).not.toEqual([])
 
-    expect(specifiers(entry)).toEqual(['./runtime-entry-shared.js'])
+    expect(specifiers(entry)).toEqual([bundlerSpecifier('pageHalfShared')])
     expect(specifiers(shared)).toEqual([])
     expect([...shared.matchAll(/(?:^|[;{}\s])import\s*[("'{*]/g)].map((match) => match[0])).toEqual([])
 
