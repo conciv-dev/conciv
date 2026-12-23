@@ -1,11 +1,11 @@
-import {mkdtempSync, readFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
+import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
 import {evlogLoggerLayer} from '@internal/log'
 import {startLogger} from '@internal/log/server'
 import {printedDiff, printedRun, readRunConfig, runConfigured, type RunConfig} from '../test/utils/design-knobs.js'
 import {Effect} from 'effect'
+import {emptyStoreFolder} from './store-folder.js'
 
 const USAGE = [
   'usage: pnpm run design <run.json> [<against.json>]',
@@ -22,19 +22,23 @@ const USAGE = [
 const readConfigFile = (file: string): Effect.Effect<RunConfig, never> =>
   readRunConfig(JSON.parse(readFileSync(file, 'utf8'))).pipe(Effect.orDie)
 
-const scratch = (): string => mkdtempSync(join(tmpdir(), 'design-run-'))
+const RUN_FOLDER = 'run'
+
+const scratch = (config: RunConfig): string =>
+  emptyStoreFolder({of: RUN_FOLDER, named: `${config.target.route}@${config.target.design.node}`})
 
 const printOne = (file: string): Effect.Effect<readonly string[]> =>
   Effect.gen(function* one() {
     const config = yield* readConfigFile(file)
-    return printedRun(yield* Effect.promise(() => runConfigured({config, directory: scratch()})))
+    const directory = scratch(config)
+    return [...printedRun(yield* Effect.promise(() => runConfigured({config, directory}))), `kept under ${directory}`]
   })
 
 const printAgainst = (base: string, challenger: string): Effect.Effect<readonly string[]> =>
   Effect.gen(function* against() {
-    const directory = scratch()
     const one = yield* readConfigFile(base)
     const other = yield* readConfigFile(challenger)
+    const directory = scratch(one)
     const ran = yield* Effect.promise(() => runConfigured({config: one, directory: join(directory, 'base')}))
     const challenged = yield* Effect.promise(() =>
       runConfigured({config: other, directory: join(directory, 'challenger')}),
@@ -47,6 +51,8 @@ const printAgainst = (base: string, challenger: string): Effect.Effect<readonly 
       ...printedRun(challenged).map((line) => `  ${line}`),
       '',
       ...printedDiff({base: ran, challenger: challenged}),
+      '',
+      `kept under ${directory}, the base in base and the challenger in challenger`,
     ]
   })
 
