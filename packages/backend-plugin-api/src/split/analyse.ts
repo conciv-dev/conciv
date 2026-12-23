@@ -1,7 +1,7 @@
 import {parseAst} from 'rolldown/parseAst'
+import {selfContainedHalf, splitHalves} from './compile.js'
+import type {Lang} from './lang.js'
 import {PAGE_HOOKS_GLOBAL} from './page-global.js'
-
-export type Lang = 'js' | 'jsx' | 'ts' | 'tsx'
 
 export type Range = {readonly start: number; readonly end: number}
 
@@ -242,20 +242,6 @@ function expanded(referenced: Iterable<string>, bindings: ReadonlyMap<string, Bi
   }
 
   return kept
-}
-
-function keptSource(code: string, kept: ReadonlySet<string>, bindings: ReadonlyMap<string, Binding>): string[] {
-  const ranges = new Map<number, Range>()
-
-  for (const name of kept) {
-    const range = bindings.get(name)?.range
-
-    if (range !== undefined) ranges.set(range.start, range)
-  }
-
-  return [...ranges.values()]
-    .sort((one, other) => one.start - other.start)
-    .map((range) => code.slice(range.start, range.end))
 }
 
 function parsedDefinition(code: string, lang: Lang) {
@@ -560,15 +546,6 @@ function readHooks(code: string, lang: Lang): Read {
   return enforce === undefined ? injectedIn(code, property) : {problem: enforce}
 }
 
-function keptFor(code: string, body: unknown, nodes: readonly AstNode[]): string[] {
-  const bindings = moduleBindings(body)
-  const referenced = new Set<string>()
-
-  for (const node of nodes) references(node, [new Set()], referenced)
-
-  return keptSource(code, expanded(referenced, bindings), bindings)
-}
-
 export function hooksProblem(code: string, lang: Lang): string | undefined {
   return readHooks(code, lang).problem
 }
@@ -639,24 +616,15 @@ function installedDefinition(parts: Injected, options: {readonly id: string; rea
   ]
 }
 
-function reachedNames(parts: Injected, bindings: ReadonlyMap<string, Binding>): readonly string[] {
-  const referenced = new Set<string>()
-
-  for (const node of parts.nodes) references(node, [new Set()], referenced)
-
-  return [...referenced].filter((name) => bindings.has(name))
-}
-
 export function pageHooksSource(code: string, options: {readonly lang: Lang; readonly id: string}): string | undefined {
   const parts = injectedParts(code, options.lang)
 
   if (parts === undefined) return undefined
 
-  return [
-    ...keptFor(code, parts.program.body, parts.nodes),
-    '',
-    ...installedDefinition(parts, {id: options.id, exported: false}),
-  ].join('\n')
+  return selfContainedHalf(
+    {code, lang: options.lang},
+    installedDefinition(parts, {id: options.id, exported: false}).join('\n'),
+  )
 }
 
 export function pageHalfSources(
@@ -667,28 +635,19 @@ export function pageHalfSources(
 
   if (parts === undefined) return undefined
 
-  const bindings = moduleBindings(parts.program.body)
-  const reached = reachedNames(parts, bindings)
-  const installed = installedDefinition(parts, {id: options.id, exported: true})
-
-  if (reached.length === 0) return {entry: installed.join('\n'), shared: ''}
-
-  const names = reached.join(', ')
-
-  return {
-    entry: [`import {${names}} from ${JSON.stringify(options.shared)}`, '', ...installed].join('\n'),
-    shared: [...keptSource(code, expanded(reached, bindings), bindings), '', `export {${names}}`, ''].join('\n'),
-  }
+  return splitHalves(
+    {code, lang: options.lang},
+    {code: installedDefinition(parts, {id: options.id, exported: true}).join('\n'), shared: options.shared},
+  )
 }
 
 export function bundlerHooksSource(code: string, lang: Lang): string | undefined {
-  const {program} = parsedDefinition(code, lang)
   const {hooks} = readHooks(code, lang)
   const declaration = hooks === undefined ? undefined : readSource(code, hooks.declaration)
 
-  if (hooks === undefined || declaration === undefined) return undefined
+  if (declaration === undefined) return undefined
 
-  return [...keptFor(code, program.body, [hooks.declaration]), '', `export default ${declaration}`, ''].join('\n')
+  return selfContainedHalf({code, lang}, `export default ${declaration}`)
 }
 
 export function injectsOnPage(code: string, lang: Lang): boolean {

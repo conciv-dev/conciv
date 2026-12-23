@@ -201,44 +201,52 @@ For the engine-side host only: `resolve(target)` finds a plugin's `server`, `rpc
 - Built-in skills: the engine's `conciv.skill` plugin adds `conciv` (points the agent at conciv's documentation) and `report` (how to report a conciv issue with the GitHub CLI), at `skill://conciv/SKILL.md` and `skill://report/SKILL.md`. Their text is conciv's own, kept in `skill/conciv.md` and `skill/report.md` beside the plugin. The report skill ends with a snapshot taken when it is registered: conciv's version, Node, the OS and the configured plugins (sorted, or `None found in config`); it has no terminal or shell lines (they would read environment variables, and the snapshot reads none), and no harness line (the harness is chosen per session).
 - Skills are not found by a walk up from the project to more `conciv/` folders, in a managed system directory, or through a `skills` config key (paths and URLs), and nothing rescans on `config.updated` (conciv has no config service). `.claude/skills` and `.agents/skills` are not scanned: the agent CLIs conciv runs load those folders themselves, so listing them again would offer every such skill twice.
 
-### Why the splitter's scope analysis is not a dead-code-elimination pass (`split/analyse.ts`)
+### The halves are a port of TanStack Router's code splitter (`split/compile.ts`)
 
-`analyse.ts` decides which module-level bindings travel with a function lifted out of a definition into a page half:
-a declaration map, a dependency graph, transitive expansion and shadowing tracked while descending. That looks like
-work a published DCE pass should do. Three routes were measured against the fixtures in
-`test/fixtures/bundles/` and all three were rejected; the readout is here so nobody re-derives it.
+`split/compile.ts` is TanStack Router's splitter with our identifiers: it parses the engine module with `@babel/core`,
+drops the `export default Plugin.define(...)`, unwraps the remaining exports
+(`unwrapExportedDeclarations` in `router-utils/src/compiler-helpers.ts`), appends the lifted definition, and runs
+`deadCodeElimination` from `babel-dead-code-elimination` - the same package `packages/router-utils` re-exports and
+`compilers.ts` calls at its lines 838, 1279 and 1373. What survives the sweep is what the injected functions reach.
+The shared sibling is then that module with the lift removed again and an `export {…}` of the surviving bindings,
+built with `t.exportNamedDeclaration` exactly as `compileCodeSplitSharedRoute` does; the entry is the lift plus an
+import of those names, swept again so an unused one goes.
 
-- **Whole module plus the oxc pass already in the pipeline.** `buildPageHalf` runs the half through rolldown with
-  `minify: {compress: true}` and tree-shaking, which is the same oxc minifier `oxc-minify` wraps, so the pass costs
-  nothing extra. Emitting the whole engine module (default export cut, exports stripped) plus the generated
-  `definition` and letting the pass drop the rest **converges on the body**: `hooks-module-scope`'s half comes out
-  byte-identical, all five pinned bindings, same order, same mangled names. It fails on imports. **Rolldown does not
-  drop an unused external import**, with `treeshake.moduleSideEffects` set to `false` or to
-  `(module, external) => !external`:
+An earlier readout in this file said `babel-dead-code-elimination` had the "same gap on imports" as rolldown. That is
+wrong as stated, and the call style is the difference, measured on a module with an unreached `node:fs`:
 
-      hooks-node-import  chunk.imports: ["node:fs", "@conciv/backend-plugin-api/effect"]
+| call                                                       | the unreached import and its binding |
+| ---------------------------------------------------------- | ------------------------------------ |
+| `deadCodeElimination(ast, findReferencedIdentifiers(ast))` | kept                                 |
+| `deadCodeElimination(ast)`                                 | swept                                |
 
-  `@conciv/backend-plugin-api/effect` is unused there once the default export is cut, and survives anyway. Every
-  engine module that declares hooks imports that package by definition - that is where `defineBundlerHook` comes
-  from - so the half build would refuse every plugin with `the host page loads it before conciv exists`, and the
-  refusal the fixture is about (`node:fs cannot be part of ...`) would never fire. A reference to an imported binding
-  survives too, as an effect: `const describes = mentioned` keeps `./mentions.js` alive in
-  `hooks-mentioned-elsewhere`.
+TanStack passes a candidate set because their transform only orphans what it removed; we pass none, because every
+binding in the half has to justify itself. With no candidate set the sweep answers the import question that
+`rolldown`'s tree-shaking would not, so the whole-module route this file previously rejected is the route the halves
+now take.
 
-- **`babel-dead-code-elimination`,** what TanStack Router uses (`packages/router-utils`, and
-  `router-plugin/src/core/code-splitter/compilers.ts`). Same gap on imports, and it costs more: 56-58 ms of cold
-  module load per build process, paid by every plugin whether or not it declares hooks (measured against builds from
-  a deleted `dist` of 2.4-2.6 s for whiteboard and 1.34-1.37 s for viewport), a published babel dependency on this
-  package, a re-drift of the `e2e/*/fixture-lock.yaml` packed fixture locks, and - with its generator, as TanStack
-  uses it - a reprinted engine lift: a parse/generate round-trip of viewport's 92-line entry changes 176 lines.
-- **`oxc-minify`'s DCE as a package.** Not installed, and not needed: it is the pass above, already in the pipeline,
-  with the same import gap.
+Three steps of theirs do not transfer unchanged, and each is a fact about our input, not theirs:
 
-The reason none of them replaces the analysis is in `keptSource`: **import declarations are bindings in that map**,
-so the expansion is simultaneously what drops the imports the lifted function does not reach. Delete the expansion
-and the unreached imports come with it and stay; keep an exact import decision and the binding graph is what answers
-it. The removable set is empty - a measured zero, not an estimate. The refusals are a separate job again: they are
-about what may be in the half's graph at all, and `split.unit.test.ts` asserts each message verbatim.
+- Their `collectLocalBindingsFromStatement` ignores import specifiers, because a shared route keeps its imports as
+  imports. Our sibling has to re-export them: `instrument` from `bippy` is the page plugin's whole half, and without
+  this the entry referenced a name nothing declared and rolldown resolved it to a global.
+- Our engine modules are TypeScript, and a type-only statement holds a value import alive through the sweep
+  (`type PageError = Effect.Error<...>` keeps `effect` in viewport's graph, and the refusal then fires on a module the
+  page never loads). `withoutTypes` drops type-only statements and specifiers before the sweep.
+- `stripUnreferencedTopLevelExpressionStatements` (their line 1280) has to run here too, since a bare top-level call
+  is not a binding and the sweep leaves it.
+
+What the port did **not** remove is the binding graph, because `engineWithoutHooks` still needs it: that one edits the
+engine entry by cutting ranges out of its own text, so the module the engine bundle loads is not reprinted. Reprinting
+it was measured: a parse/generate round-trip of viewport's 92-line entry changes 176 lines. So `moduleBindings`,
+`references` with its descent and `expanded` stay for the engine side, `keptSource` and `keptFor` are gone, and
+`analyse.ts` went 846 -> 805 lines against `compile.ts`'s 195 and `lang.ts`'s 8.
+
+Costs, measured from a deleted `dist`, three runs each: viewport (declares hooks) 1.25-1.26 s before, 1.27-1.33 s
+after; whiteboard (declares none) 2.24-2.30 s before, 2.22-2.29 s after. The page loads the same bytes either way -
+the ported compiler emits halves of the same size as the analysis did, to the byte (viewport 515 + 113,367 and
+113,773 inlined; the page plugin 529 + 5,285 and 5,660). It adds `@babel/core` and `babel-dead-code-elimination` to a
+published package's dependencies.
 
 ### The page half imports a sibling, except where the text has no location (`split/analyse.ts`)
 

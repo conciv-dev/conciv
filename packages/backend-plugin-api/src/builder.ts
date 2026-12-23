@@ -16,8 +16,8 @@ import {
   pageHalfSources,
   pageHooksSource,
   splitSetup,
-  type Lang,
 } from './split/analyse.js'
+import type {Lang} from './split/lang.js'
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
 
 export interface ExperimentalOptions {
