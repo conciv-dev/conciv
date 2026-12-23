@@ -374,10 +374,10 @@ describe('the words a design states are read against the words the page renders'
     readonly whole: string
   }) => scored({says: input.says, case: 'original', page: renderedMixed(input), at: '1'})
 
-  it('carries both strings and names the difference where the page renders words the design does not state', () => {
-    const built = read({says: 'JULIA HUANG', case: 'original', renders: 'Nothing like what it said'})
+  it('carries both strings and names the difference the page renders, says nothing where a transform of the page states the case, reports a truncation and a placeholder as what each is, reads a container against the words of its whole subtree in the order the page renders them, lets an ancestor that renders the stated run answer for a fragment, and leaves a container unread where the page reports fewer letters than the texts under it carry', () => {
+    const differs = read({says: 'JULIA HUANG', case: 'original', renders: 'Nothing like what it said'})
 
-    expect(built.hints).toMatchObject([
+    expect(differs.hints).toMatchObject([
       {
         kind: 'text',
         target: {model: 'dom', key: '1'},
@@ -387,114 +387,115 @@ describe('the words a design states are read against the words the page renders'
         difference: 'different-words',
       },
     ])
-    expect(built.deltas).toMatchObject([
+    expect(differs.deltas).toMatchObject([
       {honoured: 'violated', observed: 'Nothing like what it said', pair: {left: {key: '0:2'}}},
     ])
-  })
 
-  it('says nothing where the design states the case the page renders through a transform of its own', () => {
-    const built = read({says: 'Julia Huang', case: 'upper', renders: 'julia huang'})
+    const transformed = read({says: 'Julia Huang', case: 'upper', renders: 'julia huang'})
 
-    expect(built.hints).toEqual([])
-    expect(built.deltas).toEqual([])
-  })
+    expect(
+      transformed.hints,
+      'the design states the case the page renders through a transform of its own, so the two agree',
+    ).toEqual([])
+    expect(transformed.deltas).toEqual([])
 
-  it('reports a truncation, not a plain difference, where the page renders the stated words cut short', () => {
-    const built = read({says: 'Julia Huang, Lead Designer', case: 'original', renders: 'Julia Huang, Lead…'})
+    const cut = read({says: 'Julia Huang, Lead Designer', case: 'original', renders: 'Julia Huang, Lead…'})
 
-    expect(built.hints).toMatchObject([{difference: 'truncated', renders: 'Julia Huang, Lead…'}])
-    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Julia Huang, Lead…'}])
-  })
-
-  it('says nothing about a node whose design states no text, rather than reporting words against an absence', () => {
-    const built = read({says: null, case: 'original', renders: 'Julia Huang'})
-
-    expect(built.hints).toEqual([])
-    expect(built.deltas).toEqual([])
-  })
-
-  it('reports a placeholder where the page renders nothing and the design states words', () => {
-    const built = read({says: 'Julia Huang', case: 'original', renders: null})
-
-    expect(built.hints).toMatchObject([{difference: 'placeholder', says: 'Julia Huang', renders: ''}])
-    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: ''}])
-  })
-
-  it('says nothing where the element renders the stated words across its children rather than in itself', () => {
-    const built = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Huang', at: '1'})
-
-    expect(built.hints).toEqual([])
-    expect(built.deltas).toEqual([])
-  })
-
-  it('reads a container against the words of its whole subtree, rather than leaving it unread', () => {
-    const built = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Hwang', at: '1'})
-
-    expect(built.hints).toMatchObject([
-      {kind: 'text', says: 'JULIA HUANG', renders: 'Julia Hwang', difference: 'different-words'},
+    expect(cut.hints, 'words cut short are a truncation, not a plain difference').toMatchObject([
+      {difference: 'truncated', renders: 'Julia Huang, Lead…'},
     ])
-    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Julia Hwang'}])
-  })
+    expect(cut.deltas).toMatchObject([{honoured: 'violated', observed: 'Julia Huang, Lead…'}])
 
-  it('says nothing where the pairing lands on one fragment and an ancestor renders the whole stated run', () => {
-    const built = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Huang', at: '3'})
+    const unsaid = read({says: null, case: 'original', renders: 'Julia Huang'})
 
-    expect(built.hints).toEqual([])
-    expect(built.deltas).toEqual([])
-  })
+    expect(unsaid.hints, 'a design that states no text is no absence to report words against').toEqual([])
+    expect(unsaid.deltas).toEqual([])
 
-  it('still reports a difference against the paired fragment where no ancestor renders the stated run', () => {
-    const built = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Hwang', at: '3'})
+    const empty = read({says: 'Julia Huang', case: 'original', renders: null})
 
-    expect(built.hints).toMatchObject([{kind: 'text', renders: 'Hwang', difference: 'different-words'}])
-    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Hwang'}])
-  })
+    expect(empty.hints, 'a page that renders nothing against stated words is a placeholder').toMatchObject([
+      {difference: 'placeholder', says: 'Julia Huang', renders: ''},
+    ])
+    expect(empty.deltas).toMatchObject([{honoured: 'violated', observed: ''}])
 
-  it('reads a container in the order the page renders it, not its own text before its children', () => {
-    const built = readMixed({
+    const across = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Huang', at: '1'})
+
+    expect(across.hints, 'the element renders the stated words across its children rather than in itself').toEqual([])
+    expect(across.deltas).toEqual([])
+
+    const subtree = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Hwang', at: '1'})
+
+    expect(
+      subtree.hints,
+      'and a container is read against the words of its whole subtree, never left unread',
+    ).toMatchObject([{kind: 'text', says: 'JULIA HUANG', renders: 'Julia Hwang', difference: 'different-words'}])
+    expect(subtree.deltas).toMatchObject([{honoured: 'violated', observed: 'Julia Hwang'}])
+
+    const ancestor = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Huang', at: '3'})
+
+    expect(
+      ancestor.hints,
+      'the pairing landed on one fragment and an ancestor renders the whole stated run, which answers for it',
+    ).toEqual([])
+    expect(ancestor.deltas).toEqual([])
+
+    const fragment = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Hwang', at: '3'})
+
+    expect(
+      fragment.hints,
+      'and where no ancestor renders the stated run the difference is still reported against the paired fragment',
+    ).toMatchObject([{kind: 'text', renders: 'Hwang', difference: 'different-words'}])
+    expect(fragment.deltas).toMatchObject([{honoured: 'violated', observed: 'Hwang'}])
+
+    const ordered = readMixed({
       says: 'Artist Redefining Architecture with AI-Driven Design',
       own: 'Artist Redefining with AI-Driven Design',
       inner: 'Architecture',
       whole: 'Artist Redefining Architecture with AI-Driven Design',
     })
 
-    expect(built.hints).toEqual([])
-    expect(built.deltas).toEqual([])
-  })
+    expect(
+      ordered.hints,
+      'a container reads in the order the page renders it, not its own text before its children',
+    ).toEqual([])
+    expect(ordered.deltas).toEqual([])
 
-  it('reads the element against its own text where its only child renders no words of its own', () => {
-    const built = readBroken({
+    const childless = readBroken({
       says: 'Have some questions?',
       own: 'Have some questions?',
       whole: 'Have somequestions?',
       at: '2',
     })
 
-    expect(built.hints).toEqual([])
-    expect(built.deltas).toEqual([])
-  })
+    expect(
+      childless.hints,
+      'an element whose only child renders no words of its own is read against its own text',
+    ).toEqual([])
+    expect(childless.deltas).toEqual([])
 
-  it('joins the readings of the children where a container states nothing of its own', () => {
-    const built = readBroken({
+    const joined = readBroken({
       says: 'Have some questions?',
       own: 'Have some questions?',
       whole: 'Have somequestions?',
       at: '1',
     })
 
-    expect(built.hints).toEqual([])
-    expect(built.deltas).toEqual([])
-  })
+    expect(joined.hints, 'and a container that states nothing of its own joins the readings of its children').toEqual(
+      [],
+    )
+    expect(joined.deltas).toEqual([])
 
-  it('leaves a container unread where the page reports fewer letters than the texts under it carry', () => {
-    const built = readMixed({
+    const short = readMixed({
       says: 'Artist Redefining Architecture with AI-Driven Design',
       own: 'Artist Redefining with AI-Driven Design',
       inner: 'Architecture',
       whole: 'Artist Redefining Architecture with AI-Dri',
     })
 
-    expect(built.hints).toMatchObject([{kind: 'text', difference: 'unread', renders: null}])
-    expect(built.deltas).toMatchObject([{honoured: 'advisory', observed: null}])
+    expect(
+      short.hints,
+      'a page that reports fewer letters than the texts under it carry leaves the container unread, which is not an agreement',
+    ).toMatchObject([{kind: 'text', difference: 'unread', renders: null}])
+    expect(short.deltas).toMatchObject([{honoured: 'advisory', observed: null}])
   })
 })
