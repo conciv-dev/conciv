@@ -109,12 +109,31 @@ describe('the playground is graded through the tools an agent calls, against the
       'predictions: 2 named, 1 named at the wrong node, 2 missed, 1 nobody has judged yet (judged 2/1/3 of 6)',
     )
     expect(printed).toContain('(judged 115)')
-    expect(printed).toContain('unaccounted, which no label covers and a person must judge next: 20')
+    expect(
+      printed,
+      'the typeface departure the document recorded as missed is found at 72 places and each is settled from the design fact and the page fact the finding itself carries, so it is counted rather than discarded for want of a label',
+    ).toContain(
+      'of those, 72 carry no label a person wrote and the grade settles them from the two sides the finding itself states, 72 real and 0 false',
+    )
+    expect(
+      printed,
+      'the verdict is shown with the evidence that settles it, counted once over its places rather than repeated at each',
+    ).toContain(
+      '56 places: a type finding reads real, because the design states Google Sans Regular and the page asks -apple-system, system-ui, Segoe UI, Roboto, Helvetica Neue, Noto Sans, Arial, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji, which defers to -apple-system and never names it',
+    )
+    expect(
+      printed,
+      'the four casing strings the document labelled real read real from their two sides as well, so nothing the grade derives stands against a person here',
+    ).toContain('findings where the evidence reads against the label a person wrote: 0')
+    expect(
+      printed,
+      'the radius and paint findings state a token the finding never resolves against a computed value, which no evidence in them settles, so they stay unjudged rather than being guessed into real',
+    ).toContain('unaccounted, which no label covers and a person must judge next: 10')
     expect(
       printed,
       'five members of the ambiguous family have stopped being reported, and the range is what says which five: the document calls five of the seven false and holds the rest inside its real total without naming which, so a fix that dropped a real member would put real.most under the 85 the assertion above holds to, and it does not',
     ).toContain(
-      "ambiguous 2 reported, of which the document's split puts 0 to 2 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 83 to 85 and false 4 to 6",
+      "ambiguous 2 reported, of which the document's split puts 0 to 2 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 155 to 157 and false 4 to 6",
     )
   })
 

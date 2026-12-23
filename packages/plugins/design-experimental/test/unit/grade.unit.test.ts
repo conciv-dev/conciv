@@ -89,6 +89,52 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     why: 'the design states a colour this project cannot express',
   })
 
+  const SYSTEM_STACK = '-apple-system, system-ui, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif'
+
+  const KIT_FACE = 'Google Sans'
+
+  const UNSEEN_STEP = '9999:2'
+
+  const UNSEEN_CORNERS = '9999:3'
+
+  const CASED_STRING = '2547:17696'
+
+  const typeface = (input: {
+    readonly design: string
+    readonly page: string
+    readonly style: string
+    readonly stack: string
+    readonly step: boolean
+  }): Hint => ({
+    kind: 'type',
+    target: {model: 'dom', key: input.page},
+    design: {model: 'fom', key: input.design},
+    token: input.step ? {token: '--text-lg', as: 'var(--text-lg)'} : null,
+    typeface: {
+      states: {family: KIT_FACE, style: input.style},
+      asks: {renders: 'deferred', to: '-apple-system', stack: input.stack},
+    },
+    measure: null,
+    lines: null,
+    trim: null,
+  })
+
+  const said = (design: string, page: string, renders: string): Hint => ({
+    kind: 'text',
+    target: {model: 'dom', key: page},
+    design: {model: 'fom', key: design},
+    says: 'SEO optimization',
+    renders,
+    difference: 'different-words',
+  })
+
+  const corners = (design: string, page: string): Hint => ({
+    kind: 'radius',
+    target: {model: 'dom', key: page},
+    design: {model: 'fom', key: design},
+    corners: {token: '--radius', as: 'var(--radius)'},
+  })
+
   const pad = (design: string, page: string): Hint => ({
     kind: 'pad',
     target: {model: 'dom', key: page},
@@ -172,6 +218,69 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       printed,
       'a prediction whose evidence this run does not carry is not scored missed, because nothing here judged it',
     ).toContain('4 casing drift in four Pricing 01 feature strings: judged named, reads unjudged')
+  })
+
+  it('settles a finding nobody labelled from the two sides it states, leaves one it cannot read unaccounted rather than real, and reports an evidence reading that goes against a label without applying it', async () => {
+    const judgement = await Effect.runPromise(readJudgement(LABELLED_PLAYGROUND))
+
+    const departures = departuresFrom([
+      departs(
+        typeface({design: NOBODY_HAS_SEEN, page: 'g', style: 'Medium', stack: SYSTEM_STACK, step: false}),
+        NOBODY_HAS_SEEN,
+        'g',
+        SYSTEM_STACK,
+      ),
+      departs(
+        typeface({design: UNSEEN_STEP, page: 'h', style: 'Medium', stack: `${KIT_FACE}, ${SYSTEM_STACK}`, step: true}),
+        UNSEEN_STEP,
+        'h',
+        '18px',
+      ),
+      departs(corners(UNSEEN_CORNERS, 'i'), UNSEEN_CORNERS, 'i', '14px'),
+      departs(said(CASED_STRING, 'j', 'SEO optimization'), CASED_STRING, 'j', 'SEO optimization'),
+    ])
+
+    const grade = gradedAgainst({
+      judgement,
+      runs: [{route: TINTED_ROUTE, width: MOBILE, departures, pictures: NO_PICTURES, compared: NOT_COMPARED}],
+    })
+    const [run] = grade.runs
+
+    expect(
+      run?.derivedReal,
+      'the design states Google Sans and the page asks a stack that never names it, which settles the departure with nobody in the loop',
+    ).toBe(1)
+    expect(
+      run?.real,
+      'the real total carries that derived finding beside the one casing string this run reports, which the document labelled real, and nothing it could not read',
+    ).toBe(2)
+    expect(
+      run?.unaccounted.flatMap((one) => one.seen.map((place) => place.design)),
+      'a face the page does ask for on a finding that states a step as well, and a radius stated as a token the finding never resolves, are both unjudged rather than guessed into real',
+    ).toEqual([UNSEEN_STEP, UNSEEN_CORNERS])
+    expect(
+      run?.contradicted.map((one) => one.design),
+      'the two sides of the casing string agree here, which reads against the real a person wrote for it',
+    ).toEqual([CASED_STRING])
+    expect(
+      run?.derivedFalse,
+      'a reading that goes against a label is reported and never counted, because the label is the authority where it exists',
+    ).toBe(0)
+
+    const printed = printedGrade(grade).join('\n')
+
+    expect(
+      printed,
+      'the derived verdict is printed with the two facts that settle it, counted once over its places',
+    ).toContain(
+      `1 places: a type finding reads real, because the design states ${KIT_FACE} Medium and the page asks ${SYSTEM_STACK}, which defers to -apple-system and never names it, at ${NOBODY_HAS_SEEN}`,
+    )
+    expect(printed).toContain('findings where the evidence reads against the label a person wrote: 1')
+    expect(
+      printed,
+      'an unjudged finding says why nothing settled it, so it is never shaped like one that reads real',
+    ).toContain('unsettled because no rule reads both sides of a radius finding')
+    expect(printed).toContain('unaccounted, which no label covers and a person must judge next: 2')
   })
 
   it('counts a finding a family claims by its kind alone apart from the findings the judgement enumerates, and says what the count is without calling it judged', async () => {
