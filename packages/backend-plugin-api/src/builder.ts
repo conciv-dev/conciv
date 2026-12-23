@@ -32,6 +32,10 @@ const MARKER = 'defineBundlerHook'
 
 const DEFAULT_OUT_FILE = 'dist/plugin-experimental.cjs'
 
+const HOOKS_MODULE = '\0conciv-split-hooks'
+
+const SETUP_MODULE = '\0conciv-split-setup'
+
 const HOOKS_QUERY = 'conciv-hooks'
 
 const SETUP_QUERY = 'conciv-setup'
@@ -181,18 +185,12 @@ function readSource(file: string): string | undefined {
   }
 }
 
-function splitEntry(file: string): string {
-  const hooks = JSON.stringify(`${file}?${HOOKS_QUERY}`)
-  const setup = JSON.stringify(`${file}?${SETUP_QUERY}`)
-  const stub = JSON.stringify(`the conciv app loads this plugin's setup through ${SPLIT_SETUP}`)
-
-  return [
-    `import definition from ${hooks}`,
-    `export const ${SPLIT_SETUP} = () => import(${setup}).then((chunk) => chunk.default.setup)`,
-    `export default {...definition, setup: () => {throw new Error(${stub})}}`,
-    '',
-  ].join('\n')
-}
+const SPLIT_ENTRY = [
+  `import definition from ${JSON.stringify(HOOKS_MODULE)}`,
+  `export const ${SPLIT_SETUP} = () => import(${JSON.stringify(SETUP_MODULE)}).then((chunk) => chunk.default.setup)`,
+  `export default {...definition, setup: () => {throw new Error(${JSON.stringify(`the conciv app loads this plugin's setup through ${SPLIT_SETUP}`)})}}`,
+  '',
+].join('\n')
 
 function typesSource(outFile: string): string {
   const types = path.basename(outFile, '.cjs')
@@ -351,7 +349,7 @@ function bundlePlugin(bundle: BundleBuild, splits: boolean): Plugin {
 
       const setup = splits ? splitSetup(code, readLang(bundle.entry)) : undefined
 
-      if (query !== HOOKS_QUERY) return setup === undefined ? undefined : {code: splitEntry(bundle.entry), map: null}
+      if (query !== HOOKS_QUERY) return setup === undefined ? undefined : {code: SPLIT_ENTRY, map: null}
 
       if (setup === undefined) this.error(`${bundle.entry} no longer declares the setup to split`)
       if (!code.slice(setup.start).startsWith('setup'))
@@ -365,7 +363,7 @@ function bundlePlugin(bundle: BundleBuild, splits: boolean): Plugin {
       if (/^(effect|solid-js|@conciv)\//.test(source))
         this.error(`${source} is not a module the conciv app provides to plugins: ${provided.join(', ')}`)
 
-      return splitQuery(source, bundle.entry) === undefined ? undefined : source
+      return splitTarget(source, bundle.entry) ?? (splitQuery(source, bundle.entry) === undefined ? undefined : source)
     },
     load(id: string) {
       if (splitQuery(id, bundle.entry) === undefined) return undefined
@@ -385,6 +383,12 @@ function splitQuery(id: string, entry: string): string | undefined {
   return readFile(id) === entry ? query : undefined
 }
 
+function splitTarget(source: string, entry: string): string | undefined {
+  if (source === HOOKS_MODULE) return `${entry}?${HOOKS_QUERY}`
+
+  return source === SETUP_MODULE ? `${entry}?${SETUP_QUERY}` : undefined
+}
+
 async function buildBundle(bundle: BundleBuild, splits: boolean): Promise<readonly OutputChunk[]> {
   const output = await build({
     input: bundle.entry,
@@ -400,7 +404,10 @@ async function buildBundle(bundle: BundleBuild, splits: boolean): Promise<readon
       minify: true,
       comments: {legal: false, annotation: true, jsdoc: false},
       entryFileNames: path.basename(bundle.outFile),
-      chunkFileNames: `[name]-[hash]${path.extname(bundle.outFile)}`,
+      chunkFileNames: (chunk: {readonly moduleIds: readonly string[]}) =>
+        chunk.moduleIds.includes(`${bundle.entry}?${SETUP_QUERY}`)
+          ? `${path.basename(bundle.outFile, path.extname(bundle.outFile))}-[hash]${path.extname(bundle.outFile)}`
+          : `[name]-[hash]${path.extname(bundle.outFile)}`,
     },
   })
 
