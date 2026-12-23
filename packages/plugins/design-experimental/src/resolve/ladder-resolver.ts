@@ -83,7 +83,7 @@ const BOUND_DELTA_E = MEASURED_TOLERANCES.color.boundNotationDeltaE2000
 const boundFloor = (input: {readonly property: string; readonly variable: string | null}): string => {
   const {variable, property} = input
   if (variable === null) return UNBOUND_COLOUR
-  return `the design binds ${property} to the variable ${variable}, so the two were compared at ${BOUND_DELTA_E} delta E rather than ${COLOUR_DELTA_E} and they are apart by more than one notation of one token; `
+  return `the design binds ${property} to a variable, so the two were compared at ${BOUND_DELTA_E} delta E rather than ${COLOUR_DELTA_E} and they are apart by more than one notation of one token; `
 }
 
 const NO_COLOUR_TOKENS = 0

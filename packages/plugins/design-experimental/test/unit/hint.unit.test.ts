@@ -12,6 +12,7 @@ describe('the escape valve', () => {
       property: 'rotate',
       px: 23,
       departure: null,
+      variable: null,
       why: 'rotated art positioned off a curve',
     }
     expect(EscapeSchema.safeParse(hint).success).toBe(true)

@@ -181,8 +181,15 @@ const escapes = (input: {
   readonly property: string
   readonly px: number
   readonly departure?: EscapeDeparture | null
+  readonly variable?: string | null
   readonly why: string
-}) => ({kind: 'escape', ...input, departure: input.departure ?? null}) satisfies Escape
+}) =>
+  ({
+    kind: 'escape',
+    ...input,
+    departure: input.departure ?? null,
+    variable: input.variable ?? null,
+  }) satisfies Escape
 
 const authoredCount = (input: {readonly name: string; readonly multiple: number}): string =>
   input.multiple === ONCE ? `var(${input.name})` : `calc(var(${input.name}) * ${input.multiple})`
@@ -905,6 +912,7 @@ const readPaint = (input: {
         property,
         px: resolved.px,
         departure: resolved.departure,
+        variable: fill.variable,
         why: resolved.why,
       }),
     ]
