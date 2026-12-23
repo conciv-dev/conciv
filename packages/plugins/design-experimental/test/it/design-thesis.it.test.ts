@@ -301,6 +301,19 @@ describe('the check reports where the page departs from the design it was built 
     },
   ]
 
+  const SWEPT_ONE_CHANNEL_AT_A_TIME = 'figma4-tagged-nodes at /chal1-figma4'
+
+  type Sweep = {
+    readonly target: Proving
+    readonly channels: readonly Channel[]
+  }
+
+  const SWEEPS: readonly Sweep[] = TARGETS.flatMap((target) =>
+    target.named === SWEPT_ONE_CHANNEL_AT_A_TIME
+      ? target.channels.map((channel) => ({target, channels: [channel]}))
+      : [{target, channels: target.channels}],
+  )
+
   const readOutside = (record: RunRecord): readonly string[] =>
     (record.touched?.outside ?? []).map((move) => `${move.page} ${move.kind}`)
 
@@ -397,9 +410,9 @@ describe('the check reports where the page departs from the design it was built 
     ).toEqual([...CHANNELS].toSorted())
   })
 
-  for (const target of TARGETS)
-    it(`settles ${target.named} as its own baseline, then reports for each of a ${target.channels.join(', a ')} whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched`, async () => {
-      const run = testRun({route: target.route, design: target.design, channels: target.channels})
+  for (const {target, channels} of SWEEPS)
+    it(`settles ${target.named} as its own baseline, then reports for a ${channels.join(', a ')} whether the finding at the node that moved moved with it, and nothing moved outside the subtree the deviation touched`, async () => {
+      const run = testRun({route: target.route, design: target.design, channels})
       const baseline = await baselineDesign({
         project: PROJECT,
         directory: tempDir('design-thesis-baseline-'),
@@ -417,7 +430,7 @@ describe('the check reports where the page departs from the design it was built 
       expect(
         baseline.targets.map((one) => one.channel),
         'every channel this target proves has a design node that states the property it deviates',
-      ).toEqual(target.channels)
+      ).toEqual(channels)
 
       departsNowhere('baseline', baseline)
 
