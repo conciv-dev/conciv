@@ -253,7 +253,7 @@ describe('the check reports where the page departs from the design it was built 
 
   const ESCAPES_INSTEAD: Readonly<Partial<Record<Channel, string>>> = {
     gap: 'a gap whose token the reader scores advisory rather than violated, which is a verdict to settle before a dialect is written for it',
-    fill: 'a fill colour the paint reader answers for, so a dialect names the colour and the paint kind moves, not the fill kind',
+    fill: 'a colour, while the fill kind is about the share a node grows to along its parent flow, so as wired this channel can never move it',
   }
 
   const provenBy = (channel: Channel): Hint['kind'] =>
