@@ -9,6 +9,7 @@ import {createUnplugin, type UnpluginBuildContext, type UnpluginInstance} from '
 import {
   bundlerHooksSource,
   declaredId,
+  declaresBundlerHook,
   engineWithoutHooks,
   hooksProblem,
   injectsOnPage,
@@ -19,17 +20,15 @@ import {
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
 
 export interface ExperimentalOptions {
-  readonly root?: string
   readonly entry?: string
   readonly outFile?: string
-  readonly engine?: string
 }
 
 const provided: readonly string[] = [...pluginSharedModules, ...pluginWindowModules]
 
 const DEFAULT_ENTRY = 'src/plugin-experimental.tsx'
 
-const DEFAULT_ENGINE_ENTRY = 'src/index.ts'
+const MARKER = 'defineBundlerHook'
 
 const DEFAULT_OUT_FILE = 'dist/plugin-experimental.cjs'
 
@@ -408,12 +407,9 @@ async function buildBundle(bundle: BundleBuild, splits: boolean): Promise<readon
   return chunksOf(output.output)
 }
 
-function declaresHooks(engine: string): boolean {
-  try {
-    return injectsOnPage(readFileSync(engine, 'utf8'), readLang(engine))
-  } catch {
-    return false
-  }
+interface Engine {
+  readonly code: string
+  readonly file: string
 }
 
 interface Halves {
@@ -422,12 +418,9 @@ interface Halves {
   readonly bundler: string
 }
 
-async function builtHalves(options: {readonly root: string; readonly engine: string}): Promise<Halves | undefined> {
-  const {root, engine} = options
-  const code = readSource(engine)
-
-  if (code === undefined) return undefined
-
+async function builtHalves(options: {readonly root: string; readonly engine: Engine}): Promise<Halves | undefined> {
+  const {root} = options
+  const {code, file: engine} = options.engine
   const lang = readLang(engine)
   const problem = hooksProblem(code, lang)
 
@@ -501,6 +494,11 @@ function emitBundle(context: UnpluginBuildContext, chunks: readonly OutputChunk[
  * inside the bundler. The author writes no packaging: the format, the chunk names and the modules the app provides are
  * this plugin's business, not theirs.
  *
+ * The engine entry is the module the host bundler hands to `transform` that declares a `defineBundlerHook` call on its
+ * definition, so an author names that entry only to their own bundler and never here; a module that merely imports or
+ * mentions `defineBundlerHook` declares nothing and is not it, and two modules that both declare one fail the build
+ * naming both, because a plugin has one engine definition.
+ *
  * A definition that declares `hooks` is split: the bundle's entry keeps the declarations and exports `__splitSetup`,
  * which the app awaits to get the real `setup` out of its own chunk, so the declarations load without the setup's code.
  * The app provides one copy of Effect, Solid, zod and the plugin APIs, so those stay external and another module of
@@ -520,30 +518,45 @@ function emitBundle(context: UnpluginBuildContext, chunks: readonly OutputChunk[
 export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = createUnplugin<
   ExperimentalOptions | undefined
 >((options = {}) => {
-  const root = options.root ?? process.cwd()
-  const engine = path.resolve(root, options.engine ?? DEFAULT_ENGINE_ENTRY)
-  const entry = path.resolve(root, options.entry ?? DEFAULT_ENTRY)
-  const outFile = path.resolve(root, options.outFile ?? DEFAULT_OUT_FILE)
+  const entry = path.resolve(process.cwd(), options.entry ?? DEFAULT_ENTRY)
+  const outFile = path.resolve(process.cwd(), options.outFile ?? DEFAULT_OUT_FILE)
+  const found: {engine: Engine | undefined} = {engine: undefined}
 
   return {
     name: 'conciv-experimental',
     enforce: 'pre',
     transform(code: string, id: string) {
-      if (path.resolve(readFile(id)) !== engine) return undefined
+      if (!code.includes(MARKER)) return undefined
 
-      const lifted = engineWithoutHooks(code, readLang(engine))
+      const file = path.resolve(readFile(id))
+      const lang = readLang(file)
+
+      if (!declaresBundlerHook(code, lang)) return undefined
+
+      const already = found.engine
+      const cwd = process.cwd()
+
+      if (already !== undefined && already.file !== file)
+        this.error(
+          `${named(cwd, already.file)} and ${named(cwd, file)} both declare a plugin's ${MARKER}, and a plugin has one engine definition`,
+        )
+
+      found.engine = {code, file}
+
+      const lifted = engineWithoutHooks(code, lang)
 
       return lifted === undefined ? undefined : {code: lifted, map: null}
     },
     async buildEnd() {
-      const halves = await builtHalves({root, engine})
+      const root = path.resolve(path.dirname(found.engine?.file ?? entry), '..')
+      const halves = found.engine === undefined ? undefined : await builtHalves({root, engine: found.engine})
 
       if (halves === undefined) dropStaleHalves(root)
       else emitHalves(this, halves)
 
       if (readSource(entry) === undefined) return
 
-      emitBundle(this, await buildBundle({root, entry, outFile}, declaresHooks(engine)), outFile)
+      emitBundle(this, await buildBundle({root, entry, outFile}, found.engine !== undefined), outFile)
     },
   }
 })

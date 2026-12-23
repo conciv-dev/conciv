@@ -121,7 +121,7 @@ Its build with `experimental`, from `apps/examples/tanstack-start/conciv/plugins
 
 ```ts
 import {defineConfig} from 'vite'
-import {experimental} from '@conciv/backend-plugin-api/vite'
+import {experimental} from '@conciv/backend-plugin-api/rolldown'
 
 export default defineConfig({
   publicDir: false,
@@ -292,9 +292,9 @@ leaves it open, and `browserTab` (`packages/frontend-plugin-api/src/host-apis.ts
 `tabs.list`. The engine part reads the open pages with `ctx.browserTabs.list()` or `ctx.browserTabs.byId(tabId)`
 (`packages/backend-plugin-api/src/effect/plugin.ts:52`).
 
-`experimental()` from `@conciv/backend-plugin-api/vite` builds `src/plugin-experimental.tsx` into
+`experimental()` from `@conciv/backend-plugin-api/rolldown` builds `src/plugin-experimental.tsx` into
 `dist/plugin-experimental.cjs` by default; `entry` and `outFile` change both
-(`packages/backend-plugin-api/src/vite.ts:18-22`). The widget provides `effect`, `zod`, `solid-js`,
+(`packages/backend-plugin-api/src/builder.ts:18-21`). The widget provides `effect`, `zod`, `solid-js`,
 `solid-js/web`, `solid-js/store`, `@conciv/client`, `@conciv/frontend-plugin-api`,
 `@conciv/frontend-plugin-api/page`, `@conciv/frontend-plugin-api/grab` and
 `@conciv/protocol/schema/rpc` (`packages/types/src/plugin-modules.ts:1-16`). The build keeps
@@ -382,7 +382,7 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `packages/frontend-plugin-api/src/core.ts`
 - `packages/frontend-plugin-api/src/page.ts`
 - `packages/frontend-plugin-api/src/reactive.ts`
-- `packages/backend-plugin-api/src/vite.ts`
+- `packages/backend-plugin-api/src/builder.ts`
 - `packages/types/src/plugin-modules.ts`
 - `packages/backend-test-utils/src/index.ts`
 - `packages/engine-kit/src/plugin-directory.ts`

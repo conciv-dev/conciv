@@ -9,5 +9,5 @@ export default defineConfig({
   dts: true,
   unbundle: true,
   fixedExtension: false,
-  plugins: [solid(), experimental({root: import.meta.dirname, engine: 'src/page.ts'})],
+  plugins: [solid(), experimental()],
 })

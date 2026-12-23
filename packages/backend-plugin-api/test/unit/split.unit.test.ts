@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {build} from 'rolldown'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
-import {experimental} from '../../src/vite.js'
+import {experimental} from '../../src/rolldown.js'
 
 describe('building a plugin', () => {
   const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/bundles/${name}`, import.meta.url))
@@ -18,29 +18,32 @@ describe('building a plugin', () => {
     return directory
   }
 
-  const emitted = (root: string, options: {entry?: string; engine?: string} = {}) =>
+  const emitted = (root: string, options: {entry?: string} = {}) =>
     build({
-      input: join(root, options.engine ?? 'src/plugin.js'),
+      input: join(root, 'src/plugin.js'),
       cwd: root,
       logLevel: 'silent',
       write: false,
-      plugins: [experimental.rolldown({root, ...options})],
+      plugins: [
+        experimental({
+          entry: join(root, options.entry ?? 'src/plugin-experimental.js'),
+          outFile: join(root, 'dist/plugin-experimental.cjs'),
+        }),
+      ],
       output: {dir: join(root, 'dist'), format: 'es'},
     }).then((output) => new Map(output.output.map((part) => [part.fileName, part])))
 
   const readEmitted = (files: Map<string, {type: string}>, name: string): string => {
     const part = files.get(name)
 
-    return part !== undefined && 'source' in part && typeof part.source === 'string'
-      ? part.source
-      : part !== undefined && 'code' in part && typeof part.code === 'string'
-        ? part.code
-        : ''
+    if (part !== undefined && 'source' in part && typeof part.source === 'string') return part.source
+
+    return part !== undefined && 'code' in part && typeof part.code === 'string' ? part.code : ''
   }
 
   const built = (root: string, entry?: string) => emitted(root, entry === undefined ? {} : {entry})
 
-  const split = (root: string, engine = 'src/plugin.js') => emitted(root, {engine})
+  const split = (root: string) => emitted(root)
 
   it('the browser part builds to a CommonJS entry with its declarations and manifest, a chunk per lazy import, and Solid left to the app', async () => {
     const files = await built(fixture('panel-plugin'), 'src/plugin-experimental.jsx')
@@ -59,8 +62,8 @@ describe('building a plugin', () => {
     })
   })
 
-  it('a declaration the build cannot deliver fails the build, naming the import and the property', async () => {
-    const fails = (name: string, entry?: string) => split(fixture(name), entry)
+  it('a declaration the build cannot deliver, or two of them, fails the build, naming the import, the property or both definitions', async () => {
+    const fails = (name: string) => split(fixture(name))
 
     await expect(fails('hooks-node-import')).rejects.toThrow(
       'node:fs cannot be part of dist/runtime-entry.js: what hooks injects runs in the host page, where no node: module exists',
@@ -92,6 +95,15 @@ describe('building a plugin', () => {
     await expect(fails('hooks-without-id')).rejects.toThrow(
       "src/plugin.js declares a plugin's engine part whose id the build cannot read, so write it there as a string literal",
     )
+
+    const two = await split(fixture('hooks-two-engines')).then(
+      (files) => `resolved ${[...files.keys()].join(', ')}`,
+      (error: unknown) => String(error),
+    )
+
+    expect(two).toContain('src/plugin.js')
+    expect(two).toContain('src/other.js')
+    expect(two).toContain("both declare a plugin's defineBundlerHook, and a plugin has one engine definition")
   })
 
   it('the half the host page loads carries every module binding the injected function reaches', async () => {
@@ -119,7 +131,7 @@ describe('building a plugin', () => {
     writeFileSync(join(root, 'dist/runtime-entry.inline.js'), 'const definition = {}\n')
     writeFileSync(join(root, 'dist/bundler-hooks.js'), 'export default () => {}\n')
 
-    await split(root, 'src/plugin.js')
+    await split(root)
 
     expect(existsSync(join(root, 'dist/runtime-entry.js'))).toBe(false)
     expect(existsSync(join(root, 'dist/runtime-entry.inline.js'))).toBe(false)
@@ -127,15 +139,20 @@ describe('building a plugin', () => {
   })
 
   it('a plugin whose engine part declares hooks loads its declarations without the setup, behind __splitSetup', async () => {
-    const files = await emitted(fixture('hooks-module-scope'), {
-      entry: 'src/plugin-experimental.js',
-      engine: 'src/plugin.js',
-    })
+    const files = await emitted(fixture('hooks-module-scope'), {entry: 'src/plugin-experimental.js'})
     const entry = readEmitted(files, 'plugin-experimental.cjs')
 
     expect(entry).toContain('__splitSetup')
     expect(entry).not.toContain('setup()')
     expect([...files.keys()].filter((name) => /^plugin-experimental-.+\.cjs$/.test(name))).toHaveLength(1)
+  })
+
+  it('a module that only mentions defineBundlerHook is not taken for the engine entry', async () => {
+    const files = await split(fixture('hooks-mentioned-elsewhere'))
+
+    expect(readEmitted(files, 'runtime-entry.js')).toContain('mentioned-elsewhere')
+    expect(readEmitted(files, 'runtime-entry.inline.js')).toContain('mentioned-elsewhere')
+    expect(readEmitted(files, 'bundler-hooks.js')).not.toBe('')
   })
 
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {

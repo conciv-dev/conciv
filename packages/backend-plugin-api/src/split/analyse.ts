@@ -573,6 +573,13 @@ export function hooksProblem(code: string, lang: Lang): string | undefined {
   return readHooks(code, lang).problem
 }
 
+export function declaresBundlerHook(code: string, lang: Lang): boolean {
+  const {program, defined} = parsedDefinition(code, lang)
+  const marker = markerName(program.body)
+
+  return defined !== undefined && marker !== undefined && markedProperty(defined, marker) !== undefined
+}
+
 export function splitSetup(code: string, lang: Lang): Range | undefined {
   const {defined} = parsedDefinition(code, lang)
 

@@ -8,14 +8,8 @@ export default defineConfig([
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: true,
-    exports: {
-      customExports: (exports) => ({
-        ...exports,
-        './plugin-experimental': {types: './dist/plugin-experimental.d.cts', default: './dist/plugin-experimental.cjs'},
-      }),
-    },
     fixedExtension: false,
-    plugins: [experimental({root: import.meta.dirname})],
+    plugins: [experimental()],
   },
   {
     entry: ['src/plugin-experimental.tsx'],
