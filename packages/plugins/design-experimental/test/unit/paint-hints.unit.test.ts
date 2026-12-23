@@ -285,19 +285,19 @@ describe('a colour the design states is read against the colour the page paints'
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
   })
 
-  const WITHIN_ONE_NOTATION: readonly FomPaint[] = [
-    {layer: 'solid', color: {r: 20, g: 20, b: 20, a: 1, token: 'ink/900'}},
-  ]
+  const WITHIN_ONE_NOTATION: readonly FomPaint[] = [{layer: 'solid', color: {r: 20, g: 20, b: 20, a: 1, token: null}}]
+
+  const UNNAMED_PAGE = 'rgb(255, 255, 255)'
 
   it('names the design taking the nearest token as the second step where that token is within one notation of what the design states, while still leaving which side is wrong unestablished', () => {
-    const built = read({fills: WITHIN_ONE_NOTATION, properties: {'background-color': RENDERED}, dialect: SHADCN})
+    const built = read({fills: WITHIN_ONE_NOTATION, properties: {'background-color': UNNAMED_PAGE}, dialect: SHADCN})
 
     const [escaped] = built.hints
     const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
     expect(
       escaped?.kind === 'escape' ? escaped.departure : null,
-      'a token the project happens to hold nearby is no evidence about which side is wrong, so the suspect side is unchanged',
-    ).toMatchObject({renders: RENDERED, suspect: 'undecided'})
+      'a token the project happens to hold near what the design states is no evidence about which side is wrong, so neither side is called the suspect',
+    ).toMatchObject({renders: UNNAMED_PAGE, suspect: 'undecided'})
     expect(
       why,
       'both ways to close the departure are named, because the design taking a token this near is a renaming the reader can weigh against adding one',
@@ -309,7 +309,7 @@ describe('a colour the design states is read against the colour the page paints'
       why,
       'and naming the second step establishes no verdict: which side is wrong is still unestablished',
     ).toContain('which of them is wrong is not established here')
-    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: UNNAMED_PAGE, pair: {left: {key: '0:1'}}}])
   })
 
   it('says nothing about a region the page paints the colour the design states, whether or not the project names it', () => {
