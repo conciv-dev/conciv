@@ -1,6 +1,7 @@
-import type {UnpluginInstance} from 'unplugin'
-import {experimental as builder, type ExperimentalOptions} from './builder.js'
+import {experimental as builder, experimentalExports, type ExperimentalOptions} from './builder.js'
 
-export const experimental: UnpluginInstance<ExperimentalOptions | undefined>['rolldown'] = builder.rolldown
+export function experimental(options?: ExperimentalOptions) {
+  return [builder.rolldown(options), experimentalExports(options)]
+}
 
 export type {ExperimentalOptions}

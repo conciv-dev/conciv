@@ -510,6 +510,62 @@ function carrierConfig(config: CarrierHost, outFile: string) {
   }
 }
 
+const EXPERIMENTAL_EXPORT = './plugin-experimental'
+
+type GeneratedExports = Record<string, unknown>
+
+type ExportsContext = Record<string, unknown>
+
+type CustomExports =
+  | GeneratedExports
+  | ((exports: GeneratedExports, context: ExportsContext) => GeneratedExports | Promise<GeneratedExports>)
+
+export interface ExportsHost {
+  readonly exports?: boolean | {readonly customExports?: CustomExports}
+}
+
+function exportedBundle(outFile: string): GeneratedExports {
+  const bundle = `./${path.relative(process.cwd(), outFile).split(path.sep).join('/')}`
+
+  return {[EXPERIMENTAL_EXPORT]: {types: `${bundle.slice(0, -path.extname(bundle).length)}.d.cts`, default: bundle}}
+}
+
+function contributedExports(existing: CustomExports | undefined, added: GeneratedExports): CustomExports {
+  if (typeof existing !== 'function') return {...added, ...existing}
+
+  return async (exports: GeneratedExports, context: ExportsContext) => ({
+    ...added,
+    ...(await existing(exports, context)),
+  })
+}
+
+function exportsConfig(config: ExportsHost, outFile: string) {
+  if (config.exports === undefined || config.exports === false) return undefined
+
+  const current = config.exports === true ? {} : config.exports
+
+  return {exports: {...current, customExports: contributedExports(current.customExports, exportedBundle(outFile))}}
+}
+
+/**
+ * Contributes this plugin's `./plugin-experimental` export to a tsdown build that generates its package exports, so the
+ * bundle the plugin emits is reachable by its published subpath and no config writes the entry by hand. A build that
+ * generates no exports, or a plugin with no browser entry, contributes nothing.
+ *
+ * @param options - The same options the build plugin takes.
+ * @returns The tsdown plugin that adds the export.
+ */
+export function experimentalExports(options: ExperimentalOptions = {}) {
+  const entry = path.resolve(process.cwd(), options.entry ?? DEFAULT_ENTRY)
+  const outFile = path.resolve(process.cwd(), options.outFile ?? DEFAULT_OUT_FILE)
+
+  return {
+    name: 'conciv-experimental-exports',
+    tsdownConfig: (config: ExportsHost) =>
+      readSource(entry) === undefined ? undefined : exportsConfig(config, outFile),
+  }
+}
+
 /**
  * Builds a conciv plugin, as one plugin for whichever bundler the author already builds with. Added to that build and
  * given nothing else, it lifts the `hooks` declaration out of the engine entry, so the engine bundle carries neither

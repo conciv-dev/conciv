@@ -31,7 +31,11 @@
     "./config": "./dist/config.js",
     "./rpc": "./dist/rpc.js",
     "./test-utils": "./dist/test-utils.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./plugin-experimental": {
+      "types": "./dist/plugin-experimental.d.cts",
+      "default": "./dist/plugin-experimental.cjs"
+    }
   },
   "publishConfig": {
     "access": "public"
