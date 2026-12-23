@@ -33,6 +33,7 @@ type FlatCssom = {
   readonly declarations: readonly Declaration[]
   readonly properties: Readonly<Record<string, string>>
   readonly container: ContainerContext | null
+  readonly variables?: Readonly<Record<string, string>>
 }
 
 export type StatedReply = {
@@ -113,6 +114,7 @@ const statedCssom = (now: FlatCssom, before: FlatCssom | undefined): StatedCssom
       declarations: now.declarations,
       properties: now.properties,
       container: now.container,
+      ...(now.variables === undefined ? {} : {variables: now.variables}),
     }
   const moved = Object.fromEntries(
     Object.entries(now.properties).filter(([name, value]) => before.properties[name] !== value),
@@ -125,6 +127,7 @@ const statedCssom = (now: FlatCssom, before: FlatCssom | undefined): StatedCssom
     ...(Object.keys(moved).length === NOTHING ? {} : {properties: moved}),
     ...(dropped.length === NOTHING ? {} : {dropped}),
     ...(alike(now.container, before.container) ? {} : {container: now.container}),
+    ...(alike(now.variables, before.variables) ? {} : {variables: now.variables}),
   }
   return Object.keys(said).length === KEY_ALONE ? null : said
 }

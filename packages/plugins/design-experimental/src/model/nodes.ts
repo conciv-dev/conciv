@@ -118,6 +118,7 @@ export type CssomNode = Identified & {
   readonly declarations: readonly Declaration[]
   readonly properties: Readonly<Record<string, string>>
   readonly container: ContainerContext | null
+  readonly variables?: Readonly<Record<string, string>>
 }
 
 export const PropShapeSchema = z.strictObject({

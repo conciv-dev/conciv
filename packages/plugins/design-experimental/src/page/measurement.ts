@@ -30,6 +30,8 @@ const DeclarationSchema = z.strictObject({
   authored: z.string(),
   specificity: z.tuple([z.number().int(), z.number().int(), z.number().int()]).readonly(),
   order: z.number().int().nonnegative(),
+  sheet: z.string().min(1).optional(),
+  selector: z.string().min(1).optional(),
 })
 
 const ContainerSchema = z.strictObject({
@@ -79,6 +81,7 @@ export const WholeCssomSchema = z.strictObject({
   declarations: z.array(DeclarationSchema).readonly(),
   properties: z.record(z.string().min(1), z.string()),
   container: ContainerSchema.nullable(),
+  variables: z.record(z.string().min(1), z.string()).optional(),
 })
 
 const StatedCssomSchema = WholeCssomSchema.partial().extend({

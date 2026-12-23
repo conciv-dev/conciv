@@ -40,6 +40,14 @@ export const celLayer = Layer.sync(Cel)(() => {
   } satisfies Cel
 })
 
+export const greps = (input: {
+  readonly row: Readonly<Record<string, unknown>>
+  readonly text: string | undefined
+}): boolean =>
+  input.text === undefined || input.text === ''
+    ? true
+    : JSON.stringify(input.row).toLowerCase().includes(input.text.toLowerCase())
+
 export const matchesRow = (
   cel: Cel,
   program: CelProgram | null,

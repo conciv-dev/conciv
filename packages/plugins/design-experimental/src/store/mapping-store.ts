@@ -29,7 +29,7 @@ import type {RunFacts, RunPairs} from '../model/run.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
-import {Cel, matchesRow, type CelProgram} from './cel.js'
+import {Cel, greps, matchesRow, type CelProgram} from './cel.js'
 import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
 import {keepCheckout, markDormantCheckouts, measuredAgainst, readCheckoutTree, treeValues} from './checkouts.js'
 import {readReclaimedRows, sweepKeptRows} from './keeping.js'
@@ -901,9 +901,6 @@ export const mappingStoreLayer = (project: string) =>
           return {target, program}
         })
 
-      const greps = (row: Readonly<Record<string, unknown>>, text: string | undefined) =>
-        text === undefined || text === '' ? true : JSON.stringify(row).toLowerCase().includes(text.toLowerCase())
-
       const selected = <Row extends Readonly<Record<string, unknown>>>(
         rows: readonly Row[],
         program: CelProgram | null,
@@ -911,7 +908,7 @@ export const mappingStoreLayer = (project: string) =>
       ) =>
         Effect.map(
           Effect.filter(
-            rows.filter((row) => greps(row, input.grep)),
+            rows.filter((row) => greps({row, text: input.grep})),
             (row) => matchesRow(cel, program, row),
           ),
           (kept) => paged(ordered(kept, input.sort), input.limit, input.cursor),

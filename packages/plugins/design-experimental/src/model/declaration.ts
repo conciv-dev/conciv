@@ -8,6 +8,8 @@ export type Declaration = {
   readonly authored: AuthoredForm
   readonly specificity: Specificity
   readonly order: number
+  readonly sheet?: string
+  readonly selector?: string
 }
 
 export type ContainerContext = {readonly name: string | null; readonly type: 'normal' | 'inline-size' | 'size'}

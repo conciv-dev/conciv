@@ -43,7 +43,7 @@ import {Stabiliser} from './services/stabiliser.js'
 import {MappingStore} from './services/mapping-store.js'
 import {Stamper} from './services/stamper.js'
 import {Vocabulary} from './services/vocabulary.js'
-import {celLayer} from './store/cel.js'
+import {Cel, celLayer} from './store/cel.js'
 import {imageStoreLayer} from './store/images.js'
 import {mappingStoreLayer, storeDbLayer} from './store/mapping-store.js'
 import type {SettleServices} from './pairing/settle.js'
@@ -140,7 +140,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       Effect.orElseSucceed(() => null),
     )
   const services: Context.Context<
-    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | ProjectComponents | PageShots | ImageStore
+    SettleServices | CheckScorer | Resolver | Vocabulary | Stamper | ProjectComponents | PageShots | ImageStore | Cel
   > = yield* Layer.build(
     Layer.provideMerge(
       stamperLayer({resolve}),
@@ -186,7 +186,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
     editor.add(designGetTool({services, tabs, targets}))
     editor.add(designCheckTool({services, tabs, targets}))
-    editor.add(designQueryTool({services, targets}))
+    editor.add(designQueryTool({services, tabs, targets}))
     editor.add(designComponentsTool({services}))
   })
 })

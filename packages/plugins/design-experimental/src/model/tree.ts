@@ -12,6 +12,7 @@ const UnreadFactSchema = z.enum([
   'reflow',
   'sizing',
   'constraints',
+  'tokens',
 ])
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>

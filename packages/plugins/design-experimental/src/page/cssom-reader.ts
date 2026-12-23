@@ -12,7 +12,10 @@ type AuthorRule = {
   readonly selectors: readonly string[]
   readonly declared: readonly Declared[]
   readonly order: number
+  readonly sheet: string
 }
+
+type Collecting = {readonly view: View; readonly sheet: string; readonly into: AuthorRule[]}
 
 type RuleKey = {readonly kind: 'id' | 'class' | 'tag'; readonly name: string}
 
@@ -172,6 +175,14 @@ const TRACKED: readonly string[] = [
 
 const INLINE_SPECIFICITY: Specificity = [1, 0, 0]
 
+const STYLE_ELEMENT = 'a style element of this document, number'
+
+const ADOPTED_SHEET = 'a stylesheet this document adopted, number'
+
+const INLINE_SHEET = 'the style attribute of this element'
+
+const INLINE_SELECTOR = 'this element alone'
+
 const NO_MATCH = 0
 
 const CUSTOM = '--'
@@ -232,21 +243,36 @@ const readableRules = (sheet: CSSStyleSheet): readonly CSSRule[] => {
   }
 }
 
-const collectRules = (rules: readonly CSSRule[], view: View, into: AuthorRule[]): void => {
+const collectRules = (rules: readonly CSSRule[], collecting: Collecting): void => {
+  const {view, into} = collecting
   for (const rule of rules) {
     if (rule instanceof view.CSSMediaRule && !view.matchMedia(rule.conditionText).matches) continue
     if (rule instanceof view.CSSStyleRule) {
       const declared = declaredIn(rule.style)
-      if (declared.length > NO_MATCH) into.push({selectors: rule.selectorText.split(','), declared, order: into.length})
+      if (declared.length > NO_MATCH)
+        into.push({
+          selectors: rule.selectorText.split(','),
+          declared,
+          order: into.length,
+          sheet: collecting.sheet,
+        })
     }
-    if (rule instanceof view.CSSGroupingRule) collectRules(Array.from(rule.cssRules), view, into)
+    if (rule instanceof view.CSSGroupingRule) collectRules(Array.from(rule.cssRules), collecting)
   }
+}
+
+const sheetName = (sheet: CSSStyleSheet, at: number): string => {
+  const node = sheet.ownerNode
+  if (sheet.href !== null && sheet.href !== '') return sheet.href
+  if (node instanceof HTMLStyleElement) return `${STYLE_ELEMENT} ${String(at)}`
+  return `${ADOPTED_SHEET} ${String(at)}`
 }
 
 const authorRules = (doc: Document, view: View): readonly AuthorRule[] => {
   const collected: AuthorRule[] = []
   const sheets = [...Array.from(doc.styleSheets), ...doc.adoptedStyleSheets]
-  for (const sheet of sheets) collectRules(readableRules(sheet), view, collected)
+  for (const [at, sheet] of sheets.entries())
+    collectRules(readableRules(sheet), {view, sheet: sheetName(sheet, at), into: collected})
   return collected
 }
 
@@ -264,8 +290,15 @@ const declaredIn = (style: CSSStyleDeclaration): readonly Declared[] => {
   return found
 }
 
-const cascadedFrom = (declared: readonly Declared[], specificity: Specificity, order: number): readonly Declaration[] =>
-  declared.map(({property, value}) => ({property, value, authored: value, specificity, order}))
+type Placed = {
+  readonly specificity: Specificity
+  readonly order: number
+  readonly sheet: string
+  readonly selector: string
+}
+
+const cascadedFrom = (declared: readonly Declared[], placed: Placed): readonly Declaration[] =>
+  declared.map(({property, value}) => ({property, value, authored: value, ...placed}))
 
 const matchedSpecificity = (element: HTMLElement, rule: AuthorRule): Specificity | null => {
   const hit = rule.selectors.map((selector) => selector.trim()).filter((selector) => matches(element, selector))
@@ -354,9 +387,47 @@ const candidateRules = (index: RuleIndex, element: HTMLElement): readonly Author
 const readDeclarations = (element: HTMLElement, index: RuleIndex, inlineOrder: number): readonly Declaration[] => {
   const cascaded = candidateRules(index, element).flatMap((rule) => {
     const specificity = matchedSpecificity(element, rule)
-    return specificity === null ? [] : cascadedFrom(rule.declared, specificity, rule.order)
+    return specificity === null
+      ? []
+      : cascadedFrom(rule.declared, {
+          specificity,
+          order: rule.order,
+          sheet: rule.sheet,
+          selector: rule.selectors.map((selector) => selector.trim()).join(', '),
+        })
   })
-  return [...cascaded, ...cascadedFrom(declaredIn(element.style), INLINE_SPECIFICITY, inlineOrder)]
+  return [
+    ...cascaded,
+    ...cascadedFrom(declaredIn(element.style), {
+      specificity: INLINE_SPECIFICITY,
+      order: inlineOrder,
+      sheet: INLINE_SHEET,
+      selector: INLINE_SELECTOR,
+    }),
+  ]
+}
+
+const VARIABLE = /var\(\s*(--[^\s,)]+)/gu
+
+const namedIn = (declarations: readonly Declaration[]): readonly string[] => [
+  ...new Set(
+    declarations.flatMap((declaration) => [
+      ...(declaration.property.startsWith(CUSTOM) ? [declaration.property] : []),
+      ...Array.from(declaration.value.matchAll(VARIABLE), (found) => found[1] ?? ''),
+    ]),
+  ),
+]
+
+const readVariables = (input: {
+  readonly computed: CSSStyleDeclaration
+  readonly declarations: readonly Declaration[]
+}): Readonly<Record<string, string>> => {
+  const read: Record<string, string> = {}
+  for (const name of namedIn(input.declarations)) {
+    const value = input.computed.getPropertyValue(name).trim()
+    if (value !== '') read[name] = value
+  }
+  return read
 }
 
 const readProperties = (computed: CSSStyleDeclaration): Readonly<Record<string, string>> => {
@@ -389,7 +460,7 @@ export const readCssom: CssomReader = (input) => {
   const keyed = readKeyedElements(input.element)
   if (view === null)
     return {
-      root: {key: keyed.key, fingerprint: null, declarations: [], properties: {}, container: null},
+      root: {key: keyed.key, fingerprint: null, declarations: [], properties: {}, container: null, variables: {}},
       byKey,
     }
   const rules = authorRules(input.element.ownerDocument, view)
@@ -403,7 +474,12 @@ export const readCssom: CssomReader = (input) => {
       properties: readProperties(computed),
       container,
     }
-    const node: CssomNode = {key: one.key, fingerprint: mintFingerprint(content), ...content}
+    const node: CssomNode = {
+      key: one.key,
+      fingerprint: mintFingerprint(content),
+      ...content,
+      variables: readVariables({computed, declarations: content.declarations}),
+    }
     byKey[one.key] = node
     for (const child of one.children) grow(child, container)
     return node

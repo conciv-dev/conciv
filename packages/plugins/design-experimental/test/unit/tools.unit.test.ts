@@ -1,4 +1,6 @@
 import {describe, expect, it} from 'vitest'
+import {QueryOutputSchema} from '../../src/tools/design-query.js'
+import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
 import {CheckInputSchema, CheckOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
 
 describe('the tool schemas', () => {
@@ -249,5 +251,101 @@ describe('what an answer that finished the work it set out to do does and does n
       CheckOutputSchema.safeParse({...finishedOverAThinDoor, unread: []}).success,
       'the same answer over a door that carried everything is the same shape with nothing unread, so a reader tells them apart by unread and never by this flag',
     ).toBe(true)
+  })
+})
+
+describe('the rows design_query answers from tokens', () => {
+  const DECLARATION = {
+    property: 'border-radius',
+    value: 'calc(var(--radius) + 4px)',
+    authored: 'calc(var(--radius) + 4px)',
+    specificity: [0, 1, 0] as const,
+    order: 7,
+    sheet: 'http://localhost:3003/src/styles.css',
+    selector: '.rounded-xl',
+  }
+
+  const DECLARES = {
+    property: '--radius',
+    value: '0.625rem',
+    authored: '0.625rem',
+    specificity: [0, 1, 0] as const,
+    order: 1,
+    sheet: 'http://localhost:3003/src/styles.css',
+    selector: ':root',
+  }
+
+  const measured = (variables: Readonly<Record<string, string>> | undefined) => {
+    const node = {
+      key: '/S0QHjA/ApequQ',
+      fingerprint: null,
+      declarations: [DECLARES, DECLARATION],
+      properties: {},
+      container: null,
+      variables,
+    }
+    return [
+      {
+        width: 1440,
+        interval: {from: 1440, to: 1440, fromEdge: 'range' as const, toEdge: 'range' as const},
+        taken: 'live' as const,
+        cssom: {root: node, byKey: {[node.key]: node}},
+        stamps: [],
+      },
+    ]
+  }
+
+  const UNREACHED = {
+    facts: ['tokens'],
+    door: 'the page',
+    call: 'design-experimental.measure',
+    how: 'unreadable',
+    reason: 'the page was not read, so it names nothing here: the tab is no longer open',
+  }
+
+  it('answers what the page declares and what it uses as separate rows of one source, resolves each at the element the reading resolved it at, says that an element names a property the page does not have rather than leaving it out, and tells a reading that carried no values from a page that never had them', () => {
+    const resolved = readTokenRows({measured: measured({'--radius': '0.625rem'})})
+    const use = resolved.find((row) => row.kind === 'use')
+    const declared = resolved.find((row) => row.kind === 'declared')
+
+    expect(use).toMatchObject({
+      source: 'page',
+      token: '--radius',
+      value: '0.625rem',
+      unresolved: null,
+      property: 'border-radius',
+      declared: 'calc(var(--radius) + 4px)',
+      selector: '.rounded-xl',
+      width: 1440,
+      taken: 'live',
+    })
+    expect(
+      declared,
+      'what the page declares is a row of its own, so counting what this page names takes no second tool and no harvest',
+    ).toMatchObject({kind: 'declared', token: '--radius', value: '0.625rem', selector: ':root'})
+
+    const missing = readTokenRows({measured: measured({})}).filter((row) => row.kind === 'use')
+    expect(
+      missing.map((row) => ({value: row.value, said: row.unresolved})),
+      'an element that names a property the page does not have is a row saying so, which is the finding a token table would hide as agreement',
+    ).toEqual([{value: null, said: expect.stringContaining('the page does not have it here')}])
+
+    const uncarried = readTokenRows({measured: measured(undefined)}).filter((row) => row.kind === 'use')
+    expect(
+      uncarried.map((row) => row.unresolved),
+      'a reading that carried no resolved values says that, which is a different fact from a page that never gave the property one',
+    ).toEqual([expect.stringContaining('carries no resolved value')])
+
+    expect(
+      QueryOutputSchema.safeParse({results: resolved, total: resolved.length, next: null, unread: []}).success,
+      'the rows ride in the same results the other froms answer in',
+    ).toBe(true)
+    expect(
+      QueryOutputSchema.safeParse({results: [], total: 0, next: null, unread: [UNREACHED]}).success,
+      'a page that could not be read answers no rows and names the door that could not read it',
+    ).toBe(true)
+    expect(TokenRowSchema.safeParse({...use, source: 'project'}).success, 'a row names a source this tool reads').toBe(
+      false,
+    )
   })
 })
