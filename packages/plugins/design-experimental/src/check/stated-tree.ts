@@ -166,6 +166,7 @@ const statedType = (input: {
       separation: null,
       paint: null,
       words: null,
+      share: null,
     },
   ]
 }
@@ -195,6 +196,7 @@ const statedRadius = (input: {
         separation: null,
         paint: null,
         words: null,
+        share: null,
       },
     ]
   })
@@ -221,10 +223,46 @@ const statedFixed = (input: {
             separation: null,
             paint: null,
             words: null,
+            share: null,
           },
         ]
       : [],
   )
+
+const AT_LEAST_ONE_PIXEL = 1
+
+const shareOfIts = (input: {readonly node: Box; readonly parent: Box; readonly axis: Axis}): number =>
+  along(input.node, input.axis).size / Math.max(along(input.parent, input.axis).size, AT_LEAST_ONE_PIXEL)
+
+const statedShare = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly dom: DomNode
+  readonly pageParent: DomNode | null
+}): readonly Stated[] => {
+  const axis = input.parent?.autoLayout?.axis
+  if (axis === undefined || input.parent === null || input.pageParent === null) return []
+  return [
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'area',
+      property: FILLED_SHARE,
+      spacing: null,
+      inset: null,
+      size: null,
+      share: {
+        design: shareOfIts({node: input.node.box, parent: input.parent.box, axis}),
+        page: shareOfIts({node: input.dom.box, parent: input.pageParent.box, axis}),
+      },
+      separation: null,
+      paint: null,
+      words: null,
+    },
+  ]
+}
 
 const statedPaint = (input: {
   readonly design: Ref
@@ -248,6 +286,7 @@ const statedPaint = (input: {
       separation: null,
       paint: {design: fill.color, page: built, surface: fill.surface, variable: fill.variable},
       words: null,
+      share: null,
     },
   ]
 }
@@ -276,6 +315,7 @@ const statedStroke = (input: {
       separation: null,
       paint: null,
       words: null,
+      share: null,
     }
     const painted = input.style?.properties[borderColourProperty(side)]
     if (colour === null || painted === undefined || width <= NONE) return [widths]
@@ -292,6 +332,7 @@ const statedStroke = (input: {
         separation: null,
         paint: {design: colour, page: painted, surface: EDGE, variable: readSolidBinding(stroke.paints)},
         words: null,
+        share: null,
       },
     ]
   })
@@ -347,6 +388,7 @@ const statedShadow = (input: {
       separation: null,
       paint: null,
       words: null,
+      share: null,
     },
   ]
 }
@@ -369,6 +411,7 @@ const statedWords = (input: {
       spacing: null,
       inset: null,
       size: null,
+      share: null,
       separation: null,
       paint: null,
       words,
@@ -393,6 +436,7 @@ const statedInsets = (compared: Compared): readonly Stated[] =>
         separation: null,
         paint: null,
         words: null,
+        share: null,
       },
     ]
   })
@@ -414,6 +458,14 @@ export const readStated = (reading: StatedReading): StatedTree => {
       ...statedWords({design: edge.left, page: edge.right, node, dom, parents: pageParents}),
       ...statedStroke({design: edge.left, page: edge.right, node, style}),
       ...statedRadius({design: edge.left, page: edge.right, node, style}),
+      ...statedShare({
+        design: edge.left,
+        page: edge.right,
+        node,
+        parent: designParents.get(edge.left.key) ?? null,
+        dom,
+        pageParent: pageParents.get(edge.right.key) ?? null,
+      }),
       ...statedFixed({
         design: edge.left,
         page: edge.right,
@@ -441,6 +493,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
       separation: null,
       paint: null,
       words: null,
+      share: null,
     }
     const insets = statedInsets({design: edge.left, page: edge.right, node, dom, style, axis})
     return gap.spacing === null ? [...typed, ...insets] : [...typed, gap, ...insets]
@@ -463,6 +516,13 @@ export const scoreAgreements = (tree: StatedTree): Agreements =>
       Object.fromEntries(Object.entries(properties).map(([property, one]) => [property, scoreStated(one)])),
     ]),
   )
+
+export const FILLED_SHARE = 'filled-share'
+
+export type Shares = {readonly design: number; readonly page: number}
+
+export const shareAt = (input: {readonly stated: StatedTree; readonly key: string}): Shares | null =>
+  input.stated.byPage[input.key]?.[FILLED_SHARE]?.share ?? null
 
 export type Lengths = {readonly design: number; readonly page: number}
 

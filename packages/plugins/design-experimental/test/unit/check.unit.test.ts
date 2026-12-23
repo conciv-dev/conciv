@@ -633,6 +633,7 @@ describe('the check reads a built region against the design it came from', () =>
     inset:
       input.property === GAP_PROPERTY ? null : {design: spacedAround(input.design), page: spacedAround(input.page)},
     size: null,
+    share: null,
     separation: null,
     paint: null,
     words: null,
