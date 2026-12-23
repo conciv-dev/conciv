@@ -47,8 +47,42 @@ has never been seen on a real one.
 **`setup` is legitimately absent.** It names no design node, so it is no departure and stays in hints
 alone; the thesis excludes it deliberately.
 
-**`text` is the one to look at first.** A real page full of words emitting no `text` hint at all is
-the least expected zero on this list.
+**`text` is not a zero, and the table above is wrong about it.** It fires on a real page: the
+judgement names `text` eight times and prediction 4's `expressedBy` is `["text"]`, with four findings
+at `/pricing-01@375` on design nodes `2547:17696`, `17699`, `17702` and `17705` — a casing drift,
+scored real. The six answers counted here are pricing-01 at 1440 and pricing-02 at both widths, and
+the route and width where the copy actually differs is not among them. The design states words
+everywhere — 26 TEXT nodes, all carrying `characters` — and `readSays` fires only on a difference, so
+silence at 1440 is the reader behaving correctly.
+
+**That is a flaw in this measurement, not in the plugin**, and it is the kind this document is most
+likely to repeat: a zero here means "not seen in the answers counted", and the answers counted are a
+narrow slice. Treat every zero as a question about the sample before it is a question about the code.
+
+## What the remaining six turned out to be
+
+Traced one at a time, each against the design the page was built from:
+
+| kind      | does the design state it?          | where it stops                       | what it is                                   |
+| --------- | ---------------------------------- | ------------------------------------ | -------------------------------------------- |
+| `media`   | no — 0 IMAGE fills in 111 nodes    | n/a                                  | fixture fact: this page has no images        |
+| `reflow`  | no — 0 nodes state it              | n/a                                  | fixture fact, by construction                |
+| `stroke`  | yes — 23 nodes                     | the comparison, which **agrees**     | the page draws the strokes the design states |
+| `effect`  | yes — 2 shadows, both paired       | the resolver, which **escapes**      | the project names no token for the shadow    |
+| `control` | 4 control-ish names, none matching | `readDesignRole`'s whole-name lookup | a gate no real design passes                 |
+| `setup`   | n/a                                | n/a                                  | names no design node; excluded deliberately  |
+
+`stroke` is the reassuring one and was verified end to end: all 23 survive `readStroke`, 17 of 23 are
+paired, no `border-width` escape appears, so the comparison ran and returned nothing. With
+`lengthPx: 2`, a 1.333px design stroke against a 1px border agrees.
+
+**Two of them are channels proving a shape real pages never have.** `effect` passes in the thesis
+only because a dialect gives it a token, while production reaches the escape tier — the same failure
+as `fill`, in a milder form. `control` is sharper: `readDesignRole` requires the layer name to be an
+exact key in `ROLE_OF_DESIGN_NAME`, the playground's names are `check`, `badge`, `arrow-left`,
+`advance round buttons`, and none matches — `advance round buttons` contains the word and still
+misses, because the lookup is whole-name. The corpus node the channel is proved on is named literally
+`NAV`. So the channel proves against a naming convention real designs do not follow.
 
 ## The other thing in the table
 
