@@ -776,29 +776,41 @@ describe('the check reads a built region against the design it came from', () =>
     container: null,
   }
 
-  const escapeDeltas = (px: number): readonly Delta[] => {
+  const escaped: readonly Hint[] = [
+    {
+      kind: 'escape',
+      target: {model: 'dom', key: '0'},
+      design: {model: 'fom', key: '0:1'},
+      property: 'padding-left',
+      states: {authored: 'nothing-nameable'},
+      built: {authored: 'nothing-nameable'},
+      departure: null,
+      why: 'no token the project names carries what the design states here',
+    },
+  ]
+
+  const escapeDeltas = (stated: StatedTree): readonly Delta[] => {
     const edges = [pairedTo('0:1', '0')]
-    const hints: readonly Hint[] = [
-      {
-        kind: 'escape',
-        target: {model: 'dom', key: '0'},
-        design: {model: 'fom', key: '0:1'},
-        property: 'padding-left',
-        variable: null,
-        px,
-        departure: null,
-        why: 'no token the project names carries this length',
-      },
-    ]
     const built = measure(shorthandStyle)
     return deltaMachine(
-      {hash: 'four', agreements: {}, stated: NO_STATED, hints, observed: [built], pairs: edges, region: REGION},
+      {hash: 'four', agreements: {}, stated, hints: escaped, observed: [built], pairs: edges, region: REGION},
       null,
     ).deltas
   }
 
-  it('reads the padding a style states as the shorthand alone, so the magnitude it asks about is scored and reported rather than left advisory with nothing observed', () => {
-    expect(escapeDeltas(24)).toMatchObject([{hint: {kind: 'escape'}, honoured: 'honoured', observed: '24px'}])
-    expect(escapeDeltas(8)).toMatchObject([{hint: {kind: 'escape'}, honoured: 'violated', observed: '24px'}])
+  it('reads the padding a style states as the shorthand alone, so the length the design states for the side is scored against it and reported rather than left advisory with nothing observed', () => {
+    expect(escapeDeltas(statedLengths({'padding-left': {design: 24, page: 24}}))).toMatchObject([
+      {hint: {kind: 'escape'}, honoured: 'honoured', observed: '24px'},
+    ])
+    expect(escapeDeltas(statedLengths({'padding-left': {design: 8, page: 24}}))).toMatchObject([
+      {hint: {kind: 'escape'}, honoured: 'violated', observed: '24px'},
+    ])
+  })
+
+  it('reports what the page states for an escape whose design side this run did not measure, and leaves the verdict advisory rather than scoring it against a length nobody read', () => {
+    expect(
+      escapeDeltas(NO_STATED),
+      'an escape carries no pixel of its own, so where the stated tree holds no length for its property there is nothing to score it against',
+    ).toMatchObject([{hint: {kind: 'escape'}, honoured: 'advisory', observed: '24px'}])
   })
 })

@@ -251,8 +251,12 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
       }),
     )
 
-    expect(everySide['card']).toEqual({
+    expect(
+      everySide['card'],
+      'the gap answers twice over, once for the grouping it competes in and once for the length the design states for it, which is the length a finding about it is scored against and no longer carries itself',
+    ).toEqual({
       gap: 'differs',
+      'stated-gap': 'differs',
       'padding-top': 'agrees',
       'padding-right': 'agrees',
       'padding-bottom': 'agrees',
@@ -263,7 +267,7 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
       readStated({design: paddedTree(), page: measure([declared('padding-top', '24px')]), mapping: pairs()}),
     )
 
-    expect(oneSide['card']).toEqual({gap: 'differs', 'padding-top': 'agrees'})
+    expect(oneSide['card']).toEqual({gap: 'differs', 'stated-gap': 'differs', 'padding-top': 'agrees'})
     expect(agreementAt({agreements: oneSide, key: 'card', property: 'padding-left'})).toBe('unstated')
     expect(agreementAt({agreements: oneSide, key: 'card', property: 'padding-top'})).toBe('agrees')
   })

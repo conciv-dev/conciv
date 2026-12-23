@@ -4,15 +4,15 @@ import {EscapeSchema} from '../../src/hints/escape.js'
 import {HINT_KINDS, HintSchema} from '../../src/hints/hint.js'
 
 describe('the escape valve', () => {
-  it('takes a pixel with a reason, and a departure that names what the page renders beside the side the answer suspects', () => {
+  it('takes what each side authored with a reason, and a departure that names what the page renders beside the side the answer suspects', () => {
     const hint = {
       kind: 'escape',
       target: {model: 'dom', key: 'n1'},
       design: {model: 'fom', key: 'n1'},
       property: 'rotate',
-      px: 23,
+      states: {authored: 'variable', variable: 'curve/rotation'},
+      built: {authored: 'nothing-nameable'},
       departure: null,
-      variable: null,
       why: 'rotated art positioned off a curve',
     }
     expect(EscapeSchema.safeParse(hint).success).toBe(true)
@@ -31,7 +31,48 @@ describe('the escape valve', () => {
       EscapeSchema.safeParse({...hint, departure: undefined}).success,
       'an escape that never looked at the page says so with null, and never by leaving the field out',
     ).toBe(false)
+    expect(
+      EscapeSchema.safeParse({...hint, states: {authored: 'nothing-nameable'}}).success,
+      'a side that authored nothing a project can name says that, in a shape that carries no value at all',
+    ).toBe(true)
+    expect(
+      EscapeSchema.safeParse({...hint, states: {authored: 'nothing-nameable', px: 368}}).success,
+      'and it carries nothing beside that word, so no reader finds a measurement folded into the miss',
+    ).toBe(false)
   })
+
+  it('refuses a pixel, because an escape states what each side authored and the measure is the design to read, not a number to paste', () => {
+    const hint = {
+      kind: 'escape',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      property: 'width',
+      states: {authored: 'nothing-nameable'},
+      built: {authored: 'nothing-nameable'},
+      departure: null,
+      why: 'the project names no size token, so width has none to use',
+    }
+    expect(EscapeSchema.safeParse(hint).success).toBe(true)
+    expect(EscapeSchema.safeParse({...hint, px: 368}).success).toBe(false)
+    expect(EscapeSchema.safeParse({...hint, states: {authored: 'token', token: '--w-368'}}).success).toBe(true)
+  })
+
+  it.each(['px', 'at', 'minChildWidth', 'width'])(
+    'refuses an escape carrying %s, whatever a caller names the pixel it wants to hand over',
+    (field) => {
+      const hint = {
+        kind: 'escape',
+        target: {model: 'dom', key: 'n1'},
+        design: {model: 'fom', key: 'n1'},
+        property: 'width',
+        states: {authored: 'nothing-nameable'},
+        built: {authored: 'nothing-nameable'},
+        departure: null,
+        why: 'the project names no size token, so width has none to use',
+      }
+      expect(EscapeSchema.safeParse({...hint, [field]: 368}).success).toBe(false)
+    },
+  )
 
   it.each(['', '   ', '\n'])('refuses a reason of %j', (why) => {
     const hint = {
@@ -39,22 +80,10 @@ describe('the escape valve', () => {
       target: {model: 'dom', key: 'n1'},
       design: {model: 'fom', key: 'n1'},
       property: 'rotate',
-      px: 23,
+      states: {authored: 'nothing-nameable'},
+      built: {authored: 'nothing-nameable'},
       departure: null,
       why,
-    }
-    expect(EscapeSchema.safeParse(hint).success).toBe(false)
-  })
-
-  it.each([Number.NaN, Number.POSITIVE_INFINITY])('refuses px of %s', (px) => {
-    const hint = {
-      kind: 'escape',
-      target: {model: 'dom', key: 'n1'},
-      design: {model: 'fom', key: 'n1'},
-      property: 'rotate',
-      px,
-      departure: null,
-      why: 'x',
     }
     expect(EscapeSchema.safeParse(hint).success).toBe(false)
   })
@@ -79,7 +108,7 @@ describe('the vocabulary', () => {
     const withNumber = files.filter((file, index) => sources[index]?.includes('z.number(') === true)
     expect(
       withNumber.toSorted(),
-      'escape states a value no token names and reflow states a width; painted-by states how many levels above the painter sits, which is a structural count rather than an amount the design measured',
-    ).toEqual(['escape.ts', 'painted-by.ts', 'reflow.ts'])
+      'painted-by states how many levels above the painter sits, which is a structural count rather than an amount the design measured; no other arm admits a number at all, so no finding hands a reader a pixel to paste into the page it is about',
+    ).toEqual(['painted-by.ts'])
   })
 })

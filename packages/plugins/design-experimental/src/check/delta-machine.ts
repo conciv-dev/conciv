@@ -9,7 +9,6 @@ import {
   BORDER_RADIUS,
   cornerProperty,
   FIXED_AXES,
-  fitsEveryChild,
   FONT_SIZE,
   readArrangement,
   readBleedEdge,
@@ -36,10 +35,14 @@ import {scoreLength} from './spacing-scorer.js'
 import {
   agreementAt,
   BORDER_PROPERTIES,
+  borderWidthProperty,
   BOX_SHADOW_PROPERTY,
+  designLengthAt,
   GAP_PROPERTY,
+  keepsItsSmallestChild,
   lengthAt,
   padProperty,
+  STATED_GAP,
   type Agreements,
   type Lengths,
 } from './stated-tree.js'
@@ -169,11 +172,14 @@ const scoreFlow = (hint: Flow, style: CssomNode): Outcome => {
   return {verdict: axis === hint.axis ? 'honoured' : 'violated', observed: axis, alternatives: AXES}
 }
 
-const scoreReflow = (input: {readonly hint: Reflow; readonly dom: DomNode; readonly style: CssomNode}): Outcome => {
-  const arranges = readArrangement({dom: input.dom, style: input.style})
+const scoreReflow = (input: {
+  readonly hint: Reflow
+  readonly reading: {readonly dom: DomNode; readonly style: CssomNode}
+  readonly keeps: boolean
+}): Outcome => {
+  const arranges = readArrangement({dom: input.reading.dom, style: input.reading.style})
   if (arranges === null) return ABSENT
-  if (fitsEveryChild({dom: input.dom, minChildWidth: input.hint.at}))
-    return {verdict: 'advisory', observed: arranges, alternatives: ONE}
+  if (input.keeps) return {verdict: 'advisory', observed: arranges, alternatives: ONE}
   return {
     verdict: arranges === input.hint.becomes ? 'honoured' : 'violated',
     observed: arranges,
@@ -262,15 +268,40 @@ const scoreBleed = (input: {
 const readFamilyPixels = (style: CssomNode, properties: readonly string[]): number | null =>
   properties.reduce<number | null>((held, property) => readPixels(style.properties[property]) ?? held, null)
 
-const scoreEscape = (hint: Escape, style: CssomNode, extent: number): Outcome => {
+const DESIGN_FAMILY: Readonly<Record<string, readonly string[]>> = {
+  'column-gap': [STATED_GAP, GAP_PROPERTY],
+  'row-gap': [STATED_GAP, GAP_PROPERTY],
+  [GAP_PROPERTY]: [STATED_GAP],
+  [BORDER_RADIUS]: CORNERS.map(cornerProperty),
+  'border-width': INSET_SIDES.map(borderWidthProperty),
+}
+
+const statedDesignLength = (input: {
+  readonly stated: StatedTree
+  readonly target: string
+  readonly property: string
+}): number | null =>
+  [input.property, ...(DESIGN_FAMILY[input.property] ?? [])].reduce<number | null>(
+    (held, property) => held ?? designLengthAt({stated: input.stated, key: input.target, property}),
+    null,
+  )
+
+const scoreEscape = (input: {
+  readonly hint: Escape
+  readonly reading: {readonly style: CssomNode; readonly extent: number}
+  readonly stated: {readonly stated: StatedTree; readonly target: string}
+}): Outcome => {
+  const {hint, reading} = input
   const family = FAMILY[hint.property] ?? [hint.property]
-  if (!declares(style, family)) return ABSENT
-  const px = readFamilyPixels(style, family)
+  if (!declares(reading.style, family)) return ABSENT
+  const px = readFamilyPixels(reading.style, family)
   if (px === null) return ABSENT
+  const design = statedDesignLength({...input.stated, property: hint.property})
+  if (design === null) return {verdict: 'advisory', observed: `${px}px`, alternatives: ONE}
   return {
-    verdict: Math.abs(px - hint.px) <= lengthPx ? 'honoured' : 'violated',
+    verdict: Math.abs(px - design) <= lengthPx ? 'honoured' : 'violated',
     observed: `${px}px`,
-    alternatives: bandsAcross(extent),
+    alternatives: bandsAcross(reading.extent),
   }
 }
 
@@ -578,7 +609,12 @@ const score = (input: {
   if (hint.kind === 'painted-by') return scorePaintedBy(hint, style)
   if (hint.kind === 'media') return scoreMedia(hint, style)
   if (hint.kind === 'bleed') return scoreBleed({hint, dom, tree: input.measured.dom, extent})
-  if (hint.kind === 'reflow') return scoreReflow({hint, dom, style})
+  if (hint.kind === 'reflow')
+    return scoreReflow({
+      hint,
+      reading: {dom, style},
+      keeps: keepsItsSmallestChild({stated: input.stated, key: input.target}),
+    })
   if (hint.kind === 'size')
     return laidOut({
       agreements: input.agreements,
@@ -594,7 +630,7 @@ const score = (input: {
     const axis = axisNamed(hint.property)
     if (axis !== null)
       return laidOut({agreements: input.agreements, target: input.target, style, dom, axes: [axis], extent})
-    return scoreEscape(hint, style, extent)
+    return scoreEscape({hint, reading: {style, extent}, stated: {stated: input.stated, target: input.target}})
   }
   return scoreStated({
     hint,

@@ -217,10 +217,18 @@ describe('a size the design fixes is read against the box the page lays out, and
     expect(unread.deltas).toEqual([])
   })
 
-  it('states a fixed size no token names through the escape beside it, and scores that escape against the box the page laid out rather than a width the page never declared', () => {
+  it('states a fixed size no token names through the escape beside it, saying that neither side authored a step, and scores that escape against the box the page laid out rather than a width the page never declared', () => {
     const built = read({states: {x: 0, y: 0, w: 251, h: 24}, lays: LAYS_279_BY_24, sizing: FIXED_BOTH})
 
-    expect(built.hints).toMatchObject([{kind: 'escape', property: 'width', px: 251, departure: null}])
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'escape',
+        property: 'width',
+        states: {authored: 'nothing-nameable'},
+        built: {authored: 'nothing-nameable'},
+        departure: null,
+      },
+    ])
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: '279px laid out'}])
   })
 
