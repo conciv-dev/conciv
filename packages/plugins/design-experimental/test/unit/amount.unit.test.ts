@@ -45,7 +45,11 @@ describe('an amount', () => {
     })
 
     const offScale = ladderResolver.resolve({value: {property: 'gap', px: 30}, dialect, unit: null})
-    expect(offScale).toMatchObject({tier: 'escape', px: 30})
+    expect(offScale).toMatchObject({
+      tier: 'escape',
+      states: {authored: 'nothing-nameable'},
+      built: {authored: 'nothing-nameable'},
+    })
     expect(offScale.tier === 'escape' && offScale.why).toContain('--space-3')
 
     const built = `
@@ -169,7 +173,8 @@ describe('an amount', () => {
     })
     expect(ladderResolver.resolve({value: {property: 'gap', px: 8}, dialect: NO_DIALECT, unit: null})).toEqual({
       tier: 'escape',
-      px: 8,
+      states: {authored: 'nothing-nameable'},
+      built: {authored: 'nothing-nameable'},
       why: 'the project names no spacing token and the design has no unit worth proposing, so gap has none to use',
       departure: null,
     })
@@ -189,8 +194,11 @@ describe('an amount', () => {
       multiple: 1,
     })
     const residual = ladderResolver.resolve({value: {property: 'gap', px: 6}, dialect: NO_DIALECT, unit})
-    expect(residual).toMatchObject({tier: 'escape', px: 6})
-    expect(residual.tier === 'escape' && residual.why).toContain('no whole multiple of the 4px unit')
+    expect(residual).toMatchObject({tier: 'escape', states: {authored: 'nothing-nameable'}})
+    expect(
+      residual.tier === 'escape' && residual.why,
+      'the reason says the design states no count of the unit, and never the pixel either side measured',
+    ).toBe('the design states gap as no whole multiple of the unit it is built on, so no count of that unit names it')
   })
 
   it('takes a named relation', () => {

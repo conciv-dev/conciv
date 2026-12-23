@@ -257,7 +257,13 @@ describe('an image the design states is read against the box the page builds for
     const reported = read({fills: [CROPPED], properties: {'object-fit': 'none'}, marks: MARKED})
 
     expect(reported.hints).toMatchObject([
-      {kind: 'escape', property: 'height', px: 66, design: {model: 'fom', key: '0:2'}},
+      {
+        kind: 'escape',
+        property: 'height',
+        states: {authored: 'nothing-nameable'},
+        built: {authored: 'nothing-nameable'},
+        design: {model: 'fom', key: '0:2'},
+      },
       {
         kind: 'media',
         target: {model: 'dom', key: '1'},

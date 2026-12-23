@@ -234,10 +234,14 @@ const ALPHA_AT = 3
 const TRANSPARENT = 0
 const OPAQUE = 1
 
-const fromHex = (digits: string): Components | null => {
+const hexPairs = (digits: string): readonly string[] | null => {
   const short = digits.length === SHORT_HEX || digits.length === SHORT_HEX_WITH_ALPHA
   const long = digits.length === LONG_HEX || digits.length === LONG_HEX_WITH_ALPHA
-  const expanded = short ? [...digits].map((digit) => digit + digit) : long ? (digits.match(/../g) ?? []) : null
+  return short ? [...digits].map((digit) => digit + digit) : long ? (digits.match(/../g) ?? []) : null
+}
+
+const fromHex = (digits: string): Components | null => {
+  const expanded = hexPairs(digits)
   if (expanded === null) return null
   const [red, green, blue, alpha] = expanded.map((pair) => Number.parseInt(pair, HEX_RADIX) / BYTE_MAX)
   if (alpha === TRANSPARENT) return null
@@ -258,7 +262,7 @@ const readAlpha = (part: string | undefined): number => {
 }
 
 const fromFunctional = (parts: string): Components | null => {
-  const spoken = parts.split(/[\s,/]+/).filter((part) => part.length > 0)
+  const spoken = spokenParts(parts)
   if (readAlpha(spoken[ALPHA_AT]) === TRANSPARENT) return null
   const [red, green, blue] = spoken.slice(0, ALPHA_AT).map(fromFunctionalPart)
   return red === null ||
@@ -275,6 +279,8 @@ const inUnitRange = (channel: number): boolean => Number.isFinite(channel) && ch
 
 const COLOR_FUNCTION = /^(?<name>oklch|oklab|lch|lab|hsla?|hwb|color)\((?<parts>[^)]*)\)$/i
 const PART_SEPARATOR = /[\s,/]+/
+
+const spokenParts = (parts: string): readonly string[] => parts.split(PART_SEPARATOR).filter((part) => part.length > 0)
 
 const PERCENT_REFERENCE = {
   oklabLightness: 1,
@@ -448,7 +454,7 @@ const COLOR_SPACE_ALPHA_AT = 4
 const labFromColorFunction = (name: string, parts: string): Lab | null => {
   const reader = COLOR_FUNCTION_READERS[name]
   if (reader === undefined) return null
-  const spoken = parts.split(PART_SEPARATOR).filter((part) => part.length > 0)
+  const spoken = spokenParts(parts)
   const alphaAt = name === COLOR_SPACE_FUNCTION ? COLOR_SPACE_ALPHA_AT : ALPHA_AT
   if (readAlpha(spoken[alphaAt]) === TRANSPARENT) return null
   return reader(spoken)
@@ -474,7 +480,8 @@ const parsed = (value: ColorValue): Components | null => {
   return null
 }
 
-export const readLab = (value: ColorValue): Lab | null => {
+export const readLab = (value: ColorValue | null | undefined): Lab | null => {
+  if (value === null || value === undefined) return null
   if (typeof value === 'string') {
     const written = COLOR_FUNCTION.exec(value.trim())
     const name = written?.groups?.name
@@ -484,6 +491,31 @@ export const readLab = (value: ColorValue): Lab | null => {
   const components = parsed(value)
   return components === null ? null : toLab(components)
 }
+
+const TRANSPARENT_KEYWORD = 'transparent'
+
+const statedAlpha = (value: ColorValue): number | null => {
+  if (typeof value !== 'string') return value.a ?? OPAQUE
+  const text = value.trim()
+  if (text.toLowerCase() === TRANSPARENT_KEYWORD) return TRANSPARENT
+  const hex = HEX_COLOR.exec(text)
+  if (hex?.groups?.digits !== undefined) {
+    const expanded = hexPairs(hex.groups.digits)
+    const alpha = expanded?.[ALPHA_AT]
+    return expanded === null ? null : alpha === undefined ? OPAQUE : Number.parseInt(alpha, HEX_RADIX) / BYTE_MAX
+  }
+  const functional = FUNCTIONAL_COLOR.exec(text)
+  if (functional?.groups?.parts !== undefined) return readAlpha(spokenParts(functional.groups.parts)[ALPHA_AT])
+  const written = COLOR_FUNCTION.exec(text)
+  const name = written?.groups?.name
+  const parts = written?.groups?.parts
+  if (name === undefined || parts === undefined) return null
+  const alphaAt = name.toLowerCase() === COLOR_SPACE_FUNCTION ? COLOR_SPACE_ALPHA_AT : ALPHA_AT
+  return readAlpha(spokenParts(parts)[alphaAt])
+}
+
+export const statesTransparent = (value: ColorValue | null | undefined): boolean =>
+  value !== null && value !== undefined && statedAlpha(value) === TRANSPARENT
 
 export const BACKGROUND_COLOR = 'background-color'
 

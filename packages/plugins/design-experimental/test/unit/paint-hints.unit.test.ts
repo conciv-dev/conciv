@@ -272,9 +272,9 @@ describe('a colour the design states is read against the colour the page paints'
     const [escaped] = built.hints
     const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
     expect(
-      escaped !== undefined && escaped.kind === 'escape' ? escaped.variable : null,
-      'the variable the design binds is named, because it is the thing the two sides disagree about',
-    ).toBe('ink/900')
+      escaped !== undefined && escaped.kind === 'escape' ? escaped.states : null,
+      'the variable the design binds is what the design authored, because it is the thing the two sides disagree about',
+    ).toEqual({authored: 'variable', variable: 'ink/900'})
     expect(
       why,
       'and the sentence names a variable without naming which, because the places of one family are bound by variables of their own',
@@ -429,9 +429,12 @@ describe('a colour the design states is read against the colour the page paints'
     })
     const [escaped] = built.hints
     const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
-    const bound = escaped !== undefined && escaped.kind === 'escape' ? escaped.variable : null
+    const bound = escaped !== undefined && escaped.kind === 'escape' ? escaped.states : null
 
-    expect(bound, 'the remedy is the variable the design bound, not the hex it happens to state').toBe(GRAY_VARIABLE)
+    expect(bound, 'the remedy is the variable the design bound, not the hex it happens to state').toEqual({
+      authored: 'variable',
+      variable: GRAY_VARIABLE,
+    })
     expect(
       why,
       'and the sentence names a variable without naming which, because one family of places is one fix however many variables carried it',

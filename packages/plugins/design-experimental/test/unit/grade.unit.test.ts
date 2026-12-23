@@ -83,8 +83,8 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     target: {model: 'dom', key: page},
     design: {model: 'fom', key: design},
     property,
-    variable: null,
-    px: 0,
+    states: {authored: 'nothing-nameable'},
+    built: {authored: 'nothing-nameable'},
     departure: {renders: 'oklch(0.145 0 0)', suspect: 'design'},
     why: 'the design states a colour this project cannot express',
   })

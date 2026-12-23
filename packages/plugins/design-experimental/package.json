@@ -29,7 +29,8 @@
     "gen-migrations": "node scripts/gen-migrations.ts",
     "grade": "node --import ./scripts/ts-resolve.ts scripts/grade.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "solve-timing": "node --import ./scripts/ts-resolve.ts scripts/solve-timing.ts"
   },
   "dependencies": {
     "@conciv/plugin-tanstack": "workspace:^",
@@ -81,6 +82,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 362
+    "testBudget": 366
   }
 }

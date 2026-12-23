@@ -75,7 +75,7 @@ took over:
 ```
 
 Worth being precise about why this is the good case. `localFirst` falls back when the local door
-**fails**. The 2026-12-21 catastrophe (0 hints) was the door *succeeding* with a structure-only
+**fails**. The 2026-12-21 catastrophe (0 hints) was the door _succeeding_ with a structure-only
 design, so nothing fell back. Today the file was not Figma's active tab, so it errored in
 milliseconds. **I did not reproduce the silent-partial condition**, which needs the file open as the
 active tab, so this run says nothing about whether that path is fixed. The `OPTIONAL_DEADLINE`
@@ -83,7 +83,7 @@ asymmetry (5s against 30s) is untouched in `src/figma/mcp-server.ts:16,97`.
 
 ## 2. What a person sees
 
-A procedural admission first. Omri's instruction to list the visible differences *before* reading the
+A procedural admission first. Omri's instruction to list the visible differences _before_ reading the
 tool output arrived after I had already read it, so this list is not blind and should not be read as
 if it were. I compensated the only way still available: I built it from the two pictures and from
 measurements of both sides taken independently of the plugin — Figma's own node boxes on one side,
@@ -126,26 +126,31 @@ fetches, so neither side can be checked against the other.
 
 ## 3. What the tool said about each
 
-| # | visible difference | verdict |
-| --- | --- | --- |
-| 1 | typeface Inter vs system | **MISSED** |
-| 2 | Starter card padding 48 vs 24 | **FOUND, named correctly** |
-| 3 | primary text `#252525` vs `#0a0a0a` | FOUND, named uselessly |
-| 4 | muted text `#8e8e8e` vs `#737373` | FOUND, named uselessly |
-| 5 | pill text colour | FOUND, named uselessly — pill *height* MISSED |
-| 6 | button fill `#252525` vs `#171717` | **MISSED** |
-| 7 | separator `#ebebeb` vs `#e5e5e5` | FOUND, named uselessly — card *stroke* MISSED |
-| 8 | card header gap 6 vs 8 | **MISSED** |
-| 9 | card drop shadow | **MISSED** |
+| #   | visible difference                  | verdict                                       |
+| --- | ----------------------------------- | --------------------------------------------- |
+| 1   | typeface Inter vs system            | **MISSED**                                    |
+| 2   | Starter card padding 48 vs 24       | **FOUND, named correctly**                    |
+| 3   | primary text `#252525` vs `#0a0a0a` | FOUND, named uselessly                        |
+| 4   | muted text `#8e8e8e` vs `#737373`   | FOUND, named uselessly                        |
+| 5   | pill text colour                    | FOUND, named uselessly — pill _height_ MISSED |
+| 6   | button fill `#252525` vs `#171717`  | **MISSED**                                    |
+| 7   | separator `#ebebeb` vs `#e5e5e5`    | FOUND, named uselessly — card _stroke_ MISSED |
+| 8   | card header gap 6 vs 8              | **MISSED**                                    |
+| 9   | card drop shadow                    | **MISSED**                                    |
 
 ### The one it got right
 
 ```json
-{"kind": "pad", "design": {"model": "fom", "key": "1:14"},
- "right": {"token": "--spacing", "as": "calc(var(--spacing) * 12)"},
- "left":  {"token": "--spacing", "as": "calc(var(--spacing) * 12)"},
- "top": null, "bottom": null}
+{
+  "kind": "pad",
+  "design": {"model": "fom", "key": "1:14"},
+  "right": {"token": "--spacing", "as": "calc(var(--spacing) * 12)"},
+  "left": {"token": "--spacing", "as": "calc(var(--spacing) * 12)"},
+  "top": null,
+  "bottom": null
+}
 ```
+
 at `src/components/ui/card.tsx:6:5`, component `Card`. 48px, the right node, the token to write, the
 file and line to open. Its companion finding on `1:15` says the header's own padding should be
 `"none"`, and the two together are exactly right: put 48 on the card, take 24 off the header, and the
@@ -159,7 +164,7 @@ Every `escape` finding names a node whose colour genuinely differs, and states t
 correctly. 43 are `color`, 3 are `background-color`; by design value, 40 × `#252525`, 3 × `#8e8e8e`,
 3 × `#ebebeb`. All of those are real mismatches — items 3, 4, 5 and 7 above.
 
-But what each one *says* is:
+But what each one _says_ is:
 
 > the design states `#252525` for color, and the project names no color token within 1 delta E of it
 
@@ -176,7 +181,7 @@ are `#252525` and `#8e8e8e`. Now look at the page: `oklch(0.145 0 0)` (`--foregr
 neutral **oklch lightness** numbers, one for one, on exactly the nodes whose page counterparts use
 those tokens. The design was built by typing the token numbers into the wrong colour field. The
 colours really are apart (`oklch(0.145 0 0)` is `#0a0a0a`, not `#252525`), which is why the page
-*does* look slightly off — but the page is using its design system correctly and the design is the
+_does_ look slightly off — but the page is using its design system correctly and the design is the
 mis-transcription. Acting on all 46 would move the page off its own tokens to chase a typo.
 
 There is a second, structural problem with this channel, independent of this design. `escape` fires
@@ -194,16 +199,16 @@ the hints are still emitted per member.
 
 These correspond to nothing visibly wrong, and four of them are mispairings.
 
-| finding | design node | why it is false |
-| --- | --- | --- |
-| `pad` 24px on Card `#1` | `1:53` Growth card | design pad is 24; page renders content at x=49 w=292; **identical** |
-| `pad` "none" on CardHeader `#1` | `1:54` | the mirror of the above; net rendering matches |
-| `pad` 24px on Card `#2` | `1:96` Scale card | same as `1:53` — identical in both |
-| `pad` "none" on CardHeader `#2` | `1:97` | same |
-| `paint` body `var(--secondary)` | `1:70` | **`1:70` is a 73×20 Badge pill** inside the Growth card. It is paired to the page's `<body>`, placed at `__root.tsx:23:7`, and labelled component "Badge". Acting on it paints the whole document grey. |
-| `align` push `"end"` | `1:111` | **`1:111` is a 56×20 Badge pill** in the Scale card. A pill is not an alignment statement about its parent, and the design's Highlights frame is left-packed. |
-| `gap` `gap-x-4` axis `"both"` | `1:61` | design Highlights is `itemSpacing: 16`, `counterAxisSpacing: undefined`; its geometry (3 rows of 20 in 76px) gives a row gap of **8**. The page is `gap: 8px 16px` — **an exact match**. Demanding 16 on both axes would break it. |
-| `gap` `gap-x-4` axis `"both"` | `1:104` | same; Scale's 4 rows of 20 in 104px again give 8 |
+| finding                         | design node        | why it is false                                                                                                                                                                                                                    |
+| ------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pad` 24px on Card `#1`         | `1:53` Growth card | design pad is 24; page renders content at x=49 w=292; **identical**                                                                                                                                                                |
+| `pad` "none" on CardHeader `#1` | `1:54`             | the mirror of the above; net rendering matches                                                                                                                                                                                     |
+| `pad` 24px on Card `#2`         | `1:96` Scale card  | same as `1:53` — identical in both                                                                                                                                                                                                 |
+| `pad` "none" on CardHeader `#2` | `1:97`             | same                                                                                                                                                                                                                               |
+| `paint` body `var(--secondary)` | `1:70`             | **`1:70` is a 73×20 Badge pill** inside the Growth card. It is paired to the page's `<body>`, placed at `__root.tsx:23:7`, and labelled component "Badge". Acting on it paints the whole document grey.                            |
+| `align` push `"end"`            | `1:111`            | **`1:111` is a 56×20 Badge pill** in the Scale card. A pill is not an alignment statement about its parent, and the design's Highlights frame is left-packed.                                                                      |
+| `gap` `gap-x-4` axis `"both"`   | `1:61`             | design Highlights is `itemSpacing: 16`, `counterAxisSpacing: undefined`; its geometry (3 rows of 20 in 76px) gives a row gap of **8**. The page is `gap: 8px 16px` — **an exact match**. Demanding 16 on both axes would break it. |
+| `gap` `gap-x-4` axis `"both"`   | `1:104`            | same; Scale's 4 rows of 20 in 104px again give 8                                                                                                                                                                                   |
 
 The four `pad` rows on the Growth and Scale cards are the same reading that got the Starter card
 right, applied where the page already agrees. The tool sees `padding: 24px 0px` on the `Card` element
@@ -235,11 +240,11 @@ reports `compared: {region: {x:0, y:0, w:390, h:877}, outside: {page: 668274, de
 
 But the stored assets are:
 
-| role | size | bytes |
-| --- | --- | --- |
-| page | 1152 × 877 | 115,024 |
-| design | 390 × 1907 | 75,365 |
-| difference | 390 × 877 | 37,724 |
+| role       | size       | bytes   |
+| ---------- | ---------- | ------- |
+| page       | 1152 × 877 | 115,024 |
+| design     | 390 × 1907 | 75,365  |
+| difference | 390 × 877  | 37,724  |
 
 The page picture is the live window at 1152px, where `/pricing` renders `md:grid-cols-3` — three
 cards abreast. The design is the 390px single-column frame. The shared region is therefore the
@@ -320,12 +325,12 @@ cannot prove anything about.
 `(file, node, version)` — 67,796 bytes, 135 nodes. And `design_get` already takes a `document` input
 that parses exactly that shape (`readNodesDocument` → `pickFrame` → `readFomTree`). No new code.
 
-**The page side is genuinely absent.** `observations` records a node *sighting*: object, revision,
+**The page side is genuinely absent.** `observations` records a node _sighting_: object, revision,
 width run and its edges, `parentKey`, `name`, box, `text`, `fingerprint`, `unitKey`. Missing for a
 replay:
 
 - from `src/page/dom-reader.ts` (`DomNode`): `tag`, `rendered` (the subtree text), `marks`, `role`,
-  `label`, and child *order* — `parentKey` gives the tree, not the sequence;
+  `label`, and child _order_ — `parentKey` gives the tree, not the sequence;
 - from `src/page/cssom-reader.ts` (`CssomNode`): `declarations` (property, value, authored,
   specificity, order), the `properties` map, `container`. Every cssom observation row in this run is
   a key and six nulls; I checked all 97;
@@ -395,7 +400,7 @@ project's token table, and never compares it to what the page renders.** That si
 produces 46 of the 56 findings, inverts the remedy on every one of them, and means the channel cannot
 tell agreement from disagreement at all. Both sides are already in hand at the moment the hint is
 made — the CSSOM reply carries `color: oklch(0.145 0 0)` next to `authored: var(--foreground)`. A
-channel that said *"the design states `#252525`, the page renders `#0a0a0a` from `--foreground`"*
+channel that said _"the design states `#252525`, the page renders `#0a0a0a` from `--foreground`"_
 would turn 46 wrong findings into one true and valuable one: the design and the project disagree
 about the palette, and the design is the one that is wrong.
 

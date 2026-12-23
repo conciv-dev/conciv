@@ -2,6 +2,7 @@ import {Layer} from 'effect'
 import {deltaE2000, readLab, writtenColor, type ColorValue, type Lab} from '../check/color-scorer.js'
 import type {Components} from '../model/paint.js'
 import type {Relation} from '../hints/amount.js'
+import {namedVariable, NOTHING_NAMEABLE} from '../hints/escape.js'
 import type {
   AuthoredForm,
   Dialect,
@@ -15,8 +16,6 @@ import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
 import {readLengthPx, readRoles} from '../vocabulary/css-harvest.js'
 import {countsWhole, type Unit} from './unit-fit.js'
-
-const NO_LENGTH = 0
 
 const NO_ROLES = 0
 
@@ -162,7 +161,8 @@ const resolveColour = (input: {
   if (renders === null)
     return {
       tier: 'escape',
-      px: NO_LENGTH,
+      states: namedVariable(variable),
+      built: NOTHING_NAMEABLE,
       departure: null,
       why: `${unread}the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
     }
@@ -171,20 +171,23 @@ const resolveColour = (input: {
   if (rendered !== null && variable === null)
     return {
       tier: 'escape',
-      px: NO_LENGTH,
+      states: namedVariable(variable),
+      built: {authored: 'token', token: rendered.token},
       departure: {renders, suspect: 'design'},
       why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; ${needed}, and the design states ${written} through no variable of its own while the page states a token, so the design is the side more likely wrong`,
     }
   if (rendered !== null)
     return {
       tier: 'escape',
-      px: NO_LENGTH,
+      states: namedVariable(variable),
+      built: {authored: 'token', token: rendered.token},
       departure: {renders, suspect: 'undecided'},
       why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; ${needed}, and the design states ${written} through a variable of its own, so which of them is wrong is not established here`,
     }
   return {
     tier: 'escape',
-    px: NO_LENGTH,
+    states: namedVariable(variable),
+    built: NOTHING_NAMEABLE,
     departure: {renders, suspect: 'undecided'},
     why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names no color token for either; ${needed}, so the two depart and which of them is wrong is not established here`,
   }
@@ -247,10 +250,10 @@ const roleWord = (input: Length): string => {
 const whyNoAmount = (input: Length): string => {
   const counted = countsSpacing(input.property)
   if (input.unit !== null && counted)
-    return `${input.px}px for ${input.property} is no whole multiple of the ${input.unit.base}px unit the design is built on`
+    return `the design states ${input.property} as no whole multiple of the unit it is built on, so no count of that unit names it`
   const nearest = nearestToken(input)
   if (nearest !== null)
-    return `${input.px}px for ${input.property} is ${nearest.off}px off ${nearest.entry.name}, the nearest token the project has`
+    return `the design states ${input.property} off ${nearest.entry.name}, the nearest token the project has, so no token of the project names it`
   const unproposed = counted ? ' and the design has no unit worth proposing' : ''
   return `the project names no ${roleWord(input)} token${unproposed}, so ${input.property} has none to use`
 }
@@ -259,7 +262,13 @@ const resolveLength = (input: Length): Resolved =>
   resolveToken(input) ??
   resolveUtility(input) ??
   resolveScale(input) ??
-  resolveMultiple(input) ?? {tier: 'escape', px: input.px, departure: null, why: whyNoAmount(input)}
+  resolveMultiple(input) ?? {
+    tier: 'escape',
+    states: NOTHING_NAMEABLE,
+    built: NOTHING_NAMEABLE,
+    departure: null,
+    why: whyNoAmount(input),
+  }
 
 const resolveWord = (input: {
   readonly text: string
@@ -274,7 +283,8 @@ const resolveWord = (input: {
   if (px !== null) return resolveLength({px, property: input.property, dialect: input.dialect, unit: input.unit})
   return {
     tier: 'escape',
-    px: NO_LENGTH,
+    states: NOTHING_NAMEABLE,
+    built: NOTHING_NAMEABLE,
     departure: null,
     why: `the design gave ${input.property} as "${spoken}", which names neither a relation nor a length`,
   }

@@ -1,11 +1,15 @@
+import {existsSync} from 'node:fs'
 import {join} from 'node:path'
+import * as Agent from '@conciv/protocol/schema/agent'
+import {SessionId} from '@conciv/protocol/schema/session-id'
+import * as Tool from '@conciv/protocol/schema/tool'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {Effect, Layer, Result} from 'effect'
+import {Context, Effect, Layer, Result} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {Edge} from '../../src/model/edge.js'
-import type {AssetRole} from '../../src/model/row.js'
+import {AssetFactsSchema, type AssetRole} from '../../src/model/row.js'
 import type {RunFacts} from '../../src/model/run.js'
 import type {SeenNode} from '../../src/store/seen.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
@@ -16,7 +20,12 @@ import {mappingStoreLayer, StoreDb, storeDbLayer} from '../../src/store/mapping-
 import {assets, images} from '../../src/store/store-schema.js'
 import {ImageStore} from '../../src/services/images.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
-import {QueryOutputSchema} from '../../src/tools/design-query.js'
+import {designQueryTool, QueryInputSchema, QueryOutputSchema} from '../../src/tools/design-query.js'
+import type {AssetOpens} from '../../src/tools/schemas.js'
+import {makeTargets} from '../../src/tools/targets.js'
+import {checkScorerLayer} from '../../src/check/check-scorer.js'
+import {corpusSettleServices} from '../utils/corpus-settle.js'
+import type {OpenTabs} from '../../src/tools/page.js'
 
 describe('the pictures a run kept', () => {
   const PROJECT = '/repo'
@@ -77,7 +86,27 @@ describe('the pictures a run kept', () => {
     widthProbes: 4,
   }
 
+  const NO_TABS: OpenTabs = {
+    byId: (tabId) =>
+      Effect.succeed({id: tabId, url: 'https://assets.test/', title: 'assets', focused: true, visible: true}),
+  }
+
+  const queryCaller = (): Tool.Context => ({
+    sessionId: SessionId.make('ses_assets'),
+    agent: Agent.Id.make('agent_assets'),
+    messageId: undefined,
+    id: Tool.CallId.make('call_assets'),
+    origin: 'hub',
+    client: null,
+    clientSession: null,
+    browserTabId: null,
+    progress: () => Effect.void,
+    permission: {assert: () => Effect.void},
+  })
+
   const SIDE = 2
+
+  const ONE_SHADE = 120
 
   const picture = (shade: number): Uint8Array =>
     writePng({width: SIDE, height: SIDE, data: new Uint8Array(SIDE * SIDE * CHANNELS).fill(shade)})
@@ -102,6 +131,26 @@ describe('the pictures a run kept', () => {
       ) as Effect.Effect<Value>,
     )
   }
+
+  const queryingStore = (directory: string) =>
+    Effect.gen(function* build() {
+      const services = yield* Layer.build(
+        Layer.provideMerge(
+          Layer.merge(checkScorerLayer, imageStoreLayer(join(directory, 'store'))),
+          corpusSettleServices({project: PROJECT, directory}),
+        ).pipe(Layer.provide(NodeFileSystem.layer)),
+      )
+      const store = Context.get(services, MappingStore)
+      const targets = yield* makeTargets(store)
+      yield* targets.remember({route: TARGET.route, designs: [TARGET.design]})
+      return {
+        query: designQueryTool({services, tabs: NO_TABS, targets}),
+        pictures: Context.get(services, ImageStore),
+        caller: queryCaller(),
+        store,
+        db: Context.get(services, StoreDb),
+      }
+    })
 
   it('answers them by the run that made them, and says a reclaimed one was reclaimed rather than answering nothing', async () => {
     const found = await inTemporaryStore((store, db) =>
@@ -140,8 +189,69 @@ describe('the pictures a run kept', () => {
     expect(found.page.total).toBe(1)
     expect(found.elsewhere.results).toEqual([])
     expect(
-      QueryOutputSchema.safeParse({results: found.all.results, total: found.all.total, next: found.all.next}).success,
+      found.all.results.every((row) => AssetFactsSchema.safeParse(row).success),
+      'the rows the store answers are well-formed asset rows; where their bytes live is not the store\u2019s fact to state, because the mapping store and the picture store are two directories',
     ).toBe(true)
+  })
+
+  it('opens each row at a path through the tool, says a reclaimed row was reclaimed instead of naming a file, and says so once where the store names no folder at all', async () => {
+    const directory = tempDir('design-assets-opens-')
+    const asked = await Effect.runPromise(
+      Effect.gen(function* () {
+        const {caller, pictures, query, store, db} = yield* queryingStore(directory)
+        const revision = yield* store.write({
+          ...TARGET,
+          mapping: MAPPING,
+          observation: 'w1280',
+          nodes: [node('fom', 'a'), node('dom', '1')],
+          run: RUN,
+          said: null,
+        })
+        const run = Number.parseInt(revision, 10)
+        const bytes = picture(ONE_SHADE)
+        const kept = yield* pictures.keep({
+          bytes,
+          width: SIDE,
+          height: SIDE,
+          name: {of: 'run', role: 'page', run: revision, region: REGION, picturedNode: null},
+        })
+        yield* db
+          .insert(images)
+          .values([{digest: 'taken-digest', bytes: 22, width: 4, height: 4, reclaimed: 99, at: 10}])
+        yield* db
+          .insert(assets)
+          .values([{digest: 'taken-digest', role: 'design', run, region: REGION, at: 10, reclaimed: 99}])
+        const answered = yield* query.execute(
+          QueryInputSchema.parse({from: 'assets', route: TARGET.route, sort: [{field: 'role', dir: 'asc'}]}),
+          caller,
+        )
+        return {answered: QueryOutputSchema.parse(answered.output), kept}
+      }).pipe(Effect.scoped, Effect.orDie),
+    )
+
+    const rows = asked.answered.results as readonly {readonly digest: string; readonly opens: AssetOpens}[]
+
+    expect(
+      rows.map((row) => row.digest).toSorted(),
+      'both rows come back, because a row whose bytes the sweep took is still a row the run kept',
+    ).toEqual([asked.kept.digest, 'taken-digest'].toSorted())
+
+    const opened = rows.find((row) => row.digest === asked.kept.digest)?.opens
+    expect(
+      opened,
+      'a row whose bytes are still there opens at the file the digest names under the folder this store keeps its pictures in, so a reader opens it without assembling a path',
+    ).toEqual({opens: 'file', path: join(directory, 'store', 'images', `${asked.kept.digest}.png`)})
+    expect(
+      opened?.opens === 'file' ? existsSync(opened.path) : false,
+      'and the path it names is a file that is really there, which is the whole point of the field',
+    ).toBe(true)
+
+    const taken = rows.find((row) => row.digest === 'taken-digest')?.opens
+    expect(
+      taken,
+      'a row the sweep took says it was reclaimed and names no file, because a row nobody can open must not be shaped like one that can',
+    ).toMatchObject({opens: 'reclaimed', at: 99})
+    expect(taken, 'and it carries no path at all, not an empty one').not.toHaveProperty('path')
   })
 
   it('keeps every role of every region a run compared, under the run and region that name it, and replaces what it kept when the same name is kept again', async () => {

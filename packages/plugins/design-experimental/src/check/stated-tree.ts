@@ -14,11 +14,12 @@ import {
 import type {Declaration} from '../model/declaration.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import type {CssomNode, DomNode, FomNode, FomShadow, Measured} from '../model/nodes.js'
+import {castPlaces, type CssomNode, type DomNode, type FomNode, type FomShadow, type Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Surface} from '../model/paint.js'
 import type {Agreement, Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
+import {hasArea} from '../pairing/placement.js'
 import {readLengthPx} from '../vocabulary/css-harvest.js'
 
 const NONE = 0
@@ -94,7 +95,7 @@ export const BOX_SHADOW_PROPERTY = 'box-shadow'
 
 export const padProperty = (side: InsetSide): string => `padding-${side}`
 
-const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
+export const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
 
 const borderColourProperty = (side: InsetSide): string => `border-${side}-color`
 
@@ -200,6 +201,63 @@ const statedRadius = (input: {
       },
     ]
   })
+}
+
+export const STATED_GAP = 'stated-gap'
+
+const statedGapLength = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+}): readonly Stated[] => {
+  const layout = input.node.autoLayout
+  if (layout === null || layout.gap === null) return []
+  const page = pageGap(input.dom, layout.axis)
+  if (page === null) return []
+  return [
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'length',
+      property: STATED_GAP,
+      spacing: null,
+      inset: null,
+      size: {design: layout.gap, page},
+      separation: null,
+      paint: null,
+      words: null,
+      share: null,
+    },
+  ]
+}
+
+export const SMALLEST_CHILD_WIDTH = 'smallest-child-width'
+
+const statedSmallestChild = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
+}): readonly Stated[] => {
+  const smallest = input.node.reflow?.minChildWidth ?? null
+  const children = input.dom.children.filter(hasArea).length
+  if (smallest === null || children === NONE) return []
+  return [
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'length',
+      property: SMALLEST_CHILD_WIDTH,
+      spacing: null,
+      inset: null,
+      size: {design: smallest, page: input.dom.box.w / children},
+      separation: null,
+      paint: null,
+      words: null,
+      share: null,
+    },
+  ]
 }
 
 const statedFixed = (input: {
@@ -348,15 +406,17 @@ const castLengths = (style: CssomNode | undefined): readonly number[] | null => 
   const value = style?.properties[BOX_SHADOW_PROPERTY]
   if (value === undefined) return null
   if (value.trim() === CAST_NOTHING) return UNCAST
-  return castShadow(value)?.lengths ?? null
+  const cast = castShadow(value)
+  if (cast === null) return null
+  return cast.lengths.length === NONE ? UNCAST : cast.lengths
 }
 
 type Apart = {readonly design: number; readonly page: number}
 
-const widestApart = (design: readonly number[], page: readonly number[]): Apart | null => {
+const widestApart = (design: readonly (number | null)[], page: readonly number[]): Apart | null => {
   const compared = design.flatMap((px, at): readonly Apart[] => {
     const built = page[at]
-    return built === undefined ? [] : [{design: px, page: built}]
+    return built === undefined || px === null ? [] : [{design: px, page: built}]
   })
   const [first, ...rest] = compared
   if (first === undefined) return null
@@ -365,8 +425,6 @@ const widestApart = (design: readonly number[], page: readonly number[]): Apart 
     first,
   )
 }
-
-const castBy = (shadow: FomShadow): readonly number[] => [shadow.x, shadow.y, shadow.blur, shadow.spread]
 
 const firstShadow = (node: FomNode): FomShadow | null =>
   node.effects.find((effect): effect is FomShadow => 'blur' in effect) ?? null
@@ -380,7 +438,7 @@ const statedShadow = (input: {
   const shadow = firstShadow(input.node)
   if (shadow === null) return []
   const lengths = castLengths(input.style)
-  const apart = lengths === null ? null : widestApart(castBy(shadow), lengths)
+  const apart = lengths === null ? null : widestApart(castPlaces(shadow), lengths)
   if (apart === null) return []
   return [
     {
@@ -480,6 +538,8 @@ export const readStated = (reading: StatedReading): StatedTree => {
         dom,
       }),
       ...statedShadow({design: edge.left, page: edge.right, node, style}),
+      ...statedSmallestChild({design: edge.left, page: edge.right, node, dom}),
+      ...statedGapLength({design: edge.left, page: edge.right, node, dom}),
     ]
     const axis = node.autoLayout?.axis
     const designParent = designParents.get(edge.left.key)
@@ -531,6 +591,25 @@ export const shareAt = (input: {readonly stated: StatedTree; readonly key: strin
   input.stated.byPage[input.key]?.[FILLED_SHARE]?.share ?? null
 
 export type Lengths = {readonly design: number; readonly page: number}
+
+export const designLengthAt = (input: {
+  readonly stated: StatedTree
+  readonly key: string
+  readonly property: string
+}): number | null => {
+  const one = input.stated.byPage[input.key]?.[input.property]
+  if (one === undefined) return null
+  if (one.size !== null) return one.size.design
+  if (one.inset !== null) return one.inset.design.around
+  if (one.spacing !== null) return one.spacing.design.inside
+  return null
+}
+
+export const keepsItsSmallestChild = (input: {readonly stated: StatedTree; readonly key: string}): boolean => {
+  const one = input.stated.byPage[input.key]?.[SMALLEST_CHILD_WIDTH]
+  if (one === undefined || one.size === null) return true
+  return one.size.page >= one.size.design
+}
 
 export const lengthAt = (input: {
   readonly stated: StatedTree
