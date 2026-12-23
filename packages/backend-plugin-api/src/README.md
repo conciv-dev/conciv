@@ -240,6 +240,39 @@ and the unreached imports come with it and stay; keep an exact import decision a
 it. The removable set is empty - a measured zero, not an estimate. The refusals are a separate job again: they are
 about what may be in the half's graph at all, and `split.unit.test.ts` asserts each message verbatim.
 
+### Whether the page half may import at all, measured per delivery path (`split/analyse.ts`)
+
+The analysis above exists because the page half is emitted as one file with nothing to import: `buildPageHalf`
+sets no `external`, so everything the lifted functions reach is inlined and a specifier that cannot be inlined is
+refused. The rule arrived with `1da1a29ea5` and its stated reason was that the engine served the half as the body
+of a single virtual module, where a chunk specifier the app cannot resolve takes the whole page down. That reason
+is about delivery, and delivery has four shapes today, so each was measured: a half was rewritten to import one
+relative sibling it also emits (`import {probe} from './runtime-entry-shared.js'`, then a throw if the binding did
+not arrive, above the hook install), and the suites that assert `React devtools hook at load: installed, N
+renderers` with N non-zero (`e2e/vite-react/test/plugin-hooks.spec.ts`, `e2e/nextjs/test/plugin-hooks.spec.ts`) were
+run against it.
+
+| Delivery path                                 | Specifier the app gets                               | Sibling import | Page                                      |
+| --------------------------------------------- | ---------------------------------------------------- | -------------- | ----------------------------------------- |
+| Next, plugin half, Turbopack `resolveAlias`   | project-relative path to the real file               | resolves       | 3/3, renderers non-zero                   |
+| Next, plugin half, webpack `resolve.alias`    | absolute path to the real file                       | resolves       | 3/3, renderers non-zero                   |
+| webpack, `concivPrelude`                      | absolute path to the real file                       | resolves       | compiles, 0 errors, sibling in the bundle |
+| rspack, `concivPrelude`                       | absolute path to the real file                       | resolves       | compiles, 0 errors, sibling in the bundle |
+| Vite, `concivPrelude`                         | `virtual:conciv-hooks/<name>`, body served by `load` | **refused**    | dev server 500s the half, 3/3 fail        |
+| Next, built-in half, `instrumentation-client` | the half's text, pasted into the app's own module    | **refused**    | dev server never compiles                 |
+
+So the rule is attached to two of the paths, and to nothing on the other four.
+
+- Vite refuses it because the half is a virtual module, not a file: `Failed to resolve import "./runtime-entry-shared.js" from " virtual:conciv-hooks/plugin-viewport"`. That is the original stated reason, still exactly describing this one path. It is a delivery choice, not a Vite limit: adding `vite` to `SCHEMELESS_FRAMEWORKS` in `packages/unplugin/src/core/page-hooks.ts` hands Vite the same real file webpack gets, and the same half then resolves its sibling and installs the hook before React (3/3, renderers non-zero).
+- The `instrumentation-client` path refuses it twice over. `asInlineBlock` wraps the text in a block, so an import in it is a parse error before any resolver runs (`Parsing ecmascript source code failed ... import {probe} from './runtime-entry-shared.js'`). Hoist the import above the block and the specifier resolves against the app's own folder, not the half's: `Module not found: Can't resolve './runtime-entry-shared.js'`. An absolute specifier does not save it either - Turbopack answers `Can't resolve /…/packages/app/dist/runtime-entry-shared.js` for a file that is on disk, because the importer is `e2e/nextjs/instrumentation-client.ts` and the path leaves the project. Pasted text has no directory of its own, so it can import nothing relative to itself.
+
+What a deletion would win is smaller than it looks. The lift is `keptFor`, and both halves call it: the page half
+through `pageHooksSource` and the bundler half through `bundlerHooksSource`, which runs in the engine on Node and
+may import whatever it likes. The binding graph (`moduleBindings`, `references` and the descent, `expanded`,
+`keptSource`: about 260 of the file's 788 lines) is therefore not held up by the page half's rule alone, and the
+rest of the file - `readHooks` and the registration reading, `declaredId`, `engineWithoutHooks` and the refusals -
+does not depend on it at all.
+
 ### Files outside this package
 
 - TanStack's code mode runs programs, so `toolExpression` (`packages/backend-defaults/src/codemode/tool-runtime.ts`) answers `external_x_y`: in TanStack's code mode a tool is a global function and there is no `tools` object.
