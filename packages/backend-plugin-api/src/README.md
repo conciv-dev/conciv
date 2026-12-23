@@ -248,6 +248,46 @@ the ported compiler emits halves of the same size as the analysis did, to the by
 113,773 inlined; the page plugin 529 + 5,285 and 5,660). It adds `@babel/core` and `babel-dead-code-elimination` to a
 published package's dependencies.
 
+### Why the halves are files, and not virtual ids in the user's build like TanStack's
+
+TanStack Router's code splitter writes nothing: `grep -E 'writeFile|emitFile|outDir|fs\.write'` over
+`router-plugin/src/core/router-code-splitter-plugin.ts` returns no match. It answers `?tsr-split` and `?tsr-shared`
+inside the **user's** build and lets the user's bundler make the chunks. Ours writes four files into the plugin's own
+`dist/` at plugin-build time. The difference is not taste, and it has been asked about twice, so here is the reason.
+
+Their virtual id is `<the user's own route file>?tsr-split=...`. The path in front of the query is a file **in the
+user's project**, which the user's bundler already reads and already hands to a `transform`. A conciv plugin is a
+separately published package in `node_modules`: nothing in the user's graph imports its engine entry, and
+`isAppModule` (`packages/unplugin/src/core/page-hooks.ts`) excludes `node_modules` on purpose, so our transform never
+sees it. There is no file in the user's project to hang the query on.
+
+Which artefact exists for whom, measured against what the engine actually asks for
+(`Host.resolve` answers `server`, `rpc` and `experimental` only, `packages/backend-app-api/src/core/plugin/module.ts`):
+
+| artefact                                      | consumer                                   | bundler involved |
+| --------------------------------------------- | ------------------------------------------ | ---------------- |
+| `index.js`, `rpc.js`                          | the engine, at runtime                     | none             |
+| `plugin-experimental.cjs` and its chunks      | the engine, over its socket                | none             |
+| `runtime-entry.js`, `runtime-entry-shared.js` | the user's bundler, via `@conciv/unplugin` | yes              |
+| `runtime-entry.inline.js`                     | Next's `instrumentation-client`            | yes              |
+| `bundler-hooks.js`                            | the user's bundler, in Node                | yes              |
+
+So three of the four written files exist only for a bundler, which is what makes "split in the user's build" look
+right. What stops it is where the declaration lives after a plugin is published. `engineWithoutHooks` lifts
+`hooks: defineBundlerHook(...)` out of the engine entry, so the shipped `dist/index.js` contains no
+`defineBundlerHook` at all (`grep -c` answers 0) and the browser code it reached is not in the engine's import graph.
+Keeping it instead, measured on viewport: `dist/index.js` 2,675 -> 2,804 bytes, and `runtime.js`, `frame.js`,
+`sheets.js`, `surfaces.js` and `ledger.js` - 41,413 bytes of DOM code that does not exist in `dist/` today - appear
+beside it in the engine's own graph. The engine still loads such an entry, so this is a cost rather than a wall:
+every plugin would publish its browser half inside its engine entry, and the engine would import DOM code it never
+runs.
+
+The other half of the answer is that a plugin must work with no bundler at all. The engine resolves and loads a
+plugin from disk with nothing else involved, so build-time splitting is what lets a published plugin be complete on
+its own. Page hooks already reach the page only through `@conciv/unplugin` - without it nothing is injected today
+either - so moving the split would not newly gate the page half on our plugin; what it would gate is the plugin being
+publishable in a shape the engine can load without carrying the page's code.
+
 ### The page half imports a sibling, except where the text has no location (`split/analyse.ts`)
 
 The half used to be emitted as one file with nothing to import: `buildPageHalf` set no `external`, so everything
