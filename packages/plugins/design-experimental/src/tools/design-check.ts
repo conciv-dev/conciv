@@ -12,7 +12,7 @@ import type {Hint} from '../hints/hint.js'
 import type {Delta, Scored} from '../model/check.js'
 import {SOLVED_KIND, type Edge} from '../model/edge.js'
 import {keysKnown, mappingOfKind, type Mapping} from '../model/mapping.js'
-import type {DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
+import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
 import {NOTHING_UNREAD, type Tree, type Unreached} from '../model/tree.js'
@@ -92,6 +92,9 @@ const statedWidth = (tree: Tree<FomNode>, region: Region): number | null =>
   (tree.root.key === region.key ? tree.root : tree.byKey[region.key])?.box.w ?? null
 
 const LIVE: TakenFrom = 'live'
+
+const readCssomOfPage = (readings: readonly Measured[]): readonly CssomNode[] =>
+  readings.flatMap((reading) => Object.values(reading.cssom.byKey))
 
 const readingOfThePageItself = (readings: readonly Measured[]): Measured | null =>
   readings.find((one) => one.taken === LIVE) ?? null
@@ -282,7 +285,7 @@ export const designCheckTool = (input: {
       const held = mapping === null || built === null || tree === null ? null : {mapping, built, tree}
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
-      const dialect = yield* (yield* Vocabulary).spoken()
+      const dialect = yield* (yield* Vocabulary).spokenAt({nodes: readCssomOfPage(measured.value)})
       const unit = held === null ? null : fitUnit(readStatedSpacings(held.tree))
       const withHints = yield* Effect.sync(() =>
         held === null

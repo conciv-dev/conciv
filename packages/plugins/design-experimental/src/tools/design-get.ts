@@ -3,14 +3,14 @@ import {Context, Effect} from 'effect'
 import {findingsAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {designErrors} from '../errors/errors.js'
 import type {Edge} from '../model/edge.js'
-import type {FomNode} from '../model/nodes.js'
+import type {CssomNode, FomNode} from '../model/nodes.js'
 import {NOTHING_UNREAD, type Tree} from '../model/tree.js'
 import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
-import {settleTarget, type SettleServices} from '../pairing/settle.js'
+import {settleTarget, type SettledFrame, type SettleServices} from '../pairing/settle.js'
 import {readDesignRefs} from './design-link.js'
 import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
@@ -30,6 +30,9 @@ import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
 
 const NO_EDGES: readonly Edge[] = []
+
+const readCssomOfPage = (frames: readonly SettledFrame[]): readonly CssomNode[] =>
+  frames.flatMap((frame) => frame.readings.flatMap((reading) => Object.values(reading.cssom.byKey)))
 
 const regionOfFrame = (input: {
   readonly asked: Region | null
@@ -77,7 +80,7 @@ export const designGetTool = (input: {
       const store = yield* MappingStore
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
-      const dialect = yield* (yield* Vocabulary).spoken()
+      const dialect = yield* (yield* Vocabulary).spokenAt({nodes: readCssomOfPage(settled.frames)})
       const framed = yield* Effect.sync(() =>
         settled.frames.map((frame) => {
           const region = regionOfFrame({asked: args.region, frame})
