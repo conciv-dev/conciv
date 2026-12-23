@@ -116,6 +116,7 @@ export type Named = {
   readonly label: Label | null
   readonly pictured: boolean
   readonly shown: Shown | null
+  readonly states: string | null
 }
 
 export type Unpictured = {
@@ -215,6 +216,15 @@ const openedAt = (input: {readonly departure: Departure; readonly pictures: Pict
   }
 }
 
+const NAMES_ITS_PLACE: readonly string[] = ['kind', 'target', 'design']
+
+const NOTHING_BEYOND_ITS_KIND = 'nothing beyond its kind'
+
+const statedBy = (hint: Departure['hint']): string => {
+  const said = Object.entries(hint).filter(([field]) => !NAMES_ITS_PLACE.includes(field))
+  return said.length === NONE ? NOTHING_BEYOND_ITS_KIND : JSON.stringify(Object.fromEntries(said))
+}
+
 const namedBy = (input: {
   readonly departure: Departure
   readonly label: Label | null
@@ -226,6 +236,7 @@ const namedBy = (input: {
   label: input.label,
   pictured: pictures(input.departure),
   shown: openedAt(input),
+  states: statedBy(input.departure.hint),
 })
 
 const unpicturedBy = (departures: readonly Departure[]): readonly Unpictured[] => {
@@ -300,6 +311,7 @@ const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly
         label: label.label,
         pictured: false,
         shown: null,
+        states: null,
       })),
   )
 
@@ -439,6 +451,11 @@ const fileNames = (shown: Shown): Shown => ({
   difference: shown.difference === null ? null : basename(shown.difference),
 })
 
+const UNSTATED_WITHOUT_A_FINDING = 'no finding in hand to state anything'
+
+const unjudgedPlace = (place: Named): string =>
+  `${place.design} placed ${place.place}, states ${place.states ?? UNSTATED_WITHOUT_A_FINDING}${shownAt(place.shown)}`
+
 const placeLine = (one: Named): string =>
   `    ${one.label ?? 'unjudged'} ${one.kind} ${one.design} placed ${one.place}${shownAt(one.shown === null ? null : fileNames(one.shown))}`
 
@@ -531,7 +548,7 @@ export const printedGrade = (grade: Grade): readonly string[] => {
     `unaccounted, which no label covers and a person must judge next: ${String(unaccounted.length)}`,
     ...unaccounted.map(
       ({run, one}) =>
-        `  ${one.kind} at ${run.route}@${String(run.width)}, over ${String(one.seen.length)} places of which ${String(one.seen.filter((place) => place.pictured).length)} carry a picture: ${one.seen.map((place) => `${place.design} placed ${place.place}${shownAt(place.shown)}`).join(', ')}`,
+        `  ${one.kind} at ${run.route}@${String(run.width)}, over ${String(one.seen.length)} places of which ${String(one.seen.filter((place) => place.pictured).length)} carry a picture: ${one.seen.map(unjudgedPlace).join(' | ')}`,
     ),
     '',
     `pairs the judgement names that this grade could not settle: ${String(grade.unsettled.length)}`,
