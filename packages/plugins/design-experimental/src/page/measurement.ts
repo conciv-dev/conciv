@@ -61,7 +61,7 @@ export const WholeDomSchema = z.strictObject({
   tag: z.string().min(1),
   box: BoxSchema,
   text: z.string().nullable(),
-  textBoxes: z.array(BoxSchema).readonly().nullable().default(null),
+  textBoxes: z.array(BoxSchema).readonly().nullable(),
   rendered: z.string().nullable(),
   marks: z.array(MarkSchema).readonly(),
   role: z.string().nullable(),
@@ -69,10 +69,7 @@ export const WholeDomSchema = z.strictObject({
   children: z.array(z.string().min(1)).readonly(),
 })
 
-const StatedDomSchema = WholeDomSchema.partial().extend({
-  key: z.string().min(1),
-  textBoxes: z.array(BoxSchema).readonly().nullable().optional(),
-})
+const StatedDomSchema = WholeDomSchema.partial().extend({key: z.string().min(1)})
 
 export type StatedDom = z.infer<typeof StatedDomSchema>
 
@@ -111,6 +108,8 @@ export const MeasurementSchema = z.strictObject({
 })
 
 export type Measurement = z.infer<typeof MeasurementSchema>
+
+export const UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO = {textBoxes: null} as const
 
 export type WholeReading = {
   readonly width: number

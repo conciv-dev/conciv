@@ -4,6 +4,7 @@ import type {CssomNode, DomNode, Mark} from '../model/nodes.js'
 import type {Fingerprint, Unserved} from '../model/tree.js'
 import {
   WholeCssomSchema,
+  UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO,
   WholeDomSchema,
   type StatedCssom,
   type StatedDom,
@@ -186,7 +187,7 @@ export const statedIntervals = (input: {
 }
 
 const wholeDom = (said: StatedDom, before: FlatDom | undefined): FlatDom | null => {
-  const whole = WholeDomSchema.safeParse({...before, ...said})
+  const whole = WholeDomSchema.safeParse({...UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO, ...before, ...said})
   return whole.success ? whole.data : null
 }
 

@@ -140,3 +140,36 @@ describe('a page whose glyph boxes hold still while the boxes around them move',
     ).toEqual([GLYPHS, GLYPHS])
   })
 })
+
+describe('a page that states no glyph boxes at the first interval it is read at', () => {
+  const ONLY_WIDTH = 1280
+
+  it('comes back as a page that states none, because the merge seeds what nothing has stated yet where a default on the whole shape would have spoken for every later interval too', async () => {
+    const [recorded] = await recordedReadings()
+    if (recorded === undefined) throw new Error('the corpus holds no recording to read at one interval')
+    const written = {...recorded.dom, textBoxes: null, children: []}
+    const readings = [
+      {
+        ...recorded,
+        width: ONLY_WIDTH,
+        interval: intervalAt(FIRST),
+        dom: written,
+        cssom: recorded.cssom.filter((one) => one.key === written.key),
+      },
+    ]
+
+    const sent = statedIntervals({readings, budget: MEASURE_REPLY_CEILING.bytes, instead: null})
+
+    expect(
+      sent.stated[FIRST]?.dom.every((one) => one.textBoxes === undefined),
+      'the page stated no glyph boxes, so the interval says nothing about them',
+    ).toBe(true)
+
+    const reading = await readThroughReply({measured: sent.stated, unserved: [], probes: readings.length}, [ONLY_WIDTH])
+
+    expect(
+      reading.value.map((one) => one.dom.root.textBoxes),
+      'the node still parses as whole, with no glyph boxes, rather than being dropped for a field nothing stated',
+    ).toEqual([null])
+  })
+})
