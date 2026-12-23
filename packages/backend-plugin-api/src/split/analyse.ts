@@ -588,7 +588,16 @@ export function splitSetup(code: string, lang: Lang): Range | undefined {
   return propertyNamed(defined, 'setup')
 }
 
-export function pageHooksSource(code: string, lang: Lang, id: string, exported: boolean): string | undefined {
+type Injected = {
+  readonly program: ReturnType<typeof parsedDefinition>['program']
+  readonly declared: string
+  readonly functions: readonly string[]
+  readonly nodes: readonly AstNode[]
+}
+
+type PageHalf = {readonly entry: string; readonly shared: string}
+
+function injectedParts(code: string, lang: Lang): Injected | undefined {
   const {program, defined} = parsedDefinition(code, lang)
   const {hooks} = readHooks(code, lang)
 
@@ -599,13 +608,20 @@ export function pageHooksSource(code: string, lang: Lang, id: string, exported: 
   if (functions.length !== hooks.injected.length) return undefined
 
   const enforce = propertyNamed(defined, 'enforce')
-  const declared = enforce === undefined ? '' : `enforce: ${code.slice(enforce.value.start, enforce.value.end)}, `
-  const key = JSON.stringify(id)
+
+  return {
+    program,
+    declared: enforce === undefined ? '' : `enforce: ${code.slice(enforce.value.start, enforce.value.end)}, `,
+    functions,
+    nodes: hooks.injected,
+  }
+}
+
+function installedDefinition(parts: Injected, options: {readonly id: string; readonly exported: boolean}): string[] {
+  const key = JSON.stringify(options.id)
 
   return [
-    ...keptFor(code, program.body, hooks.injected),
-    '',
-    `${exported ? 'export ' : ''}const definition = {${declared}injected: [${functions.join(', ')}]}`,
+    `${options.exported ? 'export ' : ''}const definition = {${parts.declared}injected: [${parts.functions.join(', ')}]}`,
     '',
     `if (typeof document !== 'undefined') {`,
     `  const hooks = (window.${PAGE_HOOKS_GLOBAL} ??= {})`,
@@ -620,7 +636,49 @@ export function pageHooksSource(code: string, lang: Lang, id: string, exported: 
     '  }',
     '}',
     '',
+  ]
+}
+
+function reachedNames(parts: Injected, bindings: ReadonlyMap<string, Binding>): readonly string[] {
+  const referenced = new Set<string>()
+
+  for (const node of parts.nodes) references(node, [new Set()], referenced)
+
+  return [...referenced].filter((name) => bindings.has(name))
+}
+
+export function pageHooksSource(code: string, options: {readonly lang: Lang; readonly id: string}): string | undefined {
+  const parts = injectedParts(code, options.lang)
+
+  if (parts === undefined) return undefined
+
+  return [
+    ...keptFor(code, parts.program.body, parts.nodes),
+    '',
+    ...installedDefinition(parts, {id: options.id, exported: false}),
   ].join('\n')
+}
+
+export function pageHalfSources(
+  code: string,
+  options: {readonly lang: Lang; readonly id: string; readonly shared: string},
+): PageHalf | undefined {
+  const parts = injectedParts(code, options.lang)
+
+  if (parts === undefined) return undefined
+
+  const bindings = moduleBindings(parts.program.body)
+  const reached = reachedNames(parts, bindings)
+  const installed = installedDefinition(parts, {id: options.id, exported: true})
+
+  if (reached.length === 0) return {entry: installed.join('\n'), shared: ''}
+
+  const names = reached.join(', ')
+
+  return {
+    entry: [`import {${names}} from ${JSON.stringify(options.shared)}`, '', ...installed].join('\n'),
+    shared: [...keptSource(code, expanded(reached, bindings), bindings), '', `export {${names}}`, ''].join('\n'),
+  }
 }
 
 export function bundlerHooksSource(code: string, lang: Lang): string | undefined {

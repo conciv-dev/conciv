@@ -8,18 +8,26 @@ import {addPrelude} from './source-text.js'
 
 const HOOKS_PREFIX = 'conciv-hooks/'
 
-const VIRTUAL_PREFIX = `virtual:${HOOKS_PREFIX}`
+const HOOKS_QUERY = 'conciv-hooks'
 
-const RESOLVED_PREFIX = `\0${VIRTUAL_PREFIX}`
+const HOOKS_SUFFIX = `?${HOOKS_QUERY}`
 
-const SCHEMELESS_FRAMEWORKS: readonly string[] = ['webpack', 'rspack']
+const RESOLVING_FRAMEWORKS: readonly string[] = ['webpack', 'rspack']
 
 export function hooksAliasId(name: string): string {
   return `${HOOKS_PREFIX}${name}`
 }
 
+function hooksModuleId(file: string): string {
+  return `${file}${HOOKS_SUFFIX}`
+}
+
+function asksForHooks(id: string): boolean {
+  return id.endsWith(HOOKS_SUFFIX)
+}
+
 export function isAppModule(id: string, root: string): boolean {
-  if (id.startsWith('\0') || id.startsWith(VIRTUAL_PREFIX)) return false
+  if (id.startsWith('\0') || asksForHooks(id)) return false
   const path = id.split(/[?#]/u)[0] ?? ''
   if (!isScriptModule(path) || path.includes('node_modules')) return false
   return !relative(root, path).startsWith('..')
@@ -41,30 +49,25 @@ function servedSource(file: string): string {
 
 export function concivPrelude(
   plugins: ConcivConfig['plugins'],
-  root: string,
-  framework: UnpluginContextMeta['framework'],
+  context: {readonly root: string; readonly framework: UnpluginContextMeta['framework']},
 ): UnpluginOptions {
+  const {root, framework} = context
   const files = pageHooksFiles(plugins, root)
   const claims = (id: string) => isAppModule(id, root)
-  const named = async (id: string, prefix: string) => {
-    if (!id.startsWith(prefix)) return undefined
-
-    const name = id.slice(prefix.length)
-
-    return (await files).find((hooks) => hooks.name === name)
-  }
   const specifier = (hooks: Hooks) =>
-    SCHEMELESS_FRAMEWORKS.includes(framework) ? hooks.file : `${VIRTUAL_PREFIX}${hooks.name}`
+    RESOLVING_FRAMEWORKS.includes(framework) ? hooks.file : hooksModuleId(hooks.file)
+  const asked = async (id: string): Promise<Hooks | undefined> =>
+    asksForHooks(id) ? (await files).find((hooks) => hooksModuleId(hooks.file) === id) : undefined
   const transform = async (code: string, id: string) => {
     if (!claims(id)) return null
+
     const injected = addPrelude(code, (await files).map(specifier))
 
     return injected === code ? null : injected
   }
-  const resolveId = async (id: string) =>
-    (await named(id, VIRTUAL_PREFIX)) === undefined ? null : `${RESOLVED_PREFIX}${id.slice(VIRTUAL_PREFIX.length)}`
+  const resolveId = async (id: string) => ((await asked(id)) === undefined ? null : id)
   const load = async (id: string) => {
-    const hooks = await named(id, RESOLVED_PREFIX)
+    const hooks = await asked(id)
 
     return hooks === undefined ? null : servedSource(hooks.file)
   }
@@ -72,7 +75,7 @@ export function concivPrelude(
   return {
     name: 'conciv:prelude',
     transformInclude: claims,
-    loadInclude: (id: string) => id.startsWith(RESOLVED_PREFIX),
+    loadInclude: asksForHooks,
     transform,
     resolveId,
     load,

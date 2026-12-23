@@ -3,18 +3,29 @@ import {fileURLToPath} from 'node:url'
 import {describe, expect, test} from 'vitest'
 
 describe('the hooks entry the host page loads before its own modules', () => {
-  test('it is one self-contained file with no import of its own, and carries no Solid, Effect, zod or plugin API', () => {
-    const entry = readFileSync(fileURLToPath(new URL('../../dist/runtime-entry.js', import.meta.url)), 'utf8')
-    const bundled = [...entry.matchAll(/^\/\/ (\S+)$/gm)].map((match) => match[1] ?? '')
+  const half = (name: string) => readFileSync(fileURLToPath(new URL(`../../dist/${name}`, import.meta.url)), 'utf8')
+
+  const bundledSources = (code: string) => [...code.matchAll(/^\/\/ (\S+)$/gm)].map((match) => match[1] ?? '')
+
+  const specifiers = (code: string) =>
+    [...code.matchAll(/(?:^|[;{}\s])(?:import|export)\s[^;]*?\bfrom\s*["']([^"']+)["']/g)].map(
+      (match) => match[1] ?? '',
+    )
+
+  test('it imports nothing but the sibling holding what it reaches, and neither file carries Solid, Effect, zod or a plugin API', () => {
+    const entry = half('runtime-entry.js')
+    const shared = half('runtime-entry-shared.js')
+    const bundled = bundledSources(shared)
 
     expect(bundled.filter((source) => source.includes('/node_modules/'))).not.toEqual([])
-    expect(bundled.filter((source) => source.endsWith('__conciv-page-hooks.tsx'))).not.toEqual([])
+    expect(bundledSources(entry).filter((source) => source.endsWith('__conciv-page-hooks.tsx'))).not.toEqual([])
 
-    expect([...entry.matchAll(/(?:^|[;{}\s])import\s*[("'{*]/g)].map((match) => match[0])).toEqual([])
-    expect(
-      [...entry.matchAll(/(?:^|[;{}\s])(?:import|export)\s[^;]*?\bfrom\s*["']/g)].map((match) => match[0]),
-    ).toEqual([])
-    expect([...entry.matchAll(/\brequire\s*\(/g)].map((match) => match[0])).toEqual([])
+    expect(specifiers(entry)).toEqual(['./runtime-entry-shared.js'])
+    expect(specifiers(shared)).toEqual([])
+    expect([...shared.matchAll(/(?:^|[;{}\s])import\s*[("'{*]/g)].map((match) => match[0])).toEqual([])
+
+    for (const code of [entry, shared])
+      expect([...code.matchAll(/\brequire\s*\(/g)].map((match) => match[0])).toEqual([])
 
     expect(
       bundled.filter((source) => /node_modules\/(solid-js|effect|zod)\/|@conciv\/[\w-]+\/(dist|src)\//.test(source)),

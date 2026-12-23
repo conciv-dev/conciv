@@ -13,5 +13,13 @@ export default defineConfig({
   dts: {dtsOnly: true},
   deps: {neverBundle: [/\?inline$/]},
   plugins: [solid()],
-  copy: [{from: [pageHalf('dist/runtime-entry.js'), pageHalf('dist/runtime-entry.inline.js')]}],
+  copy: [
+    {
+      from: [
+        pageHalf('dist/runtime-entry.js'),
+        pageHalf('dist/runtime-entry-shared.js'),
+        pageHalf('dist/runtime-entry.inline.js'),
+      ],
+    },
+  ],
 })

@@ -13,6 +13,7 @@ import {
   engineWithoutHooks,
   hooksProblem,
   injectsOnPage,
+  pageHalfSources,
   pageHooksSource,
   splitSetup,
   type Lang,
@@ -43,6 +44,10 @@ const SETUP_QUERY = 'conciv-setup'
 const SPLIT_SETUP = '__splitSetup'
 
 const DEFAULT_HOOKS_FILE = 'dist/runtime-entry.js'
+
+const SHARED_HOOKS_FILE = 'dist/runtime-entry-shared.js'
+
+const SHARED_SPECIFIER = './runtime-entry-shared.js'
 
 const DEFAULT_BUNDLER_FILE = 'dist/bundler-hooks.js'
 
@@ -110,6 +115,7 @@ interface HalfBuild {
   readonly entry: string
   readonly hooksFile: string
   readonly source: string
+  readonly imports?: string
 }
 
 function pageHalfPlugin(half: HalfBuild, id: string): Plugin {
@@ -119,6 +125,8 @@ function pageHalfPlugin(half: HalfBuild, id: string): Plugin {
     name: 'conciv-page-hooks',
     resolveId(source: string) {
       if (source === id) return id
+
+      if (source === half.imports) return {id: source, external: true}
 
       if (isBuiltin(source))
         this.error(
@@ -423,6 +431,7 @@ interface Engine {
 
 interface Halves {
   readonly page: string
+  readonly shared: string
   readonly inline: string
   readonly bundler: string
 }
@@ -450,15 +459,19 @@ async function builtHalves(options: {readonly root: string; readonly engine: Eng
     )
 
   const id = declared.id
-  const source = pageHooksSource(code, lang, id, true)
-  const inline = pageHooksSource(code, lang, id, false)
+  const sources = pageHalfSources(code, {lang, id, shared: SHARED_SPECIFIER})
+  const inline = pageHooksSource(code, {lang, id})
 
-  if (source === undefined || inline === undefined) return undefined
+  if (sources === undefined || inline === undefined) return undefined
 
   const bundlerFile = path.resolve(root, DEFAULT_BUNDLER_FILE)
 
+  const shared =
+    sources.shared === '' ? '' : await buildPageHalf({root, entry: engine, hooksFile, source: sources.shared})
+
   return {
-    page: await buildPageHalf({root, entry: engine, hooksFile, source}),
+    page: await buildPageHalf({root, entry: engine, hooksFile, source: sources.entry, imports: SHARED_SPECIFIER}),
+    shared,
     inline: await buildPageHalf({root, entry: engine, hooksFile: inlineHooksFile(hooksFile), source: inline}),
     bundler: await buildBundlerHalf({root, entry: engine, hooksFile: bundlerFile, source: bundler}),
   }
@@ -468,6 +481,7 @@ function dropStaleHalves(root: string): void {
   const hooksFile = path.resolve(root, DEFAULT_HOOKS_FILE)
 
   rmSync(hooksFile, {force: true})
+  rmSync(path.resolve(root, SHARED_HOOKS_FILE), {force: true})
   rmSync(inlineHooksFile(hooksFile), {force: true})
   rmSync(path.resolve(root, DEFAULT_BUNDLER_FILE), {force: true})
 }
@@ -476,6 +490,10 @@ function emitHalves(context: UnpluginBuildContext, halves: Halves): void {
   const page = path.basename(DEFAULT_HOOKS_FILE)
 
   context.emitFile({type: 'asset', fileName: page, source: halves.page})
+
+  if (halves.shared !== '')
+    context.emitFile({type: 'asset', fileName: path.basename(SHARED_HOOKS_FILE), source: halves.shared})
+
   context.emitFile({type: 'asset', fileName: path.basename(inlineHooksFile(page)), source: halves.inline})
   context.emitFile({type: 'asset', fileName: path.basename(DEFAULT_BUNDLER_FILE), source: halves.bundler})
 }

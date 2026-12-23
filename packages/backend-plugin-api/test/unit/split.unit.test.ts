@@ -106,21 +106,24 @@ describe('building a plugin', () => {
     expect(two).toContain("both declare a plugin's defineBundlerHook, and a plugin has one engine definition")
   })
 
-  it('the half the host page loads carries every module binding the injected function reaches', async () => {
+  it('the half the host page loads imports the module bindings the injected function reaches, and the inlined variant carries them itself', async () => {
     const files = await split(copied('hooks-module-scope'))
     const half = readEmitted(files, 'runtime-entry.js')
+    const shared = readEmitted(files, 'runtime-entry-shared.js')
 
-    expect(half).toContain('fallback-event')
-    expect(half).toContain('computed-event')
-    expect(half).toContain('loop-event')
-    expect(half).toContain('param-default-event')
-    expect(half).toContain('install-ran')
+    expect(half).toContain('from "./runtime-entry-shared.js"')
+    expect(half).toContain('export ')
+    expect(shared).toContain('fallback-event')
+    expect(shared).toContain('computed-event')
+    expect(shared).toContain('loop-event')
+    expect(shared).toContain('param-default-event')
+    expect(shared).toContain('install-ran')
 
     const inline = readEmitted(files, 'runtime-entry.inline.js')
 
     expect(inline).toContain('install-ran')
+    expect(inline).not.toContain('runtime-entry-shared.js')
     expect(inline).not.toContain('export ')
-    expect(half).toContain('export ')
   })
 
   it('a build that no longer declares hooks drops the halves it emitted before', async () => {
@@ -128,12 +131,14 @@ describe('building a plugin', () => {
 
     mkdirSync(join(root, 'dist'), {recursive: true})
     writeFileSync(join(root, 'dist/runtime-entry.js'), 'export const definition = {}\n')
+    writeFileSync(join(root, 'dist/runtime-entry-shared.js'), 'export const named = 1\n')
     writeFileSync(join(root, 'dist/runtime-entry.inline.js'), 'const definition = {}\n')
     writeFileSync(join(root, 'dist/bundler-hooks.js'), 'export default () => {}\n')
 
     await split(root)
 
     expect(existsSync(join(root, 'dist/runtime-entry.js'))).toBe(false)
+    expect(existsSync(join(root, 'dist/runtime-entry-shared.js'))).toBe(false)
     expect(existsSync(join(root, 'dist/runtime-entry.inline.js'))).toBe(false)
     expect(existsSync(join(root, 'dist/bundler-hooks.js'))).toBe(false)
   })
