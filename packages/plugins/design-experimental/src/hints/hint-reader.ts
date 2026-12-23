@@ -636,8 +636,7 @@ const readType = (input: {
   const typeface = readTypefaceDeparture({node: input.node, style: input.style})
   const stated = input.node.text?.typography.size ?? null
   const built = readTypeSize(input.style)
-  if (stated === null || built === null || Math.abs(built - stated) <= AUTHORED_PX)
-    return typefaceOnly(input, typeface)
+  if (stated === null || built === null || Math.abs(built - stated) <= AUTHORED_PX) return typefaceOnly(input, typeface)
   const amounted = readAmounted({
     resolved: input.reading.resolver.resolve({
       value: {property: FONT_SIZE, px: stated},
