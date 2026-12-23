@@ -121,7 +121,7 @@ describe('an amount', () => {
     expect(shippedRoles('--card')).toEqual(['color'])
     expect(shippedRoles('--radius-lg')).toEqual(['radius'])
     expect(shippedRoles('--tracking-normal')).toEqual([])
-    expect(shippedRoles('--border')).toEqual([])
+    expect(shippedRoles('--border')).toEqual(['color'])
     expect(shipped.tokens.filter((token) => token.name === '--card').map((token) => token.value)).toEqual([
       'oklch(1 0 0)',
     ])

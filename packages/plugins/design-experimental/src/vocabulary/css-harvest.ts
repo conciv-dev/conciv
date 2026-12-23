@@ -9,6 +9,7 @@ import type {
   TokenSource,
   UtilityEntry,
 } from '../model/dialect.js'
+import {readLab} from '../check/color-scorer.js'
 
 export type Declared = {
   readonly name: string
@@ -197,9 +198,24 @@ type Scoped = {readonly declared: readonly Declared[]; readonly utilities: reado
 
 const NO_SCOPED: Scoped = {declared: [], utilities: []}
 
+const declaredWithoutSelector = (node: ChildNode, at: At): readonly Declared[] => {
+  if (node.type !== 'decl' || !node.prop.startsWith(CUSTOM_PROPERTY)) return []
+  const condition = joined(at.conditions)
+  const fromCondition = schemeOfCondition(condition)
+  return readSchemed(node.value.trim()).map((schemed) => ({
+    name: node.prop,
+    value: schemed.value,
+    scheme: fromCondition === 'any' ? schemed.scheme : fromCondition,
+    condition,
+    source: at.source,
+    from: at.from,
+  }))
+}
+
 const scopedIn = (nodes: readonly ChildNode[], at: At): Scoped =>
   nodes
     .map((node) => {
+      if (node.type === 'decl') return {declared: declaredWithoutSelector(node, at), utilities: []}
       if (node.type === 'atrule')
         return scopedIn(node.nodes ?? [], {
           source: at.source,
@@ -308,10 +324,16 @@ const readScale = (input: {
   return null
 }
 
+const PAINTS: TokenRole = 'color'
+
+const rolesOfToken = (input: {readonly value: string; readonly used: readonly TokenRole[]}): readonly TokenRole[] =>
+  readLab(input.value) === null || input.used.includes(PAINTS) ? input.used : [...input.used, PAINTS]
+
 export const readDialect = (harvest: CssHarvest): Dialect => {
   const roles = rolesByName(harvest.uses)
   const tokens = firstByKey(harvest.declared, (entry) => `${entry.name}|${entry.condition}|${entry.scheme}`).map(
-    (entry) => ({...entry, roles: roles.get(entry.name) ?? []}) satisfies TokenEntry,
+    (entry) =>
+      ({...entry, roles: rolesOfToken({value: entry.value, used: roles.get(entry.name) ?? []})}) satisfies TokenEntry,
   )
   const pixelsOfToken = new Map<string, number>()
   for (const token of tokens) {

@@ -6,6 +6,7 @@ import {deltaE2000, readLab} from '../../src/check/color-scorer.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {readLengthPx} from '../../src/vocabulary/css-harvest.js'
 import {Vocabulary} from '../../src/services/vocabulary.js'
 import type {BundlerHarvest} from '../../src/vocabulary/css-harvest.js'
 import {projectVocabularyLayer} from '../../src/vocabulary/project-vocabulary.js'
@@ -17,7 +18,7 @@ import {
 } from '../utils/playground/playground-pair.js'
 
 describe('what a Figma variable name finds in the project the design is checked against', () => {
-  const PLAYGROUND_TOKENS = 19
+  const PLAYGROUND_TOKENS = 41
 
   const BOUND_VARIABLES = 46
 
@@ -51,10 +52,26 @@ describe('what a Figma variable name finds in the project the design is checked 
 
   const walk = (node: FomNode): readonly FomNode[] => [node, ...node.children.flatMap(walk)]
 
-  const named = (input: {readonly dialect: Dialect; readonly variable: string}): string | null =>
-    spellings(input.variable)
-      .map((spelled) => input.dialect.tokens.find((token) => token.name === spelled))
-      .find((token) => token !== undefined)?.name ?? null
+  type Kind = 'colour' | 'length' | 'unread'
+
+  const readKind = (value: string): Kind => {
+    if (readLab(value) !== null) return 'colour'
+    return readLengthPx(value) === null ? 'unread' : 'length'
+  }
+
+  const named = (input: {
+    readonly dialect: Dialect
+    readonly variable: string
+    readonly stated: string
+  }): string | null => {
+    const wanted = readKind(input.stated)
+    if (wanted === 'unread') return null
+    return (
+      spellings(input.variable)
+        .flatMap((spelled) => input.dialect.tokens.filter((token) => token.name === spelled))
+        .find((token) => readKind(token.value) === wanted)?.name ?? null
+    )
+  }
 
   const apartBy = (input: {readonly dialect: Dialect; readonly token: string; readonly stated: string}): number => {
     const entry = input.dialect.tokens.find((token) => token.name === input.token)
@@ -104,14 +121,14 @@ describe('what a Figma variable name finds in the project the design is checked 
 
     const background = bindings.get('background')
     expect(background?.stated).toBe('#ffffff')
-    expect(named({dialect, variable: 'background'})).toBe('--background')
+    expect(named({dialect, variable: 'background', stated: '#ffffff'})).toBe('--background')
     expect(apartBy({dialect, token: '--background', stated: '#ffffff'})).toBeLessThan(
       MEASURED_TOLERANCES.color.flatAreaDeltaE2000,
     )
 
     const matched = new Map(
       [...bindings.entries()].flatMap(([variable, binding]) => {
-        const token = named({dialect, variable: binding.variable})
+        const token = named({dialect, variable: binding.variable, stated: binding.stated})
         return token === null
           ? []
           : [[variable, `${token} apart by ${String(apartBy({dialect, token, stated: binding.stated}))}`] as const]
@@ -132,14 +149,18 @@ describe('what a Figma variable name finds in the project the design is checked 
     })
 
     expect(
-      [...bindings.values()].filter((binding) => named({dialect, variable: binding.variable}) === null),
+      [...bindings.values()].filter(
+        (binding) => named({dialect, variable: binding.variable, stated: binding.stated}) === null,
+      ),
     ).toHaveLength(NAMING_NOTHING)
 
     const painting = ([, binding]: readonly [string, Binding]): boolean =>
       [...binding.properties].every((property) => PAINT_PROPERTIES.includes(property))
     const lengths = [...bindings.entries()].filter((entry) => !painting(entry))
     expect(lengths).toHaveLength(NAMING_LENGTHS)
-    expect(lengths.filter(([, binding]) => named({dialect, variable: binding.variable}) !== null)).toEqual([])
+    expect(
+      lengths.filter(([, binding]) => named({dialect, variable: binding.variable, stated: binding.stated}) !== null),
+    ).toEqual([])
     expect(
       [...matched.keys()].filter((variable) => !painting([variable, bindings.get(variable) ?? NO_BINDING])),
     ).toEqual([])
