@@ -484,6 +484,32 @@ function emitBundle(context: UnpluginBuildContext, chunks: readonly OutputChunk[
   })
 }
 
+const CARRIER = 'conciv-experimental-carrier'
+
+const CARRIER_FILE = '__conciv-experimental-carrier.js'
+
+const CARRIER_FORMATS: ['es'] = ['es']
+
+interface CarrierHost {
+  readonly build?: {readonly lib?: unknown; readonly rollupOptions?: {readonly input?: unknown}}
+}
+
+function carrierEntry(outFile: string): string {
+  return path.join(path.dirname(outFile), CARRIER)
+}
+
+function carrierConfig(config: CarrierHost, outFile: string) {
+  if (config.build?.lib !== undefined || config.build?.rollupOptions?.input !== undefined) return undefined
+
+  return {
+    build: {
+      outDir: path.dirname(outFile),
+      emptyOutDir: false,
+      lib: {entry: carrierEntry(outFile), formats: CARRIER_FORMATS, fileName: () => CARRIER_FILE},
+    },
+  }
+}
+
 /**
  * Builds a conciv plugin, as one plugin for whichever bundler the author already builds with. Added to that build and
  * given nothing else, it lifts the `hooks` declaration out of the engine entry, so the engine bundle carries neither
@@ -498,6 +524,10 @@ function emitBundle(context: UnpluginBuildContext, chunks: readonly OutputChunk[
  * definition, so an author names that entry only to their own bundler and never here; a module that merely imports or
  * mentions `defineBundlerHook` declares nothing and is not it, and two modules that both declare one fail the build
  * naming both, because a plugin has one engine definition.
+ *
+ * A Vite config whose only job is this plugin names no input of its own, so on Vite it supplies one: an empty module
+ * it drops again before the output is written, which leaves the emitted bundle, manifest, types and halves beside the
+ * `outFile` and nothing else. A config that names its own `build.lib` or `build.rollupOptions.input` keeps it.
  *
  * A definition that declares `hooks` is split: the bundle's entry keeps the declarations and exports `__splitSetup`,
  * which the app awaits to get the real `setup` out of its own chunk, so the declarations load without the setup's code.
@@ -557,6 +587,14 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
       if (readSource(entry) === undefined) return
 
       emitBundle(this, await buildBundle({root, entry, outFile}, found.engine !== undefined), outFile)
+    },
+    vite: {
+      config: (config: CarrierHost) => carrierConfig(config, outFile),
+      resolveId: (source: string) => (source === carrierEntry(outFile) ? source : undefined),
+      load: (id: string) => (id === carrierEntry(outFile) ? 'export {}' : undefined),
+      generateBundle: (_options: unknown, bundle: Record<string, unknown>) => {
+        delete bundle[CARRIER_FILE]
+      },
     },
   }
 })

@@ -121,7 +121,7 @@ Its build with `experimental`, from `apps/examples/tanstack-start/conciv/plugins
 
 ```ts
 import {defineConfig} from 'vite'
-import {experimental} from '@conciv/backend-plugin-api/rolldown'
+import {experimental} from '@conciv/backend-plugin-api/vite'
 
 export default defineConfig({
   publicDir: false,
