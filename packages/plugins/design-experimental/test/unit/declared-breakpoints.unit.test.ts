@@ -2,11 +2,12 @@ import {describe, expect, it} from 'vitest'
 import {harvestCss} from '../../src/vocabulary/css-harvest.js'
 import {readDeclaredBreakpoints} from '../../src/vocabulary/declared-breakpoints.js'
 
-const readOf = (css: string) => readDeclaredBreakpoints(harvestCss({source: 'app/app.css', css, from: 'parsed'}))
-
 describe('the widths a stylesheet states its layout changes at', () => {
+  const readBreakpointsHarvestedFrom = (css: string) =>
+    readDeclaredBreakpoints(harvestCss({source: 'app/app.css', css, from: 'parsed'}))
+
   it('reads a boundary stated from either side as one width', () => {
-    const read = readOf(`
+    const read = readBreakpointsHarvestedFrom(`
       @media (max-width: 767px) {
         :root { --gutter: 16px; }
       }
@@ -21,7 +22,7 @@ describe('the widths a stylesheet states its layout changes at', () => {
   })
 
   it('resolves a boundary written in rem against the root font size', () => {
-    const read = readOf(`
+    const read = readBreakpointsHarvestedFrom(`
       @media (min-width: 48rem) {
         .gap-6 { gap: 24px; }
       }
@@ -34,7 +35,7 @@ describe('the widths a stylesheet states its layout changes at', () => {
   })
 
   it('reads both ends of a range condition', () => {
-    const read = readOf(`
+    const read = readBreakpointsHarvestedFrom(`
       @media (48rem <= width < 64rem) {
         :root { --gutter: 24px; }
       }
@@ -47,7 +48,7 @@ describe('the widths a stylesheet states its layout changes at', () => {
   })
 
   it('contributes nothing for a condition that names no width', () => {
-    const read = readOf(`
+    const read = readBreakpointsHarvestedFrom(`
       @media (prefers-color-scheme: dark) {
         :root { --ink: #fff; }
       }
@@ -61,7 +62,7 @@ describe('the widths a stylesheet states its layout changes at', () => {
   })
 
   it('keeps a container width out of the viewport widths', () => {
-    const read = readOf(`
+    const read = readBreakpointsHarvestedFrom(`
       @container card (min-width: 30rem) {
         .gap-4 { gap: 16px; }
       }
