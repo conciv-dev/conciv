@@ -4,6 +4,7 @@ import {shareAt} from './stated-tree.js'
 import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
 import type {Escape} from '../hints/escape.js'
 import type {Bleed, Fill, Flow, Gap, Pad} from '../hints/flow.js'
+import {GROWTH_WORDS, readBuiltGrowth, saysGrowth, type Growth} from '../hints/growth.js'
 import {
   bleedingSides,
   BORDER_RADIUS,
@@ -244,6 +245,16 @@ const filled = (input: {readonly hint: Fill; readonly stated: StatedTree; readon
   const shares = shareAt({stated: input.stated, key: input.target})
   if (shares === null) return ABSENT
   return {verdict: VERDICTS[scoreShare(shares)], observed: sayShare(shares.page), alternatives: SHARE_BANDS}
+}
+
+const grown = (input: {readonly hint: Growth; readonly style: CssomNode}): Outcome => {
+  const built = readBuiltGrowth({style: input.style, axis: input.hint.axis})
+  if (built === null) return ABSENT
+  return {
+    verdict: built.growth === input.hint.states ? 'honoured' : 'violated',
+    observed: `a ${input.hint.axis} that ${saysGrowth[built.growth]}`,
+    alternatives: GROWTH_WORDS.length,
+  }
 }
 
 const scoreBleed = (input: {
@@ -624,6 +635,7 @@ const score = (input: {
       axes: sizedAxes(hint),
       extent,
     })
+  if (hint.kind === 'growth') return grown({hint, style})
   if (hint.kind === 'escape') {
     if (PAINT_PROPERTIES.includes(hint.property))
       return painted({agreements: input.agreements, target: input.target, style})
