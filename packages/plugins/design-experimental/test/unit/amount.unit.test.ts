@@ -3,6 +3,7 @@ import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
 import {AmountSchema, PercentSchema} from '../../src/hints/amount.js'
 import type {CssomNode} from '../../src/model/nodes.js'
+import {readFingerprint} from '../../src/model/tree.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit} from '../../src/resolve/unit-fit.js'
@@ -195,7 +196,7 @@ describe('an amount', () => {
 
     const card: CssomNode = {
       key: '/card',
-      fingerprint: 'card',
+      fingerprint: readFingerprint('card'),
       declarations: [
         {
           property: 'border-radius',

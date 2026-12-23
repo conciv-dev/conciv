@@ -109,7 +109,7 @@ describe('the playground is graded through the tools an agent calls, against the
       'predictions: 2 named, 1 named at the wrong node, 2 missed, 1 nobody has judged yet (judged 2/1/3 of 6)',
     )
     expect(printed).toContain('(judged 115)')
-    expect(printed).toContain('unaccounted, which no label covers and a person must judge next: 20')
+    expect(printed).toContain('unaccounted, which no label covers and a person must judge next: 18')
     expect(
       printed,
       'five members of the ambiguous family have stopped being reported, and the range is what says which five: the document calls five of the seven false and holds the rest inside its real total without naming which, so a fix that dropped a real member would put real.most under the 85 the assertion above holds to, and it does not',
