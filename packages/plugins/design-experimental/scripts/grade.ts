@@ -1,6 +1,4 @@
-import {mkdtempSync, readFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {readFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 import {evlogLoggerLayer} from '@internal/log'
 import {startLogger} from '@internal/log/server'
@@ -24,6 +22,7 @@ import {
 } from '../test/utils/grade/ratchet.js'
 import {askedThroughTools} from '../test/utils/grade/through-tools.js'
 import {PLAYGROUND_PAIRS, type PlaygroundPair} from '../test/utils/playground/playground-pair.js'
+import {designFolder, emptyStoreFolder} from './store-folder.js'
 
 const USAGE = [
   'usage: pnpm run grade [--tighten] [<knobs.json>]',
@@ -45,7 +44,10 @@ const USAGE = [
   'rewrites that file, so the bar only ever tightens.',
 ].join('\n')
 
-const scratch = (): string => mkdtempSync(join(tmpdir(), 'design-grade-'))
+const GRADE_FOLDER = 'grade'
+
+const scratch = (pair: PlaygroundPair): string =>
+  emptyStoreFolder({of: GRADE_FOLDER, named: `${pair.route}@${String(pair.width)}`})
 
 const readKnobsFile = (file: string | undefined): unknown =>
   file === undefined ? {} : JSON.parse(readFileSync(file, 'utf8'))
@@ -61,7 +63,7 @@ const askedPair = (input: {readonly pair: PlaygroundPair; readonly knobs: unknow
     const knobs = yield* readKnobs(config)
     const answers = yield* askedThroughTools({
       pair: input.pair,
-      directory: scratch(),
+      directory: scratch(input.pair),
       pairing: knobs.pairing,
       chosen: knobs.chosen,
     })
@@ -95,6 +97,8 @@ const graded = (input: {readonly knobs: unknown; readonly tighten: boolean}): Ef
       ...asked.map((one) => one.said),
       '',
       ...printedGrade(scored),
+      '',
+      `every pair kept its pictures under ${designFolder(GRADE_FOLDER)}, one folder per pair, emptied at the start of this run and left behind at the end of it`,
       '',
       `the ratchet records ${readReached(ratchet.best)}, and this run reads ${readReached(reachedBy(scored))}`,
       ...moved.map((one) => `  ${one}`),
