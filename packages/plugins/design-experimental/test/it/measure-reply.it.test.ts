@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest'
+import type {DomNode} from '../../src/model/nodes.js'
 import {statedIntervals, wholeIntervals} from '../../src/page/reply.js'
 import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
 import {
@@ -138,5 +139,65 @@ describe('a page whose glyph boxes hold still while the boxes around them move',
       reading.value.map((one) => one.dom.root.textBoxes),
       'an interval silent about the glyph boxes carries the ones stated before it, rather than coming back as a page that stated none',
     ).toEqual([GLYPHS, GLYPHS])
+  })
+})
+
+describe('a field the page states once and a later interval is silent about', () => {
+  const NARROW = 0
+
+  const WIDE = 1
+
+  const GLYPHS = [{x: 1, y: 2, w: 3, h: 4}]
+
+  const stated = (node: DomNode): DomNode => ({
+    ...node,
+    textBoxes: GLYPHS,
+    role: 'main',
+    label: 'stated',
+    children: node.children.map(stated),
+  })
+
+  const countNodes = (node: DomNode): number => node.children.reduce((total, child) => total + countNodes(child), ONE)
+
+  const widened = (node: DomNode): DomNode => ({
+    ...node,
+    box: {...node.box, w: node.box.w + ONE},
+    children: node.children.map(widened),
+  })
+
+  it('comes back carried at that interval too, for every field of every node, because a reading that loses a field between the page and the pass reports nothing wrong and is simply believed', async () => {
+    const [recorded] = await recordedReadings()
+    if (recorded === undefined) throw new Error('the corpus holds no recording to restate across intervals')
+    const first = {
+      ...recorded,
+      width: REPLY_WIDTHS[NARROW] ?? NOTHING,
+      interval: intervalAt(NARROW),
+      dom: stated(recorded.dom),
+    }
+    const second = {...first, width: REPLY_WIDTHS[WIDE] ?? NOTHING, interval: intervalAt(WIDE), dom: widened(first.dom)}
+
+    const sent = statedIntervals({readings: [first, second], budget: MEASURE_REPLY_CEILING.bytes, instead: null})
+    const restated = sent.stated[WIDE]?.dom ?? []
+
+    expect(restated.length, 'every node is restated at the second interval, because every box moved').toBe(
+      countNodes(first.dom),
+    )
+    expect(
+      restated.every(
+        (one) =>
+          one.textBoxes === undefined && one.role === undefined && one.label === undefined && one.box !== undefined,
+      ),
+      'and each restated row states the box that moved and stays silent about the fields that did not, which is the shape that can lose one',
+    ).toBe(true)
+
+    const reading = await readThroughReply({measured: sent.stated, unserved: [], probes: [first, second].length}, [
+      REPLY_WIDTHS[NARROW] ?? NOTHING,
+      REPLY_WIDTHS[WIDE] ?? NOTHING,
+    ])
+
+    expect(
+      reading.value.map((one) => one.dom.root),
+      'what the page stated at each interval is what the pass is given at each interval, field for field, node for node',
+    ).toEqual([first.dom, second.dom])
   })
 })
