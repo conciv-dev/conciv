@@ -13,7 +13,14 @@ import {
 } from '../check/color-scorer.js'
 import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
-import {namedVariable, NOTHING_NAMEABLE, type Authored, type Escape, type EscapeDeparture} from './escape.js'
+import {
+  namedVariable,
+  NOTHING_NAMEABLE,
+  type Authored,
+  type Escape,
+  type EscapeDeparture,
+  type TokenRead,
+} from './escape.js'
 import type {Align, Bleed, Fill, Flow, Gap, Pad} from './flow.js'
 import {readBuiltGrowth, saysGrowth, type Growth} from './growth.js'
 import type {Hint} from './hint.js'
@@ -189,6 +196,7 @@ const escapes = (input: {
   readonly property: string
   readonly states?: Authored
   readonly built?: Authored
+  readonly read?: TokenRead | null
   readonly departure?: EscapeDeparture | null
   readonly why: string
 }) =>
@@ -197,6 +205,7 @@ const escapes = (input: {
     ...input,
     states: input.states ?? NOTHING_NAMEABLE,
     built: input.built ?? NOTHING_NAMEABLE,
+    read: input.read ?? null,
     departure: input.departure ?? null,
   }) satisfies Escape
 
@@ -229,6 +238,7 @@ const readAmounted = (input: {
         property: value.property,
         states: resolved.states,
         built: resolved.built,
+        read: resolved.read,
         departure: resolved.departure,
         why: resolved.why,
       }),
@@ -364,6 +374,7 @@ const readGap = (input: {
   readonly layout: AutoLayout
   readonly children: readonly Placed[]
   readonly parentGap: number | null
+  readonly style: CssomNode | null
 }): readonly Hint[] => {
   const wanted = input.layout.gap
   if (wanted === null || input.children.length < EDGES) return []
@@ -381,6 +392,7 @@ const readGap = (input: {
       value: {property, px: wanted},
       dialect: input.reading.dialect,
       unit: input.reading.unit,
+      element: input.style,
     }),
     value: {property, px: wanted},
     target: input.target,
@@ -488,6 +500,7 @@ const readPad = (input: {
         value: {property, px},
         dialect: input.reading.dialect,
         unit: input.reading.unit,
+        element: input.style,
       }),
       value: {property, px},
       target: input.target,
@@ -539,6 +552,7 @@ const readFill = (input: {
   readonly node: FomNode
   readonly dom: DomNode
   readonly parent: Placed
+  readonly style: CssomNode | null
 }): readonly Hint[] => {
   const word = readGrowthWord({node: input.node, parent: input.parent.node})
   if (word === null) return []
@@ -551,6 +565,7 @@ const readFill = (input: {
     value: {property: 'flex', text: word},
     dialect: input.reading.dialect,
     unit: input.reading.unit,
+    element: input.style,
   })
   if (resolved.tier !== 'intrinsic') return []
   const share = RelationSchema.safeParse(resolved.value)
@@ -642,6 +657,7 @@ const readType = (input: {
       value: {property: FONT_SIZE, px: stated},
       dialect: input.reading.dialect,
       unit: input.reading.unit,
+      element: input.style,
     }),
     value: {property: FONT_SIZE, px: stated},
     target: input.target,
@@ -743,6 +759,7 @@ const readRounded = (input: {
         value: {property, px},
         dialect: input.reading.dialect,
         unit: input.reading.unit,
+        element: input.style,
       }),
       value: {property, px},
       target: input.target,
@@ -814,6 +831,7 @@ const readFixedSize = (input: {
   readonly node: FomNode
   readonly parent: FomNode | null
   readonly dom: DomNode
+  readonly style: CssomNode | null
 }): readonly Hint[] => {
   const sizedBy = (px: number, axis: SizeAxis): Token | Escape | null => {
     const amounted = readAmounted({
@@ -821,6 +839,7 @@ const readFixedSize = (input: {
         value: {property: axis, px},
         dialect: input.reading.dialect,
         unit: input.reading.unit,
+        element: input.style,
       }),
       value: {property: axis, px},
       target: input.target,
@@ -965,6 +984,7 @@ const readPaint = (input: {
     value: {property, color: fill.color, renders: built, variable: fill.variable},
     dialect: input.reading.dialect,
     unit: input.reading.unit,
+    element: input.style,
   })
   if (resolved.tier === 'escape')
     return [
@@ -974,6 +994,7 @@ const readPaint = (input: {
         property,
         states: resolved.states,
         built: resolved.built,
+        read: resolved.read,
         departure: resolved.departure,
         why: resolved.why,
       }),
@@ -1056,11 +1077,21 @@ const colourDeparts = (input: {readonly stroke: FomStroke; readonly page: PageSt
   return edges.some((painted) => scoreColor({design: colour, page: painted, surface: EDGE}) === 'differs')
 }
 
-type Ask = {readonly reading: HintReading; readonly target: Ref; readonly design: Ref}
+type Ask = {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly style: CssomNode | null
+}
 
 const asked = (ask: Ask, value: DesignValue): Amounted | null =>
   readAmounted({
-    resolved: ask.reading.resolver.resolve({value, dialect: ask.reading.dialect, unit: ask.reading.unit}),
+    resolved: ask.reading.resolver.resolve({
+      value,
+      dialect: ask.reading.dialect,
+      unit: ask.reading.unit,
+      element: ask.style,
+    }),
     value,
     target: ask.target,
     design: ask.design,
@@ -1109,7 +1140,7 @@ const readStroke = (input: {
   const colour = readSolidComponents(stroke.paints)
   if (colour === null) return unread()
   const strokeVariable = readSolidBinding(stroke.paints)
-  const ask: Ask = {reading: input.reading, target: input.target, design: input.design}
+  const ask: Ask = {reading: input.reading, target: input.target, design: input.design, style: input.style}
   const weight = asked(ask, {property: BORDER_WIDTH, px: stroke.weight})
   const named = asked(ask, {
     property: BORDER_COLOR,
@@ -1220,9 +1251,18 @@ const readShadowAmounts = (input: {
   return {x, y, blur, spread, color}
 }
 
-const whyNoShadowAmount = (input: {readonly reading: HintReading; readonly shadow: FomShadow}): string => {
+const whyNoShadowAmount = (input: {
+  readonly reading: HintReading
+  readonly shadow: FomShadow
+  readonly style: CssomNode | null
+}): string => {
   const {dialect, unit, resolver} = input.reading
-  const refused = resolver.resolve({value: {property: BOX_SHADOW, px: input.shadow.blur}, dialect, unit})
+  const refused = resolver.resolve({
+    value: {property: BOX_SHADOW, px: input.shadow.blur},
+    dialect,
+    unit,
+    element: input.style,
+  })
   if (refused.tier === 'escape') return refused.why
   return `the project writes no token or utility a ${input.shadow.layer} can state its blur and its colour with`
 }
@@ -1245,9 +1285,10 @@ const readEffect = (input: {
   const page = readPageShadow({style: input.style, layer: shadow.layer})
   if (typeof page === 'string') return [escapes({...unsaid, why: page})]
   if (!shadowDeparts({shadow, page})) return []
-  const ask: Ask = {reading: input.reading, target: input.target, design: input.design}
+  const ask: Ask = {reading: input.reading, target: input.target, design: input.design, style: input.style}
   const named = readShadowAmounts({ask, shadow, page})
-  if (named === null) return [escapes({...unsaid, why: whyNoShadowAmount({reading: input.reading, shadow})})]
+  if (named === null)
+    return [escapes({...unsaid, why: whyNoShadowAmount({reading: input.reading, shadow, style: input.style})})]
   const hint: Effect = {
     kind: 'effect',
     target: input.target,
@@ -1274,6 +1315,7 @@ const readMedia = (input: {
   readonly design: Ref
   readonly node: FomNode
   readonly dom: DomNode
+  readonly style: CssomNode | null
 }): readonly Hint[] => {
   const {node} = input
   if (!statesMedia(node)) return []
@@ -1285,6 +1327,7 @@ const readMedia = (input: {
       value: {property: HEIGHT, px: node.box.h},
       dialect: input.reading.dialect,
       unit: input.reading.unit,
+      element: input.style,
     }),
     value: {property: HEIGHT, px: node.box.h},
     target: input.target,
@@ -1393,10 +1436,10 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const typed = [
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
-      ...readMedia({reading, target, design, node, dom}),
+      ...readMedia({reading, target, design, node, dom, style}),
       ...readStroke({reading, target, design, node, style}),
       ...readRounded({reading, target, design, node, style}),
-      ...readFixedSize({reading, target, design, node, parent: parents.get(key) ?? null, dom}),
+      ...readFixedSize({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
       ...readGrowth({target, design, node, parent: parents.get(key) ?? null, style}),
       ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
@@ -1416,6 +1459,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               layout,
               children,
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
+              style,
             }),
             ...readPad({reading, target, design, dom, style, layout}),
           ]
@@ -1428,7 +1472,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...typed,
       ...container,
       ...bleed,
-      ...readFill({reading, target, design, node, dom, parent}),
+      ...readFill({reading, target, design, node, dom, parent, style}),
       ...readAlign({target, design, node, dom, parent, siblings: placedChildren(parent.node)}),
     ]
   })

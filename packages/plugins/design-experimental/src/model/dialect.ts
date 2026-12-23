@@ -1,5 +1,5 @@
 import type {Ch, Percent, Ratio, Relation} from '../hints/amount.js'
-import type {Authored, EscapeDeparture} from '../hints/escape.js'
+import type {Authored, EscapeDeparture, TokenRead} from '../hints/escape.js'
 import type {Components} from './paint.js'
 
 export type AuthoredForm = string
@@ -67,6 +67,7 @@ export type Resolved =
       readonly tier: 'escape'
       readonly states: Authored
       readonly built: Authored
+      readonly read: TokenRead | null
       readonly departure: EscapeDeparture | null
       readonly why: string
     }

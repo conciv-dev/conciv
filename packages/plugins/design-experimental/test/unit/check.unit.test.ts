@@ -784,6 +784,7 @@ describe('the check reads a built region against the design it came from', () =>
       property: 'padding-left',
       states: {authored: 'nothing-nameable'},
       built: {authored: 'nothing-nameable'},
+      read: null,
       departure: null,
       why: 'no token the project names carries what the design states here',
     },
