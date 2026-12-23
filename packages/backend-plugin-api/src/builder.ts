@@ -32,9 +32,9 @@ const MARKER = 'defineBundlerHook'
 
 const DEFAULT_OUT_FILE = 'dist/plugin-experimental.cjs'
 
-const HOOKS_MODULE = '\0conciv-split-hooks'
+const HOOKS_MODULE = 'conciv:split-hooks'
 
-const SETUP_MODULE = '\0conciv-split-setup'
+const SETUP_MODULE = 'conciv:split-setup'
 
 const HOOKS_QUERY = 'conciv-hooks'
 
@@ -185,10 +185,12 @@ function readSource(file: string): string | undefined {
   }
 }
 
+const SPLIT_STUB = `the conciv app loads this plugin's setup through ${SPLIT_SETUP}`
+
 const SPLIT_ENTRY = [
-  `import definition from ${JSON.stringify(HOOKS_MODULE)}`,
-  `export const ${SPLIT_SETUP} = () => import(${JSON.stringify(SETUP_MODULE)}).then((chunk) => chunk.default.setup)`,
-  `export default {...definition, setup: () => {throw new Error(${JSON.stringify(`the conciv app loads this plugin's setup through ${SPLIT_SETUP}`)})}}`,
+  `import definition from '${HOOKS_MODULE}'`,
+  `export const ${SPLIT_SETUP} = () => import('${SETUP_MODULE}').then((chunk) => chunk.default.setup)`,
+  `export default {...definition, setup: () => {throw new Error("${SPLIT_STUB}")}}`,
   '',
 ].join('\n')
 
@@ -333,7 +335,7 @@ function inlineCss(root: string): Plugin {
         return undefined
       }
 
-      return {code: `export default ${JSON.stringify(text)}`, moduleType: 'js'}
+      return {code: text, moduleType: 'text'}
     },
   }
 }
