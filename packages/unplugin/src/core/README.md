@@ -21,6 +21,17 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
 - `vite.ts:makeViteHook` - when the resolved config is not `enabled`, `configureServer` boots nothing, `transformIndexHtml` adds no tags and `transform` returns null.
 - `widget-module.ts` - the page module calls `mountConciv(document.body, {id: 'conciv', logRedact})`; the dock renderer keeps one `mounted` widget and, on each `dom:panel:mounted`, unmounts it and mounts `mountConciv(panel, {id: 'conciv', ...})`, the same widget id the page mount uses (the two never run together), so the docked widget keeps its history across a reload too.
 - `vite.ts:makeViteHook` - returns the `conciv` plugin and `conciv:server-gate`. Once the engine boots, the packages the project's own `package.json` lists that a plugin's bundler part resolves (`engine.bundler.resolveId`) are claimed: added to every server environment's `resolve.noExternal` (unless it is `true`), so a server render runs the plugin's redirect instead of the real package, and to the client's `optimizeDeps.include` (unless its `exclude` names them), so the first optimizer run bundles them and a cold start does not re-optimize and reload. The boot runs in `buildStart`, which Vite awaits before an environment's `listen` starts its optimizer. The gate holds every server-environment transform until that boot settles (a failed boot releases it). A bundler change that claims a package not yet applied restarts the server; any other change invalidates every module graph and reloads the client.
+- A plugin's page half reaches the host page two ways on purpose, both measured, not assumed, against
+  `e2e/vite-react/test/plugin-hooks.spec.ts` and `e2e/nextjs/test/plugin-hooks.spec.ts`, whose "React devtools hook at
+  load: installed, N renderers" readout is non-zero only when the half ran before `react-dom`. `page-hooks.ts` adds an
+  `import "virtual:conciv-hooks/<name>"` to every app module and serves the text from `load`, because ESM evaluates a
+  module's imports before its body: inlining the same text at the top of an app module puts it after `react-dom`, which
+  the entry imports, and the readout drops to `installed, 0 renderers`. On Next the built-in half is inlined into
+  `instrumentation-client` instead (`nextjs.ts:inliningLoaders`, `nextjs/prelude-loader.ts`), because that half resolves
+  outside the app root and an aliased import of it lands in a chunk Next evaluates after the framework's React: with the
+  aliased import for it, both Turbopack and `next dev --webpack` report `installed, 0 renderers`, while every other
+  assertion in that suite still passes. The inlined copy therefore carries no `export`, which is why the build emits
+  `runtime-entry.inline.js` beside `runtime-entry.js`.
 - `vite.ts:makeViteHook` - dock settings (`launcher: false`, `surface: 'dock'`) and the dock module go only through `transformIndexHtml`, the one pipeline Vite DevTools injects its dock into; html that reaches the page through the widget middleware alone (server-rendered hosts) gets the page module and the plain widget settings, so the launcher shows.
 
 ## Side Effects
