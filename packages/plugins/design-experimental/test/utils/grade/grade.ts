@@ -3,6 +3,8 @@ import {basename, join} from 'node:path'
 import {Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../../../src/errors/errors.js'
+import type {Hint} from '../../../src/hints/hint.js'
+import {namesTheSameTypeface, stackNames} from '../../../src/hints/typeface.js'
 import type {Departure, DepartureGroup, Looked, Pictured, PicturesHeld} from '../../../src/tools/schemas.js'
 import {fixturesAt} from '../corpus/corpus.js'
 
@@ -111,11 +113,18 @@ export type Shown = {
 
 export type Claimed = 'enumerated' | 'covered-by-family' | 'no-label-covers-it'
 
+export type Settled = 'real' | 'false'
+
+export type Reading =
+  | {readonly settled: 'verdict'; readonly verdict: Settled; readonly design: string; readonly page: string}
+  | {readonly settled: 'unsettled'; readonly because: string}
+
 export type Named = {
   readonly design: string
   readonly kind: string
   readonly place: string
   readonly label: Label | null
+  readonly read: Reading
   readonly claimed: Claimed
   readonly pictured: boolean
   readonly shown: Shown | null
@@ -155,6 +164,9 @@ export type RunGrade = {
   readonly real: number
   readonly wrongNode: number
   readonly false: number
+  readonly derivedReal: number
+  readonly derivedFalse: number
+  readonly contradicted: readonly Named[]
   readonly ambiguous: number
   readonly ambiguousFalse: number
   readonly ambiguousMembers: number
@@ -239,6 +251,66 @@ const statedBy = (hint: Departure['hint']): string => {
   return said.length === NONE ? NOTHING_BEYOND_ITS_KIND : JSON.stringify(Object.fromEntries(said))
 }
 
+const UNSTATED_WITHOUT_A_FINDING = 'no finding in hand to state anything'
+
+const STATES_NO_FACE = 'the finding states a step and no face, and nothing in it holds the step the page renders'
+
+const STATES_A_STEP_AS_WELL =
+  'the page asks for the face the design states, and the finding states a step as well, which nothing in it settles'
+
+const PAGE_WORDS_UNREAD = 'the finding carries no words the page rendered, so there is no page side to read'
+
+const sayNoRuleReadsBothSides = (kind: string): string =>
+  `no rule reads both sides of a ${kind} finding: the grade settles the two kinds whose finding names each side outright, type and text, and leaves the rest to a person`
+
+const statedFace = (stated: {readonly family: string; readonly style: string | null}): string =>
+  `the design states ${stated.family}${stated.style === null ? '' : ` ${stated.style}`}`
+
+const readTypeface = (hint: Extract<Hint, {readonly kind: 'type'}>): Reading => {
+  const typeface = hint.typeface
+  if (typeface === null) return {settled: 'unsettled', because: STATES_NO_FACE}
+  const asks = typeface.asks
+  const asksForIt =
+    asks.renders === 'deferred'
+      ? stackNames(asks.stack, typeface.states.family)
+      : namesTheSameTypeface(typeface.states, asks.family)
+  const page =
+    asks.renders === 'deferred'
+      ? `the page asks ${asks.stack}, which defers to ${asks.to} and never names it`
+      : `the page asks ${asks.family}`
+  if (!asksForIt) return {settled: 'verdict', verdict: 'real', design: statedFace(typeface.states), page}
+  if (hint.token !== null) return {settled: 'unsettled', because: STATES_A_STEP_AS_WELL}
+  return {settled: 'verdict', verdict: 'false', design: statedFace(typeface.states), page}
+}
+
+const readSaid = (hint: Extract<Hint, {readonly kind: 'text'}>): Reading => {
+  const renders = hint.renders
+  if (renders === null || hint.difference === 'unread') return {settled: 'unsettled', because: PAGE_WORDS_UNREAD}
+  return {
+    settled: 'verdict',
+    verdict: hint.says === renders.trim() ? 'false' : 'real',
+    design: `the design says ${hint.says}`,
+    page: `the page renders ${renders.trim()}`,
+  }
+}
+
+const readEvidence = (hint: Hint): Reading => {
+  if (hint.kind === 'type') return readTypeface(hint)
+  if (hint.kind === 'text') return readSaid(hint)
+  return {settled: 'unsettled', because: sayNoRuleReadsBothSides(hint.kind)}
+}
+
+const settledBy = (named: Named): Label | null =>
+  named.label ?? (named.read.settled === 'verdict' ? named.read.verdict : null)
+
+const contradicts = (named: Named): boolean =>
+  named.read.settled === 'verdict' &&
+  (named.label === 'real' || named.label === 'false') &&
+  named.label !== named.read.verdict
+
+const derivedAs = (named: readonly Named[], verdict: Settled): number =>
+  named.filter((one) => one.label === null && one.read.settled === 'verdict' && one.read.verdict === verdict).length
+
 const namedBy = (input: {
   readonly departure: Departure
   readonly held: Labelled | undefined
@@ -248,6 +320,7 @@ const namedBy = (input: {
   kind: input.departure.hint.kind,
   place: readPlace(input.departure),
   label: input.held?.label ?? null,
+  read: readEvidence(input.departure.hint),
   claimed: claimedBy(input.held, input.departure),
   pictured: pictures(input.departure),
   shown: openedAt(input),
@@ -330,6 +403,7 @@ const goneFrom = (judged: JudgedRun, departures: readonly Departure[]): readonly
         kind: member.kind,
         place: label.mechanism,
         label: label.label,
+        read: {settled: 'unsettled', because: UNSTATED_WITHOUT_A_FINDING},
         claimed: 'enumerated',
         pictured: false,
         shown: null,
@@ -341,7 +415,7 @@ const uncoveredBy = (input: {readonly judged: JudgedRun; readonly run: GradedRun
   readViolated(input.run).flatMap((group): readonly Uncovered[] => {
     const seen = group.seen
       .map((departure) => namedBy({departure, held: labelFor(input.judged, departure), pictures: input.run.pictures}))
-      .filter((one) => one.label === null)
+      .filter((one) => settledBy(one) === null)
     return seen.length === NONE ? [] : [{kind: group.cause.kind, seen}]
   })
 
@@ -370,10 +444,10 @@ const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
   const groups = readViolated(run)
   const departures = seenIn(groups)
   const labelling = departures.map((departure) => labelFor(judged, departure))
-  const labels = labelling.map((one) => one?.label ?? null)
   const reportedNow = departures.map((departure, at) =>
     namedBy({departure, held: labelling[at], pictures: run.pictures}),
   )
+  const labels = reportedNow.map(settledBy)
   return {
     route: judged.route,
     width: judged.width,
@@ -384,6 +458,9 @@ const gradedRun = (judged: JudgedRun, run: GradedRun): RunGrade => {
     real: counted(labels, 'real'),
     wrongNode: counted(labels, 'wrong-node'),
     false: counted(labels, 'false'),
+    derivedReal: derivedAs(reportedNow, 'real'),
+    derivedFalse: derivedAs(reportedNow, 'false'),
+    contradicted: reportedNow.filter(contradicts),
     ambiguous: counted(labels, 'ambiguous'),
     ambiguousFalse: ambiguousLabels(judged).reduce((held, label) => held + countedFalse(label), NONE),
     ambiguousMembers: membersOfAmbiguity(judged),
@@ -498,10 +575,8 @@ const fileNames = (shown: Shown): Shown => ({
   difference: shown.difference === null ? null : basename(shown.difference),
 })
 
-const UNSTATED_WITHOUT_A_FINDING = 'no finding in hand to state anything'
-
 const unjudgedPlace = (place: Named): string =>
-  `${place.design} placed ${place.place}, states ${place.states ?? UNSTATED_WITHOUT_A_FINDING}${shownAt(place.shown)}`
+  `${place.design} placed ${place.place}, states ${place.states ?? UNSTATED_WITHOUT_A_FINDING}, unsettled because ${place.read.settled === 'unsettled' ? place.read.because : UNSTATED_WITHOUT_A_FINDING}${shownAt(place.shown)}`
 
 const placeLine = (one: Named): string =>
   `    ${one.label ?? 'unjudged'} ${one.kind} ${one.design} placed ${one.place}${shownAt(one.shown === null ? null : fileNames(one.shown))}`
@@ -570,10 +645,51 @@ const claimLine = (input: {readonly run: RunGrade; readonly claim: FamilyClaim})
 const familyLines = (grade: Grade): readonly string[] =>
   grade.runs.flatMap((run) => run.familyClaims.map((claim) => claimLine({run, claim})))
 
+type SettledPlaces = {
+  readonly kind: string
+  readonly verdict: Settled
+  readonly design: string
+  readonly page: string
+  readonly places: number
+  readonly examples: readonly string[]
+}
+
+const EXAMPLES = 3
+
+const settledIn = (run: RunGrade): readonly Named[] =>
+  run.reported.filter((one) => one.label === null && one.read.settled === 'verdict')
+
+const settledAcross = (runs: readonly RunGrade[]): readonly SettledPlaces[] => {
+  const across = new Map<string, SettledPlaces>()
+  for (const run of runs)
+    for (const one of settledIn(run)) {
+      if (one.read.settled !== 'verdict') continue
+      const key = `${one.kind} ${one.read.verdict} ${one.read.design} ${one.read.page}`
+      const held = across.get(key)
+      across.set(key, {
+        kind: one.kind,
+        verdict: one.read.verdict,
+        design: one.read.design,
+        page: one.read.page,
+        places: (held?.places ?? NONE) + ONE,
+        examples: [...(held?.examples ?? []), one.design].slice(NONE, EXAMPLES),
+      })
+    }
+  return [...across.values()].toSorted((one, next) => next.places - one.places)
+}
+
+const settledLine = (one: SettledPlaces): string =>
+  `  ${String(one.places)} places: a ${one.kind} finding reads ${one.verdict}, because ${one.design} and ${one.page}, at ${one.examples.join(', ')}`
+
+const contradictionLine = (input: {readonly run: RunGrade; readonly one: Named}): string =>
+  `  ${input.one.kind} ${input.one.design} at ${input.run.route}@${String(input.run.width)}: a person wrote ${String(input.one.label)} and the evidence reads ${input.one.read.settled === 'verdict' ? input.one.read.verdict : 'nothing'}, because ${input.one.read.settled === 'verdict' ? `${input.one.read.design} and ${input.one.read.page}` : UNSTATED_WITHOUT_A_FINDING}`
+
 export const printedGrade = (grade: Grade): readonly string[] => {
   const unaccounted = grade.runs.flatMap((run) => run.unaccounted.map((one) => ({run, one})))
   const gone = grade.runs.flatMap((run) => run.gone.map((one) => ({run, one})))
   const compared = comparedLines(grade.runs)
+  const settled = settledAcross(grade.runs)
+  const contradicted = grade.runs.flatMap((run) => run.contradicted.map((one) => ({run, one})))
   return [
     `graded against ${grade.document}, which a person wrote after reading every finding`,
     '',
@@ -583,6 +699,10 @@ export const printedGrade = (grade: Grade): readonly string[] => {
     `findings: ${String(summed(grade.runs, (run) => run.violated))} reported over ${String(summed(grade.runs, (run) => run.causes))} causes (judged ${String(grade.judged.violated)}), where a cause is one hint kind, one design statement and one observed answer, and the fractions below are counted over the places a person judged`,
     ...grade.runs.map(runLine),
     `  real ${String(summed(grade.runs, (run) => run.real))}/${String(grade.judged.real)}, wrong node ${String(summed(grade.runs, (run) => run.wrongNode))}/${String(grade.judged.wrongNode)}, false ${String(summed(grade.runs, (run) => run.false))}/${String(grade.judged.false)}`,
+    `  of those, ${String(summed(grade.runs, (run) => run.derivedReal + run.derivedFalse))} carry no label a person wrote and the grade settles them from the two sides the finding itself states, ${String(summed(grade.runs, (run) => run.derivedReal))} real and ${String(summed(grade.runs, (run) => run.derivedFalse))} false, each quoting below the design fact and the page fact that settle it; a finding whose two sides the grade cannot read stays unaccounted rather than being guessed into either side`,
+    ...settled.map(settledLine),
+    `  findings where the evidence reads against the label a person wrote: ${String(contradicted.length)}, and a label stands as the authority wherever it exists, so these are reported and not applied`,
+    ...contradicted.map(contradictionLine),
     ambiguityLine(grade),
     familyLine(grade),
     ...familyLines(grade),
@@ -612,6 +732,6 @@ export const printedGrade = (grade: Grade): readonly string[] => {
     `pairs the judgement names that this grade could not settle: ${String(grade.unsettled.length)}`,
     ...grade.unsettled.map((one) => `  ${one}`),
     '',
-    'a grade cannot label a finding nobody has seen: the unaccounted line above is not scored as correct, and until a person labels it the two fractions stand over the findings the judgement covers alone',
+    'a grade cannot label a finding nobody has seen and nothing settles: the unaccounted line above is not scored as correct, and a finding the grade settles from the two sides it states is counted as what that evidence says, with the evidence printed beside it, never as what a person would have said',
   ]
 }

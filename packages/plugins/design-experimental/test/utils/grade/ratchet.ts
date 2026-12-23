@@ -89,11 +89,11 @@ export const ratchetFailures = (input: {readonly ratchet: Ratchet; readonly grad
   const moved: string[] = []
   if (reached.real < best.real)
     moved.push(
-      `${String(best.real - reached.real)} findings the judgement calls real are no longer reported, ${String(reached.real)} against the ${String(best.real)} the ratchet records, and a change that buys silence with truth fails: ${namedWith(input.grade, goneAs('real')).join('; ')}`,
+      `${String(best.real - reached.real)} real findings are no longer reported, ${String(reached.real)} against the ${String(best.real)} the ratchet records, and a change that buys silence with truth fails; ${String(summed(input.grade.runs, (run) => run.derivedReal))} of the real still reported were settled from the two sides the finding states rather than from a label, so a fall the names below do not account for is a finding the evidence settled and this run no longer reports: ${namedWith(input.grade, goneAs('real')).join('; ')}`,
     )
   if (reached.false > best.false)
     moved.push(
-      `${String(reached.false - best.false)} more findings the judgement calls false are reported than the ratchet records, ${String(reached.false)} against ${String(best.false)}, and the false side only falls: ${namedWith(input.grade, labelled('false')).join('; ')}`,
+      `${String(reached.false - best.false)} more false findings are reported than the ratchet records, ${String(reached.false)} against ${String(best.false)}, of which ${String(summed(input.grade.runs, (run) => run.derivedFalse))} were settled from the two sides the finding states rather than from a label, and the false side only falls: ${namedWith(input.grade, labelled('false')).join('; ')}`,
     )
   return moved
 }
