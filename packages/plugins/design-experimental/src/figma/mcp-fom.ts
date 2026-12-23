@@ -10,6 +10,7 @@ import {FIGMA_DESKTOP_DOOR, type McpTool} from './mcp-server.js'
 export type McpAbsence = {
   readonly nodes: number
   readonly withoutStyles: number
+  readonly textNodes: number
   readonly textWithoutContent: number
 }
 
@@ -44,6 +45,17 @@ const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
   },
 ]
 
+const UNSPOKEN_FACTS: readonly UnreadFact[] = ['text']
+
+const unspokenByTheDesktopDoor = (input: {readonly nodes: readonly string[]; readonly of: number}): Unread => ({
+  facts: [...UNSPOKEN_FACTS],
+  how: 'unspoken',
+  door: FIGMA_DESKTOP_DOOR,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: `get_design_context wrote class names for ${String(input.of)} text nodes of this design and the words of ${String(input.nodes.length)} of them nowhere a reader of its code can see, so those nodes state what their type is and not what it says; the REST API reads the words of every one`,
+})
+
 const NONE = 0
 
 const VARIANT = /^(?<name>[^=]+)=(?<value>.*)$/u
@@ -61,7 +73,7 @@ const readVariants = (name: string): Readonly<Record<string, string>> => {
 
 const placed = (box: Box, parent: Box): Box => ({x: parent.x + box.x, y: parent.y + box.y, w: box.w, h: box.h})
 
-type Tally = {nodes: number; withoutStyles: number; textWithoutContent: number}
+type Tally = {nodes: number; withoutStyles: number; textNodes: number; textWithoutContent: string[]}
 
 type Growth = {
   readonly styles: Readonly<Record<string, McpStyles>>
@@ -77,7 +89,9 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
   const facts = readMcpFacts(held ?? EMPTY, growth.names)
   growth.tally.nodes += 1
   if (held === undefined) growth.tally.withoutStyles += 1
-  if (shape.kind === 'text' && facts.text === null) growth.tally.textWithoutContent += 1
+  if (shape.kind === 'text') growth.tally.textNodes += 1
+  if (shape.kind === 'text' && (facts.text === null || facts.text.content === null))
+    growth.tally.textWithoutContent.push(shape.id)
   const content = {
     name: shape.name,
     kind: shape.kind,
@@ -112,9 +126,17 @@ export const readMcpDesign = (
   names: Readonly<Record<string, string>>,
 ): McpDesign => {
   const byKey: Record<string, FomNode> = {}
-  const tally: Tally = {nodes: NONE, withoutStyles: NONE, textWithoutContent: NONE}
+  const tally: Tally = {nodes: NONE, withoutStyles: NONE, textNodes: NONE, textWithoutContent: []}
   const root = grown(shape, {x: NONE, y: NONE, w: NONE, h: NONE}, {styles, names, origin: shape.box, byKey, tally})
-  return {tree: keepUnread({root, byKey}, uncarriedByTheDesktopDoor()), absence: {...tally}}
+  const answered = Object.keys(styles).length > NONE
+  const unspoken =
+    answered && tally.textWithoutContent.length > NONE
+      ? [unspokenByTheDesktopDoor({nodes: tally.textWithoutContent, of: tally.textNodes})]
+      : []
+  return {
+    tree: keepUnread({root, byKey}, [...uncarriedByTheDesktopDoor(), ...unspoken]),
+    absence: {...tally, textWithoutContent: tally.textWithoutContent.length},
+  }
 }
 
 const foundIn = (shapes: readonly McpShape[], node: string): McpShape | null => {

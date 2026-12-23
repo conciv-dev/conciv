@@ -27,4 +27,4 @@ const TEXT_CASES: Readonly<Record<string, TextCase>> = {
 export const readTextCase = (word: string | null | undefined): TextCase =>
   TEXT_CASES[(word ?? '').trim().toLowerCase()] ?? 'original'
 
-export type TextRun = {readonly content: string; readonly typography: Typography; readonly case: TextCase}
+export type TextRun = {readonly content: string | null; readonly typography: Typography; readonly case: TextCase}

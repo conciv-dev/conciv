@@ -9,6 +9,10 @@ describe('the facts the Figma desktop door does carry are read off the class nam
 
   const PRICING_ONE_AT_1440 = 2
 
+  const UNSPOKEN_NODES = ['2277:14567', '2547:17752', '2547:17755', '2547:17758', '2547:17761', '2287:96']
+
+  const FIRST_UNSPOKEN = '2277:14567'
+
   const readRecorded = async (at: number): Promise<Tree<FomNode>> => {
     const pair = PLAYGROUND_PAIRS[at]
     if (pair === undefined) throw new Error('the playground names no pair at that width to read')
@@ -92,13 +96,28 @@ describe('the facts the Figma desktop door does carry are read off the class nam
     ).toEqual([null, null])
   })
 
-  it('still states the facts it does not carry, and tells a fact its answer never expresses from one its answer does express and it will not trust', async () => {
+  it('still states the facts it does not carry, tells a fact its answer never expresses from one its answer does express and it will not trust, and keeps a fact it carried for some nodes and not others apart from both', async () => {
     const tree = await readDesktop()
 
     expect(
-      tree.unread?.map((said) => said.facts),
+      tree.unread?.filter((said) => said.how === 'uncarried').map((said) => said.facts),
       'landing three facts did not turn the four that are left into silence',
     ).toEqual([['opacity', 'reflow', 'constraints'], ['sizing']])
+
+    const unspoken = tree.unread?.filter((said) => said.how === 'unspoken') ?? []
+
+    expect(
+      unspoken.map((said) => said.facts),
+      'the words this answer did not write for some of its text nodes are unread too, and they are not a fact the door does not carry: it carried the words of the rest, so the two claims stand in two entries and the uncarried list above is still the facts this door never states for any node',
+    ).toEqual([['text']])
+    expect(
+      unspoken.flatMap((said) => (said.how === 'unspoken' ? said.nodes : [])),
+      'the entry names the nodes rather than counting them, so a reader can see which text statements this region is missing',
+    ).toEqual(UNSPOKEN_NODES)
+    expect(
+      tree.byKey[FIRST_UNSPOKEN]?.text,
+      'each of those nodes still states the type its class names carry, which is the whole reason the entry is about the words and not about the text',
+    ).toMatchObject({content: null})
     expect(
       tree.unread?.[0]?.reason,
       'the three it never expresses are refused because no utility in the answer states them',
