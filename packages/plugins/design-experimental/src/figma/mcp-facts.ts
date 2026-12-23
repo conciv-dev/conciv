@@ -50,6 +50,10 @@ const JUSTIFIES: Readonly<Record<string, Flow['justify']>> = {
   'justify-between': 'between',
 }
 
+const BOX_SHADOW_BLUR_RADIUS = 'boxShadow'
+
+const DROP_SHADOW_FILTER_DEVIATION = 'dropShadowFilter'
+
 const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   gap: ['itemSpacing'],
   p: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'],
@@ -62,8 +66,8 @@ const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   bg: ['fills'],
   rounded: ['cornerRadius'],
   border: ['strokes'],
-  shadow: ['boxShadow'],
-  'drop-shadow': ['boxShadow'],
+  shadow: [BOX_SHADOW_BLUR_RADIUS],
+  'drop-shadow': [DROP_SHADOW_FILTER_DEVIATION],
   leading: ['lineHeight'],
   tracking: ['letterSpacing'],
 }
@@ -195,32 +199,64 @@ const readPaintWord = (word: string): Color | null => {
   return KEYWORDS[word] ?? null
 }
 
-const readCast = (written: string): FomShadow | null => {
+type CastParts = {readonly lengths: readonly number[]; readonly color: Color}
+
+const readCastParts = (written: string): CastParts | null => {
   const parts = written.split('_').filter((part) => part !== '')
   const painted = parts.at(-1)
   const color = painted === undefined ? null : readPaintWord(painted)
   if (color === null) return null
   const lengths = parts.slice(0, -1).map((part) => Number(part.replace('px', '')))
   if (lengths.length < SHADOW_PLACES || lengths.some((length) => !Number.isFinite(length))) return null
-  const [x, y, blur, spread] = lengths
+  return {lengths, color}
+}
+
+const readCast = (written: string): FomShadow | null => {
+  const read = readCastParts(written)
+  if (read === null) return null
+  const [x, y, blur, spread] = read.lengths
   return {
     layer: CAST,
     x: x ?? NO_SPREAD,
     y: y ?? NO_SPREAD,
     blur: blur ?? NO_SPREAD,
     spread: spread ?? NO_SPREAD,
-    color,
+    color: read.color,
   }
 }
 
+const BLUR_RADIUS_PER_STANDARD_DEVIATION = 2
+
+const SPREAD_A_FILTER_NEVER_STATES = null
+
+const readFilteredCast = (written: string): FomShadow | null => {
+  const read = readCastParts(written)
+  if (read === null) return null
+  const [x, y, deviation] = read.lengths
+  return {
+    layer: CAST,
+    x: x ?? NO_SPREAD,
+    y: y ?? NO_SPREAD,
+    blur: (deviation ?? NO_SPREAD) * BLUR_RADIUS_PER_STANDARD_DEVIATION,
+    spread: SPREAD_A_FILTER_NEVER_STATES,
+    color: read.color,
+  }
+}
+
+const CAST_FORMS: Readonly<Record<string, (written: string) => FomShadow | null>> = {
+  [BOX_SHADOW_BLUR_RADIUS]: readCast,
+  [DROP_SHADOW_FILTER_DEVIATION]: readFilteredCast,
+}
+
 const readEffects = (styled: readonly Styled[]): readonly FomEffect[] =>
-  styled
-    .filter((one) => one.property === 'boxShadow')
-    .flatMap((one) => one.value.split(','))
-    .flatMap((written) => {
-      const cast = readCast(written)
+  styled.flatMap((one) => {
+    const form = CAST_FORMS[one.property]
+    if (form === undefined) return []
+    return one.value.split(',').flatMap((written) => {
+      const cast = form(written)
       return cast === null ? [] : [cast]
     })
+  })
 
 const DRAWN_BY_THE_WORD = 1
 

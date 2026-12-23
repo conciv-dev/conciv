@@ -339,6 +339,24 @@ describe('a border and a shadow the design states are read against the page', ()
     expect(built.hints).toEqual([])
     expect(built.deltas).toEqual([])
   })
+
+  it('says nothing where a shadow Figma states as a filter and a shadow Tailwind layers behind four transparent ones are the same shadow', () => {
+    const TENTH_OF_BLACK: Color = {r: 0, g: 0, b: 0, a: 0.1, token: null}
+    const FILTERED: FomShadow = {layer: 'drop-shadow', x: 0, y: 10, blur: 15, spread: null, color: TENTH_OF_BLACK}
+    const LAYERED = [
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px',
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px',
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px',
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px',
+      'rgba(0, 0, 0, 0.1) 0px 10px 15px -3px',
+      'rgba(0, 0, 0, 0.1) 0px 4px 6px -4px',
+    ].join(', ')
+
+    const built = read({effects: [FILTERED], properties: {'box-shadow': LAYERED}})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
 })
 
 describe('a stroke and an effect the design carries are read from the Figma answer', () => {

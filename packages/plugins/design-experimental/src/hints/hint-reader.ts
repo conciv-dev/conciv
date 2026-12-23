@@ -16,7 +16,7 @@ import type {Escape, EscapeDeparture} from './escape.js'
 import type {Align, Bleed, Fill, Flow, Gap, Pad} from './flow.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
-import type {Effect} from './effect.js'
+import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
 import type {Media} from './media.js'
 import type {CornerRadius, Radius} from './radius.js'
 import type {Fixed, FixedSize, SizeAxis} from './size.js'
@@ -39,16 +39,18 @@ import {
 } from '../model/geometry.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import type {
-  AutoLayout,
-  CssomNode,
-  DomNode,
-  FomEffect,
-  FomKind,
-  FomNode,
-  FomReflow,
-  FomShadow,
-  FomStroke,
+import {
+  castPlaces,
+  UNSTATED,
+  type AutoLayout,
+  type CssomNode,
+  type DomNode,
+  type FomEffect,
+  type FomKind,
+  type FomNode,
+  type FomReflow,
+  type FomShadow,
+  type FomStroke,
 } from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
@@ -1088,10 +1090,21 @@ export type PageShadow = {readonly lengths: readonly number[]; readonly colour: 
 
 const NOTHING_CAST: PageShadow = {lengths: [], colour: null}
 
+const SHADOW_LAYERS = /(?:[^(,]|\([^)]*\))+/gu
+
+const paintsAnything = (layer: string): boolean => {
+  const colour = SHADOW_COLOUR.exec(layer)?.[0]
+  return colour === undefined || readLab(colour) !== null
+}
+
 export const castShadow = (value: string): PageShadow | null => {
-  const lengths = [...value.matchAll(SHADOW_LENGTHS)].map((found) => Number(found[1]))
+  const layers = value.match(SHADOW_LAYERS)
+  if (layers === null) return null
+  const painted = layers.find(paintsAnything)
+  if (painted === undefined) return NOTHING_CAST
+  const lengths = [...painted.matchAll(SHADOW_LENGTHS)].map((found) => Number(found[1]))
   if (lengths.length < SHADOW_PARTS) return null
-  return {lengths, colour: SHADOW_COLOUR.exec(value)?.[0] ?? null}
+  return {lengths, colour: SHADOW_COLOUR.exec(painted)?.[0] ?? null}
 }
 
 const readPageShadow = (input: {readonly style: CssomNode | null; readonly layer: string}): PageShadow | string => {
@@ -1108,8 +1121,8 @@ const readPageShadow = (input: {readonly style: CssomNode | null; readonly layer
 const shadowDeparts = (input: {readonly shadow: FomShadow; readonly page: PageShadow}): boolean => {
   const {lengths} = input.page
   if (lengths.length < SHADOW_PARTS) return true
-  const stated = [input.shadow.x, input.shadow.y, input.shadow.blur, input.shadow.spread]
-  if (stated.some((px, at) => Math.abs(px - (lengths[at] ?? NO_LENGTH)) > lengthPx)) return true
+  const stated = castPlaces(input.shadow)
+  if (stated.some((px, at) => px !== UNSTATED && Math.abs(px - (lengths[at] ?? NO_LENGTH)) > lengthPx)) return true
   const {colour} = input.page
   if (colour === null || readLab(colour) === null) return false
   return scoreColor({design: readComponents(input.shadow.color), page: colour, surface: EDGE}) === 'differs'
@@ -1119,7 +1132,7 @@ type ShadowAmounts = {
   readonly x: Token
   readonly y: Token
   readonly blur: Token
-  readonly spread: Token
+  readonly spread: Token | Unstated
   readonly color: Token
 }
 
@@ -1133,7 +1146,7 @@ const readShadowAmounts = (input: {
   const x = length(shadow.x)
   const y = length(shadow.y)
   const blur = length(shadow.blur)
-  const spread = length(shadow.spread)
+  const spread = shadow.spread === UNSTATED ? UNSTATED_SPREAD : length(shadow.spread)
   const color = namedAmount(
     asked(ask, {
       property: BOX_SHADOW,
