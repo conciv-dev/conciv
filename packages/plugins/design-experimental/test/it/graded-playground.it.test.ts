@@ -128,12 +128,12 @@ describe('the playground is graded through the tools an agent calls, against the
     expect(
       printed,
       'the radius and paint findings state a token the finding never resolves against a computed value, which no evidence in them settles, so they stay unjudged rather than being guessed into real',
-    ).toContain('unaccounted, which no label covers and a person must judge next: 8')
+    ).toContain('unaccounted, which no label covers and a person must judge next: 6')
     expect(
       printed,
-      'five members of the ambiguous family have stopped being reported, and the range is what says which five: the document calls five of the seven false and holds the rest inside its real total without naming which, so a fix that dropped a real member would put real.most under the 85 the assertion above holds to, and it does not',
+      'the whole ambiguous family has stopped being reported, so the fold is a point rather than a range and there is no longer a split for the document to hold: a departure now carries the doubt its pair was paired under, and every member of that family sat on a pair whose two boxes disagree grossly. A fix that dropped a real member instead would put real under the bar the assertion above holds to, and it does not',
     ).toContain(
-      "ambiguous 2 reported, of which the document's split puts 0 to 2 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 195 to 197 and false 4 to 6",
+      "ambiguous 0 reported, of which the document's split puts 0 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 195 and false 1",
     )
   })
 

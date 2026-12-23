@@ -154,10 +154,12 @@ describe('a size the design fixes is read against the box the page lays out, and
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

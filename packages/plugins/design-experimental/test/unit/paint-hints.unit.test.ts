@@ -144,10 +144,12 @@ describe('a colour the design states is read against the colour the page paints'
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

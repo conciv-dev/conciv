@@ -137,10 +137,12 @@ describe('a corner radius the design states is read against the corners the page
       {
         hash: 'one',
         agreements: scoreAgreements(stated),
+        design,
         stated,
         hints,
         observed: [measured],
         pairs: edges,
+        standings: edges.map(standing),
         region: REGION,
       },
       null,

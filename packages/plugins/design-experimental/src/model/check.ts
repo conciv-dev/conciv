@@ -3,7 +3,7 @@ import type {Hint} from '../hints/hint.js'
 import type {Edge} from './edge.js'
 import type {Ref} from './ref.js'
 
-export const StandsSchema = z.enum(['confident', 'unconfident'])
+export const StandsSchema = z.enum(['confident', 'unconfident', 'tentative', 'covered'])
 
 export type Stands = z.infer<typeof StandsSchema>
 

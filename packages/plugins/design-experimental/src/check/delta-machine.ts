@@ -25,10 +25,11 @@ import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
 import type {FixedSize, SizeAxis} from '../hints/size.js'
 import type {Address, Delta, Stands} from '../model/check.js'
-import {anchorsItsPair, type Edge} from '../model/edge.js'
-import {CORNERS, INSET_SIDES} from '../model/geometry.js'
+import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
+import {edgeStanding, standsAt, type Standing, type StandingEntry} from '../model/mapping.js'
+import {CORNERS, INSET_SIDES, type Box} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
-import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Hashed, Tree} from '../model/tree.js'
 import {pageUnits} from '../pairing/canonical.js'
@@ -55,10 +56,12 @@ import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = Hashed & {
   readonly agreements: Agreements
+  readonly design: Tree<FomNode>
   readonly hints: readonly Hint[]
   readonly observed: readonly Measured[]
   readonly pairs: readonly Edge[]
   readonly region: Region
+  readonly standings: readonly StandingEntry[]
   readonly stated: StatedTree
 }
 
@@ -74,10 +77,58 @@ const BOX_READINGS: readonly Hint['kind'][] = ['flow', 'gap', 'pad', 'align', 'b
 
 const readsTheElementsBox = (hint: Hint): boolean => BOX_READINGS.includes(hint.kind)
 
-const standsOn = (input: {readonly pair: Edge; readonly hint: Hint}): Stands => {
-  if (input.pair.confidence < scoredFrom) return 'unconfident'
-  return anchorsItsPair(input.pair) || !readsTheElementsBox(input.hint) ? 'confident' : 'unconfident'
+const A_PART_OF_ITS_PARTNER: EdgeRelation = 'part-of'
+
+const A_COVER_JOIN_CARRIES_A_VERDICT_FROM = 0.5
+
+const SETTLED: Standing['state'] = 'matched'
+
+const settledPairs = (standings: readonly StandingEntry[]): ReadonlySet<string> => {
+  const held = new Set<string>()
+  for (const entry of standings) if (entry.standing.state === SETTLED) held.add(standsAt(entry.at))
+  return held
 }
+
+type Boxes = {readonly design: Box; readonly page: Box}
+
+const boxesOf = (input: {
+  readonly pair: Edge
+  readonly read: {readonly design: Tree<FomNode>; readonly observed: readonly Measured[]}
+}): Boxes | null => {
+  const design = input.read.design.byKey[input.pair.left.key]?.box
+  const [page] = input.read.observed.flatMap((one) => {
+    const box = one.dom.byKey[input.pair.right.key]?.box
+    return box === undefined ? [] : [box]
+  })
+  return design === undefined || page === undefined ? null : {design, page}
+}
+
+const theSameBox = (boxes: Boxes): boolean =>
+  Math.abs(boxes.page.w - boxes.design.w) <= lengthPx && Math.abs(boxes.page.h - boxes.design.h) <= lengthPx
+
+const readsAnotherElement = (input: {readonly pair: Edge; readonly boxes: Boxes | null}): boolean =>
+  input.pair.relation === A_PART_OF_ITS_PARTNER &&
+  input.pair.margin < A_COVER_JOIN_CARRIES_A_VERDICT_FROM &&
+  input.boxes !== null &&
+  !theSameBox(input.boxes)
+
+const tookSomethingThatHoldsIt = (boxes: Boxes | null): boolean =>
+  boxes !== null && boxes.page.w - boxes.design.w > lengthPx && boxes.page.h - boxes.design.h > lengthPx
+
+const standsOn = (input: {
+  readonly pair: Edge
+  readonly hint: Hint
+  readonly doubt: {readonly settled: ReadonlySet<string>; readonly boxes: Boxes | null}
+}): Stands => {
+  if (input.pair.confidence < scoredFrom) return 'unconfident'
+  if (readsAnotherElement({pair: input.pair, boxes: input.doubt.boxes})) return 'covered'
+  if (!readsTheElementsBox(input.hint)) return 'confident'
+  const settled = input.doubt.settled.has(standsAt(edgeStanding(input.pair)))
+  if (!settled && tookSomethingThatHoldsIt(input.doubt.boxes)) return 'tentative'
+  return anchorsItsPair(input.pair) ? 'confident' : 'unconfident'
+}
+
+const CONFIDENT: Stands = 'confident'
 
 const ONE = 1
 
@@ -697,6 +748,7 @@ const score = (input: {
 export const deltaMachine: DeltaMachine = (input, previous) => {
   if (previous !== null && previous.hash === input.hash) return previous
   const units = readUnits(input.observed)
+  const settled = settledPairs(input.standings)
   const pairs = new Map<string, readonly Edge[]>()
   for (const edge of input.pairs) {
     if (edge.kind !== 'fom-dom') continue
@@ -716,13 +768,17 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const expectedByChance = ONE / outcome.alternatives
     const undistinguished = expectedByChance >= reportWhenExpectedByChanceBelow
     return named.map((pair): Delta => {
-      const stands = standsOn({pair, hint})
+      const stands = standsOn({
+        pair,
+        hint,
+        doubt: {settled, boxes: boxesOf({pair, read: {design: input.design, observed: input.observed}})},
+      })
       return {
         pair,
         address: readAddress({node: pair.right, units}),
         hint,
         stands,
-        honoured: undistinguished || stands === 'unconfident' ? 'advisory' : outcome.verdict,
+        honoured: undistinguished || stands !== CONFIDENT ? 'advisory' : outcome.verdict,
         observed: outcome.observed,
         commonRegion: input.region,
         expectedByChance,
