@@ -67,9 +67,18 @@ export type FomShadow = {
   readonly x: number
   readonly y: number
   readonly blur: number
-  readonly spread: number
+  readonly spread: number | null
   readonly color: Color
 }
+
+export const UNSTATED = null
+
+export const castPlaces = (shadow: FomShadow): readonly (number | null)[] => [
+  shadow.x,
+  shadow.y,
+  shadow.blur,
+  shadow.spread,
+]
 
 export type FomBlur = {readonly layer: 'layer-blur' | 'background-blur'; readonly radius: number}
 

@@ -84,8 +84,12 @@ describe('the facts the Figma desktop door does carry are read off the class nam
     ])
     expect(
       tree.byKey['2259:14401']?.effects.map((effect) => ('blur' in effect ? effect.blur : null)),
-      'one drop-shadow utility holds two shadows separated by a comma, and both are read rather than the first standing for the pair',
-    ).toEqual([7.5, 3])
+      'one drop-shadow utility holds two shadows separated by a comma, and both are read rather than the first standing for the pair, each as the blur radius twice the standard deviation a CSS filter states',
+    ).toEqual([15, 6])
+    expect(
+      tree.byKey['2259:14401']?.effects.map((effect) => ('blur' in effect ? effect.spread : null)),
+      'a filter states no spread at all, which is a thing the door does not know rather than a spread of zero',
+    ).toEqual([null, null])
   })
 
   it('still states the facts it does not carry, and tells a fact its answer never expresses from one its answer does express and it will not trust', async () => {
