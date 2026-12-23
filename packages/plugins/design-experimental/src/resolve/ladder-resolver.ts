@@ -92,17 +92,17 @@ const DELTA_E_PLACES = 1
 
 const whatItWouldTake = (input: {readonly written: string; readonly dialect: Dialect}): string => {
   const {written, dialect} = input
+  const theme = `a color token of ${written} the theme does not name yet`
+  const adds = `so the step that states ${written} here is ${theme}`
+  if (colourTokens(dialect).length === NO_COLOUR_TOKENS) return `the project names no color tokens at all, ${adds}`
   const lab = readLab(written)
   const nearest = lab === null ? null : nearestColour({lab, dialect})
-  const sighted =
-    nearest === null
-      ? ''
-      : `, the nearest it names being ${nearest.entry.name} at ${nearest.off.toFixed(DELTA_E_PLACES)} delta E`
-  const missing =
-    colourTokens(dialect).length === NO_COLOUR_TOKENS
-      ? 'the project names no color tokens at all'
-      : `the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}${sighted}`
-  return `${missing}, and stating ${written} here takes a color token of ${written} the project does not name`
+  const missing = `the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}`
+  if (nearest === null) return `${missing}, ${adds}`
+  const named = `${missing}, the nearest it names being ${nearest.entry.name} at ${nearest.off.toFixed(DELTA_E_PLACES)} delta E`
+  return nearest.off > BOUND_DELTA_E
+    ? `${named}, ${adds}`
+    : `${named}, so there are two steps that close it: ${theme}, or the design taking ${nearest.entry.name}, which sits within one notation of ${written} and renames the value rather than repainting it`
 }
 
 const resolveColour = (input: {
