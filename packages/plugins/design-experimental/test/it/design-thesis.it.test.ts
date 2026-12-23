@@ -252,10 +252,8 @@ describe('the check reports where the page departs from the design it was built 
   }
 
   const ESCAPES_INSTEAD: Readonly<Partial<Record<Channel, string>>> = {
-    gap: 'a gap the project states no token for',
-    'font size': 'a type step the project states no token for',
-    fill: 'a fill colour the project states no token for',
-    'fixed size': 'a width the project states no token for',
+    gap: 'a gap whose token the reader scores advisory rather than violated, which is a verdict to settle before a dialect is written for it',
+    fill: 'a fill colour the paint reader answers for, so a dialect names the colour and the paint kind moves, not the fill kind',
   }
 
   const provenBy = (channel: Channel): Hint['kind'] =>

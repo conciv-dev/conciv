@@ -212,6 +212,40 @@ const SHADES: Dialect = spokenDialect({
   })),
 })
 
+const STATED_TYPE = '25px'
+
+const TYPES: Dialect = spokenDialect({
+  tokens: [
+    {
+      name: '--text-base',
+      value: STATED_TYPE,
+      scheme: 'any',
+      condition: '',
+      roles: ['type'],
+      source: 'the channel that proves a type step is scored',
+      from: 'parsed',
+    },
+  ],
+  utilities: [],
+})
+
+const STATED_WIDTH = '300px'
+
+const WIDTHS: Dialect = spokenDialect({
+  tokens: [
+    {
+      name: '--size-card',
+      value: STATED_WIDTH,
+      scheme: 'any',
+      condition: '',
+      roles: ['size'],
+      source: 'the channel that proves a fixed size is scored',
+      from: 'parsed',
+    },
+  ],
+  utilities: [],
+})
+
 const ROUNDS: Dialect = spokenDialect({
   tokens: [
     {
@@ -229,10 +263,10 @@ const ROUNDS: Dialect = spokenDialect({
 
 export const CHANNEL_DIALECTS: Readonly<Record<Channel, Dialect | null>> = {
   retext: null,
-  'fixed size': null,
+  'fixed size': WIDTHS,
   padding: null,
   gap: null,
-  'font size': null,
+  'font size': TYPES,
   fill: null,
   control: null,
   flow: null,
