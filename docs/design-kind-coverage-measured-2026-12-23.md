@@ -37,7 +37,9 @@ That distinction carries more weight than it would have a day ago. On the same d
 the corpus was found to state every elidable field at the value a default injects, so a round-trip
 case that deep-equalled the whole tree was blind to a field being destroyed; the thesis channel named
 `fill` was found to deviate a colour while the `fill` kind is about growth share; and four channels
-were found to prove `escape` under four other names. Fixtures passing is weaker evidence than it
+were found to prove `escape` under other names — two of which, `font size` and `fixed size`, now
+prove their own kinds once a dialect states the token, leaving `gap` and `fill` on the list in
+`ESCAPES_INSTEAD`, each naming the decision in its way. Fixtures passing is weaker evidence than it
 reads as.
 
 **Five of the seven have passing thesis channels** — `stroke`, `effect`, `control`, `media` and
