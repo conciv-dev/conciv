@@ -189,7 +189,7 @@ describe('a colour the design states is read against the colour the page paints'
         design: {model: 'fom', key: '0:1'},
         property: 'background-color',
         departure: {renders: 'rgb(255, 255, 255)', suspect: 'undecided'},
-        why: 'the design states #111111 for background-color and the page renders rgb(255, 255, 255), which the project names no color token for either; the project names no color tokens at all, and stating #111111 here takes a color token of #111111 the project does not name, so the two depart and which of them is wrong is not established here',
+        why: 'the design states #111111 for background-color and the page renders rgb(255, 255, 255), which the project names no color token for either; the project names no color tokens at all, so the step that states #111111 here is a color token of #111111 the theme does not name yet, so the two depart and which of them is wrong is not established here',
       },
     ])
     expect(built.deltas).toMatchObject([
@@ -246,8 +246,12 @@ describe('a colour the design states is read against the colour the page paints'
     ).toContain('the design is the side more likely wrong')
     expect(
       why,
-      'a reader is told what the project would have to name to state the design, not to leave the property where it is',
-    ).toContain('takes a color token of #252525 the project does not name')
+      'a reader is told the step that closes it on the project side, not merely what the project is missing',
+    ).toContain('so the step that states #252525 here is a color token of #252525 the theme does not name yet')
+    expect(
+      why,
+      'and the design is not offered the nearest token as a second step, because that token is further than one notation from what the design states',
+    ).not.toContain('two steps that close it')
     expect(why, 'and the answer never tells a reader to wait for the design to be checked').not.toContain('leave')
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
   })
@@ -278,6 +282,33 @@ describe('a colour the design states is read against the colour the page paints'
     expect(why, 'and nothing claims the design is the side more likely wrong').not.toContain(
       'the design is the side more likely wrong',
     )
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
+  })
+
+  const WITHIN_ONE_NOTATION: readonly FomPaint[] = [
+    {layer: 'solid', color: {r: 20, g: 20, b: 20, a: 1, token: 'ink/900'}},
+  ]
+
+  it('names the design taking the nearest token as the second step where that token is within one notation of what the design states, while still leaving which side is wrong unestablished', () => {
+    const built = read({fills: WITHIN_ONE_NOTATION, properties: {'background-color': RENDERED}, dialect: SHADCN})
+
+    const [escaped] = built.hints
+    const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+    expect(
+      escaped?.kind === 'escape' ? escaped.departure : null,
+      'a token the project happens to hold nearby is no evidence about which side is wrong, so the suspect side is unchanged',
+    ).toMatchObject({renders: RENDERED, suspect: 'undecided'})
+    expect(
+      why,
+      'both ways to close the departure are named, because the design taking a token this near is a renaming the reader can weigh against adding one',
+    ).toContain('two steps that close it')
+    expect(why, 'the token the design would take is named with what taking it does').toContain(
+      'or the design taking --foreground, which sits within one notation of #141414 and renames the value rather than repainting it',
+    )
+    expect(
+      why,
+      'and naming the second step establishes no verdict: which side is wrong is still unestablished',
+    ).toContain('which of them is wrong is not established here')
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
   })
 

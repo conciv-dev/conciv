@@ -863,8 +863,8 @@ describe('a colour the project cannot express is reported against the colour the
     ).toContain(SURFACE)
     expect(
       suspected.why,
-      'and the remedy names the colour token the project would have to hold to state the design, rather than leaving the property where it is until somebody checks the design',
-    ).toContain('takes a color token of')
+      'and the remedy names the step that closes it on the project side, rather than leaving the property where it is until somebody checks the design',
+    ).toContain('so the step that states')
 
     const undecided = escapedIn(NAMED_BY_NEITHER)
     expect(undecided.departure?.renders ?? null, 'the same departure names the same page value').toBe(RENDERED)
