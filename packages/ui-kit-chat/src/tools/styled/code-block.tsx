@@ -7,8 +7,14 @@ import {cn, ClipboardCopyButton, Collapsible, TruncatedText, type ClipboardCopyL
 import {chatKitErrors} from '@conciv/errors'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
-import {createReaderInput, SCROLL_END_THRESHOLD_PX} from '../../behaviors/create-reader-input.js'
+import {createReaderInput} from '../../behaviors/create-reader-input.js'
 import {wheelReachesEnd} from '../../behaviors/wheel-reach.js'
+import {
+  followsTheNewestLine,
+  transitionFollow,
+  type FollowEffect,
+  type FollowEvent,
+} from '../../behaviors/follow-newest-line-machine.js'
 
 function loadCodeDiffView() {
   return import('./code-diff-view.js')
@@ -233,57 +239,35 @@ export function CodeBlockCopyButton(props: {
   )
 }
 
-const KEYS_TOWARD_END = ['End', 'PageDown', 'ArrowDown']
-
-function keyAsksForEnd(event: Event): boolean {
-  if (!(event instanceof KeyboardEvent)) return false
-  if (event.key === ' ') return !event.shiftKey
-  return KEYS_TOWARD_END.includes(event.key)
-}
-
 function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
   const {scroller, content} = view
-  let pinned = true
-  let letGo = false
-  const atEnd = () =>
-    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= SCROLL_END_THRESHOLD_PX ||
-    scroller.scrollHeight <= scroller.clientHeight
-  const pin = (): void => {
-    pinned = true
-    letGo = false
+  let follow = followsTheNewestLine
+  const distanceFromEnd = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+  const show = (effect: FollowEffect): void => {
+    if (effect.type === 'show-the-newest-line') scroller.scrollTop = scroller.scrollHeight
   }
-  const reader = createReaderInput(() => scroller, {
-    onInput: (event) => {
-      if (keyAsksForEnd(event) && atEnd()) {
-        pin()
-        return
-      }
-      pinned = false
-      letGo = true
-    },
+  const dispatch = (event: FollowEvent): void => {
+    const next = transitionFollow(follow, event)
+    follow = next.state
+    next.effects.forEach(show)
+  }
+  const readInput = (event: Event): FollowEvent =>
+    event instanceof KeyboardEvent
+      ? {type: 'key-pressed', key: event.key, shift: event.shiftKey, distanceFromEnd: distanceFromEnd()}
+      : {type: 'reader-took-it'}
+  createReaderInput(() => scroller, {
+    onInput: (event) => dispatch(readInput(event)),
     onWheel: (event, element) => {
-      if (wheelReachesEnd(event, element)) pin()
+      if (wheelReachesEnd(event, element)) dispatch({type: 'wheel-reached-the-end'})
     },
   })
   createResizeObserver(
     () => (view.live() ? content : []),
-    () => {
-      if (pinned) scroller.scrollTop = scroller.scrollHeight
-    },
+    () => dispatch({type: 'lines-arrived'}),
   )
-  makeEventListener(
-    scroller,
-    'scroll',
-    () => {
-      if (letGo) {
-        if (atEnd()) return
-        letGo = false
-      }
-      if (reader.owned() || atEnd()) pinned = atEnd()
-      if (pinned) reader.settle()
-    },
-    {passive: true},
-  )
+  makeEventListener(scroller, 'scroll', () => dispatch({type: 'scrolled', distanceFromEnd: distanceFromEnd()}), {
+    passive: true,
+  })
 }
 
 export function CodeBlockViewport(props: {headed?: boolean; live?: boolean; children: JSX.Element}): JSX.Element {
