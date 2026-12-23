@@ -63,13 +63,14 @@ describe('the playground is graded through the tools an agent calls, against the
     expect(
       grade.runs.map(
         (run) =>
-          run.violated <=
+          run.enumerated <=
           (judgement.runs.find((one) => one.route === run.route && one.width === run.width)?.violated ?? 0),
       ),
-      'no pair reports more than the document recorded for it, because a fix removes findings and never invents them',
+      'no pair reports more findings the judgement enumerates one by one than the document recorded for it, because a fix to a scorer removes those findings and never invents them; a channel that could not fire before reports departures nobody has judged, and those are counted in unaccounted rather than against this ceiling',
     ).toEqual(grade.runs.map(() => true))
 
     const reported = grade.runs.reduce((held, run) => held + run.violated, NONE)
+    const enumerated = grade.runs.reduce((held, run) => held + run.enumerated, NONE)
     const real = realSpan(grade)
     const wrongNode = grade.runs.reduce((held, run) => held + run.wrongNode, NONE)
     const asFalse = falseSpan(grade)
@@ -81,7 +82,10 @@ describe('the playground is graded through the tools an agent calls, against the
       'the tools answer in the unit the document is written in: a family set once in the theme is one cause however many nodes render it, so the four pairs report fewer causes than places',
     ).toBeLessThan(reported)
 
-    expect(reported, 'no call reports more than the 115 findings the document scored').toBeLessThanOrEqual(REPORTED)
+    expect(
+      enumerated,
+      'no call reports more findings the document enumerated one by one than the 115 it scored; a channel the document never saw fire reports departures nobody has judged, and unaccounted is what guards those',
+    ).toBeLessThanOrEqual(REPORTED)
     expect(
       real.most,
       'every finding the judgement calls real is still reported, so no fix buys silence with truth; the document split its ambiguous family without naming which member is which, so the grade reads a range and this is the most of that family which can still be real',

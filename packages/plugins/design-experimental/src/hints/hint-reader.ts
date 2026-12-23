@@ -24,7 +24,8 @@ import type {CornerRadius, Radius} from './radius.js'
 import type {Fixed, FixedSize, SizeAxis} from './size.js'
 import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
-import type {Paint, Type} from './type.js'
+import type {Paint, Type, Typeface} from './type.js'
+import {FONT_FAMILY, namesTheSameTypeface, readRenderedFamily, readStatedTypeface, stackNames} from './typeface.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {FomPaint, Surface} from '../model/paint.js'
 import {
@@ -598,6 +599,33 @@ const readTypeSize = (style: CssomNode | null): number | null => {
   return value === undefined ? null : readLengthPx(value)
 }
 
+const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Typeface | null => {
+  const states = readStatedTypeface(input.node.text?.typography.family)
+  if (states === null) return null
+  const asks = readRenderedFamily(input.style?.properties[FONT_FAMILY])
+  if (asks === null) return null
+  if (asks.renders === 'deferred') return stackNames(asks.stack, states.family) ? null : {states, asks}
+  return namesTheSameTypeface(states, asks.family) ? null : {states, asks}
+}
+
+const typefaceOnly = (
+  input: {readonly target: Ref; readonly design: Ref},
+  typeface: Typeface | null,
+): readonly Hint[] => {
+  if (typeface === null) return []
+  const type: Type = {
+    kind: 'type',
+    target: input.target,
+    design: input.design,
+    token: null,
+    typeface,
+    measure: null,
+    lines: null,
+    trim: null,
+  }
+  return [type]
+}
+
 const readType = (input: {
   readonly reading: HintReading
   readonly target: Ref
@@ -605,9 +633,11 @@ const readType = (input: {
   readonly node: FomNode
   readonly style: CssomNode | null
 }): readonly Hint[] => {
+  const typeface = readTypefaceDeparture({node: input.node, style: input.style})
   const stated = input.node.text?.typography.size ?? null
   const built = readTypeSize(input.style)
-  if (stated === null || built === null || Math.abs(built - stated) <= AUTHORED_PX) return []
+  if (stated === null || built === null || Math.abs(built - stated) <= AUTHORED_PX)
+    return typefaceOnly(input, typeface)
   const amounted = readAmounted({
     resolved: input.reading.resolver.resolve({
       value: {property: FONT_SIZE, px: stated},
@@ -618,8 +648,8 @@ const readType = (input: {
     target: input.target,
     design: input.design,
   })
-  if (amounted === null) return []
-  if ('escape' in amounted) return [amounted.escape]
+  if (amounted === null) return typefaceOnly(input, typeface)
+  if ('escape' in amounted) return [amounted.escape, ...typefaceOnly(input, typeface)]
   const {amount} = amounted
   if (typeof amount === 'string')
     return [
@@ -629,12 +659,14 @@ const readType = (input: {
         property: FONT_SIZE,
         why: `the project answers ${FONT_SIZE} with ${amount}, a relation, and a type step is a token`,
       }),
+      ...typefaceOnly(input, typeface),
     ]
   const type: Type = {
     kind: 'type',
     target: input.target,
     design: input.design,
     token: amount,
+    typeface,
     measure: null,
     lines: null,
     trim: null,

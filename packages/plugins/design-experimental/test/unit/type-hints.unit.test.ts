@@ -40,7 +40,7 @@ describe('a typography the design states is read against the type the page rende
     containerQueries: false,
   }
 
-  const designed = (size: number) => {
+  const designed = (size: number, family: string = 'Inter') => {
     const line: FomNode = {
       key: 'line',
       fingerprint: null,
@@ -51,7 +51,7 @@ describe('a typography the design states is read against the type the page rende
         content: 'Starter',
         case: 'original',
         typography: {
-          family: 'Inter',
+          family,
           weight: 400,
           size,
           lineHeight: size,
@@ -153,10 +153,14 @@ describe('a typography the design states is read against the type the page rende
     standing: {state: 'matched', edge, runs: 2},
   })
 
-  const read = (input: {readonly size: number; readonly properties: Readonly<Record<string, string>>}) => {
+  const read = (input: {
+    readonly size: number
+    readonly properties: Readonly<Record<string, string>>
+    readonly family?: string
+  }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
-    const design = designed(input.size)
+    const design = designed(input.size, input.family)
     const cssom = styled(input.properties)
     const measured: Measured = {
       width: 1280,
@@ -210,6 +214,112 @@ describe('a typography the design states is read against the type the page rende
       },
     ])
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: '24px', pair: {left: {key: '0:2'}}}])
+  })
+
+  const SYSTEM_STACK =
+    '-apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji"'
+
+  it('reports the typeface when the page names a different family, in the names both sides use and with no pixel', () => {
+    const built = read({size: 14, properties: {'font-size': '0.875rem', 'font-family': 'Satoshi, sans-serif'}})
+
+    expect(
+      built.hints,
+      'the design states Inter and the page names Satoshi, which is a departure a reader can act on without a machine to compare it on',
+    ).toMatchObject([
+      {
+        kind: 'type',
+        target: {model: 'dom', key: '1'},
+        design: {model: 'fom', key: '0:2'},
+        token: null,
+        typeface: {states: {family: 'Inter', style: null}, asks: {renders: 'family', family: 'Satoshi'}},
+        measure: null,
+        lines: null,
+        trim: null,
+      },
+    ])
+    expect(
+      JSON.stringify(built.hints).match(/\d+px/u),
+      'and it carries no pixel, because no arm of this vocabulary does',
+    ).toBeNull()
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: 'Satoshi', pair: {left: {key: '0:2'}}}])
+  })
+
+  it('separates the style Figma bakes into the family from the family itself, so a weight is never read as a different typeface', () => {
+    const agreeing = read({
+      size: 14,
+      properties: {'font-size': '0.875rem', 'font-family': '"Inter", sans-serif'},
+    })
+
+    expect(
+      agreeing.hints,
+      'the design states Inter:Bold only because Figma writes the style into the name, and the page renders Inter, so the family agrees and nothing is reported',
+    ).toEqual([])
+
+    const departing = read({
+      size: 14,
+      properties: {'font-size': '0.875rem', 'font-family': 'Satoshi'},
+      family: 'Inter:Bold',
+    })
+
+    expect(
+      departing.hints,
+      'and where the family really does depart, the style is kept beside it rather than thrown away or compared',
+    ).toMatchObject([
+      {typeface: {states: {family: 'Inter', style: 'Bold'}, asks: {renders: 'family', family: 'Satoshi'}}},
+    ])
+  })
+
+  it('reports a page that defers to the system where the design named a face, without claiming which face the system gives it', () => {
+    const built = read({size: 14, properties: {'font-size': '0.875rem', 'font-family': SYSTEM_STACK}})
+
+    expect(
+      built.hints,
+      'the design asked for Inter and the page never asks for it: whether the system answers one face or another is the machine, but that the page does not ask is the page, and that is what is reported',
+    ).toMatchObject([
+      {
+        kind: 'type',
+        token: null,
+        typeface: {states: {family: 'Inter', style: null}, asks: {renders: 'deferred', to: '-apple-system'}},
+      },
+    ])
+
+    const [hint] = built.hints
+    const asks = hint?.kind === 'type' ? hint.typeface?.asks : undefined
+    expect(
+      asks?.renders === 'deferred' ? asks.stack : null,
+      'it carries every face the page asked for, in the order the page wrote them and without the quotes CSS needs, because the stack is the same on every machine where a resolved face is not',
+    ).toBe(SYSTEM_STACK.replaceAll('"', ''))
+    expect(
+      JSON.stringify(built.hints),
+      'and it never names a face as the one the page renders, because that is the thing it cannot know',
+    ).not.toContain('"family":"-apple-system"')
+
+    expect(built.deltas).toMatchObject([{honoured: 'violated', pair: {left: {key: '0:2'}}}])
+    expect(
+      built.deltas[0]?.observed,
+      'what was observed is what the page asks for, said as a deferral and not as a rendered face',
+    ).toContain(SYSTEM_STACK.replaceAll('"', ''))
+  })
+
+  it('says nothing where the page defers but names the face the design states somewhere in the stack, because then the page does ask for it', () => {
+    const built = read({
+      size: 14,
+      properties: {'font-size': '0.875rem', 'font-family': '-apple-system, Inter, sans-serif'},
+    })
+
+    expect(
+      built.hints,
+      'the page writes a stack that names Inter, so the design\u2019s face is one the page asks for and nothing here is a departure the product can establish',
+    ).toEqual([])
+  })
+
+  it('says nothing where the design states no face at all, because a page that defers departs from nothing', () => {
+    const built = read({size: 14, properties: {'font-size': '0.875rem', 'font-family': SYSTEM_STACK}, family: ''})
+
+    expect(
+      built.hints,
+      'a design that names no family asks for no face, so the page deferring to the system is not a departure from anything',
+    ).toEqual([])
   })
 
   it('says nothing about a text the page renders at the size the design states', () => {

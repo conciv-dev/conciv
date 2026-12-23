@@ -1,6 +1,9 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 import {ChSchema, PercentSchema, TokenSchema} from './amount.js'
+import {RendersSchema, StatedTypefaceSchema} from './typeface.js'
+
+const TYPE_SAYS_SOMETHING = 'a type hint states a step, a typeface, or both'
 
 const AngleSchema = z.string().regex(/^-?\d+(\.\d+)?deg$/, 'an angle in degrees, such as 135deg')
 
@@ -9,15 +12,25 @@ const LinesAtWidthSchema = z.strictObject({
   at: ChSchema,
 })
 
-export const TypeSchema = z.strictObject({
-  kind: z.literal('type'),
-  target: RefSchema,
-  design: RefSchema,
-  token: TokenSchema,
-  measure: ChSchema.nullable(),
-  lines: LinesAtWidthSchema.nullable(),
-  trim: z.enum(['none', 'cap-alphabetic']).nullable(),
+const TypefaceSchema = z.strictObject({
+  states: StatedTypefaceSchema,
+  asks: RendersSchema,
 })
+
+export type Typeface = z.infer<typeof TypefaceSchema>
+
+export const TypeSchema = z
+  .strictObject({
+    kind: z.literal('type'),
+    target: RefSchema,
+    design: RefSchema,
+    token: TokenSchema.nullable(),
+    typeface: TypefaceSchema.nullable(),
+    measure: ChSchema.nullable(),
+    lines: LinesAtWidthSchema.nullable(),
+    trim: z.enum(['none', 'cap-alphabetic']).nullable(),
+  })
+  .refine((type) => type.token !== null || type.typeface !== null, TYPE_SAYS_SOMETHING)
 
 export type Type = z.infer<typeof TypeSchema>
 

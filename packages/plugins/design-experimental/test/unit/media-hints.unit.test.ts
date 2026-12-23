@@ -82,11 +82,16 @@ describe('the media hints', () => {
       target: {model: 'dom', key: 'n1'},
       design: {model: 'fom', key: 'n1'},
       token: {token: 'text.display', as: 'text-display'},
+      typeface: null,
       measure: '24ch',
       lines: null,
       trim: 'cap-alphabetic',
     }
     expect(TypeSchema.safeParse(hint).success).toBe(true)
+    expect(
+      TypeSchema.safeParse({...hint, token: null}).success,
+      'a type hint that states neither a step nor a typeface states nothing, and is refused',
+    ).toBe(false)
   })
 
   it('refuses a paint layer carrying a hex value', () => {
