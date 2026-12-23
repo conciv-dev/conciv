@@ -170,57 +170,51 @@ describe('three levels of looking attribute a difference to the node whose box o
 
   const look = (one: Look) => readImageLevels({looks: [one], compare: comparePixels, tolerances: MEASURED_TOLERANCES})
 
-  it('reports a difference inside a paired node against that node', () => {
-    const looked = look(sameScale(inside({x: 15, y: 15, w: 20, h: 20})))
+  it('attributes a difference to the node whose box owns it, names one outside every pair as unattributed, reports one spanning two pairs against both, reports nothing where the two renderings differ only in anti-aliasing, and says the level was unread where the two sides were taken at scales that do not agree', () => {
+    const owned = look(sameScale(inside({x: 15, y: 15, w: 20, h: 20})))
 
-    expect(looked.unread).toEqual([])
-    expect(looked.differences.map((difference) => ({target: difference.target, box: difference.box}))).toEqual([
+    expect(owned.unread).toEqual([])
+    expect(owned.differences.map((difference) => ({target: difference.target, box: difference.box}))).toEqual([
       {target: {model: 'dom', key: 'left'}, box: LEFT},
     ])
-  })
 
-  it('reports a difference outside every paired node as unattributed, with its box', () => {
-    const looked = look(sameScale(inside(OUTSIDE)))
+    const unowned = look(sameScale(inside(OUTSIDE)))
 
-    expect(looked.unread).toEqual([])
-    expect(looked.differences.map((difference) => ({target: difference.target, box: difference.box}))).toEqual([
-      {target: null, box: OUTSIDE},
-    ])
-  })
+    expect(unowned.unread).toEqual([])
+    expect(
+      unowned.differences.map((difference) => ({target: difference.target, box: difference.box})),
+      'a difference outside every paired node is unattributed, and carries its box',
+    ).toEqual([{target: null, box: OUTSIDE}])
 
-  it('reports a difference spanning two paired nodes against both', () => {
-    const looked = look(sameScale(inside(SPANNING)))
+    const spanning = look(sameScale(inside(SPANNING)))
 
-    expect(looked.unread).toEqual([])
-    expect(looked.differences.map((difference) => difference.target)).toEqual([
+    expect(spanning.unread).toEqual([])
+    expect(
+      spanning.differences.map((difference) => difference.target),
+      'a difference spanning two paired nodes is reported against both',
+    ).toEqual([
       {model: 'dom', key: 'left'},
       {model: 'dom', key: 'right'},
     ])
-  })
 
-  it('reports nothing when the two renderings differ only in anti-aliasing', () => {
     const SCATTER = 37
     const ACROSS = 7
     const DOWN = 13
-    const looked = look(sameScale((x, y) => (x * ACROSS + y * DOWN) % SCATTER === NONE))
+    const scattered = look(sameScale((x, y) => (x * ACROSS + y * DOWN) % SCATTER === NONE))
 
-    expect(looked.differences).toEqual([])
-    expect(looked.unread).toEqual([])
-  })
+    expect(scattered.differences, 'two renderings that differ only in anti-aliasing differ nowhere').toEqual([])
+    expect(scattered.unread).toEqual([])
 
-  it('reports the level unread when the two sides were taken at scales that do not agree', () => {
     const DOUBLE = 2
-    const looked = look(
-      rendered({bitmap: flat(SIDE * DOUBLE), scale: DOUBLE}, {bitmap: flat(SIDE), scale: ACTUAL_SIZE}),
-    )
+    const apart = look(rendered({bitmap: flat(SIDE * DOUBLE), scale: DOUBLE}, {bitmap: flat(SIDE), scale: ACTUAL_SIZE}))
 
-    expect(looked.differences).toEqual([])
-    expect(looked.unread).toEqual([
+    expect(apart.differences, 'two sides taken at scales that do not agree are not a comparison').toEqual([])
+    expect(apart.unread).toEqual([
       {level: 'shot', at: {model: 'fom', key: '1:0'}, reason: 'the page is at 2x and the design at 1x'},
     ])
   })
 
-  it('cuts a pair at two boxes, the page box where the page measured it and the design box where the design states it, so a design node that sits elsewhere in its own frame is read where it sits', () => {
+  it('cuts a pair on each side where that side states the node, so a design node that sits elsewhere in its own frame is read where it sits, and names the pairs no crop could be cut for rather than dropping them', () => {
     const ASIDE = {x: 7, y: 9}
     const elsewhere = (): Tree<FomNode> => {
       const moved = designFrame('1:1', {
@@ -251,9 +245,7 @@ describe('three levels of looking attribute a difference to the node whose box o
       reading?.cut.sides === 'both' ? reading.cut.inDesign : null,
       'the design side is cut where the design states the node, which is the same window moved to its own origin',
     ).toEqual({x: LEFT.x + ASIDE.x, y: LEFT.y + ASIDE.y, w: LEFT.w, h: LEFT.h})
-  })
 
-  it('names the pairs no crop could be cut for, the side the page measured no box on and the side the design states none apart, rather than dropping them', () => {
     const halfStated = (): Tree<FomNode> => {
       const one = designFrame('1:1', {
         x: DESIGN_ORIGIN.x + LEFT.x,
@@ -264,7 +256,7 @@ describe('three levels of looking attribute a difference to the node whose box o
       const region = {...designFrame('1:0', {...DESIGN_ORIGIN, w: SIDE, h: SIDE}), children: [one]}
       return {root: region, byKey: {'1:0': region, '1:1': one}}
     }
-    const read = readSideFrames({
+    const halved = readSideFrames({
       paired: readPairedFrames({pairs: [...pairs, pair('1:9', 'nowhere')], dom}),
       origin: ORIGIN,
       pageScale: ACTUAL_SIZE,
@@ -274,36 +266,39 @@ describe('three levels of looking attribute a difference to the node whose box o
     })
 
     expect(
-      read.frames.map((one) => [one.target.key, one.inDesign.states]),
+      halved.frames.map((one) => [one.target.key, one.inDesign.states]),
       'the pair the page measured a box for keeps its reading either way, and says whether the design states one',
     ).toEqual([
       ['left', 'box'],
       ['right', 'nothing'],
     ])
-    expect(sayWhatNoCropWasCutFor(read), 'each side says its own miss, counted once with an example').toEqual([
+    expect(sayWhatNoCropWasCutFor(halved), 'each side says its own miss, counted once with an example').toEqual([
       expect.stringContaining('the page measured no box for 1'),
       expect.stringContaining('1 of the pairs this region was read through kept no crop'),
     ])
   })
 
-  it('scales the glyph boxes the page stated by the scale the page was pictured at and the text boxes the design states by the scale the design was pictured at, rather than putting both at one', () => {
+  it('leaves the text out of the comparison and says what it left: each side scaled by the picture it was taken at, the glyph boxes where the page stated them and the whole element where it stated none, nothing at all where the region draws no text, the design side unread where no design tree reached the pass, a difference outside every text box still reported, and nothing weighed rather than nothing found where the text covers every pixel', () => {
     const DOUBLE = 2
     const HALF = 0.5
     const WRITTEN_IN_THE_DESIGN: Box = {x: DESIGN_ORIGIN.x + 40, y: DESIGN_ORIGIN.y + 10, w: 30, h: 30}
-    const typed = {...designFrame('1:1', WRITTEN_IN_THE_DESIGN), kind: 'text'} as const
-    const region = {...designFrame('1:0', {...DESIGN_ORIGIN, w: SIDE, h: SIDE}), children: [typed]}
-    const written: DomNode = {...element('left', LEFT), text: 'Starter'}
+    const scaledTyped = {...designFrame('1:1', WRITTEN_IN_THE_DESIGN), kind: 'text'} as const
+    const scaledRegion = {...designFrame('1:0', {...DESIGN_ORIGIN, w: SIDE, h: SIDE}), children: [scaledTyped]}
+    const scaledWritten: DomNode = {...element('left', LEFT), text: 'Starter'}
 
-    const read = readTextRegions({
-      dom: {root: dom.root, byKey: {page: dom.root, left: written, right: element('right', RIGHT)}},
-      fom: {root: region, byKey: {'1:0': region, '1:1': typed}},
+    const scaled = readTextRegions({
+      dom: {root: dom.root, byKey: {page: dom.root, left: scaledWritten, right: element('right', RIGHT)}},
+      fom: {root: scaledRegion, byKey: {'1:0': scaledRegion, '1:1': scaledTyped}},
       region: '1:0',
       origin: ORIGIN,
       pageScale: DOUBLE,
       designScale: HALF,
     })
 
-    expect(read.read === 'boxes' ? read.inPicture : []).toEqual([
+    expect(
+      scaled.read === 'boxes' ? scaled.inPicture : [],
+      'each side is scaled by the picture it was taken at, rather than both being put at one',
+    ).toEqual([
       {x: LEFT.x * DOUBLE, y: LEFT.y * DOUBLE, w: LEFT.w * DOUBLE, h: LEFT.h * DOUBLE},
       {
         x: (WRITTEN_IN_THE_DESIGN.x - DESIGN_ORIGIN.x) * HALF,
@@ -312,15 +307,13 @@ describe('three levels of looking attribute a difference to the node whose box o
         h: WRITTEN_IN_THE_DESIGN.h * HALF,
       },
     ])
-  })
 
-  it('leaves the pixels the box of a text-bearing node covers out of the comparison, so a page whose type is stated identically and drawn differently reports no difference there, and says how much it left out', () => {
     const GLYPHS = {x: 15, y: 15, w: 20, h: 20}
-    const looked = look(sameScale(inside(GLYPHS), drawing([LEFT])))
+    const left = look(sameScale(inside(GLYPHS), drawing([LEFT])))
 
-    expect(looked.unread).toEqual([])
-    expect(looked.differences, 'every differing pixel sat inside a box a text node owns').toEqual([])
-    expect(looked.text).toEqual([
+    expect(left.unread).toEqual([])
+    expect(left.differences, 'every differing pixel sat inside a box a text node owns').toEqual([])
+    expect(left.text).toEqual([
       {
         level: 'shot',
         at: {model: 'fom', key: '1:0'},
@@ -331,26 +324,26 @@ describe('three levels of looking attribute a difference to the node whose box o
       },
     ])
     expect(
-      looked.readings.find((reading) => reading.target.key === 'left'),
+      left.readings.find((reading) => reading.target.key === 'left'),
       'the pair whose whole box was left out still carries its box, with nothing weighed in it and everything left out',
     ).toMatchObject({pixels: NONE, differing: NONE, excluded: LEFT.w * LEFT.h})
-  })
 
-  it('still reports a difference that falls outside every text box, and counts what it left out beside it', () => {
-    const looked = look(sameScale(inside(OUTSIDE), drawing([LEFT])))
+    const beyond = look(sameScale(inside(OUTSIDE), drawing([LEFT])))
 
-    expect(looked.unread).toEqual([])
-    expect(looked.differences.map((difference) => ({target: difference.target, box: difference.box}))).toEqual([
-      {target: null, box: OUTSIDE},
-    ])
-    expect(looked.text).toMatchObject([{left: 'out', pixels: LEFT.w * LEFT.h, differing: NONE}])
-  })
+    expect(beyond.unread).toEqual([])
+    expect(
+      beyond.differences.map((difference) => ({target: difference.target, box: difference.box})),
+      'a difference that falls outside every text box is still reported, with what was left out counted beside it',
+    ).toEqual([{target: null, box: OUTSIDE}])
+    expect(beyond.text).toMatchObject([{left: 'out', pixels: LEFT.w * LEFT.h, differing: NONE}])
 
-  it('says the text was unread, rather than that none was left out, where the design side of the region was not read', () => {
-    const looked = look(sameScale(inside({x: 15, y: 15, w: 20, h: 20}), TEXT_UNREAD))
+    const unreadSide = look(sameScale(inside({x: 15, y: 15, w: 20, h: 20}), TEXT_UNREAD))
 
-    expect(looked.differences.map((difference) => difference.target)).toEqual([{model: 'dom', key: 'left'}])
-    expect(looked.text).toEqual([
+    expect(unreadSide.differences.map((difference) => difference.target)).toEqual([{model: 'dom', key: 'left'}])
+    expect(
+      unreadSide.text,
+      'where the design side of the region was not read the text is unread, which is not none left out',
+    ).toEqual([
       {
         level: 'shot',
         at: {model: 'fom', key: '1:0'},
@@ -359,20 +352,18 @@ describe('three levels of looking attribute a difference to the node whose box o
       },
     ])
     expect(
-      looked.readings.every((reading) => reading.excluded === null),
+      unreadSide.readings.every((reading) => reading.excluded === null),
       'a pair states that it does not know what was left out of it, rather than that nothing was',
     ).toBe(true)
-  })
 
-  it('leaves out the boxes the page stated for the glyphs themselves, and nothing more of the element that holds them, and states that those are what it left out', () => {
-    const GLYPHS: Box = {x: 12, y: 14, w: 9, h: 6}
-    const written: DomNode = {...element('left', LEFT), text: 'Starter', textBoxes: [GLYPHS]}
-    const blank: DomNode = {...element('right', RIGHT), textBoxes: []}
-    const region = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
+    const STATED_GLYPHS: Box = {x: 12, y: 14, w: 9, h: 6}
+    const glyphWritten: DomNode = {...element('left', LEFT), text: 'Starter', textBoxes: [STATED_GLYPHS]}
+    const glyphBlank: DomNode = {...element('right', RIGHT), textBoxes: []}
+    const glyphRegion = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
 
-    const read = readTextRegions({
-      dom: {root: dom.root, byKey: {page: dom.root, left: written, right: blank}},
-      fom: {root: region, byKey: {'1:0': region}},
+    const glyphs = readTextRegions({
+      dom: {root: dom.root, byKey: {page: dom.root, left: glyphWritten, right: glyphBlank}},
+      fom: {root: glyphRegion, byKey: {'1:0': glyphRegion}},
       region: '1:0',
       origin: ORIGIN,
       pageScale: ACTUAL_SIZE,
@@ -380,23 +371,21 @@ describe('three levels of looking attribute a difference to the node whose box o
     })
 
     expect(
-      read.read === 'boxes' ? read.inPicture : [],
+      glyphs.read === 'boxes' ? glyphs.inPicture : [],
       'the glyphs sit inside the element, so the element box is not what is left out, and a node that draws no text of its own contributes nothing rather than its box',
-    ).toEqual([GLYPHS])
-    expect(read.read === 'boxes' ? read.reason : '').toContain('the boxes the page stated for the glyphs')
+    ).toEqual([STATED_GLYPHS])
+    expect(glyphs.read === 'boxes' ? glyphs.reason : '').toContain('the boxes the page stated for the glyphs')
     expect(
-      read.read === 'boxes' ? read.reason : '',
+      glyphs.read === 'boxes' ? glyphs.reason : '',
       'a reader of a run that narrowed to the glyphs is not told the whole element was left out',
     ).not.toContain('stated no glyph boxes')
-  })
 
-  it('falls back to the box of each text-bearing element where the page stated no glyph boxes, and says that is what it left out instead', () => {
-    const unread: DomNode = {...element('left', LEFT), text: 'Starter', textBoxes: null}
-    const region = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
+    const unstatedWritten: DomNode = {...element('left', LEFT), text: 'Starter', textBoxes: null}
+    const fallbackRegion = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
 
-    const read = readTextRegions({
-      dom: {root: dom.root, byKey: {page: dom.root, left: unread, right: element('right', RIGHT)}},
-      fom: {root: region, byKey: {'1:0': region}},
+    const fallback = readTextRegions({
+      dom: {root: dom.root, byKey: {page: dom.root, left: unstatedWritten, right: element('right', RIGHT)}},
+      fom: {root: fallbackRegion, byKey: {'1:0': fallbackRegion}},
       region: '1:0',
       origin: ORIGIN,
       pageScale: ACTUAL_SIZE,
@@ -404,22 +393,20 @@ describe('three levels of looking attribute a difference to the node whose box o
     })
 
     expect(
-      read.read === 'boxes' ? read.inPicture : [],
+      fallback.read === 'boxes' ? fallback.inPicture : [],
       'nobody read the glyph boxes of this node, so the whole box of the element it draws its text in is what is left out',
     ).toEqual([LEFT])
-    expect(read.read === 'boxes' ? read.reason : '').toContain('stated no glyph boxes')
+    expect(fallback.read === 'boxes' ? fallback.reason : '').toContain('stated no glyph boxes')
     expect(
-      read.read === 'boxes' ? read.reason : '',
+      fallback.read === 'boxes' ? fallback.reason : '',
       'the reason says the box of the element was left out, which is what makes this run the weaker evidence of the two',
     ).toContain('whatever is painted behind that text')
-  })
 
-  it('states a page region that draws no text as one that left nothing out, by either reading, rather than as one whose glyph boxes were read and found empty, whether the page read its glyphs or never read them', () => {
-    const region = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
+    const blankRegion = designFrame('1:0', {x: 200, y: 300, w: SIDE, h: SIDE})
     const readFor = (byKey: Record<string, DomNode>) =>
       readTextRegions({
         dom: {root: dom.root, byKey},
-        fom: {root: region, byKey: {'1:0': region}},
+        fom: {root: blankRegion, byKey: {'1:0': blankRegion}},
         region: '1:0',
         origin: ORIGIN,
         pageScale: ACTUAL_SIZE,
@@ -450,12 +437,9 @@ describe('three levels of looking attribute a difference to the node whose box o
         'no node of the page region draws text of its own',
       )
     }
-  })
 
-  it('names the box of every node that draws its own text on the page and of every text node the design region holds, each at the scale the pictures were taken at', () => {
-    const DOUBLE = 2
-    const written = (key: string, box: Box): DomNode => ({...element(key, box), text: 'Starter'})
-    const typed = (key: string, box: Box): FomNode => ({
+    const namedWritten = (key: string, box: Box): DomNode => ({...element(key, box), text: 'Starter'})
+    const namedTyped = (key: string, box: Box): FomNode => ({
       key,
       fingerprint: null,
       name: key,
@@ -476,35 +460,36 @@ describe('three levels of looking attribute a difference to the node whose box o
       radius: null,
       children: [],
     })
-    const WRITTEN_IN_THE_DESIGN: Box = {x: 240, y: 310, w: 30, h: 30}
-    const region: FomNode = {
-      ...typed('1:0', {x: 200, y: 300, w: SIDE, h: SIDE}),
+    const NAMED_IN_THE_DESIGN: Box = {x: 240, y: 310, w: 30, h: 30}
+    const namedRegion: FomNode = {
+      ...namedTyped('1:0', {x: 200, y: 300, w: SIDE, h: SIDE}),
       kind: 'frame',
-      children: [typed('1:1', WRITTEN_IN_THE_DESIGN)],
+      children: [namedTyped('1:1', NAMED_IN_THE_DESIGN)],
     }
-    const read = readTextRegions({
-      dom: {root: dom.root, byKey: {page: dom.root, left: written('left', LEFT), right: element('right', RIGHT)}},
-      fom: {root: region, byKey: {'1:0': region}},
+    const named = readTextRegions({
+      dom: {root: dom.root, byKey: {page: dom.root, left: namedWritten('left', LEFT), right: element('right', RIGHT)}},
+      fom: {root: namedRegion, byKey: {'1:0': namedRegion}},
       region: '1:0',
       origin: ORIGIN,
       pageScale: DOUBLE,
       designScale: DOUBLE,
     })
 
-    expect(read.read).toBe('boxes')
-    expect(read.read === 'boxes' ? read.inPicture : []).toEqual([
+    expect(named.read).toBe('boxes')
+    expect(
+      named.read === 'boxes' ? named.inPicture : [],
+      'the box of every node that draws its own text on the page and of every text node the design region holds is named, each at the scale its picture was taken at',
+    ).toEqual([
       {x: LEFT.x * DOUBLE, y: LEFT.y * DOUBLE, w: LEFT.w * DOUBLE, h: LEFT.h * DOUBLE},
       {
-        x: (WRITTEN_IN_THE_DESIGN.x - region.box.x) * DOUBLE,
-        y: (WRITTEN_IN_THE_DESIGN.y - region.box.y) * DOUBLE,
-        w: WRITTEN_IN_THE_DESIGN.w * DOUBLE,
-        h: WRITTEN_IN_THE_DESIGN.h * DOUBLE,
+        x: (NAMED_IN_THE_DESIGN.x - namedRegion.box.x) * DOUBLE,
+        y: (NAMED_IN_THE_DESIGN.y - namedRegion.box.y) * DOUBLE,
+        w: NAMED_IN_THE_DESIGN.w * DOUBLE,
+        h: NAMED_IN_THE_DESIGN.h * DOUBLE,
       },
     ])
-  })
 
-  it('says the design side was unread rather than that it states no text, where no design tree reached the pass', () => {
-    const read = readTextRegions({
+    const noTree = readTextRegions({
       dom,
       fom: null,
       region: '1:0',
@@ -513,16 +498,14 @@ describe('three levels of looking attribute a difference to the node whose box o
       designScale: ACTUAL_SIZE,
     })
 
-    expect(read.read).toBe('unread')
-    expect(read.read === 'unread' ? read.reason : '').toContain('was not read')
-  })
+    expect(noTree.read, 'where no design tree reached the pass the design side is unread, not textless').toBe('unread')
+    expect(noTree.read === 'unread' ? noTree.reason : '').toContain('was not read')
 
-  it('states that nothing was weighed, rather than that nothing was found, where the boxes of text cover every pixel the comparison covered, and still carries the boxes of the pairs it read', () => {
     const WHOLE: Box = {x: NONE, y: NONE, w: SIDE, h: SIDE}
-    const looked = look(sameScale(inside(LEFT), drawing([WHOLE])))
+    const covered = look(sameScale(inside(LEFT), drawing([WHOLE])))
 
     expect(
-      looked.unread,
+      covered.unread,
       'a comparison that weighed nothing is not a comparison that found nothing, so it says so in its own field instead of answering against a rate of one',
     ).toEqual([
       {
@@ -531,8 +514,8 @@ describe('three levels of looking attribute a difference to the node whose box o
         reason: expect.stringContaining('nothing was weighed here'),
       },
     ])
-    expect(looked.differences, 'nothing was weighed, so nothing is reported').toEqual([])
-    expect(looked.text).toEqual([
+    expect(covered.differences, 'nothing was weighed, so nothing is reported').toEqual([])
+    expect(covered.text).toEqual([
       {
         level: 'shot',
         at: {model: 'fom', key: '1:0'},
@@ -543,7 +526,7 @@ describe('three levels of looking attribute a difference to the node whose box o
       },
     ])
     expect(
-      looked.readings.map((reading) => [reading.target.key, reading.pixels, reading.excluded]),
+      covered.readings.map((reading) => [reading.target.key, reading.pixels, reading.excluded]),
       'the pairs keep their boxes so their crops survive, each saying nothing was weighed in it and how much was left out of it',
     ).toEqual([
       ['left', NONE, LEFT.w * LEFT.h],
@@ -735,6 +718,25 @@ describe('a crop holds what the design states paints outside the box, so a findi
       }),
       'a node the design states nothing outside its box for is cut at the box itself, with no padding of any kind',
     ).toMatchObject({inPage: BOX, inDesign: BOX, grew: {grew: 'nothing'}})
+    const unstated = grownToHold({
+      cut: cutAt(BOX),
+      outside: paintedOutside(stating([{...SHADOW, spread: null}])),
+      within: roomFor(WIDE),
+      scales: {page: PAGE_SCALE, design: DESIGN_SCALE},
+    })
+
+    expect(
+      unstated.grew.grew,
+      'a shadow the design states no spread for reaches a distance nothing states, so a crop grown by the blur alone is not a crop that showed the whole shadow',
+    ).toBe('unstated')
+    expect(
+      unstated.grew.grew === 'unstated' ? unstated.grew.outside : null,
+      'it still grows by every part of that reach the design does state, which is the blur against the offset',
+    ).toEqual({top: NONE, right: 7.5, bottom: 17.5, left: 7.5})
+    expect(
+      unstated.grew.grew === 'unstated' ? unstated.grew.unstated.join('') : '',
+      'and names the part it could not grow by, so this crop is not read as one that holds the whole of its subject',
+    ).toContain('states no spread for that drop-shadow')
   })
 
   it('holds the reach as far as the two pictures go and says what their edge cut away, rather than looking like a crop that showed it all', () => {

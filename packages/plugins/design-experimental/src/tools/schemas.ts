@@ -183,6 +183,12 @@ export const GrewSchema = z.discriminatedUnion('grew', [
     held: LookedInsetsSchema,
     reason: z.string().min(1),
   }),
+  z.strictObject({
+    grew: z.literal('unstated'),
+    outside: LookedInsetsSchema,
+    unstated: z.array(z.string().min(1)).readonly(),
+    reason: z.string().min(1),
+  }),
 ])
 
 export const LookedCutSchema = z.discriminatedUnion('sides', [
