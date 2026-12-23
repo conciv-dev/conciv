@@ -189,7 +189,7 @@ describe('the edge cover', () => {
     expect(paired?.right).toEqual({model: 'dom', key: 'badge'})
     expect(paired?.relation).toBe('equivalent')
     expect(paired?.cover).toBeUndefined()
-    expect(paired?.reason.by).toBe('vote')
+    expect(paired?.reason.by).toBe('residue')
     expect(covered.refused.map((refusal) => refusal.node.key)).toEqual(['thin'])
   })
 })

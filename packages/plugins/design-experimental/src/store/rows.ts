@@ -36,8 +36,20 @@ const NO_BALLOTS: readonly Ballot[] = []
 
 const nodeAt = (at: StandingAt): string => `${at.kind}|${at.left.model}:${at.left.key}`
 
+const BALLOTS_OF_REASON: Readonly<Record<EdgeReason['by'], boolean>> = {
+  stamp: false,
+  cascade: false,
+  vote: true,
+  name: false,
+  carried: false,
+  declared: false,
+  residue: true,
+}
+
+const carriesBallots = (edge: Edge | null): boolean => edge !== null && BALLOTS_OF_REASON[edge.reason.by]
+
 const votedFor = (standing: Standing, edge: Edge | null): boolean =>
-  (standing.state === 'matched' || standing.state === 'tentative') && edge !== null && edge.reason.by === 'vote'
+  (standing.state === 'matched' || standing.state === 'tentative') && carriesBallots(edge)
 
 const votedNodes = (mapping: Mapping): ReadonlySet<string> => {
   const voted = new Set<string>()
@@ -54,7 +66,9 @@ const readBallots = (input: {
 }): readonly Ballot[] => {
   if (input.standing.state === 'orphan') return input.voted.has(nodeAt(input.at)) ? NO_BALLOTS : input.standing.tried
   if (input.standing.state === 'lost') return NO_BALLOTS
-  return input.edge !== null && input.edge.reason.by === 'vote' ? input.edge.reason.ballots : NO_BALLOTS
+  const {edge} = input
+  if (edge === null) return NO_BALLOTS
+  return edge.reason.by === 'vote' || edge.reason.by === 'residue' ? edge.reason.ballots : NO_BALLOTS
 }
 
 const DETAIL_OF_REASON: Readonly<Record<EdgeReason['by'], boolean>> = {
@@ -64,6 +78,7 @@ const DETAIL_OF_REASON: Readonly<Record<EdgeReason['by'], boolean>> = {
   name: true,
   carried: true,
   declared: false,
+  residue: false,
 }
 
 const readDetail = (reason: EdgeReason): Readonly<Record<string, unknown>> | null => {
@@ -179,7 +194,7 @@ export const carriedFingerprints = (input: {
 
 const readReason = (row: EdgeRow, ballots: readonly Ballot[]) => {
   if (row.reason === null) return null
-  if (row.reason === 'vote') return {by: 'vote', ballots: [...ballots]}
+  if (row.reason === 'vote' || row.reason === 'residue') return {by: row.reason, ballots: [...ballots]}
   return {by: row.reason, ...row.reasonDetail}
 }
 

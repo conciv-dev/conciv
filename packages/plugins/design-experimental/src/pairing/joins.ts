@@ -319,7 +319,8 @@ const termedRefusal = (input: {
   return (node) => prices.get(address(node)) ?? NO_SCORE
 }
 
-const readTried = (edge: Edge): readonly Ballot[] => (edge.reason.by === 'vote' ? edge.reason.ballots : [])
+const readTried = (edge: Edge): readonly Ballot[] =>
+  edge.reason.by === 'vote' || edge.reason.by === 'residue' ? edge.reason.ballots : []
 
 const readUnseparated = (edge: Edge, band: Band): Unseparated | null => {
   const failed: BandTest[] = []

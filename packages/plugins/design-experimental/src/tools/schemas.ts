@@ -354,7 +354,7 @@ export type BallotsBehind = z.infer<typeof BallotsBehindSchema>
 const PairBehindSchema = z.discriminatedUnion('read', [
   z.strictObject({
     read: z.literal('scored'),
-    by: z.enum(['stamp', 'cascade', 'vote', 'name', 'declared']),
+    by: z.enum(['stamp', 'cascade', 'vote', 'name', 'declared', 'residue']),
     confidence: z.number(),
     margin: z.number(),
   }),

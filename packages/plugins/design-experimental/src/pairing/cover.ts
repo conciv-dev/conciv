@@ -102,16 +102,12 @@ const readMutual = (input: {
   const back = readBest(scoredAgainst({node: chosen.partner, lefts: true, among: leftover.left, costs}))
   const kind = readEdgeKind(refusal.node.model, chosen.partner.model)
   if (back === null || seenAt(back.partner) !== seenAt(refusal.node) || kind === null) return null
-  return readVoted({
-    kind,
-    left: refusal.node,
-    right: chosen.partner,
-    total: chosen.score.total,
-    ballots: refusal.tried.map((ballot) => ({
-      ...ballot,
-      chosen: seenAt(ballot.candidate) === seenAt(chosen.partner),
-    })),
-  })
+  const ballots = refusal.tried.map((ballot) => ({
+    ...ballot,
+    chosen: seenAt(ballot.candidate) === seenAt(chosen.partner),
+  }))
+  const voted = readVoted({kind, left: refusal.node, right: chosen.partner, total: chosen.score.total, ballots})
+  return {...voted, reason: {by: 'residue', ballots}}
 }
 
 type Carried = {readonly at: string; readonly cover: Edge; readonly joined: Edge}

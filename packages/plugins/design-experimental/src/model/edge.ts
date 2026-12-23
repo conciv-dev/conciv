@@ -56,6 +56,7 @@ export const EdgeReasonSchema = z.discriminatedUnion('by', [
   z.object({by: z.literal('stamp')}),
   z.object({by: z.literal('cascade')}),
   z.object({by: z.literal('vote'), ballots: z.array(BallotSchema)}),
+  z.object({by: z.literal('residue'), ballots: z.array(BallotSchema)}),
   z.object({by: z.literal('name'), term: z.string()}),
   z.object({by: z.literal('carried'), from: RefSchema}),
   z.object({by: z.literal('declared')}),
