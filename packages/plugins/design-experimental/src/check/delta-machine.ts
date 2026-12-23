@@ -1,7 +1,9 @@
 import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
+import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
+import {shareAt} from './stated-tree.js'
 import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
 import type {Escape} from '../hints/escape.js'
-import type {Bleed, Flow, Gap, Pad} from '../hints/flow.js'
+import type {Bleed, Fill, Flow, Gap, Pad} from '../hints/flow.js'
 import {
   bleedingSides,
   BORDER_RADIUS,
@@ -141,8 +143,6 @@ const FAMILY: Readonly<Record<string, readonly string[]>> = {
 
 const FLOWS: readonly string[] = ['display', 'flex-direction', 'grid-auto-flow']
 
-const NO_PROPERTIES: readonly string[] = []
-
 const COLUMNS: readonly string[] = ['block', 'flow-root', 'list-item']
 
 const PIXELS = /^(-?\d+(?:\.\d+)?)px$/u
@@ -221,6 +221,24 @@ const runsPastTheSameAxis = (stated: Bleed['edge'], observed: Bleed['edge']): bo
   stated === 'both' || observed === 'both' || stated === observed
 
 const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
+
+const A_WHOLE_SHARE = 1
+
+const A_WHOLE_SHARE_IN_PERCENT = 100
+
+const SHARE_BANDS = Math.max(ONE, Math.round(A_WHOLE_SHARE / (BOTH_EDGES * FILLED_SHARE_BAND)))
+
+const FILLS_WHAT_IS_LEFT: Fill['share'] = 'remaining'
+
+const sayShare = (share: number): string =>
+  `${String(Math.round(share * A_WHOLE_SHARE_IN_PERCENT))}% of its parent along the axis it is laid out on`
+
+const filled = (input: {readonly hint: Fill; readonly stated: StatedTree; readonly target: string}): Outcome => {
+  if (input.hint.share !== FILLS_WHAT_IS_LEFT) return ABSENT
+  const shares = shareAt({stated: input.stated, key: input.target})
+  if (shares === null) return ABSENT
+  return {verdict: VERDICTS[scoreShare(shares)], observed: sayShare(shares.page), alternatives: SHARE_BANDS}
+}
 
 const scoreBleed = (input: {
   readonly hint: Bleed
@@ -539,7 +557,7 @@ const scoreStated = (input: Scoring): Outcome => {
     })
   if (hint.kind === 'paint') return painted({agreements: input.agreements, target: input.target, style})
   if (hint.kind === 'align') return pushed(style)
-  if (hint.kind === 'fill') return unscored(style, NO_PROPERTIES)
+  if (hint.kind === 'fill') return filled({hint, stated: input.stated, target: input.target})
   return ABSENT
 }
 
