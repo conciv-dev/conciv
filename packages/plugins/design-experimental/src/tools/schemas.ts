@@ -167,10 +167,35 @@ const PicturesHeldSchema = z.discriminatedUnion('held', [
 
 export type PicturesHeld = z.infer<typeof PicturesHeldSchema>
 
+const LookedInsetsSchema = z.strictObject({
+  top: z.number(),
+  right: z.number(),
+  bottom: z.number(),
+  left: z.number(),
+})
+
+export const GrewSchema = z.discriminatedUnion('grew', [
+  z.strictObject({grew: z.literal('nothing'), reason: z.string().min(1)}),
+  z.strictObject({grew: z.literal('whole'), outside: LookedInsetsSchema, reason: z.string().min(1)}),
+  z.strictObject({
+    grew: z.literal('short'),
+    outside: LookedInsetsSchema,
+    held: LookedInsetsSchema,
+    reason: z.string().min(1),
+  }),
+])
+
 export const LookedCutSchema = z.discriminatedUnion('sides', [
-  z.strictObject({sides: z.literal('both'), inPage: LookedBoxSchema, inDesign: LookedBoxSchema}),
+  z.strictObject({
+    sides: z.literal('both'),
+    inPage: LookedBoxSchema,
+    inDesign: LookedBoxSchema,
+    grew: GrewSchema,
+  }),
   z.strictObject({sides: z.literal('page'), inPage: LookedBoxSchema, reason: z.string().min(1)}),
 ])
+
+export type LookedCut = z.infer<typeof LookedCutSchema>
 
 export const RegisteredSchema = z.discriminatedUnion('put', [
   z.strictObject({
@@ -200,6 +225,7 @@ const LookedSideSchema = z.strictObject({
   target: RefSchema,
   design: RefSchema,
   box: LookedBoxSchema,
+  grew: GrewSchema,
   pictures: PicturedSchema,
 })
 
