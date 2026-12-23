@@ -15,6 +15,7 @@ export const EscapeSchema = z.strictObject({
   property: z.string().trim().min(1),
   px: z.number(),
   departure: EscapeDepartureSchema.nullable(),
+  variable: z.string().trim().min(1).nullable(),
   why: z.string().trim().min(1),
 })
 

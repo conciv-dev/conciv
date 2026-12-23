@@ -268,9 +268,13 @@ describe('a colour the design states is read against the colour the page paints'
     const [escaped] = built.hints
     const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
     expect(
-      why,
+      escaped !== undefined && escaped.kind === 'escape' ? escaped.variable : null,
       'the variable the design binds is named, because it is the thing the two sides disagree about',
-    ).toContain('ink/900')
+    ).toBe('ink/900')
+    expect(
+      why,
+      'and the sentence names a variable without naming which, because the places of one family are bound by variables of their own',
+    ).toContain('binds background-color to a variable')
     expect(
       why,
       'the design states the colour as deliberately as the page states its token, so neither side is called the suspect',
@@ -394,8 +398,13 @@ describe('a colour the design states is read against the colour the page paints'
     })
     const [escaped] = built.hints
     const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+    const bound = escaped !== undefined && escaped.kind === 'escape' ? escaped.variable : null
 
-    expect(why, 'the remedy is the variable the design bound, not the hex it happens to state').toContain(GRAY_VARIABLE)
+    expect(bound, 'the remedy is the variable the design bound, not the hex it happens to state').toBe(GRAY_VARIABLE)
+    expect(
+      why,
+      'and the sentence names a variable without naming which, because one family of places is one fix however many variables carried it',
+    ).toContain('binds background-color to a variable')
     expect(
       why,
       'and the answer says which floor the two were measured at, so the reader can tell a binding was read',

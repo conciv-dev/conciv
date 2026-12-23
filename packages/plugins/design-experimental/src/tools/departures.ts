@@ -198,10 +198,12 @@ export const readDepartures = (input: {
 
 const NAMED_ELSEWHERE: readonly string[] = ['kind', 'target', 'design']
 
+const CARRIED_BY_THE_PLACE: readonly string[] = ['variable']
+
 const statedBy = (hint: Hint): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(hint)
-      .filter(([name]) => !NAMED_ELSEWHERE.includes(name))
+      .filter(([name]) => !NAMED_ELSEWHERE.includes(name) && !CARRIED_BY_THE_PLACE.includes(name))
       .toSorted(([one], [other]) => one.localeCompare(other)),
   )
 

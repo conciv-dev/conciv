@@ -783,6 +783,7 @@ describe('the check reads a built region against the design it came from', () =>
         target: {model: 'dom', key: '0'},
         design: {model: 'fom', key: '0:1'},
         property: 'padding-left',
+        variable: null,
         px,
         departure: null,
         why: 'no token the project names carries this length',
