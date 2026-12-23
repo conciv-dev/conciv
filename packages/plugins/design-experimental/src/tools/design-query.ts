@@ -1,3 +1,4 @@
+import {join} from 'node:path'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Context, Effect} from 'effect'
 import {z} from 'zod'
@@ -11,6 +12,7 @@ import {
   ObservationFactsSchema,
   OrderSchema,
   StoredRunSchema,
+  type AssetFacts,
   type Page,
   type Query,
 } from '../model/row.js'
@@ -22,6 +24,7 @@ import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import type {SettleServices} from '../pairing/settle.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {AssetOpensSchema, type AssetOpens, type PicturesHeld} from './schemas.js'
 import {Measurer} from '../services/measurer.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {PageRefSchema} from './schemas.js'
@@ -58,6 +61,26 @@ export const QueryInputSchema = z.object({
 
 type QueryInput = z.infer<typeof QueryInputSchema>
 
+const OpenedAssetSchema = AssetFactsSchema.extend({opens: AssetOpensSchema})
+
+const RECLAIMED_BYTES =
+  'the sweep took these bytes, so the digest names no file under the folder this store keeps its pictures in'
+
+const openedBy = (input: {readonly held: PicturesHeld; readonly row: AssetFacts}): AssetOpens => {
+  if (input.row.reclaimed !== null) return {opens: 'reclaimed', at: input.row.reclaimed, reason: RECLAIMED_BYTES}
+  if (input.held.held !== 'folder') return {opens: 'unread', reason: input.held.reason}
+  return {opens: 'file', path: join(input.held.folder, `${input.row.digest}${input.held.suffix}`)}
+}
+
+const opensItsBytes = (input: {
+  readonly from: QueryInput['from']
+  readonly held: PicturesHeld
+  readonly rows: readonly unknown[]
+}): readonly unknown[] =>
+  input.from === 'assets'
+    ? input.rows.map((row) => ({...(row as AssetFacts), opens: openedBy({held: input.held, row: row as AssetFacts})}))
+    : input.rows
+
 const SweptSchema = z.object({
   took: z.array(z.string().min(1)),
   bytes: z.number().int().nonnegative(),
@@ -74,7 +97,7 @@ export const QueryOutputSchema = z.object({
       BallotFactsSchema,
       StoredRunSchema,
       ObservationFactsSchema,
-      AssetFactsSchema,
+      OpenedAssetSchema,
       TokenRowSchema,
     ]),
   ),
@@ -86,7 +109,7 @@ export const QueryOutputSchema = z.object({
 })
 
 const DESCRIPTION =
-  'Query what the pairing concluded, as rows. from names edges (one row per design node: kind, leftKey, rightKey, state, runs, confidence, margin, pinned, reason, movedFrom, refusedTests naming which band test refused the pair the assignment chose with the refusedConfidence and refusedMargin it was refused on, coverId and coverLevel for the rows one decision settled together (coverLevel 0 is the pair the assignment decided and 1 a node the cover joined to it, and a design node absorbed into a canonical unit is filed under that unit at the level below it), revision, seq), ballots (one row per candidate the solve considered: kind, leftKey, candidateKey, score, terms, chosen for the candidate the assignment chose, which is not the same as a pair the band accepted), runs (one row per write: the strategy slot in each of strategyNearness, strategyAssignment, strategyText and strategyStructure, every tolerance by value, designHash, pageHash, the designMs, measureMs, pairMs and totalMs timings, widthProbes for how many widths the boundary search read to establish the intervals, traceId, how many pairs came back in pairsMatched, pairsTentative, pairsLost and pairsOrphaned, and, once a check has scored that revision, deltasReported, deltasHonoured, deltasViolated, deltasAdvisory, scoredPins and scoredUnpaired), assets (one row per picture a run kept: digest, role naming the page side, the design side or the difference between them, revision, region, width, height, the byte count in bytes, and reclaimed with the time the sweep took the bytes, which is how a reclaimed revision answers that it was reclaimed rather than answering nothing) or observations (one row per node sighting: object, revision, observation, the width the reading was taken at in width, the run of widths it holds for in widthFrom and widthTo, where each end of that run came from in widthFromEdge and widthToEdge (declared when the stylesheet states the boundary and the structure keeps it, declared-unproved when it states one the structure does not keep, bisected when the search found an undeclared transition at that pixel, range when the end is only the end of the width range), parentKey, name, the box in boxX, boxY, boxW and boxH, text, fingerprint, and unitKey naming the canonical unit this node was absorbed into). where is a CEL predicate over those columns, e.g. kind == "fom-dom" && margin < 0.2 or strategyStructure == "flat-assignment" && totalMs > 2000, and a row missing a field the predicate reads does not match. sweep, with from assets, runs the asset sweep on demand and answers in swept: plan says what it would take and takes nothing, take deletes the bytes of every asset no kept run still names that is older than the grace period, and takes the oldest ones beyond that while the directory is over its byte ceiling. A run row also names the tree it was measured against: checkout for the working copy it ran in, branch, head for the commit, dirty for whether the tree carried uncommitted changes, treeUnread saying why none of those could be read when they could not, and ballotsReclaimed and observationsReclaimed with the time the sweep took that revision\'s rows. With from ballots or observations and a revision, reclaimed answers that time, so a revision whose rows the sweep took says it was reclaimed rather than answering no rows, and a revision that never cast a ballot answers null with no rows. width answers a viewport by lookup instead of by measurement: it gives the observations whose width run contains it, on the newest revision that has one, and nothing when no run covers it. tokens is a view over the same reading of the page the hints are read from, taken at the moment of the call and kept nowhere, so it is never a table that can disagree with the page under test: the call measures the page at the width it is open at and answers the custom properties that reading holds. Every row says which source it was read from in source, which is page for a row read from the open page, and it is stated on every row from the first one so a second source can be added later without any row becoming ambiguous about where it came from. kind is declared for a property a declaration the cascade carries to that element states, and use for a property a declaration reads through var(); the two are never merged, so counting what this page names and counting where it is used stay separate questions over one answer. A row names the property in token, the value it resolves to at that element in value, read at the element itself rather than at :root, because one project legitimately gives one token different values in different parts of one page and a single root reading would state the wrong one; the element it was read at in element; the CSS property the declaration wrote in property, which is the longhand the rule declared rather than the shorthand it belongs to; the text that declaration wrote in declared, e.g. calc(var(--radius) + 4px) rather than the 14px it comes to, so a reader sees what was written beside what it means; the sheet and the selector of the rule it was read from in sheet and selector, with null where the reading carried neither; the width the reading was taken at in width and whether it was taken from the live page or from a mirror of it in taken; and declarations for how many declarations state that same row, counted rather than repeated. A use whose property no declaration reaching that element gives a value answers value null and says so in unresolved: that is an element naming a token the page does not have, which is how a stylesheet never imported on this route shows up, and it is reported as a row rather than left out, because a table would report that same token as agreeing. A row from a reading that carried no resolved values at all says that instead, which is a different fact again. unread says what could not be read, in the shape design_get uses, so a page that uses no token and a page that could not be read are different answers. page names the tab to read, which a call from inside a page may leave out.'
+  'Query what the pairing concluded, as rows. from names edges (one row per design node: kind, leftKey, rightKey, state, runs, confidence, margin, pinned, reason, movedFrom, refusedTests naming which band test refused the pair the assignment chose with the refusedConfidence and refusedMargin it was refused on, coverId and coverLevel for the rows one decision settled together (coverLevel 0 is the pair the assignment decided and 1 a node the cover joined to it, and a design node absorbed into a canonical unit is filed under that unit at the level below it), revision, seq), ballots (one row per candidate the solve considered: kind, leftKey, candidateKey, score, terms, chosen for the candidate the assignment chose, which is not the same as a pair the band accepted), runs (one row per write: the strategy slot in each of strategyNearness, strategyAssignment, strategyText and strategyStructure, every tolerance by value, designHash, pageHash, the designMs, measureMs, pairMs and totalMs timings, widthProbes for how many widths the boundary search read to establish the intervals, traceId, how many pairs came back in pairsMatched, pairsTentative, pairsLost and pairsOrphaned, and, once a check has scored that revision, deltasReported, deltasHonoured, deltasViolated, deltasAdvisory, scoredPins and scoredUnpaired), assets (one row per picture a run kept: digest, role naming the page side, the design side or the difference between them, revision, region, width, height, the byte count in bytes, and reclaimed with the time the sweep took the bytes, which is how a reclaimed revision answers that it was reclaimed rather than answering nothing; every assets row also says in opens where its bytes are, because the folder a store keeps its pictures in is a property of the store and not of whichever call happens to be running, so a digest this query answers is a file without a second call: file with the path to open, reclaimed with the time the sweep took the bytes and no path, because a row nobody can open must not be shaped like one that can, and unread with the reason where this store names no folder at all. The pictures of one finding are the assets of the page node it was read at, which is what design_check hands a reader in assets on every departure: from assets with that route, revision and where) or observations (one row per node sighting: object, revision, observation, the width the reading was taken at in width, the run of widths it holds for in widthFrom and widthTo, where each end of that run came from in widthFromEdge and widthToEdge (declared when the stylesheet states the boundary and the structure keeps it, declared-unproved when it states one the structure does not keep, bisected when the search found an undeclared transition at that pixel, range when the end is only the end of the width range), parentKey, name, the box in boxX, boxY, boxW and boxH, text, fingerprint, and unitKey naming the canonical unit this node was absorbed into). where is a CEL predicate over those columns, e.g. kind == "fom-dom" && margin < 0.2 or strategyStructure == "flat-assignment" && totalMs > 2000, and a row missing a field the predicate reads does not match. sweep, with from assets, runs the asset sweep on demand and answers in swept: plan says what it would take and takes nothing, take deletes the bytes of every asset no kept run still names that is older than the grace period, and takes the oldest ones beyond that while the directory is over its byte ceiling. A run row also names the tree it was measured against: checkout for the working copy it ran in, branch, head for the commit, dirty for whether the tree carried uncommitted changes, treeUnread saying why none of those could be read when they could not, and ballotsReclaimed and observationsReclaimed with the time the sweep took that revision\'s rows. With from ballots or observations and a revision, reclaimed answers that time, so a revision whose rows the sweep took says it was reclaimed rather than answering no rows, and a revision that never cast a ballot answers null with no rows. width answers a viewport by lookup instead of by measurement: it gives the observations whose width run contains it, on the newest revision that has one, and nothing when no run covers it. tokens is a view over the same reading of the page the hints are read from, taken at the moment of the call and kept nowhere, so it is never a table that can disagree with the page under test: the call measures the page at the width it is open at and answers the custom properties that reading holds. Every row says which source it was read from in source, which is page for a row read from the open page, and it is stated on every row from the first one so a second source can be added later without any row becoming ambiguous about where it came from. kind is declared for a property a declaration the cascade carries to that element states, and use for a property a declaration reads through var(); the two are never merged, so counting what this page names and counting where it is used stay separate questions over one answer. A row names the property in token, the value it resolves to at that element in value, read at the element itself rather than at :root, because one project legitimately gives one token different values in different parts of one page and a single root reading would state the wrong one; the element it was read at in element; the CSS property the declaration wrote in property, which is the longhand the rule declared rather than the shorthand it belongs to; the text that declaration wrote in declared, e.g. calc(var(--radius) + 4px) rather than the 14px it comes to, so a reader sees what was written beside what it means; the sheet and the selector of the rule it was read from in sheet and selector, with null where the reading carried neither; the width the reading was taken at in width and whether it was taken from the live page or from a mirror of it in taken; and declarations for how many declarations state that same row, counted rather than repeated. A use whose property no declaration reaching that element gives a value answers value null and says so in unresolved: that is an element naming a token the page does not have, which is how a stylesheet never imported on this route shows up, and it is reported as a row rather than left out, because a table would report that same token as agreeing. A row from a reading that carried no resolved values at all says that instead, which is a different fact again. unread says what could not be read, in the shape design_get uses, so a page that uses no token and a page that could not be read are different answers. page names the tab to read, which a call from inside a page may leave out.'
 
 const readReclaimed = (input: {
   readonly store: MappingStore
@@ -177,12 +200,14 @@ export const designQueryTool = (input: {
       if (design === undefined) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: args.route}))
       const store = yield* MappingStore
       const target = {route: args.route, design, ...asQuery(args)}
-      const taken = yield* swept({store: yield* ImageStore, from: args.from, sweep: args.sweep})
+      const pictures = yield* ImageStore
+      const taken = yield* swept({store: pictures, from: args.from, sweep: args.sweep})
       const reclaimed = yield* readReclaimed({store, from: args.from, revision: args.revision})
       const page = yield* sourced(store, args.from, target)
+      const held = yield* pictures.where
       return {
         output: QueryOutputSchema.parse({
-          results: page.results,
+          results: opensItsBytes({from: args.from, held, rows: page.results}),
           total: page.total,
           next: page.next,
           swept: taken,

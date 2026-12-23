@@ -14,6 +14,7 @@ import type {
   PairBehind,
   PairingBehind,
   Pictured,
+  PicturesBehind,
   PixelEvidence,
   PlacedAt,
   Said,
@@ -128,6 +129,24 @@ const ballotsBehind = (input: {
   where: `leftKey == ${JSON.stringify(input.design)}`,
 })
 
+const UNPAGED =
+  'a crop is kept under the page node it was cut at, and no pair names a page node for this finding, so this run kept no picture of it to ask for'
+
+const picturesBehind = (input: {
+  readonly route: string
+  readonly revision: Revision
+  readonly page: string | null
+}): PicturesBehind =>
+  input.page === null
+    ? {kept: 'none', reason: UNPAGED}
+    : {
+        kept: 'asked',
+        from: 'assets',
+        route: input.route,
+        revision: String(input.revision),
+        where: `picturedNode == ${JSON.stringify(input.page)}`,
+      }
+
 const saidBy = (delta: Delta): Said => {
   const {address} = delta
   const scored = {
@@ -183,6 +202,7 @@ export const readDepartures = (input: {
             says: saidAbsent({hint, paired}),
             pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
             pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: null}),
+            assets: picturesBehind({route: input.route, revision: input.revision, page: null}),
           },
         ]
       }
@@ -191,6 +211,7 @@ export const readDepartures = (input: {
         says: saidBy(delta),
         pairing: pairingBehind({page: delta.pair, source}),
         pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key}),
+        assets: picturesBehind({route: input.route, revision: input.revision, page: delta.pair.right.key}),
       }))
     })
   })
