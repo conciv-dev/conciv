@@ -474,7 +474,8 @@ const parsed = (value: ColorValue): Components | null => {
   return null
 }
 
-export const readLab = (value: ColorValue): Lab | null => {
+export const readLab = (value: ColorValue | null | undefined): Lab | null => {
+  if (value === null || value === undefined) return null
   if (typeof value === 'string') {
     const written = COLOR_FUNCTION.exec(value.trim())
     const name = written?.groups?.name

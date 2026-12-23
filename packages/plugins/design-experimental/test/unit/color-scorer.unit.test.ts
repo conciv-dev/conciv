@@ -80,6 +80,8 @@ describe('the scorer reads colour in the shapes the plugin holds', () => {
   it('takes a Figma fill against a computed style, and says nothing it cannot parse', () => {
     expect(scoreColor({design: SLATE_950, page: 'rgb(2, 6, 23)', surface: 'flat'})).toBe('agrees')
     expect(scoreColor({design: SLATE_950, page: '#020617', surface: 'flat'})).toBe('agrees')
+    expect(readLab(undefined)).toBeNull()
+    expect(readLab(null)).toBeNull()
     expect(readLab('rgb(2 6 23 / 0.5)')).toEqual(readLab('rgb(2, 6, 23)'))
     expect(readLab('#fff')).toEqual(readLab('#ffffff'))
     expect(readLab('rgb(100%, 100%, 100%)')).toEqual(readLab('#ffffff'))
