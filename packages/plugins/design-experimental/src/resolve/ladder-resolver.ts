@@ -12,7 +12,7 @@ import type {
   TokenRole,
   UtilityEntry,
 } from '../model/dialect.js'
-import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
 import {readLengthPx, readRoles} from '../vocabulary/css-harvest.js'
 import {countsWhole, type Unit} from './unit-fit.js'
@@ -203,9 +203,13 @@ const nearerTo = (px: number) => (best: Nearest | null, entry: TokenEntry) => {
 const nearestToken = (input: Length): Nearest | null =>
   namedTokens(input).reduce<Nearest | null>(nearerTo(input.px), null)
 
+const AUTHORED_PX = lengthFloor('declared')
+
+const statesTheSameNumber = (off: number): boolean => off <= AUTHORED_PX
+
 const resolveToken = (input: Length): Resolved | null => {
   const nearest = nearestToken(input)
-  if (nearest === null || nearest.off > MEASURED_TOLERANCES.lengthPx) return null
+  if (nearest === null || !statesTheSameNumber(nearest.off)) return null
   const authored = input.dialect.authored(nearest.entry.name)
   return authored === null ? null : {tier: 'token', token: nearest.entry.name, authored}
 }
@@ -218,7 +222,7 @@ const resolveUtility = (input: Length): Resolved | null => {
     const off = Math.abs(entry.px - input.px)
     return best === null || off < best.off ? {entry, off} : best
   }, null)
-  if (nearest === null || nearest.off > MEASURED_TOLERANCES.lengthPx) return null
+  if (nearest === null || !statesTheSameNumber(nearest.off)) return null
   return {tier: 'utility', className: nearest.entry.className}
 }
 

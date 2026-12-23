@@ -152,8 +152,32 @@ describe('an amount', () => {
 
     expect(
       ladderResolver.resolve({value: {property: 'gap', px: 3}, dialect: shipped, unit: null}),
-      'gap is a spacing property, --spacing is 1px off the 3px stated and the tolerance is 2px, so the ladder names the token the project declared before the class it wrote',
-    ).toEqual({tier: 'token', token: '--spacing', authored: 'var(--spacing)'})
+      'a token one pixel off the 3px stated names another number, so the class that states 3px is the only thing here that states it',
+    ).toEqual({tier: 'utility', className: 'gap-[3px]'})
+
+    const rounded = (px: number) =>
+      ladderResolver.resolve({value: {property: 'border-radius', px}, dialect: shipped, unit: null})
+    expect(rounded(8), 'the only radius token the project uses states 8px, and it names that number').toEqual({
+      tier: 'token',
+      token: '--radius-lg',
+      authored: 'var(--radius-lg)',
+    })
+    expect(
+      rounded(8.02),
+      'the slack left is a rounding floor well under a pixel, for the division a rem is read through',
+    ).toEqual({tier: 'token', token: '--radius-lg', authored: 'var(--radius-lg)'})
+    expect(
+      rounded(10),
+      'a design two pixels off the token is a radius the project has no name for, and two pixels is the band a measured geometry is compared in, not the band a declared number is named in',
+    ).toMatchObject({
+      tier: 'escape',
+      states: {authored: 'nothing-nameable'},
+      why: 'the design states border-radius off --radius-lg, the nearest token the project has, so no token of the project names it',
+    })
+    expect(
+      rounded(9),
+      'a pixel off is a pixel off, for the class the project wrote at 8px as much as for the token',
+    ).toMatchObject({tier: 'escape'})
 
     const bracketed = ladderResolver.resolve({value: {property: 'width', px: 368}, dialect: shipped, unit: null})
     expect(
