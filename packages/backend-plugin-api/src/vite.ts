@@ -2,6 +2,7 @@ import {existsSync, readFileSync, rmSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
+import {z} from 'zod'
 import {build, type OutputChunk, type Plugin} from 'rolldown'
 import solid from 'unplugin-solid/rolldown'
 import {createUnplugin, type UnpluginBuildContext, type UnpluginInstance} from 'unplugin'
@@ -236,31 +237,80 @@ interface BundleBuild {
 
 const INLINE_QUERY = 'inline'
 
-function inlineTarget(id: string, root: string): string | undefined {
-  if (readQuery(id) !== INLINE_QUERY) return undefined
+const INLINE_CONDITIONS: readonly string[] = ['production', 'default', 'import', 'require', 'node']
 
-  const file = readFile(id)
+const Exports = z.object({exports: z.unknown().optional()})
 
-  if (file.startsWith('.') || path.isAbsolute(file)) return path.resolve(path.dirname(root), file)
+const Conditions = z.record(z.string(), z.unknown())
 
+function packageName(file: string): {readonly name: string; readonly inside: string} {
   const parts = file.split('/')
-  const name = parts.slice(0, file.startsWith('@') ? 2 : 1).join('/')
-  const inside = parts.slice(file.startsWith('@') ? 2 : 1).join('/')
-  try {
-    return createRequire(path.join(root, 'package.json')).resolve(file)
-  } catch {
-    return installedFile({name, inside}, root)
-  }
+  const depth = file.startsWith('@') ? 2 : 1
+
+  return {name: parts.slice(0, depth).join('/'), inside: parts.slice(depth).join('/')}
 }
 
-function installedFile(target: {readonly name: string; readonly inside: string}, root: string): string | undefined {
+function packageDirectory(name: string, root: string): string | undefined {
   for (let at = root; at !== path.dirname(at); at = path.dirname(at)) {
-    const found = path.join(at, 'node_modules', target.name, target.inside)
+    const found = path.join(at, 'node_modules', name)
 
-    if (existsSync(found)) return found
+    if (existsSync(path.join(found, 'package.json'))) return found
   }
 
   return undefined
+}
+
+function exportedTarget(entry: unknown): string | undefined {
+  if (typeof entry === 'string') return entry
+
+  const conditions = Conditions.safeParse(entry)
+
+  if (!conditions.success) return undefined
+
+  for (const condition of INLINE_CONDITIONS) {
+    const picked = exportedTarget(conditions.data[condition])
+
+    if (picked !== undefined) return picked
+  }
+
+  const offered = Object.values(conditions.data)
+
+  return offered.length === 1 ? exportedTarget(offered[0]) : undefined
+}
+
+function installedFile(target: {readonly name: string; readonly inside: string}, root: string): string | undefined {
+  const directory = packageDirectory(target.name, root)
+  const manifest = directory === undefined ? undefined : readSource(path.join(directory, 'package.json'))
+
+  if (directory === undefined || manifest === undefined) return undefined
+
+  const parsed = Exports.safeParse(parsedJson(manifest))
+  const map = parsed.success ? Conditions.safeParse(parsed.data.exports) : undefined
+  const picked = exportedTarget(map?.success === true ? map.data[`./${target.inside}`] : undefined)
+
+  return picked === undefined ? undefined : path.resolve(directory, picked)
+}
+
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+function inlineTarget(id: string, root: string): string | undefined {
+  const file = readFile(id)
+
+  if (path.isAbsolute(file)) return file
+
+  const direct = packageName(file)
+
+  try {
+    return createRequire(path.join(root, 'package.json')).resolve(file)
+  } catch {
+    return installedFile(direct, root)
+  }
 }
 
 function inlineCss(root: string): Plugin {
@@ -273,13 +323,20 @@ function inlineCss(root: string): Plugin {
           ? `${path.resolve(path.dirname(importer ?? root), readFile(source))}?${INLINE_QUERY}`
           : source,
     load(id: string) {
+      if (readQuery(id) !== INLINE_QUERY) return undefined
+
       const target = inlineTarget(id, root)
+      const text = target === undefined ? undefined : readSource(target)
 
-      if (target === undefined) return undefined
+      if (text === undefined) {
+        this.error(
+          `${readFile(id)} cannot be read as inline css: ${packageName(readFile(id)).name} offers no target for it that this build can resolve`,
+        )
 
-      const text = readSource(target)
+        return undefined
+      }
 
-      return text === undefined ? undefined : {code: `export default ${JSON.stringify(text)}`, moduleType: 'js'}
+      return {code: `export default ${JSON.stringify(text)}`, moduleType: 'js'}
     },
   }
 }
