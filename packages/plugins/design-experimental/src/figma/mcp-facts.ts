@@ -299,14 +299,18 @@ const readTypography = (styled: readonly Styled[]): Typography => ({
   baseline: UNREAD,
 })
 
-const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null =>
-  styles.text === null
-    ? null
-    : {
-        content: styles.text,
-        case: readTextCase(valued(styled, 'textTransform')),
-        typography: readTypography(styled),
-      }
+const statesTypography = (typography: Typography): boolean =>
+  typography.family !== UNREAD ||
+  typography.weight !== UNREAD ||
+  typography.size !== UNREAD ||
+  typography.lineHeight !== UNREAD ||
+  typography.letterSpacing !== UNREAD
+
+const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null => {
+  const typography = readTypography(styled)
+  if (styles.text === null && !statesTypography(typography)) return null
+  return {content: styles.text, case: readTextCase(valued(styled, 'textTransform')), typography}
+}
 
 const readVariables = (
   styled: readonly Styled[],

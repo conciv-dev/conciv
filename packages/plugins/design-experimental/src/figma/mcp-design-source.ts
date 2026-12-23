@@ -179,6 +179,7 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
       node,
       nodes: design.absence.nodes,
       withoutStyles: design.absence.withoutStyles,
+      textNodes: design.absence.textNodes,
       textWithoutContent: design.absence.textWithoutContent,
     })
     return keepServed(keepUnread(design.tree, coded.unread === null ? NOTHING_UNREAD : [coded.unread]), FRESHLY_READ)

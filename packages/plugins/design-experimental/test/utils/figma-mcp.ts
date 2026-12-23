@@ -78,6 +78,42 @@ export const brokenContextMcp = (): FigmaMcp => answeringContextWith([CODE_THE_P
 
 export const emptyContextMcp = (): FigmaMcp => answeringContextWith([])
 
+const CARD_METADATA = [
+  '<frame id="9:1" name="Card" x="0" y="0" width="100" height="60">',
+  '  <text id="9:2" name="Price" x="0" y="0" width="100" height="20" />',
+  '  <text id="9:3" name="Plan" x="0" y="20" width="100" height="20" />',
+  '  <text id="9:4" name="Note" x="0" y="40" width="100" height="20" />',
+  '</frame>',
+].join('\n')
+
+const CARD_CONTEXT = [
+  'export function Card({price, note}: {price: string; note: string}) {',
+  '  return (',
+  '    <div id="node-9_1" className="flex flex-col">',
+  '      <p id="node-9_2" className="text-[length:var(--font/size/sm,14px)]">{price}</p>',
+  '      <p id="node-9_3" className="text-[length:var(--font/size/base,16px)]">Plan</p>',
+  '      <p id="node-9_4" className="flex">{note}</p>',
+  '    </div>',
+  '  )',
+  '}',
+].join('\n')
+
+export const cardRef = {file: 'the open document', node: '9:1'}
+
+export const WORDS_IN_AN_EXPRESSION = '9:2'
+
+export const WORDS_WRITTEN_OUT = '9:3'
+
+export const WORDS_AND_TYPE_BOTH_UNREAD = '9:4'
+
+export const cardWithSpokenAndUnspokenText = (): FigmaMcp => ({
+  call: (tool) => {
+    if (tool === 'get_metadata') return Effect.succeed([CARD_METADATA])
+    if (tool === 'get_design_context') return Effect.succeed([CARD_CONTEXT])
+    return Effect.succeed([])
+  },
+})
+
 export const silentContextMcp = (): FigmaMcp => {
   const answering = recordedMcp()
   return {

@@ -31,6 +31,7 @@ export const UnreadSchema = z.discriminatedUnion('how', [
   z.object({...UNREAD_BY_A_DOOR, how: z.literal('unshaped'), shape: z.string().min(1)}),
   z.object({...UNREAD_BY_A_DOOR, how: z.literal('unparsed'), detail: z.string().min(1)}),
   z.object({...UNREAD_BY_A_DOOR, how: z.literal('unasked')}),
+  z.object({...UNREAD_BY_A_DOOR, how: z.literal('unspoken'), nodes: z.array(z.string().min(1)).min(1)}),
   z.object({...UNREAD_BY_A_DOOR, how: z.literal('uncarried')}),
 ])
 

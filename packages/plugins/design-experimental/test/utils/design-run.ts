@@ -366,8 +366,10 @@ type Stated = {
 
 export type Selector = {readonly named: string; readonly states: (stated: Stated) => string | null}
 
-const statedText = ({node}: Stated): string | null =>
-  node.text === null ? null : `states the text ${JSON.stringify(node.text.content)}`
+const statedText = ({node}: Stated): string | null => {
+  const said = node.text?.content ?? null
+  return said === null ? null : `states the text ${JSON.stringify(said)}`
+}
 
 const statedSize = ({node}: Stated): string | null =>
   node.text === null ? null : `states font-size ${String(node.text.typography.size)}px`

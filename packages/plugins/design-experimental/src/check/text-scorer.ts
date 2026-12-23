@@ -74,7 +74,7 @@ export const readWords = (input: {
   readonly parents: Ancestry
 }): Words | null => {
   const run = input.node.text
-  if (run === null) return null
+  if (run === null || run.content === null) return null
   const design = collapse(run.content)
   if (design === NO_TEXT) return null
   const folded = FOLDED_CASES.includes(run.case)

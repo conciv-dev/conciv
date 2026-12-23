@@ -9,6 +9,8 @@ import type {DesignSource} from '../../src/services/design-source.js'
 import {
   brokenContextMcp,
   buttonRef,
+  cardRef,
+  cardWithSpokenAndUnspokenText,
   CODE_THE_PARSER_REFUSES,
   documentRef,
   documentRootMcp,
@@ -17,6 +19,9 @@ import {
   recordedMcp,
   shapedContextMcp,
   silentContextMcp,
+  WORDS_AND_TYPE_BOTH_UNREAD,
+  WORDS_IN_AN_EXPRESSION,
+  WORDS_WRITTEN_OUT,
 } from '../utils/figma-mcp.js'
 import {SHOT_DEADLINE} from '../utils/shots.js'
 import {FIGMA_DESKTOP_DOOR} from '../../src/figma/mcp-server.js'
@@ -224,6 +229,40 @@ describe('the Figma desktop server is a second design source', () => {
       [shaped.root.autoLayout, broken.root.autoLayout, empty.root.autoLayout],
       'none of the three reads an auto-layout, because all three lost the call that carries it',
     ).toEqual([null, null, null])
+  })
+
+  it('states the type of a node whose words it could not read, and names every text node whose words it did not read', async () => {
+    const tree = await Effect.runPromise(mcpDesignSource(cardWithSpokenAndUnspokenText()).read({ref: cardRef}))
+
+    const spoken = tree.byKey[WORDS_WRITTEN_OUT]
+    const unspoken = tree.byKey[WORDS_IN_AN_EXPRESSION]
+    const neither = tree.byKey[WORDS_AND_TYPE_BOTH_UNREAD]
+
+    expect(
+      {content: spoken?.text?.content, size: spoken?.text?.typography.size},
+      'a node whose words are written out in the code states both its words and its type',
+    ).toEqual({content: 'Plan', size: 16})
+    expect(
+      {content: unspoken?.text?.content, size: unspoken?.text?.typography.size},
+      'a node whose words sit in an expression states no words and still states the type the same class names carry, because the two are read from different places and one of them answered',
+    ).toEqual({content: null, size: 14})
+    expect(
+      neither?.text,
+      'a node whose class names carry no type either states no text at all, which is a different claim from stating a type and no words',
+    ).toBeNull()
+
+    expect(
+      tree.unread?.map((said) => said.how),
+      'the loss is said in the answer, not only counted in a log, and it is not one of the facts this door carries for no node at all',
+    ).toEqual(['uncarried', 'uncarried', 'unspoken'])
+    expect(tree.unread?.at(-1)).toEqual({
+      facts: ['text'],
+      how: 'unspoken',
+      door: FIGMA_DESKTOP_DOOR,
+      call: 'get_design_context',
+      nodes: [WORDS_IN_AN_EXPRESSION, WORDS_AND_TYPE_BOTH_UNREAD],
+      reason: expect.stringContaining('words of 2 of them nowhere a reader of its code can see'),
+    })
   })
 
   it('does not ask get_design_context about the document root, and says it did not ask', async () => {
