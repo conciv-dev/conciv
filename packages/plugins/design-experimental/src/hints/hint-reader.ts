@@ -15,6 +15,7 @@ import {readDifference, readDomParents, readWords, type Ancestry} from '../check
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
 import {namedVariable, NOTHING_NAMEABLE, type Authored, type Escape, type EscapeDeparture} from './escape.js'
 import type {Align, Bleed, Fill, Flow, Gap, Pad} from './flow.js'
+import {readBuiltGrowth, saysGrowth, type Growth} from './growth.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
@@ -821,6 +822,31 @@ const readFixedSize = (input: {
   return [...refused, size]
 }
 
+const readGrowth = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly style: CssomNode | null
+}): readonly Hint[] =>
+  FIXED_AXES.flatMap((one): readonly Hint[] => {
+    const states = input.parent === null ? null : (input.node.sizing?.[one.growth] ?? null)
+    if (states === null) return []
+    const built = readBuiltGrowth({style: input.style, axis: one.axis})
+    if (built === null || built.growth === states) return []
+    const growth: Growth = {
+      kind: 'growth',
+      target: input.target,
+      design: input.design,
+      axis: one.axis,
+      states,
+      builds: built.growth,
+      authored: built.authored,
+      why: `the design states a ${one.axis} that ${saysGrowth[states]} and the page states a ${one.axis} that ${saysGrowth[built.growth]}, so the two arrive at that ${one.axis} differently and a length compared at one width would not say so`,
+    }
+    return [growth]
+  })
+
 const readSays = (input: {
   readonly target: Ref
   readonly design: Ref
@@ -1335,6 +1361,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readStroke({reading, target, design, node, style}),
       ...readRounded({reading, target, design, node, style}),
       ...readFixedSize({reading, target, design, node, parent: parents.get(key) ?? null, dom}),
+      ...readGrowth({target, design, node, parent: parents.get(key) ?? null, style}),
       ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
       ...readControl({target, design, node, dom}),

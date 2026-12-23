@@ -76,10 +76,10 @@ answers.
 
 ### hint, and kind
 
-What the design states about one node. Nineteen kinds in a discriminated union.
+What the design states about one node. Twenty kinds in a discriminated union.
 Where it lives: `src/hints/hint.ts`, `HintSchema`.
 
-Nineteen kinds live in sixteen files: `flow.ts` holds six (`flow`, `gap`, `pad`, `fill`, `align`,
+Twenty kinds live in seventeen files: `flow.ts` holds six (`flow`, `gap`, `pad`, `fill`, `align`,
 `bleed`) and `type.ts` holds two (`type`, `paint`). There is no `paint.ts` holding the `paint` kind —
 `src/model/paint.ts` exists and holds something else.
 

@@ -3,6 +3,7 @@ import {ControlSchema} from './control.js'
 import {EffectSchema} from './effect.js'
 import {EscapeSchema} from './escape.js'
 import {AlignSchema, BleedSchema, FillSchema, FlowSchema, GapSchema, PadSchema} from './flow.js'
+import {GrowthSchema} from './growth.js'
 import {MediaSchema} from './media.js'
 import {PaintedBySchema} from './painted-by.js'
 import {RadiusSchema} from './radius.js'
@@ -28,6 +29,7 @@ export const HintSchema = z.discriminatedUnion('kind', [
   StrokeSchema,
   RadiusSchema,
   SizeSchema,
+  GrowthSchema,
   EffectSchema,
   ControlSchema,
   PaintedBySchema,
