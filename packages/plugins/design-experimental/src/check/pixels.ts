@@ -29,7 +29,6 @@ import type {
 } from '../tools/schemas.js'
 import {
   atOneScale,
-  readCutFrames,
   readImageLevels,
   readPairedFrames,
   readSideFrames,
@@ -183,18 +182,20 @@ const keepCrops = (input: {
 }): Effect.Effect<Pictured> =>
   Effect.gen(function* cropThem() {
     const {pictures, reading, store} = input
-    const page = createRaster(pictures.page).crop(reading.inPage)
+    const {cut} = reading
+    if (cut.sides === 'page') return {pictured: 'unread', reason: cut.reason}
+    const page = createRaster(pictures.page).crop(cut.inPage)
     if (page.width === NOTHING || page.height === NOTHING) return {pictured: 'unread', reason: UNCROPPED}
-    if (!holdsTheBox({box: reading.inDesign, picture: pictures.design})) {
-      const reason = sayTheDesignBoxFallsOutside({box: reading.inDesign, picture: pictures.design})
+    if (!holdsTheBox({box: cut.inDesign, picture: pictures.design})) {
+      const reason = sayTheDesignBoxFallsOutside({box: cut.inDesign, picture: pictures.design})
       yield* Log.warn(
         'design read a pair whose two sides cannot be cut on one grid, so the finding there carries no picture',
         {...input.at, node: reading.target.key, cause: reason},
       )
       return {pictured: 'unread', reason}
     }
-    const design = createRaster(pictures.design).crop(reading.inDesign)
-    const difference = createRaster(pictures.difference).crop(reading.inPage)
+    const design = createRaster(pictures.design).crop(cut.inDesign)
+    const difference = createRaster(pictures.difference).crop(cut.inPage)
     const names = (role: LookRole) =>
       ({
         of: 'run',
@@ -231,6 +232,17 @@ const keepCrops = (input: {
     }
   })
 
+const sayNoCropWasCut = (input: {readonly at: Said; readonly frames: SideFrames}): Effect.Effect<void> =>
+  Effect.forEach(
+    sayWhatNoCropWasCutFor(input.frames),
+    (reason) =>
+      Log.info('design cut no crop for some of the pairs of this region, and what it did compare stands', {
+        ...input.at,
+        reason,
+      }),
+    {discard: true},
+  )
+
 const comparedLooked = (input: {
   readonly store: ImageStore
   readonly at: Said
@@ -264,7 +276,7 @@ const comparedLooked = (input: {
       level: SHOT,
       at: input.target,
       origin: input.origin,
-      frames: readCutFrames(input.frames),
+      frames: input.frames.frames,
       text: readTextRegions({
         dom: input.dom,
         fom: input.fom,
@@ -279,6 +291,7 @@ const comparedLooked = (input: {
         design: {bitmap: pictures.design, scale: designScale},
       },
     }
+    yield* sayNoCropWasCut({at, frames: input.frames})
     const looking = readImageLevels({looks: [look], compare: maskedBy(deltaE2000), tolerances})
     const cropped =
       difference === null
@@ -322,10 +335,7 @@ const comparedLooked = (input: {
         excluded: reading.excluded,
         pictures: held,
       })),
-      unread: [
-        ...looking.unread.map((one) => ({...one})),
-        ...sayWhatNoCropWasCutFor(input.frames).map((reason) => ({level: SHOT, at: input.target, reason})),
-      ],
+      unread: looking.unread.map((one) => ({...one})),
     }
   })
 
@@ -387,6 +397,7 @@ const cutApart = (input: {
       design: input.taken.design,
       difference: null,
     })
+    yield* sayNoCropWasCut({at, frames: input.frames})
     const sides = yield* keepSides({
       store,
       at,
@@ -404,10 +415,7 @@ const cutApart = (input: {
       unattributed: [],
       pairs: [],
       sides: [...sides],
-      unread: [
-        {level: SHOT, at: input.target, reason: input.reason},
-        ...sayWhatNoCropWasCutFor(input.frames).map((reason) => ({level: SHOT, at: input.target, reason})),
-      ],
+      unread: [{level: SHOT, at: input.target, reason: input.reason}],
     }
   })
 
@@ -431,11 +439,13 @@ const keepSides = (input: {
   readonly frames: SideFrames
   readonly reason: string
 }): Effect.Effect<readonly LookedSide[]> =>
-  Effect.forEach(readCutFrames(input.frames), (frame) =>
+  Effect.forEach(input.frames.frames, (frame) =>
     Effect.gen(function* keepOne() {
       const named = {target: frame.target, design: frame.design, box: frame.box}
+      if (frame.inDesign.states === 'nothing')
+        return {...named, pictures: {pictured: 'unread', reason: frame.inDesign.reason} satisfies Pictured}
       const page = createRaster(input.pictures.page).crop(frame.inPage)
-      const design = createRaster(input.pictures.design).crop(frame.inDesign)
+      const design = createRaster(input.pictures.design).crop(frame.inDesign.box)
       if (page.width === NOTHING || design.width === NOTHING || page.height === NOTHING || design.height === NOTHING)
         return {...named, pictures: {pictured: 'unread', reason: UNCROPPED} satisfies Pictured}
       const names = (role: LookRole) =>

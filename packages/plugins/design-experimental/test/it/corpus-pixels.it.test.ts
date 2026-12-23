@@ -302,6 +302,9 @@ describe('the page comes down to the scale the design door exported at, rather t
       }),
   })
 
+  const THE_REGION_ITSELF = (): Tree<FomNode> =>
+    designWhoseRegionIs(DESIGN.node, {x: NONE, y: NONE, w: STATED_WIDE, h: STATED_WIDE})
+
   const looked = (input: {
     readonly directory: string
     readonly block: 'before' | 'after'
@@ -376,6 +379,7 @@ describe('the page comes down to the scale the design door exported at, rather t
         wide: STATED_WIDE,
         askedOfTheDesign,
         askedOfThePage,
+        fom: THE_REGION_ITSELF(),
       }),
     )
 
@@ -411,7 +415,7 @@ describe('the page comes down to the scale the design door exported at, rather t
         box: expect.objectContaining({x: 0, y: 0}),
         pixels: CEILING * CEILING,
         differing: NONE,
-        excluded: null,
+        excluded: NONE,
         pictures: {
           pictured: 'crops',
           page: expect.any(String),
@@ -449,6 +453,7 @@ describe('the page comes down to the scale the design door exported at, rather t
         wide: STATED_WIDE,
         askedOfTheDesign: [],
         askedOfThePage: [],
+        fom: THE_REGION_ITSELF(),
       }),
     )
 

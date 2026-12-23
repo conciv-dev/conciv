@@ -1,6 +1,5 @@
 import {describe, expect, it} from 'vitest'
 import {
-  readCutFrames,
   readAssetCandidates,
   readImageLevels,
   readPairedFrames,
@@ -120,7 +119,7 @@ describe('three levels of looking attribute a difference to the node whose box o
       designScale: ACTUAL_SIZE,
     })
 
-  const frames = (): readonly SideFrame[] => readCutFrames(sideFrames())
+  const frames = (): readonly SideFrame[] => sideFrames().frames
 
   const NO_TEXT: TextRegions = {read: 'boxes', inPicture: [], reason: 'the design states no text in this region'}
 
@@ -237,15 +236,16 @@ describe('three levels of looking attribute a difference to the node whose box o
       return {root: region, byKey: {'1:0': region, '1:1': moved, '1:2': other}}
     }
     const looked = readImageLevels({
-      looks: [{...sameScale(inside(LEFT)), frames: readCutFrames(sideFrames(elsewhere()))}],
+      looks: [{...sameScale(inside(LEFT)), frames: sideFrames(elsewhere()).frames}],
       compare: comparePixels,
       tolerances: MEASURED_TOLERANCES,
     })
     const reading = looked.readings.find((one) => one.target.key === 'left')
 
-    expect(reading?.inPage, 'the page side is cut where the page measured the node').toEqual(LEFT)
+    expect(reading?.cut.sides, 'both sides state a box, so both are cut').toBe('both')
+    expect(reading?.cut.inPage, 'the page side is cut where the page measured the node').toEqual(LEFT)
     expect(
-      reading?.inDesign,
+      reading?.cut.sides === 'both' ? reading.cut.inDesign : null,
       'the design side is cut where the design states the node, which is the same window moved to its own origin',
     ).toEqual({x: LEFT.x + ASIDE.x, y: LEFT.y + ASIDE.y, w: LEFT.w, h: LEFT.h})
   })
@@ -271,12 +271,15 @@ describe('three levels of looking attribute a difference to the node whose box o
     })
 
     expect(
-      read.read === 'frames' ? read.frames.map((one) => one.target.key) : [],
-      'only the pair both sides state a box for can be cut at two boxes',
-    ).toEqual(['left'])
+      read.frames.map((one) => [one.target.key, one.inDesign.states]),
+      'the pair the page measured a box for keeps its reading either way, and says whether the design states one',
+    ).toEqual([
+      ['left', 'box'],
+      ['right', 'nothing'],
+    ])
     expect(sayWhatNoCropWasCutFor(read), 'each side says its own miss, counted once with an example').toEqual([
       expect.stringContaining('the page measured no box for 1'),
-      expect.stringContaining('the design states no node at the key 1'),
+      expect.stringContaining('1 of the pairs this region was read through kept no crop'),
     ])
   })
 

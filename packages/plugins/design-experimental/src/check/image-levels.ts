@@ -14,24 +14,25 @@ type Sized = {readonly width: number; readonly height: number}
 
 export type Framed = {readonly target: Ref; readonly design: Ref; readonly box: Box}
 
+export type DesignBox =
+  | {readonly states: 'box'; readonly box: Box}
+  | {readonly states: 'nothing'; readonly reason: string}
+
 export type SideFrame = {
   readonly target: Ref
   readonly design: Ref
   readonly box: Box
   readonly inPage: Box
-  readonly inDesign: Box
+  readonly inDesign: DesignBox
 }
 
 export type PairedFrames = {readonly frames: readonly Framed[]; readonly unmeasured: readonly Ref[]}
 
-export type SideFrames =
-  | {
-      readonly read: 'frames'
-      readonly frames: readonly SideFrame[]
-      readonly unmeasured: readonly Ref[]
-      readonly unstated: readonly Ref[]
-    }
-  | {readonly read: 'unread'; readonly reason: string}
+export type SideFrames = {readonly frames: readonly SideFrame[]; readonly unmeasured: readonly Ref[]}
+
+export type Cut =
+  | {readonly sides: 'both'; readonly inPage: Box; readonly inDesign: Box}
+  | {readonly sides: 'page'; readonly inPage: Box; readonly reason: string}
 
 export type TextRegions =
   | {readonly read: 'boxes'; readonly inPicture: readonly Box[]; readonly reason: string}
@@ -65,8 +66,7 @@ export type PairReading = {
   readonly target: Ref
   readonly design: Ref
   readonly box: Box
-  readonly inPage: Box
-  readonly inDesign: Box
+  readonly cut: Cut
   readonly pixels: number
   readonly differing: number
   readonly excluded: number | null
@@ -119,10 +119,13 @@ const AT_ONE_SCALE = 0.01
 const FEW = 3
 
 const FRAMES_DESIGN_UNREAD =
-  'the design side of this region was not read here, so no pair of it names a box of its own in the design picture and no crop of a pair was cut'
+  'the design side of this region was not read here, so nothing states where in the design picture this node sits and a crop cut at the page\u2019s own box would picture whatever the design happens to hold there'
 
 const FRAMES_REGION_UNSTATED =
-  'the design states no node at the key this region names, so no pair of it names a box of its own in the design picture and no crop of a pair was cut'
+  'the design states no node at the key this region names, so nothing states where in the design picture this node sits and a crop cut at the page\u2019s own box would picture whatever the design happens to hold there'
+
+const NODE_UNSTATED =
+  'the design states no node at the key this pair names on its side, so nothing states where in the design picture it sits and a crop cut at the page\u2019s own box would picture whatever the design happens to hold there'
 
 const TEXT_KIND: FomKind = 'text'
 
@@ -157,22 +160,31 @@ const forExample = (refs: readonly Ref[]): string =>
     .map((one) => one.key)
     .join(', ')
 
-const sayPairsTheDesignStatesNoBoxFor = (unstated: readonly Ref[]): string =>
-  `the design states no node at the key ${String(unstated.length)} of the pairs name on its side, so no box of its own could be cut there, and neither crop of those pairs was kept nor any reading of them reported, for example ${forExample(unstated)}`
-
 const sayPairsThePageMeasuredNoBoxFor = (unmeasured: readonly Ref[]): string =>
-  `the page measured no box for ${String(unmeasured.length)} of the nodes the pairing named, so no box of its own could be cut there, and neither crop of those pairs was kept nor any reading of them reported, for example ${forExample(unmeasured)}`
+  `the page measured no box for ${String(unmeasured.length)} of the nodes the pairing named, so neither side of those pairs could be cut at a box of its own and no reading of them is reported, for example ${forExample(unmeasured)}`
+
+const sayPairsTheDesignStatesNoBoxFor = (input: {readonly unstated: readonly Ref[]; readonly reason: string}): string =>
+  `${String(input.unstated.length)} of the pairs this region was read through kept no crop, for example ${forExample(
+    input.unstated,
+  )}, because ${input.reason}`
 
 export const sayWhatNoCropWasCutFor = (frames: SideFrames): readonly string[] => {
-  if (frames.read === 'unread') return [frames.reason]
+  const unstated = frames.frames.filter((frame) => frame.inDesign.states === 'nothing')
+  const reasons = [
+    ...new Set(unstated.map((frame) => (frame.inDesign.states === 'nothing' ? frame.inDesign.reason : ''))),
+  ]
   return [
     ...(frames.unmeasured.length === NOTHING ? [] : [sayPairsThePageMeasuredNoBoxFor(frames.unmeasured)]),
-    ...(frames.unstated.length === NOTHING ? [] : [sayPairsTheDesignStatesNoBoxFor(frames.unstated)]),
+    ...reasons.map((reason) =>
+      sayPairsTheDesignStatesNoBoxFor({
+        unstated: unstated
+          .filter((frame) => frame.inDesign.states === 'nothing' && frame.inDesign.reason === reason)
+          .map((frame) => frame.design),
+        reason,
+      }),
+    ),
   ]
 }
-
-export const readCutFrames = (frames: SideFrames): readonly SideFrame[] =>
-  frames.read === 'unread' ? [] : frames.frames
 
 const entropyAgainstChance = (observed: number, chance: number): number => {
   const agreeing = CERTAIN - observed
@@ -205,12 +217,20 @@ const clipTo = (box: Box, within: Sized): Box => {
   return {x: left, y: top, w: Math.max(NOTHING, right - left), h: Math.max(NOTHING, bottom - top)}
 }
 
-const movedToWhereTheDesignStatesIt = (input: {readonly cut: Box; readonly frame: SideFrame}): Box => ({
-  x: input.cut.x + Math.floor(input.frame.inDesign.x) - Math.floor(input.frame.inPage.x),
-  y: input.cut.y + Math.floor(input.frame.inDesign.y) - Math.floor(input.frame.inPage.y),
-  w: input.cut.w,
-  h: input.cut.h,
-})
+const cutAtItsOwnBox = (input: {readonly inPage: Box; readonly frame: SideFrame}): Cut => {
+  const {frame, inPage} = input
+  if (frame.inDesign.states === 'nothing') return {sides: 'page', inPage, reason: frame.inDesign.reason}
+  return {
+    sides: 'both',
+    inPage,
+    inDesign: {
+      x: inPage.x + Math.floor(frame.inDesign.box.x) - Math.floor(frame.inPage.x),
+      y: inPage.y + Math.floor(frame.inDesign.box.y) - Math.floor(frame.inPage.y),
+      w: inPage.w,
+      h: inPage.h,
+    },
+  }
+}
 
 const assignOwners = (mask: Mask, boxes: readonly Box[]): Int32Array => {
   const owners = new Int32Array(mask.width * mask.height).fill(UNCLAIMED)
@@ -429,8 +449,7 @@ const readLook = (input: {
         target: frame.target,
         design: frame.design,
         box: frame.box,
-        inPage: box,
-        inDesign: movedToWhereTheDesignStatesIt({cut: box, frame}),
+        cut: cutAtItsOwnBox({inPage: box, frame}),
         pixels: tally.pixels,
         differing: tally.differing,
         excluded: look.text.read === 'boxes' ? tally.excluded : null,
@@ -549,28 +568,25 @@ export const readSideFrames = (input: {
   readonly designScale: number
 }): SideFrames => {
   const tree = input.fom
-  if (tree === null) return {read: 'unread', reason: FRAMES_DESIGN_UNREAD}
-  const region = readNode(tree, input.region)
-  if (region === undefined) return {read: 'unread', reason: FRAMES_REGION_UNSTATED}
-  const origin = {x: region.box.x, y: region.box.y}
-  const stated = input.paired.frames.map((frame) => ({frame, design: readNode(tree, frame.design.key)}))
+  const region = tree === null ? undefined : readNode(tree, input.region)
+  const unread = tree === null ? FRAMES_DESIGN_UNREAD : region === undefined ? FRAMES_REGION_UNSTATED : null
+  const origin = region === undefined ? null : {x: region.box.x, y: region.box.y}
+  const statedBy = (frame: Framed): DesignBox => {
+    if (unread !== null || tree === null || origin === null) return {states: 'nothing', reason: unread ?? NODE_UNSTATED}
+    const design = readNode(tree, frame.design.key)
+    return design === undefined
+      ? {states: 'nothing', reason: NODE_UNSTATED}
+      : {states: 'box', box: scaleBox(design.box, origin, input.designScale)}
+  }
   return {
-    read: 'frames',
     unmeasured: input.paired.unmeasured,
-    frames: stated.flatMap(({frame, design}): readonly SideFrame[] =>
-      design === undefined
-        ? []
-        : [
-            {
-              target: frame.target,
-              design: frame.design,
-              box: frame.box,
-              inPage: scaleBox(frame.box, input.origin, input.pageScale),
-              inDesign: scaleBox(design.box, origin, input.designScale),
-            },
-          ],
-    ),
-    unstated: stated.flatMap(({frame, design}) => (design === undefined ? [frame.design] : [])),
+    frames: input.paired.frames.map((frame) => ({
+      target: frame.target,
+      design: frame.design,
+      box: frame.box,
+      inPage: scaleBox(frame.box, input.origin, input.pageScale),
+      inDesign: statedBy(frame),
+    })),
   }
 }
 
