@@ -51,7 +51,7 @@ export type FomSizing = {readonly h: FomGrowth | null; readonly v: FomGrowth | n
 
 export type FomAnchor = 'min' | 'max' | 'center' | 'scale' | 'stretch'
 
-export type FomConstraints = {readonly horizontal: FomAnchor; readonly vertical: FomAnchor}
+export type FomConstraints = {readonly horizontal: FomAnchor | null; readonly vertical: FomAnchor | null}
 
 export type FomStrokeAlign = 'inside' | 'center' | 'outside'
 

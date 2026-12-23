@@ -237,10 +237,10 @@ const readEffect = (effect: FigmaEffect): readonly FomEffect[] => {
 
 const readEffects = (node: FigmaNode): readonly FomEffect[] => (node.effects ?? []).filter(seen).flatMap(readEffect)
 
-const readLineHeight = (style: FigmaStyle, size: number): number =>
+const readLineHeight = (style: FigmaStyle, size: number | null): number | null =>
   style.lineHeightUnit === PIXELS ? (style.lineHeightPx ?? size) : size
 
-const readTypography = (style: FigmaStyle, size: number): Typography => ({
+const readTypography = (style: FigmaStyle, size: number | null): Typography => ({
   family: style.fontFamily ?? '',
   weight: style.fontWeight ?? REGULAR_WEIGHT,
   size,
@@ -252,11 +252,11 @@ const readTypography = (style: FigmaStyle, size: number): Typography => ({
 
 const readTextRun = (node: FigmaNode): TextRun | null => {
   const style = node.style
-  if (node.type !== 'TEXT' || style?.fontSize === undefined) return null
+  if (node.type !== 'TEXT' || style === undefined) return null
   return {
     content: node.characters ?? '',
     case: readTextCase(style.textCase),
-    typography: readTypography(style, style.fontSize),
+    typography: readTypography(style, style.fontSize ?? UNREAD),
   }
 }
 
@@ -300,9 +300,9 @@ const readSizing = (node: FigmaNode): FomSizing | null => {
 }
 
 const readConstraints = (node: FigmaNode): FomConstraints | null => {
-  const horizontal = ANCHORS[node.constraints?.horizontal ?? '']
-  const vertical = ANCHORS[node.constraints?.vertical ?? '']
-  return horizontal === undefined || vertical === undefined ? null : {horizontal, vertical}
+  const horizontal = ANCHORS[node.constraints?.horizontal ?? ''] ?? UNREAD
+  const vertical = ANCHORS[node.constraints?.vertical ?? ''] ?? UNREAD
+  return horizontal === null && vertical === null ? null : {horizontal, vertical}
 }
 
 const readVariants = (node: FigmaNode): Readonly<Record<string, string>> =>
