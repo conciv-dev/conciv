@@ -74,10 +74,21 @@ pixel figures came from a run with **zero** type causes, and the type finding ca
 run — a different door, a different scale, before the glyph fix. Both runs being compared had the
 type channel silent, so the contrast said nothing.
 
-Worse, zero type causes does not mean the type agreed. `readType` gates on
-`node.text?.typography.size`, which the Figma desktop server does not populate, and the same door
-drops fill, size, align and bleed. Five hint kinds cannot fire through the door the playground uses,
-and they report the same as a fact that was read and agreed.
+Worse, zero type causes does not mean the type agreed. An earlier version of this paragraph said
+five hint kinds cannot fire through the door the playground uses. That was measured and it is wrong:
+`type`, `align` and `bleed` are not blocked by that door at all — typography size is populated for 15
+of 21 text nodes at 1440 and 18 of 21 at 375, `autoLayout` for 43 of 76 nodes, and `clips` is never
+null. Those three were silent on these pages because this page and this width do not state them, not
+because the door cannot carry them.
+
+What the door genuinely cannot carry is `fill` and `size`, and both already say so: `readGrowthWord`
+needs `sizing` or `constraints`, which `readMcpDesign` hard-codes null, and both are reported
+`uncarried`.
+
+The real loss beside them is narrower and was undeclared until it was fixed: `readText` discarded a
+node's typography whenever it could not read that node's words, so a font size sitting in the same
+class list died with the content — six of 21 text nodes at 1440, three of 21 at 375. That one did
+report the same as a fact that was read and agreed, which is why it was worth finding.
 
 **The run that would settle it has not been taken.** It needs the REST door, which reads type, and
 the glyph boxes, which work. No run has had both: every REST run predates the glyph fix and every
