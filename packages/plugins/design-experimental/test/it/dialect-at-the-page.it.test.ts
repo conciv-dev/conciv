@@ -73,9 +73,9 @@ describe('the dialect a check reads is the dialect the page states, not the one 
     ).toEqual(['--radius'])
 
     expect(
-      namesWithRole(read.files, 'color'),
-      'the same holds for colour, where the stylesheets only ever write --color-foreground: var(--foreground)',
-    ).toEqual([])
+      namesWithRole(read.files, 'color').length,
+      'colour is the case where the files can answer alone, because a declaration of a colour names its own role where a declaration of a length cannot: --radius: 0.625rem could be a radius or a gap, while --background: oklch(1 0 0) is a colour whatever uses it, so the gap between the two readings is real for radius and closed for colour',
+    ).toBeGreaterThan(FIRST)
     expect(
       namesWithRole(read.page, 'color').length,
       'and the page states those too, so a reader asking either question of one page gets one answer',
