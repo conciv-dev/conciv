@@ -29,7 +29,7 @@ import type {CssomNode, DomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Hashed, Tree} from '../model/tree.js'
 import {pageUnits} from '../pairing/canonical.js'
-import {MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
 import {scoreLength} from './spacing-scorer.js'
 import {
@@ -38,6 +38,7 @@ import {
   borderWidthProperty,
   BOX_SHADOW_PROPERTY,
   designLengthAt,
+  type DesignLength,
   GAP_PROPERTY,
   keepsItsSmallestChild,
   lengthAt,
@@ -280,8 +281,8 @@ const statedDesignLength = (input: {
   readonly stated: StatedTree
   readonly target: string
   readonly property: string
-}): number | null =>
-  [input.property, ...(DESIGN_FAMILY[input.property] ?? [])].reduce<number | null>(
+}): DesignLength | null =>
+  [input.property, ...(DESIGN_FAMILY[input.property] ?? [])].reduce<DesignLength | null>(
     (held, property) => held ?? designLengthAt({stated: input.stated, key: input.target, property}),
     null,
   )
@@ -299,7 +300,7 @@ const scoreEscape = (input: {
   const design = statedDesignLength({...input.stated, property: hint.property})
   if (design === null) return {verdict: 'advisory', observed: `${px}px`, alternatives: ONE}
   return {
-    verdict: Math.abs(px - design) <= lengthPx ? 'honoured' : 'violated',
+    verdict: Math.abs(px - design.px) <= lengthFloor(design.read) ? 'honoured' : 'violated',
     observed: `${px}px`,
     alternatives: bandsAcross(reading.extent),
   }
@@ -385,7 +386,7 @@ const spaced = (input: {
   if (lengths === null || named === null)
     return grouping({agreement: input.agreement, style: input.style, properties: input.properties})
   return {
-    verdict: VERDICTS[scoreLength({design: named, page: lengths.page})],
+    verdict: VERDICTS[scoreLength({design: named, page: lengths.page, read: lengths.read})],
     observed: observedIn(input.style, input.properties),
     alternatives: bandsAcross(input.extent),
   }

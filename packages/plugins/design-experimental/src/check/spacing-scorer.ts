@@ -1,9 +1,9 @@
 import {scorePaint} from './color-scorer.js'
 import {scoreWords} from './text-scorer.js'
-import type {Agreement, Spacing, Stated} from '../model/stated.js'
-import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import type {Agreement, Read, Spacing, Stated} from '../model/stated.js'
+import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 
-const {spacing, alignmentPx, placementPercentOfSeparation, lengthPx} = MEASURED_TOLERANCES
+const {spacing, alignmentPx, placementPercentOfSeparation} = MEASURED_TOLERANCES
 
 const NOTHING = 0
 
@@ -38,8 +38,8 @@ export const scorePlacement = (input: {
 const scoreInset = (design: Spacing, page: Spacing): Agreement =>
   design.contained || page.contained ? 'unstated' : scoreSpacing(design, page)
 
-export const scoreLength = (input: {readonly design: number; readonly page: number}): Agreement =>
-  Math.abs(input.design - input.page) <= lengthPx ? 'agrees' : 'differs'
+export const scoreLength = (input: {readonly design: number; readonly page: number; readonly read: Read}): Agreement =>
+  Math.abs(input.design - input.page) <= lengthFloor(input.read) ? 'agrees' : 'differs'
 
 export const FILLED_SHARE_BAND = Number.parseFloat(MEASURED_TOLERANCES.areaOverlapPercent) / A_WHOLE_SHARE_IN_PERCENT
 

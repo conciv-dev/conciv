@@ -1,4 +1,5 @@
 import type {Dialect} from '../model/dialect.js'
+import type {Read} from '../model/stated.js'
 import type {Tolerances} from '../model/nodes.js'
 
 export const MEASURED_TOLERANCES: Tolerances = {
@@ -15,6 +16,11 @@ export const MEASURED_TOLERANCES: Tolerances = {
   wrapper: {openCost: 1, extendCost: 0.5},
   reportWhenExpectedByChanceBelow: 1,
 }
+
+const AUTHORED_FLOOR = {lengthPx: 0.5}
+
+export const lengthFloor = (read: Read): number =>
+  read === 'declared' ? AUTHORED_FLOOR.lengthPx : MEASURED_TOLERANCES.lengthPx
 
 export const MEASURED_BAND = {
   incumbent: 0.05,
