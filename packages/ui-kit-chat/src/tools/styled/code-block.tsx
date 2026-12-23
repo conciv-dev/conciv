@@ -8,6 +8,7 @@ import {chatKitErrors} from '@conciv/errors'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
 import {createReaderInput, SCROLL_END_THRESHOLD_PX} from '../../behaviors/create-reader-input.js'
+import {wheelReachesEnd} from '../../behaviors/wheel-reach.js'
 
 function loadCodeDiffView() {
   return import('./code-diff-view.js')
@@ -232,13 +233,38 @@ export function CodeBlockCopyButton(props: {
   )
 }
 
+const KEYS_TOWARD_END = ['End', 'PageDown', 'ArrowDown']
+
+function keyAsksForEnd(event: Event): boolean {
+  if (!(event instanceof KeyboardEvent)) return false
+  if (event.key === ' ') return !event.shiftKey
+  return KEYS_TOWARD_END.includes(event.key)
+}
+
 function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
   const {scroller, content} = view
   let pinned = true
-  const reader = createReaderInput(() => scroller)
+  let letGo = false
   const atEnd = () =>
     scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= SCROLL_END_THRESHOLD_PX ||
     scroller.scrollHeight <= scroller.clientHeight
+  const pin = (): void => {
+    pinned = true
+    letGo = false
+  }
+  const reader = createReaderInput(() => scroller, {
+    onInput: (event) => {
+      if (keyAsksForEnd(event) && atEnd()) {
+        pin()
+        return
+      }
+      pinned = false
+      letGo = true
+    },
+    onWheel: (event, element) => {
+      if (wheelReachesEnd(event, element)) pin()
+    },
+  })
   createResizeObserver(
     () => (view.live() ? content : []),
     () => {
@@ -249,6 +275,10 @@ function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; li
     scroller,
     'scroll',
     () => {
+      if (letGo) {
+        if (atEnd()) return
+        letGo = false
+      }
       if (reader.owned() || atEnd()) pinned = atEnd()
       if (pinned) reader.settle()
     },
