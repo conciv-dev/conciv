@@ -1,6 +1,8 @@
 import {describe, expect, it} from 'vitest'
+import type {Box} from '../../src/model/geometry.js'
 import type {DomNode} from '../../src/model/nodes.js'
-import {statedIntervals, wholeIntervals} from '../../src/page/reply.js'
+import type {StatedDom} from '../../src/page/measurement.js'
+import {statedIntervals, wholeIntervals, type WholeRead} from '../../src/page/reply.js'
 import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
 import {
   byKeyOrder,
@@ -199,5 +201,61 @@ describe('a field the page states once and a later interval is silent about', ()
       reading.value.map((one) => one.dom.root),
       'what the page stated at each interval is what the pass is given at each interval, field for field, node for node',
     ).toEqual([first.dom, second.dom])
+  })
+})
+
+describe('a measurement whose row for a node it never stated whole says nothing about the glyph boxes', () => {
+  const ONLY_WIDTH = 1280
+
+  const GLYPHS = [{x: 1, y: 1, w: 2, h: 2}]
+
+  const DRAWS_NO_TEXT: readonly Box[] = []
+
+  const whole: StatedDom & {readonly textBoxes: readonly Box[] | null} = {
+    key: '/a',
+    fingerprint: null,
+    tag: 'main',
+    box: {x: 0, y: 0, w: 10, h: 10},
+    text: null,
+    textBoxes: GLYPHS,
+    rendered: null,
+    marks: [],
+    role: null,
+    label: null,
+    children: [],
+  }
+
+  const readAtOneInterval = (dom: readonly StatedDom[]): WholeRead =>
+    wholeIntervals([
+      {
+        width: ONLY_WIDTH,
+        interval: intervalAt(FIRST),
+        taken: {how: 'live'},
+        root: whole.key,
+        dom,
+        cssom: [],
+        gone: [],
+        stamps: [],
+      },
+    ])
+
+  const readGlyphs = (read: WholeRead): readonly Box[] | null | string =>
+    read.read === 'unstated' ? read.detail : (read.readings[FIRST]?.dom.textBoxes ?? null)
+
+  it('comes back as a node stating none rather than being dropped, and still tells an element that draws no text from a node nobody read the glyph boxes of', () => {
+    const {textBoxes: unsaid, ...silent} = whole
+    void unsaid
+
+    expect(readGlyphs(readAtOneInterval([whole])), 'a row stated whole carries the glyph boxes it states').toEqual(
+      GLYPHS,
+    )
+    expect(
+      readGlyphs(readAtOneInterval([silent])),
+      'nothing was stated before it, so the merge seeds what nothing has said yet and the node is whole with no glyph boxes, where without the seed it is dropped for a field nothing stated',
+    ).toBeNull()
+    expect(
+      readGlyphs(readAtOneInterval([{...whole, textBoxes: DRAWS_NO_TEXT}])),
+      'an element that owns no text of its own states an empty array, and that is not the same answer as nobody having read them',
+    ).toEqual(DRAWS_NO_TEXT)
   })
 })
