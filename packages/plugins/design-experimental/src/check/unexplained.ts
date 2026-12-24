@@ -2,6 +2,7 @@ import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Ref} from '../model/ref.js'
 import type {Looked, LookedDifference, LookedPair, Unexplained} from '../tools/schemas.js'
+import {readShift} from './displaced.js'
 
 const NOTHING = 0
 
@@ -33,13 +34,6 @@ const theSameNode = (one: Named, other: Named): boolean =>
 
 const statedAbout = (input: {readonly hint: Hint; readonly design: string}): boolean =>
   'design' in input.hint && input.hint.design.key === input.design
-
-const displaced = (pair: LookedPair | undefined): {readonly dx: number; readonly dy: number} | null => {
-  if (pair === undefined || pair.registered.put !== 'measured') return null
-  const {atOffset, atZero, dx, dy} = pair.registered
-  if (dx === NOTHING && dy === NOTHING) return null
-  return atOffset > atZero ? {dx, dy} : null
-}
 
 const whatTheVocabularySays = (input: {
   readonly design: string
@@ -74,7 +68,7 @@ const unexplainedBy = (input: {
   const pair = input.pairs.find((one) => theSameNode(named(one), at))
   const counted = {pixels: pair?.pixels ?? NOTHING, differing: pair?.differing ?? NOTHING}
   if (at.design === null) return [{...stands, ...counted, says: 'unnamed', why: UNNAMED}]
-  const moved = displaced(pair)
+  const moved = readShift(pair)
   if (moved !== null) return [{...stands, ...counted, says: 'moved', why: sayItMoved(moved)}]
   const says = whatTheVocabularySays({design: at.design, hints: input.hints, deltas: input.deltas})
   return says === null ? [] : [{...stands, ...counted, says, why: sayWhy(says)}]
