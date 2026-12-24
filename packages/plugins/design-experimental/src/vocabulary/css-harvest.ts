@@ -33,16 +33,35 @@ export type Use = {
   readonly property: string
 }
 
+export type Conditioned = {
+  readonly condition: string
+  readonly source: string
+}
+
+export type Unharvested = {
+  readonly source: string
+  readonly reason: string
+}
+
 export type CssHarvest = {
   readonly declared: readonly Declared[]
   readonly utilities: readonly Utility[]
   readonly uses: readonly Use[]
+  readonly conditions: readonly Conditioned[]
+  readonly unread: readonly Unharvested[]
   readonly containerQueries: boolean
 }
 
 export type BundlerHarvest = ReadonlyMap<string, CssHarvest>
 
-const NO_HARVEST: CssHarvest = {declared: [], utilities: [], uses: [], containerQueries: false}
+const NO_HARVEST: CssHarvest = {
+  declared: [],
+  utilities: [],
+  uses: [],
+  conditions: [],
+  unread: [],
+  containerQueries: false,
+}
 
 const CUSTOM_PROPERTY = '--'
 
@@ -245,6 +264,21 @@ const usesIn = (root: Root): readonly Use[] => {
   return found
 }
 
+const conditionsIn = (root: Root, source: string): readonly Conditioned[] => {
+  const found: Conditioned[] = []
+  root.walkAtRules((rule) => {
+    if (!CONDITIONAL_AT_RULES.includes(rule.name)) return
+    found.push({condition: `@${rule.name} ${rule.params}`.trim(), source})
+  })
+  return found
+}
+
+const UNPARSED =
+  'this stylesheet could not be parsed, so nothing it declares and no width it states a layout change at was read from it'
+
+const sayItWasUnparsed = (cause: unknown): string =>
+  cause instanceof Error ? `${UNPARSED}: ${cause.message}` : UNPARSED
+
 export const harvestCss = (input: {
   readonly source: string
   readonly css: string
@@ -257,10 +291,12 @@ export const harvestCss = (input: {
       declared: scoped.declared,
       utilities: scoped.utilities,
       uses: usesIn(root),
+      conditions: conditionsIn(root, input.source),
+      unread: [],
       containerQueries: CONTAINER_QUERY.test(input.css),
     }
-  } catch {
-    return NO_HARVEST
+  } catch (cause) {
+    return {...NO_HARVEST, unread: [{source: input.source, reason: sayItWasUnparsed(cause)}]}
   }
 }
 
@@ -268,6 +304,8 @@ export const joinHarvests = (harvests: readonly CssHarvest[]): CssHarvest => ({
   declared: harvests.flatMap((harvest) => harvest.declared),
   utilities: harvests.flatMap((harvest) => harvest.utilities),
   uses: harvests.flatMap((harvest) => harvest.uses),
+  conditions: harvests.flatMap((harvest) => harvest.conditions),
+  unread: harvests.flatMap((harvest) => harvest.unread),
   containerQueries: harvests.some((harvest) => harvest.containerQueries),
 })
 
