@@ -489,5 +489,7 @@ git commit -m "feat(cli): the listing names every dev server, its address and wh
 ## Done
 
 - `pnpm test:affected`, `typecheck:affected`, `build:affected` green on the branch.
-- A live run proves the report's own call: one dev server up, **no page open**, `execute_typescript` with no `tab` and no `session`, calling `design_query({from: 'assets', …})`, answering rows.
-- The same run, calling a page tool, answers a refusal naming the root and the address.
+- A live run in `apps/examples/tanstack-start`, which loads `@conciv/plugin-tanstack` and has the page plugin built in, with one dev server up and **no page open**, `execute_typescript` carrying neither `tab` nor `session`:
+  - `external_tanstack_route_manifest({})` answers the route tree. It reads a generated file on the dev server and needs no page, so it must work. `external_tanstack_build_errors({})` and `external_page_changes({})` are the same case.
+  - `external_page_click({selector: 'button'})` is refused, and the refusal names the project root and the address to open the app at.
+  - Not `design_query`: the design plugin is experimental and that tool answers only from rows a prior graded run stored, so a pageless answer there would prove nothing about the gate.
