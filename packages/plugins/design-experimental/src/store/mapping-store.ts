@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
-import {and, count, countDistinct, desc, eq, gte, isNotNull, isNull, lte, sql} from 'drizzle-orm'
+import {and, countDistinct, desc, eq, gte, isNotNull, isNull, lte, sql} from 'drizzle-orm'
 import {alias} from 'drizzle-orm/sqlite-core'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
@@ -325,12 +325,23 @@ const covering = (width: number) => and(lte(observations.widthFrom, width), gte(
 
 const byRevisionDescending = desc(observations.revision)
 
-const newestCovering = (db: StoreDatabase, target: number, width: number): Effect.Effect<number | null, DesignError> =>
-  db
+const newestCovering = (input: {
+  readonly db: StoreDatabase
+  readonly target: number
+  readonly width: number
+  readonly revision: number | null
+}): Effect.Effect<number | null, DesignError> =>
+  input.db
     .select({revision: observations.revision})
     .from(observations)
     .innerJoin(runs, eq(observations.revision, runs.id))
-    .where(and(eq(runs.target, target), covering(width)))
+    .where(
+      and(
+        eq(runs.target, input.target),
+        covering(input.width),
+        input.revision === null ? undefined : eq(observations.revision, input.revision),
+      ),
+    )
     .orderBy(byRevisionDescending)
     .limit(1)
     .pipe(
@@ -748,6 +759,22 @@ export const mappingStoreLayer = (project: string) =>
             Effect.map((found) => found.map((one) => ({file: one.file, node: one.node}))),
           )
 
+      const designOfRevision: MappingStore['designOfRevision'] = (input) =>
+        db
+          .select({file: targets.designFile, node: targets.designNode})
+          .from(runs)
+          .innerJoin(targets, eq(runs.target, targets.id))
+          .where(
+            and(eq(targets.project, project), eq(targets.route, input.route), eq(runs.id, namedRun(input.revision))),
+          )
+          .pipe(
+            Effect.mapError(storeFailed),
+            Effect.map((found) => {
+              const named = found[0]
+              return named === undefined ? null : {file: named.file, node: named.node}
+            }),
+          )
+
       const observedRoutes: MappingStore['observedRoutes'] = () =>
         db
           .selectDistinct({route: targets.route, name: observations.name})
@@ -1036,7 +1063,11 @@ export const mappingStoreLayer = (project: string) =>
           query: input,
           read: (target) =>
             Effect.gen(function* () {
-              const covered = input.width === undefined ? null : yield* newestCovering(db, target, input.width)
+              const asked = input.revision === undefined ? null : namedRun(input.revision)
+              const covered =
+                input.width === undefined
+                  ? null
+                  : yield* newestCovering({db, target, width: input.width, revision: asked})
               if (input.width !== undefined && covered === null) return NO_OBSERVATIONS
               const rows = yield* db
                 .select()
@@ -1134,21 +1165,25 @@ export const mappingStoreLayer = (project: string) =>
             )
             return
           }
+          const inRegion = new Set(input.regionKeys)
           const written = yield* db
-            .select({pairs: count(edges.seq)})
+            .select({key: leftObjects.key})
             .from(edges)
+            .innerJoin(leftObjects, eq(edges.leftObject, leftObjects.id))
             .where(
               and(eq(edges.target, target), eq(edges.revision, namedRun(input.revision)), eq(edges.kind, SOLVED_KIND)),
             )
             .pipe(Effect.mapError(storeFailed))
-          const held = written[0]?.pairs ?? 0
+          const held = written.filter((row) => inRegion.has(row.key)).length
           if (held !== input.pairs) {
             yield* Log.warn(
-              'design store holds a different number of pairs than the check scored, so it wrote neither the tally nor the findings of that check',
+              'design store holds a different number of pairs in the region than the check scored there, so it wrote neither the tally nor the findings of that check',
               {
                 route: input.route,
                 revision: input.revision,
                 region: input.region,
+                regionNodes: inRegion.size,
+                heldInRevision: written.length,
                 held,
                 scored: input.pairs,
                 deltasReported: input.scored.deltasReported,
@@ -1274,6 +1309,7 @@ export const mappingStoreLayer = (project: string) =>
         reclaimedRows,
         seen,
         designsFor,
+        designOfRevision,
         observedRoutes,
         openings: readOpenings,
         keep,
