@@ -100,6 +100,14 @@ Three were considered, in this order, and the first two were dropped in conversa
   the open pages or the server, and the agent names a tab. Measured consequence: three `page.e2e` journeys were
   passing on that guess and had to name their tab — they drive the agent through the test kit's own rpc client,
   which is not a registered page, so `callerPage` answers null for them where a real panel's socket answers its tab.
+- Measured caveat, found by running it: this holds for every tool the session is offered, and the `page_*` and
+  `viewport_*` families are not offered at all when no page is open. `sessionToolDomain`
+  (`engine/runtime/permission-cards.ts:103-114`) builds the tab ruleset from the open tabs, so with none open the
+  ruleset is empty and every tool that asks for a tab falls to the base `deny *` and never enters the snapshot. An
+  agent calling one reads `ReferenceError: 'external_page_route' is not defined`, not the refusal below. The
+  structure predates this change — it was keyed on `options.inTab` and is now keyed on `asksForTab` — and the
+  built-in `agent_*` tools, which the rules do offer, do reach the refusal. Whether a page tool should be offered
+  and refuse through `get`, or stay denied until a page exists, is a permission-boundary decision left open.
 - Nothing is refused up front for want of a page. The unnamed run offers every capability; a tool that needs a page
   refuses from inside, through its own `get`. `whiteboard_canvas_export` asks inside its `png` branch and not its
   `json` branch, and the canvas tools keep asserting a room, which is the fact they actually wait on.
