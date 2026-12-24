@@ -18,7 +18,8 @@ describe('with no page open, the agent is offered the page tools and every way i
 
     const [request] = await engine.requests()
     const system = request?.system.join('\n')
-    expect(system).toContain('- open (1 tool)')
+    expect(system).toContain('- page (44 tools')
+    expect(system).toContain('- open (1 tool, none shown)')
     expect(system).toContain('    <id>conciv</id>')
     expect(system).toContain('external_page_snapshot')
     expect(system).toContain('    <id>page</id>')
