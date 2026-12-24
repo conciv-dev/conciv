@@ -236,6 +236,16 @@ const RegisteredSchema = z.discriminatedUnion('put', [
     atZero: z.number().int().nonnegative(),
     atOffset: z.number().int().nonnegative(),
   }),
+  z.strictObject({
+    put: z.literal('unlike'),
+    dx: z.number().int(),
+    dy: z.number().int(),
+    atZero: z.number().int().nonnegative(),
+    atOffset: z.number().int().nonnegative(),
+    agreeing: z.number().nonnegative().lte(1),
+    apart: z.number().nonnegative().lte(1),
+    reason: z.string().min(1),
+  }),
   z.strictObject({put: z.literal('unread'), reason: z.string().min(1)}),
 ])
 

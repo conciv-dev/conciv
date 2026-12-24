@@ -3,6 +3,7 @@ import type {Box} from '../model/geometry.js'
 import type {DomNode, FomKind, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
+import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {overlapFromTheCorner} from '../raster/compare.js'
 import {CHANNELS, type Pixels} from '../raster/raster.js'
 import {paintedOutside, type PaintedOutside} from './outside.js'
@@ -11,6 +12,8 @@ import type {Compare, Mask, Render} from './renders.js'
 export type Level = 'asset' | 'shot' | 'screen'
 
 export type Point = {readonly x: number; readonly y: number}
+
+export type By = {readonly dx: number; readonly dy: number}
 
 type Sized = {readonly width: number; readonly height: number}
 
@@ -43,6 +46,16 @@ export type Registered =
       readonly dy: number
       readonly atZero: number
       readonly atOffset: number
+    }
+  | {
+      readonly put: 'unlike'
+      readonly dx: number
+      readonly dy: number
+      readonly atZero: number
+      readonly atOffset: number
+      readonly agreeing: number
+      readonly apart: number
+      readonly reason: string
     }
   | {readonly put: 'unread'; readonly reason: string}
 
@@ -170,9 +183,15 @@ const NEIGHBOURS: readonly (readonly [number, number])[] = [
   [NOTHING, STEP],
 ]
 
-const EDGE_APART = 24
+const APART = 24
 
 const WITHIN = 16
+
+const AGREEING_AT_LEAST = 0.75
+
+const APART_AT_MOST = 0.1
+
+const AS_A_PERCENT = 100
 
 const RED_LUMINANCE = 0.299
 
@@ -190,7 +209,12 @@ export const A_CROP_IS_UNMARKED =
 export const NO_CROP_TO_MEASURE =
   'no crop was kept on both sides of this pair, so there was nothing to measure one against the other; why none was kept is said in the pictures of this pair'
 
-type Profile = {readonly rows: Int32Array; readonly columns: Int32Array; readonly marked: number}
+type Profile = {
+  readonly marks: Uint8Array
+  readonly rows: Int32Array
+  readonly columns: Int32Array
+  readonly marked: number
+}
 
 const luminanceAt = (pixels: Pixels, at: number): number =>
   RED_LUMINANCE * (pixels.data[at * CHANNELS] ?? NOTHING) +
@@ -198,6 +222,7 @@ const luminanceAt = (pixels: Pixels, at: number): number =>
   BLUE_LUMINANCE * (pixels.data[at * CHANNELS + AT_BLUE] ?? NOTHING)
 
 const readProfile = (pixels: Pixels): Profile => {
+  const marks = new Uint8Array(pixels.width * pixels.height)
   const rows = new Int32Array(pixels.height)
   const columns = new Int32Array(pixels.width)
   let marked = NOTHING
@@ -206,12 +231,13 @@ const readProfile = (pixels: Pixels): Profile => {
       const here = luminanceAt(pixels, y * pixels.width + x)
       const left = luminanceAt(pixels, y * pixels.width + x - STEP)
       const above = luminanceAt(pixels, (y - STEP) * pixels.width + x)
-      if (Math.abs(here - left) <= EDGE_APART && Math.abs(here - above) <= EDGE_APART) continue
+      if (Math.abs(here - left) <= APART && Math.abs(here - above) <= APART) continue
+      marks[y * pixels.width + x] = STEP
       rows[y] = (rows[y] ?? NOTHING) + STEP
       columns[x] = (columns[x] ?? NOTHING) + STEP
       marked += STEP
     }
-  return {rows, columns, marked}
+  return {marks, rows, columns, marked}
 }
 
 const agreementAt = (profiles: {readonly page: Int32Array; readonly design: Int32Array}, at: number): number => {
@@ -237,20 +263,130 @@ const bestOffset = (profiles: {
   return best
 }
 
+type Alike = {readonly agreeing: number; readonly apart: number}
+
+const NOTHING_SHARED: Alike = {agreeing: NOTHING, apart: CERTAIN}
+
+const NEARBY: readonly (readonly [number, number])[] = [
+  [-STEP, -STEP],
+  [NOTHING, -STEP],
+  [STEP, -STEP],
+  [-STEP, NOTHING],
+  [NOTHING, NOTHING],
+  [STEP, NOTHING],
+  [-STEP, STEP],
+  [NOTHING, STEP],
+  [STEP, STEP],
+]
+
+const markedNear = (input: {
+  readonly marks: Uint8Array
+  readonly within: Sized
+  readonly x: number
+  readonly y: number
+}): boolean =>
+  NEARBY.some(([dx, dy]) => {
+    const x = input.x + dx
+    const y = input.y + dy
+    if (x < NOTHING || y < NOTHING || x >= input.within.width || y >= input.within.height) return false
+    return input.marks[y * input.within.width + x] === STEP
+  })
+
+type SharedPixel = {readonly inPage: number; readonly inDesign: number; readonly onX: number; readonly onY: number}
+
+const eachPixelTheyShare = (input: {
+  readonly page: Sized
+  readonly design: Sized
+  readonly by: By
+  readonly count: (at: SharedPixel) => void
+}): number => {
+  const {by, design, page} = input
+  let shared = NOTHING
+  for (let y = NOTHING; y < design.height; y += STEP) {
+    const onY = y + by.dy
+    if (onY < NOTHING || onY >= page.height) continue
+    for (let x = NOTHING; x < design.width; x += STEP) {
+      const onX = x + by.dx
+      if (onX < NOTHING || onX >= page.width) continue
+      shared += STEP
+      input.count({inPage: onY * page.width + onX, inDesign: y * design.width + x, onX, onY})
+    }
+  }
+  return shared
+}
+
+type Counted = {coinciding: number; onThePage: number; inTheDesign: number; differing: number}
+
+const countOneSharedPixel = (input: {
+  readonly crops: {readonly page: Pixels; readonly design: Pixels}
+  readonly profiles: {readonly page: Profile; readonly design: Profile}
+  readonly tally: Counted
+  readonly at: SharedPixel
+}): void => {
+  const {at, crops, profiles, tally} = input
+  if (Math.abs(luminanceAt(crops.page, at.inPage) - luminanceAt(crops.design, at.inDesign)) > APART)
+    tally.differing += STEP
+  if (profiles.page.marks[at.inPage] === STEP) tally.onThePage += STEP
+  if (profiles.design.marks[at.inDesign] !== STEP) return
+  tally.inTheDesign += STEP
+  if (markedNear({marks: profiles.page.marks, within: crops.page, x: at.onX, y: at.onY})) tally.coinciding += STEP
+}
+
+const alikeOnceShifted = (input: {
+  readonly crops: {readonly page: Pixels; readonly design: Pixels}
+  readonly profiles: {readonly page: Profile; readonly design: Profile}
+  readonly by: By
+}): Alike => {
+  const {by, crops, profiles} = input
+  const tally: Counted = {coinciding: NOTHING, onThePage: NOTHING, inTheDesign: NOTHING, differing: NOTHING}
+  const shared = eachPixelTheyShare({
+    page: crops.page,
+    design: crops.design,
+    by,
+    count: (at) => countOneSharedPixel({crops, profiles, tally, at}),
+  })
+  const busier = Math.max(tally.onThePage, tally.inTheDesign)
+  if (shared === NOTHING || busier === NOTHING) return NOTHING_SHARED
+  return {agreeing: tally.coinciding / busier, apart: tally.differing / shared}
+}
+
+const asPercent = (share: number): string => `${String(Math.round(share * AS_A_PERCENT))}%`
+
+const sayItIsNotTheSameDrawing = (input: {readonly by: By; readonly alike: Alike}): string =>
+  `the two crops of this node agree better ${String(Math.abs(input.by.dx))} across and ${String(
+    Math.abs(input.by.dy),
+  )} down than where each sits, but shifted that far only ${asPercent(
+    input.alike.agreeing,
+  )} of the marked edges of the busier crop land on a marked edge of the other and ${asPercent(
+    input.alike.apart,
+  )} of the pixels the two then share still differ, so the better offset is not one drawing pictured in two places and nothing here says this node merely moved: what it draws is not what the design states, and the finding stays at this node rather than being carried to whatever would have shifted it`
+
+export const beyondTheDisplacementFloor = (by: By): boolean =>
+  Math.abs(by.dx) > MEASURED_TOLERANCES.lengthPx || Math.abs(by.dy) > MEASURED_TOLERANCES.lengthPx
+
+const agreesOnceShifted = (alike: Alike): boolean => alike.agreeing >= AGREEING_AT_LEAST && alike.apart <= APART_AT_MOST
+
 export const readRegistration = (crops: {readonly page: Pixels; readonly design: Pixels}): Registered => {
   const page = readProfile(crops.page)
   const design = readProfile(crops.design)
   if (page.marked === NOTHING || design.marked === NOTHING) return {put: 'unread', reason: A_CROP_IS_UNMARKED}
   const down = bestOffset({page: page.rows, design: design.rows})
   const across = bestOffset({page: page.columns, design: design.columns})
+  const by = {dx: across.at, dy: down.at}
+  const atZero =
+    agreementAt({page: page.rows, design: design.rows}, NOTHING) +
+    agreementAt({page: page.columns, design: design.columns}, NOTHING)
+  const atOffset = down.agreement + across.agreement
+  const measured = {dx: by.dx, dy: by.dy, atZero, atOffset}
+  if (atOffset <= atZero || !beyondTheDisplacementFloor(by)) return {put: 'measured', ...measured}
+  const alike = alikeOnceShifted({crops, profiles: {page, design}, by})
+  if (agreesOnceShifted(alike)) return {put: 'measured', ...measured}
   return {
-    put: 'measured',
-    dx: across.at,
-    dy: down.at,
-    atZero:
-      agreementAt({page: page.rows, design: design.rows}, NOTHING) +
-      agreementAt({page: page.columns, design: design.columns}, NOTHING),
-    atOffset: down.agreement + across.agreement,
+    put: 'unlike',
+    ...measured,
+    agreeing: alike.agreeing,
+    apart: alike.apart,
+    reason: sayItIsNotTheSameDrawing({by, alike}),
   }
 }
 
