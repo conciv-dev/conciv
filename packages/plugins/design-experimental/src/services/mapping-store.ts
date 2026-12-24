@@ -3,6 +3,7 @@ import type {ObservedRoute} from '../components/route-seeds.js'
 import type {DesignError} from '../errors/errors.js'
 import type {ComparabilityOutput} from '../store/checkout-machine.js'
 import type {ReuseOutput} from '../store/code-machine.js'
+import type {Concluded} from '../store/findings.js'
 import type {RevisionTable, StoreSwept} from '../store/keeping.js'
 import type {Mapping, Revision, Seen} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
@@ -17,10 +18,12 @@ import type {
   Banded,
   Change,
   EdgeFacts,
+  FindingFacts,
   ObservationFacts,
   Page,
   Query,
   StoredRun,
+  UnexplainedFacts,
 } from '../model/row.js'
 import type {DesignRef} from '../tools/schemas.js'
 
@@ -55,8 +58,16 @@ export type MappingStore = {
   readonly runsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<StoredRun>, DesignError>
   readonly observationsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<ObservationFacts>, DesignError>
   readonly assetsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<AssetFacts>, DesignError>
+  readonly findingsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<FindingFacts>, DesignError>
+  readonly unexplainedWhere: (input: MappingTarget & Query) => Effect.Effect<Page<UnexplainedFacts>, DesignError>
   readonly scored: (
-    input: MappingTarget & {readonly revision: Revision; readonly pairs: number; readonly scored: RunScored},
+    input: MappingTarget & {
+      readonly revision: Revision
+      readonly region: string
+      readonly pairs: number
+      readonly scored: RunScored
+      readonly concluded: Concluded
+    },
   ) => Effect.Effect<void, DesignError>
   readonly calibration: (
     input: MappingTarget & {readonly bands: readonly number[]; readonly revision?: Revision},

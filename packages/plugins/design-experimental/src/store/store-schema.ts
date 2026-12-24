@@ -7,7 +7,7 @@ import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import type {StatedInterval} from '../page/measurement.js'
 import type {CheckoutState} from '../model/checkout.js'
 import type {Model, Ref} from '../model/ref.js'
-import type {AssetRole} from '../model/row.js'
+import type {AssetRole, FindingFacts, UnexplainedFacts} from '../model/row.js'
 import type {Unserved} from '../model/tree.js'
 
 export const checkouts = sqliteTable(
@@ -342,6 +342,129 @@ export const assets = sqliteTable(
       sql`(${table.file} is null) = (${table.node} is null) and (${table.file} is null) = (${table.render} is null) and (${table.file} is null) = (${table.scale} is null)`,
     ),
     check('assets_named', sql`${table.run} is not null or ${table.file} is not null`),
+  ],
+)
+
+const WHOLE_SOURCE_PLACE = sql`("source_file" is null) = ("source_line" is null) and ("source_file" is null) = ("source_column" is null) and ("placed" = 'source') = ("source_file" is not null)`
+
+const WHOLE_CROPS = sql`("pictured" = 'crops' and "page_digest" is not null and "design_digest" is not null and "difference_digest" is not null) or ("pictured" = 'sides' and "page_digest" is not null and "design_digest" is not null and "difference_digest" is null) or ("pictured" = 'unread' and "page_digest" is null and "design_digest" is null and "difference_digest" is null)`
+
+export const findings = sqliteTable(
+  'findings',
+  {
+    seq: integer('seq').primaryKey({autoIncrement: true}),
+    target: integer('target_id')
+      .notNull()
+      .references(() => targets.id),
+    revision: integer('revision')
+      .notNull()
+      .references(() => runs.id),
+    at: integer('at').notNull(),
+    region: text('region').notNull(),
+    statement: text('statement').notNull(),
+    cause: text('cause').notNull(),
+    kind: text('kind').$type<FindingFacts['kind']>().notNull(),
+    states: text('states', {mode: 'json'}).$type<FindingFacts['states']>().notNull(),
+    hint: text('hint', {mode: 'json'}).$type<FindingFacts['hint']>().notNull(),
+    statedKey: text('stated_key').notNull(),
+    designKey: text('design_key').notNull(),
+    pageKey: text('page_key'),
+    widthFrom: integer('width_from').notNull(),
+    widthTo: integer('width_to').notNull(),
+    widthFromEdge: text('width_from_edge').$type<FindingFacts['widthFromEdge']>().notNull(),
+    widthToEdge: text('width_to_edge').$type<FindingFacts['widthToEdge']>().notNull(),
+    widths: text('widths', {mode: 'json'}).$type<readonly number[]>().notNull(),
+    answered: text('answered').$type<FindingFacts['answered']>().notNull(),
+    verdict: text('verdict').$type<NonNullable<FindingFacts['verdict']>>(),
+    because: text('because').$type<NonNullable<FindingFacts['because']>>(),
+    stands: text('stands').$type<NonNullable<FindingFacts['stands']>>(),
+    observed: text('observed'),
+    displaced: text('displaced', {mode: 'json'}).$type<NonNullable<FindingFacts['displaced']>>(),
+    pairing: text('pairing', {mode: 'json'}).$type<FindingFacts['pairing']>().notNull(),
+    pageConfidence: real('page_confidence'),
+    pageMargin: real('page_margin'),
+    saw: text('saw').$type<FindingFacts['saw']>().notNull(),
+    placed: text('placed').$type<FindingFacts['placed']>().notNull(),
+    sourceFile: text('source_file'),
+    sourceLine: integer('source_line'),
+    sourceColumn: integer('source_column'),
+    component: text('component', {mode: 'json'}).$type<NonNullable<FindingFacts['component']>>(),
+    pictured: text('pictured').$type<FindingFacts['pictured']>().notNull(),
+    pageDigest: text('page_digest'),
+    designDigest: text('design_digest'),
+    differenceDigest: text('difference_digest'),
+  },
+  (table) => [
+    uniqueIndex('findings_reading').on(
+      table.target,
+      table.revision,
+      table.region,
+      table.statement,
+      table.widthFrom,
+      table.cause,
+      sql`coalesce(${table.pageKey}, '')`,
+    ),
+    index('findings_statement').on(table.target, table.statement, table.revision),
+    index('findings_cause').on(table.target, table.cause, table.revision),
+    index('findings_revision').on(table.revision),
+    check(
+      'findings_answer',
+      sql`(${table.answered} = 'scored' and ${table.verdict} is not null and ${table.stands} is not null and ${table.because} is null) or (${table.answered} = 'absent' and ${table.verdict} is null and ${table.stands} is null and ${table.because} is not null)`,
+    ),
+    check('findings_pair', sql`(${table.pageConfidence} is null) = (${table.pageMargin} is null)`),
+    check('findings_place', WHOLE_SOURCE_PLACE),
+    check('findings_crops', WHOLE_CROPS),
+  ],
+)
+
+export const unexplained = sqliteTable(
+  'unexplained',
+  {
+    seq: integer('seq').primaryKey({autoIncrement: true}),
+    target: integer('target_id')
+      .notNull()
+      .references(() => targets.id),
+    revision: integer('revision')
+      .notNull()
+      .references(() => runs.id),
+    at: integer('at').notNull(),
+    region: text('region').notNull(),
+    says: text('says').$type<UnexplainedFacts['says']>().notNull(),
+    why: text('why').notNull(),
+    designKey: text('design_key'),
+    pageKey: text('page_key'),
+    boxX: real('box_x').notNull(),
+    boxY: real('box_y').notNull(),
+    boxW: real('box_w').notNull(),
+    boxH: real('box_h').notNull(),
+    pixels: integer('pixels').notNull(),
+    differing: integer('differing').notNull(),
+    expectedByChance: real('expected_by_chance').notNull(),
+    placed: text('placed').$type<UnexplainedFacts['placed']>().notNull(),
+    sourceFile: text('source_file'),
+    sourceLine: integer('source_line'),
+    sourceColumn: integer('source_column'),
+    component: text('component', {mode: 'json'}).$type<NonNullable<UnexplainedFacts['component']>>(),
+    pictured: text('pictured').$type<UnexplainedFacts['pictured']>().notNull(),
+    pageDigest: text('page_digest'),
+    designDigest: text('design_digest'),
+    differenceDigest: text('difference_digest'),
+  },
+  (table) => [
+    uniqueIndex('unexplained_region').on(
+      table.target,
+      table.revision,
+      table.region,
+      sql`coalesce(${table.designKey}, '')`,
+      sql`coalesce(${table.pageKey}, '')`,
+      table.boxX,
+      table.boxY,
+      table.boxW,
+      table.boxH,
+    ),
+    index('unexplained_revision').on(table.revision),
+    check('unexplained_place', WHOLE_SOURCE_PLACE),
+    check('unexplained_crops', WHOLE_CROPS),
   ],
 )
 

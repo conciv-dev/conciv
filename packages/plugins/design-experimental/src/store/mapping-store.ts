@@ -24,6 +24,7 @@ import {
   type Query,
   type StoredRun,
 } from '../model/row.js'
+import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
 import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
 import type {RunFacts, RunPairs} from '../model/run.js'
@@ -51,6 +52,7 @@ import {
   assets,
   ballots,
   edges,
+  findings,
   images,
   objects,
   observations,
@@ -59,6 +61,7 @@ import {
   runs,
   settings,
   targets,
+  unexplained,
 } from './store-schema.js'
 
 const makeStoreDb = makeWithDefaults()
@@ -89,6 +92,8 @@ const namedRun = (revision: Revision): number => {
 const nameRun = (run: number): Revision => String(run)
 
 const ONE_TARGET = 1
+
+const NO_OBSERVATIONS: readonly ObservationFacts[] = []
 
 const ROWS_PER_STATEMENT = 64
 
@@ -429,6 +434,18 @@ const assetFacts = (row: {
   reclaimed: row.asset.reclaimed,
   at: row.asset.at,
 })
+
+const findingWindow = (input: Query) => [
+  input.since === undefined ? undefined : gte(findings.at, input.since),
+  input.until === undefined ? undefined : lte(findings.at, input.until),
+  input.revision === undefined ? undefined : eq(findings.revision, namedRun(input.revision)),
+]
+
+const unexplainedWindow = (input: Query) => [
+  input.since === undefined ? undefined : gte(unexplained.at, input.since),
+  input.until === undefined ? undefined : lte(unexplained.at, input.until),
+  input.revision === undefined ? undefined : eq(unexplained.revision, namedRun(input.revision)),
+]
 
 const pairsOfRows = (rows: readonly EdgeWrite[]): RunPairs => ({
   matched: rows.filter((row) => row.state === 'matched').length,
@@ -942,104 +959,157 @@ export const mappingStoreLayer = (project: string) =>
           return {target, program}
         })
 
-      const selected = <Row extends Readonly<Record<string, unknown>>>(
-        rows: readonly Row[],
-        program: CelProgram | null,
-        input: Query,
-      ) =>
+      const paging = <Row extends Readonly<Record<string, unknown>>>(input: {
+        readonly rows: readonly Row[]
+        readonly program: CelProgram | null
+        readonly query: Query
+      }) =>
         Effect.map(
           Effect.filter(
-            rows.filter((row) => greps({row, text: input.grep})),
-            (row) => matchesRow(cel, program, row),
+            input.rows.filter((row) => greps({row, text: input.query.grep})),
+            (row) => matchesRow(cel, input.program, row),
           ),
-          (kept) => paged(ordered(kept, input.sort), input.limit, input.cursor),
+          (kept) => paged(ordered(kept, input.query.sort), input.query.limit, input.query.cursor),
         )
 
-      const edgesWhere: MappingStore['edgesWhere'] = (input) =>
+      const rowsWhere = <Row extends Readonly<Record<string, unknown>>>(input: {
+        readonly query: MappingTarget & Query
+        readonly read: (target: number) => Effect.Effect<readonly Row[], DesignError>
+      }) =>
         Effect.gen(function* () {
-          const found = yield* scope(input)
+          const found = yield* scope(input.query)
           if (found === null) return {results: [], total: 0, next: null}
-          const rows = yield* selectEdges(
-            db,
-            and(eq(edges.target, found.target), ...window(input, edges.at, edges.revision)),
-          ).pipe(Effect.mapError(storeFailed))
-          return yield* selected(rows.map(edgeFacts), found.program, input)
+          const rows = yield* input.read(found.target)
+          return yield* paging({rows, program: found.program, query: input.query})
+        })
+
+      const edgesWhere: MappingStore['edgesWhere'] = (input) =>
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            selectEdges(db, and(eq(edges.target, target), ...window(input, edges.at, edges.revision))).pipe(
+              Effect.mapError(storeFailed),
+              Effect.map((rows) => rows.map(edgeFacts)),
+            ),
         })
 
       const ballotsWhere: MappingStore['ballotsWhere'] = (input) =>
-        Effect.gen(function* () {
-          const found = yield* scope(input)
-          if (found === null) return {results: [], total: 0, next: null}
-          const rows = yield* db
-            .select()
-            .from(ballots)
-            .where(and(eq(ballots.target, found.target), ...window(input, ballots.at, ballots.revision)))
-            .pipe(Effect.mapError(storeFailed))
-          return yield* selected(rows.map(ballotFacts), found.program, input)
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            db
+              .select()
+              .from(ballots)
+              .where(and(eq(ballots.target, target), ...window(input, ballots.at, ballots.revision)))
+              .pipe(
+                Effect.mapError(storeFailed),
+                Effect.map((rows) => rows.map(ballotFacts)),
+              ),
         })
 
       const runsWhere: MappingStore['runsWhere'] = (input) =>
-        Effect.gen(function* () {
-          const found = yield* scope(input)
-          if (found === null) return {results: [], total: 0, next: null}
-          const rows = yield* db
-            .select()
-            .from(runs)
-            .innerJoin(settings, eq(runs.settings, settings.id))
-            .where(and(eq(runs.target, found.target), ...runWindow(input)))
-            .pipe(Effect.mapError(storeFailed))
-          return yield* selected(
-            rows.map((joined) => runFacts(joined.runs, joined.settings, input)),
-            found.program,
-            input,
-          )
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            db
+              .select()
+              .from(runs)
+              .innerJoin(settings, eq(runs.settings, settings.id))
+              .where(and(eq(runs.target, target), ...runWindow(input)))
+              .pipe(
+                Effect.mapError(storeFailed),
+                Effect.map((rows) => rows.map((joined) => runFacts(joined.runs, joined.settings, input))),
+              ),
         })
 
       const observationsWhere: MappingStore['observationsWhere'] = (input) =>
-        Effect.gen(function* () {
-          const found = yield* scope(input)
-          if (found === null) return {results: [], total: 0, next: null}
-          const covered = input.width === undefined ? null : yield* newestCovering(db, found.target, input.width)
-          if (input.width !== undefined && covered === null) return {results: [], total: 0, next: null}
-          const rows = yield* db
-            .select()
-            .from(observations)
-            .innerJoin(runs, eq(observations.revision, runs.id))
-            .where(
-              and(
-                eq(runs.target, found.target),
-                input.width === undefined ? undefined : covering(input.width),
-                covered === null ? undefined : eq(observations.revision, covered),
-                ...window(input, observations.at, observations.revision),
-              ),
-            )
-            .orderBy(observations.object)
-            .pipe(Effect.mapError(storeFailed))
-          return yield* selected(
-            rows.map((joined) => observationFacts(joined.observations)),
-            found.program,
-            input,
-          )
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            Effect.gen(function* () {
+              const covered = input.width === undefined ? null : yield* newestCovering(db, target, input.width)
+              if (input.width !== undefined && covered === null) return NO_OBSERVATIONS
+              const rows = yield* db
+                .select()
+                .from(observations)
+                .innerJoin(runs, eq(observations.revision, runs.id))
+                .where(
+                  and(
+                    eq(runs.target, target),
+                    input.width === undefined ? undefined : covering(input.width),
+                    covered === null ? undefined : eq(observations.revision, covered),
+                    ...window(input, observations.at, observations.revision),
+                  ),
+                )
+                .orderBy(observations.object)
+                .pipe(Effect.mapError(storeFailed))
+              return rows.map((joined) => observationFacts(joined.observations))
+            }),
         })
 
       const assetsWhere: MappingStore['assetsWhere'] = (input) =>
-        Effect.gen(function* () {
-          const found = yield* scope(input)
-          if (found === null) return {results: [], total: 0, next: null}
-          const rows = yield* db
-            .select({asset: assets, width: images.width, height: images.height, bytes: images.bytes})
-            .from(assets)
-            .innerJoin(runs, eq(assets.run, runs.id))
-            .innerJoin(images, eq(assets.digest, images.digest))
-            .where(and(eq(runs.target, found.target), ...assetWindow(input)))
-            .pipe(Effect.mapError(storeFailed))
-          return yield* selected(rows.map(assetFacts), found.program, input)
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            db
+              .select({asset: assets, width: images.width, height: images.height, bytes: images.bytes})
+              .from(assets)
+              .innerJoin(runs, eq(assets.run, runs.id))
+              .innerJoin(images, eq(assets.digest, images.digest))
+              .where(and(eq(runs.target, target), ...assetWindow(input)))
+              .pipe(
+                Effect.mapError(storeFailed),
+                Effect.map((rows) => rows.map(assetFacts)),
+              ),
+        })
+
+      const findingsWhere: MappingStore['findingsWhere'] = (input) =>
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            db
+              .select()
+              .from(findings)
+              .where(and(eq(findings.target, target), ...findingWindow(input)))
+              .orderBy(findings.seq)
+              .pipe(
+                Effect.mapError(storeFailed),
+                Effect.map((rows) => rows.map((row) => findingFacts(row, nameRun(row.revision)))),
+              ),
+        })
+
+      const unexplainedWhere: MappingStore['unexplainedWhere'] = (input) =>
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            db
+              .select()
+              .from(unexplained)
+              .where(and(eq(unexplained.target, target), ...unexplainedWindow(input)))
+              .orderBy(unexplained.seq)
+              .pipe(
+                Effect.mapError(storeFailed),
+                Effect.map((rows) => rows.map((row) => unexplainedFacts(row, nameRun(row.revision)))),
+              ),
         })
 
       const scored: MappingStore['scored'] = (input) =>
         Effect.gen(function* () {
           const target = yield* findTarget(db, project, input)
-          if (target === null) return
+          if (target === null) {
+            yield* Log.warn(
+              'design store was asked to score a route and a design it holds no target for, and wrote neither the tally nor the findings',
+              {
+                route: input.route,
+                revision: input.revision,
+                region: input.region,
+                deltasReported: input.scored.deltasReported,
+                causes: input.concluded.departures.length,
+                regions: input.concluded.unexplained.length,
+              },
+            )
+            return
+          }
           const written = yield* db
             .select({pairs: count(edges.seq)})
             .from(edges)
@@ -1047,19 +1117,72 @@ export const mappingStoreLayer = (project: string) =>
               and(eq(edges.target, target), eq(edges.revision, namedRun(input.revision)), eq(edges.kind, SOLVED_KIND)),
             )
             .pipe(Effect.mapError(storeFailed))
-          if ((written[0]?.pairs ?? 0) !== input.pairs) return
+          const held = written[0]?.pairs ?? 0
+          if (held !== input.pairs) {
+            yield* Log.warn(
+              'design store holds a different number of pairs than the check scored, so it wrote neither the tally nor the findings of that check',
+              {
+                route: input.route,
+                revision: input.revision,
+                region: input.region,
+                held,
+                scored: input.pairs,
+                deltasReported: input.scored.deltasReported,
+                causes: input.concluded.departures.length,
+                regions: input.concluded.unexplained.length,
+              },
+            )
+            return
+          }
+          const revision = namedRun(input.revision)
+          const stamped = yield* Clock.currentTimeMillis
+          const filed = {target, revision, region: input.region, at: stamped}
+          const concluded = findingWrites({filed, departures: input.concluded.departures})
+          const regions = unexplainedWrites({filed, regions: input.concluded.unexplained})
+          const of = (table: typeof findings | typeof unexplained) =>
+            and(eq(table.target, target), eq(table.revision, revision), eq(table.region, input.region))
           yield* db
-            .update(runs)
-            .set({
-              deltasReported: input.scored.deltasReported,
-              deltasHonoured: input.scored.deltasHonoured,
-              deltasViolated: input.scored.deltasViolated,
-              deltasAdvisory: input.scored.deltasAdvisory,
-              scoredPins: input.scored.pins,
-              scoredUnpaired: input.scored.unpaired,
-            })
-            .where(and(eq(runs.target, target), eq(runs.id, namedRun(input.revision))))
-            .pipe(Effect.asVoid, Effect.mapError(storeFailed))
+            .transaction((tx) =>
+              Effect.gen(function* () {
+                yield* tx
+                  .update(runs)
+                  .set({
+                    deltasReported: input.scored.deltasReported,
+                    deltasHonoured: input.scored.deltasHonoured,
+                    deltasViolated: input.scored.deltasViolated,
+                    deltasAdvisory: input.scored.deltasAdvisory,
+                    scoredPins: input.scored.pins,
+                    scoredUnpaired: input.scored.unpaired,
+                  })
+                  .where(and(eq(runs.target, target), eq(runs.id, revision)))
+                yield* tx.delete(findings).where(of(findings))
+                yield* tx.delete(unexplained).where(of(unexplained))
+                for (const batch of chunked(concluded.rows)) yield* tx.insert(findings).values(batch)
+                for (const batch of chunked(regions.rows)) yield* tx.insert(unexplained).values(batch)
+              }),
+            )
+            .pipe(Effect.asVoid, Effect.mapError(storeFailed), Effect.uninterruptible)
+          yield* Log.debug('design store wrote what a check concluded beside the tally of that check', {
+            route: input.route,
+            revision: input.revision,
+            region: input.region,
+            deltasReported: input.scored.deltasReported,
+            findingRows: concluded.rows.length,
+            unexplainedRows: regions.rows.length,
+          })
+          if (concluded.repeated > 0 || regions.repeated > 0)
+            yield* Log.warn(
+              'design store read findings of one check that name one reading twice, and kept the first of each',
+              {
+                route: input.route,
+                revision: input.revision,
+                region: input.region,
+                findingsRepeated: concluded.repeated,
+                findingExamples: concluded.examples,
+                unexplainedRepeated: regions.repeated,
+                unexplainedExamples: regions.examples,
+              },
+            )
         })
 
       const calibration: MappingStore['calibration'] = (input) =>
@@ -1135,6 +1258,8 @@ export const mappingStoreLayer = (project: string) =>
         runsWhere,
         observationsWhere,
         assetsWhere,
+        findingsWhere,
+        unexplainedWhere,
         scored,
         calibration,
         vouches,
