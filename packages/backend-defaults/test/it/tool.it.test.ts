@@ -46,7 +46,10 @@ describe.concurrent('plugin tools', () => {
     expect(offered?.find((tool) => tool.name === 'measure_in_tab_direct')?.inputSchema).toMatchObject({
       properties: {
         length: {type: 'number'},
-        tabId: {type: 'string', description: expect.stringContaining('The page this call acts in')},
+        tabId: {
+          type: 'string',
+          description: expect.stringContaining('Leave it out only when the call comes from the page it acts in'),
+        },
       },
       required: ['length'],
       maxProperties: 2,

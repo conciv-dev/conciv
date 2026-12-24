@@ -1,8 +1,9 @@
 import {z} from 'zod'
 import {Plugin} from '@conciv/backend-plugin-api'
 import {BrowserTabId} from '@conciv/types/chat-types'
+import {TAB_ID_DESCRIPTION} from '@conciv/backend-app-api/core/tab'
 
-const tabId = BrowserTabId.optional().describe('The page this call acts in, when the call did not come from one')
+const tabId = BrowserTabId.optional().describe(TAB_ID_DESCRIPTION)
 
 export default Plugin.define({
   id: 'toolbox',
