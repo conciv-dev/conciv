@@ -74,6 +74,32 @@ many of the six the produced page is _free of_.
 
 Secondary, and worth recording per run: total departures, cause groups, and whether the page renders at all.
 
+## Where the machinery lives, which is almost nowhere
+
+**No runner script, no harness, no `scripts/experiment.ts` in this package.** The pieces already exist and
+the experiment is a person using them in order:
+
+- **Running an arm** is `herdr worktree create` then `herdr agent start` with a brief — the same thing every
+  lane in this repo already is. An arm is a lane with a prompt, not a new kind of object.
+- **Scoring a result** is `pnpm run grade`, which exists, reads the judgement, and prints the predictions
+  line. Nothing to add.
+- **Recording a run** is a row in a markdown table in a results document beside this one, written by whoever
+  ran it.
+
+That is the whole apparatus. If a future reader finds a `run-experiment.ts` here, something went wrong:
+this package is the thing under measurement, and a measurement harness living inside the thing it measures
+is how a tool starts scoring itself.
+
+Two things genuinely do not exist yet, and both are prose rather than code:
+
+- **The brief**, in `/tmp/lane-briefs/` like every other, differing between arms only in the paragraph
+  naming what the arm may use.
+- **The results document**, created when the first pair of runs is scored.
+
+If the scoring ever needs an option the grade does not have — a judgement at another path, say — that is a
+flag on `scripts/grade.ts`, which is already a parameterised entry point with `parseArgs`. It is not a new
+script.
+
 ## Rules the measurement has to obey, each from a mistake already made here
 
 - **Same prompt, one difference.** Otherwise the experiment measures prompting.
