@@ -1,3 +1,4 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, FileSystem, Layer} from 'effect'
 import {parseSync} from 'oxc-parser'
 import type {JSXOpeningElement, Program} from 'oxc-parser'
@@ -11,11 +12,11 @@ import {MappingStore} from '../services/mapping-store.js'
 import {Stamper, type SourceMap} from '../services/stamper.js'
 import {carryKeys} from './key-machine.js'
 import {
-  declaredKey,
-  declaredList,
+  declinedLists,
   digest,
   insertAt,
   lineMappings,
+  listReading,
   moduleFile,
   packageName,
   parseOpenings,
@@ -23,6 +24,7 @@ import {
   readOpenings,
   stampable,
   stampedCode,
+  stampKey,
   type Imports,
   type Stamp,
 } from './stamp-machine.js'
@@ -30,6 +32,8 @@ import {
 const MAP_VERSION = 3
 
 const NOTHING = 0
+
+const EXAMPLES = 3
 
 const parseModule = (file: string, code: string): Effect.Effect<Program, DesignError> =>
   Effect.try({
@@ -163,9 +167,9 @@ const planStamps = (input: {
     return [
       {
         at: insertAt(node),
-        key: declaredKey(node) === null ? key : null,
+        key: stampKey(node, key),
         site: `${input.file}:${String(opening.line)}:${String(opening.column)}`,
-        list: declaredList(node, input.code),
+        list: listReading(node, input.code),
       },
     ]
   })
@@ -210,8 +214,24 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
             null,
           )
           yield* store.keep({file: named, keyed: keyedFile({file: named, openings, keys: carried.keys})})
+          if (carried.reminted.length > NOTHING)
+            yield* Log.warn('design minted a stamp key for an opening whose declared key another opening had taken', {
+              file: named,
+              reminted: carried.reminted.length,
+              examples: carried.reminted.slice(0, EXAMPLES),
+            })
           const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code})
           if (stamps.length === NOTHING) return null
+          const declined = declinedLists(stamps)
+          if (declined.length > NOTHING)
+            yield* Log.warn(
+              'design left the list attribute off openings whose key it cannot read without rerunning it',
+              {
+                file: named,
+                declined: declined.length,
+                examples: declined.slice(0, EXAMPLES),
+              },
+            )
           const map: SourceMap = {version: MAP_VERSION, mappings: lineMappings(input.code), names: [], sources: [file]}
           return {code: stampedCode(input.code, stamps), map}
         }).pipe(Effect.provideService(FileSystem.FileSystem, fs)),

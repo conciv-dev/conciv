@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
 import {Visitor} from 'oxc-parser'
-import type {JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
+import type {Expression, JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
 import type {PropShape, Props, Source} from '../model/nodes.js'
 import type {Opening} from '../model/opening.js'
 import {KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
@@ -102,16 +102,51 @@ const namedAttribute = (node: JSXOpeningElement, name: string): JSXAttribute | u
     (candidate): candidate is JSXAttribute => candidate.type === 'JSXAttribute' && attributeName(candidate) === name,
   )
 
-export const declaredKey = (node: JSXOpeningElement): string | null => {
+const declaredKey = (node: JSXOpeningElement): string | null => {
   const value = namedAttribute(node, KEY_ATTRIBUTE)?.value ?? null
   return value !== null && value.type === 'Literal' && value.value !== '' ? value.value : null
 }
 
-export const declaredList = (node: JSXOpeningElement, code: string): string | null => {
+export type ListDecline = 'spans-lines' | 'no-value' | 'repeats-work'
+
+export type ListReading =
+  | {readonly kind: 'none'}
+  | {readonly kind: 'repeatable'; readonly written: string}
+  | {readonly kind: 'declined'; readonly why: ListDecline}
+
+const READ_WHOLE: readonly Expression['type'][] = ['Literal', 'Identifier', 'ThisExpression']
+
+const readParts = (node: Expression): readonly Expression[] | null => {
+  if (READ_WHOLE.includes(node.type)) return []
+  if (node.type === 'TemplateLiteral') return node.expressions
+  if (node.type === 'MemberExpression') return node.computed ? [node.object, node.property] : [node.object]
+  if (node.type === 'LogicalExpression') return [node.left, node.right]
+  if (node.type === 'BinaryExpression') return node.left.type === 'PrivateIdentifier' ? null : [node.left, node.right]
+  if (node.type === 'ConditionalExpression') return [node.test, node.consequent, node.alternate]
+  if (node.type === 'UnaryExpression') return node.operator === 'delete' ? null : [node.argument]
+  return readThrough(node)
+}
+
+const readThrough = (node: Expression): readonly Expression[] | null => {
+  if (node.type === 'ParenthesizedExpression' || node.type === 'TSNonNullExpression') return [node.expression]
+  if (node.type === 'TSAsExpression' || node.type === 'ChainExpression') return [node.expression]
+  return null
+}
+
+const plainRead = (node: Expression): boolean => {
+  const parts = readParts(node)
+  return parts !== null && parts.every((each) => plainRead(each))
+}
+
+export const listReading = (node: JSXOpeningElement, code: string): ListReading => {
   const value = namedAttribute(node, LIST_PROP)?.value ?? null
-  if (value === null) return null
+  if (value === null) return {kind: 'none'}
   const written = code.slice(value.start, value.end)
-  return BREAKS_LINE.test(written) ? null : written
+  if (BREAKS_LINE.test(written)) return {kind: 'declined', why: 'spans-lines'}
+  if (value.type === 'Literal') return {kind: 'repeatable', written}
+  if (value.type !== 'JSXExpressionContainer') return {kind: 'declined', why: 'repeats-work'}
+  if (value.expression.type === 'JSXEmptyExpression') return {kind: 'declined', why: 'no-value'}
+  return plainRead(value.expression) ? {kind: 'repeatable', written} : {kind: 'declined', why: 'repeats-work'}
 }
 
 const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
@@ -173,26 +208,49 @@ export const readOpenings = (input: {
 export const insertAt = (node: JSXOpeningElement): number =>
   Math.max(node.name.end, node.typeArguments?.end ?? NO_ARGUMENTS, ...node.attributes.map((each) => each.end))
 
-export type Stamp = {
-  readonly at: number
-  readonly key: string | null
-  readonly site: string
-  readonly list: string | null
+export type Replaced = {readonly start: number; readonly end: number}
+
+export type StampKey = {readonly value: string; readonly over: Replaced | null}
+
+export const stampKey = (node: JSXOpeningElement, key: string): StampKey | null => {
+  const attribute = namedAttribute(node, KEY_ATTRIBUTE)
+  if (attribute === undefined) return {value: key, over: null}
+  if (declaredKey(node) === key) return null
+  return {value: key, over: {start: attribute.start, end: attribute.end}}
 }
 
-const writeAttributes = (stamp: Stamp): string => {
-  const key = stamp.key === null ? '' : ` ${KEY_ATTRIBUTE}=${JSON.stringify(stamp.key)}`
+export type Stamp = {
+  readonly at: number
+  readonly key: StampKey | null
+  readonly site: string
+  readonly list: ListReading
+}
+
+export type DeclinedList = {readonly site: string; readonly why: ListDecline}
+
+export const declinedLists = (stamps: readonly Stamp[]): readonly DeclinedList[] =>
+  stamps.flatMap((stamp): readonly DeclinedList[] =>
+    stamp.list.kind === 'declined' ? [{site: stamp.site, why: stamp.list.why}] : [],
+  )
+
+type Edit = {readonly start: number; readonly end: number; readonly text: string}
+
+const writtenKey = (value: string): string => `${KEY_ATTRIBUTE}=${JSON.stringify(value)}`
+
+const stampEdits = (stamp: Stamp): readonly Edit[] => {
+  const {key} = stamp
+  const added = key !== null && key.over === null ? ` ${writtenKey(key.value)}` : ''
   const site = ` ${SITE_ATTRIBUTE}=${JSON.stringify(stamp.site)}`
-  const list = stamp.list === null ? '' : ` ${LIST_ATTRIBUTE}=${stamp.list}`
-  return `${key}${site}${list}`
+  const list = stamp.list.kind === 'repeatable' ? ` ${LIST_ATTRIBUTE}=${stamp.list.written}` : ''
+  const replaced: readonly Edit[] =
+    key !== null && key.over !== null ? [{start: key.over.start, end: key.over.end, text: writtenKey(key.value)}] : []
+  return [...replaced, {start: stamp.at, end: stamp.at, text: `${added}${site}${list}`}]
 }
 
 export const stampedCode = (code: string, stamps: readonly Stamp[]): string => {
-  const ordered = [...stamps].toSorted((one, other) => one.at - other.at)
-  const parts = ordered.map(
-    (stamp, index) => `${code.slice(ordered[index - 1]?.at ?? 0, stamp.at)}${writeAttributes(stamp)}`,
-  )
-  return `${parts.join('')}${code.slice(ordered.at(-1)?.at ?? 0)}`
+  const ordered = stamps.flatMap((stamp) => stampEdits(stamp)).toSorted((one, other) => one.start - other.start)
+  const parts = ordered.map((edit, index) => `${code.slice(ordered[index - 1]?.end ?? 0, edit.start)}${edit.text}`)
+  return `${parts.join('')}${code.slice(ordered.at(-1)?.end ?? 0)}`
 }
 
 const LINE_MAPPING = 'AACA'
