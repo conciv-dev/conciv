@@ -101,11 +101,22 @@ const readBound = (written: string): {readonly value: string | null; readonly to
   return {value: found.fallback ?? UNREAD, token: found.name ?? UNREAD}
 }
 
+const FONT = 'font'
+
+const FAMILY_NAME = 'family-name'
+
+const QUOTED = /^(?<quote>["']).+\k<quote>$/u
+
+const namesAFace = (prefix: string, value: string | null): boolean =>
+  prefix === FONT && value !== null && QUOTED.test(value.trim())
+
 const styledWord = (word: string): readonly Styled[] => {
   const found = STYLED.exec(word)?.groups
   if (found === undefined) return []
+  const prefix = found.prefix ?? ''
   const bound = readBound(found.value ?? '')
-  return listProperties(found.prefix ?? '', found.kind).map((property) => ({property, ...bound}))
+  const kind = found.kind ?? (namesAFace(prefix, bound.value) ? FAMILY_NAME : undefined)
+  return listProperties(prefix, kind).map((property) => ({property, ...bound}))
 }
 
 const styledWords = (classes: readonly string[]): readonly Styled[] => classes.flatMap(styledWord)

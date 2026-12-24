@@ -258,6 +258,11 @@ describe('the Figma desktop server is a second design source', () => {
     ).toBeNull()
 
     expect(
+      {written: spoken?.text?.typography.family, bound: unspoken?.text?.typography.family},
+      'a face written in place as a quoted name states the same typeface as one bound through a variable, because the quoted name is a family and not a weight',
+    ).toEqual({written: 'Google Sans:Medium', bound: 'Google Sans:Regular'})
+
+    expect(
       tree.unread?.map((said) => said.how),
       'the loss is said in the answer, not only counted in a log, and it is not one of the facts this door carries for no node at all',
     ).toEqual(['uncarried', 'unspoken', 'unspoken'])
