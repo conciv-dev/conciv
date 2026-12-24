@@ -106,10 +106,10 @@
       "number": 5,
       "departure": "fixed columns on mobile: 240px features, 248px copy",
       "verdict": "missed",
-      "evidence": [],
+      "evidence": [{"route": "/pricing-01", "width": 375, "design": "2359:140", "kind": "growth"}],
       "wrongNode": [],
       "expressedBy": ["growth"],
-      "note": "measured 2026-12-24: a growth hint kind now exists in src/hints/growth.ts and states whether an axis fills, hugs or is fixed, which is the shape this departure has, so it is the candidate kind. It reports nothing on these four pairs, so this still reads missed - but now because the kind fires nowhere here rather than because no such kind exists, which is what the earlier note said and was true when it was written. At 375 the page reports both columns at w=279"
+      "note": "measured 2026-12-24, derived from the recorded design and not from what the tool reports: the only node stating a fixed 248px width on mobile is 2359:140, written w-[248px] in 2547-18347.get_design_context.json, and the growth channel now reports there. HALF THIS DEPARTURE HAS NO SOURCE IN THESE RECORDINGS: the string 240px appears only as h-[240px], a height, at 2547:17685 and 2547:17713, and no w-[240px] exists in any of the four frames. So the 248px copy column is evidenced and the 240px features column is not, and whoever judges this should settle whether the 240 was a height all along or a width these recordings never carried. The earlier note said no size, width or dimension hint kind exists, which was true when it was written. At 375 the page reports both columns at w=279"
     },
     {
       "number": 6,
