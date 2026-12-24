@@ -16,7 +16,7 @@ import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/no
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
 import {JUST_READ, NOTHING_UNREAD, type Tree, type Unreached} from '../model/tree.js'
-import {EVERY_WIDTH} from '../pairing/governs.js'
+import {EVERY_WIDTH, frameWidths, type DesignFrame} from '../pairing/governs.js'
 import {CHECK_DEADLINE, MEASURED_TOLERANCES, PAGE_WIDTHS, PIXELS_DEADLINE} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
@@ -77,6 +77,10 @@ const readMapping = (input: {
 }
 
 const ONE_RUN = 1
+
+const NOTHING_STATED = 0
+
+const NO_FRAMES: readonly DesignFrame[] = []
 
 const NOTHING_STORED =
   'the store holds no pairing of this route and this design, so this call read none back and nothing in this answer rests on one; call design_get to make one'
@@ -143,6 +147,14 @@ const regionTarget = (mapping: Mapping, region: Region): Ref | null =>
 
 const statedWidth = (tree: Tree<FomNode>, region: Region): number | null =>
   (tree.root.key === region.key ? tree.root : tree.byKey[region.key])?.box.w ?? null
+
+const widthsTheDesignStates = (input: {
+  readonly design: DesignRef
+  readonly tree: Tree<FomNode> | null
+}): readonly number[] => {
+  const stated = frameWidths(input.tree === null ? NO_FRAMES : [{design: input.design, tree: input.tree}])
+  return stated.length === NOTHING_STATED ? PAGE_WIDTHS : stated
+}
 
 const LIVE: TakenFrom = 'live'
 
@@ -330,7 +342,7 @@ export const designCheckTool = (input: {
       const measured = yield* measurer.read({
         session: context.sessionId,
         page,
-        widths: PAGE_WIDTHS,
+        widths: widthsTheDesignStates({design, tree}),
         boundaries: declared.viewport.map((boundary) => boundary.px),
         region: args.region,
         deadline: CHECK_DEADLINE,
