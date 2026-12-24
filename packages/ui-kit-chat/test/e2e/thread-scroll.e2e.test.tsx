@@ -30,6 +30,8 @@ describe('a reader who reaches the end of the thread', () => {
   const PANEL_WIDTH = '420px'
   const FENCE_LINES = 34
   const TOOL_OUTPUT_LINES = 40
+  const REASONING_LINES = 24
+  const TALL_TRACE_PX = 200
   const CODE_STEPS = 5
   const EVICTION_STEPS = 16
 
@@ -127,6 +129,26 @@ describe('a reader who reaches the end of the thread', () => {
     }
   }
 
+  function longReasoning(topic: string): string {
+    return Array.from(
+      {length: REASONING_LINES},
+      (_, line) => `${topic} step ${line}: reading packages/app/src/generated/step-${line}.ts for the symbol`,
+    ).join('\n')
+  }
+
+  function traceHeight(viewport: Element): number {
+    const trace = viewport.querySelector<HTMLElement>('[data-thread-list] [data-trace]')
+    return trace?.getBoundingClientRect().height ?? 0
+  }
+
+  function expectTheTraceRenderedTall(written: string, open: number): void {
+    expect(open, written).toBeGreaterThan(TALL_TRACE_PX)
+  }
+
+  function expectTheFoldShrankTheRow(written: string, shrink: number): void {
+    expect(shrink, written).toBeGreaterThan(TALL_TRACE_PX)
+  }
+
   function lastRenderedIndex(viewport: Element): number {
     const indexes = Array.from(viewport.querySelectorAll<HTMLElement>('[data-thread-list] > [data-index]')).map((row) =>
       Number(row.dataset.index),
@@ -205,7 +227,8 @@ describe('a reader who reaches the end of the thread', () => {
   test('a reply whose tool trace the reader collapses when the run has finished ends on its newest line', async () => {
     const connection = storyConnection({
       chunks: [
-        ...createReasoningChunks('Searching the codebase'),
+        ...createReasoningChunks(longReasoning('Searching'), 'story-reasoning-a'),
+        ...createReasoningChunks(longReasoning('Confirming'), 'story-reasoning-b'),
         ...createToolCallChunks('shell', {command: 'grep -rn "resolveEveryStep" packages/'}, {result: 'no matches'}),
         ...createTextChunks('No matches: the symbol is unused and safe to delete.'),
       ],
@@ -223,16 +246,23 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(page.getByRole('button', {name: /Hide trace/})).toBeVisible()
     await settled()
 
+    const openTrace = traceHeight(viewport.element())
     const expanded = readThreadGeometry(viewport.element(), replyTurnIndex)
-    const expandedWritten = reportGeometry('a finished run with its trace still expanded', expanded)
+    const expandedWritten = reportGeometry(`a finished run, trace open at ${Math.round(openTrace)}px`, expanded)
+    expectTheTraceRenderedTall(expandedWritten, openTrace)
     expectNoVoidBelowTheReply(expandedWritten, expanded)
 
     await userEvent.click(page.getByRole('button', {name: /Hide trace/}))
     await expect.element(page.getByRole('button', {name: /Show trace/})).toBeVisible()
     await settled()
 
+    const foldedTrace = traceHeight(viewport.element())
     const collapsed = readThreadGeometry(viewport.element(), replyTurnIndex)
-    const collapsedWritten = reportGeometry('the same run after the trace collapsed to its summary row', collapsed)
+    const collapsedWritten = reportGeometry(
+      `the reader collapsed it, trace now ${Math.round(foldedTrace)}px, shrank ${Math.round(openTrace - foldedTrace)}px`,
+      collapsed,
+    )
+    expectTheFoldShrankTheRow(collapsedWritten, openTrace - foldedTrace)
     expectNoVoidBelowTheReply(collapsedWritten, collapsed)
     await expect.element(latest).toBeDisabled()
   })
@@ -298,7 +328,8 @@ describe('a reader who reaches the end of the thread', () => {
     ).join('\n')
     const connection = storyConnection({
       chunks: [
-        ...createReasoningChunks('Searching the codebase'),
+        ...createReasoningChunks(longReasoning('Searching'), 'story-reasoning-a'),
+        ...createReasoningChunks(longReasoning('Confirming'), 'story-reasoning-b'),
         ...createToolCallChunks('shell', {command: 'grep -rn "resolveEveryStep" packages/'}, {result: output}),
         ...createTextChunks(`${TOOL_OUTPUT_LINES} call sites, all in generated steps.`),
       ],
@@ -315,8 +346,13 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(running).not.toBeInTheDocument()
     await settled()
 
+    const openTrace = traceHeight(viewport.element())
     const finished = readThreadGeometry(viewport.element(), lastRenderedIndex(viewport.element()))
-    const finishedWritten = reportGeometry('the run finished on its own, trace still open on the newest turn', finished)
+    const finishedWritten = reportGeometry(
+      `the run finished on its own, trace open at ${Math.round(openTrace)}px on the newest turn`,
+      finished,
+    )
+    expectTheTraceRenderedTall(finishedWritten, openTrace)
     expectLandedOnTheEnd(finishedWritten, finished)
     expectNoVoidBelowTheReply(finishedWritten, finished)
 
@@ -326,8 +362,13 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(running).not.toBeInTheDocument()
     await settled()
 
+    const foldedTrace = traceHeight(viewport.element())
     const folded = readThreadGeometry(viewport.element(), lastRenderedIndex(viewport.element()))
-    const foldedWritten = reportGeometry('the measured-tall trace folded away with no reader input', folded)
+    const foldedWritten = reportGeometry(
+      `it folded away unasked, trace now ${Math.round(foldedTrace)}px, shrank ${Math.round(openTrace - foldedTrace)}px`,
+      folded,
+    )
+    expectTheFoldShrankTheRow(foldedWritten, openTrace - foldedTrace)
     expectLandedOnTheEnd(foldedWritten, folded)
     expectNoVoidBelowTheReply(foldedWritten, folded)
   })
