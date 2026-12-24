@@ -20,6 +20,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const HEADLINE = '1:12'
   const CARDS: readonly string[] = ['1:14', '1:53', '1:96']
   const EVERY_ROW = 1000
+  const DESIGN_WIDTH = 390
   const PAGE_PLUGIN = '@internal/plugin-page'
   const NOTHING = 0
   const ALPHA_OF_A_PIXEL = 3
@@ -63,8 +64,14 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     pictures: PicturedSchema,
   })
 
+  const EvaluatedSchema = z.looseObject({
+    width: z.number().int().positive(),
+    unevaluable: z.array(z.looseObject({key: z.string().min(1), reason: z.string().min(1)})),
+  })
+
   const CheckedSchema = z.looseObject({
     departures: z.array(GroupSchema),
+    evaluated: z.array(EvaluatedSchema),
     pairing: z.string().min(1),
     pixelsPage: z.string().nullable(),
     pixelsDesign: z.string().nullable(),
@@ -185,6 +192,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       `const checked = await external_design_check(${JSON.stringify(asked)})`,
       `const cards = ${JSON.stringify(CARDS)}`,
       'return {',
+      '  evaluated: checked.intervals.map((one) => ({width: one.width, unevaluable: one.unevaluable})),',
       '  departures: checked.departures.map((group) => ({',
       '    kind: group.cause.kind,',
       '    keys: [...new Set(group.seen.map((departure) => departure.design.key))],',
@@ -272,6 +280,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.unreached).toEqual([{door: SOURCE_PAIRING, reason: expect.any(String)}])
 
       const checked = await readCheck(journey)
+      expect(checked.evaluated).toEqual([{width: DESIGN_WIDTH, unevaluable: []}])
       expect(checked.departures).toEqual([])
       expect(checked.pairing).not.toBe('unpaired')
       expect(checked.pixelsDesign).toEqual(expect.any(String))
