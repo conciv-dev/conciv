@@ -56,6 +56,69 @@ Named for what a person does, not for a function:
   the answer names the door and the reason rather than going quiet.
 - **An agent can drive it without having written it.** The honest test of a tool meant for agents.
 
+## How a journey is actually written, researched rather than assumed
+
+The first draft of this document described journeys in the abstract and left the hard question open: with
+only the Figma side recorded, what drives the page side? The answer is that **the harness already exists**
+and no new kind of test has to be invented.
+
+`e2e/` holds one Playwright suite per consumer app, and `@internal/e2e-utils` already exports every piece
+the page side needs:
+
+| export                                    | what it does                                                                        |
+| ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| `config.ts` — `harnessMatrixConfig`       | starts a real dev server on a port, cold or warm                                    |
+| `login.ts` — `magicLink(engine, pageUrl)` | returns `<url>#conciv_otp=<code>`; opening it **is** the widget login               |
+| `widget.ts`                               | drives the widget in the page                                                       |
+| `dev-endpoint.ts`                         | finds the running engine                                                            |
+| `fixtures.ts`                             | the `test` and `expect` a suite imports, with the page already served and signed in |
+
+A suite is four lines of config:
+
+```ts
+import {harnessMatrixConfig} from '@internal/e2e-utils/config'
+export default await harnessMatrixConfig({
+  dir: import.meta.dirname,
+  command: (port, coldStart) => `node_modules/.bin/vite --port ${port} --strictPort ${coldStart}`,
+})
+```
+
+and a journey is an ordinary Playwright test against the real thing:
+
+```ts
+import {expect, test} from '@internal/e2e-utils/fixtures'
+
+test.describe('a departure is found and shown', () => {
+  test('the check names the node and hands back a difference image', async ({page}) => {
+    // call design_get / design_check through the tools, assert on what they said
+  })
+})
+```
+
+So the work is a new suite beside `e2e/harnesses`, pointed at `apps/examples/design-playground`, not a new
+harness. Everything I spent an hour doing by hand today — minting the OTP, a persistent browser profile,
+waiting for `state: "visible"` — is `magicLink` plus the shared fixture.
+
+### The two things that are genuinely new
+
+1. **Calling the design tools from a Playwright test.** The existing suites drive the widget's UI; a design
+   journey drives the plugin's tools. The route is the same one an agent uses — the sandbox in the page, or
+   the CLI with `CONCIV_PORT` — and which of the two is cleaner from inside Playwright is the one open
+   question worth prototyping before committing to the plan.
+2. **A Figma source that is not a recording of our own reading.** Keep the MCP answers as they are today —
+   `get_design_context.json`, `get_metadata.json`, `get_variable_defs.json` are Figma's own payloads — and
+   serve them from a stub door, so the design is fixed and everything downstream of it is produced fresh.
+   This is the part that stays a fixture, and the only part.
+
+### What this buys that 417 replayed cases did not
+
+Every defect shipped today would have been caught by journey one alone, because each of them produced a
+wrong **answer** while every replayed assertion still passed:
+
+- the stale pairing: the journey asks twice across a code change and reads what the second answer says
+- the 1024 clamp and the width guard: the journey asserts a difference image exists and is not an empty mask
+- the per-interval repeat: the journey counts what one real page answers, where a corpus has one interval
+
 ## What must survive, and it is one thing
 
 The thesis harness (`test/it/design-thesis.it.test.ts`, 14 cases) is the only instrument that caught a bad
