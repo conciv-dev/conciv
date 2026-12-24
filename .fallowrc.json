@@ -1070,6 +1070,8 @@
     "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}",
     "packages/harness/test/fixtures/acp/agent.mjs",
     "packages/oxlint-plugin/test/fixtures/no-color-literal/*.css",
+    "packages/plugins/design-experimental/test/e2e/scenarios/*.tsx",
+    "packages/plugins/design-experimental/test/utils/figma-fixture-source.ts",
     "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts"
   ],
   "framework": [
