@@ -1,3 +1,4 @@
+import type {BundlerHook} from '../hooks.js'
 import type {ExperimentalGenerateApi} from './generate.js'
 import type {RpcCallOptions} from '@conciv/client'
 import type {PluginInfo} from '@conciv/client'
@@ -73,6 +74,24 @@ export type Cleanup = () => Promise<void> | void
 
 export interface Plugin {
   readonly id: string
+  /**
+   * The plugin's bundler side, from `defineBundlerHook`. Its `transform`, `resolveId` and `load` run in Node, inside
+   * the bundler; the function it hands to `ctx.inject` runs in the host page's own module graph, before the app's code
+   * and before React, for page-wide hooks that must exist before the host page's own code reads them. The build lifts
+   * that function out of this file into the half the page loads, and the runtime never calls the value. `enforce`
+   * orders the injected functions as Vite orders plugins: every `pre`, then those without, then every `post`.
+   *
+   * @example
+   * ```ts
+   * export default Plugin.define({
+   *   id: "deploy",
+   *   hooks: defineBundlerHook((ctx) => ctx.inject(() => void install())),
+   *   async setup(ctx) {},
+   * })
+   * ```
+   */
+  readonly hooks?: BundlerHook
+  readonly enforce?: 'pre' | 'post'
   readonly setup: (context: Context) => Promise<Cleanup | void> | Cleanup | void
 }
 

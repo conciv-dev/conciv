@@ -3,6 +3,16 @@ export type {PluginOptions} from '@conciv/protocol/options'
 export type {AssertInput} from './permission.js'
 export type {StorageEntry, StorageScanOptions, StorageScanResult} from './storage.js'
 export * as Plugin from './promise/plugin.js'
+export {defineBundlerHook} from './hooks.js'
+export type {
+  BundlerHook,
+  BundlerHookContext,
+  BundlerHookDeclaration,
+  BundlerLoad,
+  BundlerResolveId,
+  BundlerTransform,
+  InjectedContext,
+} from './hooks.js'
 
 export * as Agent from '@conciv/protocol/schema/agent'
 export * as Credential from '@conciv/protocol/schema/credential'

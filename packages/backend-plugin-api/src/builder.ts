@@ -416,6 +416,7 @@ async function buildBundle(bundle: BundleBuild, splits: boolean): Promise<readon
 interface Engine {
   readonly code: string
   readonly file: string
+  readonly lifted: boolean
 }
 
 interface Halves {
@@ -454,7 +455,10 @@ async function builtHalves(options: {
   const page = pageHooksSource(code, {lang, id, exported: true})
   const inline = pageHooksSource(code, {lang, id})
 
-  if (page === undefined || inline === undefined) return undefined
+  if (page === undefined || inline === undefined)
+    throw new Error(
+      `${named(root, engine)} declares hooks that inject on the host page, and the build could not lift them into ${named(root, hooksFile)}`,
+    )
 
   const bundlerFile = halfFile(outDir, 'bundlerHalf')
 
@@ -521,16 +525,15 @@ function builtinRoots(cwd: string): readonly string[] {
   })
 }
 
-function definitionIn(root: string): Engine | undefined {
-  const directory = path.join(root, DEFINITION_DIR)
-
+function definitionIn(directory: string): Engine | undefined {
   if (!existsSync(directory)) return undefined
 
   for (const name of readdirSync(directory)) {
     const file = path.join(directory, name)
     const code = isScriptName(name) ? readSource(file) : undefined
 
-    if (code !== undefined && code.includes(MARKER) && declaresBundlerHook(code, readLang(file))) return {code, file}
+    if (code !== undefined && code.includes(MARKER) && declaresBundlerHook(code, readLang(file)))
+      return {code, file, lifted: false}
   }
 
   return undefined
@@ -552,12 +555,16 @@ function carriedBuiltin(cwd: string): Engine | undefined {
   if (!carriesTheBuiltins(cwd)) return undefined
 
   for (const root of builtinRoots(cwd)) {
-    const found = definitionIn(root)
+    const found = definitionIn(path.join(root, DEFINITION_DIR))
 
     if (found !== undefined) return found
   }
 
   return undefined
+}
+
+function diskDefinition(entry: string): Engine | undefined {
+  return carriedBuiltin(process.cwd()) ?? definitionIn(path.dirname(entry))
 }
 
 function writeArtefact(file: string, source: string): void {
@@ -582,6 +589,40 @@ function writeBundle(chunks: readonly OutputChunk[], outFile: string): void {
 
   writeArtefact(`${outFile}.manifest.json`, chunkManifest(chunks))
   writeArtefact(path.join(outDir, `${path.basename(outFile, '.cjs')}.d.cts`), typesSource(outFile))
+}
+
+interface Emission {
+  readonly entry: string
+  readonly outFile: string
+}
+
+function emissionRoot(emission: Emission, engine: Engine | undefined): string {
+  return path.resolve(path.dirname(engine?.file ?? emission.entry), '..')
+}
+
+async function emitHalves(emission: Emission, engine: Engine | undefined): Promise<void> {
+  const cwd = process.cwd()
+  const outDir = path.dirname(emission.outFile)
+  const carried = isBuiltinPackage(cwd)
+  const root = emissionRoot(emission, engine)
+  const halves = engine === undefined || carried ? undefined : await builtHalves({root, outDir, engine})
+
+  if (halves === undefined) {
+    if (!carried) dropStaleHalves(outDir)
+  } else if (carriesTheBuiltins(cwd)) writePageHalves(outDir, halves)
+  else writeHalves(outDir, halves)
+}
+
+async function emitArtefacts(emission: Emission, engine: Engine | undefined): Promise<void> {
+  const {entry, outFile} = emission
+
+  await emitHalves(emission, engine)
+
+  if (readSource(entry) === undefined) return
+
+  const root = emissionRoot(emission, engine)
+
+  writeBundle(await buildBundle({root, entry, outFile}, engine?.lifted === true), outFile)
 }
 
 const EXPERIMENTAL_EXPORT = './plugin-experimental'
@@ -701,28 +742,16 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
           `${named(cwd, already.file)} and ${named(cwd, file)} both declare a plugin's ${MARKER}, and a plugin has one engine definition`,
         )
 
-      found.engine = {code, file}
+      found.engine = {code, file, lifted: true}
 
       const lifted = engineWithoutHooks({code, lang})
 
       return lifted === undefined ? undefined : {code: lifted, map: null}
     },
-    async buildEnd() {
-      const cwd = process.cwd()
-      const engine = found.engine ?? carriedBuiltin(cwd)
-      const root = path.resolve(path.dirname(engine?.file ?? entry), '..')
-      const outDir = path.dirname(outFile)
-      const carried = isBuiltinPackage(cwd)
-      const halves = engine === undefined || carried ? undefined : await builtHalves({root, outDir, engine})
-
-      if (halves === undefined) {
-        if (!carried) dropStaleHalves(outDir)
-      } else if (carriesTheBuiltins(cwd)) writePageHalves(outDir, halves)
-      else writeHalves(outDir, halves)
-
-      if (readSource(entry) === undefined) return
-
-      writeBundle(await buildBundle({root, entry, outFile}, found.engine !== undefined), outFile)
+    buildStart: () => emitHalves({entry, outFile}, diskDefinition(entry)),
+    buildEnd: () => emitArtefacts({entry, outFile}, found.engine ?? diskDefinition(entry)),
+    vite: {
+      configureServer: () => emitArtefacts({entry, outFile}, diskDefinition(entry)),
     },
   }
 })

@@ -54,6 +54,7 @@
     "@conciv/app": "workspace:^",
     "@conciv/backend": "workspace:^",
     "@conciv/backend-defaults": "workspace:^",
+    "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/cli": "workspace:^",
     "@conciv/client": "workspace:^",
     "@conciv/errors": "workspace:*",
@@ -107,6 +108,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 27
+    "testBudget": 29
   }
 }

@@ -1,8 +1,9 @@
 import {FSUtil} from '../../util/fs-util.js'
 import {Effect, Option} from 'effect'
 import path from 'path'
+import {sourcePluginDirs} from '@conciv/types/plugin-layout'
 
-export const names = ['plugin', 'plugins'] as const
+export const names = sourcePluginDirs
 
 export const discover = Effect.fn('PluginSourceDirectory.discover')(function* (
   fs: FSUtil.Interface,

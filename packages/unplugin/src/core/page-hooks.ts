@@ -52,22 +52,23 @@ export function concivPrelude(
   context: {readonly root: string; readonly framework: UnpluginContextMeta['framework']},
 ): UnpluginOptions {
   const {root, framework} = context
-  const files = pageHooksFiles(plugins, root)
+  const asked: {files: Promise<readonly Hooks[]> | undefined} = {files: undefined}
+  const files = () => (asked.files ??= pageHooksFiles(plugins, root))
   const claims = (id: string) => isAppModule(id, root)
   const specifier = (hooks: Hooks) =>
     RESOLVING_FRAMEWORKS.includes(framework) ? hooks.file : hooksModuleId(hooks.file)
-  const asked = async (id: string): Promise<Hooks | undefined> =>
-    asksForHooks(id) ? (await files).find((hooks) => hooksModuleId(hooks.file) === id) : undefined
+  const askedFor = async (id: string): Promise<Hooks | undefined> =>
+    asksForHooks(id) ? (await files()).find((hooks) => hooksModuleId(hooks.file) === id) : undefined
   const transform = async (code: string, id: string) => {
     if (!claims(id)) return null
 
-    const injected = addPrelude(code, (await files).map(specifier))
+    const injected = addPrelude(code, (await files()).map(specifier))
 
     return injected === code ? null : injected
   }
-  const resolveId = async (id: string) => ((await asked(id)) === undefined ? null : id)
+  const resolveId = async (id: string) => ((await askedFor(id)) === undefined ? null : id)
   const load = async (id: string) => {
-    const hooks = await asked(id)
+    const hooks = await askedFor(id)
 
     return hooks === undefined ? null : servedSource(hooks.file)
   }

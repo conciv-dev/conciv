@@ -2,6 +2,8 @@ export const widgetPackage = '@conciv/app'
 
 export const publishedOutDir = 'dist'
 
+export const sourcePluginDirs = ['plugin', 'plugins'] as const
+
 export const engineArtefacts = {
   server: 'index.js',
   rpc: 'rpc.js',

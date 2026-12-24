@@ -124,12 +124,13 @@ export async function transformDeclared(
   return current === code ? null : current
 }
 
-export function concivBundlerHooks(files: Promise<readonly BundlerHooks[]>): UnpluginOptions {
-  const declared = files.then(declaredHooks)
+export function concivBundlerHooks(files: () => Promise<readonly BundlerHooks[]>): UnpluginOptions {
+  const asked: {declared: Promise<readonly Declared[]> | undefined} = {declared: undefined}
+  const declared = () => (asked.declared ??= files().then(declaredHooks))
   const failed = new Set<string>()
-  const live = async () => (await declared).filter((plugin) => !failed.has(plugin.name))
+  const live = async () => (await declared()).filter((plugin) => !failed.has(plugin.name))
 
-  const transform = async (code: string, id: string) => transformDeclared(await declared, failed, code, id)
+  const transform = async (code: string, id: string) => transformDeclared(await declared(), failed, code, id)
 
   const resolveId = async (source: string, importer: string | undefined) => {
     for (const plugin of await live())

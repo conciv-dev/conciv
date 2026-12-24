@@ -30,6 +30,7 @@
     "tailwindcss": "catalog:"
   },
   "devDependencies": {
+    "@conciv/backend-plugin-api": "workspace:*",
     "@internal/e2e-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@playwright/test": "catalog:",
@@ -50,6 +51,6 @@
     ]
   },
   "conciv": {
-    "testBudget": 1
+    "testBudget": 2
   }
 }

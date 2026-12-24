@@ -1,5 +1,6 @@
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
 import {engineArtefacts, publishedEnginePath} from '@conciv/types/plugin-layout'
 import {importModule, resolveModule} from './util/runtime-import.js'
@@ -52,6 +53,19 @@ export async function resolve(input: Target): Promise<Entrypoints> {
     rpc: await entry(['rpc']),
     experimental: experimental && /\.c?js$/.test(experimental) ? experimental : undefined,
   }
+}
+
+const HOOKS_DECLARATION = /\bhooks\s*:\s*defineBundlerHook\s*\(/u
+
+export async function declaresHooks(target: Target): Promise<boolean> {
+  const {server} = await resolve(target)
+  const source = server === undefined ? undefined : await readSource(fileURLToPath(server))
+
+  return source !== undefined && HOOKS_DECLARATION.test(source)
+}
+
+function readSource(file: string): Promise<string | undefined> {
+  return readFile(file, 'utf8').catch(() => undefined)
 }
 
 export function load(entrypoint: string): Promise<unknown> {
