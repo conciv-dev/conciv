@@ -261,10 +261,50 @@ separately published package in `node_modules`: nothing in the user's graph impo
 `isAppModule` (`packages/unplugin/src/core/page-hooks.ts`) excludes `node_modules` on purpose, so our transform never
 sees it. There is no file in the user's project to hang the query on.
 
-The names of these files, and the directory a published plugin keeps them in, are declared once in
-`@conciv/types/plugin-layout` and derived everywhere else, including the specifier a half uses for its sibling. The
-halves were called `runtime-entry*.js` until that declaration existed; quoted output further down this file predates
-the rename.
+A file therefore exists. Three ways to avoid _naming_ it were measured on 2026-12-25, after the question was asked a
+third time, and two of them fail.
+
+**Could the half live inside `plugin-experimental.cjs`, which the plugin already publishes as
+`./plugin-experimental`?** No. In `packages/plugins/viewport/dist`, `page-half.js` is 113,802 bytes and imports
+nothing (`grep -c '^import\|require('` answers 0), while `plugin-experimental.cjs` is 677 bytes and requires
+`@conciv/frontend-plugin-api`, `@conciv/frontend-plugin-api/page`, `solid-js`, `solid-js/store`, `solid-js/web` and
+`zod`. That is exactly the set the page half's own build refuses, by `PROVIDED_RUNTIMES` and `CONCIV_RUNTIMES` in
+`emit/half-build.ts`: the half is imported by the **host page's** bundler, so delivering it inside that bundle would
+pull Solid, zod and the plugin API into the host page's own graph, which is the second-instance failure those refusals
+exist to prevent. Reading the half out of the bundle instead of importing it cannot be done by loading it either -
+`node -e "require('./dist/plugin-experimental.cjs')"` dies with `Client-only API called on the server side` - so
+extraction would mean parsing a minified CJS bundle in the host's config, and the half would no longer be the text its
+own refusing build produced.
+
+**Could the unplugin resolve the half as a published subpath, `import('<plugin>/page-half')`, instead of guessing a
+path?** It was built and withdrawn, because the mechanism that would carry the name writes into a source file. The
+claim this started from - that `experimentalExports` contributes `./plugin-experimental` and so an author writes no
+packaging - is false: `git log -S '"./plugin-experimental"' -- packages/plugins/viewport/package.json` answers the
+feature commit that added the viewport plugin, so that entry is **hand-written and committed**, and
+`experimentalExports` contributes nothing there because viewport's `tsdown.config.ts` sets no `exports`. Of the
+plugins in this repo only three generate exports, and neither of the two that declare `hooks` is among them.
+
+Turning generation on is one line, and it is cheap for one plugin and not for another: with `exports: true` added,
+`@conciv/plugin-viewport`'s manifest gained exactly the two subpath lines and nothing else, and the write is
+idempotent - a rebuild from a deleted `dist` left the file byte-identical. But `@internal/plugin-page` had its whole
+`exports` map rewritten into a different shape. And in both cases the build **edits `package.json` in the working
+tree**: a clean checkout that lacks the generated entries is dirtied by its first build, and the author commits the
+result. So contributing `./page-half` this way does put the halves into a plugin's published manifest, as committed
+source, which is what it was meant to avoid. A build that dirties the working tree is also its own problem, worth
+knowing about `exports: true` independently of this feature.
+
+So a folder plugin keeps a conventional filename because a folder has no resolver, and a published plugin keeps one
+because the only way to give it a resolvable name is to write that name into its manifest. The convention is the
+answer everywhere, and both packages spelling `page-half.js` is the whole of the cost.
+
+**Could the shared name live in a non-published `@internal/*` package?** It could, and it did not need to. What made
+these names public API was `@conciv/types` being published, not their being shared; `@conciv/types/plugin-layout` was
+deleted for that reason, and each package now writes down the filenames it uses, in the module that uses them. Two
+packages spelling `page-half.js` is a convention, and so far it costs nothing: every suite and all four hosts pass
+with no coordination beyond that. If it ever bites, an internal package is the place, not a published one.
+
+The halves were called `runtime-entry*.js` until the names settled; quoted output further down this file predates the
+rename.
 
 Which artifact exists for whom, measured against what the engine actually asks for
 (`Host.resolve` answers `server`, `rpc` and `experimental` only, `packages/backend-app-api/src/core/plugin/module.ts`):
