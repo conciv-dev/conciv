@@ -120,6 +120,14 @@ Three were considered, in this order, and the first two were dropped in conversa
   the line. The cost is ordering, not tokens, and the lever if it ever bites is `pinned`. Kept, because an agent
   that cannot see `page_click` cannot be told that a dev server is running and where to open a page — which is how
   `ReferenceError` reached a user in the first place.
+- Where an agent is told a family needs a page, before it calls one: the inventory renders one line per namespace,
+  `- <name> (N tools) // <description>` (`namespaceLine`, `core/codemode/catalog.ts:167`), and a tool's own summary
+  is only the first line of its description. So the namespace line is the only carrier of the trait, and it is the
+  right one — repeating it across 43 summaries would spend the budget on one sentence. `page` states it ("Each acts
+  in one browser tab of the session; browser_tabs.list lists them") and `viewport` states it ("in their tab").
+  A namespace that mixes both kinds cannot state it in one breath, which is a thing to write deliberately rather
+  than discover: `tanstack` described only its three pageless tools and was silent about the thirteen that drive a
+  page.
 - Nothing is refused up front for want of a page. The unnamed run offers every capability; a tool that needs a page
   refuses from inside, through its own `get`. `whiteboard_canvas_export` asks inside its `png` branch and not its
   `json` branch, and the canvas tools keep asserting a room, which is the fact they actually wait on.
