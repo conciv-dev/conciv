@@ -23,7 +23,6 @@ import {readMcpStyles, type McpStyles} from './mcp-context.js'
 import {variableKey} from './mcp-facts.js'
 import {pickShape, readMcpDesign} from './mcp-fom.js'
 import {readMcpShapes} from './mcp-metadata.js'
-import {refName} from './figma-api.js'
 import {FIGMA_DESKTOP_DOOR, readCallBound, type FigmaMcp, type McpTool} from './mcp-server.js'
 
 const CONTEXT_FILE = 'the design context the Figma desktop server sent'
@@ -186,40 +185,20 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
     return keepServed(keepUnread(design.tree, coded.unread === null ? NOTHING_UNREAD : [coded.unread]), FRESHLY_READ)
   })
 
-const readShot = (raw: string, statedWidth: number): Shot | null => {
-  const bytes = new Uint8Array(Buffer.from(raw, 'base64'))
-  const size = readPngSize(bytes)
-  return size === null ? null : {bytes, width: size.width, height: size.height, scale: size.width / statedWidth}
-}
+const readPicture = (parts: readonly string[]): Omit<Shot, 'scale'> | null =>
+  parts.flatMap((part) => {
+    const bytes = new Uint8Array(Buffer.from(part, 'base64'))
+    const size = readPngSize(bytes)
+    return size === null ? [] : [{bytes, width: size.width, height: size.height}]
+  })[0] ?? null
 
 const sayCapped = (input: {readonly shot: Shot; readonly statedWidth: number; readonly scale: number}): string =>
-  `it exported the node ${String(input.shot.width)} pixels wide where the frame it states is ${String(input.statedWidth)} wide at ${String(input.scale)}x, so this door fits a node to a ceiling of its own rather than the scale this call asked for`
+  `it exported the node ${String(input.shot.width)} by ${String(input.shot.height)} pixels where the frame it states is ${String(input.statedWidth)} wide at ${String(input.scale)}x, which is ${String(input.shot.scale)}x, and get_screenshot takes nothing that lifts that ceiling: this door fits a node to a ceiling of its own, and a picture at that ceiling is of another layout than the page it would be compared against`
 
 const capped = (input: {readonly shot: Shot; readonly statedWidth: number; readonly scale: number}): string | null => {
   const {scale, shot, statedWidth} = input
   return Math.abs(shot.width - statedWidth * scale) <= ONE_PIXEL ? null : sayCapped({shot, statedWidth, scale})
 }
-
-const atItsOwnCeiling = (input: {
-  readonly ref: DesignRef
-  readonly shot: Shot
-  readonly asked: number
-  readonly reason: string
-}): Effect.Effect<Exported> =>
-  Effect.as(
-    Log.warn(
-      'design asked a Figma door for a design node at one scale and it exported at another, the picture stands at the scale it came back at',
-      {
-        door: FIGMA_DESKTOP_DOOR,
-        ref: refName(input.ref),
-        asked: input.asked,
-        exported: input.shot.scale,
-        width: input.shot.width,
-        reason: input.reason,
-      },
-    ),
-    {shot: input.shot},
-  )
 
 const shootDesign = (mcp: FigmaMcp, input: Parameters<DesignSource['shoot']>[0]): Effect.Effect<Exported> => {
   const unreached = (reason: string) =>
@@ -229,12 +208,11 @@ const shootDesign = (mcp: FigmaMcp, input: Parameters<DesignSource['shoot']>[0])
   if (statedWidth === null || statedWidth <= NO_WIDTH) return unreached(UNSCALED)
   return mcp.call('get_screenshot', readNodeId(input.ref)).pipe(
     Effect.flatMap((answered) => {
-      const shot = readShot(answered[0] ?? '', statedWidth)
-      if (shot === null) return unreached(NOT_A_PNG)
+      const picture = readPicture(answered)
+      if (picture === null) return unreached(NOT_A_PNG)
+      const shot: Shot = {...picture, scale: picture.width / statedWidth}
       const ceiling = capped({shot, statedWidth, scale: input.scale})
-      return ceiling === null
-        ? Effect.succeed<Exported>({shot})
-        : atItsOwnCeiling({ref: input.ref, shot, asked: input.scale, reason: ceiling})
+      return ceiling === null ? Effect.succeed<Exported>({shot}) : unreached(ceiling)
     }),
     Effect.catch((cause) => unreached(cause.message)),
     Effect.timeoutOrElse({duration: input.deadline.ms, orElse: () => unreached(LATE)}),

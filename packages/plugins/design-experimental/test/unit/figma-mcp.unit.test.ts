@@ -16,6 +16,7 @@ import {
   documentRootMcp,
   emptyContextMcp,
   picturingMcp,
+  picturingMcpThatSpeaksFirst,
   recordedMcp,
   shapedContextMcp,
   silentContextMcp,
@@ -302,7 +303,7 @@ describe('the Figma desktop server is a second design source', () => {
     expect(tree.root.key).toBe('2423:2754')
   })
 
-  it('answers its own picture at the scale that picture covers the stated frame at rather than at the scale it was asked for, and stands unreached where no stated width fixes that scale, which is where the REST API answers instead', async () => {
+  it('stands unreached where it clamped the picture to a ceiling of its own, which is where the door that honours a scale answers instead, and the same where no stated width fixes a scale at all', async () => {
     const capped = await Effect.runPromise(
       mcpDesignSource(picturingMcp()).shoot({
         ref: button,
@@ -314,8 +315,38 @@ describe('the Figma desktop server is a second design source', () => {
 
     expect(
       capped,
-      'a picture one pixel wide is not a frame 120 wide at 1x, so the door states the scale it did export at and the page is the side that comes down to it',
-    ).toMatchObject({shot: {width: 1, height: 1, scale: ONE_TO_ONE / DRAWN_WIDER}})
+      'a picture one pixel wide is not a frame 120 wide at 1x, and get_screenshot takes nothing that asks for the frame, so the door is stated unreached rather than answering a picture of another layout',
+    ).toEqual({
+      unreached: {door: FIGMA_DESKTOP_DOOR, reason: expect.stringContaining('ceiling of its own')},
+    })
+
+    const instead = await Effect.runPromise(
+      localFirst(mcpDesignSource(picturingMcp()), restSource, FIGMA_DESKTOP_DOOR).shoot({
+        ref: button,
+        scale: ONE_TO_ONE,
+        statedWidth: DRAWN_WIDER,
+        deadline: SHOT_DEADLINE,
+      }),
+    )
+
+    expect(
+      instead,
+      'a clamped picture is what the REST API is reached for, so a region the desktop door caps is still compared at one scale',
+    ).toEqual({shot: restShot})
+
+    const besideItsWords = await Effect.runPromise(
+      mcpDesignSource(picturingMcpThatSpeaksFirst()).shoot({
+        ref: button,
+        scale: ONE_TO_ONE,
+        statedWidth: AS_PICTURED,
+        deadline: SHOT_DEADLINE,
+      }),
+    )
+
+    expect(
+      besideItsWords,
+      'the door sends words of its own beside the image, so the picture is the part of the reply that decodes as a PNG rather than the first part of it',
+    ).toMatchObject({shot: {width: 1, height: 1, scale: ONE_TO_ONE}})
 
     const unscaled = await Effect.runPromise(
       mcpDesignSource(picturingMcp()).shoot({
