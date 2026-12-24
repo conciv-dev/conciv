@@ -21,7 +21,7 @@ import {RegionSchema, type DesignRef, type Region} from '../../src/tools/schemas
 import {corpusDesignSource} from '../utils/corpus/design-source.js'
 import {heldToTheRatchet} from '../utils/grade/ratchet.js'
 import {loadRecordedShotShortened} from '../utils/corpus/corpus.js'
-import {pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
+import {AS_IT_WAS_RECORDED, pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
 import {
   AGREEING_RADIUS,
   baselineDesign,
@@ -673,6 +673,8 @@ describe('the check compares a page region with a design node of another height 
         target: TARGET,
         fom: null,
         dom: pageWhoseRegionIs(TARGET.key, {x: 0, y: 0, w: RECORDED_SIDE, h: SHOT_HEIGHT}),
+        laidOutAt: RECORDED_SIDE,
+        put: AS_IT_WAS_RECORDED,
         revision: '1',
         pairs: NO_PAIRS,
         tolerances: MEASURED_TOLERANCES,

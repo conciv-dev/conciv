@@ -26,6 +26,38 @@ const readingOfThePageItself = (readings: readonly Measured[]): Measured | null 
 const atTheWidthItStates = (input: {readonly region: number; readonly stated: number}): boolean =>
   Math.round(input.region) === Math.round(input.stated)
 
+export type PutAtTheWidth =
+  | {readonly put: 'stated'}
+  | {readonly put: 'another'; readonly reason: string}
+  | {readonly put: 'unasked'; readonly reason: string}
+
+export type Picture = {
+  readonly reading: Measured | null
+  readonly put: PutAtTheWidth
+}
+
+const AT_THE_WIDTH: PutAtTheWidth = {put: 'stated'}
+
+const NO_WIDTH_STATED: PutAtTheWidth = {
+  put: 'unasked',
+  reason: 'the design region states no width, so the page was never asked to be put at one',
+}
+
+const sayItCouldNotAsk = (input: {readonly stated: number; readonly cause: string}): PutAtTheWidth => ({
+  put: 'another',
+  reason: `design could not ask what width this page is shown at, so it could not put it at the ${String(input.stated)} the design states and pictured the page as it stands: ${input.cause}`,
+})
+
+const sayItCouldNotPut = (input: {readonly stated: number; readonly cause: string}): PutAtTheWidth => ({
+  put: 'another',
+  reason: `design could not put this page at the ${String(input.stated)} the design states, so it pictured the page as it stands: ${input.cause}`,
+})
+
+const sayItCouldNotReadItThere = (stated: number): PutAtTheWidth => ({
+  put: 'another',
+  reason: `design put this page at the ${String(stated)} the design states and could not read it there, so the boxes of this answer are of the reading taken before it was put there`,
+})
+
 export type Picturing = {
   readonly session: CallerSession
   readonly page: PageRef
@@ -65,12 +97,14 @@ export const picturedAtTheWidthTheDesignStates = <A, R>(input: {
   readonly at: Picturing
   readonly stated: number | null
   readonly live: Measured | null
-  readonly take: (pictured: Measured | null) => Effect.Effect<A, never, R>
+  readonly take: (pictured: Picture) => Effect.Effect<A, never, R>
 }): Effect.Effect<A, never, R | PageWidths | Measurer> =>
   Effect.gen(function* pictureIt() {
     const {at, live, stated} = input
     const region = live?.dom.root.box.w ?? null
-    if (stated === null || (region !== null && atTheWidthItStates({region, stated}))) return yield* input.take(live)
+    if (stated === null) return yield* input.take({reading: live, put: NO_WIDTH_STATED})
+    if (region !== null && atTheWidthItStates({region, stated}))
+      return yield* input.take({reading: live, put: AT_THE_WIDTH})
     const widths = yield* PageWidths
     const held = yield* Effect.result(widths.read({session: at.session, page: at.page}))
     if (Result.isFailure(held)) {
@@ -79,7 +113,7 @@ export const picturedAtTheWidthTheDesignStates = <A, R>(input: {
         region: at.region.key,
         cause: held.failure.message,
       })
-      return yield* input.take(live)
+      return yield* input.take({reading: live, put: sayItCouldNotAsk({stated, cause: held.failure.message})})
     }
     const before: PageWidth = held.success
     const put = yield* Effect.result(
@@ -91,10 +125,16 @@ export const picturedAtTheWidthTheDesignStates = <A, R>(input: {
         region: at.region.key,
         cause: put.failure.message,
       })
-      return yield* input.take(live)
+      return yield* input.take({reading: live, put: sayItCouldNotPut({stated, cause: put.failure.message})})
     }
     return yield* Effect.ensuring(
-      Effect.flatMap(readAgainAt({at, width: stated}), (pictured) => input.take(pictured ?? live)),
+      Effect.flatMap(readAgainAt({at, width: stated}), (pictured) =>
+        input.take(
+          pictured === null
+            ? {reading: live, put: sayItCouldNotReadItThere(stated)}
+            : {reading: pictured, put: AT_THE_WIDTH},
+        ),
+      ),
       Effect.ignore(widths.put({session: at.session, page: at.page, size: before})),
     )
   })

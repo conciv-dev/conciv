@@ -3,7 +3,7 @@ import {Clock, Context, Effect} from 'effect'
 import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {deltaMachine} from '../check/delta-machine.js'
 import {readPixels} from '../check/pixels.js'
-import {picturedAtTheWidthTheDesignStates, type Picturing} from '../check/picture-width.js'
+import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
 import {readUnexplained} from '../check/unexplained.js'
 import {readStated, scoreAgreements} from '../check/stated-tree.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
@@ -154,17 +154,22 @@ const readingOfThePageItself = (readings: readonly Measured[]): Measured | null 
 
 const askPixels = (input: {
   readonly held: {readonly mapping: Mapping; readonly built: Tree<DomNode>; readonly tree: Tree<FomNode>} | null
-  readonly pictured: Measured | null
+  readonly pictured: Picture
   readonly region: Region
-}) => ({
-  region: input.region,
-  statedWidth: input.held === null ? null : statedWidth(input.held.tree, input.region),
-  revision: input.held?.mapping.revision ?? null,
-  target: input.held === null ? null : regionTarget(input.held.mapping, input.region),
-  dom: input.held === null ? null : (input.pictured?.dom ?? null),
-  fom: input.held?.tree ?? null,
-  pairs: input.held?.mapping.edges ?? NO_EDGES,
-})
+}) => {
+  const read = input.held === null ? null : input.pictured.reading
+  return {
+    region: input.region,
+    statedWidth: input.held === null ? null : statedWidth(input.held.tree, input.region),
+    revision: input.held?.mapping.revision ?? null,
+    target: input.held === null ? null : regionTarget(input.held.mapping, input.region),
+    dom: read?.dom ?? null,
+    laidOutAt: read?.width ?? null,
+    put: input.pictured.put,
+    fom: input.held?.tree ?? null,
+    pairs: input.held?.mapping.edges ?? NO_EDGES,
+  }
+}
 
 const readDeltas = (input: {
   readonly mapping: Mapping

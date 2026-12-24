@@ -44,6 +44,7 @@ import {
   type SideFrames,
 } from './image-levels.js'
 import {grownToHold, type Grew} from './outside.js'
+import type {PutAtTheWidth} from './picture-width.js'
 import type {Compare, Mask} from './renders.js'
 
 const SHOT: LookLevel = 'shot'
@@ -166,8 +167,15 @@ const sayScales = (input: {
 }): string =>
   `the page region is ${String(input.page.width)} by ${String(input.page.height)} pixels taken at ${roughly(input.pageScale)}x, and the design picture is ${String(input.design.width)} by ${String(input.design.height)} pixels of a frame that states ${String(input.statedWidth)} wide, which is ${roughly(input.designScale)}x; pixel n of one picture is not pixel n of the other, so the two were not compared`
 
-const sayThePageIsAtAnotherWidth = (input: {readonly region: number; readonly stated: number}): string =>
-  `the design frame states ${String(input.stated)} wide and the page renders this region ${String(Math.round(input.region))} wide, so the two pictures are of two layouts rather than of one layout at two scales: nothing was compared, and the two sides are kept apart. Put the page at ${String(input.stated)} and check again`
+const sayItWasPutThereAndLaidOutElsewhere = (input: {readonly stated: number; readonly laidOut: number}): string =>
+  `design put this page at the ${String(input.stated)} the design states and the page laid itself out ${String(Math.round(input.laidOut))} wide even so`
+
+const sayThePageIsAtAnotherWidth = (input: {
+  readonly laidOut: number
+  readonly stated: number
+  readonly put: PutAtTheWidth
+}): string =>
+  `the design frame states ${String(input.stated)} wide and the page is laid out ${String(Math.round(input.laidOut))} wide, so the two pictures are of two layouts rather than of one layout at two scales: nothing was compared, and the two sides are kept apart. ${input.put.put === 'stated' ? sayItWasPutThereAndLaidOutElsewhere({stated: input.stated, laidOut: input.laidOut}) : input.put.reason}`
 
 const sayTheDoorStatesAnotherScale = (input: {
   readonly picture: Shot
@@ -175,6 +183,28 @@ const sayTheDoorStatesAnotherScale = (input: {
   readonly read: number
 }): string =>
   `the page door states it took this picture at ${roughly(input.stated)}x and the picture is ${String(input.picture.width)} pixels wide, which over the box the reading states for this region is ${roughly(input.read)}x, so the picture’s own reading is what every page box here is scaled by`
+
+const whyTheTwoPicturesAreOfTwoThings = (input: {
+  readonly laidOut: number
+  readonly stated: number
+  readonly put: PutAtTheWidth
+  readonly page: Shot
+  readonly design: Shot
+  readonly pageScale: number
+  readonly designScale: number
+}): string | null => {
+  if (!atOneScale(input.laidOut, input.stated))
+    return sayThePageIsAtAnotherWidth({laidOut: input.laidOut, stated: input.stated, put: input.put})
+  if (!atOneScale(input.pageScale, input.designScale))
+    return sayScales({
+      page: input.page,
+      design: input.design,
+      statedWidth: input.stated,
+      pageScale: input.pageScale,
+      designScale: input.designScale,
+    })
+  return null
+}
 
 const sayUnframed = (input: {readonly picture: number; readonly box: number; readonly scale: number}): string =>
   `the picture of the page region is ${String(input.picture)} pixels wide while the reading the boxes come from makes it ${String(Math.round(input.box))} at the ${roughly(input.scale)}x the design was exported at, so those boxes name no part of this picture and nothing was cropped at them`
@@ -641,15 +671,17 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   readonly revision: Revision | null
   readonly target: Ref | null
   readonly dom: Tree<DomNode> | null
+  readonly laidOutAt: number | null
+  readonly put: PutAtTheWidth
   readonly fom: Tree<FomNode> | null
   readonly pairs: readonly Edge[]
   readonly tolerances: Tolerances
   readonly deadline: Deadline
 }) {
-  const {dom, region, revision, statedWidth, target} = input
+  const {dom, laidOutAt, region, revision, statedWidth, target} = input
   const at = {route: input.page.route, design: input.design.file, region: region.key}
   if (target === null || revision === null) return yield* said(nothingLooked({reason: UNPAIRED, at: region}), at)
-  if (dom === null) return yield* said(nothingLooked({reason: UNMIRRORED, at: region}), at)
+  if (dom === null || laidOutAt === null) return yield* said(nothingLooked({reason: UNMIRRORED, at: region}), at)
   const node = dom.byKey[target.key]
   if (node === undefined) return yield* said(nothingLooked({reason: UNRENDERED, at: target}), at)
   if (statedWidth === null || statedWidth <= NOTHING)
@@ -677,11 +709,15 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
         cause: sayTheDoorStatesAnotherScale({picture: page, stated: page.scale, read: pageScale}),
       },
     )
-  const uncomparable = !atOneScale(node.box.w, statedWidth)
-    ? sayThePageIsAtAnotherWidth({region: node.box.w, stated: statedWidth})
-    : !atOneScale(pageScale, designScale)
-      ? sayScales({page, design: shot, statedWidth, pageScale, designScale})
-      : null
+  const uncomparable = whyTheTwoPicturesAreOfTwoThings({
+    laidOut: laidOutAt,
+    stated: statedWidth,
+    put: input.put,
+    page,
+    design: shot,
+    pageScale,
+    designScale,
+  })
   const shownAt = uncomparable === null ? designScale : pageScale
   if (!atOneScale(page.width, node.box.w * shownAt))
     return yield* said(

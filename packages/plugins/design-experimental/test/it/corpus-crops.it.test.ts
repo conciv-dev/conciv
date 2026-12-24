@@ -9,7 +9,7 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {NO_CROP_TO_MEASURE} from '../../src/check/image-levels.js'
 import {readPixels} from '../../src/check/pixels.js'
-import {picturedAtTheWidthTheDesignStates} from '../../src/check/picture-width.js'
+import {picturedAtTheWidthTheDesignStates, type Picture, type PutAtTheWidth} from '../../src/check/picture-width.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
 import type {FomEffect, FomShadow, Measured} from '../../src/model/nodes.js'
@@ -27,11 +27,17 @@ import {celLayer} from '../../src/store/cel.js'
 import {imageStoreLayer} from '../../src/store/images.js'
 import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
 import type {SeenNode} from '../../src/store/seen.js'
+import {unreadable} from '../../src/measure/reading.js'
 import {corpusDesignSource} from '../utils/corpus/design-source.js'
 import {RegionSchema} from '../../src/tools/schemas.js'
 import {designWhoseRegionIs, pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
 
 describe('a crop names its own side: each side of a pair is cut at the box its own picture states for it', () => {
+  const AS_THE_TAB_STANDS = {
+    put: 'unasked',
+    reason: 'this run pictured the page as the tab stands and never asked it to be put at the width the design states',
+  } satisfies PutAtTheWidth
+
   const SIDE = 64
 
   const CHANNELS = 4
@@ -233,6 +239,8 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
           {x: NONE, y: NONE, w: SIDE, h: SIDE},
           placed.map((one) => ({key: one.key, box: one.inPage})),
         ),
+        laidOutAt: SIDE,
+        put: AS_THE_TAB_STANDS,
         revision,
         pairs,
         tolerances: MEASURED_TOLERANCES,
@@ -474,7 +482,9 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
 
     const pairs = [pairedTo(AT_THE_TAB.key), wholeRegion]
 
-    const pictured = (directory: string, through: 'the tab' | 'the frame' | 'a mirror') =>
+    const THE_DOOR_REFUSED = 'the viewport door of this project refused to resize the page'
+
+    const pictured = (directory: string, through: 'the tab' | 'the frame' | 'a mirror' | 'a refused door') =>
       Effect.gen(function* lookOnce() {
         const mapping: Mapping = reviveMapping({
           edges: [...pairs],
@@ -496,7 +506,7 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
           run: RUN,
           said: null,
         })
-        const take = (reading: Measured | null) =>
+        const take = (picture: Picture) =>
           readPixels({
             session: SessionId.make('ses_corpus'),
             page: PAGE,
@@ -507,14 +517,16 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
             fom: designWhoseRegionIs(DESIGN.node, {...DESIGN_ORIGIN, w: SIDE, h: SIDE}, [
               {key: AT_THE_TAB.key, box: inTheDesignPicture(AT_THE_FRAME)},
             ]),
-            dom: reading?.dom ?? null,
+            dom: picture.reading?.dom ?? null,
+            laidOutAt: picture.reading?.width ?? null,
+            put: picture.put,
             revision,
             pairs,
             tolerances: MEASURED_TOLERANCES,
             deadline: SHOT_DEADLINE,
           })
         return through === 'the tab'
-          ? yield* take(readingAt(TAB_WIDE))
+          ? yield* take({reading: readingAt(TAB_WIDE), put: AS_THE_TAB_STANDS})
           : yield* picturedAtTheWidthTheDesignStates({
               at: {
                 session: SessionId.make('ses_corpus'),
@@ -524,7 +536,7 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
                 deadline: SHOT_DEADLINE,
               },
               stated: SIDE,
-              live: through === 'the frame' ? readingAt(TAB_WIDE) : null,
+              live: through === 'a mirror' ? null : readingAt(TAB_WIDE),
               take,
             })
       }).pipe(
@@ -542,10 +554,12 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
         Effect.provideService(PageWidths, {
           read: () => Effect.succeed(shown.size),
           put: (asked) =>
-            Effect.sync(() => {
-              shown.size = asked.size
-              return shown.size
-            }),
+            through === 'a refused door'
+              ? Effect.fail(unreadable(PAGE, THE_DOOR_REFUSED))
+              : Effect.sync(() => {
+                  shown.size = asked.size
+                  return shown.size
+                }),
         }),
         Effect.provideService(
           PageShots,
@@ -587,9 +601,11 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
     ).toBeNull()
     expect(
       asTheTabStands.unread.map((one) => one.reason),
-      'and the answer names both widths and the width to put the page at',
+      'and the answer names both widths and why the page is not at the one the design states, rather than asking the reader to put it there',
     ).toEqual([
-      expect.stringContaining(`states ${String(SIDE)} wide and the page renders this region ${String(TAB_WIDE)} wide`),
+      expect.stringContaining(
+        `states ${String(SIDE)} wide and the page is laid out ${String(TAB_WIDE)} wide, so the two pictures are of two layouts rather than of one layout at two scales: nothing was compared, and the two sides are kept apart. ${AS_THE_TAB_STANDS.reason}`,
+      ),
     ])
 
     const atTheDesignsWidth = await Effect.runPromise(pictured(tempDir('design-pixels-frame-width-'), 'the frame'))
@@ -617,6 +633,25 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
       'put there it reads itself, so the region is compared on one grid exactly as a page read at the tab width is',
     ).toMatchObject({put: 'measured', dx: NONE, dy: NONE})
     expect(shown.size, 'and this page too is handed back at the size it was shown at').toBeNull()
+
+    const theDoorRefused = await Effect.runPromise(pictured(tempDir('design-pixels-refused-door-'), 'a refused door'))
+
+    expect(
+      theDoorRefused.compared,
+      'a door that refuses to resize leaves the page at the width the tab stands at, which is another layout, so nothing is compared',
+    ).toBeNull()
+    expect(
+      theDoorRefused.unread.map((one) => one.reason),
+      'and the half that could have put the page there says so in the answer, with the cause, beside the half that names the width: a reader is not asked to do what this call tried and failed to do',
+    ).toEqual([
+      expect.stringContaining(
+        `design could not put this page at the ${String(SIDE)} the design states, so it pictured the page as it stands`,
+      ),
+    ])
+    expect(
+      theDoorRefused.unread.map((one) => one.reason),
+      'and it carries what the door itself said, rather than restating that something went wrong',
+    ).toEqual([expect.stringContaining(THE_DOOR_REFUSED)])
   })
 
   it('reads the picture and the register of the region off what the comparison weighed, so type the pass leaves out of its count is left out of its picture too', async () => {
@@ -674,6 +709,8 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
           dom: pageWhoseRegionIs(TARGET.key, {x: NONE, y: NONE, w: SIDE, h: SIDE}, [
             {key: 'type', box: GLYPHS, textBoxes: [GLYPHS]},
           ]),
+          laidOutAt: SIDE,
+          put: AS_THE_TAB_STANDS,
           revision,
           pairs: [wholeRegion],
           tolerances: MEASURED_TOLERANCES,

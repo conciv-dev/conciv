@@ -1,6 +1,7 @@
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {Effect} from 'effect'
+import type {PutAtTheWidth} from '../../src/check/picture-width.js'
 import type {Box} from '../../src/model/geometry.js'
 import type {DomNode, FomEffect, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
@@ -17,6 +18,12 @@ export const SHOT_PAGE = {route: '/pricing', tab: SHOT_TAB}
 export const SHOT_DEADLINE = {ms: 5_000}
 
 export const SHOT_REGION = '/0/1'
+
+export const AS_IT_WAS_RECORDED = {
+  put: 'unasked',
+  reason:
+    'this run pictures a recording, which is of the page at the width it was recorded at, so no width was asked of the page',
+} satisfies PutAtTheWidth
 
 export const openShotTab = () =>
   Effect.succeed({

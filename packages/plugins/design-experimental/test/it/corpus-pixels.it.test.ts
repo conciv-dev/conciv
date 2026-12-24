@@ -26,7 +26,7 @@ import {CORPUS_DOOR, corpusDesignSource} from '../utils/corpus/design-source.js'
 import {loadRecordedShot} from '../utils/corpus/corpus.js'
 import {pageShots, type PageDoor} from '../../src/shots/page-shots.js'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {designWhoseRegionIs, pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
+import {AS_IT_WAS_RECORDED, designWhoseRegionIs, pageWhoseRegionIs, SHOT_DEADLINE} from '../utils/shots.js'
 
 describe('the image pass, with the design side read through the corpus door', () => {
   const SCALE = 1
@@ -74,6 +74,8 @@ describe('the image pass, with the design side read through the corpus door', ()
         target: {model: 'dom', key: TARGET.key},
         fom: null,
         dom,
+        laidOutAt: SIDE,
+        put: AS_IT_WAS_RECORDED,
         revision: '1',
         pairs: [],
         tolerances: MEASURED_TOLERANCES,
@@ -334,6 +336,8 @@ describe('the page comes down to the scale the design door exported at, rather t
         target: TARGET,
         fom: input.fom ?? null,
         dom: input.dom ?? pageWhoseRegionIs(TARGET.key, {x: 0, y: 0, w: input.wide, h: STATED_WIDE}),
+        laidOutAt: input.wide,
+        put: AS_IT_WAS_RECORDED,
         revision,
         pairs: input.pairs ?? PAIRED,
         tolerances: MEASURED_TOLERANCES,
@@ -693,7 +697,7 @@ describe('the page comes down to the scale the design door exported at, rather t
     ).toBe(true)
   })
 
-  it('keeps the two sides apart, naming both widths and the width to set, when the page renders the region at another width than the design frame states', async () => {
+  it('keeps the two sides apart, naming both widths and why the page is not at the one the design states, when the page is laid out at another width than the design frame states', async () => {
     const elsewhere = await Effect.runPromise(
       looked({
         directory: tempDir('design-thesis-pixels-another-width-'),
@@ -706,16 +710,20 @@ describe('the page comes down to the scale the design door exported at, rather t
 
     expect(
       elsewhere.looked.unread,
-      'a page rendered at another width than the frame states is another layout, not the same one at another scale, so the reason names both widths and the width to put the page at',
+      'a page laid out at another width than the frame states is another layout, not the same one at another scale, so the reason names both widths and why the page is not at the one the design states',
     ).toEqual([
       {
         level: SHOT_LEVEL,
         at: TARGET,
         reason: expect.stringContaining(
-          `states ${String(STATED_WIDE)} wide and the page renders this region ${String(STATED_WIDE * TWICE)} wide`,
+          `states ${String(STATED_WIDE)} wide and the page is laid out ${String(STATED_WIDE * TWICE)} wide`,
         ),
       },
     ])
+    expect(
+      elsewhere.looked.unread.map((one) => (one.level === SHOT_LEVEL ? one.reason : '')),
+      'and the reason ends in why this run never put the page there, rather than asking the reader to do it',
+    ).toEqual([expect.stringContaining(AS_IT_WAS_RECORDED.reason)])
     expect(
       elsewhere.looked.compared,
       'two layouts are not one comparison, however alike their pixels happen to look',
