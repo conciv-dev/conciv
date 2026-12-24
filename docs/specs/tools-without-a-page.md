@@ -72,21 +72,25 @@ Three were considered, in this order, and the first two were dropped in conversa
 2. **The tool declares `tabId` in its own input, optional, and the platform still resolves a default.** Keeps the
    advance signal in `discover_tools` and changes no agent's habits. Dropped because an optional field that works
    when omitted does not state "this needs a page", and the resolution still happens behind the tool.
-3. **Chosen: the tool asks, and the id is required.** A page tool declares `tabId` in its own input as a required
-   field and resolves it through `ctx.tab.get(input.tabId)`. No flag, no injection, no default. What makes the
-   requirement payable is that the answer an agent reads first — the tab list — tells it which tab is its own and
-   which server holds each one, so naming a tab is never guesswork.
+3. **Chosen: the tool asks, and the accessor is the gate.** A page tool declares `tabId` in its own input and
+   resolves it through `tool.tab.get(input.tabId)`. No flag, no injection, no fallback to the tab the user last
+   looked at. The field stays **optional**, which is not a weakening: required-ness is enforced by `get`, the only
+   place holding the facts a refusal needs. A required field would make zod answer `tabId: Required` before `get`
+   could name the server — the issue's own defect one layer down. What makes naming a tab payable is that the answer
+   an agent reads first, the tab list, tells it which tab is its own and which server holds each one.
 
 ## Decisions
 
-### D1. A page tool asks for its tab, and the id is required
+### D1. A page tool asks for its tab, and the accessor is the gate
 
 - `Tool.Options.inTab` goes, with `inTabInputJsonSchema`, the strip in `placement`, and
   `toolErrors.IN_TAB_INPUT_NOT_OBJECT`, which exists only to police the injection.
-- A tool that reaches a page declares `tabId` in its own input schema, required, of the `BrowserTabId` type.
-- It resolves it with `ctx.tab.get(input.tabId)`. There is one accessor, not two: a lenient variant's only honest
-  caller was an in-page agent that could not name itself, and D3 removes that caller.
-- `ctx.tab.get` also marks the tab as acted on, which `placed` does today (`tool.ts:92`) and which drives the
+- A tool that reaches a page declares `tabId` in its own input schema, optional, of the `BrowserTabId` type. It is
+  optional so zod cannot answer before `get` does; `get` is where required-ness is enforced and the refusal raised.
+- It resolves it with `tool.tab.get(input.tabId)`, on the call context beside `permission.assert`. There is one
+  accessor, not two: a lenient variant's only honest caller was an in-page agent that could not name itself, and the
+  call's own tab already serves it. `tabs.latest()`, the guess at the tab the user last looked at, is deleted.
+- `tool.tab.get` also marks the tab as acted on, which `placed` does today (`tool.ts:92`) and which drives the
   widget's "an agent is acting here" state. A tool that only reads a tab says so by asking for it without acting;
   the two are separate calls, not one call with a flag.
 - Nothing is refused up front for want of a page. The unnamed run offers every capability; a tool that needs a page
@@ -114,7 +118,7 @@ with `browserTabId: null` for a session-named call, so the null-tab path is not 
 
 ### D4. Every refusal says what is running and what to do
 
-`ctx.tab.get` fails differently for the two cases that want opposite things from the agent, and the error says
+`tool.tab.get` fails differently for the two cases that want opposite things from the agent, and the error says
 which:
 
 - **A tab was named and is not open** — `TAB_NOT_OPEN`, as today.
@@ -154,5 +158,5 @@ its input like every other page tool.
 - Where `ctx.tab` lives in the plugin API beside `ctx.browserTabs`, and whether `browserTabs.byId` survives as its
   primitive or is replaced by it.
 - The shape of the server a tab names: whether a tab carries the server inline or an id into `servers`.
-- Whether the required `tabId` is spelled the same in all ~60 inputs through a shared schema piece, or written out
+- Whether `tabId` is spelled the same in all ~60 inputs through a shared schema piece, or written out
   per tool.
