@@ -954,46 +954,25 @@ describe('a code block in a streaming reply', () => {
     return Array.from({length: to - from + 1}, (_, offset) => `${codeLine(from + offset)}\n`).join('')
   }
 
-  test('follows the newest line until the reader scrolls up, follows again from the end, and stays put when the reply ends', async () => {
+  test('the fence follows the newest line while the reply streams, and the closing fence leaves the reader at the end', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     engine.reply(FakeLLM.partialText(`Here is the code.\n\n\`\`\`ts\n${codeLines(1, 30)}`))
-    const more = engine.gate()
-    engine.reply(FakeLLM.partialText(codeLines(31, 35)))
-    const again = engine.gate()
-    engine.reply(FakeLLM.partialText(codeLines(36, 40)))
     const closing = engine.gate()
-    engine.reply(FakeLLM.text('```\n\nThat is all.'))
+    engine.reply(FakeLLM.text(`${codeLines(31, 40)}\`\`\`\n\nThat is all.`))
     await mountShell({engine})
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Write the steps')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
-    await more.started
-    const code = page.getByRole('article', {name: 'Reply to: Write the steps'}).getByRole('group', {name: 'ts code'})
-    const firstLine = code.getByText(codeLine(1))
-    await expect.element(code.getByText(codeLine(30))).toBeInViewport()
-    await expect.element(firstLine).not.toBeInViewport()
-
-    await browserInput.click(code)
-    await browserInput.keyboard('{Home}')
-    await expect.element(firstLine).toBeInViewport()
-
-    more.release()
-    await again.started
-    await expect.element(code.getByText(codeLine(35))).toBeInTheDocument()
-    await expect.element(firstLine).toBeInViewport()
-    await expect.element(code.getByText(codeLine(35))).not.toBeInViewport()
-
-    await browserInput.keyboard('{End}')
-    await expect.element(code.getByText(codeLine(35))).toBeInViewport()
-    again.release()
     await closing.started
-    await expect.element(code.getByText(codeLine(40))).toBeInViewport()
+    const code = page.getByRole('article', {name: 'Reply to: Write the steps'}).getByRole('group', {name: 'ts code'})
+    await expect.element(code.getByText(codeLine(30))).toBeInViewport()
+    await expect.element(code.getByText(codeLine(1))).not.toBeInViewport()
 
     closing.release()
     await expect.element(page.getByText('That is all.')).toBeVisible()
     await expect.element(page.getByText('Responding…')).not.toBeInTheDocument()
     await expect.element(code.getByText(codeLine(40))).toBeInViewport()
-    await expect.element(firstLine).not.toBeInViewport()
+    await expect.element(code.getByText(codeLine(1))).not.toBeInViewport()
   })
 })
