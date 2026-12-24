@@ -19,6 +19,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'A design target is one frame per width, so it names at least one Figma node; an empty list names none.',
     fix: 'Pass the Figma URL of the frame, or one URL per width the design states, then call design_get again.',
   },
+  DESIGN_SOURCE_REFUSED: {
+    status: 400,
+    message: ({specifier, detail}: {specifier: string; detail: string}) =>
+      `the design source the project named, ${specifier}, could not be used: ${detail}`,
+    why: 'The designSource option names a module conciv imports a design source from, and the import failed or what it exports is not a design source with a read and a shoot.',
+    fix: 'Fix the designSource specifier in the conciv config, or export a design source with read and shoot from that module, then start the dev server again.',
+  },
   KEY_REFUSED: {
     status: 401,
     message: 'the saved Figma key was refused',
