@@ -6,6 +6,7 @@ import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/m
 import type {Box, Padding} from '../../src/model/geometry.js'
 import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {fitUnit, type Unit} from '../../src/resolve/unit-fit.js'
 import type {Region} from '../../src/tools/schemas.js'
 
 describe('a padding is read from what the page states, side by side', () => {
@@ -148,12 +149,13 @@ describe('a padding is read from what the page states, side by side', () => {
     standing: {state: 'matched', edge, runs: 2},
   })
 
-  const read = (input: {
+  const readsFrom = (input: {
     readonly padding: Padding
     readonly children: readonly [Box, Box]
     readonly properties: Readonly<Record<string, string>>
     readonly under?: boolean
     readonly unmentioned?: boolean
+    readonly unit?: Unit
   }) => {
     const paired = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
     const edges = input.unmentioned === true ? paired : [...paired, pairedTo('0:3', '2')]
@@ -166,10 +168,12 @@ describe('a padding is read from what the page states, side by side', () => {
       mapping,
       dialect: DIALECT,
       resolver: ladderResolver,
-      unit: null,
+      unit: input.unit ?? null,
       region: REGION,
-    }).filter((hint) => hint.kind === 'pad')
+    })
   }
+
+  const read = (input: Parameters<typeof readsFrom>[0]) => readsFrom(input).filter((hint) => hint.kind === 'pad')
 
   const EVEN: Padding = {top: 16, right: 16, bottom: 16, left: 16}
 
@@ -177,7 +181,7 @@ describe('a padding is read from what the page states, side by side', () => {
 
   const SIDEWAYS: Padding = {top: null, right: 0, bottom: null, left: 0}
 
-  it('asks for the padding-left it can read off a row packed at its start and says nothing about the padding-right, which is free space', () => {
+  it('asks for the padding-left it can read off a row packed at its start, says the padding-right went unread because it is free space, says the two sides the page already keeps agree, and counts a side no token names off the base the design\u2019s own spacings fit', () => {
     expect(
       read({
         padding: EVEN,
@@ -191,11 +195,36 @@ describe('a padding is read from what the page states, side by side', () => {
       {
         kind: 'pad',
         target: {model: 'dom', key: '0'},
-        top: null,
-        right: null,
-        bottom: null,
+        top: 'agreed',
+        right: 'unread',
+        bottom: 'agreed',
         left: {token: '--space-4', as: 'var(--space-4)'},
       },
+    ])
+
+    const unit = fitUnit([4, 8, 8, 12, 16, 24])
+    const counted = readsFrom({
+      padding: {top: 16, right: 16, bottom: 16, left: 12},
+      children: [
+        {x: 40, y: 16, w: 200, h: 40},
+        {x: 260, y: 16, w: 140, h: 40},
+      ],
+      properties: {},
+      unit: unit ?? undefined,
+    })
+
+    expect(
+      counted.filter((hint) => hint.kind === 'pad'),
+      'a side no token of the project names states how many counts of the base the design\u2019s own spacings fit it is, in a shape no reader can mistake for a token to go and look up',
+    ).toMatchObject([
+      {kind: 'pad', top: 'agreed', right: 'unread', bottom: 'agreed', left: {fitted: '3 counts of 4px'}},
+    ])
+
+    expect(
+      counted.flatMap((hint) => (hint.kind === 'escape' ? [hint.why] : [])),
+      'and the answer states that base once, so a reader holding a count reaches the length the design states without leaving the answer',
+    ).toEqual([
+      "the design states 6 spacings and 6 of them are whole multiples of 4px; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of that base, which a reader multiplies by 4px to reach the length the design states, and declaring --space: 4px once at the root is what would turn those counts into a name the project has",
     ])
   })
 
@@ -209,7 +238,7 @@ describe('a padding is read from what the page states, side by side', () => {
         ],
         properties: {'padding-left': '48px'},
       }),
-    ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: {token: '--space-4'}}])
+    ).toMatchObject([{kind: 'pad', top: 'agreed', right: 'unread', bottom: 'agreed', left: {token: '--space-4'}}])
   })
 
   it('reports a design that states no padding at all against a page that has one, saying the absence out loud rather than naming the zero token the project happens to carry', () => {
@@ -222,10 +251,10 @@ describe('a padding is read from what the page states, side by side', () => {
         ],
         properties: {'padding-left': '16px'},
       }),
-    ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: 'none'}])
+    ).toMatchObject([{kind: 'pad', top: 'agreed', right: 'unread', bottom: 'agreed', left: 'none'}])
   })
 
-  it('says the measured zero out loud and stays silent about the side the door never stated, so a frame read on two sides of four departs on those two alone', () => {
+  it('says the measured zero out loud and names the side the door never stated as unstated rather than leaving it blank, so a frame read on two sides of four departs on one and says of the other three which silence each one is', () => {
     expect(
       read({
         padding: SIDEWAYS,
@@ -235,7 +264,7 @@ describe('a padding is read from what the page states, side by side', () => {
         ],
         properties: {'padding-left': '16px', 'padding-top': '24px'},
       }),
-    ).toMatchObject([{kind: 'pad', top: null, right: null, bottom: null, left: 'none'}])
+    ).toMatchObject([{kind: 'pad', top: 'unstated', right: 'unread', bottom: 'unstated', left: 'none'}])
   })
 
   it('asks nothing of a node whose design children paired below its own, because the inset of a grandchild is not a padding', () => {

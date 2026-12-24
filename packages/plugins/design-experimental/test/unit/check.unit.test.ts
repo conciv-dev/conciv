@@ -336,7 +336,7 @@ describe('the check reads a built region against the design it came from', () =>
     grow: false,
   }
 
-  it('says none where the design states a zero the page disagrees with, says nothing at all where the page already agrees with that zero, and keeps a stated zero apart from a side it asks nothing about', () => {
+  it('says none where the design states a zero the page disagrees with, says the two agree where the page already keeps what the design states, and keeps a stated zero apart from a side it asks nothing about and from a side it could not read', () => {
     const agreed = readsFrom({
       design: framed(STATES_NOTHING, [
         sized('one', {x: 0, y: 0, w: 300, h: 72}),
@@ -352,9 +352,10 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(disagreed.filter((hint) => hint.kind === 'escape')).toEqual([])
     expect(disagreed.filter((hint) => hint.kind === 'gap')).toMatchObject([{amount: 'none', axis: 'row'}])
-    expect(disagreed.filter((hint) => hint.kind === 'pad')).toMatchObject([
-      {top: null, right: null, bottom: null, left: 'none'},
-    ])
+    expect(
+      disagreed.filter((hint) => hint.kind === 'pad'),
+      'the side the page disagrees with says the zero out loud, and the three sides whose padding the boxes cannot tell say they went unread rather than saying nothing',
+    ).toMatchObject([{top: 'unread', right: 'unread', bottom: 'unread', left: 'none'}])
 
     const mixed = readsFrom({
       design: framed(
@@ -366,9 +367,10 @@ describe('the check reads a built region against the design it came from', () =>
     })
 
     expect(mixed.filter((hint) => hint.kind === 'escape')).toEqual([])
-    expect(mixed.filter((hint) => hint.kind === 'pad')).toMatchObject([
-      {top: 'none', right: null, bottom: 'none', left: null},
-    ])
+    expect(
+      mixed.filter((hint) => hint.kind === 'pad'),
+      'the two zeroes the page disagrees with say none, the side whose 16px the page already keeps says the two agree, and the side the boxes cannot tell says it went unread, so no two of those three read alike',
+    ).toMatchObject([{top: 'none', right: 'unread', bottom: 'none', left: 'agreed'}])
     expect(mixed.filter((hint) => hint.kind === 'gap')).toMatchObject([
       {amount: {token: '--space-4', as: 'var(--space-4)'}},
     ])
@@ -747,9 +749,9 @@ describe('the check reads a built region against the design it came from', () =>
       target: {model: 'dom', key: '0'},
       design: {model: 'fom', key: '0:1'},
       top: SPACED,
-      right: null,
-      bottom: null,
-      left: null,
+      right: 'unstated',
+      bottom: 'unstated',
+      left: 'unstated',
     },
   ]
 
@@ -856,10 +858,10 @@ describe('the check reads a built region against the design it came from', () =>
       kind: 'pad',
       target: {model: 'dom', key: '0'},
       design: {model: 'fom', key: '0:1'},
-      top: sides.top ?? null,
-      right: null,
-      bottom: null,
-      left: sides.left ?? null,
+      top: sides.top ?? 'unstated',
+      right: 'unstated',
+      bottom: 'unstated',
+      left: sides.left ?? 'unstated',
     },
   ]
 

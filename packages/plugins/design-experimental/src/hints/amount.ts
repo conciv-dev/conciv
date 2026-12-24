@@ -22,13 +22,36 @@ export type Relation = z.infer<typeof RelationSchema>
 
 export const AmountSchema = z.union([TokenSchema, RelationSchema])
 
+export type Amount = z.infer<typeof AmountSchema>
+
 const AbsentSchema = z.literal('none')
 
 export type Absent = z.infer<typeof AbsentSchema>
 
-export const SpacedSchema = z.union([TokenSchema, RelationSchema, AbsentSchema])
+const COUNTS_OFF_A_BASE = /^\d+ counts? of \d+(\.\d+)?px$/
+
+const FittedSpacingSchema = z.strictObject({
+  fitted: z
+    .string()
+    .regex(COUNTS_OFF_A_BASE, 'a count of the base the design\u2019s own spacings fit, such as 24 counts of 2px'),
+})
+
+export type FittedSpacing = z.infer<typeof FittedSpacingSchema>
+
+export const SpacedSchema = z.union([TokenSchema, RelationSchema, AbsentSchema, FittedSpacingSchema])
 
 export type Spaced = z.infer<typeof SpacedSchema>
+
+export const countsAFittedBase = (amount: Spaced): amount is FittedSpacing =>
+  typeof amount !== 'string' && 'fitted' in amount
+
+const ONE_COUNT = 1
+
+export const countsOffABase = (input: {readonly counts: number; readonly base: number}): FittedSpacing => ({
+  fitted: `${input.counts} ${input.counts === ONE_COUNT ? 'count' : 'counts'} of ${input.base}px`,
+})
+
+export const namesAToken = (amount: Spaced): amount is Token => typeof amount !== 'string' && !countsAFittedBase(amount)
 
 export const PercentSchema = z.string().regex(/^-?\d+(\.\d+)?%$/, 'a percentage, such as 40% or -12.5%')
 
