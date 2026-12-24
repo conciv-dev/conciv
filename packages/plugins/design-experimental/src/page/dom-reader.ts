@@ -42,7 +42,9 @@ const readTextBoxes = (element: PageElement): readonly Box[] | null => {
 }
 
 const readRendered = (element: PageElement): string | null => {
-  const whole = (element.textContent ?? '').replace(/\s+/gu, ' ').trim()
+  const view = element.ownerDocument.defaultView
+  const shown = view !== null && element instanceof view.HTMLElement ? element.innerText : (element.textContent ?? '')
+  const whole = shown.replace(/\s+/gu, ' ').trim()
   return whole === '' ? null : whole
 }
 

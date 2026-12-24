@@ -14,7 +14,6 @@ export type Spacing = {
 export type Words = {
   readonly design: string
   readonly page: string | null
-  readonly folded: boolean
 }
 
 export type Stated = {
