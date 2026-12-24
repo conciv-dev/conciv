@@ -5,8 +5,11 @@
 export var BrowserTab /* const */
 export var BrowserTabActing /* const */
 export var BrowserTabList /* const */
+export var BrowserTabsAnswer /* const */
 export var BrowserTabsChange /* const */
 export var HistoryCommand /* const */
+export var ListedBrowserTab /* const */
+export var TabServer /* const */
 export var WIDGET_HISTORY_MAX_BYTES /* const */
 export var WidgetHistoryAppend /* const */
 export var WidgetHistoryAppendOutcome /* const */

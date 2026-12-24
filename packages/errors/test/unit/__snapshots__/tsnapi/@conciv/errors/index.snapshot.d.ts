@@ -509,11 +509,30 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
     readonly why: "The engine ends every running call before it closes its connections, so a caller is answered instead of waiting out its own request timeout.";
     readonly fix: "Call the tool again once the engine is back.";
   };
-  readonly NO_TAB: {
+  readonly NO_PAGE_OPEN: {
     readonly status: 409;
-    readonly message: "pass tab to execute_typescript; list_tabs lists the open tabs";
-    readonly why: "An outside run has no tab, and this capability works on the page of one.";
-    readonly fix: "Call list_tabs, then pass the id of an open tab as tab to execute_typescript.";
+    readonly message: ({ root, address }: {
+      root: string;
+      address: string | null;
+    }) => string;
+    readonly why: "The call needs a browser page and the dev server holds none: no page has connected its widget to it.";
+    readonly fix: "Ask the user to open the app in a browser, then list the browser tabs again and name the page to act in. A tool that needs no page runs in this call already, so a pageless call needs none of this.";
+  };
+  readonly CATALOG_NOT_CALLABLE: {
+    readonly status: 500;
+    readonly message: ({ name }: {
+      name: string;
+    }) => string;
+    readonly why: "The engine-wide tool list describes the tools an agent can reach; a call runs through a session.";
+    readonly fix: "Call the tool through execute_typescript or by its own name, which run it in a session.";
+  };
+  readonly TAB_NOT_NAMED: {
+    readonly status: 409;
+    readonly message: ({ tabs }: {
+      tabs: string;
+    }) => string;
+    readonly why: "A tool that acts on a page takes the id of that page, and neither the input nor the call carried one.";
+    readonly fix: "List the browser tabs, then name the id of the page to act in.";
   };
   readonly TAB_NOT_OPEN: {
     readonly status: 404;
@@ -2948,6 +2967,10 @@ export declare const testKitErrors: import("evlog").ErrorCatalog<"test-kit", {
     readonly message: "a harness adapter cannot cross to the engine in browser mode";
     readonly fix: "Move the test to node to pass a harness adapter.";
   };
+  readonly DEV_SERVER_IN_BROWSER: {
+    readonly message: "a dev server cannot cross to the engine in browser mode";
+    readonly fix: "Move the test to node to attach a dev server.";
+  };
   readonly PLUGIN_OBJECT_IN_BROWSER: {
     readonly message: "in browser mode start.plugins names each plugin by its package name";
     readonly fix: "Pass the plugin package name instead of the plugin object.";
@@ -3014,13 +3037,6 @@ export declare const toolErrors: import("evlog").ErrorCatalog<"tool", {
       id: string;
     }) => string;
     readonly fix: "Give the tool input a zod, Effect or JSON schema.";
-  };
-  readonly IN_TAB_INPUT_NOT_OBJECT: {
-    readonly status: 400;
-    readonly message: ({ id }: {
-      id: string;
-    }) => string;
-    readonly fix: "Give the tool an object input schema, so the platform can add tabId to it.";
   };
   readonly DEFINITION_INVALID: {
     readonly status: 400;
