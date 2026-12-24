@@ -7,11 +7,12 @@ import {BrowserTabId, CONCIV_SESSION_HEADER, SessionId} from '@conciv/types/chat
 import page from '../../src/page.js'
 import {answerCommands, nextCommand, openPage, REDACTED_URL, SHOT, TAB, widgetClient} from '../utils/page-attachment.js'
 
-describe('with no page open, the agent is offered no page tools', () => {
-  it('leaves the page tools out of the request and out of reach of a call and of the terminal while the page skill still tells the agent to ask for a page, and a grabbed element reaches the model with its picture', async ({
+describe('with no page open, the agent is offered the page tools and every way in answers the same refusal', () => {
+  it('lists the page tools and the page skill that tells the agent to ask for a page, refuses a call, an outside agent that discovered one and the terminal with the dev server that holds no page, and a grabbed element reaches the model with its picture', async ({
     createEngine,
   }) => {
     const engine = await createEngine({}, {plugins: [page]})
+    const noPage = `${engine.root} is running, and no browser page of it is open`
     await engine.reply(TestLLM.text('Open the page first'))
     await engine.session.send('Click the checkout button')
 
@@ -19,23 +20,24 @@ describe('with no page open, the agent is offered no page tools', () => {
     const system = request?.system.join('\n')
     expect(system).toContain('- open (1 tool)')
     expect(system).toContain('    <id>conciv</id>')
-    expect(system).not.toContain('external_page_')
+    expect(system).toContain('external_page_snapshot')
     expect(system).toContain('    <id>page</id>')
 
     expect(await engine.session.tool('page_snapshot').failure({})).toMatchObject({
       tool: 'page_snapshot',
-      message: expect.stringContaining("'external_page_snapshot' is not defined"),
+      message: expect.stringContaining(noPage),
     })
-    expect(await engine.outside().discover(['page_click'])).toMatchObject({
-      content: [{type: 'text', text: expect.stringContaining("Unknown tool: 'page_click'")}],
+    const discovered = await engine.outside().discover(['page_click'])
+    expect(discovered).toMatchObject({content: [{type: 'text', text: expect.stringContaining('page_click')}]})
+    expect(discovered).not.toMatchObject({content: [{type: 'text', text: expect.stringContaining('Unknown tool')}]})
+    expect(await engine.outside().call('page_click', {selector: '#buy'})).toMatchObject({
+      content: [{type: 'text', text: expect.stringContaining(noPage)}],
     })
     const terminal = makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
       headers: {[CONCIV_SESSION_HEADER]: engine.session.id},
     })
-    await expect(terminal.registry.invoke({name: 'page_route', input: {}})).rejects.toThrow(
-      'No tool named "page_route" is currently available',
-    )
+    await expect(terminal.registry.invoke({name: 'page_route', input: {}})).rejects.toThrow(noPage)
 
     const picture = `data:${SHOT.mime};base64,${SHOT.data}`
     const {id} = z.object({id: z.string()}).parse(
@@ -74,8 +76,9 @@ describe('page tools follow the open pages, not the chat', () => {
   }) => {
     const engine = await createEngine({}, {plugins: [page]})
     const stranger = await engine.newSession('Stranger')
+    const noPage = `${engine.root} is running, and no browser page of it is open`
     expect(await stranger.tool('page_route').failure({})).toMatchObject({
-      message: expect.stringContaining("'external_page_route' is not defined"),
+      message: expect.stringContaining(noPage),
     })
 
     await openPage(engine)
@@ -93,7 +96,7 @@ describe('page tools follow the open pages, not the chat', () => {
 
     await engine.restart()
     expect(await stranger.tool('page_route').failure({})).toMatchObject({
-      message: expect.stringContaining("'external_page_route' is not defined"),
+      message: expect.stringContaining(noPage),
     })
   })
 })
@@ -280,7 +283,7 @@ describe('the agent reads the page in code mode', () => {
 
     await engine.restart()
     expect(await engine.session.tool('page_route').failure({})).toMatchObject({
-      message: expect.stringContaining("'external_page_route' is not defined"),
+      message: expect.stringContaining(`${engine.root} is running, and no browser page of it is open`),
     })
   })
 })
