@@ -50,7 +50,7 @@ const Frame = RawFrameSchema.required({fileName: true, line: true})
 
 type Acting = {readonly action: Action; readonly tab: BrowserTab; readonly tool: Tool.Context}
 
-type Call = {readonly input: {readonly tabId?: BrowserTabId}; readonly tool: Tool.Context}
+type Call = {readonly input: {readonly tabId?: BrowserTabId}; readonly tool: Tool.CallContext}
 
 function asToolError(message: string) {
   return (error: unknown): Tool.Error =>
