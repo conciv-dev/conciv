@@ -1,5 +1,6 @@
 import {join} from 'node:path'
 import * as Tool from '@conciv/protocol/schema/tool'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {Context, Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
@@ -26,7 +27,7 @@ import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import type {SettleServices} from '../pairing/settle.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
-import {AssetOpensSchema, type AssetOpens, type PicturesHeld} from './schemas.js'
+import {AssetOpensSchema, type AssetOpens, type DesignRef, type PicturesHeld} from './schemas.js'
 import {Measurer} from '../services/measurer.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {PageRefSchema} from './schemas.js'
@@ -135,6 +136,25 @@ const sourced = (store: MappingStore, from: QueryInput['from'], target: MappingT
   return from === 'unexplained' ? store.unexplainedWhere(target) : store.observationsWhere(target)
 }
 
+const designAsked = (input: {
+  readonly store: MappingStore
+  readonly route: string
+  readonly revision: QueryInput['revision']
+  readonly recalled: readonly DesignRef[]
+}): Effect.Effect<DesignRef | null, DesignError> =>
+  Effect.gen(function* () {
+    const {recalled, revision} = input
+    const [first] = recalled
+    if (revision === undefined || revision === null) return first ?? null
+    const named = yield* input.store.designOfRevision({route: input.route, revision})
+    if (named !== null) return named
+    yield* Log.warn(
+      'design query was given a revision no design of this route names, and read the rows of the first design the route holds instead, so an empty answer says nothing about that revision',
+      {route: input.route, revision, designs: recalled.length},
+    )
+    return first ?? null
+  })
+
 const swept = (input: {
   readonly store: ImageStore
   readonly from: QueryInput['from']
@@ -202,9 +222,10 @@ export const designQueryTool = (input: {
           }),
         }
       }
-      const [design] = yield* input.targets.recall(args.route)
-      if (design === undefined) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: args.route}))
       const store = yield* MappingStore
+      const recalled = yield* input.targets.recall(args.route)
+      const design = yield* designAsked({store, route: args.route, revision: args.revision, recalled})
+      if (design === null) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: args.route}))
       const target = {route: args.route, design, ...asQuery(args)}
       const pictures = yield* ImageStore
       const taken = yield* swept({store: pictures, from: args.from, sweep: args.sweep})

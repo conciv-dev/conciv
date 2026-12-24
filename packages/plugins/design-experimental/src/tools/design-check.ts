@@ -69,12 +69,12 @@ const readMapping = (input: {
   readonly stored: Mapping | null
   readonly built: Tree<DomNode> | null
   readonly tree: Tree<FomNode> | null
-  readonly region: Region
+  readonly held: ReadonlySet<string>
 }): Mapping | null => {
-  const {built, region, stored, tree} = input
+  const {built, held, stored, tree} = input
   if (stored === null || tree === null || built === null) return null
   if (!keysKnown({mapping: stored, left: tree, right: built})) return null
-  return narrow(stored, readRegionKeys(tree, region))
+  return narrow(stored, held)
 }
 
 const ONE_RUN = 1
@@ -216,6 +216,7 @@ const scoreRun = (input: {
   readonly store: MappingStore
   readonly target: MappingTarget
   readonly region: string
+  readonly regionKeys: ReadonlySet<string>
   readonly mapping: Mapping | null
   readonly complete: boolean
   readonly readings: number
@@ -233,6 +234,7 @@ const scoreRun = (input: {
     input.store.scored({
       ...input.target,
       region: input.region,
+      regionKeys: [...input.regionKeys],
       revision: input.mapping.revision,
       pairs: input.mapping.standings.length,
       readings: input.readings,
@@ -410,7 +412,8 @@ export const designCheckTool = (input: {
       const complete = measured.complete && measured.value.length > 0
       const [first] = measured.value
       const built = first?.dom ?? null
-      const mapping = readMapping({stored, built, tree, region: args.region})
+      const regionKeys = tree === null ? new Set<string>() : readRegionKeys(tree, args.region)
+      const mapping = readMapping({stored, built, tree, held: regionKeys})
       const held = mapping === null || built === null || tree === null ? null : {mapping, built, tree}
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
@@ -522,6 +525,7 @@ export const designCheckTool = (input: {
         store,
         target: {route: page.route, design},
         region: args.region.key,
+        regionKeys,
         mapping,
         complete,
         readings: measured.value.length,
