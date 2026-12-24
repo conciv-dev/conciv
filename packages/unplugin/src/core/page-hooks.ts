@@ -1,6 +1,7 @@
 import {relative} from 'node:path'
 import {log} from 'evlog'
 import type {UnpluginContextMeta, UnpluginOptions} from 'unplugin'
+import {modulePath} from '@conciv/types/module-id'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {hooksSource, pageHooksFiles, type Hooks} from './hooks-files.js'
 import {isScriptModule} from './plugin-bundlers.js'
@@ -28,9 +29,9 @@ function asksForHooks(id: string): boolean {
 
 export function isAppModule(id: string, root: string): boolean {
   if (id.startsWith('\0') || asksForHooks(id)) return false
-  const path = id.split(/[?#]/u)[0] ?? ''
-  if (!isScriptModule(path) || path.includes('node_modules')) return false
-  return !relative(root, path).startsWith('..')
+  const file = modulePath(id)
+  if (!isScriptModule(file) || file.includes('node_modules')) return false
+  return !relative(root, file).startsWith('..')
 }
 
 function servedSource(file: string): string {

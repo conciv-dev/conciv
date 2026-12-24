@@ -172,6 +172,15 @@ describe('building a plugin', () => {
     expect(written(outDir).filter((name) => /^plugin-experimental-.+\.cjs$/.test(name))).toHaveLength(1)
   })
 
+  it('cuts the setup out of the browser entry whatever whitespace stands between it and the next property', async () => {
+    const outDir = await built(copied('hooks-setup-comma'))
+    const entry = readWritten(outDir, 'plugin-experimental.cjs')
+
+    expect(entry).toContain('__splitSetup')
+    expect(entry).toMatch(/enforce:\s*[`'"]pre[`'"]/u)
+    expect(entry).not.toContain('panel')
+  })
+
   it('a module that only mentions defineBundlerHook is not taken for the engine entry', async () => {
     const outDir = await split(copied('hooks-mentioned-elsewhere'))
 
