@@ -393,12 +393,19 @@ describe('the words a design states are read against the words the page renders'
       {honoured: 'violated', observed: 'Nothing like what it said', pair: {left: {key: '0:2'}}},
     ])
 
-    const transformed = read({says: 'Julia Huang', case: 'upper', renders: 'julia huang'})
+    const transformed = read({says: 'Julia Huang', case: 'upper', renders: 'JULIA HUANG'})
 
     expect(
       transformed.hints,
-      'the design states the case the page renders through a transform of its own, so the two agree',
+      'the design states a case, and the words the page renders carry that case, so the two agree',
     ).toEqual([])
+
+    const untransformed = read({says: 'Julia Huang', case: 'upper', renders: 'julia huang'})
+
+    expect(
+      untransformed.hints,
+      'the design states upper case and the page renders lower, which is a departure rather than an agreement folding away',
+    ).toMatchObject([{kind: 'text', says: 'JULIA HUANG', renders: 'julia huang', difference: 'different-words'}])
     expect(transformed.deltas).toEqual([])
 
     const cut = read({says: 'Julia Huang, Lead Designer', case: 'original', renders: 'Julia Huang, Lead…'})
@@ -420,20 +427,20 @@ describe('the words a design states are read against the words the page renders'
     ])
     expect(empty.deltas).toMatchObject([{honoured: 'violated', observed: ''}])
 
-    const across = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Huang', at: '1'})
+    const across = readAcross({says: 'Julia Huang', case: 'original', first: 'Julia', second: 'Huang', at: '1'})
 
     expect(across.hints, 'the element renders the stated words across its children rather than in itself').toEqual([])
     expect(across.deltas).toEqual([])
 
-    const subtree = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Hwang', at: '1'})
+    const subtree = readAcross({says: 'Julia Huang', case: 'original', first: 'Julia', second: 'Hwang', at: '1'})
 
     expect(
       subtree.hints,
       'and a container is read against the words of its whole subtree, never left unread',
-    ).toMatchObject([{kind: 'text', says: 'JULIA HUANG', renders: 'Julia Hwang', difference: 'different-words'}])
+    ).toMatchObject([{kind: 'text', says: 'Julia Huang', renders: 'Julia Hwang', difference: 'different-words'}])
     expect(subtree.deltas).toMatchObject([{honoured: 'violated', observed: 'Julia Hwang'}])
 
-    const ancestor = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Huang', at: '3'})
+    const ancestor = readAcross({says: 'Julia Huang', case: 'original', first: 'Julia', second: 'Huang', at: '3'})
 
     expect(
       ancestor.hints,
@@ -441,7 +448,7 @@ describe('the words a design states are read against the words the page renders'
     ).toEqual([])
     expect(ancestor.deltas).toEqual([])
 
-    const fragment = readAcross({says: 'JULIA HUANG', case: 'upper', first: 'Julia', second: 'Hwang', at: '3'})
+    const fragment = readAcross({says: 'Julia Huang', case: 'original', first: 'Julia', second: 'Hwang', at: '3'})
 
     expect(
       fragment.hints,
@@ -465,20 +472,20 @@ describe('the words a design states are read against the words the page renders'
     const childless = readBroken({
       says: 'Have some questions?',
       own: 'Have some questions?',
-      whole: 'Have somequestions?',
+      whole: 'Have some questions?',
       at: '2',
     })
 
     expect(
       childless.hints,
-      'an element whose only child renders no words of its own is read against its own text',
+      'a line break between two runs renders as a break, so the words it separates keep the space the page shows between them',
     ).toEqual([])
     expect(childless.deltas).toEqual([])
 
     const joined = readBroken({
       says: 'Have some questions?',
       own: 'Have some questions?',
-      whole: 'Have somequestions?',
+      whole: 'Have some questions?',
       at: '1',
     })
 
