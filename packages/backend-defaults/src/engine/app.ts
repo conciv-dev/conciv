@@ -773,14 +773,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     EvlogError.isEvlogError(error) && error.fix !== undefined
       ? new EvlogError({code: error.code, message: `${error.message} ${error.fix}`})
       : error
-  const panelPage = Effect.gen(function* () {
+  const assertPanelPage = Effect.gen(function* () {
     const tabs = yield* Tab.Service
     const facts = yield* Tab.Facts
-    return yield* Tab.panelPage({tabs, facts})
+    return yield* Tab.assertPageOpen({tabs, facts})
   })
   const makeToolCtx = (sessionId: SessionId): ConcivToolContext => ({
     askUi: async () => {
-      const page = await pluginHost.runUnitExit('tabs.list', panelPage)
+      const page = await pluginHost.runUnitExit('tabs.list', assertPanelPage)
       if (Exit.isFailure(page)) throw refusedPage(Cause.squash(page.cause))
       return runtime.forSession(sessionId).asks.ui()
     },
