@@ -1,0 +1,281 @@
+import {describe, expect, test} from 'vitest'
+import {page, userEvent} from 'vitest/browser'
+import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
+import {watchCalm} from '../fixtures/calm-watch.js'
+import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {returningUser} from '../utils/returning-user.js'
+import {seededSession, textMessage} from '../utils/sample-data.js'
+
+describe('the thread ends where its last message ends', () => {
+  const SEEDED_ADDRESS = '/panel/ses_seeded?open=true'
+  const COMPOSER = 'Message the conciv agent'
+  const LATEST = 'Scroll to bottom'
+  const ACTIONS = 'Message actions'
+  const TALL_PANE = {width: 600, height: 720}
+  const FENCE_LINES = 60
+  const FENCE_EVERY = 4
+  const EVICTING_EXCHANGES = 20
+  const SCROLLED_EXCHANGES = 20
+
+  type ChatLocator = ReturnType<typeof page.getByRole>
+
+  type RowGeometry = {
+    readonly index: number
+    readonly measured: number
+    readonly accounted: number
+    readonly bottom: number
+  }
+
+  type ThreadGeometry = {
+    readonly scrollHeight: number
+    readonly clientHeight: number
+    readonly scrollTop: number
+    readonly spacerHeight: number
+    readonly contentBottom: number
+    readonly paddingBottom: number
+    readonly rows: readonly RowGeometry[]
+  }
+
+  type ThreadCheck = {
+    readonly label: string
+    readonly geometry: ThreadGeometry
+    readonly latest: ChatLocator
+  }
+
+  function threadViewport(): HTMLElement {
+    const viewport = document.querySelector<HTMLElement>('[role="log"][aria-live="off"]')
+    if (!viewport) throw new Error('the thread viewport is not in the document')
+    return viewport
+  }
+
+  function threadSpacer(viewport: HTMLElement): HTMLElement {
+    const spacer = viewport.querySelector<HTMLElement>('[data-thread-list]')
+    if (!spacer) throw new Error('the thread has no list spacer in the document')
+    return spacer
+  }
+
+  function placedRows(viewport: HTMLElement, spacer: HTMLElement): RowGeometry[] {
+    const contentTop = viewport.getBoundingClientRect().top - viewport.scrollTop
+    const spacerBottom = spacer.getBoundingClientRect().top + spacer.offsetHeight
+    const placed = [...spacer.querySelectorAll<HTMLElement>(':scope > [data-index]')]
+      .map((row) => ({index: Number(row.dataset.index), box: row.getBoundingClientRect()}))
+      .toSorted((left, right) => left.box.top - right.box.top)
+    return placed.map((row, position) => ({
+      index: row.index,
+      measured: row.box.height,
+      accounted: (placed[position + 1]?.box.top ?? spacerBottom) - row.box.top,
+      bottom: row.box.bottom - contentTop,
+    }))
+  }
+
+  function readThreadGeometry(): ThreadGeometry {
+    const viewport = threadViewport()
+    const spacer = threadSpacer(viewport)
+    const rows = placedRows(viewport, spacer)
+    if (rows.length === 0) throw new Error('the thread rendered no turn rows to measure')
+    return {
+      scrollHeight: viewport.scrollHeight,
+      clientHeight: viewport.clientHeight,
+      scrollTop: viewport.scrollTop,
+      spacerHeight: spacer.offsetHeight,
+      contentBottom: Math.max(...rows.map((row) => row.bottom)),
+      paddingBottom: Number.parseFloat(getComputedStyle(viewport).paddingBottom),
+      rows,
+    }
+  }
+
+  function describeThread(label: string, geometry: ThreadGeometry): string {
+    const viewport = `scrollHeight ${Math.round(geometry.scrollHeight)}, clientHeight ${Math.round(
+      geometry.clientHeight,
+    )}, scrollTop ${Math.round(geometry.scrollTop)}`
+    const content = `spacer ${Math.round(geometry.spacerHeight)}, last rendered row bottom ${Math.round(
+      geometry.contentBottom,
+    )}, viewport padding-bottom ${geometry.paddingBottom}`
+    const rows = geometry.rows.map(
+      (row) => `  turn ${row.index}: renders ${Math.round(row.measured)}, spacer accounts ${Math.round(row.accounted)}`,
+    )
+    return [label, `  ${viewport}`, `  ${content}`, ...rows].join('\n')
+  }
+
+  function allowedScrollHeight(geometry: ThreadGeometry): number {
+    return geometry.contentBottom + geometry.paddingBottom + 1
+  }
+
+  function expectEndOfThread(check: ThreadCheck): void {
+    const report = describeThread(check.label, check.geometry)
+    console.info(report)
+    expect(check.geometry.scrollHeight, report).toBeLessThanOrEqual(allowedScrollHeight(check.geometry))
+    expect(check.latest.element(), report).toBeDisabled()
+  }
+
+  function fencedAnswer(index: number): string {
+    const lines = Array.from(
+      {length: FENCE_LINES},
+      (_, line) => `  const step${line} = await resolve(input.steps[${line}], {retries: ${line % 4}})`,
+    )
+    return [
+      `Pass ${index} rewrites the pipeline.`,
+      '',
+      '```ts',
+      `export async function pass${index}(input: PipelineInput): Promise<StepResult[]> {`,
+      ...lines,
+      '  return [step0]',
+      '}',
+      '```',
+      '',
+      `That is pass ${index}.`,
+    ].join('\n')
+  }
+
+  function fencedSession(exchanges: number): FakeSession {
+    return {
+      id: 'ses_seeded',
+      title: 'Seeded thread',
+      messages: Array.from({length: exchanges}, (_, index) => index).flatMap((index) => [
+        textMessage(`seeded-question-${index}`, 'user', `seeded exchange ${index}`),
+        textMessage(
+          `seeded-answer-${index}`,
+          'assistant',
+          index % FENCE_EVERY === 0 ? fencedAnswer(index) : `seeded answer ${index}`,
+        ),
+      ]),
+    }
+  }
+
+  function latestControl(): ChatLocator {
+    return page.getByRole('button', {name: LATEST, includeHidden: true})
+  }
+
+  function askedBy(prompt: string): ChatLocator {
+    return page.getByRole('article', {name: `You: ${prompt}`})
+  }
+
+  function actionBar(): ChatLocator {
+    return page.getByRole('toolbar', {name: ACTIONS}).last()
+  }
+
+  test('a long thread whose evicted turns carry code fences stops at its newest reply', async ({task}) => {
+    const lastAnswer = `seeded answer ${EVICTING_EXCHANGES - 1}`
+    await mountShell({
+      engine: returningUser(
+        {'panel-size': TALL_PANE},
+        createFakeEngine({sessions: [fencedSession(EVICTING_EXCHANGES)]}),
+      ),
+      initialEntries: [SEEDED_ADDRESS],
+    })
+    const latest = latestControl()
+    const lastPrompt = askedBy(`seeded exchange ${EVICTING_EXCHANGES - 1}`)
+    await expect.element(page.getByText(lastAnswer, {exact: true})).toBeVisible()
+    await expect.element(actionBar()).toBeVisible()
+    const watch = watchCalm(task.name)
+    await watch.checkpoint()
+    await watch.endWhenDrawn(lastAnswer)
+
+    expectEndOfThread({label: `${task.name}: at the end, early turns evicted`, geometry: readThreadGeometry(), latest})
+
+    await userEvent.click(lastPrompt)
+    await userEvent.keyboard('{Home}')
+    await expect.element(askedBy('seeded exchange 0')).toBeVisible()
+    await watch.checkpoint()
+    console.info(describeThread(`${task.name}: at the start, the early turns rendered`, readThreadGeometry()))
+
+    await latest.click()
+    await expect.element(lastPrompt).toBeInViewport()
+    await watch.checkpoint()
+    await watch.endWhenDrawn(lastAnswer)
+
+    expectEndOfThread({
+      label: `${task.name}: back at the end, early turns measured`,
+      geometry: readThreadGeometry(),
+      latest,
+    })
+  })
+
+  test('a reply whose tool trace collapses when the run ends stops at its last line', async ({task}) => {
+    const scan = Array.from({length: 80}, (_, line) => `src/module-${line}/index.ts: ${line} matches`).join('\n')
+    const answer = 'The scan found every match.'
+    const engine = shellEngine(createFakeEngine({tokensPerSecond: 200}))
+    engine.reply(FakeLLM.toolCall('scan', 'Bash', {command: 'scan the tree'}, scan), FakeLLM.text(answer))
+    await mountShell({engine})
+    const latest = latestControl()
+    const input = page.getByRole('textbox', {name: COMPOSER})
+
+    await input.fill('scan the tree and report')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(askedBy('scan the tree and report')).toBeVisible()
+    await expect.element(page.getByText(answer, {exact: true})).toBeVisible()
+    await expect.element(page.getByRole('button', {name: /^\d+ steps?$/})).toBeVisible()
+    await expect.element(actionBar()).toBeVisible()
+    const watch = watchCalm(task.name)
+    await watch.checkpoint()
+    await watch.endWhenDrawn(answer)
+
+    expectEndOfThread({label: `${task.name}: the trace collapsed`, geometry: readThreadGeometry(), latest})
+  })
+
+  test('a short session in a tall pane stops at its newest reply', async ({task}) => {
+    const answer = 'The short thread is done.'
+    const engine = returningUser(
+      {'panel-size': TALL_PANE},
+      createFakeEngine({sessions: [seededSession([0, 1])], tokensPerSecond: 200}),
+    )
+    engine.reply(FakeLLM.text(answer))
+    await mountShell({engine, initialEntries: [SEEDED_ADDRESS]})
+    const latest = latestControl()
+    const input = page.getByRole('textbox', {name: COMPOSER})
+    await expect.element(askedBy('seeded exchange 1')).toBeVisible()
+
+    await input.fill('one more short turn')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(askedBy('one more short turn')).toBeVisible()
+    await expect.element(page.getByText(answer, {exact: true})).toBeVisible()
+    await expect.element(actionBar()).toBeVisible()
+    const watch = watchCalm(task.name)
+    await watch.checkpoint()
+    await watch.endWhenDrawn(answer)
+
+    const geometry = readThreadGeometry()
+    expect(geometry.contentBottom, describeThread(`${task.name}: the pane`, geometry)).toBeLessThan(
+      geometry.clientHeight,
+    )
+    expectEndOfThread({label: `${task.name}: three turns in a tall pane`, geometry, latest})
+  })
+
+  test('a reader who scrolls back while a reply streams lands at its end on Latest', async ({task}) => {
+    const answer = 'The reader came back to the end.'
+    const engine = returningUser(
+      {'panel-size': TALL_PANE},
+      createFakeEngine({sessions: [seededSession(Array.from({length: SCROLLED_EXCHANGES}, (_, index) => index))]}),
+    )
+    const held = engine.gate()
+    engine.reply(
+      FakeLLM.toolCall('reread', 'Read', {filePath: 'thread.tsx'}, 'the thread is long'),
+      FakeLLM.text(answer),
+    )
+    await mountShell({engine, initialEntries: [SEEDED_ADDRESS]})
+    const latest = latestControl()
+    const input = page.getByRole('textbox', {name: COMPOSER})
+    await expect.element(askedBy(`seeded exchange ${SCROLLED_EXCHANGES - 1}`)).toBeVisible()
+
+    await input.fill('read the thread again')
+    await userEvent.keyboard('{Enter}')
+    const prompt = askedBy('read the thread again')
+    await expect.element(prompt).toBeVisible()
+    await held.started
+    await userEvent.click(prompt)
+    await userEvent.keyboard('{Home}')
+    await expect.element(askedBy('seeded exchange 0')).toBeVisible()
+    held.release()
+    await expect.element(page.getByText(answer, {exact: true})).toBeInTheDocument()
+    await expect.element(latest).toBeEnabled()
+
+    await latest.click()
+    await expect.element(page.getByText(answer, {exact: true})).toBeInViewport()
+    await expect.element(actionBar()).toBeVisible()
+    const watch = watchCalm(task.name)
+    await watch.checkpoint()
+    await watch.endWhenDrawn(answer)
+
+    expectEndOfThread({label: `${task.name}: back at the end after reading up`, geometry: readThreadGeometry(), latest})
+  })
+})
