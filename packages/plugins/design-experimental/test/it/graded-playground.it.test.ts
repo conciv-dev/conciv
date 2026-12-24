@@ -106,7 +106,7 @@ describe('the playground is graded through the tools an agent calls, against the
     const printed = printedGrade(grade).join('\n')
 
     expect(printed).toContain(
-      'predictions: 2 named, 1 named at the wrong node, 2 missed, 1 nobody has judged yet (judged 2/1/3 of 6)',
+      'predictions: 2 named, 1 named at the wrong node, 1 missed, 2 nobody has judged yet (judged 2/1/3 of 6)',
     )
     expect(printed).toContain('(judged 115)')
     expect(
@@ -127,11 +127,11 @@ describe('the playground is graded through the tools an agent calls, against the
     ).toContain('findings where the evidence reads against the label a person wrote: 0')
     expect(
       printed,
-      'the radius and paint findings state a token the finding never resolves against a computed value, which no evidence in them settles, so they stay unjudged rather than being guessed into real',
-    ).toContain('unaccounted, which no label covers and a person must judge next: 8')
+      'the radius and paint findings state a token the finding never resolves against a computed value, and the growth and fill findings name one side only, which no evidence in them settles, so they stay unjudged rather than being guessed into real',
+    ).toContain('unaccounted, which no label covers and a person must judge next: 38')
     expect(
       printed,
-      'two members of the ambiguous family are reported again, so the fold is a range once more: a badge served as a childless instance now pairs to the badge rather than to an ancestor, which puts two readings back that the doubt had qualified away. The range is what keeps that honest, because the document counts five of the seven false without naming which: the floor of false stays 1 and the ceiling of real reaches 197, so nothing here claims the two are real',
+      'two of that family are reported again, and neither is a colour finding: reading the growth gives the dark-circle instances a second escape, on a length, and the colour label that covers them names no property, so its member claims the length finding too. That lifts the ceiling of the fold without moving its floor, which is the column the bar is held to, and what resolves it is a property on those members in the judgement rather than a channel this package silences',
     ).toContain(
       "ambiguous 2 reported, of which the document's split puts 0 to 2 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 195 to 197 and false 1 to 3",
     )

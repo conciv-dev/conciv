@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {comparedAt, designAtIntervals, unionOfIntervals} from '../../src/check/at-intervals.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Box} from '../../src/model/geometry.js'
-import type {AutoLayout, CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode, FomReflow, FomSizing, Measured} from '../../src/model/nodes.js'
 import {readFingerprint, type Tree} from '../../src/model/tree.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 
@@ -24,7 +24,12 @@ describe('the design is read at every interval the page established', () => {
   const node = (
     key: string,
     box: Box,
-    over: {readonly autoLayout?: AutoLayout; readonly sizing?: FomSizing; readonly children?: readonly FomNode[]} = {},
+    over: {
+      readonly autoLayout?: AutoLayout
+      readonly sizing?: FomSizing
+      readonly reflow?: FomReflow
+      readonly children?: readonly FomNode[]
+    } = {},
   ): FomNode => ({
     key,
     fingerprint: readFingerprint(`fp-${key}`),
@@ -37,7 +42,7 @@ describe('the design is read at every interval the page established', () => {
     effects: [],
     opacity: null,
     autoLayout: over.autoLayout ?? null,
-    reflow: null,
+    reflow: over.reflow ?? null,
     sizing: over.sizing ?? FIXED,
     constraints: null,
     variables: {},
@@ -100,13 +105,14 @@ describe('the design is read at every interval the page established', () => {
 
   const NARROW = reading(600, interval(360, 899))
 
-  it('keeps the drawn frame at the width it was drawn for and evaluates it at the interval it was not', () => {
+  it('keeps the drawn frame at the width it was drawn for and evaluates it at the interval it was not, where the design states a reflow rule to be evaluated by', () => {
     const design = readTree(
       node(
         'frame',
         {x: 0, y: 0, w: 1440, h: 100},
         {
           autoLayout: row,
+          reflow: {kind: 'wrap', minChildWidth: 1},
           children: [
             node('left', {x: 0, y: 0, w: 1040, h: 100}, {sizing: FILL}),
             node('right', {x: 1040, y: 0, w: 400, h: 100}),
@@ -125,20 +131,27 @@ describe('the design is read at every interval the page established', () => {
     expect(narrow?.design?.byKey['right']?.box).toEqual({x: 200, y: 0, w: 400, h: 100})
   })
 
-  it('has no design to compare against away from the width a drawing without auto-layout was drawn at', () => {
+  it('has no design to compare against away from the width a drawing that states no reflow rule was drawn at, however much auto-layout it states', () => {
     const design = readTree(
-      node('frame', {x: 0, y: 0, w: 1440, h: 100}, {children: [node('left', {x: 0, y: 0, w: 1040, h: 100})]}),
+      node(
+        'frame',
+        {x: 0, y: 0, w: 1440, h: 100},
+        {autoLayout: row, children: [node('left', {x: 0, y: 0, w: 1040, h: 100}, {sizing: FILL})]},
+      ),
     )
 
     const [wide, narrow] = designAtIntervals({design, readings: [WIDE, NARROW]})
 
     expect(wide?.design).toBe(design)
-    expect(narrow?.design).toBeNull()
+    expect(
+      narrow?.design,
+      'an auto-layout squeezed to another width is an arrangement this reader made up, and a design says how it answers another width in a reflow rule or in a second frame, so without one there is nothing to compare against there',
+    ).toBeNull()
     expect(narrow?.unevaluable).toEqual([
       {
         key: 'frame',
         reason:
-          'frame states no auto-layout anywhere, so the design is evidence at the 1440px it was drawn at and states nothing at 600px',
+          "frame states no reflow rule anywhere, so the design is evidence at the 1440px it was drawn at and states nothing at 600px: an auto-layout squeezed to another width is this reader's arrangement and not the designer's, and where a design is responsive it says so in a second frame a re-layout cannot read",
       },
     ])
   })

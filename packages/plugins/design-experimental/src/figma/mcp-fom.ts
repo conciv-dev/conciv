@@ -1,5 +1,5 @@
 import {mintFingerprint} from '../model/fingerprint.js'
-import type {Box} from '../model/geometry.js'
+import type {Axis, Box} from '../model/geometry.js'
 import type {FomNode} from '../model/nodes.js'
 import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import type {McpStyles} from './mcp-context.js'
@@ -12,6 +12,7 @@ export type McpAbsence = {
   readonly withoutStyles: number
   readonly textNodes: number
   readonly textWithoutContent: number
+  readonly withoutSizing: number
 }
 
 export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbsence}
@@ -20,13 +21,8 @@ const CONTEXT_CALL: McpTool = 'get_design_context'
 
 const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints']
 
-const WITHHELD_FACTS: readonly UnreadFact[] = ['sizing']
-
 const UNEXPRESSED =
   'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API reads all three'
-
-const WITHHELD =
-  'get_design_context does state a growth word for every node it writes classes for, and the re-layout that reading it turns on is now measured: at the width a design was drawn at it places every node back where it was drawn, and away from that width a design states nothing unless it states a reflow rule, which this door never reads. What the growth is left unread for is the grade: stating it reports a fixed width the page departs from, and the judgement cannot yet tell those findings from the colour findings at the same nodes, while a 16px node still pairs to a 279px row. So this is a fact this door could state and does not, which is not a design that states no growth; the REST API reads it. It is read on the day the judgement can tell a fixed width the page departs from apart from the colour departure at the same node, and a design node of 16px no longer pairs to a page row of 279px; until then the growth is withheld rather than untrusted, and what withholds it is the judgement rather than the fact'
 
 const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
   {
@@ -36,14 +32,21 @@ const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
     call: CONTEXT_CALL,
     reason: UNEXPRESSED,
   },
-  {
-    facts: [...WITHHELD_FACTS],
-    how: 'uncarried',
-    door: FIGMA_DESKTOP_DOOR,
-    call: CONTEXT_CALL,
-    reason: WITHHELD,
-  },
 ]
+
+const SIZING_FACTS: readonly UnreadFact[] = ['sizing']
+
+const UNSIZED =
+  'get_design_context states a growth word only on the nodes it writes a sizing class for, and it writes none on a node whose growth Figma left at the default, so those nodes state what they were drawn at and not how they arrive at it; the REST API reads layoutSizingHorizontal and layoutSizingVertical for every node'
+
+const unspokenGrowth = (input: {readonly nodes: readonly string[]; readonly of: number}): Unread => ({
+  facts: [...SIZING_FACTS],
+  how: 'unspoken',
+  door: FIGMA_DESKTOP_DOOR,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: `${UNSIZED}; it wrote one for ${String(input.of - input.nodes.length)} of the ${String(input.of)} nodes of this design and none for the other ${String(input.nodes.length)}`,
+})
 
 const UNSPOKEN_FACTS: readonly UnreadFact[] = ['text']
 
@@ -73,7 +76,15 @@ const readVariants = (name: string): Readonly<Record<string, string>> => {
 
 const placed = (box: Box, parent: Box): Box => ({x: parent.x + box.x, y: parent.y + box.y, w: box.w, h: box.h})
 
-type Tally = {nodes: number; withoutStyles: number; textNodes: number; textWithoutContent: string[]}
+type Tally = {
+  nodes: number
+  withoutStyles: number
+  textNodes: number
+  textWithoutContent: string[]
+  withoutSizing: string[]
+}
+
+type Within = {readonly box: Box; readonly axis: Axis | null; readonly growth: Growth}
 
 type Growth = {
   readonly styles: Readonly<Record<string, McpStyles>>
@@ -83,15 +94,17 @@ type Growth = {
   readonly tally: Tally
 }
 
-const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
-  const absolute = placed(shape.box, parent)
+const grown = (shape: McpShape, within: Within): FomNode => {
+  const growth = within.growth
+  const absolute = placed(shape.box, within.box)
   const held = growth.styles[shape.id]
-  const facts = readMcpFacts(held ?? EMPTY, growth.names)
+  const facts = readMcpFacts({styles: held ?? EMPTY, names: growth.names, within: within.axis})
   growth.tally.nodes += 1
   if (held === undefined) growth.tally.withoutStyles += 1
   if (shape.kind === 'text') growth.tally.textNodes += 1
   if (shape.kind === 'text' && (facts.text === null || facts.text.content === null))
     growth.tally.textWithoutContent.push(shape.id)
+  if (facts.sizing === null) growth.tally.withoutSizing.push(shape.id)
   const content = {
     name: shape.name,
     kind: shape.kind,
@@ -105,7 +118,7 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     opacity: null,
     autoLayout: facts.autoLayout,
     reflow: null,
-    sizing: null,
+    sizing: facts.sizing,
     constraints: null,
     variables: facts.variables,
     variants: readVariants(shape.name),
@@ -114,7 +127,9 @@ const grown = (shape: McpShape, parent: Box, growth: Growth): FomNode => {
     key: shape.id,
     fingerprint: mintFingerprint(content),
     ...content,
-    children: shape.children.map((child) => grown(child, absolute, growth)),
+    children: shape.children.map((child) =>
+      grown(child, {box: absolute, axis: facts.autoLayout?.axis ?? null, growth}),
+    ),
   }
   growth.byKey[built.key] = built
   return built
@@ -126,16 +141,32 @@ export const readMcpDesign = (
   names: Readonly<Record<string, string>>,
 ): McpDesign => {
   const byKey: Record<string, FomNode> = {}
-  const tally: Tally = {nodes: NONE, withoutStyles: NONE, textNodes: NONE, textWithoutContent: []}
-  const root = grown(shape, {x: NONE, y: NONE, w: NONE, h: NONE}, {styles, names, origin: shape.box, byKey, tally})
+  const tally: Tally = {
+    nodes: NONE,
+    withoutStyles: NONE,
+    textNodes: NONE,
+    textWithoutContent: [],
+    withoutSizing: [],
+  }
+  const root = grown(shape, {
+    box: {x: NONE, y: NONE, w: NONE, h: NONE},
+    axis: null,
+    growth: {styles, names, origin: shape.box, byKey, tally},
+  })
   const answered = Object.keys(styles).length > NONE
   const unspoken =
     answered && tally.textWithoutContent.length > NONE
       ? [unspokenByTheDesktopDoor({nodes: tally.textWithoutContent, of: tally.textNodes})]
       : []
+  const unsized =
+    answered && tally.withoutSizing.length > NONE ? [unspokenGrowth({nodes: tally.withoutSizing, of: tally.nodes})] : []
   return {
-    tree: keepUnread({root, byKey}, [...uncarriedByTheDesktopDoor(), ...unspoken]),
-    absence: {...tally, textWithoutContent: tally.textWithoutContent.length},
+    tree: keepUnread({root, byKey}, [...uncarriedByTheDesktopDoor(), ...unspoken, ...unsized]),
+    absence: {
+      ...tally,
+      textWithoutContent: tally.textWithoutContent.length,
+      withoutSizing: tally.withoutSizing.length,
+    },
   }
 }
 

@@ -1,6 +1,6 @@
 import type {Flow} from '../hints/flow.js'
-import {readCornersBy, statesASide, type Corners, type Padding} from '../model/geometry.js'
-import type {AutoLayout, FomEffect, FomShadow, FomStroke} from '../model/nodes.js'
+import {readCornersBy, statesASide, type Axis, type Corners, type Padding} from '../model/geometry.js'
+import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
@@ -10,6 +10,7 @@ export type McpFacts = {
   readonly stroke: FomStroke | null
   readonly effects: readonly FomEffect[]
   readonly autoLayout: AutoLayout | null
+  readonly sizing: FomSizing | null
   readonly radius: Corners | null
   readonly fills: readonly FomPaint[]
   readonly text: TextRun | null
@@ -84,7 +85,7 @@ const KEYWORDS: Readonly<Record<string, Color>> = {
   black: {r: UNMEASURED, g: UNMEASURED, b: UNMEASURED, a: OPAQUE, token: null},
 }
 
-type Styled = {readonly property: string; readonly value: string; readonly token: string | null}
+type Styled = {readonly property: string; readonly value: string | null; readonly token: string | null}
 
 export const variableKey = (name: string): string => name.toLowerCase().replaceAll(' ', '-')
 
@@ -94,9 +95,10 @@ const listProperties = (prefix: string, kind: string | undefined): readonly stri
   return kind === undefined ? (PROPERTIES[prefix] ?? []) : []
 }
 
-const readBound = (written: string): {readonly value: string; readonly token: string | null} => {
+const readBound = (written: string): {readonly value: string | null; readonly token: string | null} => {
   const found = BOUND.exec(written)?.groups
-  return found === undefined ? {value: written, token: null} : {value: found.fallback ?? '', token: found.name ?? null}
+  if (found === undefined) return {value: written, token: null}
+  return {value: found.fallback ?? UNREAD, token: found.name ?? UNREAD}
 }
 
 const styledWord = (word: string): readonly Styled[] => {
@@ -177,7 +179,7 @@ const hexColor = (text: string, token: string | null): Color | null => {
 
 const readColor = (styled: readonly Styled[], property: string): Color | null => {
   const painted = styled.find((one) => one.property === property)
-  if (painted === undefined) return null
+  if (painted === undefined || painted.value === UNREAD) return null
   if (painted.value.startsWith('#')) return hexColor(painted.value, painted.token)
   const keyword = KEYWORDS[painted.value]
   return keyword === undefined ? null : {...keyword, token: painted.token}
@@ -251,7 +253,7 @@ const CAST_FORMS: Readonly<Record<string, (written: string) => FomShadow | null>
 const readEffects = (styled: readonly Styled[]): readonly FomEffect[] =>
   styled.flatMap((one) => {
     const form = CAST_FORMS[one.property]
-    if (form === undefined) return []
+    if (form === undefined || one.value === UNREAD) return []
     return one.value.split(',').flatMap((written) => {
       const cast = form(written)
       return cast === null ? [] : [cast]
@@ -322,16 +324,96 @@ const readVariables = (
     ),
   )
 
-export const readMcpFacts = (styles: McpStyles, names: Readonly<Record<string, string>>): McpFacts => {
-  const styled = styledWords(styles.classes)
+type SizingAxis = keyof FomSizing
+
+type Claimed = {readonly axes: readonly SizingAxis[]; readonly growth: FomGrowth; readonly firm: boolean}
+
+const HORIZONTAL: readonly SizingAxis[] = ['h']
+
+const VERTICAL: readonly SizingAxis[] = ['v']
+
+const BOTH_AXES: readonly SizingAxis[] = ['h', 'v']
+
+const AXES_OF: Readonly<Record<string, readonly SizingAxis[]>> = {w: HORIZONTAL, h: VERTICAL, size: BOTH_AXES}
+
+const MAIN_OF: Readonly<Record<Axis, SizingAxis>> = {row: 'h', column: 'v'}
+
+const CROSS_OF: Readonly<Record<Axis, SizingAxis>> = {row: 'v', column: 'h'}
+
+const SIZED = /^(?<least>min-)?(?<prefix>w|h|size)-(?<value>full|0|\[(?<held>.+)\])$/u
+
+const HUGGED: Readonly<Record<string, FomGrowth>> = {
+  'min-content': 'hug',
+  'max-content': 'hug',
+  'fit-content': 'hug',
+}
+
+const A_LENGTH_FIGMA_DREW = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px)?$/u
+
+const FILLS_THE_MAIN_AXIS: readonly string[] = ['grow', 'flex-[1_0_0]']
+
+const FILLS_THE_CROSS_AXIS = 'self-stretch'
+
+const FILLS: FomGrowth = 'fill'
+
+const IS_FIXED: FomGrowth = 'fixed'
+
+const bracketGrowth = (held: string): FomGrowth | null => {
+  const written = held.trim().toLowerCase()
+  const hugged = HUGGED[written]
+  if (hugged !== undefined) return hugged
+  return A_LENGTH_FIGMA_DREW.test(written) ? IS_FIXED : null
+}
+
+const sizedClaim = (word: string): readonly Claimed[] => {
+  const found = SIZED.exec(word)?.groups
+  if (found === undefined) return []
+  const axes = AXES_OF[found.prefix ?? '']
+  if (axes === undefined) return []
+  const value = found.value ?? ''
+  if (value === 'full') return [{axes, growth: FILLS, firm: true}]
+  const held = found.held
+  const growth = held === undefined ? bracketGrowth(value) : bracketGrowth(held)
+  if (growth === null) return []
+  return found.least === undefined ? [{axes, growth, firm: false}] : [{axes, growth: FILLS, firm: true}]
+}
+
+const flexedClaim = (word: string, axis: Axis | null): readonly Claimed[] => {
+  if (axis === null) return []
+  if (FILLS_THE_MAIN_AXIS.includes(word)) return [{axes: [MAIN_OF[axis]], growth: FILLS, firm: false}]
+  return word === FILLS_THE_CROSS_AXIS ? [{axes: [CROSS_OF[axis]], growth: FILLS, firm: false}] : []
+}
+
+const claimedOn = (classes: readonly string[], axis: Axis | null): readonly Claimed[] =>
+  classes.flatMap((word) => [...sizedClaim(word), ...flexedClaim(word, axis)])
+
+const growthOn = (claimed: readonly Claimed[], axis: SizingAxis): FomGrowth | null => {
+  const named = claimed.filter((one) => one.axes.includes(axis))
+  const firm = named.find((one) => one.firm)
+  return (firm ?? named[0])?.growth ?? UNREAD
+}
+
+const readSizing = (classes: readonly string[], axis: Axis | null): FomSizing | null => {
+  const claimed = claimedOn(classes, axis)
+  const sizing: FomSizing = {h: growthOn(claimed, 'h'), v: growthOn(claimed, 'v')}
+  return sizing.h === UNREAD && sizing.v === UNREAD ? null : sizing
+}
+
+export const readMcpFacts = (input: {
+  readonly styles: McpStyles
+  readonly names: Readonly<Record<string, string>>
+  readonly within: Axis | null
+}): McpFacts => {
+  const styled = styledWords(input.styles.classes)
   return {
-    clips: readClips(styles.classes),
-    stroke: readStroke(styles.classes, styled),
+    clips: readClips(input.styles.classes),
+    stroke: readStroke(input.styles.classes, styled),
     effects: readEffects(styled),
-    autoLayout: readAutoLayout(styles.classes, styled),
+    autoLayout: readAutoLayout(input.styles.classes, styled),
+    sizing: readSizing(input.styles.classes, input.within),
     radius: readCorners(styled),
     fills: readPaints(styled, 'fills'),
-    text: readText(styles, styled),
-    variables: readVariables(styled, names),
+    text: readText(input.styles, styled),
+    variables: readVariables(styled, input.names),
   }
 }

@@ -69,9 +69,13 @@ describe('a reading the Figma answer carries states what it read and no more', (
   const SIZE = 'text-[length:14px]'
 
   it('states the typeface the desktop door names and says nothing where that door names none, so an unnamed family is never an empty one', () => {
-    const named = readMcpFacts({classes: [FAMILY, SIZE], text: 'Buy now'}, {})
-    const bound = readMcpFacts({classes: [BOUND_TO_NOTHING, SIZE], text: 'Buy now'}, {})
-    const silent = readMcpFacts({classes: [SIZE], text: 'Buy now'}, {})
+    const named = readMcpFacts({styles: {classes: [FAMILY, SIZE], text: 'Buy now'}, names: {}, within: null})
+    const bound = readMcpFacts({
+      styles: {classes: [BOUND_TO_NOTHING, SIZE], text: 'Buy now'},
+      names: {},
+      within: null,
+    })
+    const silent = readMcpFacts({styles: {classes: [SIZE], text: 'Buy now'}, names: {}, within: null})
 
     expect(
       named.text?.typography.family,

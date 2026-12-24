@@ -46,12 +46,6 @@ describe('the Figma desktop server is still reading a cold file when the bound o
         facts: ['opacity', 'reflow', 'constraints'],
       },
       {
-        how: 'uncarried',
-        door: FIGMA_DESKTOP_DOOR,
-        call: 'get_design_context',
-        facts: ['sizing'],
-      },
-      {
         how: 'bounded',
         deadline: CONTEXT_MS,
         door: FIGMA_DESKTOP_DOOR,
@@ -59,7 +53,10 @@ describe('the Figma desktop server is still reading a cold file when the bound o
         facts: ['text', 'fills', 'autoLayout'],
       },
     ])
-    expect(tree.unread?.[2]?.reason).toContain('cut short')
+    expect(
+      tree.unread?.find((one) => one.how === 'bounded')?.reason,
+      'the bounded entry is found by what it says rather than by where it sits, because a fact moving out of the uncarried list shifts every index after it',
+    ).toContain('cut short')
     expect(tree.served).toEqual({door: FIGMA_DESKTOP_DOOR, read: 'fresh', age: 0})
     expect(Object.keys(tree.byKey).length).toBeGreaterThan(1)
   })
