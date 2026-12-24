@@ -496,7 +496,7 @@ export const DisplacedSchema = z.discriminatedUnion('moved', [
   }),
 ])
 
-const DepartureSchema = z.strictObject({
+const ReadingAtSchema = z.strictObject({
   design: RefSchema,
   stated: RefSchema,
   displaced: DisplacedSchema.nullable(),
@@ -511,7 +511,7 @@ const DepartureSchema = z.strictObject({
   assets: PicturesBehindSchema,
 })
 
-export type Departure = z.infer<typeof DepartureSchema>
+export type ReadingAt = z.infer<typeof ReadingAtSchema>
 
 const CauseAnswerSchema = z.discriminatedUnion('answered', [
   z.strictObject({
@@ -530,9 +530,9 @@ const CauseSchema = z.strictObject({
 
 export type Cause = z.infer<typeof CauseSchema>
 
-const DepartureGroupSchema = z.strictObject({cause: CauseSchema, seen: z.array(DepartureSchema).min(1)})
+const ReadingGroupSchema = z.strictObject({cause: CauseSchema, seen: z.array(ReadingAtSchema).min(1)})
 
-export type DepartureGroup = z.infer<typeof DepartureGroupSchema>
+export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
 
 const PairingReadSchema = z.discriminatedUnion('read', [
   z.strictObject({
@@ -557,9 +557,9 @@ export const CheckOutputSchema = z
     region: RegionSchema,
     verdict: VerdictSchema,
     pairing: PairingReadSchema,
-    hints: z.array(HintSchema),
+    departures: z.array(HintSchema),
     addressed: z.array(AddressedSchema),
-    departures: z.array(DepartureGroupSchema),
+    readings: z.array(ReadingGroupSchema),
     unexplained: z.array(UnexplainedSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),

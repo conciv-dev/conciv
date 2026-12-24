@@ -1,11 +1,11 @@
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Revision} from '../model/mapping.js'
 import type {FindingFacts, UnexplainedFacts} from '../model/row.js'
-import type {Cause, Departure, DepartureGroup, PlacedAt, Pictured, Unexplained} from '../tools/schemas.js'
+import type {Cause, PlacedAt, Pictured, ReadingAt, ReadingGroup, Unexplained} from '../tools/schemas.js'
 import type {findings, unexplained} from './store-schema.js'
 
 export type Concluded = {
-  readonly departures: readonly DepartureGroup[]
+  readonly readings: readonly ReadingGroup[]
   readonly unexplained: readonly Unexplained[]
 }
 
@@ -59,7 +59,7 @@ const picturedBy = (pictures: Pictured) => {
 const readStatement = (input: {readonly stated: string; readonly cause: Cause}): string =>
   mintFingerprint({node: input.stated, kind: input.cause.kind, states: input.cause.states})
 
-const answeredBy = (says: Departure['says']) =>
+const answeredBy = (says: ReadingAt['says']) =>
   says.answered === 'absent'
     ? {answered: says.answered, verdict: null, because: says.because, stands: null, observed: null, pageKey: null}
     : {
@@ -75,7 +75,7 @@ const findingWrite = (input: {
   readonly filed: Filed
   readonly cause: Cause
   readonly causeKey: string
-  readonly seen: Departure
+  readonly seen: ReadingAt
 }): FindingWrite => {
   const {cause, causeKey, filed, seen} = input
   const answer = answeredBy(seen.says)
@@ -126,10 +126,10 @@ const deduped = <Row>(input: {readonly rows: readonly Row[]; readonly named: (ro
 
 export const findingWrites = (input: {
   readonly filed: Filed
-  readonly departures: readonly DepartureGroup[]
+  readonly readings: readonly ReadingGroup[]
 }): Written<FindingWrite> =>
   deduped({
-    rows: input.departures.flatMap((group) => {
+    rows: input.readings.flatMap((group) => {
       const causeKey = mintFingerprint(group.cause)
       return group.seen.map((seen) => findingWrite({filed: input.filed, cause: group.cause, causeKey, seen}))
     }),

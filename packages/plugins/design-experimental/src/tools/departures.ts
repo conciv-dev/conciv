@@ -10,8 +10,6 @@ import type {WidthRun} from '../page/intervals.js'
 import type {
   BallotsBehind,
   Cause,
-  Departure,
-  DepartureGroup,
   Looked,
   LookedDifference,
   PairBehind,
@@ -20,6 +18,8 @@ import type {
   PicturesBehind,
   PixelEvidence,
   PlacedAt,
+  ReadingAt,
+  ReadingGroup,
   Said,
   SourcedTarget,
 } from './schemas.js'
@@ -190,7 +190,7 @@ const saidAbsent = (input: {readonly hint: Hint; readonly paired: ReadonlyMap<st
   return {answered: 'absent', because: input.paired.has(named) ? 'unscored' : 'unpaired'}
 }
 
-type Stated = Omit<Departure, 'interval' | 'widths'>
+type Stated = Omit<ReadingAt, 'interval' | 'widths'>
 
 type Read = {readonly interval: WidthRun; readonly width: number}
 
@@ -271,7 +271,7 @@ const statedAt = (input: {
   })
 }
 
-export const readDepartures = (input: {
+export const readEveryReading = (input: {
   readonly route: string
   readonly revision: Revision
   readonly region: string
@@ -281,7 +281,7 @@ export const readDepartures = (input: {
   readonly places: readonly SourcedTarget[]
   readonly pixels: Looked
   readonly dom: Tree<DomNode> | null
-}): readonly Departure[] => {
+}): readonly ReadingAt[] => {
   const paired = pairedEdges(input.pairs)
   const sources = namedEdges(input.named)
   const places = new Map(input.places.map((place) => [place.target.key, place] as const))
@@ -313,20 +313,20 @@ const readAnswer = (says: Said): Cause['answer'] =>
     ? {answered: 'absent', because: says.because}
     : {answered: 'scored', verdict: says.verdict, observed: says.observed}
 
-const readCause = (departure: Departure): Cause => ({
-  kind: departure.hint.kind,
-  states: statedBy(departure.hint),
-  answer: readAnswer(departure.says),
+const readCause = (reading: ReadingAt): Cause => ({
+  kind: reading.hint.kind,
+  states: statedBy(reading.hint),
+  answer: readAnswer(reading.says),
 })
 
-export const groupedByCause = (departures: readonly Departure[]): readonly DepartureGroup[] => {
-  const held = new Map<string, {readonly cause: Cause; readonly seen: Departure[]}>()
-  for (const departure of departures) {
-    const cause = readCause(departure)
+export const groupedByCause = (readings: readonly ReadingAt[]): readonly ReadingGroup[] => {
+  const held = new Map<string, {readonly cause: Cause; readonly seen: ReadingAt[]}>()
+  for (const reading of readings) {
+    const cause = readCause(reading)
     const named = JSON.stringify(cause)
     const standing = held.get(named)
-    if (standing === undefined) held.set(named, {cause, seen: [departure]})
-    else standing.seen.push(departure)
+    if (standing === undefined) held.set(named, {cause, seen: [reading]})
+    else standing.seen.push(reading)
   }
   return [...held.values()]
 }
