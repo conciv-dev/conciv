@@ -77,10 +77,24 @@ describe('a reader who reaches the end of the thread', () => {
     return {id: `a${step}`, role: 'assistant', parts: [{type: 'text', content}]}
   }
 
+  function tracedReply(step: number, content: string): ChatMessage {
+    return {
+      id: `a${step}`,
+      role: 'assistant',
+      parts: [
+        {type: 'tool-call', id: `c${step}`, name: 'shell', arguments: '{}', input: {}, state: 'input-complete'},
+        {type: 'tool-result', toolCallId: `c${step}`, content: '{}', state: 'complete'},
+        {type: 'text', content},
+      ],
+    }
+  }
+
   function fencedThread(steps: number): ChatMessage[] {
     return Array.from({length: steps}, (_, step) => step).flatMap((step) => [
       prompt(step),
-      reply(step, step < CODE_STEPS ? fencedReply(step) : `Step ${step} is done.`),
+      step === steps - 1
+        ? tracedReply(step, `Step ${step} is done.`)
+        : reply(step, step < CODE_STEPS ? fencedReply(step) : `Step ${step} is done.`),
     ])
   }
 
@@ -232,6 +246,8 @@ describe('a reader who reaches the end of the thread', () => {
     expectNoVoidBelowTheReply(atEndWritten, atEnd)
     await expect.element(latest).toBeDisabled()
 
+    await userEvent.hover(page.getByRole('button', {name: /Hide trace/}))
+    await userEvent.hover(page.getByRole('textbox', {name: 'Message'}))
     await userEvent.click(newest)
     await userEvent.keyboard('{Home}')
     await expect.element(page.getByRole('article', {name: 'You: show me step 0'})).toBeVisible()
@@ -403,11 +419,10 @@ describe('a reader who reaches the end of the thread', () => {
     expectLandedOnTheEnd(finishedWritten, finished)
     expectNoVoidBelowTheReply(finishedWritten, finished)
 
-    await userEvent.hover(page.getByRole('button', {name: /Confirming step 0/}))
-    await userEvent.hover(composer)
     await composer.fill('and the handwritten ones?')
     await userEvent.keyboard('{Enter}')
     await expect.element(page.getByRole('button', {name: /Show trace/})).toBeVisible()
+    await expect.element(page.getByRole('button', {name: /Confirming step 0/}).first()).not.toBeVisible()
     await expect.element(running).not.toBeInTheDocument()
     await settled()
 
