@@ -8,22 +8,16 @@ import {
   FIXED_AXES,
   fixesTheAxis,
   FONT_SIZE,
+  laidOutGap,
   readDeclaredGap,
+  readGapSides,
   readPageCorners,
-  readSmallestGap,
+  type GapSides,
 } from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import {
-  castPlaces,
-  type AutoLayout,
-  type CssomNode,
-  type DomNode,
-  type FomNode,
-  type FomShadow,
-  type Measured,
-} from '../model/nodes.js'
+import {castPlaces, type CssomNode, type DomNode, type FomNode, type FomShadow, type Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Surface} from '../model/paint.js'
 import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
@@ -65,37 +59,12 @@ const paintsARegion = (declaration: Declaration): boolean => {
   return property === 'outline' || property === 'box-shadow'
 }
 
-const smallestGapBetween = (boxes: readonly Box[], axis: Axis): number | null =>
-  readSmallestGap(boxes.map((box) => along(box, axis)))
-
-const distributesItsChildren = (layout: AutoLayout): boolean =>
-  layout.justify === 'between' || layout.justify === 'around'
-
-const laidOutGap = (node: Parented<{readonly box: Box}>, axis: Axis): number | null =>
-  smallestGapBetween(
-    node.children.map((child) => child.box),
-    axis,
-  )
-
-type GapSides = {readonly design: number; readonly page: number}
-
 const gapSides = (input: {
   readonly node: FomNode
   readonly dom: DomNode
   readonly style: CssomNode | undefined
   readonly axis: Axis
-}): GapSides | null => {
-  const layout = input.node.autoLayout
-  const stated = layout?.gap ?? null
-  const declared =
-    layout === null || stated === null ? null : readDeclaredGap({style: input.style ?? null, layout, stated})
-  if (stated !== null && declared !== null) return {design: stated, page: declared}
-  const laid = laidOutGap(input.dom, input.axis)
-  if (laid === null) return null
-  const keeps = layout !== null && stated !== null && !distributesItsChildren(layout)
-  const design = keeps ? stated : laidOutGap(input.node, input.axis)
-  return design === null ? null : {design, page: laid}
-}
+}): GapSides | null => readGapSides({...input, style: input.style ?? null})
 
 type Levels<N> = {readonly node: N; readonly parent: N; readonly axis: Axis; readonly parentAxis: Axis}
 
@@ -261,7 +230,7 @@ const statedGapLength = (input: {
 }): readonly Stated[] => {
   const layout = input.node.autoLayout
   if (layout === null || layout.gap === null) return []
-  const declared = readDeclaredGap({style: input.style ?? null, layout, stated: layout.gap})
+  const declared = readDeclaredGap({style: input.style ?? null, axis: layout.axis})
   const page = declared ?? laidOutGap(input.dom, layout.axis)
   if (page === null) return []
   return [
