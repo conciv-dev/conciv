@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
-import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
+import {createFakeEngine, FakeLLM, type FakeReply, type FakeSession} from '@internal/test-utils'
 import {watchCalm} from '../fixtures/calm-watch.js'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {returningUser} from '../utils/returning-user.js'
@@ -17,6 +17,9 @@ describe('the thread ends where its last message ends', () => {
   const FENCE_EVERY = 4
   const EVICTING_EXCHANGES = 20
   const SCROLLED_EXCHANGES = 20
+  const TRACE_STEPS = 12
+  const SCAN_LINES = 80
+  const MIN_FOLD_DROP = 200
 
   type ChatLocator = ReturnType<typeof page.getByRole>
 
@@ -96,6 +99,29 @@ describe('the thread ends where its last message ends', () => {
       (row) => `  turn ${row.index}: renders ${Math.round(row.measured)}, spacer accounts ${Math.round(row.accounted)}`,
     )
     return [label, `  ${viewport}`, `  ${content}`, ...rows].join('\n')
+  }
+
+  function lastRow(geometry: ThreadGeometry): RowGeometry {
+    const row = geometry.rows.at(-1)
+    if (!row) throw new Error('the thread rendered no newest turn to compare')
+    return row
+  }
+
+  function scanOutput(step: number): string {
+    return Array.from({length: SCAN_LINES}, (_, line) => `src/module-${step}-${line}/index.ts: ${line} matches`).join(
+      '\n',
+    )
+  }
+
+  function scanSteps(steps: number): FakeReply[] {
+    return Array.from({length: steps}, (_, step) =>
+      FakeLLM.toolCall(
+        `scan-${step}`,
+        'Bash',
+        {command: `scan the tree, pass ${step}`},
+        {stdout: scanOutput(step), exitCode: 0},
+      ),
+    )
   }
 
   function allowedScrollHeight(geometry: ThreadGeometry): number {
@@ -193,10 +219,9 @@ describe('the thread ends where its last message ends', () => {
   })
 
   test('a reply whose tool trace the reader folds stops at its last line', async ({task}) => {
-    const scan = Array.from({length: 80}, (_, line) => `src/module-${line}/index.ts: ${line} matches`).join('\n')
     const answer = 'The scan found every match.'
     const engine = shellEngine(createFakeEngine({tokensPerSecond: 200}))
-    engine.reply(FakeLLM.toolCall('scan', 'Bash', {command: 'scan the tree'}, scan), FakeLLM.text(answer))
+    engine.reply(...scanSteps(TRACE_STEPS), FakeLLM.text(answer))
     await mountShell({engine})
     const latest = latestControl()
     const input = page.getByRole('textbox', {name: COMPOSER})
@@ -212,14 +237,23 @@ describe('the thread ends where its last message ends', () => {
     await watch.checkpoint()
     await watch.endWhenDrawn(answer)
 
-    expectEndOfThread({label: `${task.name}: the trace still open`, geometry: readThreadGeometry(), latest})
+    const open = readThreadGeometry()
+    expectEndOfThread({label: `${task.name}: the trace still open`, geometry: open, latest})
 
     await openTrace.click()
     await expect.element(page.getByRole('button', {name: /Show trace$/})).toBeVisible()
     await watch.checkpoint()
     await watch.endWhenDrawn(answer)
 
-    expectEndOfThread({label: `${task.name}: the reader folded the trace`, geometry: readThreadGeometry(), latest})
+    const folded = readThreadGeometry()
+    expectEndOfThread({label: `${task.name}: the reader folded the trace`, geometry: folded, latest})
+    expect(
+      lastRow(open).measured - lastRow(folded).measured,
+      [
+        describeThread(`${task.name}: the trace still open`, open),
+        describeThread(`${task.name}: the reader folded the trace`, folded),
+      ].join('\n'),
+    ).toBeGreaterThan(MIN_FOLD_DROP)
   })
 
   test('a short session in a tall pane stops at its newest reply', async ({task}) => {
