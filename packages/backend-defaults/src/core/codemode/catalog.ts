@@ -92,7 +92,7 @@ export function summarize(inventory: Inventory, options: Options = {}): Summary 
     ) -
     namespaces
       .flatMap((namespace) => namespace.selectedListings)
-      .reduce((total, listing) => total + cost(listing.line), 0)
+      .reduce((total, selected) => total + cost(selected.line), 0)
   while (active.size > 0) {
     for (const namespace of active) {
       const entry = namespace.selectionOrder[namespace.selectionIndex]

@@ -89,7 +89,7 @@ type WordIndex = {
 
 const buildWordIndex = (texts: ReadonlyArray<Readonly<Record<SearchField, ReadonlyArray<string>>>>): WordIndex => {
   const cache = new Map<string, ReadonlyArray<string>>()
-  const words = (texts: ReadonlyArray<string>) => texts.flatMap((text) => fieldWords(text, cache))
+  const words = (values: ReadonlyArray<string>) => values.flatMap((text) => fieldWords(text, cache))
   const fields = texts.map((text) => {
     return {
       namespace: words(text.namespace),
