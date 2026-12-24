@@ -80,6 +80,7 @@ describe.concurrent('a tool asks for the page it acts in', () => {
 
     const unauthorized = await waiting.session.tool('measure_in_tab_direct').failure({length: 2})
     expect(unauthorized.message).toContain('http://localhost:5173/waiting')
+    expect(unauthorized.message).toContain('conciv auth link <that page url> --json')
     expect(unauthorized.message).toContain('6-digit code printed in the terminal running the dev server')
 
     const served = await createEngine(
@@ -90,6 +91,7 @@ describe.concurrent('a tool asks for the page it acts in', () => {
     const noPage = await served.session.tool('measure_in_tab_direct').failure({length: 2})
     expect(noPage.message).toContain(served.root)
     expect(noPage.message).toContain('Open the app at http://localhost:3000/')
+    expect(noPage.message).toContain('conciv auth link <address> --json')
     expect(noPage.message).toContain('A tool that needs no page runs in this call already')
 
     const bare = await createEngine({plugins: [TOOLBOX]})
