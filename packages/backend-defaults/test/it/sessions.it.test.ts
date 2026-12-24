@@ -170,7 +170,7 @@ describe('sessions', () => {
 })
 
 describe.concurrent('native sessions', () => {
-  test('a past CLI session is found by what was said in it, with the command that resumes it, and a folder spelled through a symlink or by a gone path, opened before the first search everywhere, is one folder', async ({
+  test('a past CLI session is found by what was said in it, with the command that resumes it, and a folder spelled through a symlink or by a gone path, opened before the first search everywhere, is one folder, so a session of this project spelled through its link is found like any other of it', async ({
     createEngine,
     connect,
     expect,
@@ -242,6 +242,7 @@ describe.concurrent('native sessions', () => {
     expect(walrus.sessions.map((hit) => hit.title).toSorted()).toEqual([
       'Walrus from the second harness',
       'Walrus in an unrelated folder',
+      'Walrus through the project link',
     ])
 
     const found = await readFound()
