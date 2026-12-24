@@ -123,6 +123,14 @@ const whatThePicturesHold = (input: {
 const sayNothingWasWeighedAtTheNode = (input: {readonly excluded: number; readonly text: LookedText}): string =>
   `every one of the ${String(input.excluded)} pixels this pair covers was left out of the comparison, so the pixel channel weighed none of them here and this reading neither reports a difference nor rules one out: ${input.text.reason}`
 
+const UNPAIRED_IN_THE_COMPARISON =
+  'the pair this finding stands at was not among the pairs the comparison read, so the pixel channel weighed none of this node and this reading neither reports a difference here nor rules one out'
+
+const sayNoPixelOfItWasWeighed = (excluded: number | null): string =>
+  excluded === null
+    ? 'the comparison read a pair at this node and weighed no pixel of it, and it could not read which pixels text covers, so it cannot say how many of them it left out: this reading neither reports a difference here nor rules one out'
+    : 'the comparison read a pair at this node, weighed no pixel of it and left none of it out, so the pair covers no pixel there was anything to weigh in: this reading neither reports a difference here nor rules one out'
+
 const whatThePixelsSaw = (input: {
   readonly looked: Looked
   readonly design: string
@@ -136,9 +144,11 @@ const whatThePixelsSaw = (input: {
   )
   if (seen.length > NOTHING) return {saw: 'differences', differences: seen, pictures}
   const pair = input.looked.pairs.find((one) => namesThePair(one, input))
-  const excluded = pair?.excluded ?? null
-  if (pair === undefined || excluded === null || excluded === NOTHING || pair.pixels > NOTHING)
-    return {saw: 'nothing', pictures}
+  if (pair === undefined) return {saw: 'unweighed', pixels: NOTHING, reason: UNPAIRED_IN_THE_COMPARISON, pictures}
+  if (pair.pixels > NOTHING) return {saw: 'nothing', pictures}
+  const {excluded} = pair
+  if (excluded === null || excluded === NOTHING)
+    return {saw: 'unweighed', pixels: NOTHING, reason: sayNoPixelOfItWasWeighed(excluded), pictures}
   return {
     saw: 'excluded',
     excluded,
