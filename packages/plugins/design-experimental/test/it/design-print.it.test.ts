@@ -19,7 +19,10 @@ describe('one command settles a target, prints what it found, and scores it so a
 
     const printed = printedRun(ran).join('\n')
     expect(printed).toContain('nearness=modal-centre-offset>normalized-gaussian-wasserstein')
-    expect(printed).toMatch(/solve edges=\d+ matched=\d+ tentative=\d+ lost=\d+ orphan=\d+/)
+    expect(
+      printed,
+      'the solve line names what was paired on each side beside what was not, because unpaired alone was a subtraction that went negative whenever the cover added a join',
+    ).toMatch(/solve edges=\d+ paired=\d+\/\d+ matched=\d+ tentative=\d+ lost=\d+ orphan=\d+ unpaired=\d+\/\d+/)
     expect(printed).toMatch(/score key=[\d.]+ decided=[\d.]+ agreed=[\d.]+/)
     expect(printed).toContain('reach unserved 0 unreached 1 unread 0 unexpressible 0')
     expect(printed).toContain('unreached the source pairing:')
