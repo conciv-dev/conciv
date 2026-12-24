@@ -13,6 +13,7 @@ import {
   Plugin,
   SessionSchema,
   Tool,
+  ToolRuntime,
 } from '@conciv/backend-app-api'
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
@@ -99,14 +100,16 @@ export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(functi
   const {agent, agentRules, ownRules} = yield* sessionRules(sessionId)
   const tools = yield* Tool.Service
   const tabs = yield* Tab.Service
-  const tabOpen = yield* (browserTabId === null ? tabs.latest() : tabs.byId(browserTabId)).pipe(
-    Effect.as(true),
-    Effect.catch(() => Effect.succeed(false)),
-  )
+  const tabOpen = yield* browserTabId === null
+    ? tabs.list().pipe(Effect.map(({tabs: open}) => open.length > 0))
+    : tabs.byId(browserTabId).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      )
   const tab: Permission.Ruleset = tabOpen
     ? (yield* tools.list()).flatMap((tool): Permission.Ruleset =>
-        tool.options?.inTab === true
-          ? [{action: tool.options.permission ?? tool.id, resource: '*', effect: 'allow'}]
+        ToolRuntime.asksForTab(tool)
+          ? [{action: tool.options?.permission ?? tool.id, resource: '*', effect: 'allow'}]
           : [],
       )
     : []

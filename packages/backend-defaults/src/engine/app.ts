@@ -94,7 +94,7 @@ import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
-import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
+import {engineCatalog} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
@@ -109,7 +109,7 @@ import {
   currentToolDomain,
 } from './runtime/permission-cards.js'
 import {followPermissionRows} from './runtime/permission-rows.js'
-import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
+import {devServerAddress, makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
 import {startObservability, type EngineObservability} from './runtime/observability.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
 import {makeRpcRouter} from './api/rpc/router.js'
@@ -231,7 +231,7 @@ export type MakeAppOpts = {
   engineId?: EngineId
   ids: Maker
   onTrusted?: () => void
-  bridge?: Bundler.BundlerBridge
+  devServer?: Bundler.BundlerBridge
   openInEditor: OpenInEditor
   systemPromptFile?: string
 
@@ -830,7 +830,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       plugins: [...(opts.plugins ?? []), ...(opts.simulation?.plugins ?? [])],
       httpClient: opts.simulation?.httpClient,
       harness,
-      bundler: opts.bridge,
+      bundler: opts.devServer,
+      unauthorizedPages: trust.unauthorized.list,
       openInEditor: opts.openInEditor,
       sessions: () => ({chat: chatDeps, runtime, search, pluginHost}),
       inspectable,
@@ -1084,16 +1085,19 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost, unauthorized: trust.unauthorized.list}
   const mcp: McpVars['mcp'] = {
-    codeRunner: (sessionId, publish, caller, capabilities) =>
-      plane.codeRunner(sessionId, publish, caller, capabilities),
+    codeRunner: (sessionId, publish, caller) => plane.codeRunner(sessionId, publish, caller),
     driving: (sessionId) => plane.driving(sessionId),
-    outsideCapabilities: async (sessionId) =>
-      outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
     sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     forSession: (sessionId) => runtime.forSession(sessionId),
-    tabRows: (only) => readTabRows(tabRowDeps, only),
+    tabRows: async (only) => ({
+      tabs: await readTabRows(tabRowDeps, only),
+      server: {
+        root: project.root,
+        address: await pluginHost.runUnit('tabs.list', devServerAddress(opts.devServer)),
+      },
+    }),
     tabOpen: (tabId) =>
       pluginHost.runUnit(
         'tabs.list',

@@ -43,6 +43,13 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'The call needs a browser page and the dev server holds none: no page has connected its widget to it.',
     fix: NO_PAGE_OPEN_GUIDANCE,
   },
+  CATALOG_NOT_CALLABLE: {
+    status: 500,
+    message: ({name}: {name: string}) =>
+      `${name} cannot run from the engine's tool list: that list names no session to run it in`,
+    why: 'The engine-wide tool list describes the tools an agent can reach; a call runs through a session.',
+    fix: 'Call the tool through execute_typescript or by its own name, which run it in a session.',
+  },
   TAB_NOT_NAMED: {
     status: 409,
     message: ({tabs}: {tabs: string}) =>

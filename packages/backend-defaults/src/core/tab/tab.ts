@@ -127,12 +127,6 @@ export const layer = Layer.effect(
         if (row === undefined) return yield* Effect.fail(tabErrors.UNKNOWN({tabId}))
         return readTab(row, readFocusedTabId(rows))
       }),
-      latest: Effect.fn('Tab.latest')(function* () {
-        const rows = yield* db.select().from(TabTable).where(eq(TabTable.open, true)).all().pipe(Effect.orDie)
-        const [serving] = rows.toSorted(byServing)
-        if (serving === undefined) return yield* Effect.fail(tabErrors.NONE_OPEN())
-        return readTab(serving, readFocusedTabId(rows))
-      }),
       act: (call) =>
         Effect.acquireRelease(
           SubscriptionRef.update(running, (calls) => [...calls, call]),
