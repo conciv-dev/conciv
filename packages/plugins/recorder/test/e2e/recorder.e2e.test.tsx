@@ -141,13 +141,10 @@ describe('the agent records during a reply', () => {
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await served.arrived
-    const [tab] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs
-    const capture = z
-      .object({captureId: z.string()})
-      .parse(await engine.session.tool('recording_start').call({tabId: tab?.id}))
+    const capture = z.object({captureId: z.string()}).parse(await engine.session.tool('recording_start').call({}))
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
     await engine.reply(
-      recordingCall('c1', 'start', {tabId: tab?.id}),
+      recordingCall('c1', 'start', {}),
       recordingCall('c2', 'stop', {captureId: capture.captureId, keyframes: 0}),
       recordingCall('c3', 'pull', {secondsBack: 30, keyframes: 0}),
       recordingCall('c4', 'get', {recordingId: 'saved-checkout', keyframes: 0}),

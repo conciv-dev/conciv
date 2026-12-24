@@ -46,7 +46,7 @@ describe.concurrent('the agent records what the user does on the page', () => {
     browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
     await shown.arrived
     const turnedLive = await engine.event('rpc.recorder.control')
-    const started = engine.session.tool('recording_start').call({tabId: tab.id})
+    const started = engine.session.tool('recording_start').call({})
     expect((await turnedLive.arrived).data).toEqual({live: true, snapshot: true, flush: true})
     const at = Date.now()
     expect(
@@ -162,13 +162,13 @@ describe.concurrent('the agent records what the user does on the page', () => {
 })
 
 describe.concurrent('the agent records with nothing to record', () => {
-  test('a start with no page open says which dev server to open one at, a start with a page that never streams gives up after 5 s, an unknown capture cannot stop, and a pull finds no activity', async ({
+  test('a start with no page open is refused at once, a start with a page that never streams gives up after 5 s, an unknown capture cannot stop, and a pull finds no activity', async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {clock: 'test'})
     const pageless = await engine.session.tool('recording_start').failure({})
-    expect(pageless.message).toContain(engine.root)
+    expect(pageless.message).toContain('No app page with the widget is open on this dev server')
 
     const tab = BrowserTab.parse({
       id: 'tab_55555555-5555-4555-8555-555555555555',
@@ -182,7 +182,7 @@ describe.concurrent('the agent records with nothing to record', () => {
     await shown.arrived
     const capturing = await engine.event('rpc.recorder.control', {data: {live: true, snapshot: true}})
 
-    const started = engine.session.tool('recording_start').failure({tabId: tab.id})
+    const started = engine.session.tool('recording_start').failure({})
     await capturing.arrived
     await engine.clock.drain()
     await engine.clock.drain()

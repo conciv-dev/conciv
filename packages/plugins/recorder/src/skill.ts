@@ -14,7 +14,7 @@ export const info: Skill.Info = {
     '',
     '## Tools',
     '',
-    '- `external_recording_start()` starts a marked recording. It waits until the page is attached and streaming, then answers `{captureId, startedAt}`, so acting right after it is safe. When no app page with the widget is open it reports that no page client is attached.',
+    '- `external_recording_start()` starts a marked recording of whichever app page is open; it takes no page id, because a recording is the stream the open page sends. It waits until that page is attached and streaming, then answers `{captureId, startedAt}`, so acting right after it is safe. With no app page open it is refused at once; with a page that never streams it reports that no page client attached.',
     '- `external_recording_stop({captureId, keyframes?})` stops that recording and answers its action log: one line per click, input, navigation, scroll, console error or reload, as `+Ns [kind] detail`. `keyframes` (0 to 8, default 3) asks for screenshots at the significant moments. An unknown `captureId` is reported as such.',
     '- `external_recording_pull({secondsBack?, keyframes?})` answers the log of the last `secondsBack` seconds (1 to 600, default 60) of the most recently active page.',
     '- `external_recording_get({recordingId, keyframes?})` answers the log of a saved recording. Call it when the user sends a screen recording: the message says "The user referenced the screen recording <id> (...)", and that id is the `recordingId`. A recording older than the seven day retention is reported as expired; an id with no saved recording behind it (mistyped, or removed to make room for newer recordings) is reported as not saved.',

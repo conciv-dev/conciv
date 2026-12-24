@@ -95,11 +95,11 @@ pushes its page rules onto every agent. A tool call that arrives while its plugi
 after a reload meets the restart window: work started after the reload waits for activation (`Plugin.awaitActivation`
 in `@conciv/backend-app-api`), a call already in flight does not.
 
-Page tools are offered while any page is open, to every chat and to an outside agent, and never ask. They carry
-`permission: 'page'`; the engine half denies `page` on every agent, and the engine allows every `inTab` tool while a
-page is open, so with no page neither the chat nor an outside agent is offered a page tool, and they are gone again
-once the last page goes. The page skill is listed either way: its text tells the agent to ask the user to open the
-page when no page tool is offered.
+Page tools are offered to every chat and to an outside agent whether or not a page is open, and never ask. They
+carry `permission: 'page'`; the engine half denies `page` on every agent and the engine allows it, so what a page
+needs is settled by the call, not by the listing: a tool that reaches a page asks for one through `tool.tab.get`,
+and with none it is refused by name. An agent therefore reads the signatures before a page exists, and the page
+skill, listed either way, tells it to ask the user to open the app.
 
 A page failure is the plugin's own error, a `[page.<code>]` message:
 
@@ -114,8 +114,8 @@ A page failure is the plugin's own error, a `[page.<code>]` message:
 - a dropped request's page is told to stop (a `cancel` control for that request id) and the request is gone
   (`command` for it answers unavailable `Page request is no longer available.`); a late result for it is accepted and
   ignored.
-- with no tab open an outside run is offered no page tools, so a call answers
-  `external_page_<name> is not defined` and `discover_tools` does not list it.
+- an outside run is offered every page tool whether or not a page is open: `discover_tools` lists them, and a call
+  that needs a page and names none is refused by `tool.tab.get`, naming this dev server and its address.
 
 ## Cards
 
