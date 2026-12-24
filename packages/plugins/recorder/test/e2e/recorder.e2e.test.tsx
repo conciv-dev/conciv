@@ -104,7 +104,7 @@ describe('the user replays a screen recording note', () => {
       .object({clients: z.array(z.object({id: z.string()}))})
       .parse(await engine.rpc.call('recorder', 'clients', {})).clients
     const saves = await Promise.all(
-      Array.from({length: 50}, () => engine.rpc.call('recorder', 'recordings.save', {clientId: client?.id})),
+      Array.from({length: 50}, () => engine.rpc.call('recorder', 'recordings.save', {tabId: client?.id})),
     )
     expect(saves).toEqual(Array.from({length: 50}, () => expect.objectContaining({saved: true})))
     await user.click(screen.getByRole('button', {name: 'Play'}))
@@ -141,12 +141,15 @@ describe('the agent records during a reply', () => {
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await served.arrived
-    const capture = z.object({captureId: z.string()}).parse(await engine.session.tool('recording_start').call({}))
+    const [tab] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs
+    const capture = z
+      .object({captureId: z.string()})
+      .parse(await engine.session.tool('recording_start').call({tabId: tab?.id}))
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
     await engine.reply(
-      recordingCall('c1', 'start', {}),
+      recordingCall('c1', 'start', {tabId: tab?.id}),
       recordingCall('c2', 'stop', {captureId: capture.captureId, keyframes: 0}),
-      recordingCall('c3', 'pull', {secondsBack: 30, keyframes: 0}),
+      recordingCall('c3', 'pull', {tabId: tab?.id, secondsBack: 30, keyframes: 0}),
       recordingCall('c4', 'get', {recordingId: 'saved-checkout', keyframes: 0}),
       TestLLM.text('The page recorded nothing unusual'),
     )

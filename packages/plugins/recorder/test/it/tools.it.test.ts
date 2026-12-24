@@ -3,6 +3,7 @@ import {browserClient, test} from '@conciv/backend-test-utils'
 import {z} from 'zod'
 import {TestLLM} from '@conciv/backend-test-utils'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId} from '@conciv/types/chat-types'
 
 describe.concurrent('the agent is told about the recorder', () => {
   test('the model request lists the recorder skill and the recording tool namespace', async ({
@@ -27,12 +28,11 @@ describe.concurrent('the agent is told about the recorder', () => {
 })
 
 describe.concurrent('the agent records what the user does on the page', () => {
-  test('a recording started while the page streams stops into an action log, a pull adds a keyframe, and the saved recording reads back by its id', async ({
+  test("a recording started while the page streams stops into the named page's action log and not the page that streamed last, a pull adds a keyframe, and the saved recording reads back by its id", async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']})
-    const clientId = 'checkout-tab'
     const log = '+0.0s [navigation] http://localhost:5173/checkout\n+0.0s [click] clicked button#pay "Pay now"'
 
     const tab = BrowserTab.parse({
@@ -42,16 +42,26 @@ describe.concurrent('the agent records what the user does on the page', () => {
       focused: true,
       visible: true,
     })
+    const other = BrowserTab.parse({
+      id: 'tab_66666666-6666-4666-8666-666666666666',
+      url: 'http://localhost:5173/cart',
+      title: 'Cart',
+      focused: false,
+      visible: true,
+    })
     const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
     browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
     await shown.arrived
+    const otherShown = await engine.event('tab.opened', {data: {tabId: other.id}})
+    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => other})
+    await otherShown.arrived
     const turnedLive = await engine.event('rpc.recorder.control')
-    const started = engine.session.tool('recording_start').call({})
+    const started = engine.session.tool('recording_start').call({tabId: tab.id})
     expect((await turnedLive.arrived).data).toEqual({live: true, snapshot: true, flush: true})
     const at = Date.now()
     expect(
       await engine.rpc.call('recorder', 'flush', {
-        clientId,
+        tabId: tab.id,
         events: [
           {type: 4, data: {href: 'http://localhost:5173/checkout', width: 800, height: 600}, timestamp: at},
           {
@@ -99,19 +109,65 @@ describe.concurrent('the agent records what the user does on the page', () => {
     const stopped = engine.session.tool('recording_stop').call({captureId, keyframes: 0})
     expect((await flushAsked.arrived).data).toEqual({flush: true, live: false})
     await engine.rpc.call('recorder', 'flush', {
-      clientId,
+      tabId: tab.id,
       events: [{type: 3, data: {source: 2, type: 2, id: 4, x: 10, y: 10}, timestamp: at}],
     })
+    await engine.rpc.call('recorder', 'flush', {
+      tabId: other.id,
+      events: [
+        {type: 4, data: {href: 'http://localhost:5173/cart', width: 800, height: 600}, timestamp: at},
+        {
+          type: 2,
+          data: {
+            node: {
+              id: 1,
+              type: 0,
+              childNodes: [
+                {
+                  id: 2,
+                  type: 2,
+                  tagName: 'html',
+                  attributes: {},
+                  childNodes: [
+                    {
+                      id: 3,
+                      type: 2,
+                      tagName: 'body',
+                      attributes: {},
+                      childNodes: [
+                        {
+                          id: 4,
+                          type: 2,
+                          tagName: 'button',
+                          attributes: {id: 'ship'},
+                          childNodes: [{id: 5, type: 3, textContent: 'Ship it'}],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            initialOffset: {top: 0, left: 0},
+          },
+          timestamp: at,
+        },
+        {type: 3, data: {source: 2, type: 2, id: 4, x: 10, y: 10}, timestamp: at},
+      ],
+    })
     expect(await stopped).toBe(log)
+    expect(await engine.session.tool('recording_pull').call({tabId: other.id, secondsBack: 60, keyframes: 0})).toBe(
+      '+0.0s [navigation] http://localhost:5173/cart\n+0.0s [click] clicked button#ship "Ship it"',
+    )
 
-    expect(await engine.session.tool('recording_pull').call({secondsBack: 60, keyframes: 1})).toEqual([
+    expect(await engine.session.tool('recording_pull').call({tabId: tab.id, secondsBack: 60, keyframes: 1})).toEqual([
       {type: 'text', text: JSON.stringify({result: log, logs: []})},
       {type: 'image', data: expect.stringMatching(/^iVBORw0KGgo/), mimeType: 'image/png'},
     ])
 
     const saved = z
       .object({saved: z.literal(true), recordingId: z.string(), summary: z.string()})
-      .parse(await engine.rpc.call('recorder', 'recordings.save', {clientId}))
+      .parse(await engine.rpc.call('recorder', 'recordings.save', {tabId: tab.id}))
     expect(saved.summary).toBe('2 actions · 0s')
     expect(await engine.session.tool('recording_get').call({recordingId: saved.recordingId, keyframes: 0})).toBe(log)
     expect(
@@ -125,9 +181,19 @@ describe.concurrent('the agent records what the user does on the page', () => {
 
   test('the agent is told the recorded page content is untrusted page data', async ({createEngine, expect}) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']})
+    const tab = BrowserTab.parse({
+      id: 'tab_55555555-5555-4555-8555-555555555555',
+      url: 'http://localhost:5173/checkout',
+      title: 'Checkout',
+      focused: true,
+      visible: true,
+    })
+    const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
+    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
+    await shown.arrived
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {
-        typescriptCode: 'return await external_recording_pull({keyframes: 0})',
+        typescriptCode: `return await external_recording_pull({tabId: '${'tab_55555555-5555-4555-8555-555555555555'}', keyframes: 0})`,
       }),
       TestLLM.text('Nothing happened on the page'),
     )
@@ -142,8 +208,11 @@ describe.concurrent('the agent records what the user does on the page', () => {
     })
 
     const direct = await createEngine({plugins: ['@conciv/plugin-recorder'], permission: {execute: 'deny'}})
+    const directShown = await direct.event('tab.opened', {data: {tabId: tab.id}})
+    browserClient(direct.address.apiBase, {token: direct.address.token, page: () => tab})
+    await directShown.arrived
     await direct.reply(
-      TestLLM.toolCall('c1', 'recording_pull', {keyframes: 0}),
+      TestLLM.toolCall('c1', 'recording_pull', {tabId: tab.id, keyframes: 0}),
       TestLLM.text('Nothing happened on the page'),
     )
 
@@ -162,13 +231,13 @@ describe.concurrent('the agent records what the user does on the page', () => {
 })
 
 describe.concurrent('the agent records with nothing to record', () => {
-  test('a start with no page open is refused at once, a start with a page that never streams gives up after 5 s, an unknown capture cannot stop, and a pull finds no activity', async ({
+  test('a start with no page open says which dev server to open one at, a start for a page that never streams gives up after 5 s even while another page streams, an unknown capture cannot stop, and a pull finds no activity', async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {clock: 'test'})
     const pageless = await engine.session.tool('recording_start').failure({})
-    expect(pageless.message).toContain('No app page with the widget is open on this dev server')
+    expect(pageless.message).toContain(engine.root)
 
     const tab = BrowserTab.parse({
       id: 'tab_55555555-5555-4555-8555-555555555555',
@@ -177,13 +246,34 @@ describe.concurrent('the agent records with nothing to record', () => {
       focused: true,
       visible: true,
     })
+    const noisy = BrowserTab.parse({
+      id: 'tab_66666666-6666-4666-8666-666666666666',
+      url: 'http://localhost:5173/cart',
+      title: 'Cart',
+      focused: false,
+      visible: true,
+    })
     const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
     browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
     await shown.arrived
+    const noisyShown = await engine.event('tab.opened', {data: {tabId: noisy.id}})
+    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => noisy})
+    await noisyShown.arrived
     const capturing = await engine.event('rpc.recorder.control', {data: {live: true, snapshot: true}})
 
-    const started = engine.session.tool('recording_start').failure({})
+    const started = engine.session.tool('recording_start').failure({tabId: tab.id})
     await capturing.arrived
+    await engine.rpc.call('recorder', 'flush', {
+      tabId: noisy.id,
+      events: [
+        {type: 4, data: {href: 'http://localhost:5173/cart', width: 800, height: 600}, timestamp: Date.now()},
+        {
+          type: 2,
+          data: {node: {id: 1, type: 0, childNodes: []}, initialOffset: {top: 0, left: 0}},
+          timestamp: Date.now(),
+        },
+      ],
+    })
     await engine.clock.drain()
     await engine.clock.drain()
     await engine.clock.drain()
@@ -195,7 +285,9 @@ describe.concurrent('the agent records with nothing to record', () => {
     expect(await engine.session.tool('recording_stop').failure({captureId: 'lost-capture'})).toMatchObject({
       message: expect.stringContaining('No active capture lost-capture'),
     })
-    expect(await engine.session.tool('recording_pull').call({})).toBe('No recorded activity in this window.')
+    expect(await engine.session.tool('recording_pull').call({tabId: tab.id})).toBe(
+      'No recorded activity in this window.',
+    )
   })
 })
 
@@ -224,30 +316,30 @@ describe.concurrent('the page streams its events', () => {
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']})
-    const clientId = 'checkout-tab'
+    const tabId = BrowserTabId.parse('tab_77777777-7777-4777-8777-777777777777')
     const at = Date.now()
 
     expect(
       await engine.rpc.failure('recorder', 'flush', {
-        clientId,
+        tabId,
         events: Array.from({length: 5001}, (_, index) => ({type: 3, data: {source: 1}, timestamp: at + index})),
       }),
     ).toMatchObject({type: 'rpc.invalid_input'})
     expect(
       await engine.rpc.failure('recorder', 'flush', {
-        clientId,
+        tabId,
         events: [{type: 3, data: {source: 0, text: 'x'.repeat(8 * 1024 * 1024)}, timestamp: at}],
       }),
     ).toMatchObject({type: 'rpc.invalid_input'})
 
     await engine.rpc.call('recorder', 'flush', {
-      clientId,
+      tabId,
       events: [
         {type: 4, data: {href: 'http://localhost:5173/', width: 800, height: 600}, timestamp: at},
         {type: 2, data: {node: {id: 1, type: 0, childNodes: []}, initialOffset: {top: 0, left: 0}}, timestamp: at},
       ],
     })
-    expect(await engine.rpc.call('recorder', 'window', {clientId})).toMatchObject({
+    expect(await engine.rpc.call('recorder', 'window', {tabId})).toMatchObject({
       events: [
         {type: 4, timestamp: at},
         {type: 2, timestamp: at},
@@ -258,13 +350,13 @@ describe.concurrent('the page streams its events', () => {
     const reset = engine.rpc.call('recorder', 'reset')
     expect((await snapshotAsked.arrived).data).toEqual({snapshot: true, flush: true})
     await engine.rpc.call('recorder', 'flush', {
-      clientId,
+      tabId,
       events: [
         {type: 2, data: {node: {id: 1, type: 0, childNodes: []}, initialOffset: {top: 0, left: 0}}, timestamp: at + 1},
       ],
     })
     expect(await reset).toEqual({ok: true})
-    expect(await engine.rpc.call('recorder', 'window', {clientId})).toMatchObject({
+    expect(await engine.rpc.call('recorder', 'window', {tabId})).toMatchObject({
       events: [{type: 2, timestamp: at + 1}],
     })
   })
@@ -289,14 +381,14 @@ describe('the user sends and exports a recording', () => {
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']})
-    const clientId = 'checkout-tab'
+    const tabId = BrowserTabId.parse('tab_88888888-8888-4888-8888-888888888888')
     const at = Date.now()
     const Saved = z.object({saved: z.literal(true), recordingId: z.string()})
 
-    expect(await engine.rpc.call('recorder', 'recordings.save', {clientId})).toEqual({saved: false, error: 'empty'})
+    expect(await engine.rpc.call('recorder', 'recordings.save', {tabId})).toEqual({saved: false, error: 'empty'})
 
     await engine.rpc.call('recorder', 'flush', {
-      clientId,
+      tabId,
       events: [
         {type: 4, data: {href: 'http://localhost:5173/', width: 800, height: 600}, timestamp: at},
         {type: 2, data: {node: {id: 1, type: 0, childNodes: []}, initialOffset: {top: 0, left: 0}}, timestamp: at},
@@ -306,7 +398,7 @@ describe('the user sends and exports a recording', () => {
     const ids = (
       await Promise.all(
         Array.from({length: 51}, async () =>
-          Saved.parse(await engine.rpc.call('recorder', 'recordings.save', {clientId})),
+          Saved.parse(await engine.rpc.call('recorder', 'recordings.save', {tabId})),
         ),
       )
     )
@@ -339,7 +431,7 @@ describe('the user sends and exports a recording', () => {
       const text = 'x'.repeat(bytes - new TextEncoder().encode(JSON.stringify(bare)).length)
       return {...bare, data: {source: 0, text}}
     }
-    const oversized = 'oversized-tab'
+    const oversized = BrowserTabId.parse('tab_99999999-9999-4999-8999-999999999999')
     const snapshot = {
       type: 2,
       data: {node: {id: 1, type: 0, childNodes: []}, initialOffset: {top: 0, left: 0}},
@@ -348,15 +440,15 @@ describe('the user sends and exports a recording', () => {
     const snapshotBytes = new TextEncoder().encode(JSON.stringify(snapshot)).length
     const firstHalf = 8 * 1024 * 1024 - 2
     await engine.rpc.call('recorder', 'flush', {
-      clientId: oversized,
+      tabId: oversized,
       events: [{type: 4, data: {href: 'http://localhost:5173/', width: 800, height: 600}, timestamp: at}, snapshot],
     })
-    await engine.rpc.call('recorder', 'flush', {clientId: oversized, events: [pad(firstHalf, at)]})
+    await engine.rpc.call('recorder', 'flush', {tabId: oversized, events: [pad(firstHalf, at)]})
     await engine.rpc.call('recorder', 'flush', {
-      clientId: oversized,
+      tabId: oversized,
       events: [pad(16 * 1024 * 1024 - snapshotBytes - firstHalf, at)],
     })
-    expect(await engine.rpc.call('recorder', 'recordings.save', {clientId: oversized})).toEqual({
+    expect(await engine.rpc.call('recorder', 'recordings.save', {tabId: oversized})).toEqual({
       saved: false,
       error: 'too-large',
     })

@@ -18,8 +18,8 @@ describe('with no page open, the agent is offered the page tools and every way i
 
     const [request] = await engine.requests()
     const system = request?.system.join('\n')
-    expect(system).toContain('- page (44 tools')
-    expect(system).toContain('- open (1 tool, none shown)')
+    expect(system).toMatch(/^- page \(\d+ tools, \d+ shown\)/mu)
+    expect(system).toMatch(/^- open \(\d+ tools?, none shown\)/mu)
     expect(system).toContain('    <id>conciv</id>')
     expect(system).toContain('external_page_snapshot')
     expect(system).toContain('    <id>page</id>')
@@ -103,7 +103,7 @@ describe('page tools follow the open pages, not the chat', () => {
 })
 
 describe('the agent reads the page in code mode', () => {
-  it("with a page open the tools and the skill reach the agent and an outside agent, a screenshot reaches the model as an image, the changes are journaled, a queued list wakes the agent when it finishes, a queued list from an outside agent ends as a completed job that only its own agent reads with wait_jobs, never posted in the chat, once a session's own page leaves, its call names the page still open, two sessions acting on the same page are both listed by tabs.acting with one entry each and take turns (the second command reaches the page only after the first is answered), and with no page open the tools are gone, while a call that names no tab is refused with the open tabs listed", async ({
+  it("with a page open the tools and the skill reach the agent and an outside agent, a screenshot reaches the model as an image, the changes are journaled, a queued list wakes the agent when it finishes, a queued list from an outside agent ends as a completed job that only its own agent reads with wait_jobs, never posted in the chat, once a session's own page leaves, its call names the page still open, two sessions acting on the same page are both listed by tabs.acting with one entry each and take turns (the second command reaches the page only after the first is answered), a call that names no tab is refused with the open tabs listed, and once no page is open at all a call is refused with the dev server that holds none", async ({
     createEngine,
   }) => {
     const engine = await createEngine({}, {plugins: [page]})

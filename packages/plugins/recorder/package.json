@@ -57,6 +57,7 @@
     "@conciv/backend-test-utils": "workspace:*",
     "@conciv/client": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
+    "@conciv/types": "workspace:^",
     "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/plugin-page": "workspace:*",

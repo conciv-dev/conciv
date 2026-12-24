@@ -1,7 +1,9 @@
 # @conciv/plugin-recorder
 
 The conciv recorder plugin. Its engine part keeps the page's rrweb events, which reach the engine over the plugin's RPC,
-in a sliding window per page client; the agent pulls a distilled action log (and keyframes rendered in a headless
+in a sliding window per page: a ring is keyed by the browser tab it came from, which the browser part sends as
+`ctx.browserTab.id`, so `recording_start`, `recording_stop` and `recording_pull` read the page they were given and
+never the page that streamed last. The agent pulls a distilled action log (and keyframes rendered in a headless
 Chromium) from code mode. Its browser part adds a Recorder tab to the panel: it replays the recording live, starts a
 New recording, and exports the recording as a video (Export video).
 
