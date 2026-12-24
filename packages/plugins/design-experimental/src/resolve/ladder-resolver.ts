@@ -1,9 +1,17 @@
 import {Layer} from 'effect'
-import {deltaE2000, readLab, writtenColor, type ColorValue, type Lab} from '../check/color-scorer.js'
+import {
+  deltaE2000,
+  readLab,
+  readPaintAgreement,
+  statedAlpha,
+  writtenColor,
+  type ColorValue,
+  type Lab,
+} from '../check/color-scorer.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {Components} from '../model/paint.js'
 import type {Relation} from '../hints/amount.js'
-import {namedVariable, NOTHING_NAMEABLE, type TokenRead} from '../hints/escape.js'
+import {namedVariable, NOTHING_NAMEABLE, type EscapeDeparture, type TokenRead} from '../hints/escape.js'
 import type {
   AuthoredForm,
   Dialect,
@@ -148,12 +156,62 @@ const whatItWouldTake = (input: {readonly written: string; readonly dialect: Dia
     : `${named}, so there are two steps that close it: ${theme}, or the design taking ${nearest.entry.name}, which sits within one notation of ${written} and renames the value rather than repainting it`
 }
 
+const declaredAt = (input: {readonly element: CssomNode | null; readonly property: string}): TokenRead | null =>
+  input.element === null ? NOTHING_READ : readDeclaredToken({node: input.element, property: input.property})
+
+const builtFrom = (read: TokenRead | null): string =>
+  read === null
+    ? ''
+    : `, and the page builds ${read.property} at this element from ${read.token}, declared ${read.declared}`
+
+const OPAQUE_ALPHA = 1
+
+const NOTHING_ASIDE = ''
+
+const transparencyAside = (input: {readonly color: Components; readonly renders: string}): string => {
+  const stated = input.color.a ?? OPAQUE_ALPHA
+  const painted = statedAlpha(input.renders)
+  if (stated === OPAQUE_ALPHA && (painted === null || painted === OPAQUE_ALPHA)) return NOTHING_ASIDE
+  const page = painted === null ? 'an alpha it could not read' : `an alpha of ${painted}`
+  return `the design states an alpha of ${stated} and the page ${page}, and the two were weighed on lightness, chroma and hue alone, so nothing here rules a difference in transparency in or out; `
+}
+
+const unreadSide = (input: {readonly color: Components; readonly renders: string}): string => {
+  const design = readLab(input.color) === null
+  const page = readLab(input.renders) === null
+  if (design && page)
+    return 'neither the colour the design states nor the colour the page renders could be read as a colour'
+  return design
+    ? 'the colour the design states could not be read as a colour'
+    : 'the colour the page renders could not be read as a colour'
+}
+
+const onlyResembles = (input: {readonly read: TokenRead | null; readonly property: string}): string =>
+  input.read === null
+    ? `, which is a resemblance between two values and not a reading of how the page states ${input.property}, since no declaration at this element names a token for it`
+    : NOTHING_ASIDE
+
+const colourEscape = (input: {
+  readonly variable: string | null
+  readonly read: TokenRead | null
+  readonly departure: EscapeDeparture | null
+  readonly why: string
+}): Resolved => ({
+  tier: 'escape',
+  states: namedVariable(input.variable),
+  built: input.read === null ? NOTHING_NAMEABLE : {authored: 'token', token: input.read.token},
+  read: input.read,
+  departure: input.departure,
+  why: input.why,
+})
+
 const resolveColour = (input: {
   readonly color: Components
   readonly property: string
   readonly renders: string | null
   readonly variable: string | null
   readonly dialect: Dialect
+  readonly element: CssomNode | null
 }): Resolved => {
   const {property, renders, variable} = input
   const bound = namesBoundToken({variable, dialect: input.dialect})
@@ -166,42 +224,51 @@ const resolveColour = (input: {
   if (stated !== null) return {tier: 'token', token: stated.token, authored: stated.authored}
   const written = writtenColor(input.color)
   if (renders === null)
-    return {
-      tier: 'escape',
-      states: namedVariable(variable),
-      built: NOTHING_NAMEABLE,
+    return colourEscape({
+      variable,
       read: NOTHING_READ,
       departure: null,
       why: `${unread}the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
-    }
+    })
+  const read = declaredAt({element: input.element, property})
+  const sides = `${transparencyAside({color: input.color, renders})}the design states ${written} for ${property} and the page renders ${renders}`
+  const weighed = readPaintAgreement({design: input.color, page: renders, property, variable})
+  if (weighed.agreement === 'unstated')
+    return colourEscape({
+      variable,
+      read,
+      departure: null,
+      why: `${shared}${sides}, and ${unreadSide({color: input.color, renders})}, so neither a departure nor an agreement is established here${builtFrom(read)}`,
+    })
   const needed = whatItWouldTake({written, dialect: input.dialect})
+  if (weighed.agreement === 'agrees')
+    return colourEscape({
+      variable,
+      read,
+      departure: null,
+      why: `${shared}${sides}, which is the same colour within the ${weighed.tolerance} delta E the two were compared at; ${needed}, so the two agree and nothing departs here${builtFrom(read)}`,
+    })
   const rendered = namesColour({value: renders, dialect: input.dialect})
   if (rendered !== null && variable === null)
-    return {
-      tier: 'escape',
-      states: namedVariable(variable),
-      built: {authored: 'token', token: rendered.token},
-      read: NOTHING_READ,
+    return colourEscape({
+      variable,
+      read,
       departure: {renders, suspect: 'design'},
-      why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; ${needed}, and the design states ${written} through no variable of its own while the page states a token, so the design is the side more likely wrong`,
-    }
+      why: `${unread}${sides}, a colour the project names ${rendered.token} for${onlyResembles({read, property})}; ${needed}, and the design states ${written} through no variable of its own while the theme does name the colour the page renders, so the design is the side more likely wrong${builtFrom(read)}`,
+    })
   if (rendered !== null)
-    return {
-      tier: 'escape',
-      states: namedVariable(variable),
-      built: {authored: 'token', token: rendered.token},
-      read: NOTHING_READ,
+    return colourEscape({
+      variable,
+      read,
       departure: {renders, suspect: 'undecided'},
-      why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names ${rendered.token}; ${needed}, and the design states ${written} through a variable of its own, so which of them is wrong is not established here`,
-    }
-  return {
-    tier: 'escape',
-    states: namedVariable(variable),
-    built: NOTHING_NAMEABLE,
-    read: NOTHING_READ,
+      why: `${unread}${sides}, a colour the project names ${rendered.token} for${onlyResembles({read, property})}; ${needed}, and the design states ${written} through a variable of its own, so which of them is wrong is not established here${builtFrom(read)}`,
+    })
+  return colourEscape({
+    variable,
+    read,
     departure: {renders, suspect: 'undecided'},
-    why: `${unread}the design states ${written} for ${property} and the page renders ${renders}, which the project names no color token for either; ${needed}, so the two depart and which of them is wrong is not established here`,
-  }
+    why: `${unread}${sides}, which the project names no color token for either; ${needed}, so the two depart and which of them is wrong is not established here${builtFrom(read)}`,
+  })
 }
 
 const nearerTo = (px: number) => (best: Nearest | null, entry: TokenEntry) => {
@@ -272,14 +339,6 @@ const whyNoAmount = (input: Length): string => {
   return `the project names no ${roleWord(input)} token${unproposed}, so ${input.property} has none to use`
 }
 
-const declaredAt = (input: Length): TokenRead | null =>
-  input.element === null ? NOTHING_READ : readDeclaredToken({node: input.element, property: input.property})
-
-const builtFrom = (read: TokenRead | null): string =>
-  read === null
-    ? ''
-    : `, and the page builds ${read.property} at this element from ${read.token}, declared ${read.declared}`
-
 const refusesTheLength = (input: Length): Resolved => {
   const read = declaredAt(input)
   return {
@@ -343,6 +402,7 @@ const resolveValue = (input: {
       renders: value.renders,
       variable: value.variable,
       dialect,
+      element,
     })
   return resolveWord({text: value.text, property: value.property, dialect, unit, element})
 }
