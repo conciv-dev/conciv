@@ -42,7 +42,7 @@ type ToolContext = {
 export type CodeDriver = IsolateDriver & {dispose: () => Promise<void>}
 
 const toolRouter = {
-  started: os.$context<ToolContext>().handler(({context}) => context.started()),
+  started: os.$context<ToolContext>().handler(({context: toolContext}) => toolContext.started()),
   invoke: os
     .$context<ToolContext>()
     .input(z.object({name: z.string(), args: z.unknown()}))
@@ -58,7 +58,7 @@ const toolRouter = {
   retire: os
     .$context<ToolContext>()
     .input(z.object({error: z.object({name: z.string(), message: z.string()}), logs: z.array(z.string())}))
-    .handler(({input, context}) => context.retire({success: false, ...input})),
+    .handler(({input, context: toolContext}) => toolContext.retire({success: false, ...input})),
 }
 
 export type ToolRouter = typeof toolRouter

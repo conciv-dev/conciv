@@ -154,9 +154,9 @@ export function transitionDraftRetention(
   if (event.type === 'save.referenced') {
     if (doc.latestMutation !== event.attempt) return {state, effects: none}
 
-    const ids = new Set([...current, ...resolveIds(state, event.ids)])
+    const merged = new Set([...current, ...resolveIds(state, event.ids)])
 
-    return reconcile(state, name, {...doc, saves: new Map(doc.saves).set(event.attempt, ids)}, event.graceMs)
+    return reconcile(state, name, {...doc, saves: new Map(doc.saves).set(event.attempt, merged)}, event.graceMs)
   }
 
   const saves = new Map(doc.saves)
@@ -329,10 +329,10 @@ function reconcile(
   }
 }
 
-function resolveIds(state: DraftRetentionState, ids: ReadonlySet<string>): ReadonlySet<string> {
-  if (!state.aliases.size) return ids
+function resolveIds(state: DraftRetentionState, blobIds: ReadonlySet<string>): ReadonlySet<string> {
+  if (!state.aliases.size) return blobIds
 
-  return new Set([...ids].map((id) => resolveBlobAlias(state, id)))
+  return new Set([...blobIds].map((id) => resolveBlobAlias(state, id)))
 }
 
 function ids(doc: DraftDocumentSlot | undefined) {

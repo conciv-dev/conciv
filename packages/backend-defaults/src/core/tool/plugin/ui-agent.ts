@@ -265,10 +265,10 @@ export const Plugin = {
         changed: ({tabId, change, callId}) =>
           Effect.gen(function* () {
             const heard = (yield* Ref.get(actors)).get(tabId) ?? new Set<SessionId>()
-            const calls = yield* Ref.get(ownCalls)
+            const owned = yield* Ref.get(ownCalls)
             const told = [...heard].filter(
               (sessionId) =>
-                callId === undefined || !calls.get(callerKey({sessionId, origin: 'chat'}))?.includes(callId),
+                callId === undefined || !owned.get(callerKey({sessionId, origin: 'chat'}))?.includes(callId),
             )
             yield* Effect.forEach(
               told,

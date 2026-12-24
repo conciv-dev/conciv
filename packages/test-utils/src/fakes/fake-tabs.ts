@@ -100,7 +100,7 @@ export function createTabs(input: TabsInput) {
     acting: async function* ({tabId}, call) {
       const later = placed.read(call.signal)
       yield acting(tabId)
-      for await (const _change of later) yield acting(tabId)
+      for await (const _ of later) yield acting(tabId)
     },
   }
   return {handlers, show, place}

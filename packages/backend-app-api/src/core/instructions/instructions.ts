@@ -228,15 +228,15 @@ export function listUpdate<A>(input: {
   }
 }) {
   return (previous: ReadonlyArray<A>, current: ReadonlyArray<A>) => {
-    const diff = diffByKey(previous, current, input.key, input.changed)
-    if (diff.added.length === 0 && diff.changed.length === 0 && diff.removed.length === 0)
+    const changes = diffByKey(previous, current, input.key, input.changed)
+    if (changes.added.length === 0 && changes.changed.length === 0 && changes.removed.length === 0)
       return [input.text.replaced, input.render(current)].join('\n')
     return [
-      ...(diff.added.length === 0 ? [] : [input.text.added, ...input.entries(diff.added)]),
-      ...(diff.changed.length === 0
+      ...(changes.added.length === 0 ? [] : [input.text.added, ...input.entries(changes.added)]),
+      ...(changes.changed.length === 0
         ? []
-        : [input.text.changed, ...input.entries(diff.changed.map((change) => change.current))]),
-      ...(diff.removed.length === 0 ? [] : [input.text.removed(diff.removed.map(input.key).join(', '))]),
+        : [input.text.changed, ...input.entries(changes.changed.map((change) => change.current))]),
+      ...(changes.removed.length === 0 ? [] : [input.text.removed(changes.removed.map(input.key).join(', '))]),
     ].join('\n')
   }
 }
