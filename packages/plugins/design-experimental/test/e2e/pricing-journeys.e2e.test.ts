@@ -195,7 +195,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       `const cards = ${JSON.stringify(CARDS)}`,
       'return {',
       '  evaluated: checked.intervals.map((one) => ({width: one.width, unevaluable: one.unevaluable})),',
-      '  departures: checked.departures.map((group) => ({',
+      "  departures: checked.departures.filter((group) => group.cause.answer?.verdict !== 'honoured').map((group) => ({",
       '    kind: group.cause.kind,',
       '    keys: [...new Set(group.seen.map((departure) => departure.design.key))],',
       '    hint: group.seen[0].hint,',
