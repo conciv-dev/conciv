@@ -21,21 +21,21 @@ type Place = {project: Project; address: string | null}
 
 type TabState = 'visible' | 'hidden'
 
-type ProjectFields = {
+type PlaceFields = {
   project?: string
   branch?: string
   root: string
   address?: string
 }
 
-type UnauthorizedRow = ProjectFields & {
+type UnauthorizedRow = PlaceFields & {
   href: string
   pageTitle: string
   state: 'unauthorized'
   authorize: string
 }
 
-type PageRow = ProjectFields & {
+type PageRow = PlaceFields & {
   tab: BrowserTabId
   href: string
   pageTitle: string
@@ -43,7 +43,7 @@ type PageRow = ProjectFields & {
   instructions?: string
 }
 
-type SessionRow = ProjectFields & {
+type SessionRow = PlaceFields & {
   session: SessionId
   sessionTitle: string
   lastActive: string
@@ -81,7 +81,7 @@ export async function readTabRows(
         )
   const project = await readProject(deps.project)
   const place: Place = {project, address: deps.address()}
-  const sessions = session === undefined ? [] : await sessionRow(deps, place, session)
+  const sessions = session === undefined ? [] : await sessionRow({deps, place, sessionId: session})
   if (sessions.length === 0 && unauthorized.length === 0 && pages.length === 0) return []
   return [
     ...sessions,
@@ -94,7 +94,7 @@ export async function readTabRows(
   ]
 }
 
-function placeFields(place: Place): ProjectFields {
+function placeFields(place: Place): PlaceFields {
   const {project, address} = place
   return {
     ...(project.name === null ? {} : {project: project.name}),
@@ -118,7 +118,8 @@ function openPageRow(place: Place, tab: BrowserTabList['tabs'][number]): PageRow
   }
 }
 
-async function sessionRow(deps: TabRowDeps, place: Place, sessionId: SessionId): Promise<SessionRow[]> {
+async function sessionRow(asked: {deps: TabRowDeps; place: Place; sessionId: SessionId}): Promise<SessionRow[]> {
+  const {deps, place, sessionId} = asked
   const meta = await rpcSessionMeta(deps.chat, sessionId)
   if (meta === null || meta.hidden) return []
   return [
