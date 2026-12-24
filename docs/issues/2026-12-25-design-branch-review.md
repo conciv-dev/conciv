@@ -8,11 +8,11 @@ drizzle migration snapshots, fixtures, two new example apps, docs and the lockfi
 
 ## What was reviewed and how
 
-| review | scope | depth |
-| --- | --- | --- |
-| **A — `codexrev`** | the whole diff | 458 files in about ten minutes; a skim, but every finding verified real |
-| **B — `codexpair`** | `pairing/`, `check/`, `identity/`, `resolve/`, `model/` | **71 files, 11,899 lines, all opened in full** |
-| **C — `codextools`** | `tools/`, `store/`, `page/`, `hints/`, `figma/`, `shots/`, `vocabulary/` | **88 files, all opened in full** |
+| review               | scope                                                                    | depth                                                                   |
+| -------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| **A — `codexrev`**   | the whole diff                                                           | 458 files in about ten minutes; a skim, but every finding verified real |
+| **B — `codexpair`**  | `pairing/`, `check/`, `identity/`, `resolve/`, `model/`                  | **71 files, 11,899 lines, all opened in full**                          |
+| **C — `codextools`** | `tools/`, `store/`, `page/`, `hints/`, `figma/`, `shots/`, `vocabulary/` | **88 files, all opened in full**                                        |
 
 B and C were given the file counts to report precisely because A's speed made its coverage unverifiable.
 Both report their own counts in their first paragraph.
@@ -50,11 +50,12 @@ B's and C's remaining findings are reproduced as written and **have not been ind
 With a fully matched stored pairing, a measurement timeout returning zero readings skips DOM validation but keeps the mapping. There are then no deltas, `unrendered` is empty, `settled` is true, and the verdict chain falls all the way through:
 
 ```ts
-if (input.coverage.paired.length === NOTHING) return 'not-yet'          // edges exist → no
-if (input.deltas.some(d => d.honoured === 'violated')) return 'broken'  // zero deltas → no
-if (input.unrendered.length > NOTHING) return 'unsettled'               // complete ⟹ [] → no
-return input.settled ? 'done' : 'unsettled'                             // all matched ⟹ done
+if (input.coverage.paired.length === NOTHING) return 'not-yet' // edges exist → no
+if (input.deltas.some((d) => d.honoured === 'violated')) return 'broken' // zero deltas → no
+if (input.unrendered.length > NOTHING) return 'unsettled' // complete ⟹ [] → no
+return input.settled ? 'done' : 'unsettled' // all matched ⟹ done
 ```
+
 `src/check/check-scorer.ts:13-18`. `unrendered` is emptied by `unrendered: input.complete ? [] : unpaired` (`src/tools/standings.ts:21-27`).
 
 Nothing in that path asks whether a single pixel was measured, and the empty score is written to the revision (`src/tools/design-check.ts:222-235`).
@@ -66,6 +67,7 @@ Nothing in that path asks whether a single pixel was measured, and the empty sco
 ```ts
 const kept = current !== null && current.route === route && current.frame.isConnected ? current : null
 ```
+
 `src/page/mirror.ts:275-284` — the mirror survives across calls, is reused on route match alone, and is only **resized**, never re-read.
 
 Change the theme or open a dialog after `design_get`, and `design_check` combines a current live reading with the old DOM and styles. **A regression can disappear, a fixed fault can persist, and nothing says the page was stale.**
@@ -76,6 +78,7 @@ Change the theme or open a dialog after `design_get`, and `design_check` combine
 if (pair === undefined || excluded === null || excluded === NOTHING || pair.pixels > NOTHING)
   return {saw: 'nothing', pictures}
 ```
+
 `src/tools/departures.ts:133-141`. **`pair === undefined` returns `nothing`** — a missing DOM node or a frame owning zero pixels has no pair reading at all, yet once any comparison ran in the region it reports the word the tool documents as "compared here and agreed".
 
 `test/unit/departures.unit.test.ts:203-213` expects that answer for a different pair, so no test catches it. **Second site of the `excluded` defect fixed earlier on this branch.**
@@ -91,9 +94,10 @@ A desktop violation on a design node suppresses a mobile pixel difference on the
 ```ts
 return violated ? null : 'honoured'
 ```
+
 `src/check/unexplained.ts:19-20,43-48`. Any hint plus zero violations earns `honoured` — including when every delta was advisory or none answered the hint.
 
-`honoured`'s own text claims *"every statement the vocabulary makes about it was honoured"*. **A user investigating a pixel difference is told to rule out properties that were never established.**
+`honoured`'s own text claims _"every statement the vocabulary makes about it was honoured"_. **A user investigating a pixel difference is told to rule out properties that were never established.**
 
 ## 6. Print rules change the mobile screen result
 
@@ -106,6 +110,7 @@ A `<style media="print">` hiding navigation hides it on the mirrored screen too,
 ```ts
 return namesTheSameTypeface(states, asks.family) ? null : read
 ```
+
 `src/hints/hint-reader.ts:739-745` compares against `asks.family`, the **first declared name**, after `draws` has already established which face drew.
 
 For design `Inter` and CSS `MissingFace, Inter, sans-serif` with Inter actually drawing, the probe identifies Inter as drawn — and the scorer reports `MissingFace` as the violation. **A working fallback is flagged for repair.** `src/page/faces.ts:42-49`, `src/check/delta-machine.ts:494-505`.
@@ -115,6 +120,7 @@ For design `Inter` and CSS `MissingFace, Inter, sans-serif` with Inter actually 
 ```ts
 if (pair === undefined || pair.registered.put !== 'measured') return null
 ```
+
 `src/check/displaced.ts:25-28` — an **unread** registration and a genuinely stationary crop both return `null`, and `heldAbove` accepts either as proof the parent stayed put (`:65-67`).
 
 **The user is directed to change a parent whose movement was never measured.** Same file as the 1px floor fixed on this branch.
@@ -130,6 +136,7 @@ One check writes three crop roles; a later check at the same pairing revision wi
 ```ts
 if (own === NO_TEXT) return kids.join(' ')
 ```
+
 `src/check/text-scorer.ts:39-45` — joins children with a space although `dom.rendered` holds the real text on the next line.
 
 `<span>Con</span><span>civ</span>` reads as `"Con civ"`. **Correct copy fails and a genuinely missing space passes.** `test/unit/text-hints.unit.test.ts:144,423-426` always supplies the space, so the test cannot see it.
@@ -152,11 +159,9 @@ Only violated hints supply lookup targets, so on an otherwise matching page even
 
 ---
 
-
 ---
 
 # Review B — pairing, check, identity, resolve, model
-
 
 I opened and read all 71 files (11,899 lines) under packages/plugins/design-experimental/src in /Users/omri/.herdr/worktrees/aidx/chore-codex-reads-the-pairing. Coverage was 26 pairing, 14 check, 6 identity, 2 resolve and 23 model. The checkout at /Users/omri/Public/web/aidx lacked the package. I did not use Git to establish branch equivalence. These are static findings in descending order of user impact. Examples illustrate the code paths and were not run.
 
@@ -237,7 +242,6 @@ I found no additional actionable defect in resolve/unit-fit.ts, check/outside.ts
 ---
 
 # Review C — tools, store, page, hints, figma, shots, vocabulary
-
 
 I opened and read all 88 files in full under packages/plugins/design-experimental/src in /Users/omri/.herdr/worktrees/aidx/chore-codex-reads-the-tools. The brief's /Users/omri/Public/web/aidx lacked this package. I could not verify equivalence to feat/design-experimental-skeleton without Git. Coverage was tools 15, store 17 including migrations, page 14, hints 18, figma 15, shots 4 and vocabulary 5. Static review only. Paths below are relative to src.
 
