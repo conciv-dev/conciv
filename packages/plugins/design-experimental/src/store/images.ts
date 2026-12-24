@@ -1,9 +1,11 @@
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
-import {eq, inArray, isNull, sql} from 'drizzle-orm'
+import {and, eq, inArray, isNull, notInArray, sql} from 'drizzle-orm'
 import {Clock, Effect, FileSystem, Layer, Option, Semaphore} from 'effect'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {DesignError} from '../errors/errors.js'
+import type {Revision} from '../model/mapping.js'
+import type {AssetRole} from '../model/row.js'
 import {ASSET_RETENTION, type Retention} from '../pairing/retention.js'
 import {ImageStore, type AssetName, type Swept} from '../services/images.js'
 import {readPng, type Pixels} from '../raster/raster.js'
@@ -61,11 +63,13 @@ const picturesHeld = (input: {
     return there ? {held: 'folder', folder, suffix: PNG} : {held: 'unread', reason: NO_FOLDER}
   })
 
+const namedRun = (revision: Revision): number => Number.parseInt(revision, 10)
+
 const named = (input: AssetName) =>
   input.of === 'run'
     ? {
         role: input.role,
-        run: Number.parseInt(input.run, 10),
+        run: namedRun(input.run),
         region: input.region,
         picturedNode: input.picturedNode,
       }
@@ -82,6 +86,27 @@ const conflictOn = (name: AssetName) => {
     ? {target: [assets.run, assets.region, assets.role], targetWhere: PICTURES_THE_REGION}
     : {target: [assets.run, assets.region, assets.role, assets.picturedNode], targetWhere: PICTURES_A_NODE}
 }
+
+type Kept = {
+  readonly run: Revision
+  readonly region: string
+  readonly picturedNode: string | null
+}
+
+const namesTheScope = (kept: Kept) =>
+  and(
+    eq(assets.run, namedRun(kept.run)),
+    eq(assets.region, kept.region),
+    kept.picturedNode === null ? PICTURES_THE_REGION : eq(assets.picturedNode, kept.picturedNode),
+  )
+
+const keepOnlyRoles = (
+  input: Kept & {readonly db: StoreDatabase; readonly roles: readonly AssetRole[]},
+): Effect.Effect<void, DesignError> =>
+  input.db
+    .delete(assets)
+    .where(and(namesTheScope(input), notInArray(assets.role, [...input.roles])))
+    .pipe(Effect.asVoid, Effect.mapError(storeFailed))
 
 export const keepImage = (input: {
   readonly db: StoreDatabase
@@ -229,6 +254,7 @@ export const imageStoreLayer = (directory: string) =>
         Effect.provideService(work, FileSystem.FileSystem, fs)
       return {
         keep: (input) => onDisk(keepImage({db, directory, ...input})),
+        keepOnly: (input) => keepOnlyRoles({db, ...input}),
         sweep: (input) =>
           Effect.map(
             sweeping.withPermitsIfAvailable(ONE_ROW)(

@@ -39,6 +39,12 @@ export type ImageStore = {
     readonly height: number
     readonly name: AssetName
   }) => Effect.Effect<ImageRef, DesignError>
+  readonly keepOnly: (input: {
+    readonly run: Revision
+    readonly region: string
+    readonly picturedNode: string | null
+    readonly roles: readonly AssetRole[]
+  }) => Effect.Effect<void, DesignError>
   readonly sweep: (input: {readonly plan: boolean}) => Effect.Effect<Swept, DesignError>
   readonly where: Effect.Effect<PicturesHeld, DesignError>
 }

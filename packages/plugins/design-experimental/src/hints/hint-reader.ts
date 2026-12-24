@@ -741,6 +741,7 @@ const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: C
   const draws = readDrawn(input.style?.face)
   const read: Typeface = {states, asks, draws}
   if (statedFaceIsAbsent({stated: states, drawn: draws})) return read
+  if (draws.drew === 'family') return namesTheSameTypeface(states, draws.family) ? null : read
   if (asks.renders === 'deferred') return stackNames(asks.stack, states.family) ? null : read
   return namesTheSameTypeface(states, asks.family) ? null : read
 }
