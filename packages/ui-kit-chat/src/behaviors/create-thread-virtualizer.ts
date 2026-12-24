@@ -351,7 +351,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const onThreadResized = (): void => {
-    if (landingIsOurs()) landOnEnd()
+    if (landingIsOurs()) returnToEnd()
     syncAtEnd()
   }
 
