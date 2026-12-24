@@ -2,17 +2,16 @@ import type {Edge} from '../model/edge.js'
 import type {DomNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Looked, LookedPair, UnreadShift} from '../tools/schemas.js'
+import {beyondTheDisplacementFloor, type By} from './image-levels.js'
 
 const NOTHING = 0
-
-export type By = {readonly dx: number; readonly dy: number}
 
 export type Mover = {readonly design: Ref; readonly page: Ref}
 
 export type Shift =
   | {readonly read: 'shifted'; readonly by: By}
+  | {readonly read: 'unlike'; readonly by: By; readonly reason: string}
   | {readonly read: 'still'}
   | {readonly read: 'unread'; readonly reason: string}
 
@@ -38,17 +37,15 @@ const sayNothingNamedIt = (by: By): string =>
 const sayNoneOfThemCouldBeRead = (input: {readonly by: By; readonly unread: number}): string =>
   `the two crops of this node agree better ${String(Math.abs(input.by.dx))} across and ${String(Math.abs(input.by.dy))} down than where each sits, so it draws what the design states and sits elsewhere, and of the nodes that hold it ${String(input.unread)} carry no reading of whether they shifted with it, named in unread, and none of the rest both stayed put and is paired to a design node, so nothing here names what moved it and none of those was ruled out either: the finding stays where it was stated rather than being moved to a guess`
 
-const withinTheLengthTolerance = (by: By): boolean =>
-  Math.abs(by.dx) <= MEASURED_TOLERANCES.lengthPx && Math.abs(by.dy) <= MEASURED_TOLERANCES.lengthPx
-
 export const readShift = (pair: LookedPair | undefined): Shift => {
   if (pair === undefined) return {read: 'unread', reason: NO_PAIR_READ}
   const {registered} = pair
-  if (registered.put !== 'measured') return {read: 'unread', reason: registered.reason}
+  if (registered.put === 'unread') return {read: 'unread', reason: registered.reason}
   const {atOffset, atZero, dx, dy} = registered
   const by = {dx, dy}
+  if (registered.put === 'unlike') return {read: 'unlike', by, reason: registered.reason}
   if (dx === NOTHING && dy === NOTHING) return {read: 'still'}
-  if (atOffset <= atZero || withinTheLengthTolerance(by)) return {read: 'still'}
+  if (atOffset <= atZero || !beyondTheDisplacementFloor(by)) return {read: 'still'}
   return {read: 'shifted', by}
 }
 
@@ -83,7 +80,8 @@ const heldAbove = (input: {
   while (at !== undefined) {
     const above = pairedAt({pixels: input.pixels, page: at})
     const shift = readShift(above)
-    if (shift.read === 'unread') unread.push({node: above?.target ?? {model: 'dom', key: at}, reason: shift.reason})
+    if (shift.read === 'unread' || shift.read === 'unlike')
+      unread.push({node: above?.target ?? {model: 'dom', key: at}, reason: shift.reason})
     if (shift.read === 'still' && above !== undefined) {
       const design = designPairedTo({pairs: input.pairs, page: at})
       if (design !== null) return {mover: {design, page: above.target}, unread}
