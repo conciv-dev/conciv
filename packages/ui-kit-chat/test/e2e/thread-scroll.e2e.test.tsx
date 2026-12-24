@@ -5,6 +5,7 @@ import {page, userEvent} from 'vitest/browser'
 import {createChat, type ConnectConnectionAdapter} from '@conciv/client/chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {createReasoningChunks, createTextChunks, createToolCallChunks, storyConnection} from '@internal/test-utils'
+import {SCROLL_END_THRESHOLD_PX} from '../../src/behaviors/scroll-end.js'
 import {ChatProvider} from '../../src/store/chat-context.js'
 import {Composer} from '../../src/styled/composer.js'
 import {Thread} from '../../src/styled/thread.js'
@@ -20,6 +21,7 @@ describe('a reader who reaches the end of the thread', () => {
     spacerHeight: number
     padding: number
     contentBottom: number
+    distanceFromEnd: number
     rows: RowSize[]
   }
 
@@ -27,6 +29,7 @@ describe('a reader who reaches the end of the thread', () => {
   const TALL_PANE = '800px'
   const PANEL_WIDTH = '420px'
   const FENCE_LINES = 34
+  const TOOL_OUTPUT_LINES = 40
   const CODE_STEPS = 5
   const EVICTION_STEPS = 16
 
@@ -119,8 +122,16 @@ describe('a reader who reaches the end of the thread', () => {
       spacerHeight,
       padding,
       contentBottom: Math.max(0, ...boxes.map((row) => row.bottom)),
+      distanceFromEnd: viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight,
       rows,
     }
+  }
+
+  function lastRenderedIndex(viewport: Element): number {
+    const indexes = Array.from(viewport.querySelectorAll<HTMLElement>('[data-thread-list] > [data-index]')).map((row) =>
+      Number(row.dataset.index),
+    )
+    return Math.max(-1, ...indexes)
   }
 
   function describeGeometry(label: string, geometry: ThreadGeometry): string {
@@ -132,6 +143,7 @@ describe('a reader who reaches the end of the thread', () => {
       `contentBottom ${Math.round(geometry.contentBottom)}`,
       `padding ${Math.round(geometry.padding)}`,
       `void ${Math.round(geometry.scrollHeight - geometry.contentBottom - geometry.padding)}`,
+      `distanceFromEnd ${Math.round(geometry.distanceFromEnd)}`,
     ].join(' ')
     const rows = geometry.rows
       .map((row) => `  turn ${row.index}: rendered ${Math.round(row.rendered)} accounted ${Math.round(row.accounted)}`)
@@ -143,6 +155,10 @@ describe('a reader who reaches the end of the thread', () => {
     const written = describeGeometry(label, geometry)
     console.info(written)
     return written
+  }
+
+  function expectLandedOnTheEnd(written: string, geometry: ThreadGeometry): void {
+    expect(geometry.distanceFromEnd, written).toBeLessThanOrEqual(SCROLL_END_THRESHOLD_PX)
   }
 
   function expectNoVoidBelowTheReply(written: string, geometry: ThreadGeometry): void {
@@ -270,8 +286,49 @@ describe('a reader who reaches the end of the thread', () => {
     await settled()
 
     const geometry = readThreadGeometry(viewport.element(), turns.length - 1)
-    const written = reportGeometry('a remeasure that landed while the reader was scrolling', geometry)
+    const written = reportGeometry('pressed Latest after the pane was made narrower mid-scroll', geometry)
     expectNoVoidBelowTheReply(written, geometry)
-    await expect.element(latest).toBeDisabled()
+    expectLandedOnTheEnd(written, geometry)
+  })
+
+  test('a reply with long tool output, left to finish on its own, ends flush when its trace folds away unasked', async () => {
+    const output = Array.from(
+      {length: TOOL_OUTPUT_LINES},
+      (_, line) => `packages/app/src/generated/step-${line}.ts:${line}:  resolveEveryStep(input)`,
+    ).join('\n')
+    const connection = storyConnection({
+      chunks: [
+        ...createReasoningChunks('Searching the codebase'),
+        ...createToolCallChunks('shell', {command: 'grep -rn "resolveEveryStep" packages/'}, {result: output}),
+        ...createTextChunks(`${TOOL_OUTPUT_LINES} call sites, all in generated steps.`),
+      ],
+      chunkDelay: 2,
+    })
+    render(() => <ThreadPane connection={connection} messages={[]} height={SHORT_PANE} width={PANEL_WIDTH} />)
+    const viewport = page.getByRole('log')
+    const composer = page.getByRole('textbox', {name: 'Message'})
+    const running = page.getByRole('button', {name: 'Stop generating'})
+    await composer.fill('search for the symbol')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(page.getByText(`${TOOL_OUTPUT_LINES} call sites, all in generated steps.`)).toBeVisible()
+    await expect.element(running).not.toBeInTheDocument()
+    await settled()
+
+    const finished = readThreadGeometry(viewport.element(), lastRenderedIndex(viewport.element()))
+    const finishedWritten = reportGeometry('the run finished on its own, trace still open on the newest turn', finished)
+    expectLandedOnTheEnd(finishedWritten, finished)
+    expectNoVoidBelowTheReply(finishedWritten, finished)
+
+    await composer.fill('and the handwritten ones?')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('button', {name: /Show trace/})).toBeVisible()
+    await expect.element(running).not.toBeInTheDocument()
+    await settled()
+
+    const folded = readThreadGeometry(viewport.element(), lastRenderedIndex(viewport.element()))
+    const foldedWritten = reportGeometry('the measured-tall trace folded away with no reader input', folded)
+    expectLandedOnTheEnd(foldedWritten, folded)
+    expectNoVoidBelowTheReply(foldedWritten, folded)
   })
 })
