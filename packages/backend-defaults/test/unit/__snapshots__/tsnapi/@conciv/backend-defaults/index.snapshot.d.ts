@@ -27,7 +27,7 @@ export type ChatPlane = {
   running: () => Promise<ReadonlySet<string>>;
   answerUi: (_: SessionId, _: string, _: unknown) => boolean;
   askUi: (_: SessionId) => Promise<UiAnswer>;
-  codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller, _?: readonly CodeCapability[]) => Promise<CodeRunner | null>;
+  codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller) => Promise<CodeRunner | null>;
   wake: (_: SessionId) => Promise<void>;
   catchUp: (_: SessionId) => Promise<ChatEvent[]>;
 };

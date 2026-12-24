@@ -81,7 +81,7 @@ export type FakeAsk = {readonly title?: string; readonly always?: boolean}
 export type FakeTool = {
   readonly ask?: FakeAsk
   readonly run?: (input: unknown) => unknown
-  readonly inTab?: true
+  readonly asksForTab?: true
 }
 
 export type FakePlacedCall = {

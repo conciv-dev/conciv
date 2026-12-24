@@ -82,7 +82,8 @@ Run this from your project folder:
 npx @conciv/cli tools tabs
 ```
 
-Your tab is listed, with the page it shows. This output leaves out the project's folder, branch and last-active time:
+Your tab is listed, with the page it shows, next to `servers`: every dev server the command reached, with the address to
+open it at and the pages it holds. This output leaves out the project's folder, branch and last-active time:
 
 ```json title="Output"
 {
@@ -96,6 +97,15 @@ Your tab is listed, with the page it shows. This output leaves out the project's
         "href": "http://localhost:3462/",
         "pageTitle": "TanStack Start Starter",
         "state": "visible"
+      }
+    ],
+    "servers": [
+      {
+        "root": "/Users/you/code/tanstack-start-example",
+        "project": "tanstack-start-example",
+        "address": "http://localhost:3462/",
+        "pages": 1,
+        "unauthorized": 0
       }
     ],
     "unreachable": []
@@ -149,7 +159,9 @@ started. The script keeps running. The agent reads its result with `wait_jobs`, 
 
 ## Pick the tab
 
-A call with no tab named goes to a visible tab first, the one you focused last among them; else the tab you focused last. Two ids pick another one:
+Every page call names the tab it acts in. A call that names none is refused, with the open tabs listed so you can
+name one; with no page open at all the refusal names this dev server and the address to open your app at. Two ids
+name where a call goes:
 
 - `--tab` takes a browser tab id (`tab_...`) from `tools tabs`: a page row's `tab`. The call acts on that page, on
   whichever dev server holds it.
@@ -245,16 +257,24 @@ By default an outside agent can use any open tab with no card. To make it ask fi
 
   </Accordion>
   <Accordion title="No tab, or a page tool is missing">
-    `tools tabs` prints an empty list when no tab has the panel open:
+    `tools tabs` prints no tabs when no tab has the panel open, and still names the dev server it reached, so a server
+    with no page open does not read like no server at all, and it still names the address to open your app at. The
+    answer also says what to do about it, in `guidance`:
 
     ```json title="Output"
-    {"ok":true,"data":{"tabs":[],"unreachable":[]}}
+    {"ok":true,"data":{"tabs":[],"servers":[{"root":"/Users/you/code/tanstack-start-example","address":"http://localhost:3462/","pages":0,"unauthorized":0}],"unreachable":[],"guidance":"Ask the user to open the app in a browser, …"}}
     ```
 
-    Page tools exist only while a tab is open, so a page call fails too:
+    A server shows `"address": null` when no bundler is attached to it, and an older dev server that answers no
+    server of its own is described from its open pages instead: upgrade its `@conciv` packages to see one with no
+    page open. When more than one server is listed, `guidance` also says that every call must name a tab or a
+    session, because conciv picks a server on its own only when exactly one is running.
+
+    A page tool is still there with no page open — your agent can read its signature — but a call that needs a page
+    is refused, naming the server and where to open the app:
 
     ```json title="Output"
-    {"ok":false,"error":{"kind":"user","message":"No tool named \"page_route\" is currently available. Please use a tool from the available tool list.","hint":"read the engine's logs for the tool's error","code":"HANDLER_ERROR"}}
+    {"ok":false,"error":{"kind":"user","message":"The conciv dev server of /Users/you/code/tanstack-start-example is running, and no browser page of it is open. Open the app at http://localhost:3462/.","hint":"Ask the user to open the app in a browser, …"}}
     ```
 
     Open your app and open the conciv panel once.

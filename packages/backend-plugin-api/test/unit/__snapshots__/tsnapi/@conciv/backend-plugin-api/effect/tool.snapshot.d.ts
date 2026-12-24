@@ -18,7 +18,7 @@ export interface ToolEditor {
     readonly id: string;
   }) | undefined;
   namespace(_: Tool.Namespace): void;
-  add<Input extends Tool.ValueSchema, Output extends Tool.ValueSchema | undefined, InTab extends boolean = false>(_: Tool.Info<Input, Output, InTab>): void;
+  add<Input extends Tool.ValueSchema, Output extends Tool.ValueSchema | undefined>(_: Tool.Info<Input, Output>): void;
   update(_: string, _: (_: Types.Mutable<Tool.Info>) => void): void;
   remove(_: string): void;
 }

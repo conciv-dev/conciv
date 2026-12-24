@@ -1,9 +1,9 @@
 export {CallId, Content, Error, FileContent, TextContent, makeError} from '@conciv/protocol/schema/tool'
-export type {CallPermission, Context, Metadata, Namespace, Options, Result} from '@conciv/protocol/schema/tool'
+export type {Call, CallPermission, Context, Metadata, Namespace, Options, Result} from '@conciv/protocol/schema/tool'
 
 import {makeToolDefinition, ToolDefinition, type ToolCall} from '../ai/effect.js'
 import * as Tool from '@conciv/protocol/schema/tool'
-import {Context, Effect, Layer, Result, SchemaIssue, Types} from 'effect'
+import {Context, Effect, Layer, Result, SchemaIssue, Scope, Types} from 'effect'
 import type {EvlogError} from 'evlog'
 import type * as Agent from '@conciv/protocol/schema/agent'
 import type {BrowserTabId} from '@conciv/types/chat-types'
@@ -14,7 +14,7 @@ import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import * as SessionSchema from '@conciv/protocol/schema/session'
 import * as State from './state.js'
 import * as Tab from './tab.js'
-import {definition, effectiveName, execute, normalizedName, normalizeContent, placement} from './tool/runtime.js'
+import {definition, effectiveName, execute, normalizedName, normalizeContent} from './tool/runtime.js'
 import * as Wildcard from './util/wildcard.js'
 import {declaredText, imageErrors, toolErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
@@ -52,11 +52,7 @@ export interface Snapshot {
   readonly codeMode?: {
     readonly tools: ReadonlyMap<string, Tool.Info>
     readonly namespaces: ReadonlyMap<string, Tool.Namespace>
-    readonly execute: (
-      name: string,
-      input: unknown,
-      context: Tool.Context,
-    ) => Effect.Effect<NormalizedResult, Tool.Error>
+    readonly execute: (name: string, input: unknown, context: Tool.Call) => Effect.Effect<NormalizedResult, Tool.Error>
   }
   readonly execute: (input: {
     readonly sessionId: SessionSchema.Id
@@ -82,15 +78,18 @@ export const layer = Layer.effect(
     const hooks = yield* PluginHooks.Service
     const image = yield* Image.Service
     const tabs = yield* Tab.Service
+    const facts = yield* Tab.Facts
 
-    const placed = Effect.fn('Tool.placed')(function* (tool: Tool.Info, input: unknown, context: Tool.Context) {
-      if (tool.options?.inTab !== true) return {input, context}
-      const named = yield* placement(tool, input)
-      const tabId = named.tabId ?? context.browserTabId
-      const tab = yield* (tabId === null ? tabs.latest() : tabs.byId(tabId)).pipe(Effect.mapError(refusedTab))
-      const inTab: Tool.TabContext = {...context, tab}
-      yield* tabs.act({callId: context.id, tabId: tab.id, sessionId: context.sessionId, client: context.client})
-      return {input: named.input, context: inTab}
+    const tabAccess = (context: Tool.Call, scope: Scope.Scope): Tool.TabAccess => ({
+      get: (tabId) =>
+        Tab.tabForCall({tabs, facts}, {tabId, browserTabId: context.browserTabId}).pipe(
+          Effect.mapError(refusedTab),
+          Effect.tap((tab) =>
+            tabs
+              .act({callId: context.id, tabId: tab.id, sessionId: context.sessionId, client: context.client})
+              .pipe(Scope.provide(scope)),
+          ),
+        ),
     })
 
     type NormalizedItem = Tool.Content | 'decode' | 'size'
@@ -125,7 +124,7 @@ export const layer = Layer.effect(
       ]
     })
 
-    const beforeExecute = (name: string, input: unknown, context: Tool.Context) =>
+    const beforeExecute = (name: string, input: unknown, context: Tool.Call) =>
       hooks.trigger('tool', 'execute.before', {
         tool: name,
         sessionId: context.sessionId,
@@ -139,7 +138,7 @@ export const layer = Layer.effect(
       tool: Tool.Info,
       name: string,
       input: unknown,
-      context: Tool.Context,
+      context: Tool.Call,
     ) {
       yield* Effect.annotateCurrentSpan({
         'gen_ai.tool.name': name,
@@ -147,8 +146,8 @@ export const layer = Layer.effect(
         'session.id': context.sessionId,
         'gen_ai.agent.name': context.agent,
       })
-      const execution = yield* placed(tool, input, context).pipe(
-        Effect.flatMap((call) => execute(tool, call.input, call.context)),
+      const execution = yield* Effect.scope.pipe(
+        Effect.flatMap((scope) => execute(tool, input, {...context, tab: tabAccess(context, scope)})),
         Effect.scoped,
         Effect.map((value) => ({value})),
         Effect.catchTag('Tool.Error', (failure) => Effect.succeed({failure})),
@@ -188,7 +187,7 @@ export const layer = Layer.effect(
       }
     })
 
-    const run = (tool: Tool.Info, name: string, input: unknown, context: Tool.Context) =>
+    const run = (tool: Tool.Info, name: string, input: unknown, context: Tool.Call) =>
       beforeExecute(name, input, context).pipe(Effect.flatMap((event) => executeTool(tool, name, event.input, context)))
 
     const state = State.create<Data, Editor>({
@@ -250,10 +249,10 @@ export const layer = Layer.effect(
           const active = new Map<string, Tool.Info>()
           const rules = permissions ?? []
           for (const [name, tool] of data.tools) {
-            if (whollyDisabled(tool.options?.permission ?? name, rules)) continue
+            if (whollyDisabled([name, tool.options?.permission ?? name], rules)) continue
             active.set(name, tool)
           }
-          const codeModeEnabled = !whollyDisabled('execute', rules)
+          const codeModeEnabled = !whollyDisabled(['execute'], rules)
           const direct = codeModeEnabled
             ? new Map(Array.from(active).filter(([, tool]) => tool.options?.codemode === false))
             : active
@@ -265,7 +264,7 @@ export const layer = Layer.effect(
                   codeMode: {
                     tools: codeModeTools,
                     namespaces: data.namespaces,
-                    execute: (name: string, input: unknown, context: Tool.Context) => {
+                    execute: (name: string, input: unknown, context: Tool.Call) => {
                       const tool = codeModeTools.get(name)
                       if (tool) return run(tool, name, input, context)
                       return Effect.fail(
@@ -283,7 +282,7 @@ export const layer = Layer.effect(
               .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
               .flatMap(([name]) => data.definitions.get(name) ?? []),
             execute: Effect.fnUntraced(function* (input: Parameters<Snapshot['execute']>[0]) {
-              const context: Tool.Context = {
+              const context: Tool.Call = {
                 sessionId: input.sessionId,
                 agent: input.agent,
                 messageId: input.messageId,
@@ -342,8 +341,8 @@ function refusedTab(error: EvlogError) {
   })
 }
 
-const whollyDisabled = (action: string, rules: Permission.Ruleset) => {
-  const rule = rules.findLast((candidate) => Wildcard.match(action, candidate.action))
+const whollyDisabled = (actions: readonly string[], rules: Permission.Ruleset) => {
+  const rule = rules.findLast((candidate) => actions.some((action) => Wildcard.match(action, candidate.action)))
   return rule?.resource === '*' && rule.effect === 'deny'
 }
 

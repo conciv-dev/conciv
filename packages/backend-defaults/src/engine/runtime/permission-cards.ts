@@ -13,14 +13,14 @@ import {
   Plugin,
   SessionSchema,
   Tool,
+  ToolRuntime,
 } from '@conciv/backend-app-api'
-import * as Tab from '@conciv/backend-app-api/core/tab'
 import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
 import {Effect, Layer, Option, Schema} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {instructionsErrors, permissionErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
-import {once} from 'es-toolkit'
+import {once, partition} from 'es-toolkit'
 import {storedSessionRules, type StoredRules} from '../sessions/session-rows.js'
 import {loadInstructionEntries} from './instruction-entries.js'
 import {Log} from '@internal/log'
@@ -82,36 +82,29 @@ function sessionRules(
   })
 }
 
-export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
+const pageToolRules = Effect.fnUntraced(function* (tools: Tool.Interface): Effect.fn.Return<Permission.Ruleset> {
+  const listed = yield* tools.list()
+  const readAction = (tool: Tool.Registered) => tool.options?.permission ?? tool.id
+  const [asking, pageless] = partition(listed, (tool) => ToolRuntime.asksForTab(tool))
+  const shared = new Set(pageless.map(readAction))
+  const allowed = new Set(
+    asking.flatMap((tool) => [tool.id, ...(shared.has(readAction(tool)) ? [] : [readAction(tool)])]),
+  )
+  return [...allowed].map((action) => ({action, resource: '*', effect: 'allow'}))
+})
+
+const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
   sessionId: SessionId,
-  browserTabId: BrowserTabId | null,
 ): Effect.fn.Return<
   ToolDomain,
   never,
-  | Tool.Interface
-  | Agent.Interface
-  | Permission.Interface
-  | Permission.SessionsInterface
-  | Identifier.Maker
-  | Tab.Interface
+  Tool.Interface | Agent.Interface | Permission.Interface | Permission.SessionsInterface | Identifier.Maker
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
   const {agent, agentRules, ownRules} = yield* sessionRules(sessionId)
   const tools = yield* Tool.Service
-  const tabs = yield* Tab.Service
-  const tabOpen = yield* (browserTabId === null ? tabs.latest() : tabs.byId(browserTabId)).pipe(
-    Effect.as(true),
-    Effect.catch(() => Effect.succeed(false)),
-  )
-  const tab: Permission.Ruleset = tabOpen
-    ? (yield* tools.list()).flatMap((tool): Permission.Ruleset =>
-        tool.options?.inTab === true
-          ? [{action: tool.options.permission ?? tool.id, resource: '*', effect: 'allow'}]
-          : [],
-      )
-    : []
   return {
-    snapshot: yield* tools.snapshot(Permission.merge(agentRules, tab, ownRules)),
+    snapshot: yield* tools.snapshot(Permission.merge(agentRules, yield* pageToolRules(tools), ownRules)),
     agent,
     ids: yield* Identifier.Service,
     permission: yield* Permission.Service,
@@ -120,7 +113,6 @@ export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(functi
 
 export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')(function* (
   sessionId: SessionId,
-  browserTabId: BrowserTabId | null,
 ): Effect.fn.Return<
   ToolDomain,
   never,
@@ -130,11 +122,10 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
   | Permission.Interface
   | Permission.SessionsInterface
   | Identifier.Maker
-  | Tab.Interface
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
   yield* Plugin.awaitActivation
-  return yield* sessionToolDomain(sessionId, browserTabId)
+  return yield* sessionToolDomain(sessionId)
 })
 
 export const defaultToolDomain = Effect.fn('core.permissions.defaultToolDomain')(function* (): Effect.fn.Return<
@@ -144,7 +135,8 @@ export const defaultToolDomain = Effect.fn('core.permissions.defaultToolDomain')
 > {
   yield* Plugin.awaitActivation
   const agent = yield* (yield* Agent.Service).select()
-  const snapshot = yield* (yield* Tool.Service).snapshot(Permission.merge(agent.info?.permissions ?? [], []))
+  const tools = yield* Tool.Service
+  const snapshot = yield* tools.snapshot(Permission.merge(agent.info?.permissions ?? [], yield* pageToolRules(tools)))
   return {snapshot, agent: agent.id, ids: yield* Identifier.Service, permission: yield* Permission.Service}
 })
 

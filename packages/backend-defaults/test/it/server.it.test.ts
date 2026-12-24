@@ -1,5 +1,6 @@
 import {describe} from 'vitest'
 import {test} from '../utils/engine-test.js'
+import {devServerBridge} from '../utils/bundler-bridge.js'
 
 describe.concurrent('server tools', () => {
   test.for([
@@ -35,6 +36,29 @@ describe.concurrent('server tools', () => {
       message: 'no dev server is attached to conciv',
       data: {},
     })
+  })
+
+  test('a plugin reads the addresses the dev server serves the app at, and reads the declared failure when none is attached', async ({
+    createEngine,
+    expect,
+  }) => {
+    const attached = await createEngine(
+      {plugins: ['./test/fixtures/plugins/toolbox']},
+      {devServer: devServerBridge({local: ['http://localhost:3000/'], network: ['http://192.168.1.4:3000/']})},
+    )
+
+    expect(await attached.session.tool('dev_addresses').call({})).toEqual({
+      local: ['http://localhost:3000/'],
+      network: ['http://192.168.1.4:3000/'],
+    })
+
+    const bare = await createEngine({plugins: ['./test/fixtures/plugins/toolbox']})
+
+    expect(JSON.parse((await bare.session.tool('dev_addresses').failure({})).message)).toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({message: expect.stringContaining('no dev server is attached to conciv')}),
+      }),
+    )
   })
 
   test('the server rpc open sends the file to the editor, with the column only when a line is given', async ({

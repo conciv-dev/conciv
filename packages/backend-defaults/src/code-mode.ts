@@ -76,7 +76,7 @@ function waitForCancel(signal: AbortSignal): Effect.Effect<void> {
   })
 }
 
-function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Context {
+function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Call {
   const call = {
     sessionId: SessionSchema.Id.make(request.sessionId),
     agent: domain.agent,
@@ -266,7 +266,7 @@ export function toolDomainCapabilities<R>(
   return [...offered, ...added.filter((capability) => !taken(capability))]
 }
 
-function directCall(name: string, input: unknown, context: Tool.Context): Parameters<Tool.Snapshot['execute']>[0] {
+function directCall(name: string, input: unknown, context: Tool.Call): Parameters<Tool.Snapshot['execute']>[0] {
   return {
     sessionId: context.sessionId,
     agent: context.agent,

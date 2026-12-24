@@ -1,5 +1,5 @@
 import {ORPCError} from '@orpc/server'
-import {declaredText, tabErrors} from '@conciv/errors'
+import {aiErrors, declaredText, tabErrors} from '@conciv/errors'
 import type {BrowserTab, BrowserTabActing, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {SessionId, type BrowserTabHolder} from '@conciv/types/chat-types'
 import {channel} from './fake-channel.js'
@@ -14,6 +14,7 @@ type OpenTab = {
 type TabsInput = {
   readonly now: () => number
   readonly publish: (type: string, data: Record<string, unknown>) => void
+  readonly root: string
 }
 
 export function createTabs(input: TabsInput) {
@@ -62,10 +63,15 @@ export function createTabs(input: TabsInput) {
       return [{sessionId, client}]
     })
   }
+  const unnamed = (): FakePlacement => {
+    const {tabs} = list()
+    if (tabs.length > 0)
+      return {error: declaredText(aiErrors.TAB_NOT_NAMED({tabs: tabs.map((tab) => tab.id).join(', ')}))}
+    return {error: declaredText(aiErrors.NO_PAGE_OPEN({root: input.root, address: null}))}
+  }
   const place = (call: FakePlacedCall): FakePlacement => {
-    const [serving] = list().tabs
-    const tabId = call.tabId ?? serving?.id
-    if (tabId === undefined) return {error: declaredText(tabErrors.NONE_OPEN())}
+    const tabId = call.tabId
+    if (tabId === undefined) return unnamed()
     if (!open.has(tabId)) return {error: declaredText(tabErrors.UNKNOWN({tabId}))}
     running.set(call.callId, {tabId, sessionId: SessionId.parse(call.sessionId), client: call.client})
     placed.push()
