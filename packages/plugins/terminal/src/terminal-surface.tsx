@@ -56,10 +56,16 @@ function takesFocusOnPress(node: EventTarget, element: HTMLElement, view: Window
   return node.tabIndex >= 0
 }
 
-function keepFocusInsideTheWidget(element: HTMLElement): void {
-  const root = element.getRootNode()
+type WidgetFrame = {readonly root: ShadowRoot | Document; readonly view: Window & typeof globalThis}
+
+function widgetFrame(element: HTMLElement): WidgetFrame | undefined {
   const view = element.ownerDocument.defaultView
-  if (view === null || !(root instanceof view.ShadowRoot || root instanceof view.Document)) return
+  if (view === null) return undefined
+  const root = element.getRootNode()
+  return root instanceof view.ShadowRoot || root instanceof view.Document ? {root, view} : undefined
+}
+
+function keepFocusInsideTheWidget(element: HTMLElement, {root, view}: WidgetFrame): void {
   makeEventListener(root, 'mousedown', (event) => {
     if (!element.contains(root.activeElement)) return
     if (event.composedPath().some((node) => node === element || takesFocusOnPress(node, element, view))) return
@@ -172,19 +178,24 @@ export default function TerminalSurface(props: {
     event.preventDefault()
     return false
   })
+  const shown = () => ctx.layout.state(PANEL_KEY, props.session) === 'visible'
   const interruptOnEscape = (element: HTMLDivElement) => {
-    onMount(() => keepFocusInsideTheWidget(element))
-    makeEventListener(
-      element,
-      'keydown',
-      (event) => {
-        if (event.key !== 'Escape' || !model.busy()) return
-        event.preventDefault()
-        event.stopImmediatePropagation()
-        model.sendInput(ESCAPE_KEY)
-      },
-      {capture: true},
-    )
+    onMount(() => {
+      const frame = widgetFrame(element)
+      if (frame === undefined) return
+      keepFocusInsideTheWidget(element, frame)
+      makeEventListener<{keydown: KeyboardEvent}>(
+        frame.root,
+        'keydown',
+        (event) => {
+          if (event.key !== 'Escape' || !model.busy() || !shown()) return
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          model.sendInput(ESCAPE_KEY)
+        },
+        {capture: true},
+      )
+    })
   }
   return (
     <div
