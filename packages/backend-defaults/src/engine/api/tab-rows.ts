@@ -14,7 +14,7 @@ export type TabRowDeps = {
   project: ProjectDeps
   pluginHost: PluginHost
   unauthorized: () => UnauthorizedPage[]
-  address: () => string | null
+  address: () => Promise<string | null>
 }
 
 type Place = {project: Project; address: string | null}
@@ -80,7 +80,7 @@ export async function readTabRows(
           ),
         )
   const project = await readProject(deps.project)
-  const place: Place = {project, address: deps.address()}
+  const place: Place = {project, address: await deps.address()}
   const sessions = session === undefined ? [] : await sessionRow({deps, place, sessionId: session})
   if (sessions.length === 0 && unauthorized.length === 0 && pages.length === 0) return []
   return [

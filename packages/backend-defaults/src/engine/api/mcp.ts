@@ -109,8 +109,8 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   }).server(async (args) => {
     const refusal = await admitCaller(deps, request)
     if (refusal !== null) return refusedReply(refusal)
-    const tabs = await deps.tabRows(args)
-    return {content: [{type: 'text', text: safeStringify({tabs})}], structuredContent: {tabs}}
+    const {tabs, server} = await deps.tabRows(args)
+    return {content: [{type: 'text', text: safeStringify({tabs, server})}], structuredContent: {tabs, server}}
   })
 }
 

@@ -25,7 +25,7 @@ const HEARD_LIMIT = 100
 
 const STOPPED_LIMIT = 16
 
-const options: Tool.Options & {readonly inTab: true} = {namespace: 'agent', codemode: true, inTab: true}
+const options: Tool.Options = {namespace: 'agent', codemode: true}
 
 const HistoryInput = Schema.Union([
   Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
@@ -318,9 +318,9 @@ export const Plugin = {
     const remember = ({caller, callId}: {caller: string; callId: string}) =>
       Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId]))
 
-    const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.TabContext}) =>
+    const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.CallContext}) =>
       Effect.gen(function* () {
-        const {tab} = context
+        const tab = yield* context.tab.get()
         const call: PendingCall = {
           requestId: crypto.randomUUID(),
           tabId: tab.id,
@@ -354,7 +354,7 @@ export const Plugin = {
         return {output: outcome.value, tabId: tab.id}
       }).pipe(Effect.scoped)
 
-    const run = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.TabContext}) =>
+    const run = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.CallContext}) =>
       exchange({tool, request, context}).pipe(
         Effect.timed,
         Effect.tap(([duration, answer]) =>
@@ -377,7 +377,7 @@ export const Plugin = {
         ),
       )
 
-    const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.TabContext}) =>
+    const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.CallContext}) =>
       Effect.gen(function* () {
         const invalid = tool === 'act' ? malformed(input) : undefined
         if (invalid !== undefined) return yield* catalogFailure(agentErrors.MALFORMED({explanation: invalid.message}))

@@ -3,7 +3,7 @@ export type {CallPermission, Context, Metadata, Namespace, Options, Result} from
 
 import {makeToolDefinition, ToolDefinition, type ToolCall} from '../ai/effect.js'
 import * as Tool from '@conciv/protocol/schema/tool'
-import {Context, Effect, Layer, Result, SchemaIssue, Types} from 'effect'
+import {Context, Effect, Layer, Result, SchemaIssue, Scope, Types} from 'effect'
 import type {EvlogError} from 'evlog'
 import type * as Agent from '@conciv/protocol/schema/agent'
 import type {BrowserTabId} from '@conciv/types/chat-types'
@@ -14,7 +14,7 @@ import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import * as SessionSchema from '@conciv/protocol/schema/session'
 import * as State from './state.js'
 import * as Tab from './tab.js'
-import {definition, effectiveName, execute, normalizedName, normalizeContent, placement} from './tool/runtime.js'
+import {definition, effectiveName, execute, normalizedName, normalizeContent} from './tool/runtime.js'
 import * as Wildcard from './util/wildcard.js'
 import {declaredText, imageErrors, toolErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
@@ -82,15 +82,18 @@ export const layer = Layer.effect(
     const hooks = yield* PluginHooks.Service
     const image = yield* Image.Service
     const tabs = yield* Tab.Service
+    const facts = yield* Tab.Facts
 
-    const placed = Effect.fn('Tool.placed')(function* (tool: Tool.Info, input: unknown, context: Tool.Context) {
-      if (tool.options?.inTab !== true) return {input, context}
-      const named = yield* placement(tool, input)
-      const tabId = named.tabId ?? context.browserTabId
-      const tab = yield* (tabId === null ? tabs.latest() : tabs.byId(tabId)).pipe(Effect.mapError(refusedTab))
-      const inTab: Tool.TabContext = {...context, tab}
-      yield* tabs.act({callId: context.id, tabId: tab.id, sessionId: context.sessionId, client: context.client})
-      return {input: named.input, context: inTab}
+    const tabAccess = (context: Tool.Context, scope: Scope.Scope): Tool.TabAccess => ({
+      get: (tabId) =>
+        Tab.tabForCall({tabs, facts}, {tabId, browserTabId: context.browserTabId}).pipe(
+          Effect.mapError(refusedTab),
+          Effect.tap((tab) =>
+            tabs
+              .act({callId: context.id, tabId: tab.id, sessionId: context.sessionId, client: context.client})
+              .pipe(Scope.provide(scope)),
+          ),
+        ),
     })
 
     type NormalizedItem = Tool.Content | 'decode' | 'size'
@@ -147,8 +150,8 @@ export const layer = Layer.effect(
         'session.id': context.sessionId,
         'gen_ai.agent.name': context.agent,
       })
-      const execution = yield* placed(tool, input, context).pipe(
-        Effect.flatMap((call) => execute(tool, call.input, call.context)),
+      const execution = yield* Effect.scope.pipe(
+        Effect.flatMap((scope) => execute(tool, input, {...context, tab: tabAccess(context, scope)})),
         Effect.scoped,
         Effect.map((value) => ({value})),
         Effect.catchTag('Tool.Error', (failure) => Effect.succeed({failure})),

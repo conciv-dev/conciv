@@ -1,6 +1,8 @@
 import {describe} from 'vitest'
 import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
+import {devServerBridge} from '../utils/bundler-bridge.js'
+import {pendingAsks} from '@conciv/types/permission-rows'
 import {aiErrors, toolErrors} from '@conciv/errors'
 import {createBrowserTabId, SessionId} from '@conciv/types/chat-types'
 
@@ -28,7 +30,7 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call that names neither tab nor session reaches a tool that needs no page; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
     createEngine,
     connect,
     openTab,
@@ -85,16 +87,10 @@ describe.concurrent('agent tools', () => {
     expect(namespaces.flatMap((namespace) => namespace.tools.map((tool) => tool.name))).not.toContain('shelf_reset')
     expect(described.discover).toContain('Pass an empty toolNames to list every capability')
 
-    const refused = await outside.call('shelf_count', {shelf: 'poetry'})
-    expect(refused.isError).toBe(true)
-    expect(refused.content).toContainEqual(
-      expect.objectContaining({type: 'text', text: expect.stringContaining(`"code":"${aiErrors.NO_TAB.code}"`)}),
-    )
-    expect(refused.content).toContainEqual(
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining(`${aiErrors.NO_TAB.code}: ${aiErrors.NO_TAB.message}`),
-      }),
+    const pageless = await outside.call('shelf_count', {shelf: 'poetry'})
+    expect(pageless.isError).toBeUndefined()
+    expect(pageless.content).toContainEqual(
+      expect.objectContaining({type: 'text', text: expect.stringContaining('"count":3')}),
     )
 
     await openTab(engine)
@@ -145,6 +141,57 @@ describe.concurrent('agent tools', () => {
       content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
       isError: true,
     })
+  })
+
+  test('a run that names neither tab nor session reaches a tool that needs no page, a tool that needs one refuses with the server and the address to open it at, and the listing names the server even with no page open', async ({
+    createEngine,
+    mcpAgent,
+    expect,
+  }) => {
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/toolbox'], hubAccess: 'open'},
+      {devServer: devServerBridge({local: ['http://localhost:3000/'], network: []})},
+    )
+    const outside = engine.outside()
+
+    expect(await outside.execute('return await external_measure({length: 2, unit: "cm"})')).toEqual(
+      expect.objectContaining({
+        content: [expect.objectContaining({type: 'text', text: expect.stringContaining('measured 2 cm')})],
+      }),
+    )
+
+    const refused = await outside.call('measure_in_tab', {length: 2})
+    expect(refused.isError).toBe(true)
+    const refusalText = refused.content.map((part) => (part.type === 'text' ? part.text : '')).join('')
+    expect(refusalText).toContain(engine.root)
+    expect(refusalText).toContain('http://localhost:3000/')
+    expect(refusalText).toContain('A tool that needs no page runs in this call already')
+
+    const listed = await (await mcpAgent(engine)).callTool({name: 'list_tabs', arguments: {}})
+    expect(listed.structuredContent).toEqual({
+      tabs: [],
+      server: {root: engine.root, address: 'http://localhost:3000/'},
+    })
+  })
+
+  test('a run that names neither tab nor session is consented like a named one: the act waits for the card the user answers', async ({
+    createEngine,
+    connect,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/toolbox'], hubAccess: 'project'})
+    const asked = await engine.event('permission.asked')
+
+    const running = engine.outside().execute('return await external_measure({length: 3, unit: "cm"})')
+    await asked.arrived
+    expect(pendingAsks((await connect(engine).chat.hydrate({sessionId: engine.session.id})).messages)).toHaveLength(1)
+    await engine.session.approve()
+
+    expect(await running).toEqual(
+      expect.objectContaining({
+        content: [expect.objectContaining({type: 'text', text: expect.stringContaining('measured 3 cm')})],
+      }),
+    )
   })
 
   test('a malformed session header is refused', async ({createEngine, expect}) => {

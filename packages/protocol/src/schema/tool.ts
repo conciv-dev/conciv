@@ -33,16 +33,22 @@ export interface Context {
   readonly progress: (update: Metadata) => Effect.Effect<void>
   readonly permission: CallPermission
   readonly cancel?: Effect.Effect<void>
-  /** @remarks The browser tab the call runs in, resolved by the platform; set only for a tool whose options declare `inTab`. */
-  readonly tab?: BrowserTab
 }
 
 export interface CallPermission {
   readonly assert: (input: Permission.Ask) => Effect.Effect<void, Error>
 }
 
-export interface TabContext extends Context {
-  readonly tab: BrowserTab
+export interface TabAccess {
+  /**
+   * @remarks The browser page this call acts in: the one `tabId` names, else the page the call came from. It marks
+   * the page as acted on, and fails when there is none, naming the dev server and the address to open the app at.
+   */
+  readonly get: (tabId?: BrowserTabId) => Effect.Effect<BrowserTab, Error>
+}
+
+export interface CallContext extends Context {
+  readonly tab: TabAccess
 }
 
 export interface Namespace {
@@ -53,13 +59,6 @@ export interface Namespace {
 interface BaseOptions {
   readonly namespace?: string
   readonly permission?: string
-  /**
-   * @remarks The tool runs in a browser tab. The platform adds an optional `tabId` to the input the agent
-   * sees, picks the tab (the one named, else `browserTabId`, the tab the call came from, else the visible tab the user focused last),
-   * fails the call when there is none, and calls
-   * `execute` with the input without `tabId` and the tab on `context.tab`.
-   */
-  readonly inTab?: boolean
 }
 
 export type Options = BaseOptions &
@@ -133,20 +132,14 @@ export interface Result<Output extends ValueSchema<any> | undefined = ValueSchem
   readonly metadata?: Metadata
 }
 
-export type ExecuteContext<InTab extends boolean> = [InTab] extends [true] ? TabContext : Context
-
 export type Info<
   Input extends ValueSchema<any> = ValueSchema<any>,
   Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
-  InTab extends boolean = boolean,
 > = {
   readonly name: string
   readonly input: Input
   readonly description: string
-  execute(input: InputValue<Input>, context: ExecuteContext<InTab>): Effect.Effect<Result<Output>, Error>
+  execute(input: InputValue<Input>, context: CallContext): Effect.Effect<Result<Output>, Error>
   readonly output?: Output
-} & Placement<InTab>
-
-export type Placement<InTab extends boolean> = [InTab] extends [true]
-  ? {readonly options: Options & {readonly inTab: true}}
-  : {readonly options?: Options & {readonly inTab?: InTab}}
+  readonly options?: Options
+}

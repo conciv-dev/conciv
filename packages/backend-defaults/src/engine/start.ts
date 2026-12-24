@@ -101,7 +101,7 @@ export type PortRequest = {exact: number} | {preferred: number}
 export type BackendOptions = {
   options: ConcivConfig
   root: string
-  bridge?: Bundler.BundlerBridge
+  devServer?: Bundler.BundlerBridge
   launchEditor: (file: string, line: number, column?: number) => void
   childEnv?: (corePort: number) => NodeJS.ProcessEnv
   port?: PortRequest
@@ -432,7 +432,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     engineId,
     ids,
     onTrusted: onceNotifier(opts.onClientRequest),
-    bridge: opts.bridge,
+    devServer: opts.devServer,
     openInEditor,
     systemPromptFile: systemPrompt ? paths.systemPrompt : undefined,
     systemPromptText: systemPrompt,

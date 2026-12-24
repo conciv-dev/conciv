@@ -1,4 +1,5 @@
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import type * as Permission from '@conciv/protocol/schema/permission'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import type {Hooks, Transform} from './registration.js'
@@ -10,27 +11,23 @@ export interface CallPermission {
   readonly assert: (input: typeof Permission.Ask.Encoded) => Promise<void>
 }
 
+export interface TabAccess {
+  readonly get: (tabId?: BrowserTabId) => Promise<BrowserTab>
+}
+
 export interface ToolContext extends Omit<Tool.Context, 'progress' | 'cancel' | 'permission'> {
   readonly signal: AbortSignal
   readonly progress: (update: Tool.Metadata) => Promise<void>
   readonly permission: CallPermission
-}
-
-export interface TabToolContext extends ToolContext {
-  readonly tab: NonNullable<ToolContext['tab']>
+  readonly tab: TabAccess
 }
 
 export type Info<
   Input extends Tool.ValueSchema = Tool.ValueSchema,
   Output extends Tool.ValueSchema | undefined = Tool.ValueSchema | undefined,
-  InTab extends boolean = boolean,
-> = Omit<Tool.Info<Input, Output>, 'execute' | 'options'> &
-  Tool.Placement<InTab> & {
-    execute(
-      input: Parameters<Tool.Info<Input, Output>['execute']>[0],
-      context: [InTab] extends [true] ? TabToolContext : ToolContext,
-    ): Promise<Tool.Result<Output>>
-  }
+> = Omit<Tool.Info<Input, Output>, 'execute'> & {
+  execute(input: Parameters<Tool.Info<Input, Output>['execute']>[0], context: ToolContext): Promise<Tool.Result<Output>>
+}
 
 type Mutable<Value> = {-readonly [Key in keyof Value]: Value[Key]}
 
@@ -38,9 +35,7 @@ export interface ToolEditor {
   list(): readonly (Info & {readonly id: string})[]
   get(id: string): (Info & {readonly id: string}) | undefined
   namespace(namespace: Tool.Namespace): void
-  add<Input extends Tool.ValueSchema, Output extends Tool.ValueSchema | undefined, InTab extends boolean = false>(
-    tool: Info<Input, Output, InTab>,
-  ): void
+  add<Input extends Tool.ValueSchema, Output extends Tool.ValueSchema | undefined>(tool: Info<Input, Output>): void
   update(id: string, update: (tool: Mutable<Info>) => void): void
   remove(id: string): void
 }
