@@ -115,11 +115,14 @@ Three were considered, in this order, and the first two were dropped in conversa
 - What offering them costs, measured rather than feared: the page family now appears in the code-mode inventory the
   system prompt carries even with no page open. That inventory is capped — `summarize` runs on a 2,000-character
   budget (`core/codemode/catalog.ts:49`), inside which a tool gets a full listing with its summary and past which a
-  namespace collapses to its name and a bare list of names, pinned tools preferred. So the prompt does not grow by
-  43 descriptions; the family adds ~43 short names inside a fixed block and pushes other namespaces' summaries below
-  the line. The cost is ordering, not tokens, and the lever if it ever bites is `pinned`. Kept, because an agent
-  that cannot see `page_click` cannot be told that a dev server is running and where to open a page — which is how
-  `ReferenceError` reached a user in the first place.
+  namespace keeps only its line. The prompt does not grow by 43 descriptions. **But it is not free either, and the
+  first claim written here — "the cost is ordering, not tokens" — was wrong.** Measured on the page plugin's own it
+  test, with no page open, the prompt now reads `- page (44 tools, 10 shown)`, `- agent (4 tools, 1 shown)`,
+  `- open (1 tool, none shown)`, `- server (6 tools, none shown)`, `- set (1 tool, none shown)`: the page family
+  takes ten listings and three namespaces lose every one of theirs, so `server`'s six tools reach the agent as bare
+  names. A pre-existing assertion guarded exactly this (`toContain('- open (1 tool)')`, green on main) and it is what
+  caught it. The family stays offered — an agent that cannot see `page_click` cannot be told where to open a page,
+  which is how `ReferenceError` reached a user — and the lever is `pinned`, which decides who spends the budget.
 - Where an agent is told a family needs a page, before it calls one: the inventory renders one line per namespace,
   `- <name> (N tools) // <description>` (`namespaceLine`, `core/codemode/catalog.ts:167`), and a tool's own summary
   is only the first line of its description. So the namespace line is the only carrier of the trait, and it is the
