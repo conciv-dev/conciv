@@ -253,6 +253,11 @@ const statedGapLength = (input: {
 
 const SMALLEST_CHILD_WIDTH = 'smallest-child-width'
 
+const narrowestChild = (dom: DomNode): number | null => {
+  const widths = dom.children.filter(hasArea).map((child) => child.box.w)
+  return widths.length === NONE ? null : Math.min(...widths)
+}
+
 const statedSmallestChild = (input: {
   readonly design: Ref
   readonly page: Ref
@@ -260,8 +265,8 @@ const statedSmallestChild = (input: {
   readonly dom: DomNode
 }): readonly Stated[] => {
   const smallest = input.node.reflow?.minChildWidth ?? null
-  const children = input.dom.children.filter(hasArea).length
-  if (smallest === null || children === NONE) return []
+  const narrowest = narrowestChild(input.dom)
+  if (smallest === null || narrowest === null) return []
   return [
     {
       design: input.design,
@@ -270,7 +275,7 @@ const statedSmallestChild = (input: {
       property: SMALLEST_CHILD_WIDTH,
       spacing: null,
       inset: null,
-      size: {design: smallest, page: input.dom.box.w / children, read: MEASURED},
+      size: {design: smallest, page: narrowest, read: MEASURED},
       separation: null,
       paint: null,
       words: null,

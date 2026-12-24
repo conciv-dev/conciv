@@ -36,7 +36,7 @@ import type {FixedSize, SizeAxis} from '../hints/size.js'
 import type {Address, Delta, Stands} from '../model/check.js'
 import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
 import {edgeStanding, standsAt, type Standing, type StandingEntry} from '../model/mapping.js'
-import {CORNERS, INSET_SIDES, type Box} from '../model/geometry.js'
+import {CORNERS, INSET_SIDES, type Box, type InsetSide} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
@@ -406,6 +406,9 @@ const GAP_PROPERTIES: Readonly<Record<Gap['axis'], readonly string[]>> = {
 
 const PAD_PROPERTIES: readonly string[] = ['padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left']
 
+const padFamily = (side: InsetSide): readonly string[] =>
+  (FAMILY[padProperty(side)] ?? [padProperty(side)]).toReversed()
+
 const RADIUS_PROPERTIES: readonly string[] = [BORDER_RADIUS, ...CORNERS.map(cornerProperty)]
 
 const FONT_SHORTHAND = 'font'
@@ -688,7 +691,7 @@ const padSides = (input: {
           design: input.asked.design,
         }),
         style: input.style,
-        properties: PAD_PROPERTIES,
+        properties: padFamily(side),
         extent: input.extent,
       }),
     ]
