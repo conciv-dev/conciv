@@ -105,6 +105,25 @@ const sayUnsettled = (input: {readonly route: string; readonly said: Measurement
       })
 }
 
+const sayUnreadSheets = (input: {readonly route: string; readonly said: Measurement}): Effect.Effect<void> => {
+  const left = input.said.measured.flatMap((one) =>
+    one.taken.how === 'mirrored' && one.taken.limits.stylesheets > NONE
+      ? [{width: one.width, sheets: one.taken.limits.stylesheets}]
+      : [],
+  )
+  const shown = left.slice(NONE, SAID_EXAMPLES)
+  return left.length === NONE
+    ? Effect.void
+    : Log.warn(
+        'design read the page at a width where a stylesheet could be neither carried into the offscreen frame nor fetched again by it, so every rule that sheet holds was left out of that reading',
+        {
+          route: input.route,
+          widths: shown.map((one) => one.width),
+          sheets: shown.map((one) => one.sheets),
+        },
+      )
+}
+
 const countedFaces = (
   readings: readonly WholeReading[],
 ): {readonly absent: ReadonlyMap<string, number>; readonly unread: number} => {
@@ -154,6 +173,7 @@ export const readingOfSaid = (input: {readonly page: PageRef; readonly said: Mea
     if (measured === null) return yield* Effect.fail(unreadable(input.page, ROOTLESS))
     yield* sayUnserved({route: input.page.route, unserved: input.said.unserved})
     yield* sayUnsettled({route: input.page.route, said: input.said})
+    yield* sayUnreadSheets({route: input.page.route, said: input.said})
     const faces = countedFaces(whole.readings)
     yield* sayAbsentFaces({route: input.page.route, families: faces.absent})
     yield* sayUnreadFaces({route: input.page.route, unread: faces.unread})
