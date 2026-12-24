@@ -96,22 +96,30 @@ describe('the facts the Figma desktop door does carry are read off the class nam
     ).toEqual([null, null])
   })
 
-  it('still states the facts it does not carry, tells a fact its answer never expresses from one its answer does express and it will not trust, and keeps a fact it carried for some nodes and not others apart from both', async () => {
+  it('still states the facts it does not carry, reads the growth its class names do state, and keeps a fact it carried for some nodes and not others apart from both', async () => {
     const tree = await readDesktop()
 
     expect(
       tree.unread?.filter((said) => said.how === 'uncarried').map((said) => said.facts),
-      'landing three facts did not turn the four that are left into silence',
-    ).toEqual([['opacity', 'reflow', 'constraints'], ['sizing']])
+      'landing four facts did not turn the three that are left into silence',
+    ).toEqual([['opacity', 'reflow', 'constraints']])
 
     const unspoken = tree.unread?.filter((said) => said.how === 'unspoken') ?? []
 
     expect(
       unspoken.map((said) => said.facts),
-      'the words this answer did not write for some of its text nodes are unread too, and they are not a fact the door does not carry: it carried the words of the rest, so the two claims stand in two entries and the uncarried list above is still the facts this door never states for any node',
-    ).toEqual([['text']])
+      'the words this answer did not write for some of its text nodes, and the growth it wrote no sizing class for on some of its nodes, are unread too, and neither is a fact the door does not carry: it carried both for the rest, so each claim stands in its own entry and the uncarried list above is still the facts this door never states for any node',
+    ).toEqual([['text'], ['sizing']])
     expect(
-      unspoken.flatMap((said) => (said.how === 'unspoken' ? said.nodes : [])),
+      tree.byKey['2277:14563']?.sizing,
+      'a node this answer writes w-[228px] and self-stretch for states a width fixed at the node itself and a height that fills, which are the growth words this door does carry and the fact that names them',
+    ).toEqual({h: 'fixed', v: 'fill'})
+    expect(
+      tree.byKey['2277:14567']?.sizing,
+      'a text node this answer writes both min-w-full and w-[min-content] for fills its width: Figma writes the intrinsic word beside the stretch for a text that fills, and reading the intrinsic one instead would report a hug the designer never stated',
+    ).toEqual({h: 'fill', v: null})
+    expect(
+      unspoken.flatMap((said) => (said.how === 'unspoken' && said.facts.includes('text') ? said.nodes : [])),
       'the entry names the nodes rather than counting them, so a reader can see which text statements this region is missing',
     ).toEqual(UNSPOKEN_NODES)
     expect(
@@ -123,8 +131,8 @@ describe('the facts the Figma desktop door does carry are read off the class nam
       'the three it never expresses are refused because no utility in the answer states them',
     ).toContain('writes no utility anywhere in that tree')
     expect(
-      tree.unread?.[1]?.reason,
-      'the growth is refused for another reason entirely, which a reader deciding whether to go to the REST API needs told apart from the first',
-    ).toContain('a fact this door could state and does not')
+      unspoken.find((said) => said.facts.includes('sizing'))?.reason,
+      'a node this answer writes no sizing class for is a node whose growth went unsaid, which a reader deciding whether to go to the REST API needs told apart from a design that states none',
+    ).toContain('states a growth word only on the nodes it writes a sizing class for')
   })
 })

@@ -114,7 +114,10 @@ describe('the Figma desktop server is a second design source', () => {
       paddingLeft: 'Padding/24px',
       fills: 'Default/Background',
     })
-    expect(tree.root.sizing).toBeNull()
+    expect(
+      tree.root.sizing,
+      'the answer writes a fixed height for this button and no width utility at all, so one axis states a growth and the other stays unread rather than being read as a default',
+    ).toEqual({h: null, v: 'fixed'})
     expect(tree.root.constraints).toBeNull()
 
     const label = tree.byKey['2423:2758']
@@ -133,9 +136,9 @@ describe('the Figma desktop server is a second design source', () => {
     expect(tree.root.autoLayout).toBeNull()
     expect(tree.root.fills).toEqual([])
     expect(tree.byKey['2423:2758']?.text).toBeNull()
-    expect(tree.unread?.map((said) => said.how)).toEqual(['uncarried', 'uncarried', 'refused'])
-    expect(tree.unread?.[2]?.facts).toEqual(['text', 'fills', 'autoLayout'])
-    expect(tree.unread?.[2]?.reason).toContain('get_design_context')
+    expect(tree.unread?.map((said) => said.how)).toEqual(['uncarried', 'refused'])
+    expect(tree.unread?.[1]?.facts).toEqual(['text', 'fills', 'autoLayout'])
+    expect(tree.unread?.[1]?.reason).toContain('get_design_context')
   })
 
   it('states the facts it carries out of no answer at all, so a design that states no stroke reads differently from a door that states nothing about strokes', async () => {
@@ -154,10 +157,11 @@ describe('the Figma desktop server is a second design source', () => {
       },
       {
         facts: ['sizing'],
-        how: 'uncarried',
+        how: 'unspoken',
         door: FIGMA_DESKTOP_DOOR,
         call: 'get_design_context',
-        reason: expect.stringContaining('a fact this door could state and does not'),
+        nodes: expect.arrayContaining(['2423:2758']),
+        reason: expect.stringContaining('states a growth word only on the nodes it writes a sizing class for'),
       },
     ])
 
@@ -165,16 +169,18 @@ describe('the Figma desktop server is a second design source', () => {
       {
         opacity: tree.root.opacity,
         reflow: tree.root.reflow,
-        sizing: tree.root.sizing,
         constraints: tree.root.constraints,
       },
-      'each fact the answer names unread is absent on the node, so the field and the statement agree',
+      'each fact the answer names uncarried is absent on the node, so the field and the statement agree',
     ).toEqual({
       opacity: null,
       reflow: null,
-      sizing: null,
       constraints: null,
     })
+    expect(
+      tree.byKey['2423:2758']?.sizing,
+      'the growth is the one of the four this answer does carry, and the node it wrote no sizing class for is the node the unspoken entry names rather than a node read as stating none',
+    ).toBeNull()
   })
 
   it('tells a shape it does not read from code it cannot parse and from no answer at all, naming the shape and the first thing the parser refused', async () => {
@@ -254,8 +260,8 @@ describe('the Figma desktop server is a second design source', () => {
     expect(
       tree.unread?.map((said) => said.how),
       'the loss is said in the answer, not only counted in a log, and it is not one of the facts this door carries for no node at all',
-    ).toEqual(['uncarried', 'uncarried', 'unspoken'])
-    expect(tree.unread?.at(-1)).toEqual({
+    ).toEqual(['uncarried', 'unspoken', 'unspoken'])
+    expect(tree.unread?.[1]).toEqual({
       facts: ['text'],
       how: 'unspoken',
       door: FIGMA_DESKTOP_DOOR,
@@ -272,7 +278,7 @@ describe('the Figma desktop server is a second design source', () => {
     expect(
       tree.unread?.map((said) => said.how),
       'get_design_context states one node as code, so this door declines the document root rather than asking and reporting the answer; the door this case holds fails that call, so an answer of refused would mean it asked',
-    ).toEqual(['uncarried', 'uncarried', 'unasked'])
+    ).toEqual(['uncarried', 'unasked'])
     expect(tree.unread?.at(-1)).toEqual({
       facts: ['text', 'fills', 'autoLayout'],
       how: 'unasked',

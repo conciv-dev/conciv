@@ -83,7 +83,7 @@ describe('the design read comes back without the facts the code tool would have 
     expect(
       tree.unread?.map((said) => said.how),
       'the facts the store stood in for are no longer unread, and the facts this door never carries still are',
-    ).toEqual(['uncarried', 'uncarried'])
+    ).toEqual(['uncarried'])
     expect(tree.root.fills).not.toEqual([])
     expect(tree.root.autoLayout).toMatchObject({axis: 'row', gap: GAP, padding: {left: SIDE, right: SIDE}})
     expect(tree.byKey[LABEL]?.text?.content).toBe('Button CTA')
@@ -91,7 +91,10 @@ describe('the design read comes back without the facts the code tool would have 
     expect(tree.root.name).not.toBe('Stored over REST')
     expect(tree.root.kind).toBe('component')
     expect(tree.root.box).toEqual({x: 0, y: 0, w: LIVE_WIDTH, h: LIVE_HEIGHT})
-    expect(tree.root.sizing).toBeNull()
+    expect(
+      tree.root.sizing,
+      'this door answered no class names at all, so it wrote no growth word either, which is a growth unread and not a design that states none',
+    ).toBeNull()
     expect(tree.root.constraints).toBeNull()
     expect(tree.root.variants).toEqual({Style: 'Default', Size: 'Extra Large', State: 'Default', Shape: 'Round'})
     expect(tree.root.variables).toEqual({})
@@ -108,9 +111,9 @@ describe('the design read comes back without the facts the code tool would have 
       }).pipe(inStore('design-no-stored-facts-'), Effect.scoped, Effect.orDie),
     )
 
-    expect(tree.unread?.map((said) => said.how)).toEqual(['uncarried', 'uncarried', 'refused'])
-    expect(tree.unread?.[2]?.facts).toEqual(['text', 'fills', 'autoLayout'])
-    expect(tree.unread?.[2]?.reason).toContain('get_design_context')
+    expect(tree.unread?.map((said) => said.how)).toEqual(['uncarried', 'refused'])
+    expect(tree.unread?.[1]?.facts).toEqual(['text', 'fills', 'autoLayout'])
+    expect(tree.unread?.[1]?.reason).toContain('get_design_context')
     expect(tree.root.fills).toEqual([])
     expect(tree.root.autoLayout).toBeNull()
     expect(tree.byKey[LABEL]?.text).toBeNull()

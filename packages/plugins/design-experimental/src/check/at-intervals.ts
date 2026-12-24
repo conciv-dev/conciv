@@ -29,7 +29,7 @@ const NONE = 0
 
 const SAID_EXAMPLES = 5
 
-const statesAutoLayout = (node: FomNode): boolean => node.autoLayout !== null || node.children.some(statesAutoLayout)
+const statesReflow = (node: FomNode): boolean => node.reflow !== null || node.children.some(statesReflow)
 
 const sayDrawnOnly = (input: {
   readonly root: FomNode
@@ -37,7 +37,7 @@ const sayDrawnOnly = (input: {
   readonly width: number
 }): Unevaluable => ({
   key: input.root.key,
-  reason: `${input.root.name} states no auto-layout anywhere, so the design is evidence at the ${input.drawn}px it was drawn at and states nothing at ${input.width}px`,
+  reason: `${input.root.name} states no reflow rule anywhere, so the design is evidence at the ${input.drawn}px it was drawn at and states nothing at ${input.width}px: an auto-layout squeezed to another width is this reader's arrangement and not the designer's, and where a design is responsive it says so in a second frame a re-layout cannot read`,
 })
 
 export const designAtIntervals = (input: {
@@ -45,7 +45,7 @@ export const designAtIntervals = (input: {
   readonly readings: readonly Measured[]
 }): readonly DesignAtInterval[] => {
   const drawn = Math.round(input.design.root.box.w)
-  const responsive = statesAutoLayout(input.design.root)
+  const responsive = statesReflow(input.design.root)
   return input.readings.map((measured): DesignAtInterval => {
     const width = Math.round(measured.width)
     const at = {interval: measured.interval, width, measured}
