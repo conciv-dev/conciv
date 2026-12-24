@@ -16,7 +16,7 @@ runtime. That one decision then needed three more pieces to stand up:
 | `"./test/figma-fixture-source"` in `exports`, plus a tsdown entry | the test body runs in a browser and cannot name a filesystem path, so the module had to be a package export |
 
 The result: an engine that dynamically loads modules, test code and a 172 KB fixture emitted into `dist/`,
-a test-only export subpath against the repo's own rule, and [CONCIV-279](https://linear.app/conciv/issue/CONCIV-279) filed as a product bug that only exists
+a test-only export subpath against the repo's own rule, and the tracker issue for it filed as a product bug that only exists
 because of the shape I chose.
 
 A Figma nodes document is already JSON. None of this was needed.
@@ -38,7 +38,7 @@ What this deletes outright:
 - the `registerHooks` TypeScript resolve fallback, and the reservation recorded against it
 - the `./test/figma-fixture-source` export subpath
 - the tsdown entry that emits `dist/test/utils/figma-fixture-source.js` and copies `pricing.json` beside it
-- [CONCIV-279](https://linear.app/conciv/issue/CONCIV-279), which stops being a bug because nothing loads a module
+- the tracker issue for it stops being a bug because nothing loads a module
 
 ## The one part that is genuinely code
 
@@ -87,6 +87,6 @@ it does, and the export subpath does not reach a pushed branch before then.
    `import()`, `registerHooks`, `typescriptSiblings`, `importProjectSource` and `moduleUrl`.
 3. Delete the `./test/figma-fixture-source` export and the tsdown entry, and point the journeys at the
    fixture path.
-4. Close [CONCIV-279](https://linear.app/conciv/issue/CONCIV-279) as obsoleted by the shape, not as fixed, and say why.
+4. Close its tracker issue as obsoleted by the shape, not as fixed, and say why.
 5. Run the five journeys. `pricing-radius` passes today and must still pass; nothing here should move the
-   other four, which fail on [CONCIV-281](https://linear.app/conciv/issue/CONCIV-281) and [CONCIV-282](https://linear.app/conciv/issue/CONCIV-282).
+   other four, which fail on the two node-attribution issues.
