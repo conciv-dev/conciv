@@ -266,6 +266,17 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     return marked
   }
 
+  async function pictureSize(input: {
+    readonly held: Checked['pictures']
+    readonly digest: string
+  }): Promise<{readonly width: number; readonly height: number}> {
+    if (input.held.held !== 'folder') throw new Error(`the store holds no pictures: ${input.held.reason}`)
+    const response = await fetch(`/@fs${input.held.folder}/${input.digest}${input.held.suffix}`)
+    if (!response.ok) throw new Error(`the picture ${input.digest} answered ${String(response.status)}`)
+    const bitmap = await createImageBitmap(await response.blob())
+    return {width: bitmap.width, height: bitmap.height}
+  }
+
   describe('a pricing page that matches the design it was built from', () => {
     test('every tool answers from the fixture door: the design is read, nothing is left pending, no departure is reported, and the store holds a paired edge for every design node the tools name', async ({
       createEngine,
@@ -288,6 +299,12 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(checked.pairing).not.toBe('unpaired')
       expect(checked.pixelsDesign).toEqual(expect.any(String))
       expect(checked.pixelsPage).toEqual(expect.any(String))
+      expect(await pictureSize({held: checked.pictures, digest: checked.pixelsDesign ?? ''})).toMatchObject({
+        width: expect.any(Number),
+      })
+      expect((await pictureSize({held: checked.pictures, digest: checked.pixelsPage ?? ''})).width).toBeGreaterThan(
+        NOTHING,
+      )
 
       const edges = await readEdges(journey)
       expect(edges.total).toBeGreaterThan(NOTHING)
@@ -343,6 +360,9 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(readCauses({checked, kind: 'radius'})).toEqual([])
       expect(checked.compared).toBe(true)
       expect(checked.pixelsDesign).toEqual(expect.any(String))
+      expect((await pictureSize({held: checked.pictures, digest: checked.pixelsDesign ?? ''})).height).toBeGreaterThan(
+        NOTHING,
+      )
       expect(checked.cardPairs).toBeGreaterThan(NOTHING)
 
       const edges = await readEdges(journey)
