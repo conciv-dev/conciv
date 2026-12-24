@@ -83,7 +83,7 @@ function sessionRules(
   })
 }
 
-export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
+const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
   sessionId: SessionId,
   browserTabId: BrowserTabId | null,
 ): Effect.fn.Return<

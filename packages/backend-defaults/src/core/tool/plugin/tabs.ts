@@ -4,7 +4,7 @@ import {BundlerSource} from '@conciv/backend-app-api/core/plugin/host'
 import {BrowserTabsAnswer, type TabServer} from '@conciv/protocol/schema/browser-tab'
 import {Effect} from 'effect'
 import {z} from 'zod'
-import {devServerAddress} from '../../../engine/runtime/plugin-runtime.js'
+import {devServerAddress} from '../../tab/dev-server.js'
 
 const UNTRUSTED = {
   type: 'text' as const,
@@ -15,10 +15,10 @@ export const Plugin = {
   id: 'conciv.tool.tabs',
   effect: Effect.fn('TabsTool.Plugin')(function* (ctx: Context) {
     const bundler = yield* BundlerSource
-    const readServer = Effect.map(
-      devServerAddress(bundler),
-      (address): TabServer => ({root: ctx.location.project.directory, address}),
-    )
+    const readServer = Effect.map(devServerAddress(bundler), (address): TabServer => ({
+      root: ctx.location.project.directory,
+      address,
+    }))
     yield* ctx.tool
       .transform((editor) => {
         editor.namespace({
