@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import {PercentSchema, RatioSchema} from '../hints/amount.js'
 import type {Flow} from '../hints/flow.js'
+import type {Drawn} from '../hints/typeface.js'
 import type {ContainerContext, Declaration} from './declaration.js'
 import type {Axis, Box, Corners, Insets, Padding, Size} from './geometry.js'
 import type {Color, FomPaint} from './paint.js'
@@ -128,6 +129,7 @@ export type CssomNode = Identified & {
   readonly properties: Readonly<Record<string, string>>
   readonly container: ContainerContext | null
   readonly variables?: Readonly<Record<string, string>>
+  readonly face?: Drawn
 }
 
 export const PropShapeSchema = z.strictObject({

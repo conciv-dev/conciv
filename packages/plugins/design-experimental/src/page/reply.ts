@@ -1,5 +1,6 @@
 import type {ContainerContext, Declaration} from '../model/declaration.js'
 import type {Box} from '../model/geometry.js'
+import type {Drawn} from '../hints/typeface.js'
 import type {CssomNode, DomNode, Mark} from '../model/nodes.js'
 import type {Fingerprint, Unserved} from '../model/tree.js'
 import {
@@ -34,6 +35,7 @@ type FlatCssom = {
   readonly properties: Readonly<Record<string, string>>
   readonly container: ContainerContext | null
   readonly variables?: Readonly<Record<string, string>>
+  readonly face?: Drawn
 }
 
 export type StatedReply = {
@@ -115,6 +117,7 @@ const statedCssom = (now: FlatCssom, before: FlatCssom | undefined): StatedCssom
       properties: now.properties,
       container: now.container,
       ...(now.variables === undefined ? {} : {variables: now.variables}),
+      ...(now.face === undefined ? {} : {face: now.face}),
     }
   const moved = Object.fromEntries(
     Object.entries(now.properties).filter(([name, value]) => before.properties[name] !== value),
@@ -128,6 +131,7 @@ const statedCssom = (now: FlatCssom, before: FlatCssom | undefined): StatedCssom
     ...(dropped.length === NOTHING ? {} : {dropped}),
     ...(alike(now.container, before.container) ? {} : {container: now.container}),
     ...(alike(now.variables, before.variables) ? {} : {variables: now.variables}),
+    ...(alike(now.face, before.face) ? {} : {face: now.face}),
   }
   return Object.keys(said).length === KEY_ALONE ? null : said
 }

@@ -19,7 +19,15 @@ import {
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import type {Type} from '../hints/type.js'
-import {FONT_FAMILY, namesTheSameTypeface, readRenderedFamily, stackNames} from '../hints/typeface.js'
+import {
+  FONT_FAMILY,
+  namesTheSameTypeface,
+  readDrawn,
+  readRenderedFamily,
+  sayAbsentFace,
+  stackNames,
+  statedFaceIsAbsent,
+} from '../hints/typeface.js'
 import {FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../model/typography.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
@@ -483,6 +491,10 @@ const typefaced = (input: {readonly hint: Type; readonly style: CssomNode}): Out
   const {typeface} = input.hint
   const asks = readRenderedFamily(input.style.properties[FONT_FAMILY])
   if (typeface === null || asks === null) return unscored(input.style, TYPEFACE_PROPERTIES)
+  const drawn = readDrawn(input.style.face)
+  const stated = typeface.states
+  if (statedFaceIsAbsent({stated, drawn}))
+    return {verdict: 'advisory', observed: sayAbsentFace({stated, drawn}), alternatives: ONE}
   if (asks.renders === 'deferred')
     return stackNames(asks.stack, typeface.states.family)
       ? {verdict: 'honoured', observed: asks.stack, alternatives: SAME_WORDS_OR_NOT}

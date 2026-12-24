@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
 import {ChSchema, PercentSchema, TokenSchema} from './amount.js'
-import {RendersSchema, StatedTypefaceSchema} from './typeface.js'
+import {DrawnSchema, RendersSchema, StatedTypefaceSchema} from './typeface.js'
 
 const TYPE_SAYS_SOMETHING = 'a type hint states a step, a leading, a tracking, a typeface, a weight, or any of them'
 
@@ -15,6 +15,7 @@ const LinesAtWidthSchema = z.strictObject({
 const TypefaceSchema = z.strictObject({
   states: StatedTypefaceSchema,
   asks: RendersSchema,
+  draws: DrawnSchema,
 })
 
 export type Typeface = z.infer<typeof TypefaceSchema>

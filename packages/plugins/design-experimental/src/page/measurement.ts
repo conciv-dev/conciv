@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {DrawnSchema} from '../hints/typeface.js'
 import {readFingerprint, UnservedSchema} from '../model/tree.js'
 import type {CssomNode, DomNode} from '../model/nodes.js'
 import {WidthRunSchema, type WidthRun} from './intervals.js'
@@ -82,6 +83,7 @@ export const WholeCssomSchema = z.strictObject({
   properties: z.record(z.string().min(1), z.string()),
   container: ContainerSchema.nullable(),
   variables: z.record(z.string().min(1), z.string()).optional(),
+  face: DrawnSchema.optional(),
 })
 
 const StatedCssomSchema = WholeCssomSchema.partial().extend({

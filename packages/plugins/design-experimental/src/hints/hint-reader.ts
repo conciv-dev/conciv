@@ -53,7 +53,15 @@ import type {Fixed, FixedSize, SizeAxis} from './size.js'
 import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
-import {FONT_FAMILY, namesTheSameTypeface, readRenderedFamily, readStatedTypeface, stackNames} from './typeface.js'
+import {
+  FONT_FAMILY,
+  namesTheSameTypeface,
+  readDrawn,
+  readRenderedFamily,
+  readStatedTypeface,
+  stackNames,
+  statedFaceIsAbsent,
+} from './typeface.js'
 import {
   FONT_WEIGHT,
   LETTER_SPACING,
@@ -695,8 +703,11 @@ const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: C
   if (states === null) return null
   const asks = readRenderedFamily(input.style?.properties[FONT_FAMILY])
   if (asks === null) return null
-  if (asks.renders === 'deferred') return stackNames(asks.stack, states.family) ? null : {states, asks}
-  return namesTheSameTypeface(states, asks.family) ? null : {states, asks}
+  const draws = readDrawn(input.style?.face)
+  const read: Typeface = {states, asks, draws}
+  if (statedFaceIsAbsent({stated: states, drawn: draws})) return read
+  if (asks.renders === 'deferred') return stackNames(asks.stack, states.family) ? null : read
+  return namesTheSameTypeface(states, asks.family) ? null : read
 }
 
 type StatedType = {readonly typeface: Typeface | null; readonly weight: string | null}
