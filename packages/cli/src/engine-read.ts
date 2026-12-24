@@ -13,7 +13,16 @@ export const PROBE_MS = 300
 
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
 
-const TabRowSchema = z.object({tab: z.string().optional(), session: z.string().optional()}).loose()
+const TabRowSchema = z
+  .object({
+    tab: z.string().optional(),
+    session: z.string().optional(),
+    state: z.string().optional(),
+    project: z.string().optional(),
+    branch: z.string().optional(),
+    address: z.string().optional(),
+  })
+  .loose()
 
 export type TabRow = z.infer<typeof TabRowSchema>
 
@@ -33,7 +42,43 @@ export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure
 
 type Unreachable = {root: string; error: string}
 
-export type TabsListing = {tabs: TabRow[]; unreachable: Unreachable[]}
+type ServerRow = {
+  root: string
+  project?: string
+  branch?: string
+  address: string | null
+  pages: number
+  unauthorized: number
+}
+
+export type TabsListing = {tabs: TabRow[]; servers: ServerRow[]; unreachable: Unreachable[]; guidance?: string}
+
+export const NO_PAGE_OPEN_GUIDANCE =
+  'No page is open on these dev servers. To act in one, open the app in a browser (the terminal running the dev server prints the Link: line), then call list_tabs again and pass the tab it lists. A tool that needs no page already runs without one.'
+
+export function serverRow(root: string, rows: readonly TabRow[]): ServerRow {
+  const named = rows.find((row) => row.project !== undefined || row.branch !== undefined)
+  const placed = rows.find((row) => row.address !== undefined)
+  return {
+    root,
+    ...(named?.project === undefined ? {} : {project: named.project}),
+    ...(named?.branch === undefined ? {} : {branch: named.branch}),
+    address: placed?.address ?? null,
+    pages: rows.filter((row) => row.tab !== undefined).length,
+    unauthorized: rows.filter((row) => row.state === 'unauthorized').length,
+  }
+}
+
+export function gatherTabs(reads: readonly TabsListing[], unreachable: readonly Unreachable[]): TabsListing {
+  const tabs = reads.flatMap((read) => read.tabs)
+  const servers = reads.flatMap((read) => read.servers)
+  return {
+    tabs,
+    servers,
+    unreachable: [...unreachable, ...reads.flatMap((read) => read.unreachable)],
+    ...(tabs.length === 0 && servers.length > 0 ? {guidance: NO_PAGE_OPEN_GUIDANCE} : {}),
+  }
+}
 
 type Signal = {signal: AbortSignal}
 
@@ -91,15 +136,16 @@ export function askTabs(rows: EngineRow[], named: Named, timeoutMs: number): Pro
 export async function listTabs(home: string): Promise<TabsListing> {
   const checked = await runningEngines(home)
   const listings = await Promise.all(checked.live.map(engineTabs))
-  return {
-    tabs: listings.flatMap((listing) => listing.tabs),
-    unreachable: [...checked.unreachable, ...listings.flatMap((listing) => listing.unreachable)],
-  }
+  return gatherTabs(listings, checked.unreachable)
+}
+
+function unreadEngine(root: string, error: string): TabsListing {
+  return {tabs: [], servers: [], unreachable: [{root, error}]}
 }
 
 async function engineTabs(row: EngineRow): Promise<TabsListing> {
   const mcp = loopbackMcpUrl(row)
-  if (mcp.url === null) return {tabs: [], unreachable: [{root: row.root, error: mcp.failure.message}]}
+  if (mcp.url === null) return unreadEngine(row.root, mcp.failure.message)
   const signal = AbortSignal.timeout(ENGINE_READ_MS)
   try {
     const answer = await withEngineMcp(mcp.url, {}, signal, (client) =>
@@ -107,10 +153,10 @@ async function engineTabs(row: EngineRow): Promise<TabsListing> {
     )
     const read = readTabsAnswer(answer)
     return read.tabs === null
-      ? {tabs: [], unreachable: [{root: row.root, error: read.failure}]}
-      : {tabs: read.tabs, unreachable: []}
+      ? unreadEngine(row.root, read.failure)
+      : {tabs: read.tabs, servers: [serverRow(row.root, read.tabs)], unreachable: []}
   } catch (error) {
-    return {tabs: [], unreachable: [{root: row.root, error: errorText(error)}]}
+    return unreadEngine(row.root, errorText(error))
   }
 }
 

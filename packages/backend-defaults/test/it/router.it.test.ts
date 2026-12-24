@@ -1,4 +1,4 @@
-import {writeFileSync} from 'node:fs'
+import {realpathSync, writeFileSync} from 'node:fs'
 import {delimiter, join} from 'node:path'
 import {ConfigProvider, Duration} from 'effect'
 import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
@@ -439,6 +439,48 @@ describe.concurrent('outside agents', () => {
         expect.objectContaining({type: 'text', text: expect.stringContaining('was stopped before it finished')}),
       ],
       isError: true,
+    })
+  })
+
+  test('a call that names a tab is told which open tab is its own, each tab naming the dev server that holds it, and the chat\u2019s own call is told of no caller tab', async ({
+    createEngine,
+    openTab,
+    mcpAgent,
+    expect,
+  }) => {
+    const engine = await createEngine({hubAccess: 'open'})
+    await openTab(engine)
+    const agent = await mcpAgent(engine, {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'})
+    const reply = await agent.callTool({
+      name: 'execute_typescript',
+      arguments: {typescriptCode: 'return await external_browser_tabs_list({})', tab: BROWSER_TAB},
+    })
+    const listed = z
+      .object({
+        result: z.object({tabs: z.array(z.looseObject({server: z.object({root: z.string()}).loose()}))}).loose(),
+      })
+      .parse(
+        JSON.parse(
+          z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])}).parse(reply).content[0]
+            .text,
+        ),
+      ).result
+    expect(listed).toMatchObject({
+      tabs: [
+        {
+          id: BROWSER_TAB,
+          url: 'http://localhost:5173/',
+          title: 'Home',
+          server: {root: expect.any(String), address: null},
+        },
+      ],
+      callerTabId: BROWSER_TAB,
+    })
+    expect(realpathSync(z.string().parse(listed.tabs[0]?.server.root))).toBe(engine.root)
+
+    expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({
+      tabs: [{id: BROWSER_TAB, server: {root: expect.any(String), address: null}}],
+      callerTabId: null,
     })
   })
 
