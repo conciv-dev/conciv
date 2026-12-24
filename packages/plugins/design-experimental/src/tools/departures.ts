@@ -14,6 +14,7 @@ import type {
   DepartureGroup,
   Looked,
   LookedDifference,
+  LookedText,
   PairBehind,
   PairingBehind,
   Pictured,
@@ -101,20 +102,26 @@ const sayUncompared = (unread: Looked['unread']): string =>
     ? UNCOMPARED
     : `${UNCOMPARED}: ${unread.map((one) => `${one.level} at ${one.at?.key ?? 'nowhere'}: ${one.reason}`).join('; ')}`
 
+const namesThePair = (
+  one: {readonly design: Ref; readonly target: Ref},
+  at: {readonly design: string; readonly page: string | null},
+): boolean => one.design.key === at.design && (at.page === null || one.target.key === at.page)
+
 const whatThePicturesHold = (input: {
   readonly looked: Looked
   readonly design: string
   readonly page: string | null
 }): Pictured => {
-  const names = (one: {readonly design: Ref; readonly target: Ref}): boolean =>
-    one.design.key === input.design && (input.page === null || one.target.key === input.page)
   if (input.looked.compared === null) {
-    const cut = input.looked.sides.find(names)
+    const cut = input.looked.sides.find((one) => namesThePair(one, input))
     return cut?.pictures ?? {pictured: 'unread', reason: sayUncompared(input.looked.unread)}
   }
-  const held = input.looked.pairs.find(names)
+  const held = input.looked.pairs.find((one) => namesThePair(one, input))
   return held?.pictures ?? {pictured: 'unread', reason: UNPICTURED}
 }
+
+const sayNothingWasWeighedAtTheNode = (input: {readonly excluded: number; readonly text: LookedText}): string =>
+  `every one of the ${String(input.excluded)} pixels this pair covers was left out of the comparison, so the pixel channel weighed none of them here and this reading neither reports a difference nor rules one out: ${input.text.reason}`
 
 const whatThePixelsSaw = (input: {
   readonly looked: Looked
@@ -122,11 +129,23 @@ const whatThePixelsSaw = (input: {
   readonly page: string | null
 }): PixelEvidence => {
   const pictures = whatThePicturesHold(input)
-  if (input.looked.compared === null) return {saw: 'unread', unread: [...input.looked.unread], pictures}
+  const {compared} = input.looked
+  if (compared === null) return {saw: 'unread', unread: [...input.looked.unread], pictures}
   const seen = input.looked.differences.filter((difference) =>
     namesTheNode({difference, design: input.design, page: input.page}),
   )
-  return seen.length === NOTHING ? {saw: 'nothing', pictures} : {saw: 'differences', differences: seen, pictures}
+  if (seen.length > NOTHING) return {saw: 'differences', differences: seen, pictures}
+  const pair = input.looked.pairs.find((one) => namesThePair(one, input))
+  const excluded = pair?.excluded ?? null
+  if (pair === undefined || excluded === null || excluded === NOTHING || pair.pixels > NOTHING)
+    return {saw: 'nothing', pictures}
+  return {
+    saw: 'excluded',
+    excluded,
+    pixels: NOTHING,
+    reason: sayNothingWasWeighedAtTheNode({excluded, text: compared.text}),
+    pictures,
+  }
 }
 
 const ballotsBehind = (input: {
