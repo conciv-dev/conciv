@@ -20,10 +20,17 @@
       "number": 1,
       "departure": "typeface: the kit sets Google Sans, the app renders the font-sans stack",
       "verdict": "missed",
-      "evidence": [],
+      "evidence": [
+        {"route": "/pricing-02", "width": 375, "design": "2364:352", "kind": "type"},
+        {"route": "/pricing-02", "width": 375, "design": "2364:381", "kind": "type"},
+        {"route": "/pricing-02", "width": 375, "design": "2364:413", "kind": "type"},
+        {"route": "/pricing-02", "width": 1440, "design": "2287:4612", "kind": "type"},
+        {"route": "/pricing-02", "width": 1440, "design": "2259:14405", "kind": "type"},
+        {"route": "/pricing-02", "width": 1440, "design": "2287:4614", "kind": "type"}
+      ],
       "wrongNode": [],
       "expressedBy": ["type"],
-      "note": "no hint of any font or typeface kind exists; the page reports -apple-system on every element measured"
+      "note": "measured 2026-12-24: the evidence nodes were derived from the recorded design alone, never from what the tool reports - each states a Google Sans face in its own get_design_context class list, e.g. font-['Google_Sans:Medium'] at 2364:352. The earlier note said no hint of any font or typeface kind exists, which was true when it was written; src/hints/type.ts now carries a typeface field of states against asks. The page reports -apple-system on every element measured"
     },
     {
       "number": 2,
@@ -45,7 +52,18 @@
       "number": 3,
       "departure": "radius: the kit states 12px, rounded-xl resolves to 14px",
       "verdict": "missed",
-      "evidence": [],
+      "evidence": [
+        {"route": "/pricing-01", "width": 375, "design": "2359:92", "kind": "escape"},
+        {"route": "/pricing-01", "width": 375, "design": "2359:138", "kind": "escape"},
+        {"route": "/pricing-01", "width": 1440, "design": "2277:14561", "kind": "escape"},
+        {"route": "/pricing-01", "width": 1440, "design": "2287:90", "kind": "escape"},
+        {"route": "/pricing-02", "width": 375, "design": "2364:349", "kind": "escape"},
+        {"route": "/pricing-02", "width": 375, "design": "2364:377", "kind": "escape"},
+        {"route": "/pricing-02", "width": 375, "design": "2364:410", "kind": "escape"},
+        {"route": "/pricing-02", "width": 1440, "design": "2259:14371", "kind": "escape"},
+        {"route": "/pricing-02", "width": 1440, "design": "2259:14401", "kind": "escape"},
+        {"route": "/pricing-02", "width": 1440, "design": "2259:14431", "kind": "escape"}
+      ],
       "wrongNode": [],
       "expressedBy": ["escape"],
       "note": "measured 2026-12-24: the escape kind carries this, naming the token the page builds the corner from - the page builds border-radius at this element from --radius, declared calc(var(--radius) + 4px). A radius hint kind now exists in src/hints/radius.ts and reports nothing on these four pairs, so it is not listed. The earlier note said no radius hint of any kind existed, which was true when it was written. The page reports border-radius: 14px on every card at both widths"
