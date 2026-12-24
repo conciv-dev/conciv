@@ -65,4 +65,26 @@ describe('prepending a plugin\u2019s page hooks to a module the app loads', () =
     )
     expect(asInlineBlock('')).toBe('')
   })
+
+  it('imports one half once however many times it is named, and never takes an identifier the module already declares', () => {
+    const named = addPrelude('export const a = 1\n', ['first', 'second', 'first'])
+
+    expect(named).toMatch(
+      /^import \* as (\w+) from "first"\nvoid \1\nimport \* as (\w+) from "second"\nvoid \2\nexport const a = 1\n$/u,
+    )
+
+    const taken = `const ${BINDING} = 1\nexport const a = 1\n`
+    const beside = withRuntimeImport(taken, HOOKS)
+
+    expect(beside).toBe(`import * as ${BINDING}_ from ${JSON.stringify(HOOKS)}\nvoid ${BINDING}_\n${taken}`)
+    expect(withRuntimeImport(beside, HOOKS)).toBe(beside)
+
+    const twice = withRuntimeImport(`const ${BINDING} = 1\nconst ${BINDING}_ = 2\n`, HOOKS)
+
+    expect(twice.startsWith(`import * as ${BINDING}__ from`)).toBe(true)
+
+    const below = `export const a = 1\nimport * as ${BINDING} from ${JSON.stringify(HOOKS)}\n`
+
+    expect(withRuntimeImport(below, HOOKS)).toBe(below)
+  })
 })

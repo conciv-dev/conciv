@@ -56,14 +56,30 @@ function bindingFor(specifier: string): string {
   return `${BINDING_PREFIX}${createHash('sha256').update(specifier).digest('hex').slice(0, 8)}`
 }
 
+function freeBinding(code: string, specifier: string): string {
+  const taken = bindingFor(specifier)
+  const used = new RegExp(`\\b${taken}(_*)\\b`, 'gu')
+  const longest = [...code.matchAll(used)].reduce((most, match) => Math.max(most, (match[1] ?? '').length + 1), 0)
+
+  return `${taken}${'_'.repeat(longest)}`
+}
+
+function imported(code: string, specifier: string): boolean {
+  const from = JSON.stringify(specifier).replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)
+
+  return new RegExp(`import \\* as ${BINDING_PREFIX}\\w* from ${from}`, 'u').test(code)
+}
+
 export function withRuntimeImport(code: string, specifier: string): string {
-  const binding = bindingFor(specifier)
+  if (imported(code, specifier)) return code
+
+  const binding = freeBinding(code, specifier)
 
   return afterPrologue(code, `import * as ${binding} from ${JSON.stringify(specifier)}\nvoid ${binding}\n`)
 }
 
 export function addPrelude(code: string, specifiers: readonly string[]): string {
-  return specifiers.toReversed().reduce(withRuntimeImport, code)
+  return [...new Set(specifiers)].toReversed().reduce(withRuntimeImport, code)
 }
 
 export function asInlineBlock(source: string): string {

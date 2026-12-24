@@ -14,6 +14,7 @@ export interface Target {
 // #endregion
 
 // #region Functions
+export declare function declaresHooks(_: Target): Promise<boolean>;
 export declare function load(_: string): Promise<unknown>;
 export declare function packageId(_: Target): Promise<string>;
 export declare function resolve(_: Target): Promise<Entrypoints>;

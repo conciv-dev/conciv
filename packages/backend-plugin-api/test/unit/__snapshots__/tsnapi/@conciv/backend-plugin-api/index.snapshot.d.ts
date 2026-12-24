@@ -10,10 +10,17 @@ export { AssertInput }
 export { BundlerCode }
 export { BundlerDomain }
 export { BundlerEditor }
+export { BundlerHook }
+export { BundlerHookContext }
+export { BundlerHookDeclaration }
 export { BundlerHooks }
+export { BundlerLoad }
+export { BundlerResolveId }
+export { BundlerTransform }
 export { ConnectionInfo }
 export { Credential }
 export { CredentialDomain }
+export { defineBundlerHook }
 export { EventDomain }
 export { ExperimentalGenerateApi }
 export { GenerateChoiceValue }
@@ -27,6 +34,7 @@ export { GenerateTextInput }
 export { GenerateUsage }
 export { Hooks }
 export { Info }
+export { InjectedContext }
 export { InstructionEntryInfo }
 export { Integration }
 export { IntegrationApi }

@@ -9,6 +9,9 @@ catalogs:
     '@ark-ui/solid':
       specifier: ^5.40.0
       version: 5.40.0
+    '@babel/core':
+      specifier: 7.29.7
+      version: 7.29.7
     '@blazediff/core':
       specifier: ^1.10.0
       version: 1.10.0
@@ -384,6 +387,9 @@ catalogs:
     '@turbo/gen':
       specifier: 2.11.10
       version: 2.11.10
+    '@types/babel__core':
+      specifier: 7.20.5
+      version: 7.20.5
     '@types/culori':
       specifier: ^4.0.1
       version: 4.0.1
@@ -459,6 +465,9 @@ catalogs:
     ai-motion:
       specifier: 0.4.8
       version: 0.4.8
+    babel-dead-code-elimination:
+      specifier: 1.0.12
+      version: 1.0.12
     bippy:
       specifier: 0.6.1
       version: 0.6.1
@@ -963,6 +972,15 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../../packages/protocol
+      '@internal/e2e-utils':
+        specifier: workspace:*
+        version: link:../../../e2e/e2e-utils
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../../../packages/tsconfig
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.64.1
       '@tailwindcss/typography':
         specifier: 'catalog:'
         version: 0.5.20(tailwindcss@4.3.3)
@@ -2763,6 +2781,9 @@ importers:
 
   packages/backend-plugin-api:
     dependencies:
+      '@babel/core':
+        specifier: 'catalog:'
+        version: 7.29.7
       '@conciv/client':
         specifier: workspace:^
         version: link:../client
@@ -2781,6 +2802,9 @@ importers:
       '@orpc/evlog':
         specifier: 'catalog:'
         version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))(evlog@2.39.0(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5))
+      babel-dead-code-elimination:
+        specifier: 'catalog:'
+        version: 1.0.12
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -2806,6 +2830,9 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
+      '@types/babel__core':
+        specifier: 'catalog:'
+        version: 7.20.5
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -6986,6 +7013,9 @@ importers:
       '@conciv/backend-defaults':
         specifier: workspace:^
         version: link:../backend-defaults
+      '@conciv/backend-plugin-api':
+        specifier: workspace:^
+        version: link:../backend-plugin-api
       '@conciv/cli':
         specifier: workspace:^
         version: link:../cli

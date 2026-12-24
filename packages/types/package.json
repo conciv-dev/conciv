@@ -35,6 +35,7 @@
     "./harness-types": "./dist/harness-types.js",
     "./json": "./dist/json.js",
     "./min-delay": "./dist/min-delay.js",
+    "./module-id": "./dist/module-id.js",
     "./permission-rows": "./dist/permission-rows.js",
     "./plugin-modules": "./dist/plugin-modules.js",
     "./preferences": "./dist/preferences.js",

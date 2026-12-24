@@ -16,6 +16,7 @@ export default defineConfig({
     'src/rpc-types.ts',
     'src/terminal-types.ts',
     'src/bundler-types.ts',
+    'src/module-id.ts',
     'src/plugin-modules.ts',
     'src/config-types.ts',
     'src/tool-view-types.ts',

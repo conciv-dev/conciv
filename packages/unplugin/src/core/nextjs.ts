@@ -131,18 +131,25 @@ function inlinedNames(use: readonly PreludeLoader[]): readonly string[] {
   return use.flatMap(({options}) => (options.inline === undefined ? [] : options.inline))
 }
 
+function leavesTheApp(file: string, root: string): boolean {
+  return fromRoot(root, file).startsWith('..')
+}
+
+function pastedIntoTheEntry(files: readonly PageHooks[], root: string): readonly PageHooks[] {
+  return files.filter((hooks) => hooks.builtin && leavesTheApp(hooks.file, root))
+}
+
 function inliningLoaders(files: readonly PageHooks[], root: string): readonly PreludeLoader[] {
   if (files.length === 0) return []
 
   const entry = findClientEntry(root)
-  const inlinable = files.filter((hooks) => hooks.builtin).map((hooks) => inlineHooksPath(hooks.file))
-  const inline = inlinable.filter((file) => existsSync(file))
+  const pasted = pastedIntoTheEntry(files, root)
+  const inline = pasted.map((hooks) => inlineHooksPath(hooks.file)).filter((file) => existsSync(file))
 
-  if (entry === undefined || inline.length !== inlinable.length || inline.length === 0)
-    return preludeLoaders(files, root)
+  if (entry === undefined || pasted.length === 0 || inline.length !== pasted.length) return preludeLoaders(files, root)
 
   const loader = fileURLToPath(new URL(PRELUDE_LOADER_FILE, import.meta.url))
-  const specifiers = files.filter((hooks) => !hooks.builtin).map((hooks) => hooksAliasId(hooks.name))
+  const specifiers = files.filter((hooks) => !pasted.includes(hooks)).map((hooks) => hooksAliasId(hooks.name))
 
   return [{loader, options: {specifiers, root, inline, entry}}]
 }

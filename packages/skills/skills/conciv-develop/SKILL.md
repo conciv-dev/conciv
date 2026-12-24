@@ -116,22 +116,13 @@ export default Plugin.define({
 })
 ```
 
-Its build with `experimental`, from `apps/examples/tanstack-start/conciv/plugins/deploy/vite.config.ts:1-13`, run with
-`vite build --config conciv/plugins/deploy/vite.config.ts` (add `--watch` while you work):
+Its build with `experimental`, from the app's own `apps/examples/tanstack-start/vite.config.ts`, which the app's
+`vite build` runs; the plugin writes its artifacts beside the engine part and leaves the app's output alone:
 
 ```ts
-import {defineConfig} from 'vite'
-import {experimental} from '@conciv/backend-plugin-api/vite'
-
-export default defineConfig({
-  publicDir: false,
-  logLevel: 'warn',
-  plugins: [
-    experimental({
-      entry: 'conciv/plugins/deploy/plugin-experimental.tsx',
-      outFile: 'conciv/plugins/deploy/plugin-experimental.cjs',
-    }),
-  ],
+experimental({
+  entry: 'conciv/plugins/deploy/plugin-experimental.tsx',
+  outFile: 'conciv/plugins/deploy/plugin-experimental.cjs',
 })
 ```
 
@@ -389,7 +380,7 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `apps/examples/tanstack-start/conciv/plugins/deploy/index.ts`
 - `apps/examples/tanstack-start/conciv/plugins/deploy/rpc.ts`
 - `apps/examples/tanstack-start/conciv/plugins/deploy/plugin-experimental.tsx`
-- `apps/examples/tanstack-start/conciv/plugins/deploy/vite.config.ts`
+- `apps/examples/tanstack-start/vite.config.ts`
 - `apps/examples/tanstack-start/conciv/README.md`
 - `packages/plugins/test-runner/package.json`
 - `packages/plugins/test-runner/src/index.ts`

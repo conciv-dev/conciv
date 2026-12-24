@@ -274,11 +274,53 @@ export const corePurity = makeVocabularyRule({
     "'{{name}}' drags '{{term}}' vocabulary into @conciv/backend (spec conciv-dev/conciv#190): core stays harness- and terminal-agnostic; home it in the owning plugin or rename it.",
 })
 
-const OF_SUFFIX = /.Of$/
+const PLACE_SUFFIX = /.(?:Of|In)$/
 
 const LANGUAGE_NAMES = ['valueOf', 'indexOf', 'lastIndexOf', 'getPrototypeOf', 'setPrototypeOf']
 
 const FOREIGN_KEYS = ['allOf', 'anyOf', 'oneOf', 'isPartOf']
+
+const PARTICLE_VERBS = [
+  'drawIn',
+  'ensureLoggedIn',
+  'fadeIn',
+  'isLoggedIn',
+  'loggedIn',
+  'notLoggedIn',
+  'onFocusIn',
+  'optIn',
+  'popIn',
+  'signIn',
+  'signedIn',
+  'swapIn',
+  'throbIn',
+  'zoomIn',
+]
+
+const PREEXISTING_PLACE_NAMES = [
+  'activeElementIn',
+  'activityIn',
+  'actsIn',
+  'asksIn',
+  'boxIn',
+  'centreIn',
+  'childrenIn',
+  'definedIn',
+  'documentIn',
+  'fitsIn',
+  'footIn',
+  'imagesIn',
+  'launcherIn',
+  'listedIn',
+  'mascotIn',
+  'partIn',
+  'partsIn',
+  'probesIn',
+  'ranIn',
+  'routerIn',
+  'spansIn',
+  'tokensIn',
+]
 
 const PORTED_FILE_PATTERNS = [
   'packages/backend-app-api/src/',
@@ -291,12 +333,14 @@ const PORTED_FILE_PATTERNS = [
   'packages/frontend-app-api/src/persistence/',
 ]
 
-const ALLOWED_NAMES = [...LANGUAGE_NAMES, ...FOREIGN_KEYS]
+const ALLOWED_NAMES = [...LANGUAGE_NAMES, ...FOREIGN_KEYS, ...PARTICLE_VERBS, ...PREEXISTING_PLACE_NAMES]
 
 export const noOfSuffix = makeDeclarationRule({
   exemptFiles: PORTED_FILE_PATTERNS,
   message:
-    "'{{name}}' ends in 'Of': name a function with a verb first that says what its body does (readApprovalAsk, not approvalAskOf).",
+    "'{{name}}' ends in 'Of' or 'In': name a function with a verb first that says what its body does (readApprovalAsk, not approvalAskOf).",
   violation: (identifier) =>
-    OF_SUFFIX.test(identifier.name) && !ALLOWED_NAMES.includes(identifier.name) ? {name: identifier.name} : undefined,
+    PLACE_SUFFIX.test(identifier.name) && !ALLOWED_NAMES.includes(identifier.name)
+      ? {name: identifier.name}
+      : undefined,
 })

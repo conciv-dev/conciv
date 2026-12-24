@@ -50,7 +50,7 @@ function readCode(result: Transformed | Loaded): string | undefined {
   return typeof parsed.data === 'string' ? parsed.data : parsed.data.code
 }
 
-async function declaredIn(hooks: BundlerHooks): Promise<Declared | undefined> {
+async function loadDeclared(hooks: BundlerHooks): Promise<Declared | undefined> {
   const imported = Declaring.safeParse(await import(pathToFileURL(hooks.file).href))
   const declare = imported.success ? imported.data.default : undefined
 
@@ -76,7 +76,7 @@ export async function declaredHooks(found: readonly BundlerHooks[]): Promise<rea
   const declared = await Promise.all(
     found.map(async (hooks) => {
       try {
-        return await declaredIn(hooks)
+        return await loadDeclared(hooks)
       } catch (error) {
         log.error({
           message: "a plugin's bundler hooks could not be read, so the build runs without them",
@@ -124,12 +124,13 @@ export async function transformDeclared(
   return current === code ? null : current
 }
 
-export function concivBundlerHooks(files: Promise<readonly BundlerHooks[]>): UnpluginOptions {
-  const declared = files.then(declaredHooks)
+export function concivBundlerHooks(files: () => Promise<readonly BundlerHooks[]>): UnpluginOptions {
+  const asked: {declared: Promise<readonly Declared[]> | undefined} = {declared: undefined}
+  const declared = () => (asked.declared ??= files().then(declaredHooks))
   const failed = new Set<string>()
-  const live = async () => (await declared).filter((plugin) => !failed.has(plugin.name))
+  const live = async () => (await declared()).filter((plugin) => !failed.has(plugin.name))
 
-  const transform = async (code: string, id: string) => transformDeclared(await declared, failed, code, id)
+  const transform = async (code: string, id: string) => transformDeclared(await declared(), failed, code, id)
 
   const resolveId = async (source: string, importer: string | undefined) => {
     for (const plugin of await live())

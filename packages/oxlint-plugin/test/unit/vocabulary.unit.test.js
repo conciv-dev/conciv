@@ -94,7 +94,16 @@ tester.run('no-of-suffix', noOfSuffix, {
   valid: [
     {name: 'a language name', code: 'const value = {valueOf() {}}', filename: appFile},
     {name: 'Of alone', code: 'const Of = 1', filename: appFile},
+    {name: 'In alone', code: 'const In = 1', filename: appFile},
+    {name: 'a word that ends in in', code: 'function readBuiltin() {}', filename: appFile},
+    {name: 'a particle verb', code: 'function popIn() {}', filename: appFile},
+    {name: 'a pre-existing place name', code: 'function tokensIn() {}', filename: appFile},
     {name: 'a ported file', code: 'function approvalAskOf() {}', filename: '/repo/packages/backend-app-api/src/ask.ts'},
+    {
+      name: 'a ported file, In',
+      code: 'function definitionsIn() {}',
+      filename: '/repo/packages/backend-plugin-api/src/emit/definition.ts',
+    },
   ],
   invalid: [
     {
@@ -102,6 +111,18 @@ tester.run('no-of-suffix', noOfSuffix, {
       code: 'function approvalAskOf() {}',
       filename: appFile,
       errors: [{messageId: 'banned', data: {name: 'approvalAskOf'}}],
+    },
+    {
+      name: 'a name ending in In',
+      code: 'function definitionsIn() {}',
+      filename: appFile,
+      errors: [{messageId: 'banned', data: {name: 'definitionsIn'}}],
+    },
+    {
+      name: 'a const ending in In',
+      code: 'const hooksIn = () => 1',
+      filename: appFile,
+      errors: [{messageId: 'banned', data: {name: 'hooksIn'}}],
     },
   ],
 })

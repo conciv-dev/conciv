@@ -11,6 +11,21 @@ Zod schemas and TypeScript types for the conciv wire protocol: chat sessions and
 
 ## Invariants
 
+- `plugin-layout.ts`: the **names** a plugin's build writes, stated once so the emitter
+  (`@conciv/backend-plugin-api`'s builder) and every consumer derive them instead of restating them. Split by who
+  depends on each name, because they are different consumers with different reach: `engineArtifacts` is what the
+  engine resolves and loads from disk with no bundler involved (`index.js`, `rpc.js`, `plugin-experimental.cjs`), and
+  `bundlerArtifacts` is what the user's bundler reads through `@conciv/unplugin` (`page-half.js`, the sibling
+  `page-half-shared.js` it imports, `page-half.inline.js` for Next's pasted path, and `bundler-hooks.js`, which runs
+  in Node inside the bundler). A half's specifier for its sibling comes from `bundlerSpecifier`, never spelled a
+  second time.
+- The **directory** is two different facts and this module states only the second. Where a build writes is the host
+  build's own output directory (tsdown's, which the builder reads as `path.dirname(outFile)`); the halves are emitted
+  with `context.emitFile`, so they land wherever that build writes and nothing here can move them. `publishedOutDir`
+  is the directory a _published_ plugin keeps its output in, which is what `Host.resolve` and the unplugin look under
+  when they read an installed package. Changing `publishedOutDir` alone moves the lookups, not the emission - that
+  asymmetry is measured, not assumed, and it is why the constant says `published`.
+
 - `PREFERENCES` (`preferences.ts`): the table of every key a user may set, composed from one file per area under `preferences/` (`appearance.ts` colour scheme and skin, `chat.ts` chat width, `launcher.ts` launcher and open-on-load, `panel.ts` close-on-outside-click, `agent.ts` whether the agent may inspect conciv, `shortcuts.ts` command shortcuts, `logs.ts` log level and redaction), so a preference is declared next to what it configures and `preferences.ts` declares no key itself. Each entry holds that key's schema and its fallback together, built with `preferences/preference.ts`; `PreferenceKey`, `PreferenceValue<Key>` (the key's resolved type, which is its fallback's type), `Preferences` (what one layer holds, every key optional), `isPreferenceKey` and `PreferenceKeySchema` all derive from it, and each entry carries the optional, catching schema one layer is decoded with. `foldCommandShortcuts(layers)` is the shortcuts area's own fold, since a record key merges per command from the lowest layer up instead of taking the top layer whole, while `latest` stays last-wins for scalars. `decodePreferences(stored)` walks the table and decodes one raw record into a layer, so a key lives in one place only: a key the layer does not set, or sets to a value the schema refuses, reads as unset, so the layer below answers. `@conciv/client`'s `latest` is the one reader over the decoded layers, which their own source hands over ordered, lowest priority first, for the engine and the widget alike; `effectiveLogs` (`config-types.ts`) stays its own rule, since `CONCIV_LOG_LEVEL` and the conciv config are not user settings layers.
 
 - `SessionId` (`chat-types.ts`): /^ses_[A-Za-z0-9_-]{1,128}$/ (validator only; ids are made by `@conciv/protocol/schema/session-id`); `HarnessSessionId` /^[A-Za-z0-9_-]{1,128}$/

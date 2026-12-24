@@ -1,7 +1,14 @@
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
 import {importModule, resolveModule} from './util/runtime-import.js'
+
+const BUNDLE = 'plugin-experimental.cjs'
+
+const PUBLISHED_BUNDLE = `dist/${BUNDLE}`
+
+const OLDER_BUNDLE = 'plugin-experimental.js'
 
 export interface Target {
   readonly directory: string
@@ -33,7 +40,7 @@ export async function resolve(input: Target): Promise<Entrypoints> {
     return undefined
   }
   const beside = async () => {
-    for (const subpath of ['dist/plugin-experimental.cjs', 'plugin-experimental.cjs', 'plugin-experimental.js']) {
+    for (const subpath of [PUBLISHED_BUNDLE, BUNDLE, OLDER_BUNDLE]) {
       try {
         const resolved = await resolveModule(path.resolve(target.directory, subpath), target.directory)
         if (resolved) return resolved
@@ -49,6 +56,19 @@ export async function resolve(input: Target): Promise<Entrypoints> {
     rpc: await entry(['rpc']),
     experimental: experimental && /\.c?js$/.test(experimental) ? experimental : undefined,
   }
+}
+
+const HOOKS_DECLARATION = /\bhooks\s*:\s*defineBundlerHook\s*\(/u
+
+export async function declaresHooks(target: Target): Promise<boolean> {
+  const {server} = await resolve(target)
+  const source = server === undefined ? undefined : await readSource(fileURLToPath(server))
+
+  return source !== undefined && HOOKS_DECLARATION.test(source)
+}
+
+function readSource(file: string): Promise<string | undefined> {
+  return readFile(file, 'utf8').catch(() => undefined)
 }
 
 export function load(entrypoint: string): Promise<unknown> {

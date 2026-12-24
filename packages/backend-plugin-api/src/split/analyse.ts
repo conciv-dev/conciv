@@ -1,38 +1,13 @@
 import {parseAst} from 'rolldown/parseAst'
+import {pageHalf} from './compile.js'
+import type {Lang} from './lang.js'
 import {PAGE_HOOKS_GLOBAL} from './page-global.js'
-
-export type Lang = 'js' | 'jsx' | 'ts' | 'tsx'
 
 export type Range = {readonly start: number; readonly end: number}
 
 type AstNode = {readonly type: string; readonly [key: string]: unknown}
 
-type Scope = Set<string>
-
-type Binding = {readonly range: Range; readonly dependencies: ReadonlySet<string>}
-
 const FUNCTIONS: readonly string[] = ['ArrowFunctionExpression', 'FunctionDeclaration', 'FunctionExpression']
-
-const DECLARATIONS: readonly string[] = ['FunctionDeclaration', 'ClassDeclaration']
-
-const LOOPS: readonly string[] = ['ForStatement', 'ForInStatement', 'ForOfStatement']
-
-const UNREFERENCED: readonly string[] = [
-  'start',
-  'end',
-  'type',
-  'label',
-  'typeAnnotation',
-  'returnType',
-  'typeParameters',
-]
-
-const SPECIFIERS: readonly string[] = [
-  'ImportSpecifier',
-  'ImportDefaultSpecifier',
-  'ImportNamespaceSpecifier',
-  'ExportSpecifier',
-]
 
 function isAstNode(value: unknown): value is AstNode {
   if (typeof value !== 'object' || value === null) return false
@@ -57,205 +32,6 @@ function readRange(node: AstNode): Range | undefined {
   const end: unknown = node.end
 
   return typeof start === 'number' && typeof end === 'number' ? {start, end} : undefined
-}
-
-function patternNames(node: unknown, into: Scope): void {
-  if (!isAstNode(node)) return
-
-  const named = node.type === 'Identifier' ? readName(node) : undefined
-
-  if (named !== undefined) return void into.add(named)
-  if (node.type === 'AssignmentPattern') return patternNames(node.left, into)
-  if (node.type === 'RestElement') return patternNames(node.argument, into)
-  if (node.type === 'Property') return patternNames(node.value, into)
-
-  for (const child of [...asArray(node.properties), ...asArray(node.elements)]) patternNames(child, into)
-}
-
-function declaredNames(statement: AstNode, into: Scope): void {
-  const declared = isAstNode(statement.declaration) ? statement.declaration : statement
-
-  if (declared.type === 'VariableDeclaration')
-    for (const declarator of asArray(declared.declarations))
-      if (isAstNode(declarator)) patternNames(declarator.id, into)
-
-  if (DECLARATIONS.includes(declared.type)) patternNames(declared.id, into)
-  if (declared.type !== 'ImportDeclaration') return
-
-  for (const specifier of asArray(declared.specifiers)) if (isAstNode(specifier)) patternNames(specifier.local, into)
-}
-
-function blockBindings(body: unknown, into: Scope): void {
-  for (const statement of asArray(body)) if (isAstNode(statement)) declaredNames(statement, into)
-}
-
-function unreferenced(parent: AstNode, key: string): boolean {
-  if (UNREFERENCED.includes(key) || SPECIFIERS.includes(parent.type)) return true
-  if (key !== 'property' && key !== 'key') return false
-
-  return parent.computed !== true
-}
-
-function patternReferences(node: unknown, scopes: readonly Scope[], found: Set<string>): void {
-  if (!isAstNode(node) || node.type === 'Identifier') return
-
-  if (node.type === 'AssignmentPattern') {
-    patternReferences(node.left, scopes, found)
-
-    return references(node.right, scopes, found)
-  }
-
-  if (node.type === 'RestElement') return patternReferences(node.argument, scopes, found)
-
-  if (node.type === 'Property') {
-    if (node.computed === true) references(node.key, scopes, found)
-
-    return patternReferences(node.value, scopes, found)
-  }
-
-  if (node.type === 'ObjectPattern' || node.type === 'ArrayPattern') {
-    for (const child of [...asArray(node.properties), ...asArray(node.elements)])
-      patternReferences(child, scopes, found)
-
-    return
-  }
-
-  references(node, scopes, found)
-}
-
-function blockReferences(body: unknown, scopes: readonly Scope[], found: Set<string>): void {
-  const block: Scope = new Set()
-
-  blockBindings(body, block)
-
-  const inner = [...scopes, block]
-
-  for (const statement of asArray(body)) references(statement, inner, found)
-}
-
-function functionReferences(node: AstNode, scopes: readonly Scope[], found: Set<string>): void {
-  const params: Scope = new Set()
-
-  for (const param of asArray(node.params)) patternNames(param, params)
-  patternNames(node.id, params)
-
-  const inner = [...scopes, params]
-
-  for (const param of asArray(node.params)) patternReferences(param, inner, found)
-  if (!isAstNode(node.body)) return
-  if (node.body.type !== 'BlockStatement') return references(node.body, inner, found)
-
-  blockReferences(node.body.body, inner, found)
-}
-
-function clauseReferences(node: AstNode, scopes: readonly Scope[], found: Set<string>): void {
-  const caught: Scope = new Set()
-
-  patternNames(node.param, caught)
-
-  const inner = [...scopes, caught]
-
-  patternReferences(node.param, inner, found)
-  if (isAstNode(node.body)) blockReferences(node.body.body, inner, found)
-}
-
-function loopReferences(node: AstNode, scopes: readonly Scope[], found: Set<string>): void {
-  const loop: Scope = new Set()
-
-  for (const declared of [node.init, node.left]) if (isAstNode(declared)) declaredNames(declared, loop)
-
-  descend(node, [...scopes, loop], found)
-}
-
-function references(node: unknown, scopes: readonly Scope[], found: Set<string>): void {
-  if (Array.isArray(node)) {
-    for (const item of node) references(item, scopes, found)
-
-    return
-  }
-
-  if (!isAstNode(node)) return
-
-  const named = node.type === 'Identifier' || node.type === 'JSXIdentifier' ? readName(node) : undefined
-
-  if (named !== undefined) {
-    if (!scopes.some((scope) => scope.has(named))) found.add(named)
-
-    return
-  }
-
-  if (FUNCTIONS.includes(node.type)) return functionReferences(node, scopes, found)
-  if (node.type === 'CatchClause') return clauseReferences(node, scopes, found)
-  if (node.type === 'BlockStatement') return blockReferences(node.body, scopes, found)
-  if (LOOPS.includes(node.type)) return loopReferences(node, scopes, found)
-
-  if (node.type === 'VariableDeclarator') {
-    patternNames(node.id, scopes[scopes.length - 1] ?? new Set())
-    patternReferences(node.id, scopes, found)
-
-    return references(node.init, scopes, found)
-  }
-
-  descend(node, scopes, found)
-}
-
-function descend(node: AstNode, scopes: readonly Scope[], found: Set<string>): void {
-  for (const [key, child] of Object.entries(node)) if (!unreferenced(node, key)) references(child, scopes, found)
-}
-
-function moduleBindings(body: unknown): ReadonlyMap<string, Binding> {
-  const bindings = new Map<string, Binding>()
-  const names = new Set<string>()
-
-  for (const statement of asArray(body)) if (isAstNode(statement)) declaredNames(statement, names)
-
-  for (const statement of asArray(body)) {
-    if (!isAstNode(statement)) continue
-    const range = readRange(statement)
-    const bound: Scope = new Set()
-
-    declaredNames(statement, bound)
-    if (range === undefined || bound.size === 0) continue
-
-    const referenced = new Set<string>()
-
-    references(statement, [new Set()], referenced)
-    const dependencies = new Set([...referenced].filter((name) => names.has(name) && !bound.has(name)))
-
-    for (const name of bound) bindings.set(name, {range, dependencies})
-  }
-
-  return bindings
-}
-
-function expanded(referenced: Iterable<string>, bindings: ReadonlyMap<string, Binding>): ReadonlySet<string> {
-  const kept = new Set<string>()
-  const queue = [...referenced]
-
-  while (queue.length > 0) {
-    const name = queue.pop()
-
-    if (name === undefined || kept.has(name)) continue
-
-    kept.add(name)
-    for (const dependency of bindings.get(name)?.dependencies ?? []) queue.push(dependency)
-  }
-
-  return kept
-}
-
-function keptSource(code: string, kept: ReadonlySet<string>, bindings: ReadonlyMap<string, Binding>): string[] {
-  const ranges = new Map<number, Range>()
-
-  for (const name of kept) {
-    const range = bindings.get(name)?.range
-
-    if (range !== undefined) ranges.set(range.start, range)
-  }
-
-  return [...ranges.values()]
-    .sort((one, other) => one.start - other.start)
-    .map((range) => code.slice(range.start, range.end))
 }
 
 function parsedDefinition(code: string, lang: Lang) {
@@ -480,7 +256,7 @@ function strayInject(code: string, body: AstNode, named: string, calls: readonly
     : `every ${named}.inject of ${MARKER} must stand as its own statement in the declaration body, so the build can prove it runs: it found \`${excerpt(code, stray)}\``
 }
 
-function injectedIn(code: string, property: AstNode): Read {
+function readInjected(code: string, property: AstNode): Read {
   const declaration = asArray(isAstNode(property.value) ? property.value.arguments : [])[0]
 
   if (!isAstNode(declaration) || !FUNCTIONS.includes(declaration.type))
@@ -557,16 +333,7 @@ function readHooks(code: string, lang: Lang): Read {
 
   const enforce = enforceProblem(code, defined)
 
-  return enforce === undefined ? injectedIn(code, property) : {problem: enforce}
-}
-
-function keptFor(code: string, body: unknown, nodes: readonly AstNode[]): string[] {
-  const bindings = moduleBindings(body)
-  const referenced = new Set<string>()
-
-  for (const node of nodes) references(node, [new Set()], referenced)
-
-  return keptSource(code, expanded(referenced, bindings), bindings)
+  return enforce === undefined ? readInjected(code, property) : {problem: enforce}
 }
 
 export function hooksProblem(code: string, lang: Lang): string | undefined {
@@ -588,7 +355,14 @@ export function splitSetup(code: string, lang: Lang): Range | undefined {
   return propertyNamed(defined, 'setup')
 }
 
-export function pageHooksSource(code: string, lang: Lang, id: string, exported: boolean): string | undefined {
+type Injected = {
+  readonly program: ReturnType<typeof parsedDefinition>['program']
+  readonly declared: string
+  readonly functions: readonly string[]
+  readonly nodes: readonly AstNode[]
+}
+
+function injectedParts(code: string, lang: Lang): Injected | undefined {
   const {program, defined} = parsedDefinition(code, lang)
   const {hooks} = readHooks(code, lang)
 
@@ -599,13 +373,20 @@ export function pageHooksSource(code: string, lang: Lang, id: string, exported: 
   if (functions.length !== hooks.injected.length) return undefined
 
   const enforce = propertyNamed(defined, 'enforce')
-  const declared = enforce === undefined ? '' : `enforce: ${code.slice(enforce.value.start, enforce.value.end)}, `
-  const key = JSON.stringify(id)
+
+  return {
+    program,
+    declared: enforce === undefined ? '' : `enforce: ${code.slice(enforce.value.start, enforce.value.end)}, `,
+    functions,
+    nodes: hooks.injected,
+  }
+}
+
+function installedDefinition(parts: Injected, options: {readonly id: string; readonly exported: boolean}): string[] {
+  const key = JSON.stringify(options.id)
 
   return [
-    ...keptFor(code, program.body, hooks.injected),
-    '',
-    `${exported ? 'export ' : ''}const definition = {${declared}injected: [${functions.join(', ')}]}`,
+    `${options.exported ? 'export ' : ''}const definition = {${parts.declared}injected: [${parts.functions.join(', ')}]}`,
     '',
     `if (typeof document !== 'undefined') {`,
     `  const hooks = (window.${PAGE_HOOKS_GLOBAL} ??= {})`,
@@ -620,169 +401,33 @@ export function pageHooksSource(code: string, lang: Lang, id: string, exported: 
     '  }',
     '}',
     '',
-  ].join('\n')
+  ]
+}
+
+export function pageHooksSource(
+  code: string,
+  options: {readonly lang: Lang; readonly id: string; readonly exported?: boolean},
+): string | undefined {
+  const parts = injectedParts(code, options.lang)
+
+  if (parts === undefined) return undefined
+
+  return pageHalf({
+    code,
+    lang: options.lang,
+    lifted: installedDefinition(parts, {id: options.id, exported: options.exported === true}).join('\n'),
+  })
 }
 
 export function bundlerHooksSource(code: string, lang: Lang): string | undefined {
-  const {program} = parsedDefinition(code, lang)
   const {hooks} = readHooks(code, lang)
   const declaration = hooks === undefined ? undefined : readSource(code, hooks.declaration)
 
-  if (hooks === undefined || declaration === undefined) return undefined
+  if (declaration === undefined) return undefined
 
-  return [...keptFor(code, program.body, [hooks.declaration]), '', `export default ${declaration}`, ''].join('\n')
+  return pageHalf({code, lang, lifted: `export default ${declaration}`})
 }
 
 export function injectsOnPage(code: string, lang: Lang): boolean {
   return (readHooks(code, lang).hooks?.injected.length ?? 0) > 0
-}
-
-type Specifier = {readonly local: string; readonly range: Range; readonly named: boolean}
-
-type Import = {readonly range: Range; readonly specifiers: readonly Specifier[]; readonly from: string}
-
-function identifiersExcept(node: unknown, skip: Range): readonly string[] {
-  if (Array.isArray(node)) return node.flatMap((item) => identifiersExcept(item, skip))
-  if (!isAstNode(node)) return []
-
-  const at = readRange(node)
-
-  if (at !== undefined && at.start === skip.start && at.end === skip.end) return []
-
-  const named = node.type === 'Identifier' || node.type === 'JSXIdentifier' ? readName(node) : undefined
-
-  if (named !== undefined) return [named]
-
-  return Object.entries(node)
-    .filter(([key]) => !unreferenced(node, key))
-    .flatMap(([, child]) => identifiersExcept(child, skip))
-}
-
-function declaresBindings(statement: AstNode): boolean {
-  const declared = isAstNode(statement.declaration) ? statement.declaration : statement
-
-  return declared.type === 'VariableDeclaration' || DECLARATIONS.includes(declared.type)
-}
-
-function exportedNames(statement: AstNode): readonly string[] {
-  if (statement.type !== 'ExportNamedDeclaration') return []
-
-  const names: Scope = new Set()
-
-  if (isAstNode(statement.declaration)) declaredNames(statement, names)
-  for (const specifier of asArray(statement.specifiers)) if (isAstNode(specifier)) patternNames(specifier.local, names)
-
-  return [...names]
-}
-
-function rootNames(body: unknown, skip: Range): ReadonlySet<string> {
-  const roots = new Set<string>()
-
-  for (const statement of asArray(body)) {
-    if (!isAstNode(statement) || statement.type === 'ImportDeclaration') continue
-
-    for (const name of exportedNames(statement)) roots.add(name)
-    if (declaresBindings(statement)) continue
-
-    for (const name of identifiersExcept(statement, skip)) roots.add(name)
-  }
-
-  return roots
-}
-
-function specifiersIn(statement: AstNode): readonly Specifier[] {
-  return asArray(statement.specifiers).flatMap((specifier) => {
-    if (!isAstNode(specifier)) return []
-
-    const local = readName(specifier.local)
-    const at = readRange(specifier)
-
-    if (local === undefined || at === undefined) return []
-
-    return [{local, range: at, named: specifier.type === 'ImportSpecifier'}]
-  })
-}
-
-function importsIn(body: unknown): readonly Import[] {
-  return asArray(body).flatMap((statement) => {
-    if (!isAstNode(statement) || statement.type !== 'ImportDeclaration') return []
-
-    const range = readRange(statement)
-    const from = isAstNode(statement.source) ? statement.source.value : undefined
-
-    if (range === undefined || typeof from !== 'string') return []
-
-    return [{range, specifiers: specifiersIn(statement), from}]
-  })
-}
-
-function keptImport(code: string, declared: Import, kept: ReadonlySet<string>): string | undefined {
-  const live = declared.specifiers.filter((specifier) => kept.has(specifier.local))
-
-  if (live.length === declared.specifiers.length) return undefined
-  if (live.length === 0) return ''
-
-  if (live.some((specifier) => !specifier.named)) return undefined
-
-  const text = live.map((specifier) => code.slice(specifier.range.start, specifier.range.end))
-
-  return `import {${text.join(', ')}} from ${JSON.stringify(declared.from)}`
-}
-
-function withoutRanges(code: string, cuts: readonly {readonly range: Range; readonly text: string}[]): string {
-  const ordered = cuts.toSorted((one, other) => other.range.start - one.range.start)
-  let out = code
-
-  for (const cut of ordered) out = `${out.slice(0, cut.range.start)}${cut.text}${out.slice(cut.range.end)}`
-
-  return out
-}
-
-function afterProperty(code: string, range: Range): number {
-  const rest = code.slice(range.end)
-  const spaces = rest.length - rest.trimStart().length
-
-  return rest.trimStart().startsWith(',') ? range.end + spaces + 1 : range.end
-}
-
-/**
- * The engine part with its `hooks` lifted out: the declaration, the functions it injects into the host page, and every
- * module-level binding and import that nothing else in the file still reaches, transitively. The engine bundle then
- * carries none of the browser code the declaration reached.
- *
- * @param code - The engine entry's source.
- * @param lang - The language it is written in.
- * @returns The source without the declaration and what only it used; nothing, when the file declares no hooks.
- */
-export function engineWithoutHooks(code: string, lang: Lang): string | undefined {
-  const {program} = parsedDefinition(code, lang)
-  const {hooks} = readHooks(code, lang)
-
-  if (hooks === undefined) return undefined
-
-  const property = readRange(hooks.property)
-
-  if (property === undefined) return undefined
-
-  const bindings = moduleBindings(program.body)
-  const kept = expanded(rootNames(program.body, property), bindings)
-
-  const declaredImports = importsIn(program.body)
-  const imported = new Set(declaredImports.map((declared) => declared.range.start))
-  const cuts = [{range: {start: property.start, end: afterProperty(code, property)}, text: ''}]
-
-  for (const [name, binding] of bindings) {
-    if (kept.has(name) || imported.has(binding.range.start)) continue
-    if (cuts.some((cut) => cut.range.start === binding.range.start)) continue
-
-    cuts.push({range: binding.range, text: ''})
-  }
-
-  for (const declared of declaredImports) {
-    const text = keptImport(code, declared, kept)
-
-    if (text !== undefined) cuts.push({range: declared.range, text})
-  }
-
-  return withoutRanges(code, cuts)
 }

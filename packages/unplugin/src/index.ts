@@ -187,8 +187,8 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
         vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
       },
-      concivPrelude(options.enabled === false ? [] : options.plugins, process.cwd(), meta.framework),
-      concivBundlerHooks(bundlerHooksFiles(options.enabled === false ? [] : options.plugins, process.cwd())),
+      concivPrelude(options.enabled === false ? [] : options.plugins, {root: process.cwd(), framework: meta.framework}),
+      concivBundlerHooks(() => bundlerHooksFiles(options.enabled === false ? [] : options.plugins, process.cwd())),
       {name: 'conciv:server-gate', vite: serverGate},
     ]
   })

@@ -201,44 +201,210 @@ For the engine-side host only: `resolve(target)` finds a plugin's `server`, `rpc
 - Built-in skills: the engine's `conciv.skill` plugin adds `conciv` (points the agent at conciv's documentation) and `report` (how to report a conciv issue with the GitHub CLI), at `skill://conciv/SKILL.md` and `skill://report/SKILL.md`. Their text is conciv's own, kept in `skill/conciv.md` and `skill/report.md` beside the plugin. The report skill ends with a snapshot taken when it is registered: conciv's version, Node, the OS and the configured plugins (sorted, or `None found in config`); it has no terminal or shell lines (they would read environment variables, and the snapshot reads none), and no harness line (the harness is chosen per session).
 - Skills are not found by a walk up from the project to more `conciv/` folders, in a managed system directory, or through a `skills` config key (paths and URLs), and nothing rescans on `config.updated` (conciv has no config service). `.claude/skills` and `.agents/skills` are not scanned: the agent CLIs conciv runs load those folders themselves, so listing them again would offer every such skill twice.
 
-### Why the splitter's scope analysis is not a dead-code-elimination pass (`split/analyse.ts`)
+### The halves are a port of TanStack Router's code splitter (`split/compile.ts`)
 
-`analyse.ts` decides which module-level bindings travel with a function lifted out of a definition into a page half:
-a declaration map, a dependency graph, transitive expansion and shadowing tracked while descending. That looks like
-work a published DCE pass should do. Three routes were measured against the fixtures in
-`test/fixtures/bundles/` and all three were rejected; the readout is here so nobody re-derives it.
+`split/compile.ts` is TanStack Router's splitter with our identifiers: it parses the engine module with `@babel/core`,
+drops the `export default Plugin.define(...)`, unwraps the remaining exports
+(`unwrapExportedDeclarations` in `router-utils/src/compiler-helpers.ts`), appends the lifted definition, and runs
+`deadCodeElimination` from `babel-dead-code-elimination` - the same package `packages/router-utils` re-exports and
+`compilers.ts` calls at its lines 838, 1279 and 1373. What survives the sweep is what the injected functions reach.
+The shared sibling is then that module with the lift removed again and an `export {…}` of the surviving bindings,
+built with `t.exportNamedDeclaration` exactly as `compileCodeSplitSharedRoute` does; the entry is the lift plus an
+import of those names, swept again so an unused one goes.
 
-- **Whole module plus the oxc pass already in the pipeline.** `buildPageHalf` runs the half through rolldown with
-  `minify: {compress: true}` and tree-shaking, which is the same oxc minifier `oxc-minify` wraps, so the pass costs
-  nothing extra. Emitting the whole engine module (default export cut, exports stripped) plus the generated
-  `definition` and letting the pass drop the rest **converges on the body**: `hooks-module-scope`'s half comes out
-  byte-identical, all five pinned bindings, same order, same mangled names. It fails on imports. **Rolldown does not
-  drop an unused external import**, with `treeshake.moduleSideEffects` set to `false` or to
-  `(module, external) => !external`:
+An earlier readout in this file said `babel-dead-code-elimination` had the "same gap on imports" as rolldown. That is
+wrong as stated, and the call style is the difference, measured on a module with an unreached `node:fs`:
 
-      hooks-node-import  chunk.imports: ["node:fs", "@conciv/backend-plugin-api/effect"]
+| call                                                       | the unreached import and its binding |
+| ---------------------------------------------------------- | ------------------------------------ |
+| `deadCodeElimination(ast, findReferencedIdentifiers(ast))` | kept                                 |
+| `deadCodeElimination(ast)`                                 | swept                                |
 
-  `@conciv/backend-plugin-api/effect` is unused there once the default export is cut, and survives anyway. Every
-  engine module that declares hooks imports that package by definition - that is where `defineBundlerHook` comes
-  from - so the half build would refuse every plugin with `the host page loads it before conciv exists`, and the
-  refusal the fixture is about (`node:fs cannot be part of ...`) would never fire. A reference to an imported binding
-  survives too, as an effect: `const describes = mentioned` keeps `./mentions.js` alive in
-  `hooks-mentioned-elsewhere`.
+TanStack passes a candidate set because their transform only orphans what it removed; we pass none, because every
+binding in the half has to justify itself. With no candidate set the sweep answers the import question that
+`rolldown`'s tree-shaking would not, so the whole-module route this file previously rejected is the route the halves
+now take.
 
-- **`babel-dead-code-elimination`,** what TanStack Router uses (`packages/router-utils`, and
-  `router-plugin/src/core/code-splitter/compilers.ts`). Same gap on imports, and it costs more: 56-58 ms of cold
-  module load per build process, paid by every plugin whether or not it declares hooks (measured against builds from
-  a deleted `dist` of 2.4-2.6 s for whiteboard and 1.34-1.37 s for viewport), a published babel dependency on this
-  package, a re-drift of the `e2e/*/fixture-lock.yaml` packed fixture locks, and - with its generator, as TanStack
-  uses it - a reprinted engine lift: a parse/generate round-trip of viewport's 92-line entry changes 176 lines.
-- **`oxc-minify`'s DCE as a package.** Not installed, and not needed: it is the pass above, already in the pipeline,
-  with the same import gap.
+Three steps of theirs do not transfer unchanged, and each is a fact about our input, not theirs:
 
-The reason none of them replaces the analysis is in `keptSource`: **import declarations are bindings in that map**,
-so the expansion is simultaneously what drops the imports the lifted function does not reach. Delete the expansion
-and the unreached imports come with it and stay; keep an exact import decision and the binding graph is what answers
-it. The removable set is empty - a measured zero, not an estimate. The refusals are a separate job again: they are
-about what may be in the half's graph at all, and `split.unit.test.ts` asserts each message verbatim.
+- Their `collectLocalBindingsFromStatement` ignores import specifiers, because a shared route keeps its imports as
+  imports. Our sibling has to re-export them: `instrument` from `bippy` is the page plugin's whole half, and without
+  this the entry referenced a name nothing declared and rolldown resolved it to a global.
+- Our engine modules are TypeScript, and a type-only statement holds a value import alive through the sweep
+  (`type PageError = Effect.Error<...>` keeps `effect` in viewport's graph, and the refusal then fires on a module the
+  page never loads). `withoutTypes` drops type-only statements and specifiers before the sweep.
+- `stripUnreferencedTopLevelExpressionStatements` (their line 1280) has to run here too, since a bare top-level call
+  is not a binding and the sweep leaves it.
+
+What the port did **not** remove is the binding graph, because `engineWithoutHooks` still needs it: that one edits the
+engine entry by cutting ranges out of its own text, so the module the engine bundle loads is not reprinted. Reprinting
+it was measured: a parse/generate round-trip of viewport's 92-line entry changes 176 lines. So `moduleBindings`,
+`references` with its descent and `expanded` stay for the engine side, `keptSource` and `keptFor` are gone, and
+`analyse.ts` went 846 -> 805 lines against `compile.ts`'s 195 and `lang.ts`'s 8.
+
+Costs, measured from a deleted `dist`, three runs each: viewport (declares hooks) 1.25-1.26 s before, 1.27-1.33 s
+after; whiteboard (declares none) 2.24-2.30 s before, 2.22-2.29 s after. The page loads the same bytes either way -
+the ported compiler emits halves of the same size as the analysis did, to the byte (viewport 515 + 113,367 and
+113,773 inlined; the page plugin 529 + 5,285 and 5,660). It adds `@babel/core` and `babel-dead-code-elimination` to a
+published package's dependencies.
+
+### Why the halves are files, and not virtual ids in the user's build like TanStack's
+
+TanStack Router's code splitter writes nothing: `grep -E 'writeFile|emitFile|outDir|fs\.write'` over
+`router-plugin/src/core/router-code-splitter-plugin.ts` returns no match. It answers `?tsr-split` and `?tsr-shared`
+inside the **user's** build and lets the user's bundler make the chunks. Ours writes four files into the plugin's own
+`dist/` at plugin-build time. The difference is not taste, and it has been asked about twice, so here is the reason.
+
+Their virtual id is `<the user's own route file>?tsr-split=...`. The path in front of the query is a file **in the
+user's project**, which the user's bundler already reads and already hands to a `transform`. A conciv plugin is a
+separately published package in `node_modules`: nothing in the user's graph imports its engine entry, and
+`isAppModule` (`packages/unplugin/src/core/page-hooks.ts`) excludes `node_modules` on purpose, so our transform never
+sees it. There is no file in the user's project to hang the query on.
+
+A file therefore exists. Three ways to avoid _naming_ it were measured on 2026-12-25, after the question was asked a
+third time, and two of them fail.
+
+**Could the half live inside `plugin-experimental.cjs`, which the plugin already publishes as
+`./plugin-experimental`?** No. In `packages/plugins/viewport/dist`, `page-half.js` is 113,802 bytes and imports
+nothing (`grep -c '^import\|require('` answers 0), while `plugin-experimental.cjs` is 677 bytes and requires
+`@conciv/frontend-plugin-api`, `@conciv/frontend-plugin-api/page`, `solid-js`, `solid-js/store`, `solid-js/web` and
+`zod`. That is exactly the set the page half's own build refuses, by `PROVIDED_RUNTIMES` and `CONCIV_RUNTIMES` in
+`emit/half-build.ts`: the half is imported by the **host page's** bundler, so delivering it inside that bundle would
+pull Solid, zod and the plugin API into the host page's own graph, which is the second-instance failure those refusals
+exist to prevent. Reading the half out of the bundle instead of importing it cannot be done by loading it either -
+`node -e "require('./dist/plugin-experimental.cjs')"` dies with `Client-only API called on the server side` - so
+extraction would mean parsing a minified CJS bundle in the host's config, and the half would no longer be the text its
+own refusing build produced.
+
+**Could the unplugin resolve the half as a published subpath, `import('<plugin>/page-half')`, instead of guessing a
+path?** It was built and withdrawn, because the mechanism that would carry the name writes into a source file. The
+claim this started from - that `experimentalExports` contributes `./plugin-experimental` and so an author writes no
+packaging - is false: `git log -S '"./plugin-experimental"' -- packages/plugins/viewport/package.json` answers the
+feature commit that added the viewport plugin, so that entry is **hand-written and committed**, and
+`experimentalExports` contributes nothing there because viewport's `tsdown.config.ts` sets no `exports`. Of the
+plugins in this repo only three generate exports, and neither of the two that declare `hooks` is among them.
+
+Turning generation on is one line, and it is cheap for one plugin and not for another: with `exports: true` added,
+`@conciv/plugin-viewport`'s manifest gained exactly the two subpath lines and nothing else, and the write is
+idempotent - a rebuild from a deleted `dist` left the file byte-identical. But `@internal/plugin-page` had its whole
+`exports` map rewritten into a different shape. And in both cases the build **edits `package.json` in the working
+tree**: a clean checkout that lacks the generated entries is dirtied by its first build, and the author commits the
+result. So contributing `./page-half` this way does put the halves into a plugin's published manifest, as committed
+source, which is what it was meant to avoid. A build that dirties the working tree is also its own problem, worth
+knowing about `exports: true` independently of this feature.
+
+So a folder plugin keeps a conventional filename because a folder has no resolver, and a published plugin keeps one
+because the only way to give it a resolvable name is to write that name into its manifest. The convention is the
+answer everywhere, and both packages spelling `page-half.js` is the whole of the cost.
+
+**Could the shared name live in a non-published `@internal/*` package?** It could, and it did not need to. What made
+these names public API was `@conciv/types` being published, not their being shared; `@conciv/types/plugin-layout` was
+deleted for that reason, and each package now writes down the filenames it uses, in the module that uses them. Two
+packages spelling `page-half.js` is a convention, and so far it costs nothing: every suite and all four hosts pass
+with no coordination beyond that. If it ever bites, an internal package is the place, not a published one.
+
+The halves were called `runtime-entry*.js` until the names settled; quoted output further down this file predates the
+rename.
+
+Which artifact exists for whom, measured against what the engine actually asks for
+(`Host.resolve` answers `server`, `rpc` and `experimental` only, `packages/backend-app-api/src/core/plugin/module.ts`):
+
+| artifact                                 | consumer                                   | bundler involved |
+| ---------------------------------------- | ------------------------------------------ | ---------------- |
+| `index.js`, `rpc.js`                     | the engine, at runtime                     | none             |
+| `plugin-experimental.cjs` and its chunks | the engine, over its socket                | none             |
+| `page-half.js`, `page-half-shared.js`    | the user's bundler, via `@conciv/unplugin` | yes              |
+| `page-half.inline.js`                    | Next's `instrumentation-client`            | yes              |
+| `bundler-hooks.js`                       | the user's bundler, in Node                | yes              |
+
+So three of the four written files exist only for a bundler, which is what makes "split in the user's build" look
+right. What stops it is where the declaration lives after a plugin is published. `engineWithoutHooks` lifts
+`hooks: defineBundlerHook(...)` out of the engine entry, so the shipped `dist/index.js` contains no
+`defineBundlerHook` at all (`grep -c` answers 0) and the browser code it reached is not in the engine's import graph.
+Keeping it instead, measured on viewport: `dist/index.js` 2,675 -> 2,804 bytes, and `runtime.js`, `frame.js`,
+`sheets.js`, `surfaces.js` and `ledger.js` - 41,413 bytes of DOM code that does not exist in `dist/` today - appear
+beside it in the engine's own graph. The engine still loads such an entry, so this is a cost rather than a wall:
+every plugin would publish its browser half inside its engine entry, and the engine would import DOM code it never
+runs.
+
+The other half of the answer is that a plugin must work with no bundler at all. The engine resolves and loads a
+plugin from disk with nothing else involved, so build-time splitting is what lets a published plugin be complete on
+its own. Page hooks already reach the page only through `@conciv/unplugin` - without it nothing is injected today
+either - so moving the split would not newly gate the page half on our plugin; what it would gate is the plugin being
+publishable in a shape the engine can load without carrying the page's code.
+
+### The page half imports a sibling, except where the text has no location (`split/analyse.ts`)
+
+The half used to be emitted as one file with nothing to import: `buildPageHalf` set no `external`, so everything
+the lifted functions reach was inlined. The rule arrived with `1da1a29ea5` and its stated reason was that the engine
+served the half as the body of a single virtual module, where a chunk specifier the app cannot resolve takes the
+whole page down. That reason was about delivery, so each delivery path was measured by rewriting a built half to
+import one relative sibling it also emits (`import {probe} from './runtime-entry-shared.js'`, then a throw if the
+binding did not arrive, above the hook install) and running the suites that assert `React devtools hook at load:
+installed, N renderers` with N non-zero (`e2e/vite-react/test/plugin-hooks.spec.ts`,
+`e2e/nextjs/test/plugin-hooks.spec.ts`).
+
+| Delivery path                                 | Specifier the app gets                               | Sibling import | Page                                       |
+| --------------------------------------------- | ---------------------------------------------------- | -------------- | ------------------------------------------ |
+| Next, plugin half, Turbopack `resolveAlias`   | project-relative path to the real file               | resolves       | 3/3, renderers non-zero                    |
+| Next, plugin half, webpack `resolve.alias`    | absolute path to the real file                       | resolves       | 3/3, renderers non-zero                    |
+| webpack, `concivPrelude`                      | absolute path to the real file                       | resolves       | compiles, 0 errors, sibling in the bundle  |
+| rspack, `concivPrelude`                       | absolute path to the real file                       | resolves       | `e2e/rspack-react` 3/3, renderers non-zero |
+| Vite, `concivPrelude`, before                 | `virtual:conciv-hooks/<name>`, body served by `load` | refused        | dev server 500s the half, 3/3 fail         |
+| Vite, `concivPrelude`, now                    | `<file>?conciv-hooks`, body served by `load`         | resolves       | 3/3, renderers non-zero                    |
+| Next, built-in half, `instrumentation-client` | the half's text, pasted into the app's own module    | refused        | dev server never compiles                  |
+
+The rspack row was a compile when it was first written, because no rspack host existed then; `e2e/rspack-react`
+landed on this branch's base afterwards and now measures it as a running page. It also found a bug this table had no
+way to see, and it was not the sibling import: `withRuntimeImport` injected a bare `import "<specifier>"`, which
+`sideEffects: false` licenses webpack and rspack to delete, so the half was dropped before it could run. That is
+fixed on the base (`febf7b43ec`, a referenced namespace import), and with it the sibling import resolves on rspack
+like every other real-file path. So the count is four of seven paths allowing an import measured by compile, now five
+of seven measured by a running page, with only Vite's old pathless id and Next's pasted text refusing.
+
+Vite was never the obstacle: our id was. `Failed to resolve import "./runtime-entry-shared.js" from "
+virtual:conciv-hooks/plugin-viewport"` is what a pathless id gets, because the resolver takes the importer's
+directory from its id and that id has none. TanStack's splitter keys both of its halves on the real filename with a
+query suffix - `addSplitSearchParamToFilename` and `addSharedSearchParamToFilename` in
+`router-plugin/src/core/code-splitter/compilers.ts` split on `?` and append to the path, so a chunk's id is
+`/abs/path/route.tsx?tsr-split` - and a relative import from such an id resolves against `/abs/path/`. The delivered
+half now does the same (`hooksModuleId`: `<the half's own file>?conciv-hooks`), which is the shape this build already
+used internally for `<entry>?conciv-setup`, and its body is still served from `load`. webpack and rspack keep the
+bare file path they always had, because unplugin's webpack adapter turns any id our `resolveId` claims into a
+`_virtual_…` file it then cannot read (`ENOENT ... _virtual_%2F…%3Fconciv-hooks`); they resolve the real file and its
+sibling natively, so there is nothing to serve.
+
+The pasted path is the one that truly cannot, and the reason is where the text lands, measured two ways:
+
+- `asInlineBlock` wraps the text in a block, so an import in it is a parse error before any resolver runs
+  (`Parsing ecmascript source code failed ... import {probe} from './runtime-entry-shared.js'`). Hoisted above the
+  block, the specifier resolves against the app's own folder, not the half's: `Module not found: Can't resolve
+  './runtime-entry-shared.js'`. An absolute specifier does not save it either - Turbopack answers `Can't resolve
+  /…/packages/app/dist/runtime-entry-shared.js` for a file that is on disk, because the importer is
+  `e2e/nextjs/instrumentation-client.ts` and the path leaves the project.
+- Pasting is also the only way such a half wins its race, and that is a measurement, not a deduction. Aliasing the
+  built-in instead of pasting it reports `installed, 0 renderers` on both Next bundlers. The same half text, same
+  alias, moved to a copy _inside_ the app root (`e2e/nextjs/node_modules/conciv-half-probe/runtime-entry.js`) reports
+  a non-zero count and passes 6/6. So a built-in whose path leaves the app is pasted and stays self-contained, and
+  one that resolves inside it is imported like any plugin half: that is the single branch in `inliningLoaders`
+  (`pastedIntoTheEntry`, `packages/unplugin/src/core/nextjs.ts`).
+
+Which refusals still apply: all of them, unchanged in wording. The sibling is built by the same `buildPageHalf` with
+the same `pageHalfPlugin`, and both builds are named after `dist/runtime-entry.js`, so `node:fs cannot be part of
+dist/runtime-entry.js ...` reads the same whether the offending specifier is reached from the entry or from the
+shared file. Nothing external is permitted into either one: the only import the entry carries is
+`./runtime-entry-shared.js`, and the sibling carries none, which
+`packages/plugins/viewport/test/unit/hooks-entry.unit.test.ts` and `packages/app/test/unit/runtime-entry.unit.test.ts`
+assert file by file. Solid, Effect, zod, `@conciv/*` and `node:` are refused exactly where they were.
+
+What the split did not win is the analysis. `analyse.ts` went from 788 to 846 lines: the binding graph
+(`moduleBindings`, `references` and the descent, `expanded`, `keptSource`) lost nothing, because the import decision
+must stay exact - rolldown does not drop an unused external import, measured above, so "emit the whole module and let
+the pass decide" refuses every plugin - and because `keptFor` still serves two callers that must be self-contained or
+may import freely for other reasons: the inlined variant through `pageHooksSource` and the bundler half through
+`bundlerHooksSource`. The costs are small and real: one more rolldown pass per plugin that declares hooks (viewport's
+build 1.26-1.27 s to 1.31-1.33 s), one more file to deliver, and a few bytes more in total (the page plugin's half
+5,660 bytes inlined against 529 + 5,285 split; viewport's 113,773 against 515 + 113,367).
 
 ### Files outside this package
 

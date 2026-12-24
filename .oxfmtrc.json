@@ -14,6 +14,7 @@
     "**/__snapshots__",
     "e2e/nextjs/packed/fixture-lock.yaml",
     "e2e/vite-react-packed/fixture-lock.yaml",
-    "packages/publish/turbo/generators/templates/**"
+    "packages/publish/turbo/generators/templates/**",
+    "packages/backend-plugin-api/test/fixtures/bundles/hooks-setup-comma/**"
   ]
 }

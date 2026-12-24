@@ -7,14 +7,12 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "plugin:build": "vite build --config conciv/plugins/deploy/vite.config.ts",
-    "plugin:watch": "vite build --watch --config conciv/plugins/deploy/vite.config.ts",
-    "dev": "pnpm run plugin:build && pnpm run \"/^(plugin:watch|dev:vite)$/\"",
-    "dev:vite": "vite dev --port 3000",
+    "dev": "vite dev --port 3000",
     "generate-routes": "tsr generate",
-    "build": "pnpm run plugin:build && vite build",
+    "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p conciv/plugins/deploy/tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p conciv/plugins/deploy/tsconfig.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@conciv/app": "workspace:*",
@@ -44,6 +42,9 @@
     "@conciv/backend-plugin-api": "workspace:*",
     "@conciv/frontend-plugin-api": "workspace:*",
     "@conciv/protocol": "workspace:^",
+    "@internal/e2e-utils": "workspace:*",
+    "@internal/tsconfig": "workspace:*",
+    "@playwright/test": "catalog:",
     "@tailwindcss/typography": "catalog:",
     "@tanstack/devtools-vite": "catalog:",
     "@tanstack/router-cli": "catalog:",
@@ -55,5 +56,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 1
   }
 }
