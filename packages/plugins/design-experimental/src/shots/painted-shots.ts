@@ -1,29 +1,12 @@
-import {readFile} from 'node:fs/promises'
 import {Effect} from 'effect'
-import {designErrors, type DesignError} from '../../src/errors/errors.js'
-import {readNodesDocument, refName} from '../../src/figma/figma-api.js'
-import type {FigmaNode, FigmaNodesDocument, FigmaPaint} from '../../src/figma/figma-schema.js'
-import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
-import type {Box} from '../../src/model/geometry.js'
-import type {FomNode} from '../../src/model/nodes.js'
-import {JUST_READ, keepServed, type Served, type Tree} from '../../src/model/tree.js'
-import {CHANNEL_MAX} from '../../src/model/paint.js'
-import {CHANNELS, writePng, type Pixels} from '../../src/raster/raster.js'
-import type {DesignSource, Exported} from '../../src/services/design-source.js'
-import {unreachedShot} from '../../src/shots/design-shots.js'
-import type {DesignRef} from '../../src/tools/schemas.js'
-
-const FIXTURE = new URL('../fixtures/figma/pricing.json', import.meta.url)
-
-const FIXTURE_FILE = 'test/fixtures/figma/pricing.json'
-
-export const FIXTURE_DOOR = 'the recorded Figma fixture'
-
-const FIXTURE_READ: Served = {door: FIXTURE_DOOR, read: 'fresh', age: JUST_READ}
-
-const PASTED = 'the pasted design'
-
-const PASTED_REF: DesignRef = {file: PASTED, node: ''}
+import type {DesignError} from '../errors/errors.js'
+import type {FigmaNode, FigmaNodesDocument, FigmaPaint} from '../figma/figma-schema.js'
+import type {Box} from '../model/geometry.js'
+import {CHANNEL_MAX} from '../model/paint.js'
+import {CHANNELS, writePng, type Pixels} from '../raster/raster.js'
+import type {Exported} from '../services/design-source.js'
+import type {DesignRef} from '../tools/schemas.js'
+import {unreachedShot, type Shoot} from './design-shots.js'
 
 const OPAQUE = 1
 
@@ -43,6 +26,8 @@ const BLUE = 2
 
 const ALPHA = 3
 
+const LATE = 'it did not paint the node inside the budget this call gave it'
+
 const TYPES_WITHOUT_A_PAINTABLE_BOX: readonly string[] = [
   'TEXT',
   'VECTOR',
@@ -58,29 +43,6 @@ type Extent = {readonly width: number; readonly height: number}
 type Ink = {readonly r: number; readonly g: number; readonly b: number; readonly a: number}
 
 type Canvas = {readonly data: Uint8Array; readonly width: number; readonly height: number}
-
-const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
-
-const readFixtureJson = async (): Promise<unknown> => JSON.parse(await readFile(FIXTURE, 'utf8'))
-
-const fixtureBody = (ref: DesignRef): Effect.Effect<unknown, DesignError> =>
-  Effect.tryPromise({
-    try: readFixtureJson,
-    catch: (cause) => designErrors.SOURCE_UNREACHABLE({ref: `${refName(ref)}: ${readDetail(cause)}`}),
-  })
-
-const grown = (input: {
-  readonly document: FigmaNodesDocument
-  readonly ref: DesignRef
-  readonly file: string
-}): Effect.Effect<Tree<FomNode>, DesignError> => {
-  const frame = pickFrame(input.document, input.ref.node)
-  if (frame === null) return Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: refName(input.ref)}))
-  return Effect.try({
-    try: () => readFomTree(frame),
-    catch: (cause) => designErrors.UNPARSED({file: input.file, detail: readDetail(cause)}),
-  })
-}
 
 const seen = (drawn: {readonly visible?: boolean | undefined}): boolean => drawn.visible !== false
 
@@ -204,10 +166,10 @@ const paintedPixels = (input: {
 }
 
 const sayNoNode = (ref: DesignRef): string =>
-  `the fixture holds no node ${ref.node}, so there is no geometry in it to paint`
+  `the design document holds no node ${ref.node}, so there is no geometry in it to paint`
 
 const sayNoBox = (ref: DesignRef): string =>
-  `the fixture states no bounding box for node ${ref.node}, so its picture has no size`
+  `the design document states no bounding box for node ${ref.node}, so its picture has no size`
 
 const sayTooSmall = (scale: number): string =>
   `at scale ${String(scale)} the node paints to less than one pixel on a side`
@@ -217,47 +179,33 @@ const sayTooLarge = (scale: number): string =>
 
 const sayBadScale = (scale: number): string => `the scale ${String(scale)} is not a positive number of pixels per point`
 
-const LATE = 'it did not paint the node inside the budget this call gave it'
-
-const figmaFixtureSource: DesignSource = {
-  read: (input) =>
-    'pasted' in input
-      ? Effect.flatMap(readNodesDocument(input.pasted, PASTED_REF), (document) =>
-          Effect.map(grown({document, ref: PASTED_REF, file: PASTED}), (tree) =>
-            keepServed(tree, {door: PASTED, read: 'fresh', age: JUST_READ}),
-          ),
-        )
-      : Effect.flatMap(fixtureBody(input.ref), (body) =>
-          Effect.flatMap(readNodesDocument(body, input.ref), (document) =>
-            Effect.map(grown({document, ref: input.ref, file: FIXTURE_FILE}), (tree) => keepServed(tree, FIXTURE_READ)),
-          ),
-        ),
-  shoot: (input) => {
-    const unreached = (reason: string) =>
-      unreachedShot({door: FIXTURE_DOOR, ref: input.ref, scale: input.scale, reason})
-    if (!Number.isFinite(input.scale) || input.scale <= NOTHING) return unreached(sayBadScale(input.scale))
-    return fixtureBody(input.ref).pipe(
-      Effect.flatMap((body) => readNodesDocument(body, input.ref)),
-      Effect.flatMap((document): Effect.Effect<Exported> => {
-        const node = askedNode(document, input.ref)
-        if (node === null) return unreached(sayNoNode(input.ref))
+export const paintedShoot = (input: {
+  readonly door: string
+  readonly document: Effect.Effect<FigmaNodesDocument, DesignError>
+}): Shoot => {
+  const {door, document} = input
+  return (asked) => {
+    const unreached = (reason: string) => unreachedShot({door, ref: asked.ref, scale: asked.scale, reason})
+    if (!Number.isFinite(asked.scale) || asked.scale <= NOTHING) return unreached(sayBadScale(asked.scale))
+    return document.pipe(
+      Effect.flatMap((read): Effect.Effect<Exported> => {
+        const node = askedNode(read, asked.ref)
+        if (node === null) return unreached(sayNoNode(asked.ref))
         const origin = node.absoluteBoundingBox
-        if (origin === undefined || origin === null) return unreached(sayNoBox(input.ref))
+        if (origin === undefined || origin === null) return unreached(sayNoBox(asked.ref))
         const size: Extent = {
-          width: Math.round(origin.width * input.scale),
-          height: Math.round(origin.height * input.scale),
+          width: Math.round(origin.width * asked.scale),
+          height: Math.round(origin.height * asked.scale),
         }
-        if (size.width < SMALLEST_PICTURE || size.height < SMALLEST_PICTURE) return unreached(sayTooSmall(input.scale))
-        if (size.width * size.height > MOST_PIXELS) return unreached(sayTooLarge(input.scale))
-        const pixels = paintedPixels({node, origin, scale: input.scale, size})
+        if (size.width < SMALLEST_PICTURE || size.height < SMALLEST_PICTURE) return unreached(sayTooSmall(asked.scale))
+        if (size.width * size.height > MOST_PIXELS) return unreached(sayTooLarge(asked.scale))
+        const pixels = paintedPixels({node, origin, scale: asked.scale, size})
         return Effect.succeed({
-          shot: {bytes: writePng(pixels), width: pixels.width, height: pixels.height, scale: input.scale},
+          shot: {bytes: writePng(pixels), width: pixels.width, height: pixels.height, scale: asked.scale},
         })
       }),
       Effect.catch((cause) => unreached(cause.message)),
-      Effect.timeoutOrElse({duration: input.deadline.ms, orElse: () => unreached(LATE)}),
+      Effect.timeoutOrElse({duration: asked.deadline.ms, orElse: () => unreached(LATE)}),
     )
-  },
+  }
 }
-
-export default figmaFixtureSource

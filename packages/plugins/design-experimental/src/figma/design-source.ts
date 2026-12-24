@@ -1,9 +1,8 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import type {PluginOptions} from '@conciv/protocol/options'
-import {registerHooks} from 'node:module'
-import {extname, isAbsolute, join, resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {readFile} from 'node:fs/promises'
+import {isAbsolute, join, resolve} from 'node:path'
 import {Effect, FileSystem, Layer, Result, type Scope} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {z} from 'zod'
@@ -12,10 +11,11 @@ import type {FomNode} from '../model/nodes.js'
 import {JUST_READ, keepServed, keepUnreached, type Served, type Tree} from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
 import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
-import type {DesignRef} from '../tools/schemas.js'
+import {paintedShoot} from '../shots/painted-shots.js'
+import type {DesignRef, Pasted} from '../tools/schemas.js'
 import {cachedFigmaApiLayer, FIGMA_API, FigmaApi, readNodesDocument, refName} from './figma-api.js'
 import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
-import type {FigmaNodesDocument} from './figma-schema.js'
+import {FigmaNodesDocumentSchema, type FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, readFomTree} from './fom-reader.js'
 import {mcpDesignSource} from './mcp-design-source.js'
 import {connectDevMode, DEV_MODE_SERVER} from './mcp-server.js'
@@ -62,19 +62,68 @@ const pastedRef: DesignRef = {file: PASTED, node: ''}
 
 const PASTED_READ: Served = {door: PASTED, read: 'fresh', age: JUST_READ}
 
+const readPasted = (pasted: Pasted): Effect.Effect<Tree<FomNode>, DesignError> =>
+  Effect.flatMap(readNodesDocument(pasted, pastedRef), (document) =>
+    Effect.map(grow(document, pastedRef, PASTED), (tree) => keepServed(tree, PASTED_READ)),
+  )
+
 const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
   shoot: figmaShoot(api),
   read: (input) =>
     'pasted' in input
-      ? Effect.flatMap(readNodesDocument(input.pasted, pastedRef), (document) =>
-          Effect.map(grow(document, pastedRef, PASTED), (tree) => keepServed(tree, PASTED_READ)),
-        )
+      ? readPasted(input.pasted)
       : Effect.flatMap(readDesignThroughStore({api, db, ref: input.ref, reread: input.reread === true}), (served) =>
           Effect.map(grow(served.document, input.ref, refName(input.ref)), (tree) =>
             keepServed(keepUnreached(tree, served.unreached), served.served),
           ),
         ),
 })
+
+const DESIGN_FILE_DOOR = 'the design document on disk'
+
+const FILE_READ: Served = {door: DESIGN_FILE_DOOR, read: 'fresh', age: JUST_READ}
+
+const designDocumentPath = (path: string, project: string): string => (isAbsolute(path) ? path : resolve(project, path))
+
+const parseDesignDocument = (input: {
+  readonly path: string
+  readonly body: string
+}): Effect.Effect<FigmaNodesDocument, DesignError> =>
+  Effect.flatMap(
+    Effect.try({
+      try: (): unknown => JSON.parse(input.body),
+      catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({path: input.path, detail: readDetail(cause)}),
+    }),
+    (body) => {
+      const parsed = FigmaNodesDocumentSchema.safeParse(body)
+      return parsed.success
+        ? Effect.succeed(parsed.data)
+        : Effect.fail(designErrors.DESIGN_SOURCE_REFUSED({path: input.path, detail: z.prettifyError(parsed.error)}))
+    },
+  )
+
+const readDesignDocument = (path: string): Effect.Effect<FigmaNodesDocument, DesignError> =>
+  Effect.flatMap(
+    Effect.tryPromise({
+      try: () => readFile(path, 'utf8'),
+      catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({path, detail: readDetail(cause)}),
+    }),
+    (body) => parseDesignDocument({path, body}),
+  )
+
+const fileDesignSource = (input: {readonly path: string; readonly project: string}): DesignSource => {
+  const path = designDocumentPath(input.path, input.project)
+  const document = readDesignDocument(path)
+  return {
+    read: (asked) =>
+      'pasted' in asked
+        ? readPasted(asked.pasted)
+        : Effect.flatMap(document, (read) =>
+            Effect.map(grow(read, asked.ref, path), (tree) => keepServed(tree, FILE_READ)),
+          ),
+    shoot: paintedShoot({door: DESIGN_FILE_DOOR, document}),
+  }
+}
 
 const pictured =
   (local: DesignSource, rest: DesignSource, door: string): DesignSource['shoot'] =>
@@ -131,95 +180,6 @@ const DesignOptionsSchema = z.looseObject({
   figmaBrowserProfile: z.string().min(1).optional(),
 })
 
-const ProjectSourceSchema = z.object({
-  read: z.custom<DesignSource['read']>((value) => typeof value === 'function', {error: 'read must be a function'}),
-  shoot: z.custom<DesignSource['shoot']>((value) => typeof value === 'function', {error: 'shoot must be a function'}),
-})
-
-const ModuleSchema = z.looseObject({default: z.unknown().optional()})
-
-const sourceExport = (module: unknown): unknown => {
-  const parsed = ModuleSchema.safeParse(module)
-  return parsed.success ? (parsed.data.default ?? parsed.data) : module
-}
-
-const withinProject = (specifier: string): boolean => specifier.startsWith('.') || isAbsolute(specifier)
-
-const moduleUrl = (specifier: string, project: string): string =>
-  withinProject(specifier) ? pathToFileURL(resolve(project, specifier)).href : specifier
-
-const UnresolvedModule = z.object({code: z.literal('ERR_MODULE_NOT_FOUND')})
-
-const typescriptSiblings = (specifier: string): readonly string[] => {
-  const javascript = /\.([cm]?)js$/.exec(specifier)
-  if (javascript !== null) return [`${specifier.slice(0, -javascript[0].length)}.${javascript[1] ?? ''}ts`]
-  return extname(specifier) === '' && withinProject(specifier) ? [`${specifier}.ts`] : []
-}
-
-const resolvingTypescriptSiblings = (served: string[]) =>
-  registerHooks({
-    resolve: (specifier, context, nextResolve) => {
-      try {
-        return nextResolve(specifier, context)
-      } catch (cause) {
-        if (!UnresolvedModule.safeParse(cause).success) throw cause
-        for (const sibling of typescriptSiblings(specifier)) {
-          try {
-            const resolved = nextResolve(sibling, context)
-            served.push(specifier)
-            return resolved
-          } catch {
-            continue
-          }
-        }
-        throw cause
-      }
-    },
-  })
-
-const SERVED_EXAMPLES = 3
-
-const importProjectSource = (input: {
-  readonly specifier: string
-  readonly project: string
-}): Effect.Effect<unknown, DesignError> =>
-  Effect.gen(function* () {
-    const served: string[] = []
-    const module = yield* Effect.acquireUseRelease(
-      Effect.sync(() => resolvingTypescriptSiblings(served)),
-      (): Effect.Effect<unknown, DesignError> =>
-        Effect.tryPromise({
-          try: (): Promise<unknown> => import(moduleUrl(input.specifier, input.project)),
-          catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({specifier: input.specifier, detail: readDetail(cause)}),
-        }),
-      (hooks) => Effect.sync(() => hooks.deregister()),
-    )
-    if (served.length > 0)
-      yield* Log.info(
-        'the design source imports TypeScript by the JavaScript specifier Node cannot resolve, each was served by the TypeScript file beside it',
-        {
-          option: DESIGN_SOURCE_OPTION,
-          specifier: input.specifier,
-          served: served.length,
-          examples: served.slice(0, SERVED_EXAMPLES),
-        },
-      )
-    return module
-  })
-
-const projectDesignSource = (input: {
-  readonly specifier: string
-  readonly project: string
-}): Effect.Effect<DesignSource, DesignError> =>
-  Effect.flatMap(importProjectSource(input), (module) => {
-    const parsed = ProjectSourceSchema.safeParse(sourceExport(module))
-    return parsed.success
-      ? Effect.succeed<DesignSource>({read: parsed.data.read, shoot: parsed.data.shoot})
-      : Effect.fail(
-          designErrors.DESIGN_SOURCE_REFUSED({specifier: input.specifier, detail: z.prettifyError(parsed.error)}),
-        )
-  })
-
 export const browserProfile = (options: unknown): string | null =>
   DesignOptionsSchema.safeParse(options ?? {}).data?.figmaBrowserProfile ?? null
 
@@ -227,7 +187,7 @@ const BROWSER_OPTION = 'figmaBrowser'
 
 const DESIGN_SOURCE_OPTION = 'designSource'
 
-const designSourceSpecifier = (options: unknown): string | null =>
+const designSourcePath = (options: unknown): string | null =>
   DesignOptionsSchema.safeParse(options ?? {}).data?.designSource ?? null
 
 const figmaApiUrl = (options: unknown): string =>
@@ -250,14 +210,13 @@ const chosenDesignSource = (input: {
 }): Effect.Effect<DesignSource, DesignError, Scope.Scope> =>
   Effect.gen(function* () {
     const {browser, options, rest} = input
-    const specifier = designSourceSpecifier(options)
-    if (specifier !== null) {
-      const source = yield* projectDesignSource({specifier, project: input.project})
-      yield* Log.info('the project asked for a design source of its own, it is the design source', {
+    const path = designSourcePath(options)
+    if (path !== null) {
+      yield* Log.info('the project named a design document to read, it is the design source', {
         option: DESIGN_SOURCE_OPTION,
-        specifier,
+        path,
       })
-      return source
+      return fileDesignSource({path, project: input.project})
     }
     if (browser !== null && asksForBrowser(options)) {
       yield* Log.info('the project asked for the Figma editor in a browser, it is the design source', {
