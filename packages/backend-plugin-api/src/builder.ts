@@ -10,12 +10,12 @@ import {
   bundlerHooksSource,
   declaredId,
   declaresBundlerHook,
-  engineWithoutHooks,
   hooksProblem,
   injectsOnPage,
   pageHooksSource,
   splitSetup,
 } from './split/analyse.js'
+import {engineWithoutHooks} from './split/compile.js'
 import type {Lang} from './split/lang.js'
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
 import {bundlerArtefacts, pageHalfArtefacts, publishedEnginePath, widgetPackage} from '@conciv/types/plugin-layout'
@@ -729,7 +729,7 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
 
       found.engine = {code, file}
 
-      const lifted = engineWithoutHooks(code, lang)
+      const lifted = engineWithoutHooks({code, lang})
 
       return lifted === undefined ? undefined : {code: lifted, map: null}
     },

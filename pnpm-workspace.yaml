@@ -24,6 +24,7 @@ catalog:
   '@npmcli/config': 10.8.1
   '@babel/core': 7.29.7
   '@types/babel__core': 7.20.5
+  'babel-dead-code-elimination': 1.0.12
   '@types/npm-package-arg': 6.1.4
   '@types/npmcli__arborist': 6.3.3
   '@types/pacote': 11.1.8

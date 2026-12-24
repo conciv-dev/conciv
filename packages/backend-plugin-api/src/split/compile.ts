@@ -1,4 +1,5 @@
 import babel from '@babel/core'
+import {deadCodeElimination, findReferencedIdentifiers} from 'babel-dead-code-elimination'
 import {parserPlugins, type Lang} from './lang.js'
 
 type File = babel.ParseResult
@@ -206,4 +207,29 @@ export function pageHalf(rewrite: Rewrite): string {
   retained(ast, {program, kept, lifted: liftedNodes})
 
   return `${printed(ast)}\n`
+}
+
+export function engineWithoutHooks(source: Source): string | undefined {
+  const ast = parsedModule(source)
+
+  withoutTypeImports(ast)
+
+  const referenced = findReferencedIdentifiers(ast)
+  const found: {hooks: boolean} = {hooks: false}
+
+  babel.traverse(ast, {
+    ObjectProperty(path) {
+      if (!t.isIdentifier(path.node.key, {name: 'hooks'}) || !t.isCallExpression(path.node.value)) return
+
+      found.hooks = true
+      path.remove()
+      path.stop()
+    },
+  })
+
+  if (!found.hooks) return undefined
+
+  deadCodeElimination(ast, referenced)
+
+  return printed(ast)
 }

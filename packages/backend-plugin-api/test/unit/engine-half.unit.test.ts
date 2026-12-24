@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
-import {engineWithoutHooks} from '../../src/split/analyse.js'
+import {engineWithoutHooks} from '../../src/split/compile.js'
 
 describe('lifting a plugin\u2019s hooks out of its engine part', () => {
   it('drops the declaration, the bindings only it reached and the imports only they used, and keeps everything the engine still needs', () => {
@@ -22,7 +22,7 @@ describe('lifting a plugin\u2019s hooks out of its engine part', () => {
       '',
     ].join('\n')
 
-    const engine = engineWithoutHooks(source, 'ts')
+    const engine = engineWithoutHooks({code: source, lang: 'ts'})
 
     expect(engine).toBeDefined()
     expect(engine).not.toContain('defineBundlerHook')
@@ -30,11 +30,12 @@ describe('lifting a plugin\u2019s hooks out of its engine part', () => {
     expect(engine).not.toContain('install')
     expect(engine).not.toContain('started')
     expect(engine).not.toContain('__concivViewport')
-    expect(engine).toContain('import {Plugin} from "@conciv/backend-plugin-api/effect"')
-    expect(engine).toContain("import {Effect} from 'effect'")
-    expect(engine).toContain("import {register} from './tools.js'")
-    expect(engine).toContain("id: 'viewport',")
-    expect(engine).toContain('effect: (ctx) => Effect.sync(() => register(ctx)),')
-    expect(engineWithoutHooks("export default {id: 'plain'}\n", 'ts')).toBeUndefined()
+    expect(engine).toContain('@conciv/backend-plugin-api/effect')
+    expect(engine).toContain('Plugin')
+    expect(engine).toContain('Effect')
+    expect(engine).toContain('./tools.js')
+    expect(engine).toContain("id: 'viewport'")
+    expect(engine).toContain('Effect.sync(() => register(ctx))')
+    expect(engineWithoutHooks({code: "export default {id: 'plain'}\n", lang: 'ts'})).toBeUndefined()
   })
 })

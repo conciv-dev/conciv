@@ -56,6 +56,7 @@
     "@conciv/types": "workspace:^",
     "@orpc/effect": "catalog:",
     "@orpc/evlog": "catalog:",
+    "babel-dead-code-elimination": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
     "unplugin": "catalog:",
