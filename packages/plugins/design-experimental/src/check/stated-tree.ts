@@ -8,13 +8,22 @@ import {
   FIXED_AXES,
   fixesTheAxis,
   FONT_SIZE,
+  readDeclaredGap,
   readPageCorners,
   readSmallestGap,
 } from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import {castPlaces, type CssomNode, type DomNode, type FomNode, type FomShadow, type Measured} from '../model/nodes.js'
+import {
+  castPlaces,
+  type AutoLayout,
+  type CssomNode,
+  type DomNode,
+  type FomNode,
+  type FomShadow,
+  type Measured,
+} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Surface} from '../model/paint.js'
 import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
@@ -59,33 +68,67 @@ const paintsARegion = (declaration: Declaration): boolean => {
 const smallestGapBetween = (boxes: readonly Box[], axis: Axis): number | null =>
   readSmallestGap(boxes.map((box) => along(box, axis)))
 
-const designGap = (node: FomNode, axis: Axis): number | null =>
-  node.autoLayout?.gap ??
+const distributesItsChildren = (layout: AutoLayout): boolean =>
+  layout.justify === 'between' || layout.justify === 'around'
+
+const laidOutGap = (node: Parented<{readonly box: Box}>, axis: Axis): number | null =>
   smallestGapBetween(
     node.children.map((child) => child.box),
     axis,
   )
 
-const pageGap = (node: DomNode, axis: Axis): number | null =>
-  smallestGapBetween(
-    node.children.map((child) => child.box),
-    axis,
-  )
+type GapSides = {readonly design: number; readonly page: number}
+
+const gapSides = (input: {
+  readonly node: FomNode
+  readonly dom: DomNode
+  readonly style: CssomNode | undefined
+  readonly axis: Axis
+}): GapSides | null => {
+  const layout = input.node.autoLayout
+  const stated = layout?.gap ?? null
+  const declared =
+    layout === null || stated === null ? null : readDeclaredGap({style: input.style ?? null, layout, stated})
+  if (stated !== null && declared !== null) return {design: stated, page: declared}
+  const laid = laidOutGap(input.dom, input.axis)
+  if (laid === null) return null
+  const keeps = layout !== null && stated !== null && !distributesItsChildren(layout)
+  const design = keeps ? stated : laidOutGap(input.node, input.axis)
+  return design === null ? null : {design, page: laid}
+}
 
 type Levels<N> = {readonly node: N; readonly parent: N; readonly axis: Axis; readonly parentAxis: Axis}
 
-const designSpacing = (levels: Levels<FomNode>): Spacing | null => {
-  const inside = designGap(levels.node, levels.axis)
-  const around = designGap(levels.parent, levels.parentAxis)
-  if (inside === null || around === null) return null
-  return {inside, around, contained: levels.node.fills.length !== NONE}
-}
+type Styles = {readonly node: CssomNode | undefined; readonly parent: CssomNode | undefined}
 
-const pageSpacing = (levels: Levels<DomNode> & {readonly style: CssomNode | undefined}): Spacing | null => {
-  const inside = pageGap(levels.node, levels.axis)
-  const around = pageGap(levels.parent, levels.parentAxis)
+type Spacings = {readonly design: Spacing; readonly page: Spacing}
+
+const spacingBetween = (input: {
+  readonly levels: Levels<FomNode>
+  readonly page: {readonly node: DomNode; readonly parent: DomNode}
+  readonly styles: Styles
+}): Spacings | null => {
+  const inside = gapSides({
+    node: input.levels.node,
+    dom: input.page.node,
+    style: input.styles.node,
+    axis: input.levels.axis,
+  })
+  const around = gapSides({
+    node: input.levels.parent,
+    dom: input.page.parent,
+    style: input.styles.parent,
+    axis: input.levels.parentAxis,
+  })
   if (inside === null || around === null) return null
-  return {inside, around, contained: levels.style?.declarations.some(paintsARegion) ?? false}
+  return {
+    design: {inside: inside.design, around: around.design, contained: input.levels.node.fills.length !== NONE},
+    page: {
+      inside: inside.page,
+      around: around.page,
+      contained: input.styles.node?.declarations.some(paintsARegion) ?? false,
+    },
+  }
 }
 
 export type StatedReading = {
@@ -115,30 +158,20 @@ const CAST_NOTHING = 'none'
 
 const UNCAST: readonly number[] = [NONE, NONE, NONE, NONE]
 
-const designInset = (input: {
+const insetBetween = (input: {
+  readonly gaps: GapSides
   readonly node: FomNode
-  readonly axis: Axis
-  readonly side: InsetSide
-}): Spacing | null => {
-  const around = input.node.autoLayout?.padding?.[input.side]
-  if (around === undefined || around === null) return null
-  const inside = designGap(input.node, input.axis)
-  if (inside === null) return null
-  return {inside, around, contained: input.node.fills.length !== NONE}
-}
-
-const pageInset = (input: {
-  readonly dom: DomNode
   readonly style: CssomNode | undefined
-  readonly axis: Axis
   readonly side: InsetSide
-}): Spacing | null => {
+}): Spacings | null => {
+  const around = input.node.autoLayout?.padding?.[input.side]
   const value = input.style?.properties[padProperty(input.side)]
   const px = value === undefined ? null : readLengthPx(value)
-  if (px === null) return null
-  const inside = pageGap(input.dom, input.axis)
-  if (inside === null) return null
-  return {inside, around: px, contained: input.style?.declarations.some(paintsARegion) ?? false}
+  if (around === undefined || around === null || px === null) return null
+  return {
+    design: {inside: input.gaps.design, around, contained: input.node.fills.length !== NONE},
+    page: {inside: input.gaps.page, around: px, contained: input.style?.declarations.some(paintsARegion) ?? false},
+  }
 }
 
 type Compared = {
@@ -224,10 +257,12 @@ const statedGapLength = (input: {
   readonly page: Ref
   readonly node: FomNode
   readonly dom: DomNode
+  readonly style: CssomNode | undefined
 }): readonly Stated[] => {
   const layout = input.node.autoLayout
   if (layout === null || layout.gap === null) return []
-  const page = pageGap(input.dom, layout.axis)
+  const declared = readDeclaredGap({style: input.style ?? null, layout, stated: layout.gap})
+  const page = declared ?? laidOutGap(input.dom, layout.axis)
   if (page === null) return []
   return [
     {
@@ -237,7 +272,7 @@ const statedGapLength = (input: {
       property: STATED_GAP,
       spacing: null,
       inset: null,
-      size: {design: layout.gap, page, read: MEASURED},
+      size: {design: layout.gap, page, read: declared === null ? MEASURED : DECLARED},
       separation: null,
       paint: null,
       words: null,
@@ -497,11 +532,12 @@ const statedWords = (input: {
   ]
 }
 
-const statedInsets = (compared: Compared): readonly Stated[] =>
-  INSET_SIDES.flatMap((side): readonly Stated[] => {
-    const design = designInset({node: compared.node, axis: compared.axis, side})
-    const page = pageInset({dom: compared.dom, style: compared.style, axis: compared.axis, side})
-    if (design === null || page === null) return []
+const statedInsets = (compared: Compared): readonly Stated[] => {
+  const gaps = gapSides({node: compared.node, dom: compared.dom, style: compared.style, axis: compared.axis})
+  if (gaps === null) return []
+  return INSET_SIDES.flatMap((side): readonly Stated[] => {
+    const inset = insetBetween({gaps, node: compared.node, style: compared.style, side})
+    if (inset === null) return []
     return [
       {
         design: compared.design,
@@ -509,7 +545,7 @@ const statedInsets = (compared: Compared): readonly Stated[] =>
         channel: 'length',
         property: padProperty(side),
         spacing: null,
-        inset: {design, page},
+        inset,
         size: null,
         separation: null,
         paint: null,
@@ -518,6 +554,7 @@ const statedInsets = (compared: Compared): readonly Stated[] =>
       },
     ]
   })
+}
 
 export const readStated = (reading: StatedReading): StatedTree => {
   const designParents = readParents(reading.design)
@@ -553,21 +590,24 @@ export const readStated = (reading: StatedReading): StatedTree => {
       }),
       ...statedShadow({design: edge.left, page: edge.right, node, style}),
       ...statedSmallestChild({design: edge.left, page: edge.right, node, dom}),
-      ...statedGapLength({design: edge.left, page: edge.right, node, dom}),
+      ...statedGapLength({design: edge.left, page: edge.right, node, dom, style}),
     ]
     const axis = node.autoLayout?.axis
     const designParent = designParents.get(edge.left.key)
     const pageParent = pageParents.get(edge.right.key)
     if (axis === undefined || designParent === undefined || pageParent === undefined) return typed
     const parentAxis = designParent.autoLayout?.axis ?? axis
-    const spacingDesign = designSpacing({node, parent: designParent, axis, parentAxis})
-    const spacingPage = pageSpacing({node: dom, parent: pageParent, axis, parentAxis, style})
+    const spacing = spacingBetween({
+      levels: {node, parent: designParent, axis, parentAxis},
+      page: {node: dom, parent: pageParent},
+      styles: {node: style, parent: reading.page.cssom.byKey[pageParent.key]},
+    })
     const gap: Stated = {
       design: edge.left,
       page: edge.right,
       channel: 'length',
       property: GAP_PROPERTY,
-      spacing: spacingDesign === null || spacingPage === null ? null : {design: spacingDesign, page: spacingPage},
+      spacing,
       inset: null,
       size: null,
       separation: null,

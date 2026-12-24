@@ -403,6 +403,30 @@ const readReflow = (input: {
   return [hint]
 }
 
+const GAP_OF_AXIS: Readonly<Record<Axis, string>> = {row: 'column-gap', column: 'row-gap'}
+
+const BOTH_AXES: readonly Axis[] = ['row', 'column']
+
+const axesTheLayoutSpans = (layout: AutoLayout): readonly Axis[] => (layout.wrap ? BOTH_AXES : [layout.axis])
+
+export const readDeclaredGap = (input: {
+  readonly style: CssomNode | null
+  readonly layout: AutoLayout
+  readonly stated: number
+}): number | null => {
+  const properties = input.style?.properties
+  if (properties === undefined) return null
+  const declared = axesTheLayoutSpans(input.layout).flatMap((axis): readonly number[] => {
+    const value = properties[GAP_OF_AXIS[axis]]
+    const px = value === undefined ? null : readLengthPx(value)
+    return px === null ? [] : [px]
+  })
+  const [first, ...rest] = declared
+  if (first === undefined) return null
+  const apart = (px: number): number => Math.abs(px - input.stated)
+  return rest.reduce((held, px) => (apart(px) > apart(held) ? px : held), first)
+}
+
 const readGap = (input: {
   readonly reading: HintReading
   readonly target: Ref
@@ -414,7 +438,9 @@ const readGap = (input: {
 }): readonly Hint[] => {
   const wanted = input.layout.gap
   if (wanted === null || input.children.length < EDGES) return []
-  const observed = readSmallestGap(input.children.map((child) => along(child.dom.box, input.layout.axis)))
+  const observed =
+    readDeclaredGap({style: input.style, layout: input.layout, stated: wanted}) ??
+    readSmallestGap(input.children.map((child) => along(child.dom.box, input.layout.axis)))
   if (observed !== null && Math.abs(observed - wanted) <= lengthPx) return []
   const axis = input.layout.wrap ? 'both' : input.layout.axis
   const statesAGap = (amount: Spaced): readonly Hint[] => {
