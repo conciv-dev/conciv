@@ -2,12 +2,15 @@ import {describe, expect, it} from 'vitest'
 import {aiErrors, NO_PAGE_OPEN_GUIDANCE} from '../../src/ai.js'
 
 describe('the refusal an agent reads when its call has no page', () => {
-  it('states the facts in its message and keeps the guidance to its fix, with nothing said twice', () => {
+  it('states the facts in its message, and its fix names both ways to get a page: the link an agent mints itself and the user opening the app', () => {
     const named = aiErrors.NO_PAGE_OPEN({root: '/work/app', address: 'http://localhost:3000/'})
     expect(named.message).toContain('/work/app')
     expect(named.message).toContain('http://localhost:3000/')
     expect(named.message).not.toContain(NO_PAGE_OPEN_GUIDANCE)
     expect(named.fix).toBe(NO_PAGE_OPEN_GUIDANCE)
+    expect(named.fix).toContain('conciv auth link')
+    expect(named.fix).toContain('expires')
+    expect(aiErrors.TAB_NOT_AUTHORIZED({href: 'http://localhost:3000/'}).fix).toContain('conciv auth link')
 
     const bare = aiErrors.NO_PAGE_OPEN({root: '/work/app', address: null})
     expect(bare.message).toContain('/work/app')

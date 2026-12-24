@@ -3,10 +3,10 @@ import {defineErrorCatalog} from 'evlog'
 export const SECRET_REFUSAL = 'looks like a secret, so code mode refuses to run it'
 
 const AUTHORIZE_PAGE =
-  'ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again'
+  'if you can drive a browser, run `conciv auth link <that page url> --json` for a one-time link, which expires, and open it yourself to get a page of your own; otherwise ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there. Then call list_tabs again.'
 
 export const NO_PAGE_OPEN_GUIDANCE =
-  'Ask the user to open the app in a browser, then list the browser tabs again and name the page to act in. A tool that needs no page runs in this call already, so a pageless call needs none of this.'
+  'Open a page yourself, if you can drive a browser: `conciv auth link <address> --json` mints a one-time link, which expires, and opening the bare address instead leaves the page unauthorized, which nothing can act in. Or ask the user to open the app, which is the way when you need the page they are looking at. Then list the browser tabs again and name the page to act in. A tool that needs no page runs in this call already, so a pageless call needs none of this.'
 
 export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   APPROVAL_DENIED: {
