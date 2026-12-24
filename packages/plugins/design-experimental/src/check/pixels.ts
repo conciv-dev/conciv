@@ -85,6 +85,10 @@ const DESIGN_ROLE: LookRole = 'design'
 
 const DIFFERENCE_ROLE: LookRole = 'difference'
 
+const BOTH_SIDES: readonly LookRole[] = [PAGE_ROLE, DESIGN_ROLE]
+
+const BOTH_SIDES_AND_THE_DIFFERENCE: readonly LookRole[] = [PAGE_ROLE, DESIGN_ROLE, DIFFERENCE_ROLE]
+
 const UNCROPPED =
   'the box the pair was read at falls outside the pictures the comparison covered, so nothing was cropped'
 
@@ -211,6 +215,30 @@ const sayUnframed = (input: {readonly picture: number; readonly box: number; rea
 
 type Digests = {readonly page: ImageRef; readonly design: ImageRef}
 
+const keptOnly = (input: {
+  readonly store: ImageStore
+  readonly at: Said
+  readonly region: Region
+  readonly revision: Revision
+  readonly picturedNode: string | null
+  readonly roles: readonly LookRole[]
+}): Effect.Effect<void> =>
+  Effect.gen(function* dropTheRest() {
+    const dropped = yield* Effect.result(
+      input.store.keepOnly({
+        run: input.revision,
+        region: input.region.key,
+        picturedNode: input.picturedNode,
+        roles: input.roles,
+      }),
+    )
+    if (Result.isFailure(dropped))
+      yield* Log.warn(
+        'design kept the pictures this check wrote and could not drop a role an earlier check of the same pairing left beside them, so a query of these pictures can answer that older one',
+        {...input.at, node: input.picturedNode, cause: dropped.failure.message},
+      )
+  })
+
 const keepPictures = (input: {
   readonly store: ImageStore
   readonly at: Said
@@ -243,6 +271,15 @@ const keepPictures = (input: {
       yield* Log.warn('design compared the two pictures and could not keep them, so the answer names no digest', {
         ...input.at,
         cause: held.failure.message,
+      })
+    else
+      yield* keptOnly({
+        store,
+        at: input.at,
+        region: input.region,
+        revision: input.revision,
+        picturedNode: null,
+        roles: difference === null ? BOTH_SIDES : BOTH_SIDES_AND_THE_DIFFERENCE,
       })
     const swept = yield* Effect.result(store.sweep({plan: false}))
     if (Result.isFailure(swept))
@@ -339,6 +376,14 @@ const keepCrops = (input: {
       )
       return {pictures: {pictured: 'unread', reason: held.failure.message}, registered, cut: cutAt}
     }
+    yield* keptOnly({
+      store,
+      at: input.at,
+      region: input.region,
+      revision: input.revision,
+      picturedNode: reading.target.key,
+      roles: BOTH_SIDES_AND_THE_DIFFERENCE,
+    })
     return {
       cut: cutAt,
       pictures: {
@@ -621,6 +666,14 @@ const keepSides = (input: {
           pictures: {pictured: 'unread', reason: held.failure.message} satisfies Pictured,
         }
       }
+      yield* keptOnly({
+        store: input.store,
+        at: input.at,
+        region: input.region,
+        revision: input.revision,
+        picturedNode: frame.target.key,
+        roles: BOTH_SIDES,
+      })
       return {
         ...named,
         grew: grown.grew,

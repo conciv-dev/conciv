@@ -1,4 +1,4 @@
-import {Cache, Context, Data, Effect, FileSystem, Layer, Redacted, Result} from 'effect'
+import {Cache, Context, Effect, FileSystem, Layer, Redacted, Result} from 'effect'
 import {z} from 'zod'
 import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
 import {Log} from '@conciv/backend-plugin-api/effect'
@@ -179,12 +179,12 @@ const MEMORY_PICTURES = 64
 
 const MEMORY_LIFE = '1 hour'
 
-class Picture extends Data.Class<{
+type Picture = {
   readonly file: string
   readonly node: string
   readonly render: string
   readonly scale: number
-}> {}
+}
 
 const cachedFigmaApi = (input: {
   readonly api: FigmaApi
@@ -238,7 +238,7 @@ const cachedFigmaApi = (input: {
       Effect.gen(function* () {
         const render = yield* readRenderKey({db, ref})
         if (render === null) return yield* api.image(ref, scale)
-        const picture = new Picture({file: ref.file, node: ref.node, render, scale})
+        const picture: Picture = {file: ref.file, node: ref.node, render, scale}
         const already = yield* Cache.has(cache, picture)
         return yield* Cache.get(cache, picture).pipe(
           Effect.tap(() =>
