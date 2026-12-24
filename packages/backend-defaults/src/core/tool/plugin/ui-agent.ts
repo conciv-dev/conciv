@@ -13,7 +13,9 @@ import {
   type AgentRequest,
   type ObservedChange,
 } from '@conciv/protocol/ui-agent'
-import type {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, type SessionId} from '@conciv/types/chat-types'
+import {TAB_ID_DESCRIPTION} from '@conciv/backend-app-api/core/tab'
+import {z} from 'zod'
 import {agentErrors, permissionErrors, toolErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Ref, Schema} from 'effect'
@@ -27,19 +29,29 @@ const STOPPED_LIMIT = 16
 
 const options: Tool.Options = {namespace: 'agent', codemode: true}
 
+const tabIdField = {
+  tabId: Schema.optional(Schema.String.annotate({description: TAB_ID_DESCRIPTION})),
+}
+
+const tabIdProperty = {tabId: {type: 'string', description: TAB_ID_DESCRIPTION}}
+
+const NamedTab = z.looseObject({tabId: BrowserTabId.optional()})
+
 const HistoryInput = Schema.Union([
-  Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
+  Schema.Struct({op: Schema.optional(Schema.Literal('entries')), ...tabIdField}),
   Schema.Struct({
     op: Schema.Literal('seek'),
     to: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description: 'how many entries stay applied, counted from the first',
     }),
+    ...tabIdField,
   }),
   Schema.Struct({
     op: Schema.Literal('undoSource'),
     source: Schema.String.annotate({description: 'the source whose changes are undone, like "agent"'}),
+    ...tabIdField,
   }),
-  Schema.Struct({op: Schema.Literal('clear')}),
+  Schema.Struct({op: Schema.Literal('clear'), ...tabIdField}),
 ])
 
 type StandardInput = Extract<Tool.ValueSchema, {readonly '~standard': unknown}>
@@ -71,6 +83,11 @@ const toolFailure = (message: string) => Effect.fail(Tool.makeError({message}))
 
 const catalogFailure = (error: EvlogError) =>
   Effect.fail(Tool.makeError({message: error.message, error, metadata: {code: error.code, fix: error.fix}}))
+
+const withTabId = (inputSchema: Record<string, unknown>): Record<string, unknown> => {
+  const {properties} = inputSchema
+  return {...inputSchema, properties: {...(isFields(properties) ? properties : {}), ...tabIdProperty}}
+}
 
 const advertised = (inputSchema: Record<string, unknown>): StandardInput => {
   const standard = {
@@ -318,9 +335,19 @@ export const Plugin = {
     const remember = ({caller, callId}: {caller: string; callId: string}) =>
       Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId]))
 
-    const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
+    const exchange = ({
+      tool,
+      request,
+      context,
+      tabId,
+    }: {
+      tool: string
+      request: AgentRequest
+      context: Tool.Context
+      tabId: BrowserTabId | undefined
+    }) =>
       Effect.gen(function* () {
-        const tab = yield* context.tab.get()
+        const tab = yield* context.tab.get(tabId)
         const call: PendingCall = {
           requestId: crypto.randomUUID(),
           tabId: tab.id,
@@ -354,8 +381,18 @@ export const Plugin = {
         return {output: outcome.value, tabId: tab.id}
       }).pipe(Effect.scoped)
 
-    const run = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
-      exchange({tool, request, context}).pipe(
+    const run = ({
+      tool,
+      request,
+      context,
+      tabId,
+    }: {
+      tool: string
+      request: AgentRequest
+      context: Tool.Context
+      tabId: BrowserTabId | undefined
+    }) =>
+      exchange({tool, request, context, tabId}).pipe(
         Effect.timed,
         Effect.tap(([duration, answer]) =>
           Log.info('[agent] tool call', {
@@ -379,13 +416,16 @@ export const Plugin = {
 
     const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.Context}) =>
       Effect.gen(function* () {
-        const invalid = tool === 'act' ? malformed(input) : undefined
+        const named = NamedTab.safeParse(input ?? {})
+        if (!named.success) return yield* toolFailure(named.error.message)
+        const {tabId, ...asked} = named.data
+        const invalid = tool === 'act' ? malformed(asked) : undefined
         if (invalid !== undefined) return yield* catalogFailure(agentErrors.MALFORMED({explanation: invalid.message}))
         const caller = callerKey(context)
         if (tool !== 'snapshot') yield* remember({caller, callId: context.id})
         const own = (yield* Ref.get(ownCalls)).get(caller) ?? []
-        const request = yield* readRequest({name: tool, input, callId: context.id, own})
-        return yield* run({tool, request, context})
+        const request = yield* readRequest({name: tool, input: asked, callId: context.id, own})
+        return yield* run({tool, request, context, tabId})
       })
 
     yield* ctx.tool
@@ -399,7 +439,7 @@ export const Plugin = {
           editor.add({
             name: tool.name,
             description: tool.description,
-            input: advertised(tool.inputSchema),
+            input: advertised(withTabId(tool.inputSchema)),
             output: Schema.Json,
             options,
             execute: (input, context) => call({tool: tool.name, input, context}),
