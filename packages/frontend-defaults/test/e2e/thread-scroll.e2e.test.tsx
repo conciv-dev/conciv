@@ -304,8 +304,12 @@ describe('the thread ends where its last message ends', () => {
 
   test('a reply whose tool trace the reader folds stops at its last line', async ({task}) => {
     const answer = 'The scan found every match.'
+    const second = 'The second scan found every match too.'
+    const third = 'Nothing left to scan.'
     const engine = shellEngine(createFakeEngine({tokensPerSecond: 200}))
     engine.reply(...scanSteps(TRACE_STEPS), FakeLLM.text(answer))
+    engine.reply(...scanSteps(TRACE_STEPS), FakeLLM.text(second))
+    engine.reply(FakeLLM.text(third))
     await mountShell({engine})
     const latest = latestControl()
     const input = page.getByRole('textbox', {name: COMPOSER})
@@ -340,6 +344,32 @@ describe('the thread ends where its last message ends', () => {
         describeThread(`${task.name}: the reader folded the trace`, folded),
       ].join('\n'),
     ).toBeGreaterThan(MIN_FOLD_DROP)
+
+    await input.fill('scan the tree once more')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(askedBy('scan the tree once more')).toBeInTheDocument()
+    await watch.endWhenDrawn(second)
+    await watch.checkpoint()
+
+    const hoveredRow = page.getByRole('button', {name: new RegExp(`pass ${TRACE_STEPS - 1}`)}).last()
+    await userEvent.hover(hoveredRow)
+    await userEvent.hover(input)
+
+    await input.fill('that is enough scanning')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(askedBy('that is enough scanning')).toBeInTheDocument()
+    const strandedFrames = watchEmptyFrames(threadViewport())
+    await watch.endWhenDrawn(third)
+    await watch.checkpoint()
+    const strandedEmpty = strandedFrames.stop()
+
+    expect(strandedEmpty.length, describeEmptyFrames(strandedEmpty)).toBe(0)
+    await expect.element(actionBar()).toBeVisible()
+    expectEndOfThread({
+      label: `${task.name}: a hovered row moved under the glide`,
+      geometry: readThreadGeometry(),
+      latest,
+    })
   })
 
   test('a short session in a tall pane stops at its newest reply', async ({task}) => {
