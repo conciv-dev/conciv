@@ -9,6 +9,7 @@ export var BrowserTabsAnswer /* const */
 export var BrowserTabsChange /* const */
 export var HistoryCommand /* const */
 export var ListedBrowserTab /* const */
+export var ListedServer /* const */
 export var TabIdInput /* const */
 export var TabServer /* const */
 export var WIDGET_HISTORY_MAX_BYTES /* const */
