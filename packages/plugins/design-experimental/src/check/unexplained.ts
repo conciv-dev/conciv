@@ -8,6 +8,8 @@ const NOTHING = 0
 
 const VIOLATED: Delta['honoured'] = 'violated'
 
+const HELD: Delta['honoured'] = 'honoured'
+
 type Found = Omit<Unexplained, 'place' | 'pictures'>
 
 const UNNAMED =
@@ -18,6 +20,9 @@ const UNSTATED =
 
 const HONOURED =
   'this node differs although every statement the vocabulary makes about it was honoured, so what differs here is something none of those statements describes'
+
+const UNSCORED =
+  'this node differs and the vocabulary does state something about it at this width, but no statement about it was answered with a verdict here: either none was scored at all or what was scored was advisory, so nothing the vocabulary says about it is evidence either way'
 
 const sayItMoved = (input: {readonly dx: number; readonly dy: number}): string =>
   `the two crops of this node agree better ${String(Math.abs(input.dx))} across and ${String(Math.abs(input.dy))} down than where each sits, so what it draws is intact and displaced rather than wrong: the fault is in whatever moved it, and this node is not reported as a finding of its own`
@@ -42,14 +47,16 @@ const whatTheVocabularySays = (input: {
 }): Found['says'] | null => {
   const states = input.hints.filter((hint) => statedAbout({hint, design: input.design}))
   if (states.length === NOTHING) return 'unstated'
-  const violated = input.deltas.some(
-    (delta) => delta.honoured === VIOLATED && statedAbout({hint: delta.hint, design: input.design}),
-  )
-  return violated ? null : 'honoured'
+  const answered = input.deltas.filter((delta) => statedAbout({hint: delta.hint, design: input.design}))
+  if (answered.some((delta) => delta.honoured === VIOLATED)) return null
+  const held = new Set(answered.filter((delta) => delta.honoured === HELD).map((delta) => JSON.stringify(delta.hint)))
+  return answered.every((delta) => delta.honoured === HELD) && states.every((hint) => held.has(JSON.stringify(hint)))
+    ? 'honoured'
+    : 'unscored'
 }
 
 const sayWhy = (says: Found['says']): string =>
-  says === 'unnamed' ? UNNAMED : says === 'unstated' ? UNSTATED : HONOURED
+  says === 'unnamed' ? UNNAMED : says === 'unstated' ? UNSTATED : says === 'unscored' ? UNSCORED : HONOURED
 
 const unexplainedBy = (input: {
   readonly difference: LookedDifference
@@ -68,8 +75,8 @@ const unexplainedBy = (input: {
   const pair = input.pairs.find((one) => theSameNode(named(one), at))
   const counted = {pixels: pair?.pixels ?? NOTHING, differing: pair?.differing ?? NOTHING}
   if (at.design === null) return [{...stands, ...counted, says: 'unnamed', why: UNNAMED}]
-  const moved = readShift(pair)
-  if (moved !== null) return [{...stands, ...counted, says: 'moved', why: sayItMoved(moved)}]
+  const shift = readShift(pair)
+  if (shift.read === 'shifted') return [{...stands, ...counted, says: 'moved', why: sayItMoved(shift.by)}]
   const says = whatTheVocabularySays({design: at.design, hints: input.hints, deltas: input.deltas})
   return says === null ? [] : [{...stands, ...counted, says, why: sayWhy(says)}]
 }

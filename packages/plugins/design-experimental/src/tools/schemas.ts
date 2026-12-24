@@ -394,7 +394,7 @@ const PlacedAtSchema = z.discriminatedUnion('placed', [
 export type PlacedAt = z.infer<typeof PlacedAtSchema>
 
 export const PlacedKindSchema = z.enum(PlacedAtSchema.def.options.map((option) => option.shape.placed.value))
-export const UnexplainedSaysSchema = z.enum(['unstated', 'honoured', 'unnamed', 'moved'])
+export const UnexplainedSaysSchema = z.enum(['unstated', 'unscored', 'honoured', 'unnamed', 'moved'])
 
 const UnexplainedSchema = z.strictObject({
   design: RefSchema.nullable(),
@@ -418,6 +418,12 @@ const PixelEvidenceSchema = z.discriminatedUnion('saw', [
     pictures: PicturedSchema,
   }),
   z.strictObject({saw: z.literal('nothing'), pictures: PicturedSchema}),
+  z.strictObject({
+    saw: z.literal('unweighed'),
+    pixels: z.literal(0),
+    reason: z.string().min(1),
+    pictures: PicturedSchema,
+  }),
   z.strictObject({
     saw: z.literal('excluded'),
     excluded: z.number().int().positive(),
@@ -487,6 +493,10 @@ export type PairingBehind = z.infer<typeof PairingBehindSchema>
 
 const BySchema = z.strictObject({dx: z.number().int(), dy: z.number().int()})
 
+const UnreadShiftSchema = z.strictObject({node: RefSchema, reason: z.string().min(1)})
+
+export type UnreadShift = z.infer<typeof UnreadShiftSchema>
+
 export const DisplacedSchema = z.discriminatedUnion('moved', [
   z.strictObject({
     moved: z.literal('by'),
@@ -499,6 +509,7 @@ export const DisplacedSchema = z.discriminatedUnion('moved', [
     moved: z.literal('unattributed'),
     shifted: RefSchema,
     by: BySchema,
+    unread: z.array(UnreadShiftSchema).readonly(),
     why: z.string().min(1),
   }),
 ])
