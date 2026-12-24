@@ -71,7 +71,7 @@ describe('the agent reads the TanStack dev server', () => {
 })
 
 describe('the agent works with the TanStack plugin and no page open', () => {
-  test('the TanStack skill reaches the model, with no page open the page operations are not offered, and once a page is open a call that names no tab is refused with the open tab listed', async ({
+  test('the TanStack skill reaches the model, with no page open a page operation is refused with the dev server that holds no page, and once a page is open a call that names no tab is refused with the open tab listed', async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: [page]})
@@ -83,7 +83,7 @@ describe('the agent works with the TanStack plugin and no page open', () => {
     expect(request?.system.join('\n')).toContain('    <id>tanstack</id>')
 
     expect(await engine.session.tool('tanstack_router_state').failure({})).toMatchObject({
-      message: expect.stringContaining("'external_tanstack_router_state' is not defined"),
+      message: expect.stringContaining(`${engine.root} is running, and no browser page of it is open`),
     })
 
     const tab = BrowserTab.parse({
