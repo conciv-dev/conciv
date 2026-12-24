@@ -50,12 +50,6 @@ export const recorderErrors = /* @__PURE__ */ defineErrorCatalog('recorder', {
     message: ({captureId}: {captureId: string}) => `No active capture ${captureId}`,
     fix: 'Start a recording with recording_start and stop it with the captureId it returned.',
   },
-  NO_PAGE_OPEN: {
-    status: 409,
-    message: 'No app page with the widget is open on this dev server, so there is nothing to record',
-    why: 'A recording is the stream of the open page; the engine holds no browser page at all.',
-    fix: 'Ask the user to open the app page with the widget, then start the recording again.',
-  },
   NO_PAGE_CLIENT: {
     message: 'No page client attached within 5s; the app page with the widget must be open to record',
     fix: 'Open the app page with the widget, then start the recording again.',

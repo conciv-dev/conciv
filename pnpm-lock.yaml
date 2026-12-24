@@ -4654,6 +4654,9 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
+      '@conciv/types':
+        specifier: workspace:^
+        version: link:../../types
       '@internal/frontend-app-api':
         specifier: workspace:*
         version: link:../../frontend-app-api
