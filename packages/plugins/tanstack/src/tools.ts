@@ -38,7 +38,7 @@ const UNTRUSTED = {type: 'text' as const, text: UNTRUSTED_NOTE}
 
 export type Options = {readonly bundlerWaitMs: number}
 
-type Call = {readonly input: {readonly tabId?: BrowserTabId}; readonly tool: Tool.CallContext}
+type Call = {readonly input: {readonly tabId?: BrowserTabId}; readonly tool: Tool.Context}
 
 type Capabilities = Effect.Success<ReturnType<typeof capabilities>>
 

@@ -110,7 +110,7 @@ export function designGetTool(input: {
   return tool
 }
 
-function probeRoute(input: {readonly page: DesignPageShape; readonly context: Tool.CallContext}) {
+function probeRoute(input: {readonly page: DesignPageShape; readonly context: Tool.Context}) {
   const {page, context} = input
   return context.tab.get().pipe(
     Effect.flatMap((tab) => page.route({sessionId: context.sessionId, tabId: tab.id})),
