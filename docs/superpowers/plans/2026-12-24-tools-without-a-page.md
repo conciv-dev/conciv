@@ -4,7 +4,7 @@
 
 **Goal:** A run that names no browser tab reaches every conciv tool that works off the dev server, and a tool that needs a page refuses by asking for one, naming the server, its address and what to do.
 
-**Architecture:** The `inTab` option and the platform's schema injection are deleted. A page tool declares a required `tabId` in its own input and resolves it with `ctx.browserTabs.get(tabId)`, which resolves, marks the act and raises the refusals. The engine stops sweeping every capability's `execute` into a `NO_TAB` throw for an unnamed run, and consents such a run like a named one. The tab list names each tab's server and the caller's own tab, and the hub's answer names every server it reached with the address to open.
+**Architecture:** The `inTab` option, the platform's schema injection and `placed` are deleted. A page tool declares an optional `tabId` in its own input and calls `tool.tab.get(input.tabId)`, which is the gate: it falls back to the call's own tab, never to the tab the user last looked at, marks the act, and raises the refusal that names the server and its address. The field stays optional so validation never preempts the refusal — a required field fails as "tabId: Required", which is the same unhelpful answer the issue reports. The engine stops sweeping every capability's `execute` into a `NO_TAB` throw for an unnamed run, and consents such a run like a named one. The tab list names each tab's server and the caller's own tab, and the hub's answer names every server it reached with the address to open.
 
 **Tech Stack:** TypeScript, Effect 4.1.5 (engine only), zod 4, vitest, oxlint/oxfmt, turbo, pnpm.
 
@@ -47,7 +47,7 @@
 | `packages/backend-app-api/src/core/tool.ts`, `core/tool/runtime.ts`       | Deletes `placed`'s injection and strip; `Tool.Options` loses `inTab`.                                   |
 | `packages/protocol/src/schema/tool.ts`                                    | `Tool.Options` and `Tool.Context` without `inTab`/`tab`.                                                |
 | `packages/protocol/src/schema/browser-tab.ts`                             | `BrowserTab` names its server; `BrowserTabList` names the caller's tab.                                 |
-| `packages/plugins/{page,tanstack,viewport,design,recorder}/src/**`        | Each page tool declares a required `tabId` and calls `get`.                                             |
+| `packages/plugins/{page,tanstack,viewport,design,recorder}/src/**`        | Each page tool declares an optional `tabId` and calls `tool.tab.get`.                                   |
 | `packages/backend-defaults/src/engine/runtime/tool-catalog.ts`            | Stops sweeping capabilities into a throw.                                                               |
 | `packages/backend-defaults/src/engine/api/call-session.ts`                | Consents an unnamed run like a named one.                                                               |
 | `packages/backend-defaults/src/engine/api/tab-rows.ts`                    | Rows carry their server and address.                                                                    |
@@ -66,7 +66,7 @@ Order: Task 1 (texts) → Task 2 (addresses) → Task 3 (`get`) → Task 4 (refu
 
 **Interfaces:**
 
-- Produces: `aiErrors.NO_PAGE_OPEN({root, address})`, `aiErrors.TAB_NOT_NAMED({tabs})`, and `export const NO_PAGE_OPEN_GUIDANCE: string`. `address` is `string | null`; a null address omits the address sentence and keeps the root sentence.
+- Produces: `aiErrors.NO_PAGE_OPEN({root, address})`, `aiErrors.TAB_NOT_NAMED({tabs})`, and `export const NO_PAGE_OPEN_GUIDANCE: string`, which is the entry's own `fix` (`fix: NO_PAGE_OPEN_GUIDANCE`), so the sentences exist once and the hub imports the string without building an error to read it off. `address` is `string | null`; a null address omits the address sentence and keeps the root sentence.
 - `aiErrors.NO_TAB` is deleted; `TAB_NOT_OPEN` and `TAB_NOT_AUTHORIZED` are unchanged.
 
 - [ ] **Step 1: Write the failing tests**
@@ -97,7 +97,7 @@ Expected: FAIL, `NO_PAGE_OPEN` is not a function.
 
 - [ ] **Step 3: Add the three entries to the catalog**
 
-In `defineErrorCatalog('ai', …)`: `NO_PAGE_OPEN` status 409, message a function of `{root, address}`, `why` and `fix` stating that a dev server is running and a page must be opened; `TAB_NOT_NAMED` status 409, message a function of `{tabs}`. Export `NO_PAGE_OPEN_GUIDANCE` as the agent-facing sentences the hub's listing repeats. Delete `NO_TAB`.
+In `defineErrorCatalog('ai', …)`: `NO_PAGE_OPEN` status 409, message a function of `{root, address}`, `why` stating that a dev server is running with no page open, and `fix: NO_PAGE_OPEN_GUIDANCE`; `TAB_NOT_NAMED` status 409, message a function of `{tabs}`. Export `NO_PAGE_OPEN_GUIDANCE` as the agent-facing sentences the hub's listing repeats. Delete `NO_TAB`.
 
 - [ ] **Step 4: Run the tests and the type check**
 
@@ -159,7 +159,7 @@ git commit -m "feat(backend-plugin-api): a plugin can read the dev server addres
 
 ---
 
-### Task 3: `browserTabs.get`, the one accessor
+### Task 3: `tool.tab.get`, the one accessor
 
 **Files:**
 
@@ -169,7 +169,9 @@ git commit -m "feat(backend-plugin-api): a plugin can read the dev server addres
 **Interfaces:**
 
 - Consumes: `Tab.Service` (`backend-app-api/src/core/tab.ts`), `BundlerDomain.urls` from Task 2, the refusals from Task 1.
-- Produces: `BrowserTabDomain.get: (tabId: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>`. It resolves the tab, marks it acted on with `tabs.act({callId, tabId, sessionId, client})` — the call `placed` makes today at `core/tool.ts:92` — and fails `TAB_NOT_OPEN`, `TAB_NOT_AUTHORIZED` or `NO_PAGE_OPEN` per Task 4. `byId` stays as the plain lookup that does not act.
+- Produces: `Tool.Context.tab: {get: (tabId?: BrowserTabId) => Effect.Effect<BrowserTab, Error>}`, replacing today's `Tool.Context.tab?: BrowserTab`. It hangs off the **call** context, beside `permission.assert`, because it needs `callId`, `sessionId`, `client` and `browserTabId`, which only a call has.
+- `get(tabId)` resolves `tabId ?? context.browserTabId`, marks the act with `tabs.act({callId, tabId, sessionId, client})` — the call `placed` makes today at `core/tool.ts:92` — and never falls back to `tabs.latest()`. `browserTabs.byId` stays as the plain lookup that does not act.
+- The in-page caller needs no change: `router.ts:78` resolves its tab from its own socket, `delivery.ts:127` puts it on the turn and `turn.ts:332` hands it to the call, so `context.browserTabId` is already its tab. `tabs.latest()` served only callers with no socket — the hub, the inbox wake and the abandoned-run sweep — and for the last two no page tool is in flight.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -177,7 +179,7 @@ git commit -m "feat(backend-plugin-api): a plugin can read the dev server addres
 it('resolves an open tab and marks it acted on', async () => {
   await using engine = await startEngine({})
   const page = await engine.openPage()
-  expect(await engine.plugin.browserTabs.get(page.tabId)).toMatchObject({id: page.tabId})
+  expect(await engine.session.tool('toolbox_click').call({tabId: page.tabId})).toMatchObject({tab: page.tabId})
   expect(await engine.acting(page.tabId)).toBe(true)
 })
 ```
@@ -189,7 +191,7 @@ Expected: FAIL, `get` is not a function.
 
 - [ ] **Step 3: Implement `get` on the domain**
 
-The resolution and the act move out of `core/tool.ts`'s `placed` into one function in `core/tab.ts` that `get` calls, so there is one place a tab is resolved. `placed` is deleted in Task 7.
+The resolution and the act move out of `placed` into one function in the Tool service layer that `get` calls, so there is one place a tab is resolved and `tabs.latest()` has no caller left. `placed` itself is deleted in Task 7.
 
 - [ ] **Step 4: Run the test**
 
@@ -222,20 +224,20 @@ git commit -m "feat(backend-plugin-api): a tool asks for its tab and the ask mar
 ```ts
 it('names the server and its address when no page is open', async () => {
   await using engine = await startEngine({bundler: fakeBridge({local: ['http://localhost:3000/'], network: []})})
-  await expect(engine.plugin.browserTabs.get(someTabId)).rejects.toThrow(/http:\/\/localhost:3000/)
+  await expect(engine.session.tool('toolbox_click').call({})).rejects.toThrow(/http:\/\/localhost:3000/)
 })
 
 it('carries the authorize line when the only page is unauthorized', async () => {
   await using engine = await startEngine({})
   await engine.openPageWithoutAuthorizing()
-  await expect(engine.plugin.browserTabs.get(someTabId)).rejects.toThrow(/6-digit code/)
+  await expect(engine.session.tool('toolbox_click').call({})).rejects.toThrow(/6-digit code/)
 })
 
 it('fails tab.not_open for a tab that closed since the list', async () => {
   await using engine = await startEngine({})
   const page = await engine.openPage()
   await page.close()
-  await expect(engine.plugin.browserTabs.get(page.tabId)).rejects.toThrow(/is not open/)
+  await expect(engine.session.tool('toolbox_click').call({tabId: page.tabId})).rejects.toThrow(/is not open/)
 })
 ```
 
@@ -272,7 +274,7 @@ git commit -m "fix(backend-app-api): a tab that cannot be resolved says which fa
 **Interfaces:**
 
 - Consumes: Task 3's `get`.
-- Produces: 57 tool inputs each carrying a required `tabId`. The field is one shared schema piece, `TabIdInput`, exported from `packages/protocol/src/schema/browser-tab.ts` so its brand and description are written once.
+- Produces: 57 tool inputs each carrying an optional `tabId`. The field is one shared schema piece, `TabIdInput`, exported from `packages/protocol/src/schema/browser-tab.ts` so its brand and description are written once. `TAB_ID_DESCRIPTION` (`core/tab.ts:13-15`) stops promising "leave it out for the visible tab the user focused last" and says "the page this call came from, when it came from one".
 
 - [ ] **Step 1: Write the failing test (one per plugin)**
 
@@ -294,7 +296,7 @@ Expected: FAIL — the call without `tabId` succeeds today, resolved behind the 
 
 - [ ] **Step 3: Declare the field and call `get`**
 
-Each page tool's `input` gains `tabId: TabIdInput`; its body replaces `tool.tab.id` with the tab from `ctx.browserTabs.get(input.tabId)`. `page_changes` (`page/src/tools.ts:159`), `tanstack_build_errors`, `tanstack_route_manifest` and `tanstack_server_fn_trace` are left alone; they reach no page.
+Each page tool's `input` gains `tabId: TabIdInput`; its body replaces `tool.tab.id` with the tab from `tool.tab.get(input.tabId)`, and its options lose `inTab: true`. `page_changes` (`page/src/tools.ts:159`), `tanstack_build_errors`, `tanstack_route_manifest` and `tanstack_server_fn_trace` are left alone; they reach no page.
 
 - [ ] **Step 4: Run the tests**
 
@@ -320,7 +322,7 @@ git commit -m "feat(plugins): a page tool asks for the tab it acts in"
 **Interfaces:**
 
 - Consumes: Task 3's `get`, Task 5's `TabIdInput`.
-- Produces: `design_check` and `recording_start` taking a required `tabId`; `design/src/check/page.ts` taking the tab from its caller instead of reading `ctx.browserTabs.list()[0]`.
+- Produces: `design_check` and `recording_start` taking an optional `tabId` and calling `tool.tab.get`; `design/src/check/page.ts` taking the tab from its caller instead of reading `ctx.browserTabs.list()[0]`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -342,7 +344,7 @@ Expected: FAIL — it measures `/one`, the first tab listed.
 
 - [ ] **Step 3: Thread the tab through**
 
-`design_check` resolves with `get` and passes the tab into `check/page.ts`, whose `served()` stops listing and picking. `design_get`, `design_status`, `design_query` and `design_components` are untouched. `recording_start` resolves with `get`; `stop`, `pull` and `get` are untouched.
+`design_check` resolves with `tool.tab.get(input.tabId)` and passes the tab into `check/page.ts`, whose `served()` stops listing and picking. `design_get`, `design_status`, `design_query` and `design_components` are untouched. `recording_start` resolves with `get`; `stop`, `pull` and `get` are untouched.
 
 - [ ] **Step 4: Run the tests**
 
@@ -404,7 +406,7 @@ Expected: FAIL with the `NO_TAB` text on the first two, and no card on the third
 
 - [ ] **Step 3: Delete the sweep, the flag and the injection**
 
-`outsideRunCapabilities` and `OUTSIDE_TOOL_CONTEXT` go; `engineCatalog` builds the catalog from the real capabilities, `askUi` excepted — asking the user happens in the panel of a page. `admitHub`'s `allow` becomes `kind === 'act' ? allow : allowed`. `placed`, `inTabInputJsonSchema`, `Tool.Options.inTab`, `Tool.Context.tab`, `Tool.TabContext` and `toolErrors.IN_TAB_INPUT_NOT_OBJECT` are deleted with their call sites. The `toolbox` fixture grows one pageless tool and one that asks for a tab.
+`outsideRunCapabilities` and `OUTSIDE_TOOL_CONTEXT` go; `engineCatalog` builds the catalog from the real capabilities, `askUi` excepted — asking the user happens in the panel of a page. `admitHub`'s `allow` becomes `kind === 'act' ? allow : allowed`. `placed`, `placement`, `inTabInputJsonSchema`, `Tool.Options.inTab`, `Tool.TabContext`, `tabs.latest()` and `toolErrors.IN_TAB_INPUT_NOT_OBJECT` are deleted with their call sites; `Tool.Context.tab` is now Task 3's accessor, not a `BrowserTab`. The call site at `core/tool.ts:150` loses its `flatMap` and calls `execute(tool, input, context)` directly. The `toolbox` fixture grows one pageless tool and one that asks for a tab.
 
 - [ ] **Step 4: Run the tests and the package gate**
 
