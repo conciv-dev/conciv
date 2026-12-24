@@ -94,6 +94,7 @@ import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
+import {devServerAddress} from '../core/tab/dev-server-address.js'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
@@ -1082,7 +1083,13 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     root: opts.cwd,
     instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
   }
-  const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost, unauthorized: trust.unauthorized.list}
+  const tabRowDeps: TabRowDeps = {
+    chat: chatDeps,
+    project,
+    pluginHost,
+    unauthorized: trust.unauthorized.list,
+    address: () => devServerAddress(opts.bridge),
+  }
   const mcp: McpVars['mcp'] = {
     codeRunner: (sessionId, publish, caller, capabilities) =>
       plane.codeRunner(sessionId, publish, caller, capabilities),

@@ -20,6 +20,7 @@ const TabRowSchema = z
     state: z.string().optional(),
     project: z.string().optional(),
     branch: z.string().optional(),
+    address: z.string().optional(),
   })
   .loose()
 
@@ -41,7 +42,14 @@ export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure
 
 type Unreachable = {root: string; error: string}
 
-type ServerRow = {root: string; project?: string; branch?: string; pages: number; unauthorized: number}
+type ServerRow = {
+  root: string
+  project?: string
+  branch?: string
+  address: string | null
+  pages: number
+  unauthorized: number
+}
 
 export type TabsListing = {tabs: TabRow[]; servers: ServerRow[]; unreachable: Unreachable[]; guidance?: string}
 
@@ -50,10 +58,12 @@ export const NO_PAGE_OPEN_GUIDANCE =
 
 export function serverRow(root: string, rows: readonly TabRow[]): ServerRow {
   const named = rows.find((row) => row.project !== undefined || row.branch !== undefined)
+  const placed = rows.find((row) => row.address !== undefined)
   return {
     root,
     ...(named?.project === undefined ? {} : {project: named.project}),
     ...(named?.branch === undefined ? {} : {branch: named.branch}),
+    address: placed?.address ?? null,
     pages: rows.filter((row) => row.tab !== undefined).length,
     unauthorized: rows.filter((row) => row.state === 'unauthorized').length,
   }

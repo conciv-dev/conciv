@@ -49,7 +49,7 @@ describe('the hub', () => {
   })
 
   const onlyServer = (pages: number, unauthorized: number) => [
-    expect.objectContaining({root: expect.any(String), pages, unauthorized}),
+    expect.objectContaining({root: expect.any(String), address: null, pages, unauthorized}),
   ]
 
   const ServerListingSchema = z.object({servers: z.tuple([z.object({root: z.string()}).loose()])})
@@ -289,7 +289,7 @@ describe('the hub', () => {
     })
   })
 
-  test('list_tabs names a dev server it reached whether or not a page of it is open: with none open it answers no tabs, that server holding no page, and what to do about it, and with the page open it still names the server and counts the page', async ({
+  test('list_tabs names a dev server it reached whether or not a page of it is open: with none open it answers no tabs, that server holding no page and no address to open it at, and what to do about it, and with the page open it still names the server and counts the page', async ({
     createEngine,
     hub,
   }) => {
@@ -300,7 +300,7 @@ describe('the hub', () => {
     const pageless = readText(await agent.callTool('list_tabs', {}))
     expect(pageless).toEqual({
       tabs: [],
-      servers: [{root: expect.any(String), pages: 0, unauthorized: 0}],
+      servers: [{root: expect.any(String), address: null, pages: 0, unauthorized: 0}],
       unreachable: [],
       guidance: NO_PAGE_OPEN_GUIDANCE,
     })

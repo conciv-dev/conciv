@@ -82,8 +82,8 @@ Run this from your project folder:
 npx @conciv/cli tools tabs
 ```
 
-Your tab is listed, with the page it shows, next to `servers`: every dev server the command reached, with the pages it
-holds. This output leaves out the project's folder, branch and last-active time:
+Your tab is listed, with the page it shows, next to `servers`: every dev server the command reached, with the address to
+open it at and the pages it holds. This output leaves out the project's folder, branch and last-active time:
 
 ```json title="Output"
 {
@@ -103,6 +103,7 @@ holds. This output leaves out the project's folder, branch and last-active time:
       {
         "root": "/Users/you/code/tanstack-start-example",
         "project": "tanstack-start-example",
+        "address": "http://localhost:3462/",
         "pages": 1,
         "unauthorized": 0
       }
@@ -255,10 +256,11 @@ By default an outside agent can use any open tab with no card. To make it ask fi
   </Accordion>
   <Accordion title="No tab, or a page tool is missing">
     `tools tabs` prints no tabs when no tab has the panel open, and still names the dev server it reached, so a server
-    with no page open does not read like no server at all. The answer also says what to do about it, in `guidance`:
+    with no page open does not read like no server at all. The address comes from the pages it holds, so it reads
+    `null` while none is open. The answer also says what to do about it, in `guidance`:
 
     ```json title="Output"
-    {"ok":true,"data":{"tabs":[],"servers":[{"root":"/Users/you/code/tanstack-start-example","pages":0,"unauthorized":0}],"unreachable":[],"guidance":"No page is open on these dev servers. …"}}
+    {"ok":true,"data":{"tabs":[],"servers":[{"root":"/Users/you/code/tanstack-start-example","address":null,"pages":0,"unauthorized":0}],"unreachable":[],"guidance":"No page is open on these dev servers. …"}}
     ```
 
     Page tools exist only while a tab is open, so a page call fails too:

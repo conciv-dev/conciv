@@ -57,6 +57,18 @@ export type BrowserTab = z.infer<typeof BrowserTab>
 export const BrowserTabList = z.object({tabs: z.array(BrowserTab), focusedTabId: BrowserTabId.nullable()})
 export type BrowserTabList = z.infer<typeof BrowserTabList>
 
+export const TabServer = z.object({root: z.string().max(4_096), address: z.string().max(16_384).nullable()})
+export type TabServer = z.infer<typeof TabServer>
+
+export const ListedBrowserTab = BrowserTab.extend({server: TabServer})
+export type ListedBrowserTab = z.infer<typeof ListedBrowserTab>
+
+export const BrowserTabsAnswer = BrowserTabList.extend({
+  tabs: z.array(ListedBrowserTab),
+  callerTabId: BrowserTabId.nullable(),
+})
+export type BrowserTabsAnswer = z.infer<typeof BrowserTabsAnswer>
+
 export const BrowserTabsChange = z.object({version: z.number().int().nonnegative()})
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>
 
