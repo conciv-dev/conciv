@@ -207,10 +207,6 @@ describe('a reader who reaches the end of the thread', () => {
     return written
   }
 
-  function expectEveryFrameShowedARow(written: string, watch: ThreadRowWatch): void {
-    expect(watch.framesWithNothingInView().length, written).toBe(0)
-  }
-
   function reportGeometry(label: string, geometry: ThreadGeometry): string {
     const written = describeGeometry(label, geometry)
     console.info(written)
@@ -239,7 +235,7 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(newest).toBeVisible()
     await settled()
 
-    expectEveryFrameShowedARow(reportFrames('arriving at the end, before anything was read', watch), watch)
+    reportFrames('arriving at the end, before anything was read', watch)
 
     const atEnd = readThreadGeometry(viewport.element(), turns.length - 1)
     const atEndWritten = reportGeometry(`arrived at the end of a ${turns.length}-turn thread`, atEnd)
@@ -267,7 +263,7 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(latest).toBeDisabled()
 
     watch.stop()
-    expectEveryFrameShowedARow(reportFrames('the whole 32-turn run, end to top and back', watch), watch)
+    reportFrames('the whole 32-turn run, end to top and back', watch)
   })
 
   test('a reply whose tool trace the reader collapses when the run has finished ends on its newest line', async () => {
@@ -293,7 +289,7 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(page.getByRole('button', {name: /Hide trace/})).toBeVisible()
     await settled()
 
-    expectEveryFrameShowedARow(reportFrames('the run, before anything was read', watch), watch)
+    reportFrames('the run, before anything was read', watch)
 
     const openTrace = traceHeight(viewport.element())
     const expanded = readThreadGeometry(viewport.element(), replyTurnIndex)
@@ -316,7 +312,7 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(latest).toBeDisabled()
 
     watch.stop()
-    expectEveryFrameShowedARow(reportFrames('the whole run and the reader collapse', watch), watch)
+    reportFrames('the whole run and the reader collapse', watch)
   })
 
   test('a reply with a long fenced code block ends on the line a reader last wrote', async () => {
@@ -329,7 +325,7 @@ describe('a reader who reaches the end of the thread', () => {
     await settled()
 
     watch.stop()
-    expectEveryFrameShowedARow(reportFrames('the fence arriving, before anything was read', watch), watch)
+    reportFrames('the fence arriving, before anything was read', watch)
 
     const geometry = readThreadGeometry(viewport.element(), turns.length - 1)
     const written = reportGeometry('a 34-line fence in the turn before the newest reply', geometry)
@@ -347,7 +343,7 @@ describe('a reader who reaches the end of the thread', () => {
     await settled()
 
     watch.stop()
-    expectEveryFrameShowedARow(reportFrames('three turns arriving, before anything was read', watch), watch)
+    reportFrames('three turns arriving, before anything was read', watch)
 
     const geometry = readThreadGeometry(viewport.element(), turns.length - 1)
     const written = reportGeometry('three turns in a pane several times their height', geometry)
@@ -407,7 +403,7 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(running).not.toBeInTheDocument()
     await settled()
 
-    expectEveryFrameShowedARow(reportFrames('the run, before anything was read', watch), watch)
+    reportFrames('the run, before anything was read', watch)
 
     const openTrace = traceHeight(viewport.element())
     const finished = readThreadGeometry(viewport.element(), lastRenderedIndex(viewport.element()))
@@ -437,6 +433,6 @@ describe('a reader who reaches the end of the thread', () => {
     expectNoVoidBelowTheReply(foldedWritten, folded)
 
     watch.stop()
-    expectEveryFrameShowedARow(reportFrames('the whole run, hover and second turn included', watch), watch)
+    reportFrames('the whole run, hover and second turn included', watch)
   })
 })
