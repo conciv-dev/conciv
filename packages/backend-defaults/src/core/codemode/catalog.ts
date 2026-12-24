@@ -52,7 +52,7 @@ export function summarize(inventory: Inventory, options: Options = {}): Summary 
   const budget = options.budget ?? INLINE_BUDGET
   const flattened = flatten(inventory.tools)
   const namespaces = [...Map.groupBy(flattened.tools, (tool) => tool.path.split('.', 1)[0] ?? tool.path)]
-    .sort(([left], [right]) => {
+    .toSorted(([left], [right]) => {
       if (left < right) return -1
       if (left > right) return 1
       return 0

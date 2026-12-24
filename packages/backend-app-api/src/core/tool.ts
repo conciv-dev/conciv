@@ -280,7 +280,7 @@ export const layer = Layer.effect(
               entry.kind === 'tool' ? [{name: entry.name, error: entry.error}] : [],
             ),
             definitions: Array.from(direct)
-              .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+              .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
               .flatMap(([name]) => data.definitions.get(name) ?? []),
             execute: Effect.fnUntraced(function* (input: Parameters<Snapshot['execute']>[0]) {
               const context: Tool.Context = {

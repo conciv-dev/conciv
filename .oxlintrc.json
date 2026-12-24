@@ -247,6 +247,29 @@
   },
   "overrides": [
     {
+      "files": ["packages/backend-defaults/src/core/image/photon.ts"],
+      "rules": {"unicorn/require-post-message-target-origin": "off"}
+    },
+    {
+      "files": ["packages/test-utils/src/fakes/fake-channel.ts"],
+      "rules": {"no-unmodified-loop-condition": "off"}
+    },
+    {
+      "files": ["packages/plugins/page/test/e2e/page.e2e.test.tsx"],
+      "rules": {"react/iframe-missing-sandbox": "off"}
+    },
+    {
+      "files": ["packages/ui-kit-system/src/relative-time.tsx"],
+      "rules": {"solid/style-prop": "off"}
+    },
+    {
+      "files": [
+        "packages/frontend-defaults/src/app/page-host-provider.tsx",
+        "packages/ui-kit-chat/src/primitives/composer/composer-actions.tsx"
+      ],
+      "rules": {"solid/components-return-once": "off"}
+    },
+    {
       "files": ["apps/site/src/routes/__root.tsx"],
       "rules": {"conciv/no-suppress-hydration-warning": "off"}
     },
@@ -592,7 +615,8 @@
         "packages/react/**",
         "packages/preact/**",
         "packages/brand-react/**",
-        "apps/examples/tanstack-start/src/**"
+        "apps/examples/tanstack-start/src/**",
+        "apps/examples/nextjs-app/**"
       ],
       "rules": {
         "solid/jsx-no-duplicate-props": "off",
@@ -615,8 +639,8 @@
         "react/purity": "error",
         "react/globals": "error",
         "react/static-components": "error",
-        "react/hooks": "warn",
-        "react/capitalized-calls": "warn",
+        "react/hooks": "error",
+        "react/capitalized-calls": "off",
         "solid/self-closing-comp": "off"
       }
     },

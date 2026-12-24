@@ -128,7 +128,7 @@ const buildWordIndex = (texts: ReadonlyArray<Readonly<Record<SearchField, Readon
       {positions: Int32Array.from(posting.positions), weights: Float32Array.from(posting.weights)},
     ]),
   )
-  return {postings, documents: texts.length, words: [...postings.keys()].sort()}
+  return {postings, documents: texts.length, words: [...postings.keys()].toSorted()}
 }
 
 const prefixMatches = (words: WordIndex, term: string): Array<readonly [string, number]> => {
@@ -154,7 +154,7 @@ const rank = (
 ): Array<SearchEntry> => {
   const terms = searchWords(query)
   if (terms.length === 0)
-    return [...entries].sort((left, right) => compareText(left.description.path, right.description.path))
+    return [...entries].toSorted((left, right) => compareText(left.description.path, right.description.path))
   const allowed = entries === index ? undefined : new Set(entries.map((entry) => entry.position))
   const scores = new Map<number, number>()
   for (const term of terms) {
@@ -178,7 +178,7 @@ const rank = (
       const entry = index[position]
       return entry === undefined ? [] : [{entry, score: score * (1 + brevityBoost / Math.max(1, entry.nameLength))}]
     })
-    .sort(
+    .toSorted(
       (left, right) =>
         right.score - left.score || compareText(left.entry.description.path, right.entry.description.path),
     )

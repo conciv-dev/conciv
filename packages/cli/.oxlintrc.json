@@ -1,6 +1,12 @@
 {
   "extends": ["../../.oxlintrc.json"],
   "ignorePatterns": ["**/__snapshots__/**"],
+  "overrides": [
+    {
+      "files": ["**/src/hub.ts"],
+      "rules": {"unicorn/prefer-add-event-listener": "off"}
+    }
+  ],
   "rules": {
     "no-restricted-imports": [
       "error",
