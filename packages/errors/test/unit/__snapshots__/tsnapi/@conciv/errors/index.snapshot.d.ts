@@ -536,8 +536,9 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
   };
   readonly TAB_NOT_OPEN: {
     readonly status: 404;
-    readonly message: ({ tab }: {
+    readonly message: ({ tab, root }: {
       tab: string;
+      root?: string;
     }) => string;
     readonly why: "The tab closed, or it is open on another engine.";
     readonly fix: "Call list_tabs and pass the id of an open tab.";
