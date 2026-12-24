@@ -72,7 +72,8 @@ export const corpusMeasurer: Measurer = {
     if (played !== null)
       return browserMeasurer(recordedDoor(played.route, () => loadPlaygroundMeasurement(played))).read(input)
     const pair = livePairOfPage(input.page)
-    if (pair !== null) return browserMeasurer(recordedDoor(pair.route, () => loadLiveMeasurement(pair))).read(input)
+    if (pair !== null)
+      return browserMeasurer(recordedDoor(pair.route, (widths) => loadLiveMeasurement(pair, widths))).read(input)
     const nothing = nothingRead({widths: input.widths, instead: NO_WIDTH_INSTEAD, reason: UNRECORDED_ROUTE})
     return Effect.as(sayUnserved({route: input.page.route, unserved: nothing.unserved}), nothing)
   },

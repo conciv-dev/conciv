@@ -38,13 +38,28 @@ describe('the knob loop settles the recorded pair of a real design and a real pa
     if (PAIR === undefined) return
 
     const design = await Effect.runPromise(readLiveDesign(PAIR))
-    const said = await loadLiveMeasurement(PAIR)
+    const said = await loadLiveMeasurement(PAIR, [PAIR.stated])
     const designNodes = Object.keys(design.byKey).length
     const pageNodes = said.measured[NONE]?.dom.length ?? NONE
 
     expect(designNodes).toBeGreaterThan(NONE)
     expect(pageNodes).toBeGreaterThan(NONE)
     expect(said.measured.length).toBeGreaterThan(NONE)
+
+    const checked = await loadLiveMeasurement(PAIR, PAGE_WIDTHS)
+    const atPageWidths = await Effect.runPromise(
+      corpusMeasurer.read({
+        session: SessionId.make('ses_live_pair_checked'),
+        page: {route: PAIR.route, tab: CORPUS_TAB},
+        widths: PAGE_WIDTHS,
+        boundaries: [],
+        region: null,
+        deadline: GET_DEADLINE,
+      }),
+    )
+
+    expect(checked.measured.map((one) => one.width)).not.toEqual(said.measured.map((one) => one.width))
+    expect(atPageWidths.value.map((one) => one.width)).toEqual(checked.measured.map((one) => one.width))
 
     const config = await Effect.runPromise(readRunConfig({target: {route: PAIR.route, design: PAIR.design}}))
     const first = await runConfigured({config, directory: tempDir('design-live-pair-first-')})
@@ -58,7 +73,12 @@ describe('the knob loop settles the recorded pair of a real design and a real pa
     expect(first.unreached).toEqual([])
     expect(first.unread).toEqual([])
     expect(first.unserved).toEqual([{width: 768, instead: 1280, reason: expect.stringContaining('probes left to pin')}])
-    expect(first.unpairedLeft + first.edges).toBe(designNodes)
+    expect(first.pairedLeft + first.unpairedLeft).toBe(designNodes)
+    expect(first.unpairedLeft).toBeGreaterThanOrEqual(NONE)
+    expect(first.unpairedRight).toBeGreaterThanOrEqual(NONE)
+    expect(first.pairedLeft).toBeLessThanOrEqual(first.edges)
+    expect(first.pairedRight).toBe(pageNodes)
+    expect(first.edges).toBeGreaterThan(first.pairedLeft)
     expect(first.unpairedRight).toBe(NONE)
     expect(first.matched + first.tentative + first.lost + first.orphan).toBe(first.edges)
     expect(first.lost).toBe(NONE)

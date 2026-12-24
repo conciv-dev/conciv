@@ -13,7 +13,9 @@ export type LivePair = {
   readonly route: string
   readonly design: DesignRef
   readonly document: string
+  readonly stated: number
   readonly measure: string
+  readonly checked: string
 }
 
 export const LIVE_PAIRS: readonly LivePair[] = [
@@ -21,7 +23,9 @@ export const LIVE_PAIRS: readonly LivePair[] = [
     route: '/pricing',
     design: {file: 'YEMLsU38sLNpNXfJbUQmmj', node: '1:8'},
     document: 'pricing-live-figma-document.json',
+    stated: 390,
     measure: 'pricing-live-measure-get.json',
+    checked: 'pricing-live-measure-check.json',
   },
 ]
 
@@ -42,8 +46,8 @@ export const livePairOfPage = (page: PageRef): LivePair | null =>
 const loadLiveDocument = async (pair: LivePair): Promise<FigmaNodesDocument> =>
   FigmaNodesDocumentSchema.parse(await readJson(pair.document))
 
-export const loadLiveMeasurement = async (pair: LivePair): Promise<Measurement> =>
-  MeasurementSchema.parse(await readJson(pair.measure))
+export const loadLiveMeasurement = async (pair: LivePair, widths: readonly number[]): Promise<Measurement> =>
+  MeasurementSchema.parse(await readJson(widths.includes(pair.stated) ? pair.measure : pair.checked))
 
 export const readLiveDesign = (pair: LivePair): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.tryPromise({
