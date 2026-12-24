@@ -20,6 +20,7 @@ import {cliErrors} from '@conciv/errors'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {pendingAsks, permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
 import {BrowserTabId, CONCIV_SESSION_HEADER, createBrowserTabId} from '@conciv/types/chat-types'
+import {NO_PAGE_OPEN_GUIDANCE} from '../../src/engine-read.js'
 
 describe('the hub', () => {
   const BROWSER_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -43,8 +44,15 @@ describe('the hub', () => {
 
   const PageListingSchema = z.object({
     tabs: z.tuple([z.object({root: z.string()}).loose()]),
+    servers: z.tuple([z.object({root: z.string()}).loose()]),
     unreachable: z.array(z.unknown()),
   })
+
+  const onlyServer = (pages: number, unauthorized: number) => [
+    expect.objectContaining({root: expect.any(String), pages, unauthorized}),
+  ]
+
+  const ServerListingSchema = z.object({servers: z.tuple([z.object({root: z.string()}).loose()])})
 
   function readText(reply: unknown): unknown {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
@@ -153,9 +161,11 @@ describe('the hub', () => {
           instructions: 'Water plants before noon.',
         }),
       ],
+      servers: onlyServer(1, 0),
       unreachable: [],
     })
     expect(realpathSync(listed.tabs[0].root)).toBe(engine.root)
+    expect(realpathSync(listed.servers[0].root)).toBe(engine.root)
     const unpaired = browserClient(new URL(engine.address.apiBase).origin, {
       page: () => ({
         id: PRICING_TAB,
@@ -174,6 +184,7 @@ describe('the hub', () => {
     })
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, state: 'visible'}), unauthorized],
+      servers: onlyServer(1, 1),
       unreachable: [],
     })
     const toolsTabs = await cli(['tools', 'tabs'], {engine})
@@ -181,6 +192,7 @@ describe('the hub', () => {
       ok: true,
       data: {
         tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, state: 'visible'}), unauthorized],
+        servers: onlyServer(1, 1),
         unreachable: [],
       },
     })
@@ -249,6 +261,7 @@ describe('the hub', () => {
     const disconnected = expect.stringContaining('is disconnected from conciv')
     expect(readText(await opencode.callTool('list_tabs', {}))).toEqual({
       tabs: [],
+      servers: [],
       unreachable: [{root: expect.any(String), error: disconnected}],
     })
     expect(await opencode.callTool('discover_tools', {toolNames: ['shelf_label'], session})).toMatchObject({
@@ -273,6 +286,31 @@ describe('the hub', () => {
 
     expect(readText(await agent.callTool('wait_jobs', {jobs: [result.job], session}))).toEqual({
       jobs: [{job: result.job, status: 'completed', output: expect.stringContaining('fern is watered')}],
+    })
+  })
+
+  test('list_tabs names a dev server it reached whether or not a page of it is open: with none open it answers no tabs, that server holding no page, and what to do about it, and with the page open it still names the server and counts the page', async ({
+    createEngine,
+    hub,
+  }) => {
+    const engine = await createEngine(SHELF)
+    const {openWidget} = await openShelf(engine)
+    const agent = await hub(engine.home, 'claude')
+
+    const pageless = readText(await agent.callTool('list_tabs', {}))
+    expect(pageless).toEqual({
+      tabs: [],
+      servers: [{root: expect.any(String), pages: 0, unauthorized: 0}],
+      unreachable: [],
+      guidance: NO_PAGE_OPEN_GUIDANCE,
+    })
+    expect(realpathSync(ServerListingSchema.parse(pageless).servers[0].root)).toBe(engine.root)
+
+    await openWidget()
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, state: 'visible'})],
+      servers: onlyServer(1, 0),
+      unreachable: [],
     })
   })
 
@@ -312,6 +350,7 @@ describe('the hub', () => {
     const uninitialized = rawHub(engine.home)
     expect(readText(await uninitialized.request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
       tabs: [expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'})],
+      servers: onlyServer(1, 0),
       unreachable: [],
     })
     expect(uninitialized.heard()).toEqual([
@@ -329,6 +368,7 @@ describe('the hub', () => {
                 state: 'visible',
               }),
             ],
+            servers: onlyServer(1, 0),
             unreachable: [],
           },
         },
@@ -419,6 +459,7 @@ describe('the hub', () => {
         tabs: [
           expect.objectContaining({tab: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'}),
         ],
+        servers: onlyServer(1, 0),
         unreachable: [],
       },
     })
@@ -465,6 +506,7 @@ describe('the hub', () => {
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL + 1}))
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],
+      servers: [],
       unreachable: [{root: row.root, error: newer}],
     })
     expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], session})).toMatchObject({
@@ -480,6 +522,7 @@ describe('the hub', () => {
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL, mcpUrl: null}))
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],
+      servers: [],
       unreachable: [{root: row.root, error: cliErrors.NO_MCP_URL({root: row.root}).message}],
     })
     expect(await agent.callTool('execute_typescript', {typescriptCode: 'return 1'})).toMatchObject({
@@ -498,6 +541,7 @@ describe('the hub', () => {
     )
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],
+      servers: [],
       unreachable: [
         {
           root: row.root,
@@ -518,6 +562,7 @@ describe('the hub', () => {
     )
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],
+      servers: [],
       unreachable: [{root: row.root, error: expect.any(String)}],
     })
     const unread = await agent.callTool('discover_tools', {toolNames: ['shelf_label'], session})
