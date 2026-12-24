@@ -2,8 +2,9 @@ import {glob, readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {createGenerator} from 'unocss'
 import {describe, expect} from 'vitest'
-import {test} from '@conciv/backend-test-utils'
+import {browserClient, test} from '@conciv/backend-test-utils'
 import {TestLLM} from '@conciv/backend-test-utils'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import page from '@internal/plugin-page'
 import {listerPlugin} from '@internal/engine-kit'
 import pluginUnoConfig from '../../uno.config.js'
@@ -70,7 +71,7 @@ describe('the agent reads the TanStack dev server', () => {
 })
 
 describe('the agent works with the TanStack plugin and no page open', () => {
-  test('the TanStack skill reaches the model, and with no page open the page operations are not offered', async ({
+  test('the TanStack skill reaches the model, with no page open the page operations are not offered, and once a page is open a call that names no tab is refused with the open tab listed', async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: [page]})
@@ -83,6 +84,20 @@ describe('the agent works with the TanStack plugin and no page open', () => {
 
     expect(await engine.session.tool('tanstack_router_state').failure({})).toMatchObject({
       message: expect.stringContaining("'external_tanstack_router_state' is not defined"),
+    })
+
+    const tab = BrowserTab.parse({
+      id: 'tab_66666666-6666-4666-8666-666666666666',
+      url: 'http://localhost:5173/plants',
+      title: 'Plants',
+      focused: true,
+      visible: true,
+    })
+    const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
+    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
+    await shown.arrived
+    expect(await engine.session.tool('tanstack_router_state').failure({})).toMatchObject({
+      message: expect.stringContaining(tab.id),
     })
   })
 })

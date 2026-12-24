@@ -4,7 +4,7 @@ import {browserClient, type BrowserClient, type Engine} from '@conciv/backend-te
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {BrowserTabId} from '@conciv/types/chat-types'
 import {Command} from '@conciv/protocol/page'
-import type {BrowserTabActing} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabList, type BrowserTabActing} from '@conciv/protocol/schema/browser-tab'
 
 export const TAB = BrowserTabId.parse('tab_11111111-1111-4111-8111-111111111111')
 
@@ -18,6 +18,11 @@ export const SHOT = {
 const Asked = z.object({requestId: z.string()})
 
 export const REDACTED_URL = 'http://localhost:3000/checkout?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D'
+
+export async function openTab(engine: Pick<Engine, 'session'>): Promise<BrowserTabId> {
+  const listed = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({}))
+  return BrowserTabId.parse(listed.tabs[0]?.id)
+}
 
 export function widgetClient(engine: Pick<Engine, 'address'>): EngineClient {
   return makeRpcClient(engine.address.apiBase, {token: engine.address.token})

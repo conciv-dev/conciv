@@ -6,6 +6,7 @@ import type * as Permission from '@conciv/protocol/schema/permission'
 import * as Tool from '@conciv/protocol/schema/tool'
 import type * as Session from '@conciv/protocol/schema/session'
 import type {BrowserTabId} from '@conciv/types/chat-types'
+import {TabIdInput} from '@conciv/protocol/schema/browser-tab'
 import {SizeSchema, ViewportStateSchema, type Size, type ViewportState} from './rpc.js'
 
 const PERMISSION = 'viewport'
@@ -20,6 +21,7 @@ export type Dispatch = {
 }
 
 const SetInput = z.object({
+  tabId: TabIdInput,
   size: SizeSchema.nullable().describe(
     'the viewport size to show the page at, or null to show it at the real window size again',
   ),
@@ -30,12 +32,12 @@ function toolFailure(error: EvlogError) {
   return Effect.fail(Tool.toolError({message, error, metadata: {code: error.code, fix: error.fix}}))
 }
 
-function confirmed(size: Size | null, tool: Tool.TabContext) {
+function confirmed(tool: Tool.Context, target: {readonly size: Size | null; readonly tabId: BrowserTabId}) {
   return tool.permission.assert({
     action: PERMISSION,
     resources: ['*'],
     save: ['*'],
-    metadata: {tabId: tool.tab.id, ...(size === null ? {} : size)},
+    metadata: {tabId: target.tabId, ...(target.size === null ? {} : target.size)},
   })
 }
 
@@ -56,13 +58,13 @@ export const register = Effect.fn('ViewportTools.register')(function* (
         'Show the page at a viewport size, such as {width: 390, height: 844} for a phone, so it reflows as it would in a window that size. Pass size: null to put the page back at the real window size. The page keeps its state and its scroll position, and comes back at that size after a reload, until you or the user turn it off.',
       input: SetInput,
       output: ViewportStateSchema,
-      options: {namespace: PERMISSION, permission: PERMISSION, codemode: false, inTab: true},
-      execute: ({size}, tool) =>
-        confirmed(size, tool).pipe(
-          Effect.flatMap(() => page.set({sessionId: tool.sessionId, tabId: tool.tab.id}, size)),
-          Effect.map((output) => ({output})),
-          Effect.catchIf(EvlogError.isEvlogError, toolFailure),
-        ),
+      options: {namespace: PERMISSION, permission: PERMISSION, codemode: false},
+      execute: ({size, tabId}, tool) =>
+        Effect.gen(function* () {
+          const tab = yield* tool.tab.get(tabId)
+          yield* confirmed(tool, {size, tabId: tab.id})
+          return {output: yield* page.set({sessionId: tool.sessionId, tabId: tab.id}, size)}
+        }).pipe(Effect.catchIf(EvlogError.isEvlogError, toolFailure)),
     })
   })
 })
