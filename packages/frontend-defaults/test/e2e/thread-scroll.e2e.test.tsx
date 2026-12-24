@@ -192,7 +192,7 @@ describe('the thread ends where its last message ends', () => {
     })
   })
 
-  test('a reply whose tool trace collapses when the run ends stops at its last line', async ({task}) => {
+  test('a reply whose tool trace the reader folds stops at its last line', async ({task}) => {
     const scan = Array.from({length: 80}, (_, line) => `src/module-${line}/index.ts: ${line} matches`).join('\n')
     const answer = 'The scan found every match.'
     const engine = shellEngine(createFakeEngine({tokensPerSecond: 200}))
@@ -205,13 +205,21 @@ describe('the thread ends where its last message ends', () => {
     await userEvent.keyboard('{Enter}')
     await expect.element(askedBy('scan the tree and report')).toBeVisible()
     await expect.element(page.getByText(answer, {exact: true})).toBeVisible()
-    await expect.element(page.getByRole('button', {name: /Hide trace$/})).toBeVisible()
+    const openTrace = page.getByRole('button', {name: /Hide trace$/})
+    await expect.element(openTrace).toBeVisible()
     await expect.element(actionBar()).toBeVisible()
     const watch = watchCalm(task.name)
     await watch.checkpoint()
     await watch.endWhenDrawn(answer)
 
-    expectEndOfThread({label: `${task.name}: the trace collapsed`, geometry: readThreadGeometry(), latest})
+    expectEndOfThread({label: `${task.name}: the trace still open`, geometry: readThreadGeometry(), latest})
+
+    await openTrace.click()
+    await expect.element(page.getByRole('button', {name: /Show trace$/})).toBeVisible()
+    await watch.checkpoint()
+    await watch.endWhenDrawn(answer)
+
+    expectEndOfThread({label: `${task.name}: the reader folded the trace`, geometry: readThreadGeometry(), latest})
   })
 
   test('a short session in a tall pane stops at its newest reply', async ({task}) => {
