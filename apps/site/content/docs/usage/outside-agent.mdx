@@ -265,9 +265,10 @@ By default an outside agent can use any open tab with no card. To make it ask fi
     {"ok":true,"data":{"tabs":[],"servers":[{"root":"/Users/you/code/tanstack-start-example","address":"http://localhost:3462/","pages":0,"unauthorized":0}],"unreachable":[],"guidance":"Ask the user to open the app in a browser, …"}}
     ```
 
-    A server shows `"address": null` when no bundler is attached to it, and an older dev server that names no server
-    of its own falls back to the address its open pages carry: upgrade its `@conciv` packages to see one with no page
-    open.
+    A server shows `"address": null` when no bundler is attached to it, and an older dev server that answers no
+    server of its own is described from its open pages instead: upgrade its `@conciv` packages to see one with no
+    page open. When more than one server is listed, `guidance` also says that every call must name a tab or a
+    session, because conciv picks a server on its own only when exactly one is running.
 
     Page tools exist only while a tab is open, so a page call fails too:
 

@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import type {Project} from '@conciv/protocol'
-import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabList, ListedServer} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {aiErrors} from '@conciv/errors'
 import {readProject, type ProjectDeps} from '../lib/project.js'
@@ -54,6 +54,8 @@ type SessionRow = PlaceFields & {
 
 export type TabRow = UnauthorizedRow | PageRow | SessionRow
 
+export type TabRowsAnswer = {tabs: TabRow[]; server: ListedServer}
+
 function openTabs(deps: TabRowDeps): Promise<BrowserTabList> {
   return deps.pluginHost.runUnit(
     'tabs.list',
@@ -64,7 +66,7 @@ function openTabs(deps: TabRowDeps): Promise<BrowserTabList> {
 export async function readTabRows(
   deps: TabRowDeps,
   only: {tab?: BrowserTabId; session?: SessionId},
-): Promise<TabRow[]> {
+): Promise<TabRowsAnswer> {
   const {tab, session} = only
   const everything = tab === undefined && session === undefined
   const unauthorized = everything ? deps.unauthorized() : []
@@ -81,17 +83,33 @@ export async function readTabRows(
         )
   const project = await readProject(deps.project)
   const place: Place = {project, address: await deps.address()}
+  const server = listedServer(place, {pages: pages.length, unauthorized: unauthorized.length})
   const sessions = session === undefined ? [] : await sessionRow({deps, place, sessionId: session})
-  if (sessions.length === 0 && unauthorized.length === 0 && pages.length === 0) return []
-  return [
-    ...sessions,
-    ...pages.map((page) => openPageRow(place, page)),
-    ...unauthorized.map((page): UnauthorizedRow => ({
-      ...pageRow(place, {href: page.url, pageTitle: page.title}),
-      state: 'unauthorized',
-      authorize: aiErrors.TAB_NOT_AUTHORIZED({href: page.url}).fix ?? '',
-    })),
-  ]
+  if (sessions.length === 0 && unauthorized.length === 0 && pages.length === 0) return {tabs: [], server}
+  return {
+    tabs: [
+      ...sessions,
+      ...pages.map((page) => openPageRow(place, page)),
+      ...unauthorized.map((page): UnauthorizedRow => ({
+        ...pageRow(place, {href: page.url, pageTitle: page.title}),
+        state: 'unauthorized',
+        authorize: aiErrors.TAB_NOT_AUTHORIZED({href: page.url}).fix ?? '',
+      })),
+    ],
+    server,
+  }
+}
+
+function listedServer(place: Place, held: {pages: number; unauthorized: number}): ListedServer {
+  const {project, address} = place
+  return {
+    root: project.root,
+    ...(project.name === null ? {} : {project: project.name}),
+    ...(project.branch === null ? {} : {branch: project.branch}),
+    address,
+    pages: held.pages,
+    unauthorized: held.unauthorized,
+  }
 }
 
 function placeFields(place: Place): PlaceFields {

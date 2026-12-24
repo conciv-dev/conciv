@@ -1087,10 +1087,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     agentSession: async (ref) => (await ensureAgentRow(rows, ref)).id,
     anonymousSession: () => anonymousExternalRow(rows),
     engine: {harnessKind: rows.harnessKind, cwd: rows.cwd},
-    tabRows: async (only) => ({
-      tabs: await readTabRows(tabRowDeps, only),
-      server: {root: project.root, address: await tabRowDeps.address()},
-    }),
+    tabRows: (only) => readTabRows(tabRowDeps, only),
     tabOpen: (tabId) =>
       pluginHost.runUnit(
         'tabs.list',
