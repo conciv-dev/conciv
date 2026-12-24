@@ -200,6 +200,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '    keys: [...new Set(group.seen.map((departure) => departure.design.key))],',
       '    hint: group.seen[0].hint,',
       '    saw: group.seen[0].pixels.saw,',
+      '    evidence: group.seen[0].pixels,',
       '    pictures: group.seen[0].pixels.pictures,',
       '  })),',
       '  pairing: checked.pairing.read,',
@@ -353,7 +354,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   })
 
   describe('a pricing page whose headline is set in another typeface', () => {
-    test('one type cause is reported, at the headline and nowhere else, naming the face the design states and the face the page renders, and its pictures carry a difference image that is not an empty mask', async ({
+    test('one type cause is reported, at the headline and nowhere else, naming the face the design states and the face the page renders, and the pixel channel says it was blinded at that node rather than that it saw nothing', async ({
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildTypePricing})
@@ -371,8 +372,9 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         typeface: {states: {family: DESIGN_FACE}, asks: {renders: 'family', family: PAGE_FACE}},
       })
       expect(typed[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
-      expect(await differingPixels({held: checked.pictures, digest: readDifference(typed[0])})).toBeGreaterThan(NOTHING)
-      expect(typed[0]?.saw).toBe('differences')
+      expect(await differingPixels({held: checked.pictures, digest: readDifference(typed[0])})).toBe(NOTHING)
+      expect(typed[0]?.saw).toBe('excluded')
+      expect(typed[0]?.evidence).toMatchObject({saw: 'excluded', excluded: 32832, pixels: 0})
 
       const edges = await readEdges(journey)
       expect(edges.pagePerDesign[HEADLINE]).toEqual(expect.any(String))
