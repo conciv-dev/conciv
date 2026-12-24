@@ -958,16 +958,22 @@ describe('a code block in a streaming reply', () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     engine.reply(FakeLLM.partialText(`Here is the code.\n\n\`\`\`ts\n${codeLines(1, 30)}`))
+    const lines = engine.gate()
+    engine.reply(FakeLLM.partialText(codeLines(31, 40)))
     const closing = engine.gate()
-    engine.reply(FakeLLM.text(`${codeLines(31, 40)}\`\`\`\n\nThat is all.`))
+    engine.reply(FakeLLM.text('```\n\nThat is all.'))
     await mountShell({engine})
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Write the steps')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
-    await closing.started
+    await lines.started
     const code = page.getByRole('article', {name: 'Reply to: Write the steps'}).getByRole('group', {name: 'ts code'})
     await expect.element(code.getByText(codeLine(30))).toBeInViewport()
     await expect.element(code.getByText(codeLine(1))).not.toBeInViewport()
+
+    lines.release()
+    await closing.started
+    await expect.element(code.getByText(codeLine(40))).toBeInViewport()
 
     closing.release()
     await expect.element(page.getByText('That is all.')).toBeVisible()
