@@ -12,4 +12,5 @@ export var bundlerArtefacts /* const */
 export var engineArtefacts /* const */
 export var pageHalfArtefacts /* const */
 export var publishedOutDir /* const */
+export var widgetPackage /* const */
 // #endregion

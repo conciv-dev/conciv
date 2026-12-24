@@ -1,4 +1,4 @@
-import {existsSync, readFileSync, rmSync} from 'node:fs'
+import {existsSync, readdirSync, readFileSync, rmSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
@@ -19,13 +19,17 @@ import {
 } from './split/analyse.js'
 import type {Lang} from './split/lang.js'
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
-import {bundlerArtefacts, bundlerSpecifier, pageHalfArtefacts, publishedEnginePath} from '@conciv/types/plugin-layout'
+import {
+  bundlerArtefacts,
+  bundlerSpecifier,
+  pageHalfArtefacts,
+  publishedEnginePath,
+  widgetPackage,
+} from '@conciv/types/plugin-layout'
 
 export interface ExperimentalOptions {
   readonly entry?: string
   readonly outFile?: string
-  readonly halvesFor?: string
-  readonly halves?: boolean
 }
 
 const provided: readonly string[] = [...pluginSharedModules, ...pluginWindowModules]
@@ -426,18 +430,6 @@ interface Engine {
   readonly file: string
 }
 
-function borrowedEngine(halvesFor: string | undefined): Engine | undefined {
-  if (halvesFor === undefined) return undefined
-
-  const file = path.resolve(process.cwd(), halvesFor)
-  const code = readSource(file)
-
-  if (code === undefined)
-    throw new Error(`${halvesFor} names the definition to emit page halves for, and it is not there`)
-
-  return {code, file}
-}
-
 interface Halves {
   readonly page: string
   readonly shared: string
@@ -493,6 +485,96 @@ async function builtHalves(options: {
 function dropStaleHalves(outDir: string): void {
   for (const artefact of Object.keys(bundlerArtefacts) as (keyof typeof bundlerArtefacts)[])
     rmSync(halfFile(outDir, artefact), {force: true})
+}
+
+type Manifest = {
+  readonly name?: string
+  readonly conciv?: {readonly builtin?: boolean}
+  readonly dependencies?: Record<string, string>
+  readonly devDependencies?: Record<string, string>
+}
+
+const ManifestSchema = z.object({
+  name: z.string().optional(),
+  conciv: z.object({builtin: z.boolean().optional()}).loose().optional(),
+  dependencies: z.record(z.string(), z.string()).optional(),
+  devDependencies: z.record(z.string(), z.string()).optional(),
+})
+
+const DEFINITION_DIR = 'src'
+
+function readManifest(file: string): Manifest | undefined {
+  const text = readSource(file)
+
+  if (text === undefined) return undefined
+
+  const parsed = ManifestSchema.safeParse(parsedJson(text))
+
+  return parsed.success ? parsed.data : undefined
+}
+
+function declaredDependencies(manifest: Manifest): readonly string[] {
+  return [...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.devDependencies ?? {})]
+}
+
+function manifestOf(name: string, from: string): string | undefined {
+  try {
+    return createRequire(path.join(from, 'package.json')).resolve(`${name}/package.json`)
+  } catch {
+    return undefined
+  }
+}
+
+function builtinRoots(cwd: string): readonly string[] {
+  const manifest = readManifest(path.join(cwd, 'package.json'))
+
+  if (manifest === undefined) return []
+
+  return declaredDependencies(manifest).flatMap((name) => {
+    const file = manifestOf(name, cwd)
+    const found = file === undefined ? undefined : readManifest(file)
+
+    return found?.conciv?.builtin === true && file !== undefined ? [path.dirname(file)] : []
+  })
+}
+
+function definitionIn(root: string): Engine | undefined {
+  const directory = path.join(root, DEFINITION_DIR)
+
+  if (!existsSync(directory)) return undefined
+
+  for (const name of readdirSync(directory)) {
+    const file = path.join(directory, name)
+    const code = isScriptName(name) ? readSource(file) : undefined
+
+    if (code !== undefined && code.includes(MARKER) && declaresBundlerHook(code, readLang(file))) return {code, file}
+  }
+
+  return undefined
+}
+
+function isScriptName(name: string): boolean {
+  return ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'].includes(path.extname(name))
+}
+
+function isBuiltinPackage(cwd: string): boolean {
+  return readManifest(path.join(cwd, 'package.json'))?.conciv?.builtin === true
+}
+
+function carriesTheBuiltins(cwd: string): boolean {
+  return readManifest(path.join(cwd, 'package.json'))?.name === widgetPackage
+}
+
+function carriedBuiltin(cwd: string): Engine | undefined {
+  if (!carriesTheBuiltins(cwd)) return undefined
+
+  for (const root of builtinRoots(cwd)) {
+    const found = definitionIn(root)
+
+    if (found !== undefined) return found
+  }
+
+  return undefined
 }
 
 function emitPageHalves(context: UnpluginBuildContext, halves: Halves): void {
@@ -645,8 +727,6 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
   const entry = path.resolve(process.cwd(), options.entry ?? DEFAULT_ENTRY)
   const outFile = path.resolve(process.cwd(), options.outFile ?? DEFAULT_OUT_FILE)
   const found: {engine: Engine | undefined} = {engine: undefined}
-  const borrowed = borrowedEngine(options.halvesFor)
-  const emits = options.halves !== false
 
   return {
     name: 'conciv-experimental',
@@ -674,17 +754,19 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
       return lifted === undefined ? undefined : {code: lifted, map: null}
     },
     async buildEnd() {
-      const engine = borrowed ?? found.engine
+      const cwd = process.cwd()
+      const engine = found.engine ?? carriedBuiltin(cwd)
       const root = path.resolve(path.dirname(engine?.file ?? entry), '..')
       const outDir = path.dirname(outFile)
-      const halves = engine === undefined || !emits ? undefined : await builtHalves({root, outDir, engine})
+      const carried = isBuiltinPackage(cwd)
+      const halves = engine === undefined || carried ? undefined : await builtHalves({root, outDir, engine})
 
       if (halves === undefined) {
-        if (emits) dropStaleHalves(outDir)
-      } else if (borrowed === undefined) emitHalves(this, halves)
-      else emitPageHalves(this, halves)
+        if (!carried) dropStaleHalves(outDir)
+      } else if (carriesTheBuiltins(cwd)) emitPageHalves(this, halves)
+      else emitHalves(this, halves)
 
-      if (borrowed !== undefined || readSource(entry) === undefined) return
+      if (readSource(entry) === undefined) return
 
       emitBundle(this, await buildBundle({root, entry, outFile}, found.engine !== undefined), outFile)
     },

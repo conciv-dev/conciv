@@ -9,5 +9,5 @@ export default defineConfig({
   dts: true,
   unbundle: true,
   fixedExtension: false,
-  plugins: [solid(), experimental({halves: false})],
+  plugins: [solid(), experimental()],
 })

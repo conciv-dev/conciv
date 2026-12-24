@@ -1,3 +1,5 @@
+export const widgetPackage = '@conciv/app'
+
 export const publishedOutDir = 'dist'
 
 export const engineArtefacts = {

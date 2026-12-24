@@ -4,10 +4,8 @@ import {fileURLToPath} from 'node:url'
 import {log} from 'evlog'
 import {resolvePackageJSON} from 'pkg-types'
 import type {ConcivConfig} from '@conciv/types/config-types'
-import {bundlerArtefacts, publishedBundlerPath} from '@conciv/types/plugin-layout'
+import {bundlerArtefacts, publishedBundlerPath, widgetPackage} from '@conciv/types/plugin-layout'
 import {declaredEnforce, evaluatedAfter, type Enforce} from './hooks-order.js'
-
-const WIDGET_PACKAGE = '@conciv/app'
 
 const HOST_PACKAGE = '@conciv/it'
 
@@ -89,7 +87,7 @@ async function packageDirectory(name: string, url: string): Promise<string | und
 
 function besideThisPackage(): string | undefined {
   try {
-    return dirname(dirname(fileURLToPath(import.meta.resolve(WIDGET_PACKAGE))))
+    return dirname(dirname(fileURLToPath(import.meta.resolve(widgetPackage))))
   } catch {
     return undefined
   }
@@ -100,7 +98,7 @@ async function widgetDirectory(root: string): Promise<string | undefined> {
   const bases = host === undefined ? [root] : [root, host]
 
   for (const base of bases) {
-    const found = await packageDirectory(WIDGET_PACKAGE, base)
+    const found = await packageDirectory(widgetPackage, base)
 
     if (found !== undefined) return found
   }

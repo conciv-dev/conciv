@@ -30,4 +30,5 @@ export declare const pageHalfArtefacts: {
   readonly pageHalfInline: 'page-half.inline.js';
 };
 export declare const publishedOutDir: string;
+export declare const widgetPackage: string;
 // #endregion
