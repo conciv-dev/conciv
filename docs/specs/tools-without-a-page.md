@@ -1,85 +1,158 @@
 # Tools without a page
 
-CONCIV-275. An agent called `design_query({from: 'assets', ...})` — a tool that reads stored rows and needs no
+CONCIV-275. An agent called `design_query({from: 'assets', ...})` — a tool that reads stored rows and touches no
 browser page — through `execute_typescript` with neither `tab` nor `session`, and was refused with
 `ai.NO_TAB: pass tab to execute_typescript; list_tabs lists the open tabs`. One dev server was running and
-healthy; `list_tabs` answered `{"tabs":[],"unreachable":[]}`. Following the fix the error prescribed was
-impossible: with no page open there is no tab to pass, and the hub has no tool that lists sessions, so there is
-no `ses_...` to pass either.
+healthy; `list_tabs` answered `{"tabs":[],"unreachable":[]}`. The fix the error prescribed could not be followed:
+with no page open there is no tab to pass, and the hub has no tool that lists sessions, so there is no `ses_...`
+to pass either.
+
+## Why
+
+An agent working on a project is told to use conciv's tools instead of a scripted browser. The moment no page
+happens to be open, every one of those tools refuses, including the ones that read the store, the logs or the
+project's own files — and the refusal points at a page the agent cannot conjure. The agent's only way out is to
+leave the product and read the filesystem, which is what happened. This change makes the tools reachable when they
+can work, and makes the refusal, when a page is genuinely needed, say which dev server is running, where to open a
+page, and what can be done without one.
 
 ## What is actually true today
 
 - `list_tabs` did not lie. `listAllTabs` (`packages/cli/src/hub.ts:211`) fails with `NO_ENGINE_RUNNING` when no
-  engine is reachable, so an empty `tabs` with an empty `unreachable` already means _an engine answered and no
-  page is open_. It just never says so: `readTabRows` (`packages/backend-defaults/src/engine/api/tab-rows.ts:78`)
-  returns `[]` for a server with no page, and the server vanishes from the answer.
+  engine is reachable, so an empty `tabs` with an empty `unreachable` already means _an engine answered and no page
+  is open_. It never says so: `readTabRows` (`packages/backend-defaults/src/engine/api/tab-rows.ts:78`) returns `[]`
+  for a server with no page, and the server vanishes from the answer.
 - Two running servers was not the cause. Two usable engines answer `TAB_NEEDED` (`hub.ts:262`), not `NO_TAB`.
-  Exactly one engine was picked and that engine refused.
 - The refusal is not keyed on "no tab". It is keyed on **unnamed**: `outside: !named`, with
   `named = session !== undefined || browserTabId !== null` (`engine/api/call-session.ts:167-173`). An unnamed run
   gets `outsideRunCapabilities` (`engine/runtime/tool-catalog.ts:25`), which replaces `execute` with a throwing
   `noTab` on every capability that is not `direct: true` — page-driving, store-reading and log-reading alike.
-- That blanket is deliberate: `docs/specs/conciv-mcp-hub.md:294-305` says an unnamed run "only lists tabs"
-  because "it reads no page and changes nothing", and consent is asked on the first call that names a tab.
+- That blanket is deliberate: `docs/specs/conciv-mcp-hub.md:294-305` says an unnamed run "only lists tabs" because
+  "it reads no page and changes nothing", and consent is asked on the first call that names a tab.
+- Nothing pairs a tab with the dev server holding it. The hub's rows carry `root`, `project` and `branch`
+  (`tab-rows.ts:92-99`), but the sandbox's own `browser_tabs.list` answers `{id, url, title, focused, visible}`
+  (`protocol/src/schema/browser-tab.ts:49`) and names no server. A tab id is not scoped to its engine, which is why
+  two dev servers on one root make every `--tab` call fail with "open in 2 running conciv dev servers".
+- The engine can name the address of the app before any browser has ever connected: the vite bridge hands it
+  `urls: () => viteUrls(server)` from `server.resolvedUrls` (`packages/unplugin/src/vite-bridge.ts:15`), and
+  `core/vite.ts:217` already derives the allowed origins from it. The login banner's `Link:` line cannot help here —
+  it exists only once a browser has asked, being built from `requester.origin` (`engine-login.ts:95`).
 
-So the product has no way to reach a pageless tool while no page is open, and the refusal describes a condition
-("you did not pass a tab") that is not the one it checked ("this run names neither tab nor session").
+## Goals
+
+- A run that names no tab reaches every tool that can work without a page.
+- A tool that needs a page says so by asking for one, at the point it needs it.
+- Every refusal names what is running, what is missing and what to do about it, with an address where one exists.
+- An agent can tell, from one answer, which server holds which page and where to open a page if none is open.
+
+## Non-goals
+
+- A hub tool that lists sessions. Nothing needs to name a session to reach a pageless tool.
+- A "read-only" tool property. Consent, not a new declaration, is what guards a pageless write.
+- Opening a page on the agent's behalf.
+
+## Anti-goals
+
+- A second marker that a plugin author has to remember to keep truthful. The first one was `inTab`, and five of
+  eight plugins had it wrong.
+- A refusal that prescribes an action the caller cannot take. That is the defect in the report, and it must not
+  reappear one layer down as "this tool requires a tab id" thrown where no tab exists.
+
+## Approaches
+
+Three were considered, in this order, and the first two were dropped in conversation.
+
+1. **Refuse by the existing `inTab` option.** Smallest diff: `CodeCapability` carries `inTab`, the unnamed run
+   refuses those capabilities and allows the rest. Dropped because `inTab` is not a description of the tool — the
+   platform acts on it by _injecting_ a `tabId` into the tool's input schema, stripping it back off, resolving the
+   tab behind the tool's back and passing it as `context.tab` (`runtime.ts:167-181`, `tool.ts:85-94`). The tool is
+   served a field it never asked for, and the flag is a second thing to keep truthful. Two tools prove it cannot be
+   right: `whiteboard_canvas_export` needs the canvas for `format: 'png'` and not for `'json'`, and the canvas tools
+   wait on a session-keyed room, never a tab.
+2. **The tool declares `tabId` in its own input, optional, and the platform still resolves a default.** Keeps the
+   advance signal in `discover_tools` and changes no agent's habits. Dropped because an optional field that works
+   when omitted does not state "this needs a page", and the resolution still happens behind the tool.
+3. **Chosen: the tool asks, and the id is required.** A page tool declares `tabId` in its own input as a required
+   field and resolves it through `ctx.tab.get(input.tabId)`. No flag, no injection, no default. What makes the
+   requirement payable is that the answer an agent reads first — the tab list — tells it which tab is its own and
+   which server holds each one, so naming a tab is never guesswork.
 
 ## Decisions
 
-### D1. `inTab` is the declaration, and it is the only thing refused
+### D1. A page tool asks for its tab, and the id is required
 
-`Tool.Options.inTab` (`packages/protocol/src/schema/tool.ts:52-62`) already means "this tool runs in a browser
-tab": the platform resolves the tab, puts it on `context.tab`, and fails the call when there is none. That is
-exactly the property an unnamed run must refuse, so nothing new is invented to carry it.
-
-- `CodeCapability` grows `inTab?: true` beside `direct` and `pinned`; `codeModeCapabilities`
-  (`packages/backend-defaults/src/code-mode.ts:193`) sets it from `tool.options?.inTab`, which it already holds.
-- `outsideRunCapabilities` refuses a capability when, and only when, it is declared `inTab`. Every other
-  capability runs, with the session scope the unnamed run already resolves (`deps.sessionFor(null, nativeId)`),
-  through the same `withPluginTools(sessionId, …, null)` path a session-named run uses.
-- The built-in sandbox context stops lying too: `OUTSIDE_TOOL_CONTEXT` keeps `askUi` refusing, because asking
-  the user happens in the panel of a page, and lets `queryLogs` and `setLogLevel` through, because neither
-  touches a page.
+- `Tool.Options.inTab` goes, with `inTabInputJsonSchema`, the strip in `placement`, and
+  `toolErrors.IN_TAB_INPUT_NOT_OBJECT`, which exists only to police the injection.
+- A tool that reaches a page declares `tabId` in its own input schema, required, of the `BrowserTabId` type.
+- It resolves it with `ctx.tab.get(input.tabId)`. There is one accessor, not two: a lenient variant's only honest
+  caller was an in-page agent that could not name itself, and D3 removes that caller.
+- `ctx.tab.get` also marks the tab as acted on, which `placed` does today (`tool.ts:92`) and which drives the
+  widget's "an agent is acting here" state. A tool that only reads a tab says so by asking for it without acting;
+  the two are separate calls, not one call with a flag.
+- Nothing is refused up front for want of a page. The unnamed run offers every capability; a tool that needs a page
+  refuses from inside, through its own `get`. `whiteboard_canvas_export` asks inside its `png` branch and not its
+  `json` branch, and the canvas tools keep asserting a room, which is the fact they actually wait on.
 
 ### D2. An unnamed run is consented like a named one
 
-`admitHub` gates consent with `named && kind === 'act'`. The `named` term goes: `allow: kind === 'act' ? allow :
-allowed`. Consent follows the call, not the tab — the reason the unnamed run needed no card was that it could do
-nothing, and that stops being true here. `admitOutside` already runs with `browserTabId: null` for a
-session-named call, so the null-tab path is not new.
+`admitHub` gates consent with `named && kind === 'act'` (`call-session.ts:173-174`). The `named` term goes:
+`allow: kind === 'act' ? allow : allowed`. Consent follows the call, not the tab. The reason an unnamed run needed
+no card was that it could do nothing, and D1 ends that — a pageless tool can write. `admitOutside` already runs
+with `browserTabId: null` for a session-named call, so the null-tab path is not new.
 
-### D3. The refusal says what is running, what is missing, and what to do
+### D3. The tab list says which tab is yours and which server holds it
 
-`aiErrors.NO_TAB` becomes parametrised and is thrown by the engine, which knows its own facts: its root, the
-pages open on it, and the pages waiting to be authorized. It states, in one sentence each:
+- `BrowserTab` grows the server that holds it: its root and the address to open it at. The list already carries
+  `focusedTabId`; it gains the caller's own tab the same way, so an in-page agent can name itself rather than
+  guessing from `focused`, which is about where the user is looking.
+- The hub's `list_tabs` grows `servers`: every dev server it reached, with root, project and branch where known,
+  the address from the vite bridge, and the count of pages and unauthorized pages. A server with no page open is
+  listed, so "no page is open" stops looking like "nothing is running". A server the hub could not reach stays in
+  `unreachable` with its reason.
+- With a tab naming its server and a server naming its address, two dev servers on one root stop being fatal: the
+  caller can pair them itself.
 
-- that this dev server is running, and its root;
-- that no page of it is open — or that its only pages are unauthorized, carrying the `TAB_NOT_AUTHORIZED` fix
-  line verbatim;
-- what to do: open the app in a browser (the dev server's terminal prints the `Link:` line), then call
-  `list_tabs` and pass the tab;
-- that tools which need no page already run in this run, so a pageless call needs none of the above.
+### D4. Every refusal says what is running and what to do
 
-It no longer says "pass tab to execute_typescript" as though the caller forgot an argument.
+`ctx.tab.get` fails differently for the two cases that want opposite things from the agent, and the error says
+which:
 
-### D4. `list_tabs` names the servers it reached
+- **A tab was named and is not open** — `TAB_NOT_OPEN`, as today.
+- **No id was given** — name one of these tabs, listing them.
+- **No page is open at all** — this dev server is running, at this root; open the app at this address; then call
+  the tab list and name the tab. And: a tool that needs no page already runs in this run.
+- **A page is open but unauthorized** — the `TAB_NOT_AUTHORIZED` fix line verbatim.
 
-`TabsListing` grows `servers`, filled from the hub's own `engines.usable` (`hub.ts:166`), each with root,
-project and branch and the count of pages and unauthorized pages it holds. With a server up and no page open the
-answer reads `{"tabs":[],"servers":[{"root":"…","pages":0}],"unreachable":[]}`, and carries the same guidance as
-D3 when `tabs` is empty and `servers` is not. "No page is open" and "nothing is running" stop looking alike.
+`aiErrors.NO_TAB`'s current text — "pass tab to execute_typescript; list_tabs lists the open tabs" — is replaced by
+these. The same sentences serve the hub's answer, from one exported constant, so the two cannot drift.
 
-### D5. Every tool's declaration is made truthful
+### D5. Which tools ask for a page
 
-The split is only as honest as the declarations, and today they are not. `page`, `tanstack` and `viewport`
-declare `inTab`; `design`, `recorder`, `whiteboard`, `test-runner` and `ios` declare none, though `design_get`
-and `design_check` read a live page through their reader and `recorder` records one. Every plugin tool and every
-built-in sandbox tool is read for whether it reaches a page, and the ones that do declare `inTab: true`. A tool
-that reaches a page without declaring it would be offered to a pageless run and fail inside itself, which is the
-defect this change would otherwise introduce.
+From a read of all 99 tools across 8 plugins (lane `intab`, evidence in each row of its survey):
 
-## Not in scope
+- **`page`**: 43 of 44 operations pass `tabId: tool.tab.id` into `connection.run` (`page/src/tools.ts:86-94`).
+  `page_changes` reads the session journal (`tools.ts:159`) and asks for nothing.
+- **`tanstack`**: the 13 page operations go through `page.operate` (`tools.ts:115-122`). `build_errors`,
+  `route_manifest` and `server_fn_trace` read the dev server, a generated file and an engine buffer.
+- **`viewport`**: `viewport_set` resizes the user's own tab (`viewport/src/tools.ts:62`).
+- **`design`**: only `design_check`. `design_get` probes the route and already warns and measures `/` without one
+  (`design-get.ts:113-120`); `design_status`, `design_query` and `design_components` read the store.
+- **`recorder`**: `recording_start` fails `NO_PAGE_CLIENT` when no page attaches within 5s (`tools.ts:47-50`);
+  `stop`, `pull` and `get` read the engine-side ring and the saved recording.
+- **`whiteboard`**: the canvas tools need the open canvas panel, which they wait for as a session-keyed room, never
+  a tab (`canvas-tools.ts:103`, `:146-162`). They ask for a room, not a tab. `whiteboard_canvas_export` asks for one
+  only in its `png` branch (`canvas-tools.ts:305-308`).
+- **`test-runner`** and **`ios`**: none. A simulator is not a browser page.
 
-- No hub tool that lists sessions. D1 removes the need to name one.
-- No "read-only" declaration. Consent (D2) is what guards a pageless write, not a new tool property.
+One defect the survey found, fixed here because the input change lands on it: **`design_check` resolves a page that
+is never the call's.** `design/src/check/page.ts:47-51` takes the _first_ tab `ctx.browserTabs.list()` returns, so
+with two pages open it measures whichever the engine lists first, wherever the call came from. It takes `tabId` in
+its input like every other page tool.
+
+## Left to the builder
+
+- Where `ctx.tab` lives in the plugin API beside `ctx.browserTabs`, and whether `browserTabs.byId` survives as its
+  primitive or is replaced by it.
+- The shape of the server a tab names: whether a tab carries the server inline or an id into `servers`.
+- Whether the required `tabId` is spelled the same in all ~60 inputs through a shared schema piece, or written out
+  per tool.
