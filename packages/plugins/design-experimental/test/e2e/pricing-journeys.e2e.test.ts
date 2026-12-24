@@ -370,9 +370,9 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         kind: 'type',
         typeface: {states: {family: DESIGN_FACE}, asks: {renders: 'family', family: PAGE_FACE}},
       })
-      expect(typed[0]?.saw).toBe('differences')
       expect(typed[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
       expect(await differingPixels({held: checked.pictures, digest: readDifference(typed[0])})).toBeGreaterThan(NOTHING)
+      expect(typed[0]?.saw).toBe('differences')
 
       const edges = await readEdges(journey)
       expect(edges.pagePerDesign[HEADLINE]).toEqual(expect.any(String))
