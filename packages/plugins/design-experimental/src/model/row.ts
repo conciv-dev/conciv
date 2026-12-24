@@ -1,8 +1,22 @@
 import {z} from 'zod'
+import {HintKindSchema, HintSchema} from '../hints/hint.js'
+import {IntervalEdgeSchema} from '../page/intervals.js'
+import {
+  AnsweredSchema,
+  BecauseSchema,
+  DisplacedSchema,
+  HonouredSchema,
+  PairingBehindSchema,
+  PicturedKindSchema,
+  PlacedComponentSchema,
+  PlacedKindSchema,
+  SawSchema,
+  UnexplainedSaysSchema,
+} from '../tools/schemas.js'
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
 import {BandTestSchema, RevisionSchema} from './mapping.js'
+import {StandsSchema} from './check.js'
 import {RefSchema} from './ref.js'
-import {IntervalEdgeSchema} from '../page/intervals.js'
 
 const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
 
@@ -212,6 +226,130 @@ export const AssetFactsSchema = z.object({
 })
 
 export type AssetFacts = z.infer<typeof AssetFactsSchema>
+
+const CropColumns = ['pageDigest', 'designDigest', 'differenceDigest'] as const
+
+type ReadCrops = {
+  pictured: z.infer<typeof PicturedKindSchema>
+  pageDigest: string | null
+  designDigest: string | null
+  differenceDigest: string | null
+}
+
+const cropsMatchWhatWasPictured = (row: ReadCrops) => {
+  if (row.pictured === 'unread') return CropColumns.every((column) => row[column] === null)
+  const sides = row.pageDigest !== null && row.designDigest !== null
+  return row.pictured === 'crops' ? sides && row.differenceDigest !== null : sides && row.differenceDigest === null
+}
+
+const CROPS_MATCH_WHAT_WAS_PICTURED =
+  'a row that pictured crops names all three digests, one that pictured sides names the two it cut and no difference, and one that pictured nothing names none'
+
+type PlacedAtColumns = {
+  placed: z.infer<typeof PlacedKindSchema>
+  sourceFile: string | null
+  sourceLine: number | null
+  sourceColumn: number | null
+}
+
+const placeMatchesWhatWasPlaced = (row: PlacedAtColumns) =>
+  (row.placed === 'source') === (row.sourceFile !== null) &&
+  (row.sourceFile === null) === (row.sourceLine === null) &&
+  (row.sourceFile === null) === (row.sourceColumn === null)
+
+const PLACE_MATCHES_WHAT_WAS_PLACED =
+  'a row placed in source names the file, the line and the column it was placed at, and a row placed any other way names none of the three'
+
+const placeColumns = {
+  placed: PlacedKindSchema,
+  sourceFile: z.string().min(1).nullable(),
+  sourceLine: z.number().int().positive().nullable(),
+  sourceColumn: z.number().int().nonnegative().nullable(),
+  component: PlacedComponentSchema.nullable(),
+}
+
+const cropColumns = {
+  pictured: PicturedKindSchema,
+  pageDigest: z.string().min(1).nullable(),
+  designDigest: z.string().min(1).nullable(),
+  differenceDigest: z.string().min(1).nullable(),
+}
+
+const answerMatchesWhatWasAnswered = (row: {
+  answered: z.infer<typeof AnsweredSchema>
+  verdict: z.infer<typeof HonouredSchema> | null
+  because: z.infer<typeof BecauseSchema> | null
+  stands: z.infer<typeof StandsSchema> | null
+}) =>
+  row.answered === 'scored'
+    ? row.verdict !== null && row.stands !== null && row.because === null
+    : row.verdict === null && row.stands === null && row.because !== null
+
+const ANSWER_MATCHES_WHAT_WAS_ANSWERED =
+  'a finding the check scored carries the verdict and the doubt that reading stands on and no reason it is absent, and a finding it did not score carries the reason it is absent instead'
+
+export const FindingFactsSchema = z
+  .object({
+    seq: z.number().int(),
+    revision: RevisionSchema,
+    at: z.number().int(),
+    region: z.string().min(1),
+    statement: z.string().min(1),
+    cause: z.string().min(1),
+    kind: HintKindSchema,
+    states: z.record(z.string(), z.unknown()),
+    hint: HintSchema,
+    statedKey: z.string().min(1),
+    designKey: z.string().min(1),
+    pageKey: z.string().min(1).nullable(),
+    widthFrom: z.number().int().positive(),
+    widthTo: z.number().int().positive(),
+    widthFromEdge: IntervalEdgeSchema,
+    widthToEdge: IntervalEdgeSchema,
+    widths: z.array(z.number().int().nonnegative()).min(1).readonly(),
+    answered: AnsweredSchema,
+    verdict: HonouredSchema.nullable(),
+    because: BecauseSchema.nullable(),
+    stands: StandsSchema.nullable(),
+    observed: z.string().nullable(),
+    displaced: DisplacedSchema.nullable(),
+    pairing: PairingBehindSchema,
+    pageConfidence: z.number().nullable(),
+    pageMargin: z.number().nullable(),
+    saw: SawSchema,
+    ...placeColumns,
+    ...cropColumns,
+  })
+  .refine(answerMatchesWhatWasAnswered, ANSWER_MATCHES_WHAT_WAS_ANSWERED)
+  .refine(placeMatchesWhatWasPlaced, PLACE_MATCHES_WHAT_WAS_PLACED)
+  .refine(cropsMatchWhatWasPictured, CROPS_MATCH_WHAT_WAS_PICTURED)
+
+export type FindingFacts = z.infer<typeof FindingFactsSchema>
+
+export const UnexplainedFactsSchema = z
+  .object({
+    seq: z.number().int(),
+    revision: RevisionSchema,
+    at: z.number().int(),
+    region: z.string().min(1),
+    says: UnexplainedSaysSchema,
+    why: z.string().min(1),
+    designKey: z.string().min(1).nullable(),
+    pageKey: z.string().min(1).nullable(),
+    boxX: z.number(),
+    boxY: z.number(),
+    boxW: z.number(),
+    boxH: z.number(),
+    pixels: z.number().int().nonnegative(),
+    differing: z.number().int().nonnegative(),
+    expectedByChance: z.number(),
+    ...placeColumns,
+    ...cropColumns,
+  })
+  .refine(placeMatchesWhatWasPlaced, PLACE_MATCHES_WHAT_WAS_PLACED)
+  .refine(cropsMatchWhatWasPictured, CROPS_MATCH_WHAT_WAS_PICTURED)
+
+export type UnexplainedFacts = z.infer<typeof UnexplainedFactsSchema>
 
 export const OrderSchema = z.object({field: z.string().min(1), dir: z.enum(['asc', 'desc'])})
 

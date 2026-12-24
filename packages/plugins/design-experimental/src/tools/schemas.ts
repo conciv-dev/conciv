@@ -36,7 +36,7 @@ const SourcePlaceSchema = z.strictObject({
 
 export type SourcePlace = z.infer<typeof SourcePlaceSchema>
 
-const PlacedComponentSchema = z.discriminatedUnion('state', [
+export const PlacedComponentSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('named'),
     name: z.string().trim().min(1),
@@ -159,6 +159,8 @@ const PicturedSchema = z.discriminatedUnion('pictured', [
 ])
 
 export type Pictured = z.infer<typeof PicturedSchema>
+
+export const PicturedKindSchema = z.enum(PicturedSchema.def.options.map((option) => option.shape.pictured.value))
 
 const PicturesHeldSchema = z.discriminatedUnion('held', [
   z.strictObject({held: z.literal('folder'), folder: z.string().min(1), suffix: z.string().min(1)}),
@@ -390,6 +392,10 @@ const PlacedAtSchema = z.discriminatedUnion('placed', [
 ])
 
 export type PlacedAt = z.infer<typeof PlacedAtSchema>
+
+export const PlacedKindSchema = z.enum(PlacedAtSchema.def.options.map((option) => option.shape.placed.value))
+export const UnexplainedSaysSchema = z.enum(['unstated', 'honoured', 'unnamed', 'moved'])
+
 const UnexplainedSchema = z.strictObject({
   design: RefSchema.nullable(),
   target: RefSchema.nullable(),
@@ -397,7 +403,7 @@ const UnexplainedSchema = z.strictObject({
   pixels: z.number().int().nonnegative(),
   differing: z.number().int().nonnegative(),
   expectedByChance: z.number(),
-  says: z.enum(['unstated', 'honoured', 'unnamed', 'moved']),
+  says: UnexplainedSaysSchema,
   why: z.string().min(1),
   place: PlacedAtSchema,
   pictures: PicturedSchema,
@@ -417,19 +423,27 @@ const PixelEvidenceSchema = z.discriminatedUnion('saw', [
 
 export type PixelEvidence = z.infer<typeof PixelEvidenceSchema>
 
+export const SawSchema = z.enum(PixelEvidenceSchema.def.options.map((option) => option.shape.saw.value))
+
+export const HonouredSchema = z.enum(['honoured', 'violated', 'advisory'])
+
+export const BecauseSchema = z.enum(['untargeted', 'unpaired', 'unscored'])
+
 const SaidSchema = z.discriminatedUnion('answered', [
   z.strictObject({
     answered: z.literal('scored'),
     page: RefSchema,
     address: AddressSchema,
     stands: StandsSchema,
-    verdict: z.enum(['honoured', 'violated', 'advisory']),
+    verdict: HonouredSchema,
     observed: z.string().nullable(),
   }),
-  z.strictObject({answered: z.literal('absent'), because: z.enum(['untargeted', 'unpaired', 'unscored'])}),
+  z.strictObject({answered: z.literal('absent'), because: BecauseSchema}),
 ])
 
 export type Said = z.infer<typeof SaidSchema>
+
+export const AnsweredSchema = z.enum(SaidSchema.def.options.map((option) => option.shape.answered.value))
 
 const BallotsBehindSchema = z.strictObject({
   from: z.literal('ballots'),
@@ -457,7 +471,7 @@ const PairBehindSchema = z.discriminatedUnion('read', [
 
 export type PairBehind = z.infer<typeof PairBehindSchema>
 
-const PairingBehindSchema = z.strictObject({
+export const PairingBehindSchema = z.strictObject({
   page: PairBehindSchema.nullable(),
   source: PairBehindSchema.nullable(),
 })
@@ -466,7 +480,7 @@ export type PairingBehind = z.infer<typeof PairingBehindSchema>
 
 const BySchema = z.strictObject({dx: z.number().int(), dy: z.number().int()})
 
-const DisplacedSchema = z.discriminatedUnion('moved', [
+export const DisplacedSchema = z.discriminatedUnion('moved', [
   z.strictObject({
     moved: z.literal('by'),
     shifted: RefSchema,
@@ -502,10 +516,10 @@ export type Departure = z.infer<typeof DepartureSchema>
 const CauseAnswerSchema = z.discriminatedUnion('answered', [
   z.strictObject({
     answered: z.literal('scored'),
-    verdict: z.enum(['honoured', 'violated', 'advisory']),
+    verdict: HonouredSchema,
     observed: z.string().nullable(),
   }),
-  z.strictObject({answered: z.literal('absent'), because: z.enum(['untargeted', 'unpaired', 'unscored'])}),
+  z.strictObject({answered: z.literal('absent'), because: BecauseSchema}),
 ])
 
 const CauseSchema = z.strictObject({

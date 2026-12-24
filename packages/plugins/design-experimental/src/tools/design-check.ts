@@ -24,6 +24,7 @@ import {ImageStore} from '../services/images.js'
 import {PageShots} from '../services/page-shots.js'
 import {PageWidths} from '../services/page-widths.js'
 import {CheckScorer} from '../services/check-scorer.js'
+import type {Concluded} from '../store/findings.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
@@ -212,18 +213,22 @@ const readDeltas = (input: {
 const scoreRun = (input: {
   readonly store: MappingStore
   readonly target: MappingTarget
+  readonly region: string
   readonly mapping: Mapping | null
   readonly complete: boolean
   readonly deltas: readonly Delta[]
+  readonly concluded: Concluded
 }): Effect.Effect<Scored | null, DesignError> => {
   if (input.mapping === null) return Effect.succeed(null)
   const scored = readScored({mapping: input.mapping, complete: input.complete, deltas: input.deltas})
   return Effect.as(
     input.store.scored({
       ...input.target,
+      region: input.region,
       revision: input.mapping.revision,
       pairs: input.mapping.standings.length,
       scored: readRunScored(scored),
+      concluded: input.concluded,
     }),
     scored,
   )
@@ -425,7 +430,6 @@ export const designCheckTool = (input: {
         read: {design, held, readings: measured.value},
       })
       const pictures = yield* (yield* ImageStore).where
-      const scored = yield* scoreRun({store, target: {route: page.route, design}, mapping, complete, deltas})
       const violated = unionOfIntervals(intervals)
       const places = yield* readPlaces({
         hints: violated,
@@ -448,6 +452,17 @@ export const designCheckTool = (input: {
               pixels,
               dom: built,
             })
+      const grouped = groupedByCause(departures)
+      const regions = whatNothingExplains({pixels, intervals: perInterval, places, route: page.route})
+      const scored = yield* scoreRun({
+        store,
+        target: {route: page.route, design},
+        region: args.region.key,
+        mapping,
+        complete,
+        deltas,
+        concluded: {departures: grouped, unexplained: regions},
+      })
       const pairing = yield* readPairing({
         store,
         target: {route: page.route, design},
@@ -459,8 +474,8 @@ export const designCheckTool = (input: {
         pairing,
         hints: [...violated],
         addressed: [...addressedBy(deltas)],
-        departures: [...groupedByCause(departures)],
-        unexplained: [...whatNothingExplains({pixels, intervals: perInterval, places, route: page.route})],
+        departures: [...grouped],
+        unexplained: [...regions],
         unexpressible: [...unexpressible],
         intervals: [...intervals],
         places: [...places],
