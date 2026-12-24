@@ -137,7 +137,8 @@ export const register = Effect.fn('TanstackTools.register')(function* (
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
       name: 'tanstack',
-      description: "The running TanStack app's dev server: build errors, the route manifest and server-function calls.",
+      description:
+        'The running TanStack app: build_errors, route_manifest and server_fn_trace read its dev server with no page open; the rest read or drive the app in one browser tab of the session, which they take as tabId.',
     })
     editor.add({
       name: 'build_errors',
