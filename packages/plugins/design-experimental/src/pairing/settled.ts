@@ -43,6 +43,9 @@ const readAncestors = (lineage: Lineage, key: string): readonly string[] => {
   return line
 }
 
+export const sitsUnder = (input: {readonly lineage: Lineage; readonly key: string; readonly over: string}): boolean =>
+  readAncestors(input.lineage, input.key).includes(input.over)
+
 export const readSettled = (input: {
   readonly left: Lineage
   readonly right: Lineage
