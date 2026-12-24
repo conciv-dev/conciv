@@ -78,15 +78,29 @@ const authoredBy = (declaration: Declaration): Authored => {
 
 export type Built = {readonly growth: GrowthWord; readonly authored: Authored}
 
-export const readBuiltGrowth = (input: {readonly style: CssomNode | null; readonly axis: SizeAxis}): Built | null => {
+export type Unrecognised = {readonly unrecognised: string; readonly authored: Authored}
+
+export type StatedGrowth = Built | Unrecognised
+
+export const statesAGrowthWord = (stated: StatedGrowth): stated is Built => 'growth' in stated
+
+export const readStatedGrowth = (input: {
+  readonly style: CssomNode | null
+  readonly axis: SizeAxis
+}): StatedGrowth | null => {
   const properties = PROPERTIES_OF_AXIS[input.axis]
-  const stated = (input.style?.declarations ?? []).filter(
-    (declaration) => properties.includes(declaration.property) && readWord(declaration.value) !== null,
-  )
+  const stated = (input.style?.declarations ?? []).filter((declaration) => properties.includes(declaration.property))
   const won = stated.reduce<Declaration | null>(
     (held, declaration) => (held === null || outranks(declaration, held) ? declaration : held),
     null,
   )
-  const growth = won === null ? null : readWord(won.value)
-  return won === null || growth === null ? null : {growth, authored: authoredBy(won)}
+  if (won === null) return null
+  const authored = authoredBy(won)
+  const growth = readWord(won.value)
+  return growth === null ? {unrecognised: won.value.trim(), authored} : {growth, authored}
+}
+
+export const readBuiltGrowth = (input: {readonly style: CssomNode | null; readonly axis: SizeAxis}): Built | null => {
+  const stated = readStatedGrowth(input)
+  return stated === null || !statesAGrowthWord(stated) ? null : stated
 }
