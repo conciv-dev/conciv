@@ -93,6 +93,13 @@ Three were considered, in this order, and the first two were dropped in conversa
 - `tool.tab.get` also marks the tab as acted on, which `placed` does today (`tool.ts:92`) and which drives the
   widget's "an agent is acting here" state. A tool that only reads a tab says so by asking for it without acting;
   the two are separate calls, not one call with a flag.
+- Deleting `tabs.latest()` changes behaviour for every caller that is not the page itself, which is the point and is
+  worth stating. A turn the inbox wake starts (`index.ts:246`) and one the abandoned-run sweep ends
+  (`chat-server.ts:407`) both carry `browserTabId: null`, as does a hub call that names a session but no tab. On the
+  old path those reached whichever page the user was last looking at. They are now refused, with the refusal naming
+  the open pages or the server, and the agent names a tab. Measured consequence: three `page.e2e` journeys were
+  passing on that guess and had to name their tab — they drive the agent through the test kit's own rpc client,
+  which is not a registered page, so `callerPage` answers null for them where a real panel's socket answers its tab.
 - Nothing is refused up front for want of a page. The unnamed run offers every capability; a tool that needs a page
   refuses from inside, through its own `get`. `whiteboard_canvas_export` asks inside its `png` branch and not its
   `json` branch, and the canvas tools keep asserting a room, which is the fact they actually wait on.
