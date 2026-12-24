@@ -97,6 +97,8 @@ const harvestReading = (nodes: readonly CssomNode[]): CssHarvest => ({
   declared: declaredIn(nodes),
   utilities: utilitiesIn(nodes),
   uses: usesIn(nodes),
+  conditions: [],
+  unread: [],
   containerQueries: queriesContainers(nodes),
 })
 

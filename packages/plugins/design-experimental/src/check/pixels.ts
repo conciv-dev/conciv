@@ -547,7 +547,7 @@ const cutApart = (input: {
     }
   })
 
-const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}): Looked => ({
+export const nothingLooked = (input: {readonly reason: string; readonly at: Ref | null}): Looked => ({
   page: null,
   design: null,
   compared: null,

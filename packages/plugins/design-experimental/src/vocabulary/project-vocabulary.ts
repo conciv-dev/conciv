@@ -51,7 +51,14 @@ const readProjectHarvest = (input: {
         Effect.map((css) => harvestCss({source: input.path.relative(input.root, file), css, from: 'parsed'})),
       ),
     )
-    return joinHarvests(sheets)
+    const joined = joinHarvests(sheets)
+    if (joined.unread.length > NOTHING)
+      yield* Log.warn('design could not read every stylesheet of this project, so the widths it states may be fewer', {
+        unread: joined.unread.length,
+        sources: joined.unread.map((one) => one.source),
+        reasons: joined.unread.map((one) => one.reason),
+      })
+    return joined
   })
 
 export const projectVocabularyLayer = (input: {readonly root: string; readonly harvest: Ref.Ref<BundlerHarvest>}) =>

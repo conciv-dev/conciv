@@ -85,7 +85,7 @@ const sortedOnce = (found: readonly Found[]): readonly DeclaredBoundary[] => {
 }
 
 export const readDeclaredBreakpoints = (harvest: CssHarvest): DeclaredBreakpoints => {
-  const found = [...harvest.declared, ...harvest.utilities].flatMap(foundIn)
+  const found = [...harvest.declared, ...harvest.utilities, ...harvest.conditions].flatMap(foundIn)
   return {
     viewport: sortedOnce(found.filter((one) => one.scope === 'viewport')),
     container: sortedOnce(found.filter((one) => one.scope === CONTAINER)),
