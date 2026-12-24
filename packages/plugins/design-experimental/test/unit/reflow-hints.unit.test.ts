@@ -171,6 +171,11 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
     {x: 150, y: 0, w: 150, h: 40},
   ]
 
+  const ROOMY_SIDE_BY_SIDE: readonly [Box, Box] = [
+    {x: 0, y: 0, w: 500, h: 40},
+    {x: 500, y: 0, w: 500, h: 40},
+  ]
+
   const ONE_UNDER_THE_OTHER: readonly [Box, Box] = [
     {x: 0, y: 0, w: 300, h: 40},
     {x: 0, y: 40, w: 300, h: 40},
@@ -201,7 +206,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
   })
 
   it('reads a width where every child still keeps its minimum as unstated rather than as agreement, because the measured width is consistent with the claim and does not establish it', () => {
-    const found = read({reflow: {kind: 'wrap', minChildWidth: 169}, width: 1000, children: SIDE_BY_SIDE})
+    const found = read({reflow: {kind: 'wrap', minChildWidth: 169}, width: 1000, children: ROOMY_SIDE_BY_SIDE})
 
     expect(found.hints).toMatchObject([
       {
@@ -221,14 +226,14 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
       {x: 300, y: 0, w: 300, h: 40},
     ]
 
-    expect(read({reflow: {kind: 'scroll', minChildWidth: 210}, width: 300, children: overflowing})).toMatchObject({
+    expect(read({reflow: {kind: 'scroll', minChildWidth: 310}, width: 300, children: overflowing})).toMatchObject({
       hints: [{kind: 'reflow', becomes: 'scroll', arranges: 'row'}],
       deltas: [{honoured: 'violated', observed: 'row'}],
     })
 
     expect(
       read({
-        reflow: {kind: 'scroll', minChildWidth: 210},
+        reflow: {kind: 'scroll', minChildWidth: 310},
         width: 300,
         children: overflowing,
         properties: {'overflow-x': 'auto'},
