@@ -30,8 +30,9 @@ describe('the page plugin in the widget', () => {
       expect([window.innerWidth, window.innerHeight]).toEqual([1280, 800])
       const user = userEvent.setup()
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       const click = await engine.gate()
-      await engine.reply(pageCall('c1', 'click', {selector: '#buy'}), TestLLM.text('Never shown'))
+      await engine.reply(pageCall('c1', 'click', {tabId, selector: '#buy'}), TestLLM.text('Never shown'))
       render(() => (
         <button type="button" id="buy">
           Buy the fern
@@ -102,10 +103,11 @@ describe('the page plugin in the widget', () => {
         </form>
       ))
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
+      const tabId = await openTab(engine)
       const script = [
-        `await external_page_fill({selector: '#name', value: 'Ada'})`,
-        `try { await external_page_wait({selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
-        `await external_page_click({selector: '#buy'})`,
+        `await external_page_fill({tabId: '${tabId}', selector: '#name', value: 'Ada'})`,
+        `try { await external_page_wait({tabId: '${tabId}', selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
+        `await external_page_click({tabId: '${tabId}', selector: '#buy'})`,
         `return 'bought'`,
       ].join('\n')
       const answered = engine.outside({session: SessionId.parse(engine.session.id)}).execute(script)
@@ -156,25 +158,27 @@ describe('the page plugin in the widget', () => {
     }) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       await engine.reply(
-        pageCall('c1', 'snapshot', {selector: '#signup'}),
-        pageCall('c2', 'fill', {ref: 'v1', value: 'ada@example.com'}),
-        pageCall('c3', 'click', {ref: 'v2'}),
-        pageCall('c4', 'fill', {selector: '#name', value: 'Ada'}),
-        pageCall('c5', 'select', {selector: '#size', value: 'Large'}),
-        pageCall('c6', 'check', {selector: '#gift'}),
-        pageCall('c7', 'uncheck', {selector: '#news'}),
-        pageCall('c8', 'submit', {selector: '#name'}),
+        pageCall('c1', 'snapshot', {tabId, selector: '#signup'}),
+        pageCall('c2', 'fill', {tabId, ref: 'v1', value: 'ada@example.com'}),
+        pageCall('c3', 'click', {tabId, ref: 'v2'}),
+        pageCall('c4', 'fill', {tabId, selector: '#name', value: 'Ada'}),
+        pageCall('c5', 'select', {tabId, selector: '#size', value: 'Large'}),
+        pageCall('c6', 'check', {tabId, selector: '#gift'}),
+        pageCall('c7', 'uncheck', {tabId, selector: '#news'}),
+        pageCall('c8', 'submit', {tabId, selector: '#name'}),
         pageCall('c9', 'fill_form', {
+          tabId,
           fields: [
             {type: 'text', selector: '#street', value: '12 Fern Lane'},
             {type: 'select', selector: '#day', value: 'Tuesday'},
             {type: 'check', selector: '#door', checked: true},
           ],
         }),
-        pageCall('c10', 'fill', {selector: '#note', value: 'Happy birthday'}),
-        pageCall('c11', 'fill', {selector: '#card', value: '4242 4242 4242 4242'}),
-        pageCall('c12', 'fill', {selector: '#password', value: 'hunter2'}),
+        pageCall('c10', 'fill', {tabId, selector: '#note', value: 'Happy birthday'}),
+        pageCall('c11', 'fill', {tabId, selector: '#card', value: '4242 4242 4242 4242'}),
+        pageCall('c12', 'fill', {tabId, selector: '#password', value: 'hunter2'}),
         TestLLM.text('The order is placed'),
       )
       render(() => (
@@ -290,14 +294,17 @@ describe('the page plugin in the widget', () => {
     }) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       await engine.reply(
         pageCall('c1', 'queue', {
+          tabId,
           actions: [
             {tool: 'page_fill', selector: '#name', value: 'Ada'},
             {tool: 'page_click', selector: '#save'},
           ],
         }),
         pageCall('c2', 'queue_async', {
+          tabId,
           actions: [
             {tool: 'page_fill', selector: '#name', value: 'Grace'},
             {tool: 'page_click', selector: '#save'},
@@ -711,9 +718,10 @@ describe('the page plugin in the widget', () => {
     test('the thread shows a card for the read and one for the read that failed', async ({createEngine}) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       await engine.reply(
-        pageCall('c1', 'text', {selector: '#plants'}),
-        pageCall('c2', 'text', {selector: '#sold-out'}),
+        pageCall('c1', 'text', {tabId, selector: '#plants'}),
+        pageCall('c2', 'text', {tabId, selector: '#sold-out'}),
         TestLLM.text('The fern is in stock'),
       )
       render(() => (
