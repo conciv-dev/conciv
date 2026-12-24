@@ -43,7 +43,6 @@ export const PRICING_CSS = [
   '.dx-features {margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column}',
   '.dx-feature {display: flex; align-items: flex-start}',
   '.dx-check {width: 16px; height: 16px; flex: none; background: #ffffff; display: block}',
-  '.dx-check svg {display: block; width: 100%; height: 100%}',
   '.dx-check path {fill: none; stroke: #252525; stroke-width: 1.3333333}',
   '.dx-feature-text {font-size: 14px; font-weight: 400; line-height: 24px; color: #252525}',
   '.dx-button {width: 100%; height: 48px; padding: 0; border: none; background: #252525; display: flex; align-items: center; justify-content: center}',
@@ -120,11 +119,9 @@ const PLANS: readonly Plan[] = [
 
 function CheckMark() {
   return (
-    <span class="dx-check">
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M2.667 8 L6 11.333 L13.333 4" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </span>
+    <svg class="dx-check" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.667 8 L6 11.333 L13.333 4" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
   )
 }
 

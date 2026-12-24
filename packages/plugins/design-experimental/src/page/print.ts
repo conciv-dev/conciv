@@ -1,5 +1,5 @@
 import {mintFingerprint} from '../model/fingerprint.js'
-import {readChildren} from './walk.js'
+import {readChildren, type PageElement} from './walk.js'
 
 const ROW_GAP = 4
 
@@ -27,7 +27,7 @@ const CLOSE = ')'
 
 const NEXT = ','
 
-const countRows = (children: readonly HTMLElement[]): number => {
+const countRows = (children: readonly PageElement[]): number => {
   const tops = children.map((child) => child.getBoundingClientRect().top).toSorted((left, right) => left - right)
   return tops.reduce((count, top, at) => {
     const before = tops[at - ONE_ROW]
@@ -35,13 +35,13 @@ const countRows = (children: readonly HTMLElement[]): number => {
   }, NO_ROWS)
 }
 
-const countLines = (element: HTMLElement): number => {
+const countLines = (element: PageElement): number => {
   const range = element.ownerDocument.createRange()
   range.selectNodeContents(element)
   return range.getClientRects().length
 }
 
-const printElement = (element: HTMLElement, view: Window): string => {
+const printElement = (element: PageElement, view: Window): string => {
   const children = readChildren(element)
   const style = view.getComputedStyle(element)
   const shape = [
