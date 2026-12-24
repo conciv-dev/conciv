@@ -5,6 +5,9 @@ export const SECRET_REFUSAL = 'looks like a secret, so code mode refuses to run 
 const AUTHORIZE_PAGE =
   'ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again'
 
+export const NO_PAGE_OPEN_GUIDANCE =
+  'Ask the user to open the app in a browser, then list the browser tabs again and name the page to act in. A tool that needs no page runs in this call already, so a pageless call needs none of this.'
+
 export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   APPROVAL_DENIED: {
     status: 403,
@@ -27,11 +30,25 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'The engine ends every running call before it closes its connections, so a caller is answered instead of waiting out its own request timeout.',
     fix: 'Call the tool again once the engine is back.',
   },
-  NO_TAB: {
+  NO_PAGE_OPEN: {
     status: 409,
-    message: 'pass tab to execute_typescript; list_tabs lists the open tabs',
-    why: 'An outside run has no tab, and this capability works on the page of one.',
-    fix: 'Call list_tabs, then pass the id of an open tab as tab to execute_typescript.',
+    message: ({root, address}: {root: string; address: string | null}) =>
+      [
+        `The conciv dev server of ${root} is running, and no browser page of it is open.`,
+        address === null
+          ? 'It cannot name an address to open, because no bundler is attached to it.'
+          : `Open the app at ${address}.`,
+        NO_PAGE_OPEN_GUIDANCE,
+      ].join(' '),
+    why: 'The call needs a browser page and the dev server holds none: no page has connected its widget to it.',
+    fix: NO_PAGE_OPEN_GUIDANCE,
+  },
+  TAB_NOT_NAMED: {
+    status: 409,
+    message: ({tabs}: {tabs: string}) =>
+      `This call names no browser page and did not come from one, so it has no tab to act in. Name one of the pages open on this dev server: ${tabs}.`,
+    why: 'A tool that acts on a page takes the id of that page, and neither the input nor the call carried one.',
+    fix: 'List the browser tabs, then name the id of the page to act in.',
   },
   TAB_NOT_OPEN: {
     status: 404,
