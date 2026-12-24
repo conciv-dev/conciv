@@ -9,11 +9,16 @@ import type {Candidacy} from '../services/candidates.js'
 import type {Matcher} from '../services/pair.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import type {CostMatrix, Pairings, RefusalPrice} from '../services/solver.js'
+import {unbuiltLeftovers} from './cover.js'
 import {NOTHING_SETTLED, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
 
 const NO_EVIDENCE = 0
+
+const NOTHING_UNBUILT = 0
+
+const UNBUILT_SHOWN = 5
 
 const countStanding = (mapping: Mapping, state: Standing['state']) =>
   mapping.standings.filter((entry) => entry.standing.state === state).length
@@ -171,10 +176,24 @@ export const measuredPairing: Matcher = (input) =>
       groundedComplete: grounded.complete,
     })
     const costs = matrix(settled, above, claimed)
-    const covered = input.pairing.covers.reduce(
-      (solved, cover) => cover({solved, costs, refuse}),
-      grounded.value satisfies Pairings,
-    )
+    const unbuilt = unbuiltLeftovers({refused: grounded.value.refused, left: input.left, right: input.right})
+    const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
+    const standsOut = (refusal: {readonly node: Ref}) => unbuiltAt.has(address(refusal.node))
+    if (unbuilt.length > NOTHING_UNBUILT)
+      yield* Log.info('design left a design node out of the edge cover because the page renders nothing it states', {
+        kind: input.kind,
+        unbuilt: unbuilt.length,
+        examples: unbuilt.slice(NOTHING_UNBUILT, UNBUILT_SHOWN).map((one) => `${one.node.key} states ${one.states}`),
+      })
+    const offered: Pairings = {
+      edges: grounded.value.edges,
+      refused: grounded.value.refused.filter((refusal) => !standsOut(refusal)),
+    }
+    const joined = input.pairing.covers.reduce((solved, cover) => cover({solved, costs, refuse}), offered)
+    const covered: Pairings = {
+      edges: joined.edges,
+      refused: [...joined.refused, ...grounded.value.refused.filter(standsOut)],
+    }
     if (covered.edges.length !== grounded.value.edges.length)
       yield* Log.info('design pairing completed its assignment into an edge cover', {
         kind: input.kind,

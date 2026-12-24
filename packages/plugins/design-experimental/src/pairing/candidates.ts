@@ -1,5 +1,6 @@
 import {Effect} from 'effect'
 import type {FomKind} from '../model/nodes.js'
+import type {Ref} from '../model/ref.js'
 import type {Candidacy, Candidates} from '../services/candidates.js'
 import {measureSpread, readDelta} from './geometry.js'
 import {address, readPlaced, type Sided} from './sides.js'
@@ -19,27 +20,47 @@ const measureFamily = (left: Sided, right: Sided): number => {
   return left.placement.family === right.placement.family ? FAMILY_AGREES : FAMILY_DOES_NOT_VOTE
 }
 
-const measurePromise = (input: {readonly left: Sided; readonly right: Sided; readonly scale: number}): number => {
-  const {left, right} = input
-  const delta = readDelta({left: left.placement.box, right: right.placement.box})
-  const near = 1 / (1 + Math.hypot(delta.x, delta.y) / input.scale)
-  const text = measureDice(left.words, right.words)
-  return near + text + measureFamily(left, right)
+const measureNear = (input: {readonly left: Sided; readonly right: Sided; readonly scale: number}): number => {
+  const delta = readDelta({left: input.left.placement.box, right: input.right.placement.box})
+  return 1 / (1 + Math.hypot(delta.x, delta.y) / input.scale)
 }
+
+const measurePromise = (input: {readonly left: Sided; readonly right: Sided; readonly scale: number}): number =>
+  measureNear(input) + measureDice(input.left.words, input.right.words) + measureFamily(input.left, input.right)
+
+const NEAREST_KEPT = 1
+
+const FIRST = 0
+
+type Promised = {readonly other: Sided; readonly near: number; readonly promise: number}
+
+const bestFirst =
+  (read: (one: Promised) => number) =>
+  (first: Promised, second: Promised): number =>
+    read(second) - read(first) || (first.other.ref.key < second.other.ref.key ? -1 : 1)
+
+const readNear = (one: Promised): number => one.near
+
+const readPromise = (one: Promised): number => one.promise
 
 const keepBest = (input: {
   readonly from: Sided
   readonly against: readonly Sided[]
   readonly keep: number
   readonly scale: number
-}) =>
-  input.against
-    .map((other) => ({other, promise: measurePromise({left: input.from, right: other, scale: input.scale})}))
-    .toSorted(
-      (first, second) => second.promise - first.promise || (first.other.ref.key < second.other.ref.key ? -1 : 1),
-    )
-    .slice(0, input.keep)
-    .map((scored) => scored.other.ref)
+}): readonly Ref[] => {
+  const scored = input.against.map((other): Promised => ({
+    other,
+    near: measureNear({left: input.from, right: other, scale: input.scale}),
+    promise: measurePromise({left: input.from, right: other, scale: input.scale}),
+  }))
+  const kept = new Map<string, Ref>()
+  for (const one of scored.toSorted(bestFirst(readPromise)).slice(FIRST, input.keep))
+    kept.set(address(one.other.ref), one.other.ref)
+  for (const one of scored.toSorted(bestFirst(readNear)).slice(FIRST, NEAREST_KEPT))
+    kept.set(address(one.other.ref), one.other.ref)
+  return [...kept.values()]
+}
 
 export const nearestCandidates: Candidates = (input) =>
   Effect.sync((): Candidacy => {

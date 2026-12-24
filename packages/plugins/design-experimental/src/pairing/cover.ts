@@ -1,8 +1,12 @@
 import {COVER_ANCHOR, COVER_JOINED, type Edge, type EdgeRelation, type Score} from '../model/edge.js'
 import {seenAt} from '../model/mapping.js'
+import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
+import type {Tree} from '../model/tree.js'
 import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {readChildren, readPlacement} from './placement.js'
 import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
+import {normaliseText} from './text.js'
 
 export type CoverInput = {
   readonly solved: Pairings
@@ -193,6 +197,34 @@ export const coverResidue = (input: CoverInput): Pairings => {
     edges: [...[...solved.edges, ...paired].map((edge) => covers.get(sits(edge)) ?? edge), ...joined],
     refused,
   }
+}
+
+const NOTHING_STATED = ''
+
+const APART = ' '
+
+export type Unbuilt = {readonly node: Ref; readonly states: string}
+
+const readText = (node: AnyNode): string => readPlacement(node)?.text ?? NOTHING_STATED
+
+const textUnder = (node: AnyNode): string =>
+  [readText(node), ...readChildren(node).map(textUnder)].filter((said) => said !== NOTHING_STATED).join(APART)
+
+const statedUnder = (tree: Tree<AnyNode>): ReadonlyMap<string, string> =>
+  new Map(Object.entries(tree.byKey).map(([key, node]) => [key, normaliseText(textUnder(node))]))
+
+export const unbuiltLeftovers = (input: {
+  readonly refused: readonly Refusal[]
+  readonly left: Tree<AnyNode>
+  readonly right: Tree<AnyNode>
+}): readonly Unbuilt[] => {
+  const stated = statedUnder(input.left)
+  const rendered = normaliseText(textUnder(input.right.root))
+  return input.refused.flatMap((refusal): readonly Unbuilt[] => {
+    const states = stated.get(refusal.node.key) ?? NOTHING_STATED
+    if (states === NOTHING_STATED || rendered.includes(states)) return []
+    return [{node: refusal.node, states}]
+  })
 }
 
 export const edgeCoverStage = {
