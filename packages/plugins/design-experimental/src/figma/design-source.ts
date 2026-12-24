@@ -1,7 +1,8 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import type {PluginOptions} from '@conciv/protocol/options'
-import {isAbsolute, join, resolve} from 'node:path'
+import {registerHooks} from 'node:module'
+import {extname, isAbsolute, join, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {Effect, FileSystem, Layer, Result, type Scope} from 'effect'
 import {FetchHttpClient} from 'effect/http'
@@ -142,27 +143,82 @@ const sourceExport = (module: unknown): unknown => {
   return parsed.success ? (parsed.data.default ?? parsed.data) : module
 }
 
+const withinProject = (specifier: string): boolean => specifier.startsWith('.') || isAbsolute(specifier)
+
 const moduleUrl = (specifier: string, project: string): string =>
-  specifier.startsWith('.') || isAbsolute(specifier) ? pathToFileURL(resolve(project, specifier)).href : specifier
+  withinProject(specifier) ? pathToFileURL(resolve(project, specifier)).href : specifier
+
+const UnresolvedModule = z.object({code: z.literal('ERR_MODULE_NOT_FOUND')})
+
+const typescriptSiblings = (specifier: string): readonly string[] => {
+  const javascript = /\.([cm]?)js$/.exec(specifier)
+  if (javascript !== null) return [`${specifier.slice(0, -javascript[0].length)}.${javascript[1] ?? ''}ts`]
+  return extname(specifier) === '' && withinProject(specifier) ? [`${specifier}.ts`] : []
+}
+
+const resolvingTypescriptSiblings = (served: string[]) =>
+  registerHooks({
+    resolve: (specifier, context, nextResolve) => {
+      try {
+        return nextResolve(specifier, context)
+      } catch (cause) {
+        if (!UnresolvedModule.safeParse(cause).success) throw cause
+        for (const sibling of typescriptSiblings(specifier)) {
+          try {
+            const resolved = nextResolve(sibling, context)
+            served.push(specifier)
+            return resolved
+          } catch {
+            continue
+          }
+        }
+        throw cause
+      }
+    },
+  })
+
+const SERVED_EXAMPLES = 3
+
+const importProjectSource = (input: {
+  readonly specifier: string
+  readonly project: string
+}): Effect.Effect<unknown, DesignError> =>
+  Effect.gen(function* () {
+    const served: string[] = []
+    const module = yield* Effect.acquireUseRelease(
+      Effect.sync(() => resolvingTypescriptSiblings(served)),
+      (): Effect.Effect<unknown, DesignError> =>
+        Effect.tryPromise({
+          try: (): Promise<unknown> => import(moduleUrl(input.specifier, input.project)),
+          catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({specifier: input.specifier, detail: readDetail(cause)}),
+        }),
+      (hooks) => Effect.sync(() => hooks.deregister()),
+    )
+    if (served.length > 0)
+      yield* Log.info(
+        'the design source imports TypeScript by the JavaScript specifier Node cannot resolve, each was served by the TypeScript file beside it',
+        {
+          option: DESIGN_SOURCE_OPTION,
+          specifier: input.specifier,
+          served: served.length,
+          examples: served.slice(0, SERVED_EXAMPLES),
+        },
+      )
+    return module
+  })
 
 const projectDesignSource = (input: {
   readonly specifier: string
   readonly project: string
 }): Effect.Effect<DesignSource, DesignError> =>
-  Effect.flatMap(
-    Effect.tryPromise({
-      try: (): Promise<unknown> => import(moduleUrl(input.specifier, input.project)),
-      catch: (cause) => designErrors.DESIGN_SOURCE_REFUSED({specifier: input.specifier, detail: readDetail(cause)}),
-    }),
-    (module) => {
-      const parsed = ProjectSourceSchema.safeParse(sourceExport(module))
-      return parsed.success
-        ? Effect.succeed<DesignSource>({read: parsed.data.read, shoot: parsed.data.shoot})
-        : Effect.fail(
-            designErrors.DESIGN_SOURCE_REFUSED({specifier: input.specifier, detail: z.prettifyError(parsed.error)}),
-          )
-    },
-  )
+  Effect.flatMap(importProjectSource(input), (module) => {
+    const parsed = ProjectSourceSchema.safeParse(sourceExport(module))
+    return parsed.success
+      ? Effect.succeed<DesignSource>({read: parsed.data.read, shoot: parsed.data.shoot})
+      : Effect.fail(
+          designErrors.DESIGN_SOURCE_REFUSED({specifier: input.specifier, detail: z.prettifyError(parsed.error)}),
+        )
+  })
 
 export const browserProfile = (options: unknown): string | null =>
   DesignOptionsSchema.safeParse(options ?? {}).data?.figmaBrowserProfile ?? null
