@@ -27,6 +27,7 @@ export const RAIL_CARD_HEAD = `${RAIL_CARD} before:inset-y-0 ${RAIL_CARD_TICK}`
 
 const SVG_CLASS =
   'absolute top-0 start-0 w-[var(--chat-trace-gutter)] overflow-visible pointer-events-none rtl:-scale-x-100 origin-center'
+const RUN_LAYER_CLASS = 'absolute inset-0 overflow-clip pointer-events-none'
 const RUN_FADE_CLASS =
   'absolute top-0 start-0 w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_300ms_var(--ease-out)] motion-reduce:transition-none'
 const RUN_BOTTOM_CLASS = `${RUN_WINDOW} bottom-0 [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`
@@ -178,13 +179,15 @@ export function TraceRail(props: {
   })
 
   return (
-    <div ref={(element) => (runFade = element)} aria-hidden="true" class={RUN_FADE_CLASS} style={{opacity: 0}}>
-      <div class={RUN_BOTTOM_CLASS}>
-        <div class={RUN_TOP_CLASS}>
-          <div class={RUN_SHIFT_CLASS}>
-            <svg ref={(element) => (runSvg = element)} class={SVG_CLASS}>
-              <path ref={(element) => (runLine = element)} d="" class={RUN_PATH_CLASS} />
-            </svg>
+    <div aria-hidden="true" class={RUN_LAYER_CLASS}>
+      <div ref={(element) => (runFade = element)} class={RUN_FADE_CLASS} style={{opacity: 0}}>
+        <div class={RUN_BOTTOM_CLASS}>
+          <div class={RUN_TOP_CLASS}>
+            <div class={RUN_SHIFT_CLASS}>
+              <svg ref={(element) => (runSvg = element)} class={SVG_CLASS}>
+                <path ref={(element) => (runLine = element)} d="" class={RUN_PATH_CLASS} />
+              </svg>
+            </div>
           </div>
         </div>
       </div>

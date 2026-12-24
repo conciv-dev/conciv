@@ -452,7 +452,7 @@ describe('a reader who reaches the end of the thread', () => {
     await composer.fill('and the handwritten ones?')
     await userEvent.keyboard('{Enter}')
     await expect.element(page.getByRole('button', {name: /Show trace/})).toBeVisible()
-    await expect.element(page.getByRole('button', {name: /Confirming step 0/}).first()).not.toBeVisible()
+    await expect.element(page.getByRole('button', {name: /Confirming step 0/})).not.toBeInTheDocument()
     await expect.element(running).not.toBeInTheDocument()
     await settled()
 
