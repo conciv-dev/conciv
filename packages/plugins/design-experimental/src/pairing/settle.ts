@@ -18,6 +18,7 @@ import {
   readPairedFingerprints,
   reviveMapping,
   seenAt,
+  treeMoved,
   type Mapping,
   type Revision,
   type StandingEntry,
@@ -27,7 +28,7 @@ import type {Ref} from '../model/ref.js'
 import type {RunFacts} from '../model/run.js'
 import type {WidthBand} from '../page/intervals.js'
 import type {PageStamp} from '../page/stamps.js'
-import type {Answer, Deadline, Tree, Unreached, Unserved} from '../model/tree.js'
+import {NOTHING_UNREACHED, type Answer, type Deadline, type Tree, type Unreached, type Unserved} from '../model/tree.js'
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
 import {frameWidths, governFrames, widthlessFrames, type DesignFrame} from './governs.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
@@ -173,6 +174,11 @@ const UNREAD = 'the page read nothing of this model beyond its root, so there wa
 
 const PARTLY = 'the solve left nodes of this kind unassigned, so what it paired of them is partial'
 
+const UNANSWERED =
+  'the pairing read back from the store holds nothing of this kind, and the store does not record whether the run that settled it reached this door, so this answer does not stand for one'
+
+const DESIGN_MODEL = edgeModels(SOLVED_KIND)[0]
+
 const ONLY_ROOT = 1
 
 type Joined = Answer<{readonly edges: readonly Edge[]; readonly standings: readonly StandingEntry[]}> & {
@@ -196,6 +202,32 @@ const unreadAt = (door: string): Joined => ({
   pending: NO_PENDING,
   unreached: [{door, reason: UNREAD}],
 })
+
+const unansweredAt = (door: string, left: Tree<AnyNode>): Joined => ({
+  value: NOTHING_PAIRED,
+  complete: false,
+  pending: readSide(left).map((one) => one.ref),
+  unreached: [{door, reason: UNANSWERED}],
+})
+
+const ANSWERED_BEFORE: Joined = {
+  value: NOTHING_PAIRED,
+  complete: true,
+  pending: NO_PENDING,
+  unreached: NOTHING_UNREACHED,
+}
+
+const readStoredDoor = (input: {
+  readonly recorded: Mapping | null
+  readonly kind: EdgeKind
+  readonly door: string
+  readonly left: Tree<AnyNode>
+  readonly reachable: boolean
+}): Joined => {
+  if (!input.reachable) return unreadAt(input.door)
+  const answered = input.recorded !== null && input.recorded.standings.some((entry) => entry.at.kind === input.kind)
+  return answered ? ANSWERED_BEFORE : unansweredAt(input.door, input.left)
+}
 
 const answeredEvery = (parts: readonly {readonly complete: boolean}[]): boolean => parts.every((part) => part.complete)
 
@@ -415,7 +447,10 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
   const seen = yield* input.store.seen(target)
   const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
   const previous = known ? stored : null
-  const shifted = previous !== null && printsMoved({mapping: previous, left, right: first.dom, seen})
+  const shifted =
+    previous !== null &&
+    (printsMoved({mapping: previous, left, right: first.dom, seen}) ||
+      treeMoved({model: DESIGN_MODEL, tree: left, seen}))
   const reused = yield* servesWhatItStored({
     store: input.store,
     at: {
@@ -428,15 +463,32 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     shifted,
     sides: {left, right: first.dom, styles: first.cssom},
   })
-  if (reused)
+  if (reused) {
+    const doors = [
+      readStoredDoor({
+        recorded,
+        kind: 'dom-cssom',
+        door: STYLE_DOOR,
+        left: first.dom,
+        reachable: Object.keys(first.cssom.byKey).length > ONLY_ROOT,
+      }),
+      readStoredDoor({
+        recorded,
+        kind: 'fom-src',
+        door: SOURCE_DOOR,
+        left,
+        reachable: first.stamps.length > NOTHING_STAMPED,
+      }),
+    ]
     return keptFrame({
       ...input,
       answered,
       reading: first,
-      complete: input.measured.complete,
-      pending: input.measured.pending,
-      unreached: [],
+      complete: input.measured.complete && answeredEvery(doors),
+      pending: [...input.measured.pending, ...doors.flatMap((door) => door.pending)],
+      unreached: doors.flatMap((door) => door.unreached),
     })
+  }
   if (shifted)
     yield* Log.info('design re-pairs a target because a node it stored now carries another fingerprint at its key', {
       route: input.page.route,
