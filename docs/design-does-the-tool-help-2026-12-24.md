@@ -81,8 +81,31 @@ the experiment is a person using them in order:
 
 - **Running an arm** is `herdr worktree create` then `herdr agent start` with a brief — the same thing every
   lane in this repo already is. An arm is a lane with a prompt, not a new kind of object.
-- **Scoring a result** is `pnpm run grade`, which exists, reads the judgement, and prints the predictions
-  line. Nothing to add.
+- **Scoring a result** is the one piece that does not work yet, and the spec first claimed it did. `pnpm run
+  grade` **cannot score a page this experiment produces.** It is wired to the existing implementation at
+  four points (`scripts/grade.ts`, `test/utils/grade/through-tools.ts`):
+
+  ```ts
+  readJudgement(LABELLED_PLAYGROUND) // one fixed judgement file
+  for (const pair of PLAYGROUND_PAIRS)
+    // one fixed list of four pairs
+    Layer.succeed(PageShots)(playgroundShots()) // recorded shots, not a live page
+  pageWidthsThePlaygroundCannotChange() // a stub whose read and put both fail
+  projectVocabularyLayer({root: PLAYGROUND_PROJECT})
+  ```
+
+  It replays four recordings of the page that already exists. Pointed at a newly built page it would score
+  the old one and report a number that looks right.
+
+  **This is the real work of the experiment, and it is in the package rather than beside it**, because it is
+  the same gap that stops the tool being measured on any second page: the grade can only grade what was
+  recorded for it. Making it take a judgement, a pair list and a live page is a change to `grade.ts` and the
+  layer stack behind it — a parameterised entry point, not a runner script, and the same change a second
+  Figma file would need anyway.
+
+  Until that exists, a result can be scored only by hand against the six predictions, which is honest but
+  does not scale past the first pair of runs.
+
 - **Recording a run** is a row in a markdown table in a results document beside this one, written by whoever
   ran it.
 
@@ -125,6 +148,12 @@ script.
 
 ## The cheapest first cut
 
-One run of B and one of C, by hand, scored. Not a conclusion — a check that the harness holds and that the prompt
-does not leak the answers. If arm C cannot even be driven end to end by an agent that did not write it, that
-is the first finding and it arrives in an afternoon.
+The order matters, because the scoring gap above means a run cannot be scored yet.
+
+1. **Make the grade take its judgement, its pairs and its page as arguments.** Until this exists nothing
+   downstream can be measured, and it is the same change a second Figma file needs, so it is not work spent
+   only on this experiment.
+2. **One run of B and one of C**, by hand, scored. Not a conclusion — a check that the arms can be driven and
+   that the prompt does not leak the answers. If arm C cannot be driven end to end by an agent that did not
+   write these tools, that is the first finding and it arrives in an afternoon.
+3. **Five runs an arm**, once 1 and 2 hold.
