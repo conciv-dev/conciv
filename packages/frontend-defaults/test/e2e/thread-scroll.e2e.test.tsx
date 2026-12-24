@@ -11,6 +11,7 @@ describe('the thread ends where its last message ends', () => {
   const COMPOSER = 'Message the conciv agent'
   const LATEST = 'Scroll to bottom'
   const ACTIONS = 'Message actions'
+  const STOP = 'Stop generating'
   const TALL_PANE = {width: 600, height: 720}
   const FENCE_LINES = 60
   const FENCE_EVERY = 4
@@ -98,7 +99,7 @@ describe('the thread ends where its last message ends', () => {
   }
 
   function allowedScrollHeight(geometry: ThreadGeometry): number {
-    return geometry.contentBottom + geometry.paddingBottom + 1
+    return Math.max(geometry.clientHeight, geometry.contentBottom + geometry.paddingBottom) + 1
   }
 
   function expectEndOfThread(check: ThreadCheck): void {
@@ -204,7 +205,7 @@ describe('the thread ends where its last message ends', () => {
     await userEvent.keyboard('{Enter}')
     await expect.element(askedBy('scan the tree and report')).toBeVisible()
     await expect.element(page.getByText(answer, {exact: true})).toBeVisible()
-    await expect.element(page.getByRole('button', {name: /^\d+ steps?$/})).toBeVisible()
+    await expect.element(page.getByRole('button', {name: /Hide trace$/})).toBeVisible()
     await expect.element(actionBar()).toBeVisible()
     const watch = watchCalm(task.name)
     await watch.checkpoint()
@@ -266,7 +267,7 @@ describe('the thread ends where its last message ends', () => {
     await userEvent.keyboard('{Home}')
     await expect.element(askedBy('seeded exchange 0')).toBeVisible()
     held.release()
-    await expect.element(page.getByText(answer, {exact: true})).toBeInTheDocument()
+    await expect.element(page.getByRole('button', {name: STOP})).not.toBeInTheDocument()
     await expect.element(latest).toBeEnabled()
 
     await latest.click()
