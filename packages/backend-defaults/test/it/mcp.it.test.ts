@@ -171,7 +171,7 @@ describe.concurrent('agent tools', () => {
     const listed = await (await mcpAgent(engine)).callTool({name: 'list_tabs', arguments: {}})
     expect(listed.structuredContent).toEqual({
       tabs: [],
-      server: {root: engine.root, address: 'http://localhost:3000/'},
+      server: {root: engine.root, address: 'http://localhost:3000/', pages: 0, unauthorized: 0},
     })
   })
 

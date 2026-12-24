@@ -5,7 +5,7 @@ import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {isDefinedError, safe} from '@orpc/client'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import {TabServer} from '@conciv/protocol/schema/browser-tab'
+import {ListedServer} from '@conciv/protocol/schema/browser-tab'
 import {aiErrors, causeFrom, cliErrors} from '@conciv/errors'
 
 export const ENGINE_READ_MS = 2_000
@@ -28,7 +28,7 @@ const TabRowSchema = z
 export type TabRow = z.infer<typeof TabRowSchema>
 
 const TabsAnswerSchema = z.object({
-  structuredContent: z.object({tabs: z.array(TabRowSchema), server: TabServer.optional()}),
+  structuredContent: z.object({tabs: z.array(TabRowSchema), server: ListedServer.optional()}),
 })
 
 const AnswerTextSchema = z.object({content: z.array(z.unknown())})
@@ -45,43 +45,45 @@ export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure
 
 type Unreachable = {root: string; error: string}
 
-type ServerRow = {
-  root: string
-  project?: string
-  branch?: string
-  address: string | null
-  pages: number
-  unauthorized: number
-}
+type ServerRow = ListedServer
 
 export type TabsListing = {tabs: TabRow[]; servers: ServerRow[]; unreachable: Unreachable[]; guidance?: string}
 
-function announcedOrScrapedAddress(server: TabServer | null, rows: readonly TabRow[]): string | null {
-  if (server !== null) return server.address
-  return rows.find((row) => row.address !== undefined)?.address ?? null
-}
-
-export function serverRow(read: {root: string; rows: readonly TabRow[]; server: TabServer | null}): ServerRow {
-  const {root, rows, server} = read
+function serverScrapedFromRows(root: string, rows: readonly TabRow[]): ServerRow {
   const named = rows.find((row) => row.project !== undefined || row.branch !== undefined)
   return {
     root,
     ...(named?.project === undefined ? {} : {project: named.project}),
     ...(named?.branch === undefined ? {} : {branch: named.branch}),
-    address: announcedOrScrapedAddress(server, rows),
+    address: rows.find((row) => row.address !== undefined)?.address ?? null,
     pages: rows.filter((row) => row.tab !== undefined).length,
     unauthorized: rows.filter((row) => row.state === 'unauthorized').length,
   }
 }
 
+export function serverRow(read: {root: string; rows: readonly TabRow[]; server: ListedServer | null}): ServerRow {
+  const {root, rows, server} = read
+  if (server === null) return serverScrapedFromRows(root, rows)
+  return {...server, root}
+}
+
+const PICK_ONE_SERVER =
+  'More than one dev server is listed, and a call that names neither tab nor session is refused while that is so: the hub picks a server only when exactly one is running. Pass tab, a tab id of the server you mean, or session, one of its session ids. If that server has no page open, ask the user to open its app at the address it lists, then call list_tabs again for its tab.'
+
+function listingGuidance(listing: {tabs: readonly TabRow[]; servers: readonly ServerRow[]}): string[] {
+  const noPageOpen = listing.tabs.length === 0 && listing.servers.length > 0 ? [aiErrors.NO_PAGE_OPEN.fix] : []
+  return [...noPageOpen, ...(listing.servers.length > 1 ? [PICK_ONE_SERVER] : [])]
+}
+
 export function gatherTabs(reads: readonly TabsListing[], unreachable: readonly Unreachable[]): TabsListing {
   const tabs = reads.flatMap((read) => read.tabs)
   const servers = reads.flatMap((read) => read.servers)
+  const guidance = listingGuidance({tabs, servers})
   return {
     tabs,
     servers,
     unreachable: [...unreachable, ...reads.flatMap((read) => read.unreachable)],
-    ...(tabs.length === 0 && servers.length > 0 ? {guidance: aiErrors.NO_PAGE_OPEN.fix} : {}),
+    ...(guidance.length === 0 ? {} : {guidance: guidance.join(' ')}),
   }
 }
 
@@ -203,7 +205,7 @@ function fetchUntil(signal: AbortSignal): typeof fetch {
 
 export function readTabsAnswer(
   answer: unknown,
-): {tabs: TabRow[]; server: TabServer | null; failure: null} | {tabs: null; server: null; failure: string} {
+): {tabs: TabRow[]; server: ListedServer | null; failure: null} | {tabs: null; server: null; failure: string} {
   const read = TabsAnswerSchema.safeParse(answer)
   if (!read.success) return {tabs: null, server: null, failure: answerText(answer)}
   const {tabs, server} = read.data.structuredContent

@@ -66,6 +66,14 @@ export type BrowserTabList = z.infer<typeof BrowserTabList>
 export const TabServer = z.object({root: z.string().max(4_096), address: z.string().max(16_384).nullable()})
 export type TabServer = z.infer<typeof TabServer>
 
+export const ListedServer = TabServer.extend({
+  project: z.string().max(1_024).optional(),
+  branch: z.string().max(1_024).optional(),
+  pages: z.number().int().nonnegative(),
+  unauthorized: z.number().int().nonnegative(),
+})
+export type ListedServer = z.infer<typeof ListedServer>
+
 export const ListedBrowserTab = BrowserTab.extend({server: TabServer})
 export type ListedBrowserTab = z.infer<typeof ListedBrowserTab>
 
