@@ -51,14 +51,6 @@ export const layer = Layer.effect(
         {discard: true},
       )
 
-    const stale = yield* db
-      .select({id: TabTable.id})
-      .from(TabTable)
-      .where(eq(TabTable.open, true))
-      .all()
-      .pipe(Effect.orDie)
-    yield* Effect.forEach(stale, (row) => close(row.id), {discard: true})
-
     yield* bus.subscribe([BrowserTabEvent.Opened, BrowserTabEvent.Updated, BrowserTabEvent.Closed]).pipe(
       Stream.runForEach(() => SubscriptionRef.update(version, (current) => current + 1)),
       Effect.forkScoped({startImmediately: true}),
@@ -73,7 +65,7 @@ export const layer = Layer.effect(
       ),
     )
 
-    const list = Effect.fn('Tab.list')(function* () {
+    const heldRows = Effect.fnUntraced(function* () {
       const rows = yield* db
         .select()
         .from(TabTable)
@@ -81,6 +73,12 @@ export const layer = Layer.effect(
         .orderBy(desc(TabTable.updated_at))
         .all()
         .pipe(Effect.orDie)
+      const holders = yield* Ref.get(live)
+      return rows.filter((row) => HashMap.has(holders, row.id))
+    })
+
+    const list = Effect.fn('Tab.list')(function* () {
+      const rows = yield* heldRows()
       const focusedTabId = readFocusedTabId(rows)
       return {tabs: rows.toSorted(byServing).map((row) => readTab(row, focusedTabId)), focusedTabId}
     })
@@ -122,7 +120,7 @@ export const layer = Layer.effect(
       }),
       list,
       byId: Effect.fn('Tab.byId')(function* (tabId) {
-        const rows = yield* db.select().from(TabTable).where(eq(TabTable.open, true)).all().pipe(Effect.orDie)
+        const rows = yield* heldRows()
         const row = rows.find((open) => open.id === tabId)
         if (row === undefined) return yield* Effect.fail(tabErrors.UNKNOWN({tabId}))
         return readTab(row, readFocusedTabId(rows))

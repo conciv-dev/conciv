@@ -9,7 +9,7 @@ describe.concurrent('a tool asks for the page it acts in', () => {
   const FIRST = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000011')
   const SECOND = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000012')
 
-  test('it acts in the page it names, the page is listed as acted on while the call runs, and a page that closed is named as not open', async ({
+  test('it acts in the page it names, the page is listed as acted on while the call runs, a page that closed is named as not open, and a page this engine no longer holds is neither listed nor acted in', async ({
     createEngine,
     connect,
     expect,
@@ -40,6 +40,25 @@ describe.concurrent('a tool asks for the page it acts in', () => {
 
     const gone = await engine.session.tool('measure_in_tab_direct').failure({length: 2, tabId: FIRST})
     expect(gone.message).toContain(`tab ${FIRST} is not open on the conciv dev server of ${engine.root}`)
+
+    const reopened = await engine.event('tab.opened', {data: {tabId: SECOND}})
+    const second = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({
+        id: SECOND,
+        url: 'http://localhost:5173/shelf',
+        title: 'Plant shelf',
+        focused: true,
+        visible: true,
+      }),
+    })
+    await reopened.arrived
+    await engine.restart()
+
+    expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({tabs: []})
+    const unheld = await engine.session.tool('measure_in_tab_direct').failure({length: 2, tabId: SECOND})
+    expect(unheld.message).toContain(`tab ${SECOND} is not open on the conciv dev server of ${engine.root}`)
+    second.close()
   })
 
   test('a page that closed is named as not open on the dev server that was asked, and with no page named it says which fact is missing: the pages it could name, the page waiting to be authorized, or the dev server with no page at all', async ({
