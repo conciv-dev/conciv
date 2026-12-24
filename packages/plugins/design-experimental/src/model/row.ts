@@ -16,7 +16,7 @@ import {
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
 import {BandTestSchema, RevisionSchema} from './mapping.js'
 import {StandsSchema} from './check.js'
-import {RefSchema} from './ref.js'
+import {RefSchema, type Model} from './ref.js'
 
 const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
 
@@ -180,8 +180,24 @@ export const StoredRunSchema = z.object({
 
 export type StoredRun = z.infer<typeof StoredRunSchema>
 
+const BoxlessSchema = z.enum(['dom-of-the-same-key', 'no-single-box', 'unread'])
+
+export type Boxless = z.infer<typeof BoxlessSchema>
+
+const BOXLESS: Readonly<Record<Model, Boxless>> = {
+  com: 'dom-of-the-same-key',
+  cssom: 'dom-of-the-same-key',
+  src: 'no-single-box',
+  dom: 'unread',
+  fom: 'unread',
+}
+
+export const boxlessBecause = (input: {readonly model: Model; readonly boxed: boolean}): Boxless | null =>
+  input.boxed ? null : BOXLESS[input.model]
+
 export const ObservationFactsSchema = z.object({
   object: z.string().min(1),
+  model: RefSchema.shape.model,
   revision: RevisionSchema,
   observation: z.string().min(1),
   width: z.number().int().nonnegative(),
@@ -195,6 +211,7 @@ export const ObservationFactsSchema = z.object({
   boxY: z.number().nullable(),
   boxW: z.number().nullable(),
   boxH: z.number().nullable(),
+  boxless: BoxlessSchema.nullable(),
   text: z.string().nullable(),
   fingerprint: z.string().min(1).nullable(),
   unitKey: z.string().min(1).nullable(),

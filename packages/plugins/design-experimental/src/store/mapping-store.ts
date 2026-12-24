@@ -12,7 +12,9 @@ import {edgeModels, SOLVED_KIND} from '../model/edge.js'
 import {mintFingerprint} from '../model/fingerprint.js'
 import {reviveMapping, seenAt, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
+import type {Model} from '../model/ref.js'
 import {
+  boxlessBecause,
   ordered,
   paged,
   type AssetFacts,
@@ -291,25 +293,30 @@ const ballotFacts = (row: StoredBallot): BallotFacts => ({
 
 type StoredObservation = typeof observations.$inferSelect
 
-const observationFacts = (row: StoredObservation): ObservationFacts => ({
-  object: row.object,
-  revision: nameRun(row.revision),
-  observation: observationOfWidth(row.width),
-  width: row.width,
-  widthFrom: row.widthFrom,
-  widthTo: row.widthTo,
-  widthFromEdge: IntervalEdgeSchema.parse(row.widthFromEdge),
-  widthToEdge: IntervalEdgeSchema.parse(row.widthToEdge),
-  parentKey: row.parentKey,
-  name: row.name,
-  boxX: row.boxX,
-  boxY: row.boxY,
-  boxW: row.boxW,
-  boxH: row.boxH,
-  text: row.text,
-  fingerprint: row.fingerprint,
-  unitKey: row.unitKey,
-  at: row.at,
+const boxed = (row: StoredObservation): boolean =>
+  row.boxX !== null && row.boxY !== null && row.boxW !== null && row.boxH !== null
+
+const observationFacts = (input: {readonly row: StoredObservation; readonly model: Model}): ObservationFacts => ({
+  object: input.row.object,
+  model: input.model,
+  revision: nameRun(input.row.revision),
+  observation: observationOfWidth(input.row.width),
+  width: input.row.width,
+  widthFrom: input.row.widthFrom,
+  widthTo: input.row.widthTo,
+  widthFromEdge: IntervalEdgeSchema.parse(input.row.widthFromEdge),
+  widthToEdge: IntervalEdgeSchema.parse(input.row.widthToEdge),
+  parentKey: input.row.parentKey,
+  name: input.row.name,
+  boxX: input.row.boxX,
+  boxY: input.row.boxY,
+  boxW: input.row.boxW,
+  boxH: input.row.boxH,
+  boxless: boxlessBecause({model: input.model, boxed: boxed(input.row)}),
+  text: input.row.text,
+  fingerprint: input.row.fingerprint,
+  unitKey: input.row.unitKey,
+  at: input.row.at,
 })
 
 const covering = (width: number) => and(lte(observations.widthFrom, width), gte(observations.widthTo, width))
@@ -1033,6 +1040,7 @@ export const mappingStoreLayer = (project: string) =>
                 .select()
                 .from(observations)
                 .innerJoin(runs, eq(observations.revision, runs.id))
+                .innerJoin(objects, eq(objects.id, observations.object))
                 .where(
                   and(
                     eq(runs.target, target),
@@ -1043,7 +1051,7 @@ export const mappingStoreLayer = (project: string) =>
                 )
                 .orderBy(observations.object)
                 .pipe(Effect.mapError(storeFailed))
-              return rows.map((joined) => observationFacts(joined.observations))
+              return rows.map((joined) => observationFacts({row: joined.observations, model: joined.objects.model}))
             }),
         })
 

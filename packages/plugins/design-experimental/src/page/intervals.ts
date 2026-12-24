@@ -36,7 +36,7 @@ type PlannedReading = {readonly interval: WidthRun; readonly width: number}
 
 export const WIDTH_RANGE: WidthRange = {from: 360, to: 1920}
 
-export const PROBE_BUDGET = 64
+export const PROBE_BUDGET = 256
 
 const UNPROBED = 'the page would not lay out at a width this interval needed, so the interval was never established'
 
