@@ -9,6 +9,8 @@ export const PRICING_CSS = [
   '.dx-gap-24 {gap: calc(var(--space) * 24)}',
   '.dx-gap-12 {gap: calc(var(--space) * 12)}',
   '.dx-gap-8 {gap: calc(var(--space) * 8)}',
+  '.dx-gap-across-8 {column-gap: calc(var(--space) * 8)}',
+  '.dx-gap-down-4 {row-gap: calc(var(--space) * 4)}',
   '.dx-gap-6 {gap: calc(var(--space) * 6)}',
   '.dx-gap-4 {gap: calc(var(--space) * 4)}',
   '.dx-gap-3 {gap: calc(var(--space) * 3)}',
@@ -138,7 +140,7 @@ function PlanCard(props: {readonly plan: Plan}) {
         </div>
         <p class="dx-blurb">{props.plan.blurb}</p>
       </div>
-      <ul class="dx-highlights dx-gap-8">
+      <ul class="dx-highlights dx-gap-across-8 dx-gap-down-4">
         <For each={props.plan.highlights}>
           {(highlight) => (
             <li class={BADGE_INSET}>
