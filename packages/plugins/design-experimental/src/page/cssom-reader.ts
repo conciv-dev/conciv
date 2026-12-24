@@ -1,7 +1,9 @@
+import {FONT_FAMILY} from '../hints/typeface.js'
 import type {ContainerContext, Declaration, Specificity} from '../model/declaration.js'
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {CssomReader} from '../services/measurer.js'
+import {createFaceProbe} from './faces.js'
 import {readKeyedElements, type KeyedElement} from './keys.js'
 import type {PageElement} from './walk.js'
 
@@ -466,6 +468,7 @@ export const readCssom: CssomReader = (input) => {
     }
   const rules = authorRules(input.element.ownerDocument, view)
   const index = indexRules(rules)
+  const readFace = createFaceProbe(view)
   const grow = (one: KeyedElement, inherited: ContainerContext | null): CssomNode => {
     const {element} = one
     const computed = view.getComputedStyle(element)
@@ -480,6 +483,7 @@ export const readCssom: CssomReader = (input) => {
       fingerprint: mintFingerprint(content),
       ...content,
       variables: readVariables({computed, declarations: content.declarations}),
+      face: readFace(computed.getPropertyValue(FONT_FAMILY)),
     }
     byKey[one.key] = node
     for (const child of one.children) grow(child, container)

@@ -17,6 +17,8 @@ const NONE = 0
 
 const SAID_EXAMPLES = 5
 
+const ONE_MORE = 1
+
 const ROOTLESS = 'the page sent styles with no root element'
 
 export const unreadable = (page: PageRef, detail: string) => designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
@@ -103,6 +105,47 @@ const sayUnsettled = (input: {readonly route: string; readonly said: Measurement
       })
 }
 
+const countedFaces = (
+  readings: readonly WholeReading[],
+): {readonly absent: ReadonlyMap<string, number>; readonly unread: number} => {
+  const absent = new Map<string, number>()
+  let unread = NONE
+  for (const reading of readings)
+    for (const node of reading.cssom) {
+      const drawn = node.face
+      if (drawn === undefined || drawn.drew === 'unread') unread += ONE_MORE
+      else for (const family of drawn.absent) absent.set(family, (absent.get(family) ?? NONE) + ONE_MORE)
+    }
+  return {absent, unread}
+}
+
+const sayAbsentFaces = (input: {
+  readonly route: string
+  readonly families: ReadonlyMap<string, number>
+}): Effect.Effect<void> => {
+  const families = [...input.families.entries()].toSorted(([, one], [, other]) => other - one)
+  const shown = families.slice(NONE, SAID_EXAMPLES)
+  return families.length === NONE
+    ? Effect.void
+    : Log.warn(
+        'design read the page where a font-family it names could not be supplied by this browser, so every reading taken from those glyphs was taken against another face',
+        {
+          route: input.route,
+          families: families.length,
+          named: shown.map(([family]) => family),
+          readings: shown.map(([, count]) => count),
+        },
+      )
+}
+
+const sayUnreadFaces = (input: {readonly route: string; readonly unread: number}): Effect.Effect<void> =>
+  input.unread === NONE
+    ? Effect.void
+    : Log.warn(
+        'design read a page reply that says nothing about which face drew, so no reading of it tells the face the design states from a face that stood in for it',
+        {route: input.route, readings: input.unread},
+      )
+
 export const readingOfSaid = (input: {readonly page: PageRef; readonly said: Measurement}) =>
   Effect.gen(function* grow() {
     const whole = wholeIntervals(input.said.measured)
@@ -111,6 +154,9 @@ export const readingOfSaid = (input: {readonly page: PageRef; readonly said: Mea
     if (measured === null) return yield* Effect.fail(unreadable(input.page, ROOTLESS))
     yield* sayUnserved({route: input.page.route, unserved: input.said.unserved})
     yield* sayUnsettled({route: input.page.route, said: input.said})
+    const faces = countedFaces(whole.readings)
+    yield* sayAbsentFaces({route: input.page.route, families: faces.absent})
+    yield* sayUnreadFaces({route: input.page.route, unread: faces.unread})
     return {
       value: measured,
       complete: input.said.unserved.length === NOTHING_UNSERVED,
