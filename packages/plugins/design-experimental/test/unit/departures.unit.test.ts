@@ -209,8 +209,13 @@ describe('a departure that says nothing says it in its own shape', () => {
     })
     expect(
       elsewhere[0]?.pixels,
-      'a difference at another node is no evidence at this one, and the entry says the pass found nothing here, carrying no picture of a node nothing was cropped at rather than the picture of some other node',
-    ).toEqual({saw: 'nothing', pictures: {pictured: 'unread', reason: expect.stringContaining('crop')}})
+      'a difference at another node is no evidence at this one, and a node the comparison never read a pair for says it was unweighed rather than that the pass found nothing, because neither reports a difference nor rules one out, carrying no picture of a node nothing was cropped at rather than the picture of some other node',
+    ).toEqual({
+      saw: 'unweighed',
+      pixels: 0,
+      reason: expect.stringContaining('neither reports a difference here nor rules one out'),
+      pictures: {pictured: 'unread', reason: expect.stringContaining('crop')},
+    })
 
     expect(never?.place, 'a place no lookup was made for says unsought and carries no source at all').toEqual({
       placed: 'unsought',
