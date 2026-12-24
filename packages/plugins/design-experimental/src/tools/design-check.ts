@@ -72,8 +72,8 @@ const readMapping = (input: {
   readonly region: Region
 }): Mapping | null => {
   const {built, region, stored, tree} = input
-  if (stored === null || tree === null) return null
-  if (built !== null && !keysKnown({mapping: stored, left: tree, right: built})) return null
+  if (stored === null || tree === null || built === null) return null
+  if (!keysKnown({mapping: stored, left: tree, right: built})) return null
   return narrow(stored, readRegionKeys(tree, region))
 }
 
@@ -216,17 +216,24 @@ const scoreRun = (input: {
   readonly region: string
   readonly mapping: Mapping | null
   readonly complete: boolean
+  readonly readings: number
   readonly deltas: readonly Delta[]
   readonly concluded: Concluded
 }): Effect.Effect<Scored | null, DesignError> => {
   if (input.mapping === null) return Effect.succeed(null)
-  const scored = readScored({mapping: input.mapping, complete: input.complete, deltas: input.deltas})
+  const scored = readScored({
+    mapping: input.mapping,
+    complete: input.complete,
+    readings: input.readings,
+    deltas: input.deltas,
+  })
   return Effect.as(
     input.store.scored({
       ...input.target,
       region: input.region,
       revision: input.mapping.revision,
       pairs: input.mapping.standings.length,
+      readings: input.readings,
       scored: readRunScored(scored),
       concluded: input.concluded,
     }),
@@ -460,6 +467,7 @@ export const designCheckTool = (input: {
         region: args.region.key,
         mapping,
         complete,
+        readings: measured.value.length,
         deltas,
         concluded: {readings: grouped, unexplained: regions},
       })

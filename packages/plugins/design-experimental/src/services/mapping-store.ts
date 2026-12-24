@@ -65,6 +65,7 @@ export type MappingStore = {
       readonly revision: Revision
       readonly region: string
       readonly pairs: number
+      readonly readings: number
       readonly scored: RunScored
       readonly concluded: Concluded
     },

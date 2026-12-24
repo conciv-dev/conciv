@@ -104,7 +104,14 @@ export const designGetTool = (input: {
         design: primary,
         regions: settled.frames.map((frame, at) => ({
           region: framed[at]?.region ?? regionOfFrame({asked: args.region, frame}),
-          verdict: scorer.verdict(readScored({mapping: frame.value, complete: frame.complete, deltas: []})),
+          verdict: scorer.verdict(
+            readScored({
+              mapping: frame.value,
+              complete: frame.complete,
+              readings: frame.readings.length,
+              deltas: [],
+            }),
+          ),
         })),
         hints: [...hints],
         unexpressible: [...unexpressible],
