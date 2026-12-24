@@ -9,10 +9,11 @@ import {buildCompletePricing} from './scenarios/pricing-complete.js'
 import {buildIncompletePricing} from './scenarios/pricing-incomplete.js'
 import {buildRadiusPricing} from './scenarios/pricing-radius.js'
 import {buildTypePricing} from './scenarios/pricing-type.js'
+import pricingDocument from '../fixtures/figma/pricing.json?raw'
 
 describe('the design tools are asked about a pricing page a browser renders', () => {
-  const DESIGN_SOURCE = '@conciv/plugin-design-experimental/test/figma-fixture-source'
-  const FIXTURE_DOOR = 'the recorded Figma fixture'
+  const DESIGN_SOURCE = 'design/pricing.json'
+  const FIXTURE_DOOR = 'the design document on disk'
   const DESIGN = 'https://www.figma.com/design/pricing/Pricing-390?node-id=1-8'
   const FRAME = '1:8'
   const BADGE = '1:10'
@@ -130,6 +131,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       },
       {plugins: [PAGE_PLUGIN]},
     )
+    await engine.write(DESIGN_SOURCE, pricingDocument)
     const opened = await engine.event('tab.opened')
     input.build()
     await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: [`/panel/${engine.session.id}?open=true`]})
