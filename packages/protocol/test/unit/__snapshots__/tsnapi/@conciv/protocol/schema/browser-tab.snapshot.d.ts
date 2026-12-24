@@ -9,6 +9,7 @@ export type BrowserTabsAnswer = z.infer<typeof BrowserTabsAnswer>;
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>;
 export type HistoryCommand = z.infer<typeof HistoryCommand>;
 export type ListedBrowserTab = z.infer<typeof ListedBrowserTab>;
+export type TabIdInput = z.infer<typeof TabIdInput>;
 export type TabServer = z.infer<typeof TabServer>;
 export type WidgetHistoryAppend = z.infer<typeof WidgetHistoryAppend>;
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>;
@@ -87,6 +88,7 @@ export declare const ListedBrowserTab: z.ZodObject<{
     address: z.ZodNullable<z.ZodString>;
   }, z.core.$strip>;
 }, z.core.$strip>;
+export declare const TabIdInput: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">>;
 export declare const TabServer: z.ZodObject<{
   root: z.ZodString;
   address: z.ZodNullable<z.ZodString>;
