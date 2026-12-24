@@ -172,7 +172,7 @@ describe('building a plugin', () => {
     expect(written(outDir).filter((name) => /^plugin-experimental-.+\.cjs$/.test(name))).toHaveLength(1)
   })
 
-  it('cuts the setup out of the browser entry whatever whitespace stands between it and the next property', async () => {
+  it('cuts the setup out of the browser entry whatever whitespace or comment stands between it and the next property', async () => {
     const outDir = await built(copied('hooks-setup-comma'))
     const entry = readWritten(outDir, 'plugin-experimental.cjs')
 

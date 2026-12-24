@@ -37,11 +37,13 @@ export interface BundleBuild {
   readonly outFile: string
 }
 
+const BETWEEN = /^(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)+/u
+
 function pastTrailingComma(code: string, end: number): number {
   const rest = code.slice(end)
-  const spaces = rest.length - rest.trimStart().length
+  const between = BETWEEN.exec(rest)?.[0].length ?? 0
 
-  return rest.trimStart().startsWith(',') ? end + spaces + 1 : end
+  return rest.slice(between).startsWith(',') ? end + between + 1 : end
 }
 
 function splitQuery(id: string, entry: string): string | undefined {

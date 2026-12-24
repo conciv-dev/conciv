@@ -726,6 +726,12 @@
       }
     },
     {
+      "files": ["packages/backend-plugin-api/test/fixtures/bundles/hooks-setup-comma/**"],
+      "rules": {
+        "conciv/no-comments": "off"
+      }
+    },
+    {
       "files": ["packages/simulation/src/**", "packages/engine-kit/src/**"],
       "rules": {
         "conciv/no-predicate-waits": "error"
