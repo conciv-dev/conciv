@@ -9,7 +9,7 @@ import type {Candidacy} from '../services/candidates.js'
 import type {Matcher} from '../services/pair.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import type {CostMatrix, Pairings, RefusalPrice} from '../services/solver.js'
-import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers} from './cover.js'
+import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
 import {NOTHING_SETTLED, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
@@ -191,7 +191,8 @@ export const measuredPairing: Matcher = (input) =>
       edges: grounded.value.edges,
       refused: grounded.value.refused.filter((refusal) => !standsOut(refusal)),
     }
-    const carriable = readCarriable({edges: grounded.value.edges, lineage})
+    const carriableWith = (also: readonly Edge[]) => readCarriable({edges: [...grounded.value.edges, ...also], lineage})
+    const carriable = carriableWith([])
     const seatedAt = new Set(grounded.value.edges.map((edge) => address(edge.right)))
     const leftovers = [
       ...offered.refused.map((refusal) => refusal.node),
@@ -206,7 +207,8 @@ export const measuredPairing: Matcher = (input) =>
         examples: uncarried.examples,
       })
     const carried = carriableCosts({costs, carriable})
-    const joined = input.pairing.covers.reduce((solved, cover) => cover({solved, costs: carried, refuse}), offered)
+    const stage = (solved: Pairings): CoverInput => ({solved, costs: carried, refuse, carriable: carriableWith})
+    const joined = input.pairing.covers.reduce((solved, cover) => cover(stage(solved)), offered)
     const covered: Pairings = {
       edges: joined.edges,
       refused: [...joined.refused, ...grounded.value.refused.filter(standsOut)],

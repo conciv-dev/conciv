@@ -22,6 +22,8 @@ const NOTHING = 0
 
 const BOTH_SIDES = 2
 
+const CLAIMED_SHOWN = 5
+
 type Shaped = {
   readonly ref: Ref
   readonly label: string
@@ -92,6 +94,15 @@ const descended = (shapes: ReadonlyMap<string, Shaped>, of: Shaped): readonly Sh
 
 type Chosen = {readonly one: Shaped; readonly other: Shaped; readonly score: number; readonly tried: readonly Ballot[]}
 
+type Contested = {readonly node: Ref; readonly tried: readonly Ballot[]}
+
+const shapeBallots = (candidates: readonly Shaped[], chosen: Ref | null): readonly Ballot[] =>
+  candidates.map((candidate): Ballot => ({
+    candidate: candidate.ref,
+    score: {total: ISOMORPHIC, terms: {shape: ISOMORPHIC}},
+    chosen: chosen !== null && candidate.ref.key === chosen.key,
+  }))
+
 const descend = (input: {
   readonly one: Shaped
   readonly other: Shaped
@@ -99,50 +110,57 @@ const descend = (input: {
   readonly right: ReadonlyMap<string, Shaped>
 }): readonly Chosen[] => {
   const under = descended(input.right, input.other)
-  return descended(input.left, input.one).flatMap((child): readonly Chosen[] => {
-    const twin = under.find((candidate) => candidate.shape === child.shape)
-    return twin === undefined
-      ? []
-      : [
-          {
-            one: child,
-            other: twin,
-            score: ISOMORPHIC,
-            tried: [{candidate: twin.ref, score: {total: ISOMORPHIC, terms: {shape: ISOMORPHIC}}, chosen: true}],
-          },
-        ]
+  return descended(input.left, input.one).flatMap((child, at): readonly Chosen[] => {
+    const twin = under[at]
+    if (twin === undefined || twin.shape !== child.shape) return []
+    return [{one: child, other: twin, score: ISOMORPHIC, tried: shapeBallots([twin], twin.ref)}]
   })
+}
+
+type TopDown = {readonly chosen: readonly Chosen[]; readonly contested: readonly Contested[]}
+
+const seatPairs = (pairs: readonly Chosen[], taken: Set<string>): TopDown => {
+  const chosen: Chosen[] = []
+  const contested: Contested[] = []
+  for (const pair of pairs) {
+    if (taken.has(pair.one.ref.key)) continue
+    if (taken.has(pair.other.ref.key)) {
+      contested.push({node: pair.one.ref, tried: shapeBallots([pair.other], null)})
+      continue
+    }
+    taken.add(pair.one.ref.key)
+    taken.add(pair.other.ref.key)
+    chosen.push(pair)
+  }
+  return {chosen, contested}
 }
 
 const matchTopDown = (input: {
   readonly left: ReadonlyMap<string, Shaped>
   readonly right: ReadonlyMap<string, Shaped>
-}): readonly Chosen[] => {
+}): TopDown => {
   const over = byShape(input.right)
   const taken = new Set<string>()
   const chosen: Chosen[] = []
+  const contested: Contested[] = []
   for (const one of tallestFirst([...input.left.values()])) {
     if (one.height < MIN_HEIGHT || taken.has(one.ref.key)) continue
-    const candidates = (over.get(one.shape) ?? []).filter((other) => !taken.has(other.ref.key))
+    const sameShape = over.get(one.shape) ?? []
+    const candidates = sameShape.filter((other) => !taken.has(other.ref.key))
     const [other] = tallestFirst(candidates)
-    if (other === undefined) continue
-    const tried = candidates.map((candidate): Ballot => ({
-      candidate: candidate.ref,
-      score: {total: ISOMORPHIC, terms: {shape: ISOMORPHIC}},
-      chosen: candidate.ref.key === other.ref.key,
-    }))
+    if (other === undefined) {
+      if (sameShape.length > NOTHING) contested.push({node: one.ref, tried: shapeBallots(sameShape, null)})
+      continue
+    }
     const pairs = [
-      {one, other, score: ISOMORPHIC, tried},
+      {one, other, score: ISOMORPHIC, tried: shapeBallots(candidates, other.ref)},
       ...descend({one, other, left: input.left, right: input.right}),
     ]
-    for (const pair of pairs) {
-      if (taken.has(pair.one.ref.key) || taken.has(pair.other.ref.key)) continue
-      taken.add(pair.one.ref.key)
-      taken.add(pair.other.ref.key)
-      chosen.push(pair)
-    }
+    const seated = seatPairs(pairs, taken)
+    chosen.push(...seated.chosen)
+    contested.push(...seated.contested)
   }
-  return chosen
+  return {chosen, contested}
 }
 
 const diceBest = (input: {
@@ -204,20 +222,29 @@ export const treePairing: Matcher = (input) =>
     const [leftModel, rightModel] = edgeModels(input.kind)
     const left = readShapes(input.left, leftModel)
     const right = readShapes(input.right, rightModel)
-    const anchors = matchTopDown({left, right})
+    const {chosen: anchors, contested} = matchTopDown({left, right})
     const grown = matchBottomUp({left, right, already: anchors})
     const pairs = [...anchors, ...grown]
     const edges = pairs.map((pair) => readEdge({pair, kind: input.kind}))
     const held = new Set(pairs.map((pair) => pair.one.ref.key))
+    const claimedAway = new Map(contested.map((one): [string, readonly Ballot[]] => [one.node.key, one.tried]))
     const refused = [...left.values()]
       .filter((one) => !held.has(one.ref.key))
-      .map((one): Refusal => ({node: one.ref, tried: [], unseparated: null}))
+      .map((one): Refusal => ({node: one.ref, tried: claimedAway.get(one.ref.key) ?? [], unseparated: null}))
+    const claimed = refused.filter((refusal) => refusal.tried.length > NOTHING)
     yield* Log.debug('design pairing matched two trees by shape and then by what settled below', {
       kind: input.kind,
       isomorphic: anchors.length,
       byDice: grown.length,
       unmatched: refused.length,
     })
+    if (claimed.length > NOTHING)
+      yield* Log.info('design pairing left a design node unmatched because every node of its shape was already taken', {
+        kind: input.kind,
+        claimed: claimed.length,
+        unmatched: refused.length,
+        examples: claimed.slice(NOTHING, CLAIMED_SHOWN).map((refusal) => refusal.node.key),
+      })
     const mapping = yield* input.pairing.stabiliser({
       kind: input.kind,
       fresh: edges,

@@ -9,10 +9,17 @@ import {sitsUnder, type Lineage} from './settled.js'
 import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
 import {normaliseText} from './text.js'
 
+export type Carry = {readonly node: Ref; readonly partner: Ref}
+
+export type Carriable = (carry: Carry) => string | null
+
+export type CarriableWith = (also: readonly Edge[]) => Carriable
+
 export type CoverInput = {
   readonly solved: Pairings
   readonly costs: CostMatrix
   readonly refuse: RefusalPrice
+  readonly carriable?: CarriableWith
 }
 
 const NOTHING = 0
@@ -123,9 +130,12 @@ const coverJoin = (input: {
   readonly costs: CostMatrix
   readonly refuse: RefusalPrice
   readonly seated: {readonly held: ReadonlyMap<string, Edge>; readonly covers: ReadonlyMap<string, Edge>}
+  readonly carriable: Carriable | null
 }): Carried | null => {
-  const {leftover, lefts, costs, refuse, seated} = input
-  const scored = scoredAgainst({node: leftover, lefts, among: (partner) => seated.held.has(seenAt(partner)), costs})
+  const {leftover, lefts, costs, refuse, seated, carriable} = input
+  const seats = (partner: Ref) =>
+    seated.held.has(seenAt(partner)) && (carriable === null || carriable({node: leftover, partner}) === null)
+  const scored = scoredAgainst({node: leftover, lefts, among: seats, costs})
   const join = readJoin({scored, price: refuse(leftover), held: seated.held, covers: seated.covers})
   if (join === null) return null
   const relation: EdgeRelation = lefts ? 'contains' : 'part-of'
@@ -171,6 +181,7 @@ export const coverResidue = (input: CoverInput): Pairings => {
   const {solved, costs, refuse} = input
   const {byLeft, byRight} = readSeats(solved.edges)
   const paired = mutualResidue({...input, byRight})
+  const carriable = input.carriable === undefined ? null : input.carriable(paired)
   for (const edge of paired) {
     byLeft.set(seenAt(edge.left), edge)
     byRight.set(seenAt(edge.right), edge)
@@ -185,12 +196,12 @@ export const coverResidue = (input: CoverInput): Pairings => {
   }
   for (const right of costs.right)
     if (!byRight.has(seenAt(right)))
-      take(coverJoin({leftover: right, lefts: true, costs, refuse, seated: {held: byLeft, covers}}))
+      take(coverJoin({leftover: right, lefts: true, costs, refuse, seated: {held: byLeft, covers}, carriable}))
   const refused: Refusal[] = []
   for (const refusal of solved.refused) {
     if (byLeft.has(seenAt(refusal.node))) continue
     const joinedIn = take(
-      coverJoin({leftover: refusal.node, lefts: false, costs, refuse, seated: {held: byRight, covers}}),
+      coverJoin({leftover: refusal.node, lefts: false, costs, refuse, seated: {held: byRight, covers}, carriable}),
     )
     if (!joinedIn) refused.push(refusal)
   }
@@ -227,10 +238,6 @@ export const unbuiltLeftovers = (input: {
     return [{node: refusal.node, states}]
   })
 }
-
-export type Carry = {readonly node: Ref; readonly partner: Ref}
-
-export type Carriable = (carry: Carry) => string | null
 
 export const readCarriable = (input: {
   readonly edges: readonly Edge[]
