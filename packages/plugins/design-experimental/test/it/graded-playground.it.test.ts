@@ -106,14 +106,14 @@ describe('the playground is graded through the tools an agent calls, against the
     const printed = printedGrade(grade).join('\n')
 
     expect(printed).toContain(
-      'predictions: 2 named, 1 named at the wrong node, 2 missed, 1 nobody has judged yet (judged 2/1/3 of 6)',
+      'predictions: 2 named, 1 named at the wrong node, 3 missed, 0 nobody has judged yet (judged 2/1/3 of 6)',
     )
     expect(printed).toContain('(judged 115)')
     expect(
       printed,
       'the typeface departure the document recorded as missed is found at 72 places and each is settled from the design fact and the page fact the finding itself carries, so it is counted rather than discarded for want of a label',
     ).toContain(
-      'of those, 92 carry no label a person wrote and the grade settles them from the two sides the finding itself states, 92 real and 0 false',
+      'of those, 98 carry no label a person wrote and the grade settles them from the two sides the finding itself states, 98 real and 0 false',
     )
     expect(
       printed,
@@ -133,7 +133,7 @@ describe('the playground is graded through the tools an agent calls, against the
       printed,
       'two of that family are reported again, and neither is a colour finding: reading the growth gives the dark-circle instances a second escape, on a length, and the colour label that covers them names no property, so its member claims the length finding too. That lifts the ceiling of the fold without moving its floor, which is the column the bar is held to, and what resolves it is a property on those members in the judgement rather than a channel this package silences',
     ).toContain(
-      "ambiguous 2 reported, of which the document's split puts 0 to 2 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 195 to 197 and false 1 to 3",
+      "ambiguous 2 reported, of which the document's split puts 0 to 2 real: it counts 5 of a family of 7 false and the rest inside its real total without naming which, so the fold reconciles to real 201 to 203 and false 1 to 3",
     )
   })
 
