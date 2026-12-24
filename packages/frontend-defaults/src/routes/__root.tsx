@@ -18,7 +18,7 @@ import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
-import {AddressNotFound} from '../shell/session-not-found.js'
+import {AddressNotFound} from '../shell/route-error.js'
 import '../styles.css'
 import 'virtual:uno.css'
 

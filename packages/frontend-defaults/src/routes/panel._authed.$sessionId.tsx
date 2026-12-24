@@ -2,7 +2,7 @@ import {createFileRoute, notFound, redirect, retainSearchParams} from '@tanstack
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ORPCError} from '@orpc/client'
 import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
-import {SessionLoadError} from '../shell/session-not-found.js'
+import {SessionLoadError} from '../shell/route-error.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,

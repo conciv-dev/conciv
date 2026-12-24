@@ -12,7 +12,8 @@ import {createStore, reconcile} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {createReaderInput, SCROLL_END_THRESHOLD_PX} from './create-reader-input.js'
+import {createReaderInput} from './create-reader-input.js'
+import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 import {wheelReachesEnd} from './wheel-reach.js'
 import {
   Virtualizer,
@@ -25,6 +26,10 @@ import {
 
 const NEAR_START_VIEWPORTS = 3
 const GLIDE_VIEWPORTS = 2
+
+type ReaderOwnership = 'untouched' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
+
+const READER_OWNED: ReaderOwnership[] = ['touched', 'aiming-at-end']
 
 type ViewportAnchor = {mode: 'resume-following'} | {mode: 'preserve-reader-anchor'; offset: number}
 
@@ -98,6 +103,7 @@ export type ThreadVirtualizer = {
 }
 
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
+  let ownership: ReaderOwnership = 'untouched'
   let landedOffset: number | undefined
   let lastReaderTop = 0
   const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
@@ -110,7 +116,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const followReader = (element: HTMLElement): void => {
     const step = element.scrollTop - lastReaderTop
     lastReaderTop = element.scrollTop
-    if (step === 0 || !readerInput.owned()) return
+    if (step === 0 || !READER_OWNED.includes(ownership)) return
     setReader({travel: reader.travel + step, direction: step > 0 ? 'forward' : 'backward', scrolling: true})
   }
 
@@ -131,14 +137,14 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const readerWentSomewhere = (): boolean =>
     landedOffset === undefined &&
-    (readerInput.state() === 'touched' || readerInput.state() === 'holding') &&
+    ownership === 'touched' &&
     (!liveAtEnd() || untrack(() => reader.direction) === 'backward')
 
   const pinsToEnd = (element: HTMLElement): boolean =>
     liveAtEnd() || stillOnTheLanding(element) || (landedOffset === undefined && untrack(() => reader.travel) === 0)
 
   const landOnEnd = (): void => {
-    if (readerWentSomewhere() || readerInput.state() === 'gliding-to-end') return
+    if (readerWentSomewhere() || ownership === 'gliding-to-end') return
     const element = config.scrollElement()
     if (!element?.isConnected || config.count() === 0 || !pinsToEnd(element)) return
     pinToEnd(element)
@@ -146,7 +152,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const returnToEnd = (): void => {
     instance.cancelScroll()
-    readerInput.settle()
+    unlessHeld('untouched')
     const element = config.scrollElement()
     if (element?.isConnected && config.count() > 0) pinToEnd(element)
   }
@@ -156,7 +162,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       returnToEnd()
       return
     }
-    readerInput.glide()
+    unlessHeld('gliding-to-end')
     landedOffset = undefined
     jumpNearEnd()
     instance.scrollToEnd({behavior: 'smooth'})
@@ -176,7 +182,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const stillOnTheLanding = (element: HTMLElement): boolean =>
     landedOffset !== undefined && Math.abs(element.scrollTop - landedOffset) < 1
 
-  const landingIsOurs = (): boolean => landedOffset !== undefined && readerInput.state() !== 'holding'
+  const landingIsOurs = (): boolean => landedOffset !== undefined && !readerInput.holding()
 
   const scrollToFn: VirtualizerOptions<HTMLElement, Element>['scrollToFn'] = (offset, options) => {
     const element = config.scrollElement()
@@ -191,13 +197,18 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   let recovery: OffsetRecovery = {phase: 'viewport-attached'}
   let restingAnchor: ViewportAnchor = {mode: 'resume-following'}
+  const unlessHeld = (next: ReaderOwnership): void => {
+    if (!readerInput.holding()) ownership = next
+  }
+
   const readerInput = createReaderInput(config.scrollElement, {
     onInput: () => {
+      unlessHeld('touched')
       instance.cancelScroll()
       landedOffset = undefined
     },
     onWheel: (event, element) => {
-      if (wheelReachesEnd(event, element)) readerInput.aim()
+      if (wheelReachesEnd(event, element)) unlessHeld('aiming-at-end')
     },
   })
 
@@ -232,13 +243,13 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const settleLanding = (element: HTMLElement): void => {
-    if (readerInput.state() !== 'holding' && liveAtEnd() && !readerWentSomewhere()) takeLanding(element)
+    if (!readerInput.holding() && liveAtEnd() && !readerWentSomewhere()) takeLanding(element)
     if (!stillOnTheLanding(element)) releaseOrReland()
   }
 
   const takeLanding = (element: HTMLElement): void => {
     landedOffset = element.scrollTop
-    readerInput.land()
+    if (ownership === 'gliding-to-end') ownership = 'untouched'
   }
 
   const onScrolled = (): void => {
@@ -247,7 +258,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (recovery.phase === 'deferred-behind-gesture') {
       const {anchor} = recovery
       recovery = {phase: 'viewport-attached'}
-      if (readerInput.state() !== 'holding') {
+      if (!readerInput.holding()) {
         restoreViewport(anchor)
         return
       }
@@ -264,7 +275,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     }
     if (recovery.phase === 'viewport-attached' || !element.isConnected) return
     const {anchor} = recovery
-    if (readerInput.state() === 'holding') {
+    if (readerInput.holding()) {
       recovery = {phase: 'deferred-behind-gesture', anchor}
       return
     }
@@ -316,9 +327,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const followingReader = (): boolean => {
     const element = config.scrollElement()
-    return (
-      liveAtEnd() || readerInput.state() === 'aiming-at-end' || (element !== undefined && stillOnTheLanding(element))
-    )
+    return liveAtEnd() || ownership === 'aiming-at-end' || (element !== undefined && stillOnTheLanding(element))
   }
 
   const liveNearStart = (): boolean => {
@@ -428,7 +437,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const firstKey = firstTurnKey()
     const lastKey = lastTurnKey()
     const sameThread = isSameThread(element, firstKey, lastKey)
-    const prependedMidGlide = readerInput.state() === 'gliding-to-end' && landing.firstKey !== firstKey
+    const prependedMidGlide = ownership === 'gliding-to-end' && landing.firstKey !== firstKey
     setLanding({element, firstKey, lastKey})
     if (!sameThread || prependedMidGlide) {
       returnToEnd()

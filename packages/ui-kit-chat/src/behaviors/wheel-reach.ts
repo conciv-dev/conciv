@@ -1,4 +1,4 @@
-import {SCROLL_END_THRESHOLD_PX} from './create-reader-input.js'
+import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 
 const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
 
