@@ -86,6 +86,8 @@ const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message :
 
 const NO_RUN = 0
 
+const NOTHING_READ = 0
+
 const namedRun = (revision: Revision): number => {
   const named = Number.parseInt(revision, 10)
   return Number.isInteger(named) ? named : NO_RUN
@@ -1103,6 +1105,20 @@ export const mappingStoreLayer = (project: string) =>
 
       const scored: MappingStore['scored'] = (input) =>
         Effect.gen(function* () {
+          if (input.readings === NOTHING_READ) {
+            yield* Log.warn(
+              'design store was asked to score a check that read the page at no width, and wrote neither the tally nor the findings, because a run that measured nothing cannot replace what an earlier run of the same revision concluded',
+              {
+                route: input.route,
+                revision: input.revision,
+                region: input.region,
+                pairs: input.pairs,
+                causes: input.concluded.readings.length,
+                regions: input.concluded.unexplained.length,
+              },
+            )
+            return
+          }
           const target = yield* findTarget(db, project, input)
           if (target === null) {
             yield* Log.warn(

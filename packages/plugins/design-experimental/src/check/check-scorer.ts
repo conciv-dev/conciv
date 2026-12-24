@@ -10,7 +10,7 @@ const sameCounts = (one: Counts, other: Counts) =>
 
 const readVerdict = (input: Scored): Verdict => {
   if (!input.compiled) return 'broken'
-  if (input.coverage.paired.length === NOTHING) return 'not-yet'
+  if (input.readings === NOTHING || input.coverage.paired.length === NOTHING) return 'not-yet'
   if (input.deltas.some((delta) => delta.honoured === 'violated')) return 'broken'
   if (input.unrendered.length > NOTHING) return 'unsettled'
   const {previous} = input.counts

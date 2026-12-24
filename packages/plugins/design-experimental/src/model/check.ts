@@ -41,6 +41,7 @@ export type Scored = {
   readonly coverage: Coverage
   readonly compiled: boolean
   readonly settled: boolean
+  readonly readings: number
   readonly unrendered: readonly Ref[]
   readonly counts: {readonly current: Counts; readonly previous: Counts | null}
 }
