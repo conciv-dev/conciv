@@ -21,10 +21,10 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
   },
   DESIGN_SOURCE_REFUSED: {
     status: 400,
-    message: ({specifier, detail}: {specifier: string; detail: string}) =>
-      `the design source the project named, ${specifier}, could not be used: ${detail}`,
-    why: 'The designSource option names a module conciv imports a design source from, and the import failed or what it exports is not a design source with a read and a shoot.',
-    fix: 'Fix the designSource specifier in the conciv config, or export a design source with read and shoot from that module, then start the dev server again.',
+    message: ({path, detail}: {path: string; detail: string}) =>
+      `the design source the project named, ${path}, could not be used: ${detail}`,
+    why: 'The designSource option names a file holding a Figma nodes document, and the file could not be read or its content is not a Figma nodes document shaped {nodes: {"<id>": {document: {…}}}}.',
+    fix: 'Fix the designSource path in the conciv config, or save the Figma REST nodes document to that path as Figma emits it, then call design_get again.',
   },
   KEY_REFUSED: {
     status: 401,
