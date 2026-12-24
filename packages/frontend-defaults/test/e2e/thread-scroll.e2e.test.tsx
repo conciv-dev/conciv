@@ -20,6 +20,7 @@ describe('the thread ends where its last message ends', () => {
   const TRACE_STEPS = 12
   const SCAN_LINES = 80
   const MIN_FOLD_DROP = 200
+  const MAX_ESTIMATE_DRIFT = 0.2
 
   type ChatLocator = ReturnType<typeof page.getByRole>
 
@@ -282,7 +283,8 @@ describe('the thread ends where its last message ends', () => {
 
     expect(emptyFrames.length, describeEmptyFrames(emptyFrames)).toBe(0)
     await expect.element(actionBar()).toBeVisible()
-    expectEndOfThread({label: `${task.name}: at the end, early turns evicted`, geometry: readThreadGeometry(), latest})
+    const evicted = readThreadGeometry()
+    expectEndOfThread({label: `${task.name}: at the end, early turns evicted`, geometry: evicted, latest})
 
     await userEvent.click(lastPrompt)
     await userEvent.keyboard('{Home}')
@@ -295,11 +297,15 @@ describe('the thread ends where its last message ends', () => {
     await watch.checkpoint()
     await watch.endWhenDrawn(lastAnswer)
 
-    expectEndOfThread({
-      label: `${task.name}: back at the end, early turns measured`,
-      geometry: readThreadGeometry(),
-      latest,
-    })
+    const measured = readThreadGeometry()
+    expectEndOfThread({label: `${task.name}: back at the end, early turns measured`, geometry: measured, latest})
+    expect(
+      Math.abs(evicted.spacerHeight - measured.spacerHeight),
+      [
+        describeThread(`${task.name}: at the end, early turns evicted`, evicted),
+        describeThread(`${task.name}: back at the end, early turns measured`, measured),
+      ].join('\n'),
+    ).toBeLessThanOrEqual(measured.spacerHeight * MAX_ESTIMATE_DRIFT)
   })
 
   test('a reply whose tool trace the reader folds stops at its last line', async ({task}) => {
