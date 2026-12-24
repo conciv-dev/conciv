@@ -357,8 +357,9 @@ describe('the thread ends where its last message ends', () => {
     await watch.endWhenDrawn(second)
     await watch.checkpoint()
 
-    const hoveredRow = page.getByRole('button', {name: new RegExp(`pass ${TRACE_STEPS - 1}`)}).last()
-    await userEvent.hover(hoveredRow)
+    const newestTraceHeader = page.getByRole('button', {name: /Hide trace$/}).last()
+    await expect.element(newestTraceHeader).toBeVisible()
+    await userEvent.hover(newestTraceHeader)
     await userEvent.hover(input)
 
     await input.fill('that is enough scanning')
