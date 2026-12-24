@@ -8,6 +8,7 @@ export type RowViewFrame = {
 export type ThreadRowWatch = {
   frames: () => readonly RowViewFrame[]
   framesWithNothingInView: () => readonly RowViewFrame[]
+  longestStretchWithNothingInView: () => number
   stop: () => void
 }
 
@@ -64,6 +65,14 @@ export function watchThreadRows(viewport: Element): ThreadRowWatch {
   return {
     frames: () => frames,
     framesWithNothingInView: () => frames.filter((frame) => frame.rowsInView === 0),
+    longestStretchWithNothingInView: () =>
+      frames.reduce(
+        (stretch, frame) => {
+          const running = frame.rowsInView === 0 ? stretch.running + 1 : 0
+          return {running, longest: Math.max(stretch.longest, running)}
+        },
+        {running: 0, longest: 0},
+      ).longest,
     stop: () => {
       rows.disconnect()
       spacerSize.disconnect()

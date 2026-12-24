@@ -34,6 +34,8 @@ describe('a reader who reaches the end of the thread', () => {
   const REASONING_LINES = 24
   const TALL_TRACE_PX = 200
   const FRAME_EXAMPLES = 3
+  const NO_BLIND_FRAMES = 0
+  const BLIND_FRAMES_WHILE_JUMPING = 2
   const CODE_STEPS = 5
   const EVICTION_STEPS = 16
 
@@ -198,13 +200,24 @@ describe('a reader who reaches the end of the thread', () => {
           `  at ${Math.round(frame.at)}ms: ${frame.rowsKnown} rows known, none in view, spacer ${Math.round(frame.spacerHeight)}`,
       )
       .join('\n')
-    return `${label}\nframes ${watch.frames().length}, frames with no row in view ${blind.length}\n${examples}`
+    const resting = watch.frames().at(-1)?.rowsInView ?? 0
+    return [
+      label,
+      `frames ${watch.frames().length}, frames with no row in view ${blind.length}`,
+      `longest stretch with no row in view ${watch.longestStretchWithNothingInView()}, rows in view at rest ${resting}`,
+      examples,
+    ].join('\n')
   }
 
   function reportFrames(label: string, watch: ThreadRowWatch): string {
     const written = describeFrames(label, watch)
     console.info(written)
     return written
+  }
+
+  function expectRowsStayedInView(written: string, bound: {watch: ThreadRowWatch; blindStretch: number}): void {
+    expect(bound.watch.longestStretchWithNothingInView(), written).toBeLessThanOrEqual(bound.blindStretch)
+    expect(bound.watch.frames().at(-1)?.rowsInView ?? 0, written).toBeGreaterThan(0)
   }
 
   function reportGeometry(label: string, geometry: ThreadGeometry): string {
@@ -235,7 +248,10 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(newest).toBeVisible()
     await settled()
 
-    reportFrames('arriving at the end, before anything was read', watch)
+    expectRowsStayedInView(reportFrames('arriving at the end, before anything was read', watch), {
+      watch,
+      blindStretch: NO_BLIND_FRAMES,
+    })
 
     const atEnd = readThreadGeometry(viewport.element(), turns.length - 1)
     const atEndWritten = reportGeometry(`arrived at the end of a ${turns.length}-turn thread`, atEnd)
@@ -263,7 +279,10 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(latest).toBeDisabled()
 
     watch.stop()
-    reportFrames('the whole 32-turn run, end to top and back', watch)
+    expectRowsStayedInView(reportFrames('the whole 32-turn run, end to top and back', watch), {
+      watch,
+      blindStretch: BLIND_FRAMES_WHILE_JUMPING,
+    })
   })
 
   test('a reply whose tool trace the reader collapses when the run has finished ends on its newest line', async () => {
@@ -289,7 +308,10 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(page.getByRole('button', {name: /Hide trace/})).toBeVisible()
     await settled()
 
-    reportFrames('the run, before anything was read', watch)
+    expectRowsStayedInView(reportFrames('the run, before anything was read', watch), {
+      watch,
+      blindStretch: NO_BLIND_FRAMES,
+    })
 
     const openTrace = traceHeight(viewport.element())
     const expanded = readThreadGeometry(viewport.element(), replyTurnIndex)
@@ -312,7 +334,10 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(latest).toBeDisabled()
 
     watch.stop()
-    reportFrames('the whole run and the reader collapse', watch)
+    expectRowsStayedInView(reportFrames('the whole run and the reader collapse', watch), {
+      watch,
+      blindStretch: NO_BLIND_FRAMES,
+    })
   })
 
   test('a reply with a long fenced code block ends on the line a reader last wrote', async () => {
@@ -325,7 +350,10 @@ describe('a reader who reaches the end of the thread', () => {
     await settled()
 
     watch.stop()
-    reportFrames('the fence arriving, before anything was read', watch)
+    expectRowsStayedInView(reportFrames('the fence arriving, before anything was read', watch), {
+      watch,
+      blindStretch: NO_BLIND_FRAMES,
+    })
 
     const geometry = readThreadGeometry(viewport.element(), turns.length - 1)
     const written = reportGeometry('a 34-line fence in the turn before the newest reply', geometry)
@@ -343,7 +371,10 @@ describe('a reader who reaches the end of the thread', () => {
     await settled()
 
     watch.stop()
-    reportFrames('three turns arriving, before anything was read', watch)
+    expectRowsStayedInView(reportFrames('three turns arriving, before anything was read', watch), {
+      watch,
+      blindStretch: NO_BLIND_FRAMES,
+    })
 
     const geometry = readThreadGeometry(viewport.element(), turns.length - 1)
     const written = reportGeometry('three turns in a pane several times their height', geometry)
@@ -403,7 +434,10 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(running).not.toBeInTheDocument()
     await settled()
 
-    reportFrames('the run, before anything was read', watch)
+    expectRowsStayedInView(reportFrames('the run, before anything was read', watch), {
+      watch,
+      blindStretch: NO_BLIND_FRAMES,
+    })
 
     const openTrace = traceHeight(viewport.element())
     const finished = readThreadGeometry(viewport.element(), lastRenderedIndex(viewport.element()))
@@ -433,6 +467,9 @@ describe('a reader who reaches the end of the thread', () => {
     expectNoVoidBelowTheReply(foldedWritten, folded)
 
     watch.stop()
-    reportFrames('the whole run, hover and second turn included', watch)
+    expectRowsStayedInView(reportFrames('the whole run and the second turn', watch), {
+      watch,
+      blindStretch: NO_BLIND_FRAMES,
+    })
   })
 })
