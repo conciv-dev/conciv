@@ -23,6 +23,8 @@ describe('the grade scores a run against the judgement a person wrote, and says 
 
   const REVISION = '1' as Revision
 
+  const REGION = '2547:18348'
+
   const INTERVAL: WidthRun = {from: 1440, to: 1440, fromEdge: 'range', toEdge: 'range'}
 
   const MIS_PAIRED_HEADER = '2682:18697'
@@ -165,6 +167,7 @@ describe('the grade scores a run against the judgement a person wrote, and says 
       readDepartures({
         route: ROUTE,
         revision: REVISION,
+        region: REGION,
         intervals: [{interval: INTERVAL, width: WIDTH, hints: deltas.map((delta) => delta.hint), deltas}],
         pairs: deltas.map((delta) => delta.pair),
         named: [],

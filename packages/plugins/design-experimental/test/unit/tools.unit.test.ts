@@ -12,6 +12,7 @@ describe('the tool schemas', () => {
     const output = {
       region: {model: 'fom', key: '100-1110'},
       verdict: 'not-yet',
+      pairing: {read: 'unpaired', reason: 'no pairing names this region yet'},
       hints: [],
       addressed: [],
       departures: [],
@@ -220,6 +221,7 @@ describe('what an answer that finished the work it set out to do does and does n
   const finishedOverAThinDoor = {
     region: {model: 'fom', key: '2547:18348'},
     verdict: 'done',
+    pairing: {read: 'stored', revision: '3', age: 0},
     hints: [],
     addressed: [],
     departures: [],

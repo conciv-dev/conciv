@@ -12,6 +12,8 @@ describe('the answer counts causes, and a cause carries every place it was seen'
 
   const REVISION = '3' as Revision
 
+  const REGION = '2547:18348'
+
   const INTERVAL: WidthRun = {from: 360, to: 1920, fromEdge: 'range', toEdge: 'range'}
 
   const WIDTH = 1440
@@ -74,6 +76,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
       readDepartures({
         route: ROUTE,
         revision: REVISION,
+        region: REGION,
         intervals: [{interval: INTERVAL, width: WIDTH, hints: deltas.map((one) => one.hint), deltas}],
         pairs: deltas.map((one) => one.pair),
         named: [],
@@ -93,6 +96,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
     readDepartures({
       route: ROUTE,
       revision: REVISION,
+      region: REGION,
       intervals: read.map((one) => ({
         interval: one.interval,
         width: one.width,
@@ -164,6 +168,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
       readDepartures({
         route: ROUTE,
         revision: REVISION,
+        region: REGION,
         intervals: [{interval: INTERVAL, width: WIDTH, hints: apart.map((one) => one.hint), deltas: apart}],
         pairs: apart.map((one) => one.pair),
         named: [],

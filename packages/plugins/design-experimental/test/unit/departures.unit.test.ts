@@ -14,6 +14,8 @@ describe('a departure that says nothing says it in its own shape', () => {
 
   const REVISION = '7' as Revision
 
+  const REGION = '2547:18348'
+
   const DESIGN = '408:1243'
 
   const PAGE = '18'
@@ -150,6 +152,7 @@ describe('a departure that says nothing says it in its own shape', () => {
     readDepartures({
       route: ROUTE,
       revision: REVISION,
+      region: REGION,
       intervals: [{interval: INTERVAL, width: WIDTH, hints: input.hints, deltas: input.deltas}],
       pairs: input.pairs,
       named: input.named ?? [],
