@@ -703,7 +703,7 @@ Error: Module not found: Can't resolve '@conciv/unplugin/hooks/a.js'
 with the page at http 500 and `Error: Cannot find module '@conciv/unplugin/hooks/a.js'` thrown in the browser.
 webpack resolved the same specifier to `packages/unplugin/dist/hooks/a.js` although no `node_modules/@conciv/unplugin`
 exists on any ancestor of the app — the only directory holding it is pnpm's hidden flat store
-`node_modules/.pnpm/node_modules/@conciv/unplugin`. That is an artefact of this monorepo's install, not something an
+`node_modules/.pnpm/node_modules/@conciv/unplugin`. That is an artifact of this monorepo's install, not something an
 installed app would have, so a specifier into a package the app does not depend on is not usable. The stub must live in
 a package the app depends on: in this repo that is `@conciv/it`, the package the app's config imports `withConciv`
 from, not `@conciv/unplugin` behind it.

@@ -2,20 +2,23 @@ import {mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
-import {bundlerArtefacts, publishedOutDir, sourcePluginDirs} from '@conciv/types/plugin-layout'
 import {inlineHooksPath, pageHooksFiles} from '../../src/core/hooks-files.js'
 
 describe('finding the file of a plugin that the page loads', () => {
+  const OUT_DIR = 'dist'
+  const PAGE_HALF = 'page-half.js'
+  const PAGE_HALF_INLINE = 'page-half.inline.js'
+
   it('takes the file its build wrote, lists the widget app beside them, skips a plugin whose build wrote none, and keeps two plugins of the same basename apart', async () => {
     const root = tempDir('hooks-')
     const plugin = (path: string, manifest: object, hooks?: string): string => {
       const directory = join(root, path)
-      mkdirSync(join(directory, publishedOutDir), {recursive: true})
+      mkdirSync(join(directory, OUT_DIR), {recursive: true})
       writeFileSync(join(directory, 'package.json'), JSON.stringify({name: path, version: '0.0.0', ...manifest}))
-      if (hooks !== undefined) writeFileSync(join(directory, publishedOutDir, bundlerArtefacts.pageHalf), hooks)
+      if (hooks !== undefined) writeFileSync(join(directory, OUT_DIR, PAGE_HALF), hooks)
       return directory
     }
-    const plain = {exports: {'.': `./${publishedOutDir}/index.js`}}
+    const plain = {exports: {'.': `./${OUT_DIR}/index.js`}}
     const elsewhere = {exports: {'./page-half': './hooks.js'}}
 
     const files = await pageHooksFiles(
@@ -33,26 +36,26 @@ describe('finding the file of a plugin that the page loads', () => {
     expect(files.map((found) => found.name)).toEqual(['app', 'built-hooks', 'shared-name', 'shared-name-2'])
 
     expect(files.slice(1).map((found) => found.file)).toEqual([
-      join(root, 'built-hooks', publishedOutDir, bundlerArtefacts.pageHalf),
-      join(root, 'nested', 'shared-name', publishedOutDir, bundlerArtefacts.pageHalf),
-      join(root, 'shared-name', publishedOutDir, bundlerArtefacts.pageHalf),
+      join(root, 'built-hooks', OUT_DIR, PAGE_HALF),
+      join(root, 'nested', 'shared-name', OUT_DIR, PAGE_HALF),
+      join(root, 'shared-name', OUT_DIR, PAGE_HALF),
     ])
 
-    expect(inlineHooksPath(join('plugin', publishedOutDir, bundlerArtefacts.pageHalf))).toBe(
-      join('plugin', publishedOutDir, bundlerArtefacts.pageHalfInline),
-    )
+    expect(inlineHooksPath(join('plugin', OUT_DIR, PAGE_HALF))).toBe(join('plugin', OUT_DIR, PAGE_HALF_INLINE))
   })
 })
 
 describe('finding the hooks of a plugin that is a folder in the app', () => {
+  const PAGE_HALF = 'page-half.js'
+
   const inApp = (root: string, hooks: string | undefined): string => {
-    const directory = join(root, 'conciv', sourcePluginDirs[1], 'page-stamp')
+    const directory = join(root, 'conciv', 'plugins', 'page-stamp')
     mkdirSync(directory, {recursive: true})
     writeFileSync(
       join(directory, 'index.ts'),
       "import {defineBundlerHook, Plugin} from '@conciv/backend-plugin-api'\nexport default Plugin.define({id: 'page-stamp', hooks: defineBundlerHook((ctx) => ctx.inject(() => undefined)), async setup() {}})\n",
     )
-    if (hooks !== undefined) writeFileSync(join(directory, bundlerArtefacts.pageHalf), hooks)
+    if (hooks !== undefined) writeFileSync(join(directory, PAGE_HALF), hooks)
     return directory
   }
 
@@ -63,7 +66,7 @@ describe('finding the hooks of a plugin that is a folder in the app', () => {
     const files = await pageHooksFiles([], root)
 
     expect(files.map((found) => found.name)).toEqual(['app', 'page-stamp'])
-    expect(files.at(-1)?.file).toBe(join(directory, bundlerArtefacts.pageHalf))
+    expect(files.at(-1)?.file).toBe(join(directory, PAGE_HALF))
   })
 
   it('fails the build by name when the definition declares hooks and no build wrote its half', async () => {
@@ -71,7 +74,7 @@ describe('finding the hooks of a plugin that is a folder in the app', () => {
     const directory = inApp(root, undefined)
 
     await expect(pageHooksFiles([], root)).rejects.toThrow(
-      `${directory} declares hooks that inject on the host page, and no ${bundlerArtefacts.pageHalf} was built for it`,
+      `${directory} declares hooks that inject on the host page, and no ${PAGE_HALF} was built for it`,
     )
   })
 })

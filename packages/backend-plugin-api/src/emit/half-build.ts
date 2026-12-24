@@ -1,7 +1,7 @@
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
 import {build, type Plugin} from 'rolldown'
-import {chunksOf} from './chunks.js'
+import {keptChunks} from './chunks.js'
 import {namedFrom} from './source-files.js'
 
 const PAGE_HOOKS_ENTRY = '__conciv-page-hooks.tsx'
@@ -71,7 +71,7 @@ export async function buildPageHalf(half: HalfBuild): Promise<string> {
     output: {...HALF_OUTPUT, entryFileNames: path.basename(half.hooksFile)},
   })
 
-  return chunksOf(output.output)[0]?.code ?? ''
+  return keptChunks(output.output)[0]?.code ?? ''
 }
 
 export async function buildBundlerHalf(half: HalfBuild): Promise<string> {
@@ -93,5 +93,5 @@ export async function buildBundlerHalf(half: HalfBuild): Promise<string> {
     output: {...HALF_OUTPUT, entryFileNames: path.basename(half.hooksFile)},
   })
 
-  return chunksOf(output.output)[0]?.code ?? ''
+  return keptChunks(output.output)[0]?.code ?? ''
 }

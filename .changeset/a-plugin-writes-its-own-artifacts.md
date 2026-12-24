@@ -2,7 +2,7 @@
 '@conciv/backend-plugin-api': patch
 ---
 
-`experimental()` writes its artefacts itself, beside the `outFile`, instead of handing them to the host build's output.
+`experimental()` writes its artifacts itself, beside the `outFile`, instead of handing them to the host build's output.
 A plugin added to an app's own bundler config now puts its bundle, manifest, types and halves where the engine resolves
 them, rather than into the app's `dist/` where the engine never looks, and the app's own output is byte for byte what
 it was without the plugin. With that, the Vite carrier is gone: the plugin no longer supplies an entry to a config

@@ -4,7 +4,7 @@ import {modulePath} from '@conciv/types/module-id'
 import {declaresBundlerHook} from './split/analyse.js'
 import {engineWithoutHooks} from './split/compile.js'
 import {langOfFile} from './split/lang.js'
-import {emitArtefacts, emitHalves} from './emit/artefacts.js'
+import {emitArtifacts, emitHalves} from './emit/artifacts.js'
 import {diskDefinition, MARKER, twoDefinitions, type Engine} from './emit/definition.js'
 import {resolvedEmission, type ExperimentalOptions} from './emit/options.js'
 
@@ -26,7 +26,7 @@ export {experimentalExports} from './emit/exports.js'
  * mentions `defineBundlerHook` declares nothing and is not it, and two modules that both declare one fail the build
  * naming both, because a plugin has one engine definition.
  *
- * Every artefact is written beside the `outFile`, by this plugin, and never handed to the host build's output: a
+ * Every artifact is written beside the `outFile`, by this plugin, and never handed to the host build's output: a
  * plugin added to an app's own build puts its bundle, manifest, types and halves where the engine resolves them and
  * leaves the app's output exactly as it was, so an app needs no second config to build the plugins it carries.
  *
@@ -74,9 +74,9 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
       return lifted === undefined ? undefined : {code: lifted, map: null}
     },
     buildStart: () => emitHalves(emission, diskDefinition(emission.entry)),
-    buildEnd: () => emitArtefacts(emission, found.engine ?? diskDefinition(emission.entry)),
+    buildEnd: () => emitArtifacts(emission, found.engine ?? diskDefinition(emission.entry)),
     vite: {
-      configureServer: () => emitArtefacts(emission, diskDefinition(emission.entry)),
+      configureServer: () => emitArtifacts(emission, diskDefinition(emission.entry)),
     },
   }
 })

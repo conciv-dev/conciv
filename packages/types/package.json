@@ -37,7 +37,6 @@
     "./min-delay": "./dist/min-delay.js",
     "./module-id": "./dist/module-id.js",
     "./permission-rows": "./dist/permission-rows.js",
-    "./plugin-layout": "./dist/plugin-layout.js",
     "./plugin-modules": "./dist/plugin-modules.js",
     "./preferences": "./dist/preferences.js",
     "./rpc-types": "./dist/rpc-types.js",

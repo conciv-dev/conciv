@@ -5,10 +5,15 @@ import {fileURLToPath} from 'node:url'
 import {build} from 'rolldown'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
-import {bundlerArtefacts, engineArtefacts, publishedBundlerPath, publishedOutDir} from '@conciv/types/plugin-layout'
 import {experimental} from '../../src/rolldown.js'
 
 describe('building a plugin', () => {
+  const OUT_DIR = 'dist'
+  const PAGE_HALF = 'page-half.js'
+  const PAGE_HALF_INLINE = 'page-half.inline.js'
+  const BUNDLER_HALF = 'bundler-hooks.js'
+  const HALVES = [PAGE_HALF, PAGE_HALF_INLINE, BUNDLER_HALF]
+
   const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/bundles/${name}`, import.meta.url))
 
   const copied = (name: string) => {
@@ -20,7 +25,7 @@ describe('building a plugin', () => {
   }
 
   const emitted = (root: string, options: {entry?: string; outDir?: string} = {}) => {
-    const outDir = join(root, options.outDir ?? publishedOutDir)
+    const outDir = join(root, options.outDir ?? OUT_DIR)
 
     return build({
       input: join(root, 'src/plugin.js'),
@@ -30,7 +35,7 @@ describe('building a plugin', () => {
       plugins: [
         experimental({
           entry: join(root, options.entry ?? 'src/plugin-experimental.js'),
-          outFile: join(outDir, engineArtefacts.bundle),
+          outFile: join(outDir, 'plugin-experimental.cjs'),
         }),
       ],
       output: {dir: outDir, format: 'es'},
@@ -67,10 +72,10 @@ describe('building a plugin', () => {
     const fails = (name: string) => split(copied(name))
 
     await expect(fails('hooks-node-import')).rejects.toThrow(
-      `node:fs cannot be part of ${publishedBundlerPath('pageHalf')}: what hooks injects runs in the host page, where no node: module exists`,
+      `node:fs cannot be part of ${OUT_DIR}/${PAGE_HALF}: what hooks injects runs in the host page, where no node: module exists`,
     )
     await expect(fails('hooks-provided-runtime')).rejects.toThrow(
-      `solid-js cannot be part of ${publishedBundlerPath('pageHalf')}: the app provides one copy to every plugin, and a second copy in the host page's own graph is a second instance`,
+      `solid-js cannot be part of ${OUT_DIR}/${PAGE_HALF}: the app provides one copy to every plugin, and a second copy in the host page's own graph is a second instance`,
     )
     await expect(fails('hooks-wrong-key')).rejects.toThrow(
       "defineBundlerHook declares a plugin's bundler side, which the build splits out of hooks, so it cannot be declared as bundler",
@@ -118,7 +123,7 @@ describe('building a plugin', () => {
 
   it('the half the host page loads carries the module bindings the injected function reaches, and imports nothing', async () => {
     const outDir = await split(copied('hooks-module-scope'))
-    const half = readWritten(outDir, bundlerArtefacts.pageHalf)
+    const half = readWritten(outDir, PAGE_HALF)
 
     expect(half).toContain('export ')
 
@@ -127,40 +132,40 @@ describe('building a plugin', () => {
 
     expect(half).not.toMatch(/^\s*import[ {(]/mu)
 
-    const inline = readWritten(outDir, bundlerArtefacts.pageHalfInline)
+    const inline = readWritten(outDir, PAGE_HALF_INLINE)
 
     expect(inline).toContain('install-ran')
     expect(inline).not.toMatch(/^\s*import[ {(]/mu)
     expect(inline).not.toContain('export ')
   })
 
-  it('every artefact lands in the directory the build was told to write, under the one declared name', async () => {
+  it('every artifact lands in the directory the build was told to write, under the one declared name', async () => {
     const root = copied('hooks-module-scope')
 
     const outDir = await emitted(root, {outDir: 'build'})
 
-    expect(written(outDir).toSorted()).toEqual(expect.arrayContaining(Object.values(bundlerArtefacts).toSorted()))
+    expect(written(outDir).toSorted()).toEqual(expect.arrayContaining(HALVES.toSorted()))
 
-    for (const name of Object.values(bundlerArtefacts)) expect(existsSync(join(outDir, name))).toBe(true)
+    for (const name of HALVES) expect(existsSync(join(outDir, name))).toBe(true)
 
-    expect(existsSync(join(root, publishedOutDir))).toBe(false)
+    expect(existsSync(join(root, OUT_DIR))).toBe(false)
 
-    expect(readWritten(outDir, bundlerArtefacts.pageHalf)).not.toMatch(/^\s*import[ {(]/mu)
+    expect(readWritten(outDir, PAGE_HALF)).not.toMatch(/^\s*import[ {(]/mu)
   })
 
   it('a build that no longer declares hooks drops the halves it emitted before', async () => {
     const root = copied('panel-plugin')
 
-    mkdirSync(join(root, publishedOutDir), {recursive: true})
-    writeFileSync(join(root, publishedOutDir, bundlerArtefacts.pageHalf), 'export const definition = {}\n')
-    writeFileSync(join(root, publishedOutDir, bundlerArtefacts.pageHalfInline), 'const definition = {}\n')
-    writeFileSync(join(root, publishedOutDir, bundlerArtefacts.bundlerHalf), 'export default () => {}\n')
+    mkdirSync(join(root, OUT_DIR), {recursive: true})
+    writeFileSync(join(root, OUT_DIR, PAGE_HALF), 'export const definition = {}\n')
+    writeFileSync(join(root, OUT_DIR, PAGE_HALF_INLINE), 'const definition = {}\n')
+    writeFileSync(join(root, OUT_DIR, BUNDLER_HALF), 'export default () => {}\n')
 
     await split(root)
 
-    expect(existsSync(join(root, publishedOutDir, bundlerArtefacts.pageHalf))).toBe(false)
-    expect(existsSync(join(root, publishedOutDir, bundlerArtefacts.pageHalfInline))).toBe(false)
-    expect(existsSync(join(root, publishedOutDir, bundlerArtefacts.bundlerHalf))).toBe(false)
+    expect(existsSync(join(root, OUT_DIR, PAGE_HALF))).toBe(false)
+    expect(existsSync(join(root, OUT_DIR, PAGE_HALF_INLINE))).toBe(false)
+    expect(existsSync(join(root, OUT_DIR, BUNDLER_HALF))).toBe(false)
   })
 
   it('a plugin whose engine part declares hooks loads its declarations without the setup, behind __splitSetup', async () => {
@@ -184,9 +189,9 @@ describe('building a plugin', () => {
   it('a module that only mentions defineBundlerHook is not taken for the engine entry', async () => {
     const outDir = await split(copied('hooks-mentioned-elsewhere'))
 
-    expect(readWritten(outDir, bundlerArtefacts.pageHalf)).toContain('mentioned-elsewhere')
-    expect(readWritten(outDir, bundlerArtefacts.pageHalfInline)).toContain('mentioned-elsewhere')
-    expect(readWritten(outDir, bundlerArtefacts.bundlerHalf)).not.toBe('')
+    expect(readWritten(outDir, PAGE_HALF)).toContain('mentioned-elsewhere')
+    expect(readWritten(outDir, PAGE_HALF_INLINE)).toContain('mentioned-elsewhere')
+    expect(readWritten(outDir, BUNDLER_HALF)).not.toBe('')
   })
 
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {

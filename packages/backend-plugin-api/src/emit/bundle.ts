@@ -6,7 +6,7 @@ import {modulePath, moduleQuery} from '@conciv/types/module-id'
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
 import {splitSetup} from '../split/analyse.js'
 import {langOfFile} from '../split/lang.js'
-import {chunksOf} from './chunks.js'
+import {keptChunks} from './chunks.js'
 import {inlineCss} from './inline-css.js'
 import {sourceText} from './source-files.js'
 
@@ -119,5 +119,5 @@ export async function buildBundle(bundle: BundleBuild, splits: boolean): Promise
     },
   })
 
-  return chunksOf(output.output)
+  return keptChunks(output.output)
 }

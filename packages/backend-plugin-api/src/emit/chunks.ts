@@ -6,7 +6,7 @@ interface ManifestRecord {
   readonly imports?: readonly string[]
 }
 
-export function chunksOf(output: readonly (OutputChunk | {readonly type: string})[]): readonly OutputChunk[] {
+export function keptChunks(output: readonly (OutputChunk | {readonly type: string})[]): readonly OutputChunk[] {
   return output.filter((part): part is OutputChunk => part.type === 'chunk')
 }
 

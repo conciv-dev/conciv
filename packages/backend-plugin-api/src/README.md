@@ -266,10 +266,10 @@ The names of these files, and the directory a published plugin keeps them in, ar
 halves were called `runtime-entry*.js` until that declaration existed; quoted output further down this file predates
 the rename.
 
-Which artefact exists for whom, measured against what the engine actually asks for
+Which artifact exists for whom, measured against what the engine actually asks for
 (`Host.resolve` answers `server`, `rpc` and `experimental` only, `packages/backend-app-api/src/core/plugin/module.ts`):
 
-| artefact                                 | consumer                                   | bundler involved |
+| artifact                                 | consumer                                   | bundler involved |
 | ---------------------------------------- | ------------------------------------------ | ---------------- |
 | `index.js`, `rpc.js`                     | the engine, at runtime                     | none             |
 | `plugin-experimental.cjs` and its chunks | the engine, over its socket                | none             |

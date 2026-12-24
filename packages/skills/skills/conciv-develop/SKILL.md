@@ -117,7 +117,7 @@ export default Plugin.define({
 ```
 
 Its build with `experimental`, from the app's own `apps/examples/tanstack-start/vite.config.ts`, which the app's
-`vite build` runs; the plugin writes its artefacts beside the engine part and leaves the app's output alone:
+`vite build` runs; the plugin writes its artifacts beside the engine part and leaves the app's output alone:
 
 ```ts
 experimental({

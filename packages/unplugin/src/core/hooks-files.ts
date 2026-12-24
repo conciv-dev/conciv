@@ -5,16 +5,21 @@ import {log} from 'evlog'
 import {resolvePackageJSON} from 'pkg-types'
 import {declaresHooks} from '@conciv/backend-plugin-api/host'
 import type {ConcivConfig} from '@conciv/types/config-types'
-import {
-  bundlerArtefacts,
-  publishedBundlerPath,
-  publishedOutDir,
-  sourcePluginDirs,
-  widgetPackage,
-} from '@conciv/types/plugin-layout'
 import {declaredEnforce, evaluatedAfter, type Enforce} from './hooks-order.js'
 
 const SOURCE_DIRECTORY = 'conciv'
+
+const SOURCE_PLUGIN_DIRS: readonly string[] = ['plugin', 'plugins']
+
+const PUBLISHED_OUT_DIR = 'dist'
+
+const WIDGET_PACKAGE = '@conciv/app'
+
+const PAGE_HALF = 'page-half.js'
+
+const PAGE_HALF_INLINE = 'page-half.inline.js'
+
+const BUNDLER_HALF = 'bundler-hooks.js'
 
 const HOST_PACKAGE = '@conciv/it'
 
@@ -45,11 +50,11 @@ export function hooksSource(file: string): string {
 }
 
 export function inlineHooksPath(file: string): string {
-  return join(dirname(file), bundlerArtefacts.pageHalfInline)
+  return join(dirname(file), PAGE_HALF_INLINE)
 }
 
-function hooksFile(directory: string, artefact: 'pageHalf' | 'bundlerHalf'): Hooks | undefined {
-  const candidates = [join(directory, publishedBundlerPath(artefact)), join(directory, bundlerArtefacts[artefact])]
+function hooksFile(directory: string, name: string): Hooks | undefined {
+  const candidates = [join(directory, PUBLISHED_OUT_DIR, name), join(directory, name)]
   const file = candidates.find((candidate) => existsSync(candidate))
 
   if (file === undefined) return undefined
@@ -57,9 +62,9 @@ function hooksFile(directory: string, artefact: 'pageHalf' | 'bundlerHalf'): Hoo
   return {file, name: basename(directory), enforce: declaredEnforce(hooksSource(file)), builtin: false}
 }
 
-function hooksIn(directory: string): PluginHooks {
-  const page = hooksFile(directory, 'pageHalf')
-  const bundler = hooksFile(directory, 'bundlerHalf')
+function locateHooks(directory: string): PluginHooks {
+  const page = hooksFile(directory, PAGE_HALF)
+  const bundler = hooksFile(directory, BUNDLER_HALF)
 
   return {page, bundler: bundler === undefined ? undefined : {...bundler, enforce: page?.enforce}}
 }
@@ -88,12 +93,12 @@ async function pluginHooks(entry: string, root: string): Promise<PluginHooks> {
 }
 
 async function sourcePluginHooks(directory: string): Promise<PluginHooks> {
-  const hooks = hooksIn(directory)
+  const hooks = locateHooks(directory)
 
   if (hooks.page !== undefined || !(await declaresHooks({directory}))) return hooks
 
   throw new Error(
-    `${directory} declares hooks that inject on the host page, and no ${bundlerArtefacts.pageHalf} was built for it, beside its definition or in its ${publishedOutDir}: add experimental({entry, outFile}) for it to this app's bundler config, so the build lifts them`,
+    `${directory} declares hooks that inject on the host page, and no ${PAGE_HALF} was built for it, beside its definition or in its ${PUBLISHED_OUT_DIR}: add experimental({entry, outFile}) for it to this app's bundler config, so the build lifts them`,
   )
 }
 
@@ -106,7 +111,7 @@ function childDirectories(directory: string): readonly string[] {
 }
 
 function sourcePluginDirectories(root: string): readonly string[] {
-  return sourcePluginDirs.flatMap((name) => childDirectories(join(root, SOURCE_DIRECTORY, name)))
+  return SOURCE_PLUGIN_DIRS.flatMap((name) => childDirectories(join(root, SOURCE_DIRECTORY, name)))
 }
 
 async function packageDirectory(name: string, url: string): Promise<string | undefined> {
@@ -119,7 +124,7 @@ async function packageDirectory(name: string, url: string): Promise<string | und
 
 function besideThisPackage(): string | undefined {
   try {
-    return dirname(dirname(fileURLToPath(import.meta.resolve(widgetPackage))))
+    return dirname(dirname(fileURLToPath(import.meta.resolve(WIDGET_PACKAGE))))
   } catch {
     return undefined
   }
@@ -130,7 +135,7 @@ async function widgetDirectory(root: string): Promise<string | undefined> {
   const bases = host === undefined ? [root] : [root, host]
 
   for (const base of bases) {
-    const found = await packageDirectory(widgetPackage, base)
+    const found = await packageDirectory(WIDGET_PACKAGE, base)
 
     if (found !== undefined) return found
   }
@@ -148,7 +153,7 @@ function asBuiltin({page, bundler}: PluginHooks): PluginHooks {
 async function builtinHooks(root: string): Promise<PluginHooks> {
   const directory = await widgetDirectory(root)
 
-  if (directory !== undefined) return asBuiltin(hooksIn(directory))
+  if (directory !== undefined) return asBuiltin(locateHooks(directory))
 
   log.error({
     message: 'the app the widget mounts could not be read, so no hooks of a built-in reach the page',

@@ -4,7 +4,7 @@ import type {OutputChunk} from 'rolldown'
 import {buildBundle} from './bundle.js'
 import {chunkManifest} from './chunks.js'
 import {carriesTheBuiltins, isBuiltinPackage, type Engine} from './definition.js'
-import {builtHalves, dropStaleHalves, halfFile, type Halves} from './halves.js'
+import {builtHalves, BUNDLER_HALF, dropStaleHalves, PAGE_HALF, PAGE_HALF_INLINE, type Halves} from './halves.js'
 import {sourceText} from './source-files.js'
 
 export interface Emission {
@@ -22,28 +22,28 @@ function typesSource(outFile: string): string {
   ].join('\n')
 }
 
-function writeArtefact(file: string, source: string): void {
+function writeArtifact(file: string, source: string): void {
   mkdirSync(path.dirname(file), {recursive: true})
   writeFileSync(file, source)
 }
 
 function writePageHalves(outDir: string, halves: Halves): void {
-  writeArtefact(halfFile(outDir, 'pageHalf'), halves.page)
-  writeArtefact(halfFile(outDir, 'pageHalfInline'), halves.inline)
+  writeArtifact(path.join(outDir, PAGE_HALF), halves.page)
+  writeArtifact(path.join(outDir, PAGE_HALF_INLINE), halves.inline)
 }
 
 function writeHalves(outDir: string, halves: Halves): void {
   writePageHalves(outDir, halves)
-  writeArtefact(halfFile(outDir, 'bundlerHalf'), halves.bundler)
+  writeArtifact(path.join(outDir, BUNDLER_HALF), halves.bundler)
 }
 
 function writeBundle(chunks: readonly OutputChunk[], outFile: string): void {
   const outDir = path.dirname(outFile)
 
-  for (const chunk of chunks) writeArtefact(path.join(outDir, chunk.fileName), chunk.code)
+  for (const chunk of chunks) writeArtifact(path.join(outDir, chunk.fileName), chunk.code)
 
-  writeArtefact(`${outFile}.manifest.json`, chunkManifest(chunks))
-  writeArtefact(path.join(outDir, `${path.basename(outFile, '.cjs')}.d.cts`), typesSource(outFile))
+  writeArtifact(`${outFile}.manifest.json`, chunkManifest(chunks))
+  writeArtifact(path.join(outDir, `${path.basename(outFile, '.cjs')}.d.cts`), typesSource(outFile))
 }
 
 function emissionRoot(emission: Emission, engine: Engine | undefined): string {
@@ -63,7 +63,7 @@ export async function emitHalves(emission: Emission, engine: Engine | undefined)
   else writeHalves(outDir, halves)
 }
 
-export async function emitArtefacts(emission: Emission, engine: Engine | undefined): Promise<void> {
+export async function emitArtifacts(emission: Emission, engine: Engine | undefined): Promise<void> {
   const {entry, outFile} = emission
 
   await emitHalves(emission, engine)

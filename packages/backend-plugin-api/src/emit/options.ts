@@ -1,6 +1,5 @@
 import path from 'node:path'
-import {publishedEnginePath} from '@conciv/types/plugin-layout'
-import type {Emission} from './artefacts.js'
+import type {Emission} from './artifacts.js'
 
 export interface ExperimentalOptions {
   readonly entry?: string
@@ -9,7 +8,7 @@ export interface ExperimentalOptions {
 
 const DEFAULT_ENTRY = 'src/plugin-experimental.tsx'
 
-const DEFAULT_OUT_FILE = publishedEnginePath('bundle')
+const DEFAULT_OUT_FILE = 'dist/plugin-experimental.cjs'
 
 export function resolvedEmission(options: ExperimentalOptions): Emission {
   return {

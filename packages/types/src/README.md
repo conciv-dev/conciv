@@ -13,9 +13,9 @@ Zod schemas and TypeScript types for the conciv wire protocol: chat sessions and
 
 - `plugin-layout.ts`: the **names** a plugin's build writes, stated once so the emitter
   (`@conciv/backend-plugin-api`'s builder) and every consumer derive them instead of restating them. Split by who
-  depends on each name, because they are different consumers with different reach: `engineArtefacts` is what the
+  depends on each name, because they are different consumers with different reach: `engineArtifacts` is what the
   engine resolves and loads from disk with no bundler involved (`index.js`, `rpc.js`, `plugin-experimental.cjs`), and
-  `bundlerArtefacts` is what the user's bundler reads through `@conciv/unplugin` (`page-half.js`, the sibling
+  `bundlerArtifacts` is what the user's bundler reads through `@conciv/unplugin` (`page-half.js`, the sibling
   `page-half-shared.js` it imports, `page-half.inline.js` for Next's pasted path, and `bundler-hooks.js`, which runs
   in Node inside the bundler). A half's specifier for its sibling comes from `bundlerSpecifier`, never spelled a
   second time.

@@ -2,8 +2,11 @@ import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
-import {engineArtefacts, publishedEnginePath} from '@conciv/types/plugin-layout'
 import {importModule, resolveModule} from './util/runtime-import.js'
+
+const BUNDLE = 'plugin-experimental.cjs'
+
+const PUBLISHED_BUNDLE = `dist/${BUNDLE}`
 
 const OLDER_BUNDLE = 'plugin-experimental.js'
 
@@ -37,7 +40,7 @@ export async function resolve(input: Target): Promise<Entrypoints> {
     return undefined
   }
   const beside = async () => {
-    for (const subpath of [publishedEnginePath('bundle'), engineArtefacts.bundle, OLDER_BUNDLE]) {
+    for (const subpath of [PUBLISHED_BUNDLE, BUNDLE, OLDER_BUNDLE]) {
       try {
         const resolved = await resolveModule(path.resolve(target.directory, subpath), target.directory)
         if (resolved) return resolved

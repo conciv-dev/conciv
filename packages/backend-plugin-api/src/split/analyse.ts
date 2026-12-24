@@ -256,7 +256,7 @@ function strayInject(code: string, body: AstNode, named: string, calls: readonly
     : `every ${named}.inject of ${MARKER} must stand as its own statement in the declaration body, so the build can prove it runs: it found \`${excerpt(code, stray)}\``
 }
 
-function injectedIn(code: string, property: AstNode): Read {
+function readInjected(code: string, property: AstNode): Read {
   const declaration = asArray(isAstNode(property.value) ? property.value.arguments : [])[0]
 
   if (!isAstNode(declaration) || !FUNCTIONS.includes(declaration.type))
@@ -333,7 +333,7 @@ function readHooks(code: string, lang: Lang): Read {
 
   const enforce = enforceProblem(code, defined)
 
-  return enforce === undefined ? injectedIn(code, property) : {problem: enforce}
+  return enforce === undefined ? readInjected(code, property) : {problem: enforce}
 }
 
 export function hooksProblem(code: string, lang: Lang): string | undefined {

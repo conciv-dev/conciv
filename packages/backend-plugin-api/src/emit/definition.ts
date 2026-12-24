@@ -2,12 +2,13 @@ import {existsSync, readdirSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {z} from 'zod'
-import {widgetPackage} from '@conciv/types/plugin-layout'
 import {declaresBundlerHook} from '../split/analyse.js'
 import {langOfFile} from '../split/lang.js'
 import {isScriptName, namedFrom, parsedJson, sourceText} from './source-files.js'
 
 export const MARKER = 'defineBundlerHook'
+
+const WIDGET_PACKAGE = '@conciv/app'
 
 const DEFINITION_DIR = 'src'
 
@@ -45,7 +46,7 @@ function declaredDependencies(manifest: Manifest): readonly string[] {
   return [...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.devDependencies ?? {})]
 }
 
-function manifestOf(name: string, from: string): string | undefined {
+function resolveManifestPath(name: string, from: string): string | undefined {
   try {
     return createRequire(path.join(from, 'package.json')).resolve(`${name}/package.json`)
   } catch {
@@ -59,7 +60,7 @@ function builtinRoots(cwd: string): readonly string[] {
   if (manifest === undefined) return []
 
   return declaredDependencies(manifest).flatMap((name) => {
-    const file = manifestOf(name, cwd)
+    const file = resolveManifestPath(name, cwd)
     const found = file === undefined ? undefined : readManifest(file)
 
     return found?.conciv?.builtin === true && file !== undefined ? [path.dirname(file)] : []
@@ -72,7 +73,7 @@ export function twoDefinitions(one: string, other: string): string {
   return `${namedFrom(cwd, one)} and ${namedFrom(cwd, other)} both declare a plugin's ${MARKER}, and a plugin has one engine definition`
 }
 
-function definitionsIn(directory: string): readonly Engine[] {
+function scanDefinitions(directory: string): readonly Engine[] {
   if (!existsSync(directory)) return []
 
   return readdirSync(directory).flatMap((name): Engine[] => {
@@ -98,22 +99,22 @@ export function isBuiltinPackage(cwd: string): boolean {
 }
 
 export function carriesTheBuiltins(cwd: string): boolean {
-  return readManifest(path.join(cwd, 'package.json'))?.name === widgetPackage
+  return readManifest(path.join(cwd, 'package.json'))?.name === WIDGET_PACKAGE
 }
 
 function carriedBuiltin(cwd: string): Engine | undefined {
   if (!carriesTheBuiltins(cwd)) return undefined
 
   const roots = builtinRoots(cwd)
-  const found = oneDefinition(roots.flatMap((root) => definitionsIn(path.join(root, DEFINITION_DIR))))
+  const found = oneDefinition(roots.flatMap((root) => scanDefinitions(path.join(root, DEFINITION_DIR))))
 
   if (found !== undefined) return found
 
   throw new Error(
-    `${widgetPackage} carries the page halves of the built-in plugin, and no module under ${roots.map((root) => path.join(namedFrom(cwd, root), DEFINITION_DIR)).join(', ') || `the ${DEFINITION_DIR} of a dependency marked conciv.builtin`} declares a plugin's ${MARKER}`,
+    `${WIDGET_PACKAGE} carries the page halves of the built-in plugin, and no module under ${roots.map((root) => path.join(namedFrom(cwd, root), DEFINITION_DIR)).join(', ') || `the ${DEFINITION_DIR} of a dependency marked conciv.builtin`} declares a plugin's ${MARKER}`,
   )
 }
 
 export function diskDefinition(entry: string): Engine | undefined {
-  return carriedBuiltin(process.cwd()) ?? oneDefinition(definitionsIn(path.dirname(entry)))
+  return carriedBuiltin(process.cwd()) ?? oneDefinition(scanDefinitions(path.dirname(entry)))
 }

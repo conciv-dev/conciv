@@ -16,5 +16,5 @@ The page-side lookup took the plugins named in the config, while the engine disc
 halves reach the page with no entry in the config naming it, and the lookup takes a half written beside a definition
 as well as one under `dist/`. On top of that, a definition whose injected function the build cannot lift fails the
 build naming the file and the half, and a plugin folder that declares hooks with no half built for it fails the
-host's build naming the folder and what to add to the config. An in-app plugin's artefacts are written beside its definition, where
+host's build naming the folder and what to add to the config. An in-app plugin's artifacts are written beside its definition, where
 the engine resolves them and where the author can see them.

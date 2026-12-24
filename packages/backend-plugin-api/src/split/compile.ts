@@ -126,7 +126,7 @@ function runtimeTypeName(statement: babel.types.Statement): string | undefined {
   return undefined
 }
 
-function namesIn(nodes: ReadonlySet<babel.types.Node>): Set<string> {
+function collectNames(nodes: ReadonlySet<babel.types.Node>): Set<string> {
   const names = new Set<string>()
 
   for (const node of nodes)
@@ -193,7 +193,7 @@ export function pageHalf(rewrite: Rewrite): string {
 
   program.scope.crawl()
 
-  const mentioned = namesIn(liftedNodes)
+  const mentioned = collectNames(liftedNodes)
   const reached = namesReachedBy(program, liftedNodes)
 
   for (const statement of ast.program.body) {

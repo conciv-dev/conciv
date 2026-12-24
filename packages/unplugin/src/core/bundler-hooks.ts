@@ -50,7 +50,7 @@ function readCode(result: Transformed | Loaded): string | undefined {
   return typeof parsed.data === 'string' ? parsed.data : parsed.data.code
 }
 
-async function declaredIn(hooks: BundlerHooks): Promise<Declared | undefined> {
+async function loadDeclared(hooks: BundlerHooks): Promise<Declared | undefined> {
   const imported = Declaring.safeParse(await import(pathToFileURL(hooks.file).href))
   const declare = imported.success ? imported.data.default : undefined
 
@@ -76,7 +76,7 @@ export async function declaredHooks(found: readonly BundlerHooks[]): Promise<rea
   const declared = await Promise.all(
     found.map(async (hooks) => {
       try {
-        return await declaredIn(hooks)
+        return await loadDeclared(hooks)
       } catch (error) {
         log.error({
           message: "a plugin's bundler hooks could not be read, so the build runs without them",

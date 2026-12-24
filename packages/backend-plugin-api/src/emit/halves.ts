@@ -1,20 +1,21 @@
 import {rmSync} from 'node:fs'
 import path from 'node:path'
-import {bundlerArtefacts} from '@conciv/types/plugin-layout'
 import {bundlerHooksSource, declaredId, hooksProblem, injectsOnPage, pageHooksSource} from '../split/analyse.js'
 import {langOfFile} from '../split/lang.js'
 import {buildBundlerHalf, buildPageHalf} from './half-build.js'
 import type {Engine} from './definition.js'
 import {namedFrom} from './source-files.js'
 
+export const PAGE_HALF = 'page-half.js'
+
+export const PAGE_HALF_INLINE = 'page-half.inline.js'
+
+export const BUNDLER_HALF = 'bundler-hooks.js'
+
 export interface Halves {
   readonly page: string
   readonly inline: string
   readonly bundler: string
-}
-
-export function halfFile(outDir: string, artefact: keyof typeof bundlerArtefacts): string {
-  return path.join(outDir, bundlerArtefacts[artefact])
 }
 
 export async function builtHalves(options: {
@@ -33,7 +34,7 @@ export async function builtHalves(options: {
 
   if (bundler === undefined || !injectsOnPage(code, lang)) return undefined
 
-  const hooksFile = halfFile(outDir, 'pageHalf')
+  const hooksFile = path.join(outDir, PAGE_HALF)
   const declared = declaredId(code, lang)
 
   if (declared.problem !== undefined) throw new Error(`${namedFrom(root, engine)} ${declared.problem}`)
@@ -52,16 +53,15 @@ export async function builtHalves(options: {
       `${namedFrom(root, engine)} declares hooks that inject on the host page, and the build could not lift them into ${namedFrom(root, hooksFile)}`,
     )
 
-  const bundlerFile = halfFile(outDir, 'bundlerHalf')
+  const bundlerFile = path.join(outDir, BUNDLER_HALF)
 
   return {
     page: await buildPageHalf({root, entry: engine, hooksFile, source: page}),
-    inline: await buildPageHalf({root, entry: engine, hooksFile: halfFile(outDir, 'pageHalfInline'), source: inline}),
+    inline: await buildPageHalf({root, entry: engine, hooksFile: path.join(outDir, PAGE_HALF_INLINE), source: inline}),
     bundler: await buildBundlerHalf({root, entry: engine, hooksFile: bundlerFile, source: bundler}),
   }
 }
 
 export function dropStaleHalves(outDir: string): void {
-  for (const artefact of Object.keys(bundlerArtefacts) as (keyof typeof bundlerArtefacts)[])
-    rmSync(halfFile(outDir, artefact), {force: true})
+  for (const name of [PAGE_HALF, PAGE_HALF_INLINE, BUNDLER_HALF]) rmSync(path.join(outDir, name), {force: true})
 }
