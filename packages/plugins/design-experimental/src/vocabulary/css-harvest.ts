@@ -1,4 +1,4 @@
-import postcss, {type ChildNode, type Root, type Rule} from 'postcss'
+import postcss, {type AtRule, type ChildNode, type Declaration, type Rule} from 'postcss'
 import type {
   AuthoredForm,
   Dialect,
@@ -82,6 +82,20 @@ const ROOT_BASE = /^(?::where\()?\s*(?::root|:host|html)\b/
 const SINGLE_CLASS = /^\.((?:[\w-]|\\.)+)$/
 
 const CONDITIONAL_AT_RULES: readonly string[] = ['media', 'container', 'supports']
+
+const MEDIA = 'media'
+
+const NEGATED = 'not'
+
+const ONLY = 'only'
+
+const WORDS = /\s+/
+
+const FEATURE = '('
+
+const SET_ASIDE_EXAMPLES = 3
+
+const SCREENLESS_MEDIUM = /^(?:print|speech|aural|braille|embossed|handheld|projection|tty|tv)$/
 
 const DARK_CONDITION = /prefers-color-scheme:\s*dark|data-theme\s*=\s*['"]?dark/
 
@@ -171,6 +185,22 @@ const rootCondition = (rule: Rule): string | null => {
   return null
 }
 
+const wroteCondition = (rule: AtRule): string => `@${rule.name} ${rule.params}`.trim()
+
+const mediumOfQuery = (query: string): string | undefined => {
+  const [first, second] = query.trim().split(WORDS)
+  return first === ONLY ? second : first
+}
+
+const reachesTheScreen = (query: string): boolean => {
+  const named = mediumOfQuery(query)
+  if (named === undefined || named === NEGATED || named.startsWith(FEATURE)) return true
+  return !SCREENLESS_MEDIUM.test(named.toLowerCase())
+}
+
+const appliesToScreen = (rule: AtRule): boolean =>
+  rule.name !== MEDIA || postcss.list.comma(rule.params).some(reachesTheScreen)
+
 type At = {readonly conditions: readonly string[]; readonly source: string; readonly from: TokenSource}
 
 const joined = (parts: readonly string[]): string => parts.filter((part) => part !== '').join(AND)
@@ -235,14 +265,15 @@ const scopedIn = (nodes: readonly ChildNode[], at: At): Scoped =>
   nodes
     .map((node) => {
       if (node.type === 'decl') return {declared: declaredWithoutSelector(node, at), utilities: []}
-      if (node.type === 'atrule')
+      if (node.type === 'atrule') {
+        const conditional = CONDITIONAL_AT_RULES.includes(node.name)
+        if (conditional && !appliesToScreen(node)) return NO_SCOPED
         return scopedIn(node.nodes ?? [], {
           source: at.source,
           from: at.from,
-          conditions: CONDITIONAL_AT_RULES.includes(node.name)
-            ? [...at.conditions, `@${node.name} ${node.params}`.trim()]
-            : at.conditions,
+          conditions: conditional ? [...at.conditions, wroteCondition(node)] : at.conditions,
         })
+      }
       return node.type === 'rule' ? {declared: declaredBy(node, at), utilities: readUtility(node, at)} : NO_SCOPED
     })
     .reduce(
@@ -253,25 +284,51 @@ const scopedIn = (nodes: readonly ChildNode[], at: At): Scoped =>
       NO_SCOPED,
     )
 
-const usesIn = (root: Root): readonly Use[] => {
-  const found: Use[] = []
-  root.walkDecls((decl) => {
-    for (const match of decl.value.matchAll(VAR_USE)) {
-      const name = match[1]
-      if (name !== undefined) found.push({name, property: decl.prop})
-    }
+const usedIn = (decl: Declaration): readonly Use[] =>
+  [...decl.value.matchAll(VAR_USE)].flatMap((match) => {
+    const name = match[1]
+    return name === undefined ? [] : [{name, property: decl.prop}]
   })
-  return found
+
+type Read = {
+  readonly uses: readonly Use[]
+  readonly conditions: readonly Conditioned[]
+  readonly setAside: readonly string[]
 }
 
-const conditionsIn = (root: Root, source: string): readonly Conditioned[] => {
-  const found: Conditioned[] = []
-  root.walkAtRules((rule) => {
-    if (!CONDITIONAL_AT_RULES.includes(rule.name)) return
-    found.push({condition: `@${rule.name} ${rule.params}`.trim(), source})
-  })
-  return found
-}
+const NO_READ: Read = {uses: [], conditions: [], setAside: []}
+
+const bothRead = (left: Read, right: Read): Read => ({
+  uses: [...left.uses, ...right.uses],
+  conditions: [...left.conditions, ...right.conditions],
+  setAside: [...left.setAside, ...right.setAside],
+})
+
+const readInside = (nodes: readonly ChildNode[], source: string): Read =>
+  nodes
+    .map((node): Read => {
+      if (node.type === 'decl') return {...NO_READ, uses: usedIn(node)}
+      if (node.type === 'rule') return readInside(node.nodes, source)
+      if (node.type !== 'atrule') return NO_READ
+      if (!CONDITIONAL_AT_RULES.includes(node.name)) return readInside(node.nodes ?? [], source)
+      if (!appliesToScreen(node)) return {...NO_READ, setAside: [wroteCondition(node)]}
+      const inside = readInside(node.nodes ?? [], source)
+      return {...inside, conditions: [{condition: wroteCondition(node), source}, ...inside.conditions]}
+    })
+    .reduce(bothRead, NO_READ)
+
+const sayAnotherMediumStatesThem = (input: {
+  readonly source: string
+  readonly setAside: readonly string[]
+}): readonly Unharvested[] =>
+  input.setAside.length === NOTHING
+    ? []
+    : [
+        {
+          source: input.source,
+          reason: `this stylesheet states another medium than the screen this reading is of in ${String(input.setAside.length)} of its at-rules, so nothing they declare and no width they state a layout change at was read from them, among them ${input.setAside.slice(NOTHING, SET_ASIDE_EXAMPLES).join(', ')}`,
+        },
+      ]
 
 const UNPARSED =
   'this stylesheet could not be parsed, so nothing it declares and no width it states a layout change at was read from it'
@@ -287,12 +344,13 @@ export const harvestCss = (input: {
   try {
     const root = postcss.parse(input.css)
     const scoped = scopedIn(root.nodes, {conditions: [], source: input.source, from: input.from})
+    const read = readInside(root.nodes, input.source)
     return {
       declared: scoped.declared,
       utilities: scoped.utilities,
-      uses: usesIn(root),
-      conditions: conditionsIn(root, input.source),
-      unread: [],
+      uses: read.uses,
+      conditions: read.conditions,
+      unread: sayAnotherMediumStatesThem({source: input.source, setAside: read.setAside}),
       containerQueries: CONTAINER_QUERY.test(input.css),
     }
   } catch (cause) {
