@@ -1219,15 +1219,22 @@ const readAs = (pair: Departure['pairing']['page']): string => {
 const pairedBy = (pairing: Departure['pairing']): string =>
   `pair page ${readAs(pairing.page)}, source ${readAs(pairing.source)}`
 
+const readAt = (departure: Departure): string => {
+  const [one] = departure.widths
+  return departure.widths.length === ONE
+    ? `at ${String(one)}px`
+    : `over ${String(departure.interval.from)}-${String(departure.interval.to)}px, read at ${String(departure.widths.length)} widths`
+}
+
 const departureLine = (departure: Departure): string => {
   const {says} = departure
   const where = `${placedIn(departure.place)}, ${sawInPixels(departure.pixels)}, ${pairedBy(departure.pairing)}`
   if (says.answered === 'absent')
-    return `  departs ${departure.design.key} ${departure.hint.kind} at ${String(departure.width)}px: absent, ${says.because}, ${where}`
+    return `  departs ${departure.design.key} ${departure.hint.kind} ${readAt(departure)}: absent, ${says.because}, ${where}`
   const {address} = says
   const at = address.names === 'unit' ? address.unit.key : address.node.key
   const held = address.names === 'unit' ? `, a unit of ${String(address.members.length)} page nodes` : ''
-  return `  departs ${departure.design.key}/${at} ${departure.hint.kind} at ${String(departure.width)}px: ${says.verdict}:${says.observed ?? 'unstated'}, ${where}${held}`
+  return `  departs ${departure.design.key}/${at} ${departure.hint.kind} ${readAt(departure)}: ${says.verdict}:${says.observed ?? 'unstated'}, ${where}${held}`
 }
 
 const absentLines = (departures: readonly Departure[]): readonly string[] => {

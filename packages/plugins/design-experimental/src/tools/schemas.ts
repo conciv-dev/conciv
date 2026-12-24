@@ -485,7 +485,7 @@ const DepartureSchema = z.strictObject({
   stated: RefSchema,
   displaced: DisplacedSchema.nullable(),
   interval: WidthRunSchema,
-  width: z.number().int().nonnegative(),
+  widths: z.array(z.number().int().nonnegative()).min(1).readonly(),
   hint: HintSchema,
   says: SaidSchema,
   place: PlacedAtSchema,

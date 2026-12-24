@@ -179,6 +179,82 @@ const saidAbsent = (input: {readonly hint: Hint; readonly paired: ReadonlyMap<st
   return {answered: 'absent', because: input.paired.has(named) ? 'unscored' : 'unpaired'}
 }
 
+type Stated = Omit<Departure, 'interval' | 'widths'>
+
+type Read = {readonly interval: WidthRun; readonly width: number}
+
+type Over = {readonly interval: WidthRun; readonly widths: readonly number[]}
+
+const ADJACENT = 1
+
+const LAST = -1
+
+const runsHeldOver = (read: readonly Read[]): readonly Over[] => {
+  const held: {interval: WidthRun; widths: number[]}[] = []
+  for (const one of [...read].toSorted((left, right) => left.interval.from - right.interval.from)) {
+    const standing = held.at(LAST)
+    if (standing !== undefined && one.interval.from === standing.interval.to + ADJACENT) {
+      standing.interval = {...standing.interval, to: one.interval.to, toEdge: one.interval.toEdge}
+      standing.widths.push(one.width)
+    } else held.push({interval: one.interval, widths: [one.width]})
+  }
+  return held.map((one) => ({interval: one.interval, widths: one.widths}))
+}
+
+const statedAt = (input: {
+  readonly route: string
+  readonly revision: Revision
+  readonly at: AtInterval
+  readonly pairs: readonly Edge[]
+  readonly paired: ReadonlyMap<string, Edge>
+  readonly sources: ReadonlyMap<string, Edge>
+  readonly places: ReadonlyMap<string, SourcedTarget>
+  readonly pixels: Looked
+  readonly dom: Tree<DomNode> | null
+}): readonly Stated[] => {
+  const {at, paired, places, sources} = input
+  const scored = new Map<Hint, readonly Delta[]>()
+  for (const delta of at.deltas) scored.set(delta.hint, [...(scored.get(delta.hint) ?? []), delta])
+  return at.hints.flatMap((hint): readonly Stated[] => {
+    if (!HintSchema.safeParse(hint).success) return []
+    const design = 'design' in hint ? hint.design : null
+    if (design === null) return []
+    const place = placedAt({hint, places})
+    const ballots = ballotsBehind({route: input.route, revision: input.revision, design: design.key})
+    const source = sources.get(design.key)
+    const common = {design, stated: design, displaced: null, hint, place, ballots}
+    const deltas = scored.get(hint)
+    if (deltas === undefined) {
+      const named = pairedAt(hint)
+      return [
+        {
+          ...common,
+          says: saidAbsent({hint, paired}),
+          pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
+          pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: null}),
+          assets: picturesBehind({route: input.route, revision: input.revision, page: null}),
+        },
+      ]
+    }
+    return deltas.map((delta) => {
+      const displaced = readDisplaced({
+        at: {design, page: delta.pair.right},
+        read: {pixels: input.pixels, dom: input.dom, pairs: input.pairs},
+      })
+      const mover = movedTo(displaced)
+      return {
+        ...common,
+        design: mover?.design ?? design,
+        displaced,
+        says: saidBy(delta),
+        pairing: pairingBehind({page: delta.pair, source}),
+        pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key}),
+        assets: picturesBehind({route: input.route, revision: input.revision, page: delta.pair.right.key}),
+      }
+    })
+  })
+}
+
 export const readDepartures = (input: {
   readonly route: string
   readonly revision: Revision
@@ -192,57 +268,16 @@ export const readDepartures = (input: {
   const paired = pairedEdges(input.pairs)
   const sources = namedEdges(input.named)
   const places = new Map(input.places.map((place) => [place.target.key, place] as const))
-  return input.intervals.flatMap((at) => {
-    const scored = new Map<Hint, readonly Delta[]>()
-    for (const delta of at.deltas) scored.set(delta.hint, [...(scored.get(delta.hint) ?? []), delta])
-    return at.hints.flatMap((hint): readonly Departure[] => {
-      if (!HintSchema.safeParse(hint).success) return []
-      const design = 'design' in hint ? hint.design : null
-      if (design === null) return []
-      const place = placedAt({hint, places})
-      const ballots = ballotsBehind({route: input.route, revision: input.revision, design: design.key})
-      const source = sources.get(design.key)
-      const common = {
-        design,
-        stated: design,
-        displaced: null,
-        interval: at.interval,
-        width: at.width,
-        hint,
-        place,
-        ballots,
-      }
-      const deltas = scored.get(hint)
-      if (deltas === undefined) {
-        const named = pairedAt(hint)
-        return [
-          {
-            ...common,
-            says: saidAbsent({hint, paired}),
-            pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
-            pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: null}),
-            assets: picturesBehind({route: input.route, revision: input.revision, page: null}),
-          },
-        ]
-      }
-      return deltas.map((delta) => {
-        const displaced = readDisplaced({
-          at: {design, page: delta.pair.right},
-          read: {pixels: input.pixels, dom: input.dom, pairs: input.pairs},
-        })
-        const mover = movedTo(displaced)
-        return {
-          ...common,
-          design: mover?.design ?? design,
-          displaced,
-          says: saidBy(delta),
-          pairing: pairingBehind({page: delta.pair, source}),
-          pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key}),
-          assets: picturesBehind({route: input.route, revision: input.revision, page: delta.pair.right.key}),
-        }
-      })
-    })
-  })
+  const held = new Map<string, {readonly stated: Stated; readonly read: Read[]}>()
+  for (const at of input.intervals)
+    for (const stated of statedAt({...input, at, paired, sources, places})) {
+      const named = JSON.stringify(stated)
+      const standing = held.get(named)
+      const read = {interval: at.interval, width: at.width}
+      if (standing === undefined) held.set(named, {stated, read: [read]})
+      else standing.read.push(read)
+    }
+  return [...held.values()].flatMap(({read, stated}) => runsHeldOver(read).map((over) => ({...stated, ...over})))
 }
 
 const NAMED_ELSEWHERE: readonly string[] = ['kind', 'target', 'design']
