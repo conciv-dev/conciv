@@ -304,15 +304,23 @@ binding did not arrive, above the hook install) and running the suites that asse
 installed, N renderers` with N non-zero (`e2e/vite-react/test/plugin-hooks.spec.ts`,
 `e2e/nextjs/test/plugin-hooks.spec.ts`).
 
-| Delivery path                                 | Specifier the app gets                               | Sibling import | Page                                      |
-| --------------------------------------------- | ---------------------------------------------------- | -------------- | ----------------------------------------- |
-| Next, plugin half, Turbopack `resolveAlias`   | project-relative path to the real file               | resolves       | 3/3, renderers non-zero                   |
-| Next, plugin half, webpack `resolve.alias`    | absolute path to the real file                       | resolves       | 3/3, renderers non-zero                   |
-| webpack, `concivPrelude`                      | absolute path to the real file                       | resolves       | compiles, 0 errors, sibling in the bundle |
-| rspack, `concivPrelude`                       | absolute path to the real file                       | resolves       | compiles, 0 errors, sibling in the bundle |
-| Vite, `concivPrelude`, before                 | `virtual:conciv-hooks/<name>`, body served by `load` | refused        | dev server 500s the half, 3/3 fail        |
-| Vite, `concivPrelude`, now                    | `<file>?conciv-hooks`, body served by `load`         | resolves       | 3/3, renderers non-zero                   |
-| Next, built-in half, `instrumentation-client` | the half's text, pasted into the app's own module    | refused        | dev server never compiles                 |
+| Delivery path                                 | Specifier the app gets                               | Sibling import | Page                                       |
+| --------------------------------------------- | ---------------------------------------------------- | -------------- | ------------------------------------------ |
+| Next, plugin half, Turbopack `resolveAlias`   | project-relative path to the real file               | resolves       | 3/3, renderers non-zero                    |
+| Next, plugin half, webpack `resolve.alias`    | absolute path to the real file                       | resolves       | 3/3, renderers non-zero                    |
+| webpack, `concivPrelude`                      | absolute path to the real file                       | resolves       | compiles, 0 errors, sibling in the bundle  |
+| rspack, `concivPrelude`                       | absolute path to the real file                       | resolves       | `e2e/rspack-react` 3/3, renderers non-zero |
+| Vite, `concivPrelude`, before                 | `virtual:conciv-hooks/<name>`, body served by `load` | refused        | dev server 500s the half, 3/3 fail         |
+| Vite, `concivPrelude`, now                    | `<file>?conciv-hooks`, body served by `load`         | resolves       | 3/3, renderers non-zero                    |
+| Next, built-in half, `instrumentation-client` | the half's text, pasted into the app's own module    | refused        | dev server never compiles                  |
+
+The rspack row was a compile when it was first written, because no rspack host existed then; `e2e/rspack-react`
+landed on this branch's base afterwards and now measures it as a running page. It also found a bug this table had no
+way to see, and it was not the sibling import: `withRuntimeImport` injected a bare `import "<specifier>"`, which
+`sideEffects: false` licenses webpack and rspack to delete, so the half was dropped before it could run. That is
+fixed on the base (`febf7b43ec`, a referenced namespace import), and with it the sibling import resolves on rspack
+like every other real-file path. So the count is four of seven paths allowing an import measured by compile, now five
+of seven measured by a running page, with only Vite's old pathless id and Next's pasted text refusing.
 
 Vite was never the obstacle: our id was. `Failed to resolve import "./runtime-entry-shared.js" from "
 virtual:conciv-hooks/plugin-viewport"` is what a pathless id gets, because the resolver takes the importer's
