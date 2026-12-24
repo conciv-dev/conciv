@@ -9,6 +9,7 @@ import type {HeldPty} from './terminal-transport.js'
 
 const ESCAPE_KEY = String.fromCharCode(27)
 const FALLBACK_FONT = 'monospace'
+const FIELD_TAGS: readonly string[] = ['INPUT', 'TEXTAREA', 'SELECT']
 
 type TerminalSize = {readonly cols: number; readonly rows: number}
 
@@ -63,6 +64,22 @@ function widgetFrame(element: HTMLElement): WidgetFrame | undefined {
   if (view === null) return undefined
   const root = element.getRootNode()
   return root instanceof view.ShadowRoot || root instanceof view.Document ? {root, view} : undefined
+}
+
+function keyScope(frame: WidgetFrame): ShadowRoot | HTMLElement {
+  return frame.root instanceof frame.view.Document ? frame.root.documentElement : frame.root
+}
+
+function typedIntoAField(target: EventTarget | null, view: Window & typeof globalThis): boolean {
+  if (!(target instanceof view.HTMLElement)) return false
+  return FIELD_TAGS.includes(target.tagName) || target.isContentEditable
+}
+
+function answeredByAnotherOwner(event: KeyboardEvent, element: HTMLElement, view: Window & typeof globalThis): boolean {
+  if (event.defaultPrevented) return true
+  const target = event.target
+  if (target instanceof view.Node && element.contains(target)) return false
+  return typedIntoAField(target, view)
 }
 
 function keepFocusInsideTheWidget(element: HTMLElement, {root, view}: WidgetFrame): void {
@@ -185,10 +202,11 @@ export default function TerminalSurface(props: {
       if (frame === undefined) return
       keepFocusInsideTheWidget(element, frame)
       makeEventListener<{keydown: KeyboardEvent}>(
-        frame.root,
+        keyScope(frame),
         'keydown',
         (event) => {
           if (event.key !== 'Escape' || !model.busy() || !shown()) return
+          if (answeredByAnotherOwner(event, element, frame.view)) return
           event.preventDefault()
           event.stopImmediatePropagation()
           model.sendInput(ESCAPE_KEY)
