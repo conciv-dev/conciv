@@ -111,7 +111,7 @@ function Header(props: {
     >
       <span
         class="flex flex-1 gap-1 min-w-0 items-center"
-        classList={{'-translate-x-2.5': previousStep() !== undefined}}
+        classList={{'-translate-x-2.5 rtl:translate-x-2.5': previousStep() !== undefined}}
       >
         <Show when={previousStep()}>
           <props.deps.ui.Button
