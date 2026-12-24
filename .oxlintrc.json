@@ -263,6 +263,10 @@
       "rules": {"solid/style-prop": "off"}
     },
     {
+      "files": ["packages/ui-kit-system/src/anchored-listbox.tsx"],
+      "rules": {"no-shadow": "off"}
+    },
+    {
       "files": [
         "packages/frontend-defaults/src/app/page-host-provider.tsx",
         "packages/ui-kit-chat/src/primitives/composer/composer-actions.tsx"
