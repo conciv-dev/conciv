@@ -217,9 +217,13 @@ describe('a departure that says nothing says it in its own shape', () => {
       pictures: {pictured: 'unread', reason: expect.stringContaining('crop')},
     })
 
-    expect(never?.place, 'a place no lookup was made for says unsought and carries no source at all').toEqual({
+    expect(
+      never?.place,
+      'a place no lookup was made for says unsought, carries no source at all, and says why none was sought',
+    ).toEqual({
       placed: 'unsought',
       target: {model: 'dom', key: PAGE},
+      reason: expect.stringContaining('looked none up for it'),
     })
 
     const [unresolved] = read({hints: [hint], deltas: [scored], pairs, places: [UNRESOLVED], pixels: TOOK_NO_SHOT})
