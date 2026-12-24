@@ -1,4 +1,5 @@
 import {Effect} from 'effect'
+import type {FomKind} from '../model/nodes.js'
 import type {Candidacy, Candidates} from '../services/candidates.js'
 import {measureSpread, readDelta} from './geometry.js'
 import {address, readPlaced, type Sided} from './sides.js'
@@ -6,13 +7,24 @@ import {measureDice} from './text.js'
 
 const FAMILY_AGREES = 1
 
+const FAMILY_DOES_NOT_VOTE = 0
+
+const SERVED_AS_A_LEAF: readonly FomKind[] = ['instance', 'component']
+
+const statesWhatItHolds = (one: Sided): boolean =>
+  !('kind' in one.node && SERVED_AS_A_LEAF.includes(one.node.kind) && one.placement.leaf)
+
+const measureFamily = (left: Sided, right: Sided): number => {
+  if (!statesWhatItHolds(left) || !statesWhatItHolds(right)) return FAMILY_DOES_NOT_VOTE
+  return left.placement.family === right.placement.family ? FAMILY_AGREES : FAMILY_DOES_NOT_VOTE
+}
+
 const measurePromise = (input: {readonly left: Sided; readonly right: Sided; readonly scale: number}): number => {
   const {left, right} = input
   const delta = readDelta({left: left.placement.box, right: right.placement.box})
   const near = 1 / (1 + Math.hypot(delta.x, delta.y) / input.scale)
   const text = measureDice(left.words, right.words)
-  const family = left.placement.family === right.placement.family ? FAMILY_AGREES : 0
-  return near + text + family
+  return near + text + measureFamily(left, right)
 }
 
 const keepBest = (input: {
