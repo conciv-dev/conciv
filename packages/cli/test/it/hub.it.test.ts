@@ -16,11 +16,10 @@ import {test} from '../utils/hub-test.js'
 import cliManifest from '../../package.json' with {type: 'json'}
 import {cli} from '../utils/cli.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {cliErrors} from '@conciv/errors'
+import {aiErrors, cliErrors} from '@conciv/errors'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {pendingAsks, permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
 import {BrowserTabId, CONCIV_SESSION_HEADER, createBrowserTabId} from '@conciv/types/chat-types'
-import {NO_PAGE_OPEN_GUIDANCE} from '../../src/engine-read.js'
 
 describe('the hub', () => {
   const BROWSER_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -302,7 +301,7 @@ describe('the hub', () => {
       tabs: [],
       servers: [{root: expect.any(String), address: null, pages: 0, unauthorized: 0}],
       unreachable: [],
-      guidance: NO_PAGE_OPEN_GUIDANCE,
+      guidance: aiErrors.NO_PAGE_OPEN.fix,
     })
     expect(realpathSync(ServerListingSchema.parse(pageless).servers[0].root)).toBe(engine.root)
 
