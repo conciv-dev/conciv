@@ -156,7 +156,7 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
         : null
     const statesOwned = async (known: Record<string, string>) => {
       const rows = await running.index.states({harness: source.harness.id}, {signal})
-      if (scoped === null) return rows.filter((row) => row.cwd === folder)
+      if (scoped === null) return rows.filter((row) => folder !== null && sameCwd(row.cwd, folder))
       return (await keepUnscoped(rows, scoped, known)).kept
     }
     try {
