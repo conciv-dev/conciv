@@ -26,6 +26,8 @@ import type {
 
 const NOTHING = 0
 
+const VIOLATED: Delta['honoured'] = 'violated'
+
 const PAIRED = '\u0000'
 
 const UNCOMPARED = 'the two pictures were not compared, so nothing was cropped for this finding'
@@ -253,7 +255,8 @@ const statedAt = (input: {
         at: {design, page: delta.pair.right},
         read: {pixels: input.pixels, dom: input.dom, pairs: input.pairs},
       })
-      const mover = movedTo(displaced)
+      const drawsWhatTheDesignStates = delta.honoured !== VIOLATED
+      const mover = drawsWhatTheDesignStates ? movedTo(displaced) : null
       const pixels = whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key})
       return {
         ...common,

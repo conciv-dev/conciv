@@ -2,6 +2,7 @@ import type {Edge} from '../model/edge.js'
 import type {DomNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
+import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Looked, LookedPair} from '../tools/schemas.js'
 
 const NOTHING = 0
@@ -20,11 +21,19 @@ const sayWhatMovedIt = (input: {readonly by: By; readonly mover: Ref}): string =
 const sayNothingNamedIt = (by: By): string =>
   `the two crops of this node agree better ${String(Math.abs(by.dx))} across and ${String(Math.abs(by.dy))} down than where each sits, so it draws what the design states and sits elsewhere, and no node around it both holds it and stayed put, so nothing here names what moved it: the finding stays where it was stated rather than being moved to a guess`
 
-const shifted = (pair: LookedPair | undefined): By | null => {
+const registeredApart = (pair: LookedPair | undefined): By | null => {
   if (pair === undefined || pair.registered.put !== 'measured') return null
   const {atOffset, atZero, dx, dy} = pair.registered
   if (dx === NOTHING && dy === NOTHING) return null
   return atOffset > atZero ? {dx, dy} : null
+}
+
+const withinTheLengthTolerance = (by: By): boolean =>
+  Math.abs(by.dx) <= MEASURED_TOLERANCES.lengthPx && Math.abs(by.dy) <= MEASURED_TOLERANCES.lengthPx
+
+export const readShift = (pair: LookedPair | undefined): By | null => {
+  const by = registeredApart(pair)
+  return by === null || withinTheLengthTolerance(by) ? null : by
 }
 
 const pairedAt = (input: {readonly pixels: Looked; readonly page: string}): LookedPair | undefined =>
@@ -55,7 +64,7 @@ const heldAbove = (input: {
   while (at !== undefined) {
     const above = pairedAt({pixels: input.pixels, page: at})
     const design = designPairedTo({pairs: input.pairs, page: at})
-    if (above !== undefined && design !== null && shifted(above) === null) return {design, page: above.target}
+    if (above !== undefined && design !== null && readShift(above) === null) return {design, page: above.target}
     at = input.parents.get(at)
   }
   return null
@@ -67,7 +76,7 @@ export const readDisplaced = (input: {
 }): Displaced | null => {
   const {at, read} = input
   if (at.page === null || read.dom === null) return null
-  const by = shifted(pairedAt({pixels: read.pixels, page: at.page.key}))
+  const by = readShift(pairedAt({pixels: read.pixels, page: at.page.key}))
   if (by === null) return null
   const mover = heldAbove({
     page: at.page.key,
