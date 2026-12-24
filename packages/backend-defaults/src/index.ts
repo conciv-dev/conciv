@@ -308,7 +308,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     caller: Caller,
   ): Promise<CodeRunner | null> => {
     const model = (await deps.sessions.row(sessionId))?.model ?? null
-    const capabilities = await deps.capabilities(sessionId, caller.browserTabId)
+    const capabilities = await deps.capabilities(sessionId)
     const toolSet = chatToolSet(
       capabilities,
       {sessionId, agentId: sessionId, model, ...caller},
