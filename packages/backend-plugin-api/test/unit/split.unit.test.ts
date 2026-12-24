@@ -5,13 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {build} from 'rolldown'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, it} from 'vitest'
-import {
-  bundlerArtefacts,
-  bundlerSpecifier,
-  engineArtefacts,
-  publishedBundlerPath,
-  publishedOutDir,
-} from '@conciv/types/plugin-layout'
+import {bundlerArtefacts, engineArtefacts, publishedBundlerPath, publishedOutDir} from '@conciv/types/plugin-layout'
 import {experimental} from '../../src/rolldown.js'
 
 describe('building a plugin', () => {
@@ -116,23 +110,21 @@ describe('building a plugin', () => {
     expect(two).toContain("both declare a plugin's defineBundlerHook, and a plugin has one engine definition")
   })
 
-  it('the half the host page loads imports the module bindings the injected function reaches, and the inlined variant carries them itself', async () => {
+  it('the half the host page loads carries the module bindings the injected function reaches, and imports nothing', async () => {
     const files = await split(copied('hooks-module-scope'))
     const half = readEmitted(files, bundlerArtefacts.pageHalf)
-    const shared = readEmitted(files, bundlerArtefacts.pageHalfShared)
 
-    expect(half).toContain(`from "${bundlerSpecifier('pageHalfShared')}"`)
     expect(half).toContain('export ')
-    expect(shared).toContain('fallback-event')
-    expect(shared).toContain('computed-event')
-    expect(shared).toContain('loop-event')
-    expect(shared).toContain('param-default-event')
-    expect(shared).toContain('install-ran')
+
+    for (const reached of ['fallback-event', 'computed-event', 'loop-event', 'param-default-event', 'install-ran'])
+      expect(half).toContain(reached)
+
+    expect(half).not.toMatch(/^\s*import[ {(]/mu)
 
     const inline = readEmitted(files, bundlerArtefacts.pageHalfInline)
 
     expect(inline).toContain('install-ran')
-    expect(inline).not.toContain(bundlerArtefacts.pageHalfShared)
+    expect(inline).not.toMatch(/^\s*import[ {(]/mu)
     expect(inline).not.toContain('export ')
   })
 
@@ -148,7 +140,7 @@ describe('building a plugin', () => {
 
     expect(existsSync(join(root, publishedOutDir))).toBe(false)
 
-    expect(readEmitted(files, bundlerArtefacts.pageHalf)).toContain(`./${bundlerArtefacts.pageHalfShared}`)
+    expect(readEmitted(files, bundlerArtefacts.pageHalf)).not.toMatch(/^\s*import[ {(]/mu)
   })
 
   it('a build that no longer declares hooks drops the halves it emitted before', async () => {
@@ -156,14 +148,12 @@ describe('building a plugin', () => {
 
     mkdirSync(join(root, 'dist'), {recursive: true})
     writeFileSync(join(root, `${publishedOutDir}/${bundlerArtefacts.pageHalf}`), 'export const definition = {}\n')
-    writeFileSync(join(root, publishedOutDir, bundlerArtefacts.pageHalfShared), 'export const named = 1\n')
     writeFileSync(join(root, publishedOutDir, bundlerArtefacts.pageHalfInline), 'const definition = {}\n')
     writeFileSync(join(root, publishedOutDir, bundlerArtefacts.bundlerHalf), 'export default () => {}\n')
 
     await split(root)
 
     expect(existsSync(join(root, `${publishedOutDir}/${bundlerArtefacts.pageHalf}`))).toBe(false)
-    expect(existsSync(join(root, publishedOutDir, bundlerArtefacts.pageHalfShared))).toBe(false)
     expect(existsSync(join(root, publishedOutDir, bundlerArtefacts.pageHalfInline))).toBe(false)
     expect(existsSync(join(root, publishedOutDir, bundlerArtefacts.bundlerHalf))).toBe(false)
   })

@@ -465,9 +465,6 @@ catalogs:
     ai-motion:
       specifier: 0.4.8
       version: 0.4.8
-    babel-dead-code-elimination:
-      specifier: 1.0.12
-      version: 1.0.12
     bippy:
       specifier: 0.6.1
       version: 0.6.1
@@ -2793,9 +2790,6 @@ importers:
       '@orpc/evlog':
         specifier: 'catalog:'
         version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))(evlog@2.39.0(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5))
-      babel-dead-code-elimination:
-        specifier: 'catalog:'
-        version: 1.0.12
       effect:
         specifier: 'catalog:'
         version: 4.1.5

@@ -10,7 +10,6 @@ export const engineArtefacts = {
 
 export const pageHalfArtefacts = {
   pageHalf: 'page-half.js',
-  pageHalfShared: 'page-half-shared.js',
   pageHalfInline: 'page-half.inline.js',
 } as const
 
@@ -29,8 +28,4 @@ export function publishedEnginePath(artefact: EngineArtefact): string {
 
 export function publishedBundlerPath(artefact: BundlerArtefact): string {
   return `${publishedOutDir}/${bundlerArtefacts[artefact]}`
-}
-
-export function bundlerSpecifier(artefact: BundlerArtefact): string {
-  return `./${bundlerArtefacts[artefact]}`
 }

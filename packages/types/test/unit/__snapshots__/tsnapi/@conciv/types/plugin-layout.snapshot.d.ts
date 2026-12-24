@@ -7,7 +7,6 @@ export type EngineArtefact = keyof typeof engineArtefacts;
 // #endregion
 
 // #region Functions
-export declare function bundlerSpecifier(_: BundlerArtefact): string;
 export declare function publishedBundlerPath(_: BundlerArtefact): string;
 export declare function publishedEnginePath(_: EngineArtefact): string;
 // #endregion
@@ -15,7 +14,6 @@ export declare function publishedEnginePath(_: EngineArtefact): string;
 // #region Variables
 export declare const bundlerArtefacts: {
   readonly pageHalf: 'page-half.js';
-  readonly pageHalfShared: 'page-half-shared.js';
   readonly pageHalfInline: 'page-half.inline.js';
   readonly bundlerHalf: 'bundler-hooks.js';
 };
@@ -26,7 +24,6 @@ export declare const engineArtefacts: {
 };
 export declare const pageHalfArtefacts: {
   readonly pageHalf: 'page-half.js';
-  readonly pageHalfShared: 'page-half-shared.js';
   readonly pageHalfInline: 'page-half.inline.js';
 };
 export declare const publishedOutDir: string;

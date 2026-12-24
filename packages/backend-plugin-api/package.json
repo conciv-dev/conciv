@@ -56,7 +56,6 @@
     "@conciv/types": "workspace:^",
     "@orpc/effect": "catalog:",
     "@orpc/evlog": "catalog:",
-    "babel-dead-code-elimination": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
     "unplugin": "catalog:",
@@ -87,6 +86,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 11
+    "testBudget": 16
   }
 }

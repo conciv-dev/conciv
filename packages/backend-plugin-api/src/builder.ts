@@ -13,19 +13,12 @@ import {
   engineWithoutHooks,
   hooksProblem,
   injectsOnPage,
-  pageHalfSources,
   pageHooksSource,
   splitSetup,
 } from './split/analyse.js'
 import type {Lang} from './split/lang.js'
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
-import {
-  bundlerArtefacts,
-  bundlerSpecifier,
-  pageHalfArtefacts,
-  publishedEnginePath,
-  widgetPackage,
-} from '@conciv/types/plugin-layout'
+import {bundlerArtefacts, pageHalfArtefacts, publishedEnginePath, widgetPackage} from '@conciv/types/plugin-layout'
 
 export interface ExperimentalOptions {
   readonly entry?: string
@@ -49,8 +42,6 @@ const HOOKS_QUERY = 'conciv-hooks'
 const SETUP_QUERY = 'conciv-setup'
 
 const SPLIT_SETUP = '__splitSetup'
-
-const SHARED_SPECIFIER = bundlerSpecifier('pageHalfShared')
 
 const PAGE_HOOKS_ENTRY = '__conciv-page-hooks.tsx'
 
@@ -116,7 +107,6 @@ interface HalfBuild {
   readonly entry: string
   readonly hooksFile: string
   readonly source: string
-  readonly imports?: string
 }
 
 function pageHalfPlugin(half: HalfBuild, id: string): Plugin {
@@ -126,8 +116,6 @@ function pageHalfPlugin(half: HalfBuild, id: string): Plugin {
     name: 'conciv-page-hooks',
     resolveId(source: string) {
       if (source === id) return id
-
-      if (source === half.imports) return {id: source, external: true}
 
       if (isBuiltin(source))
         this.error(
@@ -432,7 +420,6 @@ interface Engine {
 
 interface Halves {
   readonly page: string
-  readonly shared: string
   readonly inline: string
   readonly bundler: string
 }
@@ -464,19 +451,15 @@ async function builtHalves(options: {
     )
 
   const id = declared.id
-  const sources = pageHalfSources(code, {lang, id, shared: SHARED_SPECIFIER})
+  const page = pageHooksSource(code, {lang, id, exported: true})
   const inline = pageHooksSource(code, {lang, id})
 
-  if (sources === undefined || inline === undefined) return undefined
+  if (page === undefined || inline === undefined) return undefined
 
   const bundlerFile = halfFile(outDir, 'bundlerHalf')
 
-  const shared =
-    sources.shared === '' ? '' : await buildPageHalf({root, entry: engine, hooksFile, source: sources.shared})
-
   return {
-    page: await buildPageHalf({root, entry: engine, hooksFile, source: sources.entry, imports: SHARED_SPECIFIER}),
-    shared,
+    page: await buildPageHalf({root, entry: engine, hooksFile, source: page}),
     inline: await buildPageHalf({root, entry: engine, hooksFile: halfFile(outDir, 'pageHalfInline'), source: inline}),
     bundler: await buildBundlerHalf({root, entry: engine, hooksFile: bundlerFile, source: bundler}),
   }
@@ -579,9 +562,6 @@ function carriedBuiltin(cwd: string): Engine | undefined {
 
 function emitPageHalves(context: UnpluginBuildContext, halves: Halves): void {
   context.emitFile({type: 'asset', fileName: pageHalfArtefacts.pageHalf, source: halves.page})
-
-  if (halves.shared !== '')
-    context.emitFile({type: 'asset', fileName: pageHalfArtefacts.pageHalfShared, source: halves.shared})
 
   context.emitFile({type: 'asset', fileName: pageHalfArtefacts.pageHalfInline, source: halves.inline})
 }

@@ -1,5 +1,5 @@
 import {parseAst} from 'rolldown/parseAst'
-import {selfContainedHalf, splitHalves} from './compile.js'
+import {pageHalf} from './compile.js'
 import type {Lang} from './lang.js'
 import {PAGE_HOOKS_GLOBAL} from './page-global.js'
 
@@ -572,8 +572,6 @@ type Injected = {
   readonly nodes: readonly AstNode[]
 }
 
-type PageHalf = {readonly entry: string; readonly shared: string}
-
 function injectedParts(code: string, lang: Lang): Injected | undefined {
   const {program, defined} = parsedDefinition(code, lang)
   const {hooks} = readHooks(code, lang)
@@ -616,29 +614,19 @@ function installedDefinition(parts: Injected, options: {readonly id: string; rea
   ]
 }
 
-export function pageHooksSource(code: string, options: {readonly lang: Lang; readonly id: string}): string | undefined {
-  const parts = injectedParts(code, options.lang)
-
-  if (parts === undefined) return undefined
-
-  return selfContainedHalf(
-    {code, lang: options.lang},
-    installedDefinition(parts, {id: options.id, exported: false}).join('\n'),
-  )
-}
-
-export function pageHalfSources(
+export function pageHooksSource(
   code: string,
-  options: {readonly lang: Lang; readonly id: string; readonly shared: string},
-): PageHalf | undefined {
+  options: {readonly lang: Lang; readonly id: string; readonly exported?: boolean},
+): string | undefined {
   const parts = injectedParts(code, options.lang)
 
   if (parts === undefined) return undefined
 
-  return splitHalves(
-    {code, lang: options.lang},
-    {code: installedDefinition(parts, {id: options.id, exported: true}).join('\n'), shared: options.shared},
-  )
+  return pageHalf({
+    code,
+    lang: options.lang,
+    lifted: installedDefinition(parts, {id: options.id, exported: options.exported === true}).join('\n'),
+  })
 }
 
 export function bundlerHooksSource(code: string, lang: Lang): string | undefined {
@@ -647,7 +635,7 @@ export function bundlerHooksSource(code: string, lang: Lang): string | undefined
 
   if (declaration === undefined) return undefined
 
-  return selfContainedHalf({code, lang}, `export default ${declaration}`)
+  return pageHalf({code, lang, lifted: `export default ${declaration}`})
 }
 
 export function injectsOnPage(code: string, lang: Lang): boolean {

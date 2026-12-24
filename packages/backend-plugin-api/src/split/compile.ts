@@ -1,12 +1,11 @@
 import babel from '@babel/core'
-import {deadCodeElimination} from 'babel-dead-code-elimination'
 import {parserPlugins, type Lang} from './lang.js'
 
 type File = babel.ParseResult
 
 type Source = {readonly code: string; readonly lang: Lang}
 
-type Halves = {readonly entry: string; readonly shared: string}
+type Rewrite = {readonly code: string; readonly lang: Lang; readonly lifted: string}
 
 const t = babel.types
 
@@ -23,82 +22,21 @@ function parsedModule(source: Source): File {
   return parsed
 }
 
-function identifiersFromPattern(node: babel.types.Node | null | undefined): readonly string[] {
-  if (!node) return []
-  if (t.isIdentifier(node)) return [node.name]
-  if (t.isAssignmentPattern(node)) return identifiersFromPattern(node.left)
-  if (t.isRestElement(node)) return identifiersFromPattern(node.argument)
-
-  if (t.isObjectPattern(node))
-    return node.properties.flatMap((property) =>
-      t.isObjectProperty(property) ? identifiersFromPattern(property.value) : identifiersFromPattern(property.argument),
-    )
-
-  if (t.isArrayPattern(node)) return node.elements.flatMap((element) => identifiersFromPattern(element))
-
-  return []
-}
-
-function identifiersIn(node: babel.types.Node): Set<string> {
-  const names = new Set<string>()
-
-  t.traverseFast(node, (child) => {
-    if (t.isIdentifier(child)) names.add(child.name)
-  })
-
-  return names
-}
-
-function declaredIn(statement: babel.types.Statement): babel.types.Node {
-  if (t.isExportNamedDeclaration(statement) && statement.declaration) return statement.declaration
-  if (t.isExportDefaultDeclaration(statement)) return statement.declaration
-  return statement
-}
-
-function localBindings(statement: babel.types.Statement, into: Set<string>): void {
-  const declaration = declaredIn(statement)
-
-  if (t.isImportDeclaration(declaration)) for (const specifier of declaration.specifiers) into.add(specifier.local.name)
-
-  if (t.isVariableDeclaration(declaration))
-    for (const declarator of declaration.declarations)
-      for (const name of identifiersFromPattern(declarator.id)) into.add(name)
-
-  if (t.isFunctionDeclaration(declaration) && declaration.id) into.add(declaration.id.name)
-  if (t.isClassDeclaration(declaration) && declaration.id) into.add(declaration.id.name)
-}
-
-function isTypeOnly(statement: babel.types.Statement): boolean {
-  if (t.isImportDeclaration(statement)) return statement.importKind === 'type'
-
-  return (
-    t.isTSTypeAliasDeclaration(statement) ||
-    t.isTSInterfaceDeclaration(statement) ||
-    t.isTSDeclareFunction(statement) ||
-    t.isTSModuleDeclaration(statement)
+function withoutTypeImports(ast: File): void {
+  ast.program.body = ast.program.body.filter(
+    (statement: babel.types.Statement) =>
+      !(t.isImportDeclaration(statement) && statement.importKind === 'type') &&
+      !t.isTSTypeAliasDeclaration(statement) &&
+      !t.isTSInterfaceDeclaration(statement) &&
+      !t.isTSDeclareFunction(statement) &&
+      !(t.isTSModuleDeclaration(statement) && statement.declare === true),
   )
-}
-
-function withoutTypes(ast: File): void {
-  ast.program.body = ast.program.body.filter((statement: babel.types.Statement) => !isTypeOnly(statement))
 
   for (const statement of ast.program.body)
     if (t.isImportDeclaration(statement))
       statement.specifiers = statement.specifiers.filter(
         (specifier) => !t.isImportSpecifier(specifier) || specifier.importKind !== 'type',
       )
-}
-
-function strippedStatements(ast: File): void {
-  const bound = new Set<string>()
-
-  for (const statement of ast.program.body) localBindings(statement, bound)
-
-  ast.program.body = ast.program.body.filter((statement: babel.types.Statement) => {
-    if (!t.isExpressionStatement(statement)) return true
-
-    return [...identifiersIn(statement)].some((name) => bound.has(name))
-  })
 }
 
 function unwrapExports(ast: File): void {
@@ -110,14 +48,7 @@ function unwrapExports(ast: File): void {
       continue
     }
 
-    if (t.isExportDefaultDeclaration(statement)) {
-      const declaration = statement.declaration
-
-      if ((t.isFunctionDeclaration(declaration) || t.isClassDeclaration(declaration)) && declaration.id)
-        body.push(declaration)
-
-      continue
-    }
+    if (t.isExportDefaultDeclaration(statement)) continue
 
     if (t.isExportAllDeclaration(statement)) continue
 
@@ -127,20 +58,112 @@ function unwrapExports(ast: File): void {
   ast.program.body = body
 }
 
-function appended(ast: File, source: Source): readonly babel.types.Statement[] {
-  const added = parsedModule(source).program.body
+function programScope(ast: File): babel.NodePath<babel.types.Program> {
+  const found: {path: babel.NodePath<babel.types.Program> | undefined} = {path: undefined}
 
-  ast.program.body.push(...added)
+  babel.traverse(ast, {
+    Program(path) {
+      found.path = path
+      path.stop()
+    },
+  })
 
-  return added
+  if (found.path === undefined) throw new Error('the definition has no program scope')
+
+  return found.path
 }
 
-function exportedNames(ast: File): readonly string[] {
+function withinAny(path: babel.NodePath, nodes: ReadonlySet<babel.types.Node>): boolean {
+  return path.getAncestry().some((ancestor) => nodes.has(ancestor.node))
+}
+
+function namesReachedBy(
+  program: babel.NodePath<babel.types.Program>,
+  nodes: ReadonlySet<babel.types.Node>,
+): Set<string> {
+  const reached = new Set<string>()
+
+  for (const [name, binding] of Object.entries(program.scope.bindings))
+    if ([...binding.referencePaths, ...binding.constantViolations].some((reference) => withinAny(reference, nodes)))
+      reached.add(name)
+
+  return reached
+}
+
+function expandedThrough(program: babel.NodePath<babel.types.Program>, reached: Set<string>): Set<string> {
+  const queue = [...reached]
+
+  while (queue.length > 0) {
+    const name = queue.pop()
+    const binding = name === undefined ? undefined : program.scope.bindings[name]
+
+    if (binding === undefined) continue
+
+    for (const [other, candidate] of Object.entries(program.scope.bindings)) {
+      if (reached.has(other)) continue
+
+      const used = [...candidate.referencePaths, ...candidate.constantViolations].some((reference) =>
+        withinAny(reference, new Set([binding.path.node])),
+      )
+
+      if (used) {
+        reached.add(other)
+        queue.push(other)
+      }
+    }
+  }
+
+  return reached
+}
+
+function runtimeTypeName(statement: babel.types.Statement): string | undefined {
+  if (t.isTSEnumDeclaration(statement)) return statement.id.name
+
+  if (t.isTSModuleDeclaration(statement) && statement.declare !== true && t.isIdentifier(statement.id))
+    return statement.id.name
+
+  return undefined
+}
+
+function namesIn(nodes: ReadonlySet<babel.types.Node>): Set<string> {
   const names = new Set<string>()
 
-  for (const statement of ast.program.body) localBindings(statement, names)
+  for (const node of nodes)
+    t.traverseFast(node, (child) => {
+      if (t.isIdentifier(child)) names.add(child.name)
+    })
 
-  return [...names].toSorted((one, other) => one.localeCompare(other))
+  return names
+}
+
+function declaredNames(
+  statement: babel.types.Statement,
+  program: babel.NodePath<babel.types.Program>,
+): readonly string[] {
+  const runtime = runtimeTypeName(statement)
+  const bound = Object.entries(program.scope.bindings)
+    .filter(([, binding]) => binding.path.getAncestry().some((ancestor) => ancestor.node === statement))
+    .map(([name]) => name)
+
+  return runtime === undefined ? bound : [...bound, runtime]
+}
+
+type Retain = {
+  readonly program: babel.NodePath<babel.types.Program>
+  readonly kept: ReadonlySet<string>
+  readonly lifted: ReadonlySet<babel.types.Node>
+}
+
+function retained(ast: File, options: Retain): void {
+  const {program, kept, lifted} = options
+
+  ast.program.body = ast.program.body.filter((statement: babel.types.Statement) => {
+    if (lifted.has(statement)) return true
+
+    const names = declaredNames(statement, program)
+
+    return names.some((name) => kept.has(name))
+  })
 }
 
 function printed(ast: File): string {
@@ -154,50 +177,33 @@ function printed(ast: File): string {
   return generated?.code ?? ''
 }
 
-type Lifted = {readonly ast: File; readonly carried: readonly babel.types.Statement[]}
+export function pageHalf(rewrite: Rewrite): string {
+  const ast = parsedModule({code: rewrite.code, lang: rewrite.lang})
 
-function liftedModule(engine: Source, lifted: string): Lifted {
-  const ast = parsedModule(engine)
-
-  withoutTypes(ast)
+  withoutTypeImports(ast)
   unwrapExports(ast)
 
-  const carried = appended(ast, {code: lifted, lang: engine.lang})
+  const lifted = parsedModule({code: rewrite.lifted, lang: rewrite.lang}).program.body
+  const liftedNodes = new Set<babel.types.Node>(lifted)
 
-  deadCodeElimination(ast)
-  strippedStatements(ast)
+  ast.program.body.push(...lifted)
 
-  return {ast, carried}
-}
+  const program = programScope(ast)
 
-export function selfContainedHalf(engine: Source, lifted: string): string {
-  return `${printed(liftedModule(engine, lifted).ast)}\n`
-}
+  program.scope.crawl()
 
-export function splitHalves(engine: Source, lifted: {readonly code: string; readonly shared: string}): Halves {
-  const {ast, carried} = liftedModule(engine, lifted.code)
-  const lifts = new Set<babel.types.Statement>(carried)
+  const mentioned = namesIn(liftedNodes)
+  const reached = namesReachedBy(program, liftedNodes)
 
-  ast.program.body = ast.program.body.filter((statement: babel.types.Statement) => !lifts.has(statement))
+  for (const statement of ast.program.body) {
+    const runtime = runtimeTypeName(statement)
 
-  const names = exportedNames(ast)
+    if (runtime !== undefined && mentioned.has(runtime)) reached.add(runtime)
+  }
 
-  if (names.length === 0)
-    return {entry: `${printed(parsedModule({code: lifted.code, lang: engine.lang}))}\n`, shared: ''}
+  const kept = expandedThrough(program, reached)
 
-  ast.program.body.push(
-    t.exportNamedDeclaration(
-      null,
-      names.map((name) => t.exportSpecifier(t.identifier(name), t.identifier(name))),
-    ),
-  )
+  retained(ast, {program, kept, lifted: liftedNodes})
 
-  const entry = parsedModule({
-    code: `import {${names.join(', ')}} from ${JSON.stringify(lifted.shared)}\n${lifted.code}`,
-    lang: engine.lang,
-  })
-
-  deadCodeElimination(entry)
-
-  return {entry: `${printed(entry)}\n`, shared: `${printed(ast)}\n`}
+  return `${printed(ast)}\n`
 }
