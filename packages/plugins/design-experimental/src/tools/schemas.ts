@@ -418,6 +418,13 @@ const PixelEvidenceSchema = z.discriminatedUnion('saw', [
     pictures: PicturedSchema,
   }),
   z.strictObject({saw: z.literal('nothing'), pictures: PicturedSchema}),
+  z.strictObject({
+    saw: z.literal('excluded'),
+    excluded: z.number().int().positive(),
+    pixels: z.literal(0),
+    reason: z.string().min(1),
+    pictures: PicturedSchema,
+  }),
   z.strictObject({saw: z.literal('unread'), unread: z.array(LookedUnreadSchema), pictures: PicturedSchema}),
 ])
 
