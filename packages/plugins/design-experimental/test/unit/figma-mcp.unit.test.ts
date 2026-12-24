@@ -303,6 +303,7 @@ describe('the payloads Figma itself answers with', () => {
         fills: 'Default/Content',
         fontFamily: 'font/font Name/font name',
         fontSize: 'font/size/sm',
+        fontWeight: 'font/weight/Medium',
         lineHeight: 'font/lineheight/sm',
         letterSpacing: 'font/letter spacing/small',
       })
