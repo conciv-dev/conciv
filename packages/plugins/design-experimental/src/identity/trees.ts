@@ -1,17 +1,10 @@
 import type {Edge} from '../model/edge.js'
 import {mintFingerprint} from '../model/fingerprint.js'
 import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
-import type {ComNode, Props, SrcNode} from '../model/nodes.js'
+import type {Props, SrcNode} from '../model/nodes.js'
 import {readOpenedComponent, type KeyedFile, type KeyedOpening} from '../model/opening.js'
 import type {Tree} from '../model/tree.js'
 import type {PageStamp} from '../page/stamps.js'
-
-type ComContext = {
-  readonly project: string
-  readonly session: string
-  readonly page: string
-  readonly route: string
-}
 
 export type PlacedStamp = {readonly stamp: PageStamp; readonly instance: string}
 
@@ -53,44 +46,6 @@ const childrenByParent = (placed: readonly PlacedStamp[]): ReadonlyMap<string | 
     else held.push(one)
   }
   return grouped
-}
-
-export const readComTree = (input: {
-  readonly stamps: readonly PageStamp[]
-  readonly openings: readonly KeyedFile[]
-  readonly context: ComContext
-}): Tree<ComNode> => {
-  const {placed} = placeInstances(input.stamps)
-  const authored = keyedOpenings(input.openings)
-  const byParent = childrenByParent(placed)
-  const byKey: Record<string, ComNode> = {}
-  const grow = (one: PlacedStamp): ComNode => {
-    const {stamp} = one
-    for (const child of byParent.get(stamp.node) ?? []) grow(child)
-    const node: ComNode = {
-      key: one.instance,
-      fingerprint: mintFingerprint({site: stamp.site, tag: stamp.tag, text: authored[stamp.key]?.text ?? null}),
-      project: input.context.project,
-      session: input.context.session,
-      page: input.context.page,
-      route: input.context.route,
-      site: stamp.site,
-    }
-    byKey[one.instance] = node
-    return node
-  }
-  for (const top of byParent.get(null) ?? []) grow(top)
-  const root: ComNode = {
-    key: input.context.page,
-    fingerprint: mintFingerprint({site: input.context.route, tag: DOCUMENT, text: null}),
-    project: input.context.project,
-    session: input.context.session,
-    page: input.context.page,
-    route: input.context.route,
-    site: input.context.route,
-  }
-  byKey[input.context.page] = root
-  return {root, byKey}
 }
 
 const childSites = (placed: readonly PlacedStamp[]): readonly string[] => [

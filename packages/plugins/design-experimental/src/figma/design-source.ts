@@ -89,7 +89,7 @@ const pictured =
           ),
     )
 
-export const localFirst = (local: DesignSource, rest: DesignSource, door: string): DesignSource => ({
+const localFirst = (local: DesignSource, rest: DesignSource, door: string): DesignSource => ({
   shoot: pictured(local, rest, door),
   read: (input) =>
     'pasted' in input

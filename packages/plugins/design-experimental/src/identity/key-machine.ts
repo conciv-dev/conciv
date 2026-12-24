@@ -38,10 +38,10 @@ type Walk = {
 
 const NOTHING = 0
 
-export const mintKey = (input: {readonly file: string; readonly index: number; readonly text: string}): string =>
+const mintKey = (input: {readonly file: string; readonly index: number; readonly text: string}): string =>
   digest([input.file, String(input.index), input.text])
 
-export const heldOpenings = (before: KeyedFile | null): readonly Held[] => {
+const heldOpenings = (before: KeyedFile | null): readonly Held[] => {
   if (before === null) return []
   const indices = Object.keys(before.openings)
     .map((index) => Number.parseInt(index, 10))
@@ -74,7 +74,7 @@ const align = (
   return {pairs: walked.pairs, gaps: withGap(walked)}
 }
 
-export const carriedKeys = (before: KeyedFile | null, after: readonly Opening[]): Readonly<Record<number, string>> => {
+const carriedKeys = (before: KeyedFile | null, after: readonly Opening[]): Readonly<Record<number, string>> => {
   const held = heldOpenings(before)
   if (held.length === NOTHING) return {}
   const now: readonly Aligned[] = after.map((opening) => ({tag: opening.tag, text: opening.text}))

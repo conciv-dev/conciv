@@ -5,7 +5,7 @@ import type {PropShape, Props, Source} from '../model/nodes.js'
 import type {Opening} from '../model/opening.js'
 import {KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
 
-export const JSX_EXTENSIONS: readonly string[] = ['.jsx', '.tsx']
+const JSX_EXTENSIONS: readonly string[] = ['.jsx', '.tsx']
 
 const DIGEST_BYTES = 4
 
@@ -43,7 +43,7 @@ export const parseOpenings = (program: Program): readonly JSXOpeningElement[] =>
   return found
 }
 
-export const hostElement = (name: JSXElementName): boolean => {
+const hostElement = (name: JSXElementName): boolean => {
   if (name.type !== 'JSXIdentifier') return false
   const first = name.name.charAt(0)
   return first !== first.toUpperCase()
@@ -114,7 +114,7 @@ export const declaredList = (node: JSXOpeningElement, code: string): string | nu
   return BREAKS_LINE.test(written) ? null : written
 }
 
-export const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
+const declaresSite = (node: JSXOpeningElement): boolean => namedAttribute(node, SITE_ATTRIBUTE) !== undefined
 
 const fragmentName = (name: JSXElementName): boolean =>
   name.type === 'JSXIdentifier'
@@ -134,20 +134,17 @@ const propKind = (attribute: JSXAttribute): PropShape['kind'] => {
   return 'text'
 }
 
-export const readProps = (node: JSXOpeningElement): Props =>
+const readProps = (node: JSXOpeningElement): Props =>
   node.attributes.flatMap((attribute): readonly PropShape[] =>
     attribute.type === 'JSXAttribute' ? [{name: attributeName(attribute), kind: propKind(attribute), values: []}] : [],
   )
 
-export const lineStarts = (code: string): readonly number[] => [
+const lineStarts = (code: string): readonly number[] => [
   0,
   ...[...code.matchAll(/\n/gu)].map((match) => match.index + 1),
 ]
 
-export const placeAt = (
-  starts: readonly number[],
-  offset: number,
-): {readonly line: number; readonly column: number} => {
+const placeAt = (starts: readonly number[], offset: number): {readonly line: number; readonly column: number} => {
   const index = starts.findLastIndex((start) => start <= offset)
   return {line: index + FIRST_LINE, column: offset - (starts[index] ?? 0) + FIRST_COLUMN}
 }

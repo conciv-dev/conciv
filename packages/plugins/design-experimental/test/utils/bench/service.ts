@@ -19,7 +19,7 @@ export const GoldLinkSchema = z.strictObject({
 
 export type GoldLink = z.infer<typeof GoldLinkSchema>
 
-export const SideSchema = z.enum(['left', 'right'])
+const SideSchema = z.enum(['left', 'right'])
 
 export const EditSchema = z.discriminatedUnion('does', [
   z.strictObject({does: z.literal('rename'), side: SideSchema, target: RefSchema, to: z.string().trim().min(1)}),
@@ -44,7 +44,7 @@ export type Corpus = {
   readonly held: readonly LabelledPage[]
 }
 
-export const PlacedSchema = z.strictObject({
+const PlacedSchema = z.strictObject({
   matched: CountSchema,
   missed: CountSchema,
   spurious: CountSchema,
@@ -65,7 +65,7 @@ const FilledSchema = z.strictObject({
   pageUnstated: CountSchema,
 })
 
-export const PageScoreSchema = z.strictObject({
+const PageScoreSchema = z.strictObject({
   page: PageNameSchema,
   placed: PlacedSchema,
   flips: CountSchema,
@@ -84,7 +84,7 @@ export const ReportSchema = z.strictObject({
 
 export type Report = z.infer<typeof ReportSchema>
 
-export const PairedPageSchema = z.strictObject({
+const PairedPageSchema = z.strictObject({
   page: PageNameSchema,
   base: PlacedSchema,
   challenger: PlacedSchema,

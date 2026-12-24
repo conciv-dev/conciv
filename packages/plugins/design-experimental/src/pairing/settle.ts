@@ -163,9 +163,9 @@ const NOTHING_LEFT = 0
 
 const ASKED_KINDS: readonly EdgeKind[] = [SOLVED_KIND, 'dom-cssom', 'fom-src']
 
-export const STYLE_DOOR = 'the style attribution'
+const STYLE_DOOR = 'the style attribution'
 
-export const SOURCE_DOOR = 'the source pairing'
+const SOURCE_DOOR = 'the source pairing'
 
 const SPENT = 'the run spent its budget on the page solve and paired nothing of this kind'
 

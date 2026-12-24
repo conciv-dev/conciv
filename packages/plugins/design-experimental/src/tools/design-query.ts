@@ -45,7 +45,7 @@ const NO_BOUNDARIES: readonly number[] = []
 
 const TOKENS_DEADLINE = {ms: 20_000}
 
-export const QueryInputSchema = z.object({
+const QueryInputSchema = z.object({
   from: z.enum(['edges', 'ballots', 'runs', 'observations', 'assets', 'tokens']),
   route: z.string().min(1),
   page: PageRefSchema.nullish(),

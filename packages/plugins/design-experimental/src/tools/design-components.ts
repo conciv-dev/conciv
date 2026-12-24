@@ -10,7 +10,7 @@ const MAX_COMPONENTS = 200
 
 const LISTED_BY_DEFAULT = 60
 
-export const ComponentsInputSchema = z.object({
+const ComponentsInputSchema = z.object({
   show: z.string().min(1).nullish(),
   prefer: z.string().min(1).nullish(),
   doNotUse: z.string().min(1).nullish(),

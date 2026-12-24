@@ -246,7 +246,7 @@ const statedGapLength = (input: {
   ]
 }
 
-export const SMALLEST_CHILD_WIDTH = 'smallest-child-width'
+const SMALLEST_CHILD_WIDTH = 'smallest-child-width'
 
 const statedSmallestChild = (input: {
   readonly design: Ref
@@ -597,7 +597,7 @@ export const scoreAgreements = (tree: StatedTree): Agreements =>
     ]),
   )
 
-export const FILLED_SHARE = 'filled-share'
+const FILLED_SHARE = 'filled-share'
 
 export type Shares = {readonly design: number; readonly page: number}
 

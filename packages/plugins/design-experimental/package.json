@@ -22,15 +22,11 @@
     }
   },
   "scripts": {
-    "bench": "node --import ./scripts/ts-resolve.ts scripts/bench.ts",
     "build": "pnpm run build:css && tsdown && vite build",
     "build:css": "node scripts/build-css.ts",
-    "design": "node --import ./scripts/ts-resolve.ts scripts/design.ts",
     "gen-migrations": "node scripts/gen-migrations.ts",
-    "grade": "node --import ./scripts/ts-resolve.ts scripts/grade.ts",
-    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "solve-timing": "node --import ./scripts/ts-resolve.ts scripts/solve-timing.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "@conciv/plugin-tanstack": "workspace:^",
@@ -82,6 +78,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 396
+    "testBudget": 226
   }
 }

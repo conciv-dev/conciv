@@ -5,7 +5,7 @@ import type {CssomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import type {Unread} from '../model/tree.js'
 
-export const TOKEN_FACTS = ['tokens'] as const
+const TOKEN_FACTS = ['tokens'] as const
 
 const TOKEN_DOOR = 'the page'
 
@@ -57,7 +57,7 @@ const UNCARRIED =
 const UNRESOLVED =
   'this element names this property and no declaration the cascade carries to it leaves it with a value, so the page does not have it here and every declaration that reads it renders unresolved'
 
-export const unreadTokens = (reason: string): readonly Unread[] => [
+const unreadTokens = (reason: string): readonly Unread[] => [
   {facts: [...TOKEN_FACTS], door: TOKEN_DOOR, call: TOKEN_CALL, how: 'unreadable', reason},
 ]
 

@@ -20,8 +20,6 @@ const observedReading = (store: MappingStore): Effect.Effect<RouteReading> =>
 
 export type RouteReader = () => Effect.Effect<RouteReading>
 
-export const unseededRoutes: RouteReader = () => Effect.succeed(unseeded(NO_ROUTE_KNOWLEDGE))
-
 export const routeReader = (input: {readonly rpc: PluginContext['rpc']; readonly store: MappingStore}): RouteReader => {
   const tanstack = input.rpc(TanstackDefinition)
   return () =>

@@ -16,7 +16,7 @@ export type Pages = Pick<PluginContext, 'rpc' | 'browserTabs'>
 
 type TabId = BrowserTab['id']
 
-export type MeasureDoor = {
+type MeasureDoor = {
   readonly byId: (tabId: TabId) => Effect.Effect<BrowserTab, EvlogError>
   readonly operate: (input: {
     readonly sessionId: CallerSession
@@ -37,7 +37,7 @@ export const findTab = (ctx: {readonly browserTabs: Pick<Pages['browserTabs'], '
   return ctx.browserTabs.byId(named.data).pipe(Effect.mapError(() => designErrors.PAGE_GONE({page: page.tab})))
 }
 
-export const browserMeasurer = (door: MeasureDoor): Measurer => ({
+const browserMeasurer = (door: MeasureDoor): Measurer => ({
   read: (input) =>
     Effect.gen(function* settle() {
       const tab = yield* findTab({browserTabs: {byId: door.byId}}, input.page)

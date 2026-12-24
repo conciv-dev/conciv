@@ -1,10 +1,10 @@
 import {z} from 'zod'
 
-export const CheckoutStateSchema = z.enum(['live', 'dormant'])
+const CheckoutStateSchema = z.enum(['live', 'dormant'])
 
 export type CheckoutState = z.infer<typeof CheckoutStateSchema>
 
-export const CheckoutPlaceSchema = z.object({
+const CheckoutPlaceSchema = z.object({
   id: z.string().min(1),
   path: z.string().min(1),
   repo: z.string().min(1).nullable(),
@@ -13,7 +13,7 @@ export const CheckoutPlaceSchema = z.object({
 
 export type CheckoutPlace = z.infer<typeof CheckoutPlaceSchema>
 
-export const CheckoutTreeSchema = z.discriminatedUnion('state', [
+const CheckoutTreeSchema = z.discriminatedUnion('state', [
   z.object({
     state: z.literal('read'),
     branch: z.string().min(1).nullable(),

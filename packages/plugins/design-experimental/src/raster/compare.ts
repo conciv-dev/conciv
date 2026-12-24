@@ -21,7 +21,7 @@ const SRGB_LEVELS_PER_DELTA_E2000_AT_MID_GREY = 2.7
 
 const NEUTRAL_LEVELS_AT_FULL_THRESHOLD = Math.sqrt(MAX_SQUARED_YIQ_DISTANCE / SQUARED_YIQ_PER_NEUTRAL_LEVEL)
 
-export const perceptualThreshold = (deltaE2000: number): number =>
+const perceptualThreshold = (deltaE2000: number): number =>
   (deltaE2000 * SRGB_LEVELS_PER_DELTA_E2000_AT_MID_GREY) / NEUTRAL_LEVELS_AT_FULL_THRESHOLD
 
 export const overlapFromTheCorner = (input: {

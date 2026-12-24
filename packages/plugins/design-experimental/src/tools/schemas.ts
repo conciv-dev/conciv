@@ -117,13 +117,13 @@ export const GetOutputSchema = z
 
 export type GetOutput = z.infer<typeof GetOutputSchema>
 
-export const LookLevelSchema = z.enum(['asset', 'shot', 'screen'])
+const LookLevelSchema = z.enum(['asset', 'shot', 'screen'])
 
 export type LookLevel = z.infer<typeof LookLevelSchema>
 
-export const LookedBoxSchema = z.strictObject({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
+const LookedBoxSchema = z.strictObject({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
 
-export const LookedDifferenceSchema = z.strictObject({
+const LookedDifferenceSchema = z.strictObject({
   level: LookLevelSchema,
   target: RefSchema.nullable(),
   design: RefSchema.nullable(),
@@ -133,7 +133,7 @@ export const LookedDifferenceSchema = z.strictObject({
 
 export type LookedDifference = z.infer<typeof LookedDifferenceSchema>
 
-export const LookedUnreadSchema = z.strictObject({
+const LookedUnreadSchema = z.strictObject({
   level: LookLevelSchema,
   at: RefSchema.nullable(),
   reason: z.string().min(1),
@@ -141,7 +141,7 @@ export const LookedUnreadSchema = z.strictObject({
 
 const DigestSchema = z.string().min(1)
 
-export const PicturedSchema = z.discriminatedUnion('pictured', [
+const PicturedSchema = z.discriminatedUnion('pictured', [
   z.strictObject({
     pictured: z.literal('crops'),
     page: DigestSchema,
@@ -175,7 +175,7 @@ export const AssetOpensSchema = z.discriminatedUnion('opens', [
 
 export type AssetOpens = z.infer<typeof AssetOpensSchema>
 
-export const PicturesBehindSchema = z.discriminatedUnion('kept', [
+const PicturesBehindSchema = z.discriminatedUnion('kept', [
   z.strictObject({
     kept: z.literal('asked'),
     from: z.literal('assets'),
@@ -197,7 +197,7 @@ const LookedInsetsSchema = z.strictObject({
   left: z.number(),
 })
 
-export const GrewSchema = z.discriminatedUnion('grew', [
+const GrewSchema = z.discriminatedUnion('grew', [
   z.strictObject({grew: z.literal('nothing'), reason: z.string().min(1)}),
   z.strictObject({grew: z.literal('whole'), outside: LookedInsetsSchema, reason: z.string().min(1)}),
   z.strictObject({
@@ -214,7 +214,7 @@ export const GrewSchema = z.discriminatedUnion('grew', [
   }),
 ])
 
-export const LookedCutSchema = z.discriminatedUnion('sides', [
+const LookedCutSchema = z.discriminatedUnion('sides', [
   z.strictObject({
     sides: z.literal('both'),
     inPage: LookedBoxSchema,
@@ -226,7 +226,7 @@ export const LookedCutSchema = z.discriminatedUnion('sides', [
 
 export type LookedCut = z.infer<typeof LookedCutSchema>
 
-export const RegisteredSchema = z.discriminatedUnion('put', [
+const RegisteredSchema = z.discriminatedUnion('put', [
   z.strictObject({
     put: z.literal('measured'),
     dx: z.number().int(),
@@ -237,7 +237,7 @@ export const RegisteredSchema = z.discriminatedUnion('put', [
   z.strictObject({put: z.literal('unread'), reason: z.string().min(1)}),
 ])
 
-export const LookedPairSchema = z.strictObject({
+const LookedPairSchema = z.strictObject({
   level: LookLevelSchema,
   target: RefSchema,
   design: RefSchema,
@@ -325,7 +325,7 @@ const pairsSayWhatWasLeftOutOfThem = (looked: {
   return looked.pairs.every((pair) => (pair.excluded === null) === unread)
 }
 
-export const LookedSchema = z
+const LookedSchema = z
   .strictObject({
     page: z.string().min(1).nullable(),
     design: z.string().min(1).nullable(),
@@ -390,7 +390,7 @@ const PlacedAtSchema = z.discriminatedUnion('placed', [
 ])
 
 export type PlacedAt = z.infer<typeof PlacedAtSchema>
-export const UnexplainedSchema = z.strictObject({
+const UnexplainedSchema = z.strictObject({
   design: RefSchema.nullable(),
   target: RefSchema.nullable(),
   box: LookedBoxSchema,

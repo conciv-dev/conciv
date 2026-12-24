@@ -189,7 +189,7 @@ const reclaim = (input: {
       .pipe(Effect.mapError(storeFailed))
   }).pipe(Effect.uninterruptible)
 
-export const sweepImages = Effect.fn('design.sweep')(function* (input: {
+const sweepImages = Effect.fn('design.sweep')(function* (input: {
   readonly db: StoreDatabase
   readonly directory: string
   readonly retention: Retention

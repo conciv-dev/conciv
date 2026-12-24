@@ -37,7 +37,7 @@ const FTYP = 'ftyp'
 
 const UNKNOWN = 'an unknown format'
 
-export const sniffedFormat = (bytes: Uint8Array): string => {
+const sniffedFormat = (bytes: Uint8Array): string => {
   const magic = MAGIC.find(([, signature]) => signature.every((value, index) => bytes[index] === value))
   if (magic !== undefined) return magic[0]
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, CONTAINER_HEAD))
@@ -52,7 +52,7 @@ const released = (source: PhotonImage): Pixels => {
   return pixels
 }
 
-export const loadPhoton = Effect.tryPromise({
+const loadPhoton = Effect.tryPromise({
   try: (): Promise<Photon> => import('@silvia-odwyer/photon-node'),
   catch: (cause) => designErrors.IMAGE_UNREADABLE({file: '@silvia-odwyer/photon-node', detail: String(cause)}),
 })

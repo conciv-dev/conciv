@@ -19,7 +19,7 @@ export type Authored = z.infer<typeof AuthoredSchema>
 
 export const NOTHING_NAMEABLE: Authored = {authored: 'nothing-nameable'}
 
-export const TokenReadSchema = z.strictObject({
+const TokenReadSchema = z.strictObject({
   token: z.string().trim().min(1),
   property: z.string().trim().min(1),
   declared: z.string().trim().min(1),

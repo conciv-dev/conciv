@@ -116,11 +116,11 @@ const PERCENT = 100
 
 const PAIRED: readonly string[] = ['matched', 'tentative']
 
-export type Partnered = {readonly design: Ref; readonly page: Ref}
+type Partnered = {readonly design: Ref; readonly page: Ref}
 
 const partneredBy = (edge: Edge): readonly [string, Partnered] => [edge.left.key, {design: edge.left, page: edge.right}]
 
-export const readPagePartners = (mapping: Mapping): ReadonlyMap<string, Partnered> => {
+const readPagePartners = (mapping: Mapping): ReadonlyMap<string, Partnered> => {
   const pairs = mapping.edges.filter((edge) => {
     if (edge.kind !== 'fom-dom') return false
     const standing = mapping.at(edgeStanding(edge))
@@ -202,10 +202,10 @@ export const bleedingSides = (insets: Insets): readonly InsetSide[] =>
 
 type ImagePaint = Extract<FomPaint, {readonly layer: 'image'}>
 
-export const readImagePaint = (node: FomNode): ImagePaint | null =>
+const readImagePaint = (node: FomNode): ImagePaint | null =>
   node.fills.reduce<ImagePaint | null>((held, fill) => held ?? (fill.layer === 'image' ? fill : null), null)
 
-export const statesMedia = (node: FomNode): boolean => node.kind === 'image' || readImagePaint(node) !== null
+const statesMedia = (node: FomNode): boolean => node.kind === 'image' || readImagePaint(node) !== null
 
 const NOTHING_ASKED = 0
 

@@ -11,7 +11,7 @@ import {readPlaced, type Sided} from './sides.js'
 import {KEPT_TEXT, type TextStrategy} from './text.js'
 import {fitTermsWith, readRaw, TERM_NAMES} from './weights.js'
 
-export const STRUCTURE_WEIGHT = 1
+const STRUCTURE_WEIGHT = 1
 
 const KEPT_NEARNESS_SHOWN = 'modal-centre-offset>normalized-gaussian-wasserstein'
 
@@ -100,7 +100,7 @@ export const chosenScorer =
       return scorer
     })
 
-export const textScorer = (strategy: TextStrategy): ScorerFactory =>
+const textScorer = (strategy: TextStrategy): ScorerFactory =>
   chosenScorer({text: strategy, nearness: KEPT_NEARNESS, frame: KEPT_FRAMING, shown: KEPT_NEARNESS_SHOWN})
 
 export const measuredScorer: ScorerFactory = textScorer(KEPT_TEXT)

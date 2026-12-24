@@ -160,7 +160,7 @@ const sortedKeys = (value: unknown): unknown => {
   )
 }
 
-export const mintRender = (body: unknown, ref: DesignRef): string | null => {
+const mintRender = (body: unknown, ref: DesignRef): string | null => {
   const raw = RawNodesSchema.safeParse(body).data?.nodes[ref.node]?.document
   return raw === undefined ? null : digest([JSON.stringify(sortedKeys(raw))])
 }
@@ -183,7 +183,7 @@ class Picture extends Data.Class<{
   readonly scale: number
 }> {}
 
-export const cachedFigmaApi = (input: {
+const cachedFigmaApi = (input: {
   readonly api: FigmaApi
   readonly db: StoreDatabase
   readonly directory: string

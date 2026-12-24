@@ -18,6 +18,6 @@ const readVerdict = (input: Scored): Verdict => {
   return input.settled ? 'done' : 'unsettled'
 }
 
-export const coverageScorer: CheckScorer = {verdict: readVerdict}
+const coverageScorer: CheckScorer = {verdict: readVerdict}
 
 export const checkScorerLayer = Layer.succeed(CheckScorer)(coverageScorer)

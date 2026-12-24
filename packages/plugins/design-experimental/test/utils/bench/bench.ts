@@ -30,10 +30,10 @@ const pairPage = (input: {readonly page: LabelledPage; readonly pairing: Pairing
     keep: CANDIDATES_KEPT,
   })
 
-export const readPaired = (mapping: Mapping): ReadonlyMap<string, string> =>
+const readPaired = (mapping: Mapping): ReadonlyMap<string, string> =>
   new Map(mapping.edges.map((edge) => [edge.left.key, edge.right.key]))
 
-export const accountFor = (input: {
+const accountFor = (input: {
   readonly gold: LabelledPage['gold']
   readonly chosen: ReadonlyMap<string, string>
 }): Placed => {

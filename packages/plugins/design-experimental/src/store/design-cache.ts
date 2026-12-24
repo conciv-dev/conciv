@@ -23,11 +23,11 @@ import type {DesignRef} from '../tools/schemas.js'
 import type {StoreDatabase} from './mapping-store.js'
 import {designs} from './store-schema.js'
 
-export const VERSION_DOOR = 'the Figma version call'
+const VERSION_DOOR = 'the Figma version call'
 
-export const FACTS_DOOR = 'the design read'
+const FACTS_DOOR = 'the design read'
 
-export const DESIGN_STORE_DOOR = 'the design the store held'
+const DESIGN_STORE_DOOR = 'the design the store held'
 
 const RECLAIMED = 'it was reclaimed by the sweep at'
 
@@ -109,12 +109,6 @@ const readReclaimedDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<n
       .pipe(Effect.orElseSucceed(() => []))
     return rows[0]?.reclaimed ?? null
   })
-
-export const readStoredDesign = (input: {
-  readonly db: StoreDatabase
-  readonly ref: DesignRef
-}): Effect.Effect<FigmaNodesDocument | null> =>
-  Effect.map(readNewestDesign(input.db, input.ref), (held) => held?.document ?? null)
 
 const keepCachedDesign = (input: {
   readonly db: StoreDatabase

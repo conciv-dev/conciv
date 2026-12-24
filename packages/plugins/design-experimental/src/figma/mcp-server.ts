@@ -15,7 +15,7 @@ const CONNECT_DEADLINE = '3 seconds'
 
 const CALL_MS = 30_000
 
-export const CONTEXT_MS = 12_000
+const CONTEXT_MS = 12_000
 
 const TextPartSchema = z.object({type: z.literal('text'), text: z.string()})
 
