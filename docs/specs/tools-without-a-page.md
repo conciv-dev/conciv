@@ -122,7 +122,15 @@ Three were considered, in this order, and the first two were dropped in conversa
   takes ten listings and three namespaces lose every one of theirs, so `server`'s six tools reach the agent as bare
   names. A pre-existing assertion guarded exactly this (`toContain('- open (1 tool)')`, green on main) and it is what
   caught it. The family stays offered — an agent that cannot see `page_click` cannot be told where to open a page,
-  which is how `ReferenceError` reached a user — and the lever is `pinned`, which decides who spends the budget.
+  which is how `ReferenceError` reached a user.
+- **Measured live, and this change is not what crowds them.** Against a running dev server, `tools/list`'s
+  `execute_typescript` description is byte-identical with a page open and with none: `- page (44 tools, 10 shown)`
+  and all thirteen other namespaces at `none shown`, `server`'s six and `whiteboard`'s twenty-two among them. The ten
+  entries in `PINNED` (`plugins/page/src/tools.ts:26`) are subtracted from the budget before any competition
+  (`catalog.ts:71-72`), so they crowd the rest out in every state, on this branch and on main. What this change moves
+  is only the **session's** tool domain, which is what the chat agent's prompt is built from and where the page
+  family used to vanish with no page open. Retuning `PINNED` is a separate question with no bearing on this one, and
+  wants evidence about what agents reach for rather than taste.
 - Where an agent is told a family needs a page, before it calls one: the inventory renders one line per namespace,
   `- <name> (N tools) // <description>` (`namespaceLine`, `core/codemode/catalog.ts:167`), and a tool's own summary
   is only the first line of its description. So the namespace line is the only carrier of the trait, and it is the
