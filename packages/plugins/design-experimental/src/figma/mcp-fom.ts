@@ -179,5 +179,7 @@ const foundIn = (shapes: readonly McpShape[], node: string): McpShape | null => 
   return null
 }
 
+const NAMES_THE_OPEN_DOCUMENT: readonly string[] = ['', '0:0']
+
 export const pickShape = (shapes: readonly McpShape[], node: string): McpShape | null =>
-  foundIn(shapes, node) ?? shapes[0] ?? null
+  NAMES_THE_OPEN_DOCUMENT.includes(node) ? (shapes[0] ?? null) : foundIn(shapes, node)

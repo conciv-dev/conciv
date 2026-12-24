@@ -46,7 +46,7 @@ import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolera
 import type {Region} from '../tools/schemas.js'
 import {scoreLength} from './spacing-scorer.js'
 import {
-  agreementAt,
+  agreementStatedAt,
   BORDER_PROPERTIES,
   borderWidthProperty,
   BOX_SHADOW_PROPERTY,
@@ -83,6 +83,22 @@ const {lengthPx, reportWhenExpectedByChanceBelow} = MEASURED_TOLERANCES
 const {scored: scoredFrom} = MEASURED_BAND
 
 const BOX_READINGS: readonly Hint['kind'][] = ['flow', 'gap', 'pad', 'align', 'bleed', 'reflow', 'size', 'media']
+
+type Asked = {
+  readonly agreements: Agreements
+  readonly stated: StatedTree
+  readonly target: string
+  readonly design: string
+}
+
+const agreedOn = (input: {readonly asked: Asked; readonly property: string}): Agreement =>
+  agreementStatedAt({
+    agreements: input.asked.agreements,
+    stated: input.asked.stated,
+    key: input.asked.target,
+    property: input.property,
+    design: input.asked.design,
+  })
 
 const readsTheElementsBox = (hint: Hint): boolean => BOX_READINGS.includes(hint.kind)
 
@@ -303,9 +319,9 @@ const FILLS_WHAT_IS_LEFT: Fill['share'] = 'remaining'
 const sayShare = (share: number): string =>
   `${String(Math.round(share * A_WHOLE_SHARE_IN_PERCENT))}% of its parent along the axis it is laid out on`
 
-const filled = (input: {readonly hint: Fill; readonly stated: StatedTree; readonly target: string}): Outcome => {
+const filled = (input: {readonly hint: Fill; readonly asked: Asked}): Outcome => {
   if (input.hint.share !== FILLS_WHAT_IS_LEFT) return ABSENT
-  const shares = shareAt({stated: input.stated, key: input.target})
+  const shares = shareAt({stated: input.asked.stated, key: input.asked.target, design: input.asked.design})
   if (shares === null) return ABSENT
   return {verdict: VERDICTS[scoreShare(shares)], observed: sayShare(shares.page), alternatives: SHARE_BANDS}
 }
@@ -350,27 +366,30 @@ const DESIGN_FAMILY: Readonly<Record<string, readonly string[]>> = {
   'border-width': INSET_SIDES.map(borderWidthProperty),
 }
 
-const statedDesignLength = (input: {
-  readonly stated: StatedTree
-  readonly target: string
-  readonly property: string
-}): DesignLength | null =>
+const statedDesignLength = (input: {readonly asked: Asked; readonly property: string}): DesignLength | null =>
   [input.property, ...(DESIGN_FAMILY[input.property] ?? [])].reduce<DesignLength | null>(
-    (held, property) => held ?? designLengthAt({stated: input.stated, key: input.target, property}),
+    (held, property) =>
+      held ??
+      designLengthAt({
+        stated: input.asked.stated,
+        key: input.asked.target,
+        property,
+        design: input.asked.design,
+      }),
     null,
   )
 
 const scoreEscape = (input: {
   readonly hint: Escape
   readonly reading: {readonly style: CssomNode; readonly extent: number}
-  readonly stated: {readonly stated: StatedTree; readonly target: string}
+  readonly asked: Asked
 }): Outcome => {
   const {hint, reading} = input
   const family = FAMILY[hint.property] ?? [hint.property]
   if (!declares(reading.style, family)) return ABSENT
   const px = readFamilyPixels(reading.style, family)
   if (px === null) return ABSENT
-  const design = statedDesignLength({...input.stated, property: hint.property})
+  const design = statedDesignLength({asked: input.asked, property: hint.property})
   if (design === null) return {verdict: 'advisory', observed: `${px}px`, alternatives: ONE}
   return {
     verdict: Math.abs(px - design.px) <= lengthFloor(design.read) ? 'honoured' : 'violated',
@@ -519,8 +538,7 @@ const weighted = (input: {readonly hint: Type; readonly style: CssomNode}): Outc
 
 const scoredType = (input: {
   readonly hint: Type
-  readonly agreements: Agreements
-  readonly target: string
+  readonly asked: Asked
   readonly style: CssomNode
   readonly extent: number
 }): Outcome => {
@@ -535,7 +553,7 @@ const scoredType = (input: {
       ? []
       : [
           sized({
-            agreement: agreementAt({agreements: input.agreements, key: input.target, property}),
+            agreement: agreedOn({asked: input.asked, property}),
             style: input.style,
             extent: input.extent,
             property,
@@ -548,14 +566,10 @@ const scoredType = (input: {
   return scored.length === NOTHING ? unscored(input.style, TYPE_PROPERTIES) : worst(scored)
 }
 
-const painted = (input: {
-  readonly agreements: Agreements
-  readonly target: string
-  readonly style: CssomNode
-}): Outcome => {
+const painted = (input: {readonly asked: Asked; readonly style: CssomNode}): Outcome => {
   const stated = PAINT_PROPERTIES.map((property) => ({
     property,
-    agreement: agreementAt({agreements: input.agreements, key: input.target, property}),
+    agreement: agreedOn({asked: input.asked, property}),
   })).find((one) => one.agreement !== 'unstated')
   if (stated === undefined) return unscored(input.style, PAINT_PROPERTIES)
   return {
@@ -579,15 +593,11 @@ const worst = (outcomes: readonly Outcome[]): Outcome => {
 
 const SHADOW_PROPERTIES: readonly string[] = [BOX_SHADOW_PROPERTY]
 
-const drawnEdges = (input: {
-  readonly agreements: Agreements
-  readonly target: string
-  readonly style: CssomNode
-}): Outcome =>
+const drawnEdges = (input: {readonly asked: Asked; readonly style: CssomNode}): Outcome =>
   worst(
     BORDER_PROPERTIES.map((property) =>
       grouping({
-        agreement: agreementAt({agreements: input.agreements, key: input.target, property}),
+        agreement: agreedOn({asked: input.asked, property}),
         style: input.style,
         properties: [property],
       }),
@@ -597,14 +607,13 @@ const drawnEdges = (input: {
 const UNSTATED: Agreement = 'unstated'
 
 const roundedCorners = (input: {
-  readonly agreements: Agreements
-  readonly target: string
+  readonly asked: Asked
   readonly style: CssomNode
   readonly extent: number
 }): Outcome => {
   const corners = CORNERS.flatMap((corner): readonly Outcome[] => {
     const property = cornerProperty(corner)
-    const agreement = agreementAt({agreements: input.agreements, key: input.target, property})
+    const agreement = agreedOn({asked: input.asked, property})
     if (agreement === UNSTATED) return []
     return [
       {
@@ -637,15 +646,14 @@ const clampedBy = (style: CssomNode, axis: SizeAxis): string => {
 }
 
 const laidOut = (input: {
-  readonly agreements: Agreements
-  readonly target: string
+  readonly asked: Asked
   readonly style: CssomNode
   readonly dom: DomNode
   readonly axes: readonly SizeAxis[]
   readonly extent: number
 }): Outcome => {
   const read = input.axes.map((axis): Outcome => {
-    const agreement = agreementAt({agreements: input.agreements, key: input.target, property: axis})
+    const agreement = agreedOn({asked: input.asked, property: axis})
     const one = FIXED_AXES.find((held) => held.axis === axis)
     const px = one === undefined ? NOTHING : input.dom.box[one.dim]
     return {
@@ -661,9 +669,7 @@ const sizedAxes = (hint: FixedSize): readonly SizeAxis[] => hint.fixed.map((one)
 
 const padSides = (input: {
   readonly hint: Pad
-  readonly agreements: Agreements
-  readonly stated: StatedTree
-  readonly target: string
+  readonly asked: Asked
   readonly style: CssomNode
   readonly extent: number
 }): readonly Outcome[] =>
@@ -674,8 +680,13 @@ const padSides = (input: {
     return [
       spaced({
         amount,
-        agreement: agreementAt({agreements: input.agreements, key: input.target, property}),
-        lengths: lengthAt({stated: input.stated, key: input.target, property}),
+        agreement: agreedOn({asked: input.asked, property}),
+        lengths: lengthAt({
+          stated: input.asked.stated,
+          key: input.asked.target,
+          property,
+          design: input.asked.design,
+        }),
         style: input.style,
         properties: PAD_PROPERTIES,
         extent: input.extent,
@@ -685,66 +696,47 @@ const padSides = (input: {
 
 type Scoring = {
   readonly hint: Hint
-  readonly target: string
-  readonly agreements: Agreements
-  readonly stated: StatedTree
+  readonly asked: Asked
   readonly style: CssomNode
   readonly extent: number
 }
 
 const scoreStated = (input: Scoring): Outcome => {
-  const {hint, style, extent} = input
+  const {asked, hint, style, extent} = input
   if (hint.kind === 'gap')
     return spaced({
       amount: hint.amount,
-      agreement: agreementAt({agreements: input.agreements, key: input.target, property: GAP_PROPERTY}),
-      lengths: lengthAt({stated: input.stated, key: input.target, property: GAP_PROPERTY}),
+      agreement: agreedOn({asked, property: GAP_PROPERTY}),
+      lengths: lengthAt({stated: asked.stated, key: asked.target, property: GAP_PROPERTY, design: asked.design}),
       style,
       properties: GAP_PROPERTIES[hint.axis],
       extent,
     })
   if (hint.kind === 'pad') {
-    const sides = padSides({
-      hint,
-      agreements: input.agreements,
-      stated: input.stated,
-      target: input.target,
-      style,
-      extent,
-    })
+    const sides = padSides({hint, asked, style, extent})
     return sides.length === NOTHING ? unscored(style, PAD_PROPERTIES) : worst(sides)
   }
-  if (hint.kind === 'type') return scoredType({hint, agreements: input.agreements, target: input.target, style, extent})
-  if (hint.kind === 'text')
-    return said({
-      agreement: agreementAt({agreements: input.agreements, key: input.target, property: TEXT_PROPERTY}),
-      renders: hint.renders,
-    })
-  if (hint.kind === 'stroke') return drawnEdges({agreements: input.agreements, target: input.target, style})
-  if (hint.kind === 'radius') return roundedCorners({agreements: input.agreements, target: input.target, style, extent})
+  if (hint.kind === 'type') return scoredType({hint, asked, style, extent})
+  if (hint.kind === 'text') return said({agreement: agreedOn({asked, property: TEXT_PROPERTY}), renders: hint.renders})
+  if (hint.kind === 'stroke') return drawnEdges({asked, style})
+  if (hint.kind === 'radius') return roundedCorners({asked, style, extent})
   if (hint.kind === 'effect')
     return grouping({
-      agreement: agreementAt({agreements: input.agreements, key: input.target, property: BOX_SHADOW_PROPERTY}),
+      agreement: agreedOn({asked, property: BOX_SHADOW_PROPERTY}),
       style,
       properties: SHADOW_PROPERTIES,
     })
-  if (hint.kind === 'paint') return painted({agreements: input.agreements, target: input.target, style})
+  if (hint.kind === 'paint') return painted({asked, style})
   if (hint.kind === 'align') return pushed(style)
-  if (hint.kind === 'fill') return filled({hint, stated: input.stated, target: input.target})
+  if (hint.kind === 'fill') return filled({hint, asked})
   return ABSENT
 }
 
-const score = (input: {
-  readonly hint: Hint
-  readonly target: string
-  readonly measured: Measured
-  readonly agreements: Agreements
-  readonly stated: StatedTree
-}): Outcome | null => {
-  const style = input.measured.cssom.byKey[input.target]
-  const dom = input.measured.dom.byKey[input.target]
+const score = (input: {readonly hint: Hint; readonly asked: Asked; readonly measured: Measured}): Outcome | null => {
+  const style = input.measured.cssom.byKey[input.asked.target]
+  const dom = input.measured.dom.byKey[input.asked.target]
   if (style === undefined || dom === undefined) return null
-  const {hint} = input
+  const {asked, hint} = input
   const extent = Math.max(dom.box.w, dom.box.h)
   if (hint.kind === 'flow') return scoreFlow(hint, style)
   if (hint.kind === 'control') return scoreControl(hint, dom)
@@ -755,34 +747,17 @@ const score = (input: {
     return scoreReflow({
       hint,
       reading: {dom, style},
-      keeps: keepsItsSmallestChild({stated: input.stated, key: input.target}),
+      keeps: keepsItsSmallestChild({stated: asked.stated, key: asked.target, design: asked.design}),
     })
-  if (hint.kind === 'size')
-    return laidOut({
-      agreements: input.agreements,
-      target: input.target,
-      style,
-      dom,
-      axes: sizedAxes(hint),
-      extent,
-    })
+  if (hint.kind === 'size') return laidOut({asked, style, dom, axes: sizedAxes(hint), extent})
   if (hint.kind === 'growth') return grown({hint, style})
   if (hint.kind === 'escape') {
-    if (PAINT_PROPERTIES.includes(hint.property))
-      return painted({agreements: input.agreements, target: input.target, style})
+    if (PAINT_PROPERTIES.includes(hint.property)) return painted({asked, style})
     const axis = axisNamed(hint.property)
-    if (axis !== null)
-      return laidOut({agreements: input.agreements, target: input.target, style, dom, axes: [axis], extent})
-    return scoreEscape({hint, reading: {style, extent}, stated: {stated: input.stated, target: input.target}})
+    if (axis !== null) return laidOut({asked, style, dom, axes: [axis], extent})
+    return scoreEscape({hint, reading: {style, extent}, asked})
   }
-  return scoreStated({
-    hint,
-    target: input.target,
-    agreements: input.agreements,
-    stated: input.stated,
-    style,
-    extent,
-  })
+  return scoreStated({hint, asked, style, extent})
 }
 
 export const deltaMachine: DeltaMachine = (input, previous) => {
@@ -800,8 +775,14 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const target = hint.target.key
     const named = pairs.get(namedBy({target, design: hint.design.key})) ?? NO_PAIRS
     if (named.length === 0) return NO_DELTAS
+    const asked: Asked = {
+      agreements: input.agreements,
+      stated: input.stated,
+      target,
+      design: hint.design.key,
+    }
     const scored = input.observed.flatMap((measured) => {
-      const outcome = score({hint, target, measured, agreements: input.agreements, stated: input.stated})
+      const outcome = score({hint, asked, measured})
       return outcome === null ? [] : [outcome]
     })
     const outcome = worst(scored)

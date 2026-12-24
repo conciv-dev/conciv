@@ -4,7 +4,7 @@ import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
 import type {FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
-import {pickFrame, readFilledTree, readFomTree} from '../figma/fom-reader.js'
+import {FACTS_THE_STORE_SUPPLIES, pickFrame, readFilledTree, readFomTree} from '../figma/fom-reader.js'
 import type {FomNode} from '../model/nodes.js'
 import {
   JUST_READ,
@@ -34,6 +34,21 @@ const RECLAIMED = 'it was reclaimed by the sweep at'
 const NOTHING_MISSED = 0
 
 const cameBackShort = (said: Unread): boolean => said.how !== 'uncarried'
+
+const namedNodes = (said: Unread): readonly string[] | undefined => ('nodes' in said ? said.nodes : undefined)
+
+const stillShort = (input: {
+  readonly said: Unread
+  readonly live: Tree<FomNode>
+  readonly stored: Tree<FomNode>
+}): readonly Unread[] => {
+  const {live, said, stored} = input
+  const supplies = said.facts.every((fact) => FACTS_THE_STORE_SUPPLIES.includes(fact))
+  const named = namedNodes(said) ?? Object.keys(live.byKey)
+  const short = named.filter((key) => !supplies || stored.byKey[key] === undefined)
+  if (short.length === NOTHING_MISSED) return []
+  return ['nodes' in said ? {...said, nodes: short} : said]
+}
 
 const UNVERSIONED =
   'it did not answer, so the design the store already held was served without a version check rather than read again'
@@ -215,6 +230,11 @@ export const readDesignThroughStore = (input: {
     }
   })
 
+const suppliedFacts = (missed: readonly Unread[], short: readonly Unread[]): readonly string[] => {
+  const stillMissing = new Set(short.flatMap((one) => one.facts))
+  return [...new Set(missed.flatMap((one) => one.facts))].filter((fact) => !stillMissing.has(fact))
+}
+
 export const readFilledDesign = (input: {
   readonly db: StoreDatabase
   readonly ref: DesignRef
@@ -225,7 +245,6 @@ export const readFilledDesign = (input: {
     const said = tree.unread ?? NOTHING_UNREAD
     const missed = said.filter(cameBackShort)
     const standing = said.filter((one) => !cameBackShort(one))
-    const facts = missed.flatMap((one) => one.facts)
     const reason = missed.map((one) => one.reason).join('; ')
     if (missed.length === NOTHING_MISSED) return tree
     const held = yield* readNewestDesign(db, ref)
@@ -239,16 +258,24 @@ export const readFilledDesign = (input: {
     if (frame === null) return tree
     const stored = yield* Effect.try(() => readFomTree(frame)).pipe(Effect.orElseSucceed(() => null))
     if (stored === null) return tree
-    const filled = readFilledTree({live: tree, stored, facts})
+    const filled = missed.reduce(
+      (carried, one) => readFilledTree({live: carried, stored, facts: one.facts, nodes: namedNodes(one)}),
+      tree,
+    )
+    const short = missed.flatMap((one) => stillShort({said: one, live: tree, stored}))
+    const supplied = suppliedFacts(missed, short)
     yield* Log.info('a design read came back without facts the store already held, which supplied them', {
       file: ref.file,
       node: ref.node,
-      facts,
+      supplied,
+      short: short.flatMap((one) => one.facts),
       reason,
     })
     const sourced = keepUnreached(filled, [
       ...(tree.unreached ?? NOTHING_UNREACHED),
-      {door: FACTS_DOOR, reason: `${reason}; the design the store already held supplied ${facts.join(', ')}`},
+      ...(supplied.length === NOTHING_MISSED
+        ? NOTHING_UNREACHED
+        : [{door: FACTS_DOOR, reason: `${reason}; the design the store already held supplied ${supplied.join(', ')}`}]),
     ])
-    return keepServed(keepUnread(sourced, standing), tree.served)
+    return keepServed(keepUnread(sourced, [...standing, ...short]), tree.served)
   })
