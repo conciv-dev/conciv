@@ -9,10 +9,10 @@ it closed because they must not reach api.figma.com.
 I closed it the wrong way. `designSource` takes a **module specifier** and the engine `import()`s it at
 runtime. That one decision then needed three more pieces to stand up:
 
-| piece | why it exists |
-| --- | --- |
-| `import(moduleUrl(...))` in `src/figma/design-source.ts:192` | the option names code, so the engine has to load code |
-| a `registerHooks` resolve fallback, `.js` → `.ts` | the module was TypeScript importing TypeScript, which Node cannot resolve |
+| piece                                                             | why it exists                                                                                               |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `import(moduleUrl(...))` in `src/figma/design-source.ts:192`      | the option names code, so the engine has to load code                                                       |
+| a `registerHooks` resolve fallback, `.js` → `.ts`                 | the module was TypeScript importing TypeScript, which Node cannot resolve                                   |
 | `"./test/figma-fixture-source"` in `exports`, plus a tsdown entry | the test body runs in a browser and cannot name a filesystem path, so the module had to be a package export |
 
 The result: an engine that dynamically loads modules, test code and a 172 KB fixture emitted into `dist/`,
@@ -49,9 +49,9 @@ asked scale.
 walks the document, paints each node's box, fill and stroke at the asked scale with the `pngjs` and
 `@silvia-odwyer/photon-node` already in this package, and answers **any** scale. Verified by running it:
 
-| scale | 0.25 | 0.5 | 0.711 | 1 | 2 | 3 |
-| --- | --- | --- | --- | --- | --- | --- |
-| shot | 98×477 | 195×954 | 277×1356 | 390×1907 | 780×3814 | 1170×5721 |
+| scale | 0.25   | 0.5     | 0.711    | 1        | 2        | 3         |
+| ----- | ------ | ------- | -------- | -------- | -------- | --------- |
+| shot  | 98×477 | 195×954 | 277×1356 | 390×1907 | 780×3814 | 1170×5721 |
 
 PNG headers matched the reported size at every one. Answering any scale is not a nicety: the stub this
 replaced refused every scale but 1, and that refusal is why a 1024-pixel export clamp and an export-scale
