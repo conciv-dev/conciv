@@ -453,5 +453,17 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1797964311000,
     "hash": "5f4067c32e2f7734da0d43dc2c88706f8ffa47111337788f09cecd728d87e5f2",
     "name": "20261222183151_a_finding_carries_its_picture"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `runs` ADD `code_version` text;",
+      "\nALTER TABLE `runs` ADD `code_commit` text;",
+      "\nALTER TABLE `runs` ADD `code_dirty` integer;",
+      "\nALTER TABLE `runs` ADD `code_unread` text;"
+    ],
+    "bps": true,
+    "folderMillis": 1798107958000,
+    "hash": "75160bf7cc4d0eae6a5a56f9c0c1f82684018d875361b535107cd9f13e7c3bdb",
+    "name": "20261224102558_a_run_names_the_code_that_settled_it"
   }
 ]

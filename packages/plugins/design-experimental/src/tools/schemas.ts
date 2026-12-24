@@ -527,6 +527,12 @@ const PairingReadSchema = z.discriminatedUnion('read', [
     age: z.number().int().nonnegative(),
   }),
   z.strictObject({read: z.literal('unaged'), revision: z.string().min(1), reason: z.string().min(1)}),
+  z.strictObject({
+    read: z.literal('unvouched'),
+    revision: z.string().min(1),
+    age: z.number().int().nonnegative(),
+    why: z.array(z.string().min(1)).min(1),
+  }),
   z.strictObject({read: z.literal('unpaired'), reason: z.string().min(1)}),
 ])
 

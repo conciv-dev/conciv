@@ -283,6 +283,8 @@ const answeredWithoutDesign = (input: {
 
 const NOTHING_DROPPED = 0
 
+const NOTHING_DOUBTED: readonly string[] = []
+
 const sayRelated = (input: {
   readonly route: string
   readonly design: string
@@ -347,6 +349,44 @@ const keptFrame = (input: {
   unreached: input.unreached,
 })
 
+const servesWhatItStored = (input: {
+  readonly store: MappingStore
+  readonly at: {
+    readonly route: string
+    readonly design: string
+    readonly designNodes: number
+    readonly pageNodes: number
+  }
+  readonly previous: Mapping | null
+  readonly shifted: boolean
+  readonly sides: {
+    readonly left: Tree<FomNode>
+    readonly right: Tree<DomNode>
+    readonly styles: Tree<CssomNode>
+  }
+}): Effect.Effect<boolean, DesignError> =>
+  Effect.gen(function* servedStored() {
+    const {at, previous} = input
+    if (previous === null || input.shifted || contentMoved({mapping: previous, ...input.sides})) return false
+    const vouched = yield* input.store.vouches({revision: previous.revision})
+    if (vouched.state === 'moved') {
+      yield* Log.info(
+        'design re-pairs a target because the pairing it stored was settled by code this call does not run',
+        {...at, revision: previous.revision, why: vouched.why},
+      )
+      return false
+    }
+    yield* Log.info('design read a settled target instead of pairing it', {
+      ...at,
+      revision: previous.revision,
+      edges: previous.edges.length,
+      vouched: vouched.state,
+      why: vouched.state === 'unvouched' ? vouched.why : NOTHING_DOUBTED,
+      paired: false,
+    })
+    return true
+  })
+
 const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: FrameInput) {
   const left = input.frame.tree
   const target = {route: input.page.route, design: input.frame.design}
@@ -376,20 +416,19 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
   const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
   const previous = known ? stored : null
   const shifted = previous !== null && printsMoved({mapping: previous, left, right: first.dom, seen})
-  if (
-    previous !== null &&
-    !shifted &&
-    !contentMoved({mapping: previous, left, right: first.dom, styles: first.cssom})
-  ) {
-    yield* Log.info('design read a settled target instead of pairing it', {
+  const reused = yield* servesWhatItStored({
+    store: input.store,
+    at: {
       route: input.page.route,
       design: input.frame.design.node,
       designNodes: Object.keys(left.byKey).length,
       pageNodes: Object.keys(first.dom.byKey).length,
-      revision: previous.revision,
-      edges: previous.edges.length,
-      paired: false,
-    })
+    },
+    previous,
+    shifted,
+    sides: {left, right: first.dom, styles: first.cssom},
+  })
+  if (reused)
     return keptFrame({
       ...input,
       answered,
@@ -398,7 +437,6 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       pending: input.measured.pending,
       unreached: [],
     })
-  }
   if (shifted)
     yield* Log.info('design re-pairs a target because a node it stored now carries another fingerprint at its key', {
       route: input.page.route,

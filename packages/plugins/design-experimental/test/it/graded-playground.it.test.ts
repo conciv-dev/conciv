@@ -147,9 +147,9 @@ describe('the playground is graded through the tools an agent calls, against the
 
     expect(
       pairing.read,
-      'the check pairs nothing itself, it reads the pairing design_get wrote back out of the store, and the answer says so beside served, which speaks for the design document the door answered and for nothing else',
-    ).toBe('stored')
-    if (pairing.read !== 'stored') return
+      'the check pairs nothing itself, it reads the pairing design_get wrote back out of the store, and the answer says so beside served, which speaks for the design document the door answered and for nothing else: stored where the code running is the code that settled it, unvouched where this run was made from a working copy of the plugin carrying uncommitted changes, which names no code any commit holds',
+    ).toMatch(/^(stored|unvouched)$/)
+    if (pairing.read === 'unaged' || pairing.read === 'unpaired') return
 
     const seen = answers.check.departures.flatMap((group) => group.seen)
     expect(

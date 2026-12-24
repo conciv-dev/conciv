@@ -1,10 +1,12 @@
-import {access} from 'node:fs/promises'
+import {access, readFile} from 'node:fs/promises'
 import {execFile} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
+import {createRequire} from 'node:module'
 import {dirname} from 'node:path'
 import {promisify} from 'node:util'
 import {and, eq, inArray, lt} from 'drizzle-orm'
 import {Clock, Effect, Result} from 'effect'
+import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {
   DORMANT,
@@ -14,6 +16,7 @@ import {
   type CheckoutTree,
   type MeasuredAgainst,
 } from '../model/checkout.js'
+import type {SettledBy} from '../model/code.js'
 import type {StoreDatabase} from './mapping-store.js'
 import {checkouts} from './store-schema.js'
 
@@ -163,4 +166,49 @@ export const markDormantCheckouts = (input: {
           Effect.mapError((cause) => designErrors.STORE({detail: cause.message})),
         )
     return gone
+  })
+
+const SELF = '@conciv/plugin-design-experimental/package.json'
+
+const OwnPackageSchema = z.object({version: z.string().min(1)})
+
+const readOwnPackage = (): Effect.Effect<{readonly root: string; readonly version: string}, DesignError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const manifest = createRequire(import.meta.url).resolve(SELF)
+      const {version} = OwnPackageSchema.parse(JSON.parse(await readFile(manifest, 'utf8')))
+      return {root: dirname(manifest), version}
+    },
+    catch: (cause) =>
+      designErrors.STORE({
+        detail: `this plugin could not read its own package: ${cause instanceof Error ? cause.message : String(cause)}`,
+      }),
+  })
+
+const INSTALLED_COPY =
+  'no commit in the repository this plugin sits in names its own files, so this is an installed copy and its version is the whole of what names its code'
+
+export const readSettledBy = (): Effect.Effect<SettledBy> =>
+  Effect.gen(function* readCode() {
+    const own = yield* Effect.result(readOwnPackage())
+    if (Result.isFailure(own)) return {version: null, commit: null, dirty: null, unread: own.failure.message}
+    const {root, version} = own.success
+    const named = yield* Effect.result(git(root, ['log', '-1', '--format=%H', '--', root]))
+    if (Result.isFailure(named))
+      return {
+        version,
+        commit: null,
+        dirty: null,
+        unread: `git named no commit for this plugin's own files: ${named.failure.message}`,
+      }
+    if (named.success === '') return {version, commit: null, dirty: null, unread: INSTALLED_COPY}
+    const changed = yield* Effect.result(git(root, ['status', '--porcelain=v1', '--untracked-files=no', '--', root]))
+    if (Result.isFailure(changed))
+      return {
+        version,
+        commit: named.success,
+        dirty: null,
+        unread: `git named the commit this plugin's files were last changed in but not what changed since: ${changed.failure.message}`,
+      }
+    return {version, commit: named.success, dirty: changed.success !== '', unread: null}
   })

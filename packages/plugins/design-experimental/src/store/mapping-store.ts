@@ -25,13 +25,22 @@ import {
   type StoredRun,
 } from '../model/row.js'
 import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
+import type {SettledBy} from '../model/code.js'
 import type {RunFacts, RunPairs} from '../model/run.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, greps, matchesRow, type CelProgram} from './cel.js'
 import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
-import {keepCheckout, markDormantCheckouts, measuredAgainst, readCheckoutTree, treeValues} from './checkouts.js'
+import {reuseMachine} from './code-machine.js'
+import {
+  keepCheckout,
+  markDormantCheckouts,
+  measuredAgainst,
+  readCheckoutTree,
+  readSettledBy,
+  treeValues,
+} from './checkouts.js'
 import {readReclaimedRows, sweepKeptRows} from './keeping.js'
 import {migrations} from './migrations.gen.js'
 import {objectId, type ObjectTarget} from './objects.js'
@@ -496,6 +505,25 @@ const runMeasuredAgainst = (
       Effect.mapError(storeFailed),
     )
 
+const runSettledBy = (db: StoreDatabase, revision: Revision): Effect.Effect<SettledBy | null, DesignError> =>
+  db
+    .select({
+      version: runs.codeVersion,
+      commit: runs.codeCommit,
+      dirty: runs.codeDirty,
+      unread: runs.codeUnread,
+    })
+    .from(runs)
+    .where(eq(runs.id, namedRun(revision)))
+    .limit(ONE_TARGET)
+    .pipe(
+      Effect.map((found) => found[0] ?? null),
+      Effect.mapError(storeFailed),
+    )
+
+const sayNoRunNamesIt = (revision: Revision): string =>
+  `no run row names revision ${revision}, so the code that settled that pairing cannot be read`
+
 const readComparability = (
   db: StoreDatabase,
   from: Revision,
@@ -634,11 +662,16 @@ const runValues = (input: {
   readonly pairs: RunPairs
   readonly checkout: string
   readonly tree: CheckoutTree
+  readonly code: SettledBy
   readonly at: number
 }) => ({
   target: input.target,
   checkout: input.checkout,
   ...treeValues(input.tree),
+  codeVersion: input.code.version,
+  codeCommit: input.code.commit,
+  codeDirty: input.code.dirty,
+  codeUnread: input.code.unread,
   settings: input.settings,
   observation: input.observation,
   designHash: input.run.designHash,
@@ -661,6 +694,13 @@ export const mappingStoreLayer = (project: string) =>
     Effect.gen(function* () {
       const db = yield* StoreDb
       const cel = yield* Cel
+      const code = yield* readSettledBy()
+      yield* Log.info('design store names the code that settles the pairings it writes', {
+        version: code.version,
+        commit: code.commit,
+        dirty: code.dirty,
+        unread: code.unread,
+      })
 
       const read: MappingStore['read'] = (input) =>
         Effect.gen(function* () {
@@ -767,6 +807,7 @@ export const mappingStoreLayer = (project: string) =>
                       pairs: pairsOfRows(rows.filter((row) => row.kind === SOLVED_KIND)),
                       checkout: place.id,
                       tree,
+                      code,
                       at: stamped,
                     }),
                   )
@@ -1059,6 +1100,14 @@ export const mappingStoreLayer = (project: string) =>
           return foldBands(input.bands, tallies)
         })
 
+      const vouches: MappingStore['vouches'] = (input) =>
+        Effect.gen(function* vouchedFor() {
+          const stored = yield* runSettledBy(db, input.revision)
+          if (stored === null)
+            return {hash: input.revision, state: 'moved', why: [sayNoRunNamesIt(input.revision)]} as const
+          return reuseMachine({hash: input.revision, revision: input.revision, stored, running: code}, null)
+        })
+
       const moved: MappingStore['moved'] = (input) =>
         Effect.gen(function* () {
           const comparability = yield* readComparability(db, input.from, input.to)
@@ -1088,6 +1137,7 @@ export const mappingStoreLayer = (project: string) =>
         assetsWhere,
         scored,
         calibration,
+        vouches,
         moved,
       } satisfies MappingStore
     }),

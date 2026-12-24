@@ -2,6 +2,7 @@ import {Context, type Effect} from 'effect'
 import type {ObservedRoute} from '../components/route-seeds.js'
 import type {DesignError} from '../errors/errors.js'
 import type {ComparabilityOutput} from '../store/checkout-machine.js'
+import type {ReuseOutput} from '../store/code-machine.js'
 import type {RevisionTable, StoreSwept} from '../store/keeping.js'
 import type {Mapping, Revision, Seen} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
@@ -60,6 +61,7 @@ export type MappingStore = {
   readonly calibration: (
     input: MappingTarget & {readonly bands: readonly number[]; readonly revision?: Revision},
   ) => Effect.Effect<readonly Banded[], DesignError>
+  readonly vouches: (input: {readonly revision: Revision}) => Effect.Effect<ReuseOutput, DesignError>
   readonly moved: (
     input: MappingTarget & {readonly from: Revision; readonly to: Revision},
   ) => Effect.Effect<{readonly changes: readonly Change[]; readonly comparability: ComparabilityOutput}, DesignError>
