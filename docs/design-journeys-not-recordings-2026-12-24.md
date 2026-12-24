@@ -56,68 +56,51 @@ Named for what a person does, not for a function:
   the answer names the door and the reason rather than going quiet.
 - **An agent can drive it without having written it.** The honest test of a tool meant for agents.
 
-## How a journey is actually written, researched rather than assumed
+## Where a journey lives: in this package, not in `e2e/`
 
-The first draft of this document described journeys in the abstract and left the hard question open: with
-only the Figma side recorded, what drives the page side? The answer is that **the harness already exists**
-and no new kind of test has to be invented.
+The first research pass pointed at `e2e/`, where thirteen Playwright suites already run against consumer
+apps. That was wrong for this, and the repo's own rule says why:
 
-`e2e/` holds one Playwright suite per consumer app, and `@internal/e2e-utils` already exports every piece
-the page side needs:
+> A test lives in the package whose code it tests, in the cheapest place that proves it: unit, then it,
+> then browser e2e, then the root `e2e/` host app. — `AGENTS.md`
 
-| export                                    | what it does                                                                        |
-| ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| `config.ts` — `harnessMatrixConfig`       | starts a real dev server on a port, cold or warm                                    |
-| `login.ts` — `magicLink(engine, pageUrl)` | returns `<url>#conciv_otp=<code>`; opening it **is** the widget login               |
-| `widget.ts`                               | drives the widget in the page                                                       |
-| `dev-endpoint.ts`                         | finds the running engine                                                            |
-| `fixtures.ts`                             | the `test` and `expect` a suite imports, with the page already served and signed in |
+The root `e2e/` is the **last** rung, for proving a consumer app integrates the widget. These journeys test
+this plugin's own tools, so they belong here, and the tier already exists:
 
-A suite is four lines of config:
-
-```ts
-import {harnessMatrixConfig} from '@internal/e2e-utils/config'
-export default await harnessMatrixConfig({
-  dir: import.meta.dirname,
-  command: (port, coldStart) => `node_modules/.bin/vite --port ${port} --strictPort ${coldStart}`,
-})
+```
+packages/plugins/design-experimental/
+  vite.config.ts        → concivTest({browser: true})
+  test/e2e/             → 7 files already running in a real browser
 ```
 
-and a journey is an ordinary Playwright test against the real thing:
+`test/e2e/shot.e2e.test.ts` reads `document.body`, builds `HTMLElement`s and decodes PNG bytes — a real
+page in a real browser, driven by vitest, inside this package. A design journey is another file beside it,
+not a new suite somewhere else.
 
-```ts
-import {expect, test} from '@internal/e2e-utils/fixtures'
-
-test.describe('a departure is found and shown', () => {
-  test('the check names the node and hands back a difference image', async ({page}) => {
-    // call design_get / design_check through the tools, assert on what they said
-  })
-})
-```
-
-So the work is a new suite beside `e2e/harnesses`, pointed at `apps/examples/design-playground`, not a new
-harness. Everything I spent an hour doing by hand today — minting the OTP, a persistent browser profile,
-waiting for `state: "visible"` — is `magicLink` plus the shared fixture.
+That is the whole answer to "how do we test properly with only Figma fixtures": **the browser tier is
+already here, already in CI through `pnpm test`, and already proving things about real pages.** What has
+been missing is not a harness. It is journeys written at that tier instead of assertions written against
+recorded output.
 
 ### The two things that are genuinely new
 
-1. **Calling the design tools from a Playwright test.** The existing suites drive the widget's UI; a design
-   journey drives the plugin's tools. The route is the same one an agent uses — the sandbox in the page, or
-   the CLI with `CONCIV_PORT` — and which of the two is cleaner from inside Playwright is the one open
-   question worth prototyping before committing to the plan.
-2. **A Figma source that is not a recording of our own reading.** Keep the MCP answers as they are today —
-   `get_design_context.json`, `get_metadata.json`, `get_variable_defs.json` are Figma's own payloads — and
-   serve them from a stub door, so the design is fixed and everything downstream of it is produced fresh.
-   This is the part that stays a fixture, and the only part.
+1. **A journey calls the tools, not the internals.** The seven files in `test/e2e/` today call
+   `shotPage`, `readKeyedElements` — functions. A journey calls `design_get` and `design_check` the way an
+   agent does, and asserts on what the answer _says_. That is the difference between testing a part and
+   testing the product.
+2. **A Figma source that is not a recording of our own reading.** Keep the MCP payloads as they are —
+   `get_design_context.json`, `get_metadata.json`, `get_variable_defs.json` are Figma's own — and serve
+   them from a stub door, so the design is fixed and everything downstream is produced fresh. This is the
+   one thing that stays a fixture.
 
 ### What this buys that 417 replayed cases did not
 
-Every defect shipped today would have been caught by journey one alone, because each of them produced a
-wrong **answer** while every replayed assertion still passed:
+Every defect shipped today would have been caught by the first journey alone, because each produced a wrong
+**answer** while every replayed assertion still passed:
 
-- the stale pairing: the journey asks twice across a code change and reads what the second answer says
-- the 1024 clamp and the width guard: the journey asserts a difference image exists and is not an empty mask
-- the per-interval repeat: the journey counts what one real page answers, where a corpus has one interval
+- the stale pairing: ask twice across a code change, read what the second answer says
+- the 1024 clamp and the width guard: assert a difference image exists and is not an empty mask
+- the per-interval repeat: count what one real page answers, where a corpus has one interval
 
 ## What must survive, and it is one thing
 
