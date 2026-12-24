@@ -35,15 +35,19 @@ export const readRenderKey = (input: {
   Effect.gen(function* () {
     const {db, ref} = input
     const rows = yield* db
-      .select({node: designs.node, render: designs.render, document: designs.document})
+      .select({node: designs.node, render: designs.render, document: designs.document, at: designs.at})
       .from(designs)
       .where(and(eq(designs.file, ref.file), isNotNull(designs.render), isNotNull(designs.document)))
       .orderBy(desc(designs.at))
       .limit(READS_SEARCHED)
       .pipe(Effect.mapError(storeFailed))
-    const named = rows.find((row) => row.node === ref.node)
-    if (named !== undefined) return named.render
-    return rows.find((row) => row.document !== null && covers(row.document, ref.node))?.render ?? null
+    const stating = rows.filter(
+      (row) => row.node === ref.node || (row.document !== null && covers(row.document, ref.node)),
+    )
+    const newest = stating[0]
+    if (newest === undefined) return null
+    const named = stating.find((row) => row.at === newest.at && row.node === ref.node)
+    return (named ?? newest).render
   })
 
 export const readShot = (input: {

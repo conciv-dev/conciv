@@ -237,7 +237,13 @@ const cachedFigmaApi = (input: {
     const pictured = (ref: DesignRef, scale: number): Effect.Effect<Shot, DesignError> =>
       Effect.gen(function* () {
         const render = yield* readRenderKey({db, ref})
-        if (render === null) return yield* api.image(ref, scale)
+        if (render === null) {
+          yield* Log.info(
+            'design holds no read of this design node or of one containing it, so its picture could not be freshness-checked and Figma rendered it again',
+            {file: ref.file, node: ref.node, scale},
+          )
+          return yield* api.image(ref, scale)
+        }
         const picture: Picture = {file: ref.file, node: ref.node, render, scale}
         const already = yield* Cache.has(cache, picture)
         return yield* Cache.get(cache, picture).pipe(
