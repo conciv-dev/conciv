@@ -1,6 +1,18 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {RelationSchema, SpacedSchema} from './amount.js'
+import {RelationSchema, SpacedSchema, type Spaced} from './amount.js'
+
+const PAD_SIDE_WORDS = ['agreed', 'unstated', 'unread', 'unnamed'] as const
+
+const PadSideWordSchema = z.enum(PAD_SIDE_WORDS)
+
+export type PadSideWord = z.infer<typeof PadSideWordSchema>
+
+export const PadSideSchema = z.union([SpacedSchema, PadSideWordSchema])
+
+export type PadSide = z.infer<typeof PadSideSchema>
+
+export const statesAnAmount = (side: PadSide): side is Spaced => !PAD_SIDE_WORDS.some((word) => word === side)
 
 export const FlowSchema = z.strictObject({
   kind: z.literal('flow'),
@@ -28,10 +40,10 @@ export const PadSchema = z.strictObject({
   kind: z.literal('pad'),
   target: RefSchema,
   design: RefSchema,
-  top: SpacedSchema.nullable(),
-  right: SpacedSchema.nullable(),
-  bottom: SpacedSchema.nullable(),
-  left: SpacedSchema.nullable(),
+  top: PadSideSchema,
+  right: PadSideSchema,
+  bottom: PadSideSchema,
+  left: PadSideSchema,
 })
 
 export type Pad = z.infer<typeof PadSchema>

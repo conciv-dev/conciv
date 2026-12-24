@@ -27,11 +27,29 @@ describe('the layout hints', () => {
     expect(GapSchema.safeParse({kind: 'gap', target, design, amount: '0', axis: 'both'}).success).toBe(false)
     expect(GapSchema.safeParse({kind: 'gap', target, design, amount: '0px', axis: 'both'}).success).toBe(false)
     expect(
-      PadSchema.safeParse({kind: 'pad', target, design, top: 'none', right: null, bottom: 'none', left: amount})
+      PadSchema.safeParse({kind: 'pad', target, design, top: 'none', right: 'agreed', bottom: 'none', left: amount})
         .success,
     ).toBe(true)
     expect(
-      PadSchema.safeParse({kind: 'pad', target, design, top: 0, right: null, bottom: null, left: null}).success,
+      PadSchema.safeParse({
+        kind: 'pad',
+        target,
+        design,
+        top: 'unstated',
+        right: 'unread',
+        bottom: 'unnamed',
+        left: amount,
+      }).success,
+      'a side the design never stated, a side the page could not be read at and a side nothing names each say which they are, and none of them is the silence of a missing slot',
+    ).toBe(true)
+    expect(
+      PadSchema.safeParse({kind: 'pad', target, design, top: null, right: 'agreed', bottom: 'agreed', left: amount})
+        .success,
+      'and a side says one of those words rather than null, so a side the two agree on can never be read as a side the answer never looked at',
+    ).toBe(false)
+    expect(
+      PadSchema.safeParse({kind: 'pad', target, design, top: 0, right: 'agreed', bottom: 'agreed', left: 'agreed'})
+        .success,
     ).toBe(false)
     const module = await import('../../src/hints/flow.js')
     expect(Object.keys(module).some((name) => name.toLowerCase().includes('margin'))).toBe(false)

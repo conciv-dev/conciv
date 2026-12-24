@@ -144,9 +144,9 @@ describe('the grade scores a run against the judgement a person wrote, and says 
     target: {model: 'dom', key: page},
     design: {model: 'fom', key: design},
     top: {token: '--spacing-1', as: 'var(--spacing-1)'},
-    right: null,
-    bottom: null,
-    left: null,
+    right: 'unstated',
+    bottom: 'unstated',
+    left: 'unstated',
   })
 
   const departs = (hint: Hint, design: string, page: string, observed: string): Delta => ({

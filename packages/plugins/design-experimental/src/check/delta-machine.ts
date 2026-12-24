@@ -3,7 +3,7 @@ import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
 import {shareAt} from './stated-tree.js'
 import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
 import type {Escape} from '../hints/escape.js'
-import type {Bleed, Fill, Flow, Gap, Pad} from '../hints/flow.js'
+import {statesAnAmount, type Bleed, type Fill, type Flow, type Gap, type Pad} from '../hints/flow.js'
 import {GROWTH_WORDS, readBuiltGrowth, saysGrowth, type Growth} from '../hints/growth.js'
 import {
   bleedingSides,
@@ -657,7 +657,7 @@ const padSides = (input: {
 }): readonly Outcome[] =>
   INSET_SIDES.flatMap((side): readonly Outcome[] => {
     const amount = input.hint[side]
-    if (amount === null) return []
+    if (!statesAnAmount(amount)) return []
     const property = padProperty(side)
     return [
       spaced({

@@ -21,6 +21,8 @@ import {countsWhole, type Unit} from './unit-fit.js'
 
 const NO_ROLES = 0
 
+const ONE_COUNT = 1
+
 const NOTHING_READ: TokenRead | null = null
 
 export const PROPOSED_UNIT = '--space'
@@ -247,10 +249,8 @@ const resolveMultiple = (input: Length): Resolved | null => {
   if (!countsSpacing(input.property)) return null
   const {unit} = input
   if (unit === null) return null
-  const multiple = countsWhole({spacing: input.px, base: unit.base})
-  return multiple === null
-    ? null
-    : {tier: 'unit', multiple, declaration: {name: PROPOSED_UNIT, value: `${unit.base}px`}}
+  const counts = countsWhole({spacing: input.px, base: unit.base})
+  return counts === null || counts < ONE_COUNT ? null : {tier: 'fitted', px: input.px, fittedBase: unit.base, counts}
 }
 
 const UNNAMED_ROLE = 'matching'
@@ -262,8 +262,9 @@ const roleWord = (input: Length): string => {
 
 const whyNoAmount = (input: Length): string => {
   const counted = countsSpacing(input.property)
-  if (input.unit !== null && counted)
-    return `the design states ${input.property} as no whole multiple of the unit it is built on, so no count of that unit names it`
+  const {unit} = input
+  if (unit !== null && counted)
+    return `the design states ${input.property} as no whole multiple of the ${unit.base}px base its own spacings fit, so no count of that base names it`
   const nearest = nearestToken(input)
   if (nearest !== null)
     return `the design states ${input.property} off ${nearest.entry.name}, the nearest token the project has, so no token of the project names it`

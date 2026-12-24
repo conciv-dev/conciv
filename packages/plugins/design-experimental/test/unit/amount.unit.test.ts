@@ -1,11 +1,11 @@
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
-import {AmountSchema, PercentSchema} from '../../src/hints/amount.js'
+import {AmountSchema, PercentSchema, SpacedSchema} from '../../src/hints/amount.js'
 import type {CssomNode} from '../../src/model/nodes.js'
 import {readFingerprint} from '../../src/model/tree.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {ladderResolver, PROPOSED_UNIT} from '../../src/resolve/ladder-resolver.js'
 import {fitUnit} from '../../src/resolve/unit-fit.js'
 import {readDialect, harvestCss, joinHarvests} from '../../src/vocabulary/css-harvest.js'
 
@@ -290,20 +290,33 @@ describe('an amount', () => {
 
     const unit = fitUnit([4, 8, 8, 12, 16, 24, 6])
     const counted = ladderResolver.resolve({value: {property: 'gap', px: 12}, dialect: NO_DIALECT, unit, element: null})
-    expect(counted).toEqual({tier: 'unit', multiple: 3, declaration: {name: '--space', value: '4px'}})
-    expect(AmountSchema.safeParse({token: '--space', as: 'calc(var(--space) * 3)'}).success).toBe(true)
+    expect(
+      counted,
+      'a base nobody declared is a fit over the design\u2019s own numbers, so it is answered as a count off that base and never as a token tier with a name a reader could look up',
+    ).toEqual({tier: 'fitted', px: 12, fittedBase: 4, counts: 3})
+    expect(
+      SpacedSchema.safeParse({fitted: '3 counts of 4px'}).success,
+      'the amount states the base beside the count, so a reader converts the finding to pixels from the finding alone',
+    ).toBe(true)
+    expect(
+      JSON.stringify(counted).includes(PROPOSED_UNIT),
+      'and nothing in that answer names the --space it would take to write the count as a token, which a reader would otherwise go looking for in a project that declares no such thing',
+    ).toBe(false)
+    expect(SpacedSchema.safeParse({fitted: '12px'}).success).toBe(false)
     expect(
       ladderResolver.resolve({value: {property: 'gap', px: 4}, dialect: NO_DIALECT, unit, element: null}),
     ).toMatchObject({
-      tier: 'unit',
-      multiple: 1,
+      tier: 'fitted',
+      counts: 1,
     })
     const residual = ladderResolver.resolve({value: {property: 'gap', px: 6}, dialect: NO_DIALECT, unit, element: null})
     expect(residual).toMatchObject({tier: 'escape', states: {authored: 'nothing-nameable'}})
     expect(
       residual.tier === 'escape' && residual.why,
-      'the reason says the design states no count of the unit, and never the pixel either side measured',
-    ).toBe('the design states gap as no whole multiple of the unit it is built on, so no count of that unit names it')
+      'the reason names the base the fit found, so the reader knows which base the design states no count of, and it still names no pixel either side measured',
+    ).toBe(
+      'the design states gap as no whole multiple of the 4px base its own spacings fit, so no count of that base names it',
+    )
   })
 
   it('takes a named relation', () => {

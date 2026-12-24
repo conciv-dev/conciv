@@ -63,6 +63,7 @@ export type Resolved =
   | {readonly tier: 'utility'; readonly className: string}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
   | {readonly tier: 'unit'; readonly multiple: number; readonly declaration: UnitDeclaration}
+  | {readonly tier: 'fitted'; readonly px: number; readonly fittedBase: number; readonly counts: number}
   | {
       readonly tier: 'escape'
       readonly states: Authored

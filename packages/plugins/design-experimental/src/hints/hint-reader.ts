@@ -1,4 +1,15 @@
-import {RelationSchema, type Absent, type Ratio, type Spaced, type Token} from './amount.js'
+import {
+  authoredAs,
+  countsAFittedBase,
+  countsOffABase,
+  namesAToken,
+  RelationSchema,
+  type Absent,
+  type Amount,
+  type Ratio,
+  type Spaced,
+  type Token,
+} from './amount.js'
 import {
   paintProperty,
   readComponents,
@@ -21,7 +32,17 @@ import {
   type EscapeDeparture,
   type TokenRead,
 } from './escape.js'
-import type {Align, Bleed, Fill, Flow, Gap, Pad} from './flow.js'
+import {
+  statesAnAmount,
+  type Align,
+  type Bleed,
+  type Fill,
+  type Flow,
+  type Gap,
+  type Pad,
+  type PadSide,
+  type PadSideWord,
+} from './flow.js'
 import {readBuiltGrowth, saysGrowth, type Growth} from './growth.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
@@ -150,7 +171,7 @@ type Amounted = {readonly amount: Spaced} | {readonly escape: Escape}
 
 const ABSENT: Absent = 'none'
 
-const drawn = (amount: Spaced): amount is Exclude<Spaced, Absent> => amount !== ABSENT
+const drawn = (amount: Spaced): amount is Amount => amount !== ABSENT && !countsAFittedBase(amount)
 
 type Placed = {readonly node: FomNode; readonly dom: DomNode}
 
@@ -222,6 +243,12 @@ const authoredCount = (input: {readonly name: string; readonly multiple: number}
 
 const written = (form: string): boolean => form.trim() !== ''
 
+const saidInstead = (amount: Spaced): string => {
+  if (typeof amount === 'string') return `${amount}, a relation`
+  if (namesAToken(amount)) return authoredAs(amount)
+  return `${amount.fitted}, a count off the base the design's own spacings fit`
+}
+
 const readAmounted = (input: {
   readonly resolved: Resolved
   readonly value: DesignValue
@@ -237,6 +264,7 @@ const readAmounted = (input: {
     if (resolved.multiple === NOTHING) return null
     return {amount: {token: name, as: authoredCount({name, multiple: resolved.multiple})}}
   }
+  if (resolved.tier === 'fitted') return {amount: countsOffABase({counts: resolved.counts, base: resolved.fittedBase})}
   if (resolved.tier === 'escape') {
     if (!('px' in value) || value.px === NO_LENGTH) return null
     return {
@@ -256,24 +284,24 @@ const readAmounted = (input: {
   return relation.success ? {amount: relation.data} : null
 }
 
-const countsTheUnit = (amount: Spaced): boolean =>
-  typeof amount !== 'string' && 'token' in amount && amount.token === PROPOSED_UNIT
-
 const countsFromTheUnit = (hint: Hint): boolean => {
-  if (hint.kind === 'gap') return countsTheUnit(hint.amount)
-  if (hint.kind === 'pad') return INSET_SIDES.some((side) => hint[side] !== null && countsTheUnit(hint[side]))
+  if (hint.kind === 'gap') return countsAFittedBase(hint.amount)
+  if (hint.kind === 'pad')
+    return INSET_SIDES.some((side) => {
+      const amount = hint[side]
+      return statesAnAmount(amount) && countsAFittedBase(amount)
+    })
   return false
 }
 
 const declareUnit = (input: {readonly unit: Unit; readonly target: Ref; readonly design: Ref}): Escape => {
   const {unit} = input
-  const left =
-    unit.residuals.length === NOTHING ? '' : `, and does not explain ${String(unit.residuals.length)} of them`
+  const left = unit.residuals.length === NOTHING ? '' : `, and ${String(unit.residuals.length)} of them are not`
   return escapes({
     target: input.target,
     design: input.design,
     property: PROPOSED_UNIT,
-    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base${left}; declare ${PROPOSED_UNIT} once at the root as that base, which the design states and this finding does not repeat, and every spacing below is a count of it`,
+    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of ${unit.base}px${left}; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of that base, which a reader multiplies by ${unit.base}px to reach the length the design states, and declaring ${PROPOSED_UNIT}: ${unit.base}px once at the root is what would turn those counts into a name the project has`,
   })
 }
 
@@ -489,6 +517,20 @@ const readContainedInsets = (outer: Box, inner: Box | null): Insets | null => {
   return containsItsChildren(insets) ? insets : null
 }
 
+type SideRead = {readonly says: PadSide; readonly escape: Escape | null}
+
+const SIDE_AGREED: PadSideWord = 'agreed'
+
+const SIDE_UNSTATED: PadSideWord = 'unstated'
+
+const SIDE_UNREAD: PadSideWord = 'unread'
+
+const SIDE_UNNAMED: PadSideWord = 'unnamed'
+
+const SIDES_THAT_CLAIM_NOTHING: readonly PadSide[] = [SIDE_AGREED, SIDE_UNSTATED, SIDE_UNREAD]
+
+const departsAtTheSide = (read: SideRead): boolean => !SIDES_THAT_CLAIM_NOTHING.includes(read.says)
+
 const readPad = (input: {
   readonly reading: HintReading
   readonly target: Ref
@@ -514,31 +556,31 @@ const readPad = (input: {
       target: input.target,
       design: input.design,
     })
-  const asked = INSET_SIDES.flatMap((side: InsetSide) => {
+  const readSide = (side: InsetSide): SideRead => {
     const want = wanted[side]
-    if (want === null) return []
+    if (want === null) return {says: SIDE_UNSTATED, escape: null}
     const observed = observedPad({style: input.style, side, insets, tellable})
-    if (observed === null || Math.abs(observed.px - want) <= lengthFloor(observed.read)) return []
-    const amounted: Amounted | null = want === NO_LENGTH ? {amount: ABSENT} : resolve(`padding-${side}`, want)
-    return [[side, amounted] as const]
-  })
-  if (asked.length === NOTHING_ASKED) return []
-  const refused = asked.flatMap(([, amounted]) => (amounted !== null && 'escape' in amounted ? [amounted.escape] : []))
+    if (observed === null) return {says: SIDE_UNREAD, escape: null}
+    if (Math.abs(observed.px - want) <= lengthFloor(observed.read)) return {says: SIDE_AGREED, escape: null}
+    if (want === NO_LENGTH) return {says: ABSENT, escape: null}
+    const amounted = resolve(`padding-${side}`, want)
+    if (amounted === null) return {says: SIDE_UNNAMED, escape: null}
+    return 'escape' in amounted ? {says: SIDE_UNNAMED, escape: amounted.escape} : {says: amounted.amount, escape: null}
+  }
+  const sides = {top: readSide('top'), right: readSide('right'), bottom: readSide('bottom'), left: readSide('left')}
+  const read = Object.values(sides)
+  if (!read.some(departsAtTheSide)) return []
+  const refused = read.flatMap((one) => (one.escape === null ? [] : [one.escape]))
   if (refused.length > NOTHING_ASKED) return refused
-  const sides = new Map<InsetSide, Spaced>(
-    asked.flatMap(([side, amounted]) =>
-      amounted === null || 'escape' in amounted ? [] : [[side, amounted.amount] as const],
-    ),
-  )
-  if (sides.size === NOTHING_ASKED) return []
+  if (!read.some((one) => statesAnAmount(one.says))) return []
   const pad: Pad = {
     kind: 'pad',
     target: input.target,
     design: input.design,
-    top: sides.get('top') ?? null,
-    right: sides.get('right') ?? null,
-    bottom: sides.get('bottom') ?? null,
-    left: sides.get('left') ?? null,
+    top: sides.top.says,
+    right: sides.right.says,
+    bottom: sides.bottom.says,
+    left: sides.left.says,
   }
   return [pad]
 }
@@ -687,14 +729,14 @@ const readTypeAmount = (input: {
   if (amounted === null) return unnamed
   if ('escape' in amounted) return {...unnamed, escape: amounted.escape}
   const {amount} = amounted
-  if (typeof amount !== 'string') return {property, token: amount, escape: null}
+  if (namesAToken(amount)) return {property, token: amount, escape: null}
   return {
     ...unnamed,
     escape: escapes({
       target: input.target,
       design: input.design,
       property,
-      why: `the project answers ${property} with ${amount}, a relation, and a type step is a token`,
+      why: `the project answers ${property} with ${saidInstead(amount)}, and a type step is a token`,
     }),
   }
 }
@@ -818,12 +860,12 @@ const readRounded = (input: {
     const amounted = readAmount(px, property)
     if (amounted === null) return null
     if ('escape' in amounted) return amounted.escape
-    if (typeof amounted.amount === 'string')
+    if (!namesAToken(amounted.amount))
       return escapes({
         target: input.target,
         design: input.design,
         property,
-        why: `the project answers ${property} with ${amounted.amount}, a relation, and a corner radius is a token`,
+        why: `the project answers ${property} with ${saidInstead(amounted.amount)}, and a corner radius is a token`,
       })
     return amounted.amount
   }
@@ -896,12 +938,12 @@ const readFixedSize = (input: {
     })
     if (amounted === null) return null
     if ('escape' in amounted) return amounted.escape
-    if (typeof amounted.amount === 'string')
+    if (!namesAToken(amounted.amount))
       return escapes({
         target: input.target,
         design: input.design,
         property: axis,
-        why: `the project answers ${axis} with ${amounted.amount}, a relation, and a fixed ${axis} names a step`,
+        why: `the project answers ${axis} with ${saidInstead(amounted.amount)}, and a fixed ${axis} names a step`,
       })
     return amounted.amount
   }
@@ -1149,7 +1191,7 @@ const asked = (ask: Ask, value: DesignValue): Amounted | null =>
 const namedAmount = (amounted: Amounted | null): Token | null => {
   if (amounted === null || 'escape' in amounted) return null
   const {amount} = amounted
-  return typeof amount === 'string' ? null : amount
+  return typeof amount === 'string' || countsAFittedBase(amount) ? null : amount
 }
 
 type StrokeSides = {readonly sides: Stroke['sides']} | {readonly escape: Escape}
@@ -1200,7 +1242,7 @@ const readStroke = (input: {
   if (weight === null || named === null) return []
   if ('escape' in weight) return [weight.escape]
   if ('escape' in named) return [named.escape]
-  if (!drawn(weight.amount) || typeof named.amount === 'string') return []
+  if (!drawn(weight.amount) || !namesAToken(named.amount)) return []
   const sides = askStrokeSides(ask, stroke)
   if ('escape' in sides) return [sides.escape]
   const hint: Stroke = {
@@ -1351,8 +1393,9 @@ const readRatio = (box: Box): Ratio | null =>
   box.w > NO_LENGTH && box.h > NO_LENGTH ? `${String(box.w)} / ${String(box.h)}` : null
 
 const namedSize = (amounted: Amounted | null): Media['size'] => {
-  if (amounted === null || 'escape' in amounted) return null
-  return typeof amounted.amount === 'string' ? null : amounted.amount
+  const {amount} = amounted === null || 'escape' in amounted ? {amount: null} : amounted
+  if (amount === null || typeof amount === 'string' || countsAFittedBase(amount)) return null
+  return amount
 }
 
 const refusedLength = (amounted: Amounted | null): readonly Escape[] =>
