@@ -112,6 +112,14 @@ Three were considered, in this order, and the first two were dropped in conversa
   tab before it does any work (`page`'s `invoke`, `tanstack`'s `execute`, `viewport`'s `set`), so a call with no page
   reaches `get` and is refused, and no page action becomes possible that was not before. With a page open those tools
   stay allowed without a card, which is the "act in the page the person is looking at" rule and does not change.
+- What offering them costs, measured rather than feared: the page family now appears in the code-mode inventory the
+  system prompt carries even with no page open. That inventory is capped — `summarize` runs on a 2,000-character
+  budget (`core/codemode/catalog.ts:49`), inside which a tool gets a full listing with its summary and past which a
+  namespace collapses to its name and a bare list of names, pinned tools preferred. So the prompt does not grow by
+  43 descriptions; the family adds ~43 short names inside a fixed block and pushes other namespaces' summaries below
+  the line. The cost is ordering, not tokens, and the lever if it ever bites is `pinned`. Kept, because an agent
+  that cannot see `page_click` cannot be told that a dev server is running and where to open a page — which is how
+  `ReferenceError` reached a user in the first place.
 - Nothing is refused up front for want of a page. The unnamed run offers every capability; a tool that needs a page
   refuses from inside, through its own `get`. `whiteboard_canvas_export` asks inside its `png` branch and not its
   `json` branch, and the canvas tools keep asserting a room, which is the fact they actually wait on.
