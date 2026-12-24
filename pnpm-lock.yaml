@@ -972,6 +972,15 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../../packages/protocol
+      '@internal/e2e-utils':
+        specifier: workspace:*
+        version: link:../../../e2e/e2e-utils
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../../../packages/tsconfig
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.64.1
       '@tailwindcss/typography':
         specifier: 'catalog:'
         version: 0.5.20(tailwindcss@4.3.3)
@@ -1844,9 +1853,6 @@ importers:
         specifier: 'catalog:'
         version: 4.3.3
     devDependencies:
-      '@conciv/backend-plugin-api':
-        specifier: workspace:*
-        version: link:../../packages/backend-plugin-api
       '@internal/e2e-utils':
         specifier: workspace:*
         version: link:../e2e-utils

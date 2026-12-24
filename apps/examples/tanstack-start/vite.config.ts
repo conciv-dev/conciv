@@ -33,7 +33,7 @@ export default defineConfig(async () => {
       }),
       experimental({
         entry: 'conciv/plugins/deploy/plugin-experimental.tsx',
-        outFile: 'conciv/plugins/deploy/dist/plugin-experimental.cjs',
+        outFile: 'conciv/plugins/deploy/plugin-experimental.cjs',
       }),
     ],
   }

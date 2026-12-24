@@ -16,3 +16,6 @@ playwright-report
 .playwright
 conciv/plugins/deploy/plugin-experimental.cjs*
 conciv/plugins/deploy/plugin-experimental.d.cts
+conciv/plugins/deploy/page-half.js
+conciv/plugins/deploy/page-half.inline.js
+conciv/plugins/deploy/bundler-hooks.js

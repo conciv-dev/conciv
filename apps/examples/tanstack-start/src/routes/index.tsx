@@ -1,4 +1,6 @@
+import {useSyncExternalStore} from 'react'
 import {createFileRoute} from '@tanstack/react-router'
+import {readEnvironmentAtLoad, readServerEnvironment, subscribeToEnvironment} from '../deploy-probe'
 
 export const Route = createFileRoute('/')({component: App})
 
@@ -16,6 +18,8 @@ const QUICK_START = [
 ]
 
 function App() {
+  const environment = useSyncExternalStore(subscribeToEnvironment, readEnvironmentAtLoad, readServerEnvironment)
+
   return (
     <main className="page-wrap px-4 pb-10 pt-10 sm:pt-14">
       <section className="island-shell island-raised rise-in relative overflow-hidden rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14">
@@ -27,6 +31,9 @@ function App() {
               <span className="eyebrow-dot" />
               TanStack Start base template
             </span>
+            <output name="deploy-environment" className="mb-5 block">
+              Deploy environment at load: {environment}
+            </output>
             <h1 className="display-title mb-5 max-w-3xl text-4xl font-bold text-[var(--sea-ink)] sm:text-6xl">
               Start simple, ship quickly.
             </h1>

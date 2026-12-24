@@ -19,6 +19,7 @@ export type E2EApp =
   | 'vite-preact-component'
   | 'vite-solid-component'
   | 'tanstack-start-redact'
+  | 'tanstack-start-example'
   | 'vite-react-packed'
 
 const PACKED_SPECS = '**/packed-*.spec.ts'

@@ -1,6 +1,6 @@
 {
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["conciv/plugins/deploy/plugin-experimental.tsx"],
+  "exclude": ["conciv/plugins/deploy/plugin-experimental.tsx", "test/**/*", "playwright.config.ts"],
   "compilerOptions": {
     "incremental": true,
     "tsBuildInfoFile": ".tsbuildinfo",
