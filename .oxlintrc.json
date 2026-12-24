@@ -127,7 +127,15 @@
           "_debugHookTypes",
           "_debugStack",
           "_context",
-          "_splat"
+          "_splat",
+          "_tag",
+          "_meta",
+          "_codes",
+          "_willUpdate",
+          "_didMount",
+          "__toolSide",
+          "__concivNative",
+          "__TANSTACK_EVENT_TARGET__"
         ]
       }
     ],
