@@ -46,6 +46,18 @@ describe('the thread ends where its last message ends', () => {
     readonly latest: ChatLocator
   }
 
+  type EmptyFrame = {
+    readonly at: number
+    readonly rows: number
+    readonly viewportHeight: number
+    readonly spacerHeight: number
+    readonly nearestRowOffset: number
+  }
+
+  type FrameWatch = {
+    readonly stop: () => EmptyFrame[]
+  }
+
   function threadViewport(): HTMLElement {
     const viewport = document.querySelector<HTMLElement>('[role="log"][aria-live="off"]')
     if (!viewport) throw new Error('the thread viewport is not in the document')
@@ -99,6 +111,75 @@ describe('the thread ends where its last message ends', () => {
       (row) => `  turn ${row.index}: renders ${Math.round(row.measured)}, spacer accounts ${Math.round(row.accounted)}`,
     )
     return [label, `  ${viewport}`, `  ${content}`, ...rows].join('\n')
+  }
+
+  function watchEmptyFrames(viewport: HTMLElement): FrameWatch {
+    const spacer = threadSpacer(viewport)
+    const shown = new Map<Element, boolean>()
+    const offsets = new Map<Element, number>()
+    const attached = new Set<Element>()
+    const empty: EmptyFrame[] = []
+    const spacerBox = {height: 0}
+    const resize = new ResizeObserver((entries) => {
+      for (const entry of entries) spacerBox.height = entry.contentRect.height
+    })
+    const rows = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          shown.set(entry.target, entry.isIntersecting)
+          offsets.set(entry.target, entry.boundingClientRect.top - (entry.rootBounds?.top ?? 0))
+        }
+        if (shown.size === 0 || spacer.childElementCount === 0) return
+        if ([...shown.values()].some(Boolean)) return
+        const distances = [...offsets.values()].map((offset) => Math.abs(offset))
+        empty.push({
+          at: Math.round(entries[0]?.time ?? 0),
+          rows: spacer.childElementCount,
+          viewportHeight: entries[0]?.rootBounds?.height ?? 0,
+          spacerHeight: spacerBox.height,
+          nearestRowOffset: distances.length === 0 ? 0 : Math.round(Math.min(...distances)),
+        })
+      },
+      {root: viewport, threshold: 0},
+    )
+    const follow = (): void => {
+      for (const row of Array.from(spacer.children)) {
+        if (attached.has(row)) continue
+        attached.add(row)
+        rows.observe(row)
+      }
+      for (const row of Array.from(attached)) {
+        if (row.isConnected) continue
+        rows.unobserve(row)
+        attached.delete(row)
+        shown.delete(row)
+        offsets.delete(row)
+      }
+    }
+    const children = new MutationObserver(follow)
+    children.observe(spacer, {childList: true})
+    resize.observe(spacer)
+    follow()
+    return {
+      stop: () => {
+        children.disconnect()
+        rows.disconnect()
+        resize.disconnect()
+        return empty
+      },
+    }
+  }
+
+  function describeEmptyFrames(frames: readonly EmptyFrame[]): string {
+    if (frames.length === 0) return 'no observed frame left the thread viewport empty while rows existed'
+    return frames
+      .map(
+        (frame) =>
+          `  at ${frame.at}ms: ${frame.rows} rows, none intersecting, viewport ${Math.round(
+            frame.viewportHeight,
+          )}, spacer ${Math.round(frame.spacerHeight)}, nearest row ${frame.nearestRowOffset}px from the viewport top`,
+      )
+      .join('\n')
   }
 
   function lastRow(geometry: ThreadGeometry): RowGeometry {
@@ -192,12 +273,15 @@ describe('the thread ends where its last message ends', () => {
     })
     const latest = latestControl()
     const lastPrompt = askedBy(`seeded exchange ${EVICTING_EXCHANGES - 1}`)
-    await expect.element(page.getByText(lastAnswer, {exact: true})).toBeVisible()
-    await expect.element(actionBar()).toBeVisible()
+    await expect.element(page.getByText(lastAnswer, {exact: true})).toBeInTheDocument()
+    const frames = watchEmptyFrames(threadViewport())
     const watch = watchCalm(task.name)
     await watch.checkpoint()
     await watch.endWhenDrawn(lastAnswer)
+    const emptyFrames = frames.stop()
 
+    expect(emptyFrames.length, describeEmptyFrames(emptyFrames)).toBe(0)
+    await expect.element(actionBar()).toBeVisible()
     expectEndOfThread({label: `${task.name}: at the end, early turns evicted`, geometry: readThreadGeometry(), latest})
 
     await userEvent.click(lastPrompt)
@@ -228,15 +312,17 @@ describe('the thread ends where its last message ends', () => {
 
     await input.fill('scan the tree and report')
     await userEvent.keyboard('{Enter}')
-    await expect.element(askedBy('scan the tree and report')).toBeVisible()
-    await expect.element(page.getByText(answer, {exact: true})).toBeVisible()
+    await expect.element(askedBy('scan the tree and report')).toBeInTheDocument()
+    const frames = watchEmptyFrames(threadViewport())
+    const watch = watchCalm(task.name)
+    await watch.endWhenDrawn(answer)
+    await watch.checkpoint()
+    const emptyFrames = frames.stop()
+
+    expect(emptyFrames.length, describeEmptyFrames(emptyFrames)).toBe(0)
     const openTrace = page.getByRole('button', {name: /Hide trace$/})
     await expect.element(openTrace).toBeVisible()
     await expect.element(actionBar()).toBeVisible()
-    const watch = watchCalm(task.name)
-    await watch.checkpoint()
-    await watch.endWhenDrawn(answer)
-
     const open = readThreadGeometry()
     expectEndOfThread({label: `${task.name}: the trace still open`, geometry: open, latest})
 
@@ -270,12 +356,15 @@ describe('the thread ends where its last message ends', () => {
 
     await input.fill('one more short turn')
     await userEvent.keyboard('{Enter}')
-    await expect.element(askedBy('one more short turn')).toBeVisible()
-    await expect.element(page.getByText(answer, {exact: true})).toBeVisible()
-    await expect.element(actionBar()).toBeVisible()
+    await expect.element(askedBy('one more short turn')).toBeInTheDocument()
+    const frames = watchEmptyFrames(threadViewport())
     const watch = watchCalm(task.name)
-    await watch.checkpoint()
     await watch.endWhenDrawn(answer)
+    await watch.checkpoint()
+    const emptyFrames = frames.stop()
+
+    expect(emptyFrames.length, describeEmptyFrames(emptyFrames)).toBe(0)
+    await expect.element(actionBar()).toBeVisible()
 
     const geometry = readThreadGeometry()
     expect(geometry.contentBottom, describeThread(`${task.name}: the pane`, geometry)).toBeLessThan(
@@ -308,8 +397,12 @@ describe('the thread ends where its last message ends', () => {
     await userEvent.click(prompt)
     await userEvent.keyboard('{Home}')
     await expect.element(askedBy('seeded exchange 0')).toBeVisible()
+    const frames = watchEmptyFrames(threadViewport())
     held.release()
     await expect.element(page.getByRole('button', {name: STOP})).not.toBeInTheDocument()
+    const emptyFrames = frames.stop()
+
+    expect(emptyFrames.length, describeEmptyFrames(emptyFrames)).toBe(0)
     await expect.element(latest).toBeEnabled()
 
     await latest.click()
