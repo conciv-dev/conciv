@@ -255,8 +255,8 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
       if (!entrypoint) return running.has(operation.target) ? [operation] : []
       if (directory) {
         const root = yield* fs.resolve(operation.target)
-        const resolved = yield* fs.resolve(fileURLToPath(entrypoint))
-        if (!FSUtil.contains(path, root, resolved)) return []
+        const entrypointPath = yield* fs.resolve(fileURLToPath(entrypoint))
+        if (!FSUtil.contains(path, root, entrypointPath)) return []
       }
       const times = yield* Effect.forEach(
         [

@@ -343,7 +343,7 @@ function refusedTab(error: EvlogError) {
 }
 
 const whollyDisabled = (action: string, rules: Permission.Ruleset) => {
-  const rule = rules.findLast((rule) => Wildcard.match(action, rule.action))
+  const rule = rules.findLast((candidate) => Wildcard.match(action, candidate.action))
   return rule?.resource === '*' && rule.effect === 'deny'
 }
 

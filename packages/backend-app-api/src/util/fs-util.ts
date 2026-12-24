@@ -25,12 +25,12 @@ export namespace FSUtil {
       const path = yield* Path.Path
       const windows = path.sep === '\\'
 
-      const existsSafe = Effect.fn('FileSystem.existsSafe')(function* (path: string) {
-        return yield* fs.exists(path).pipe(Effect.orElseSucceed(() => false))
+      const existsSafe = Effect.fn('FileSystem.existsSafe')(function* (target: string) {
+        return yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))
       })
 
-      const readFileStringSafe = Effect.fn('FileSystem.readFileStringSafe')(function* (path: string) {
-        return yield* fs.readFileString(path).pipe(
+      const readFileStringSafe = Effect.fn('FileSystem.readFileStringSafe')(function* (target: string) {
+        return yield* fs.readFileString(target).pipe(
           Effect.catchIf(
             (error) => error.reason._tag === 'NotFound' || isAccessDenied(error),
             () => Effect.undefined,
@@ -38,13 +38,13 @@ export namespace FSUtil {
         )
       })
 
-      const isDir = Effect.fn('FileSystem.isDir')(function* (path: string) {
-        const info = yield* fs.stat(path).pipe(Effect.catch(() => Effect.void))
+      const isDir = Effect.fn('FileSystem.isDir')(function* (target: string) {
+        const info = yield* fs.stat(target).pipe(Effect.catch(() => Effect.void))
         return info?.type === 'Directory'
       })
 
-      const isFile = Effect.fn('FileSystem.isFile')(function* (path: string) {
-        const info = yield* fs.stat(path).pipe(Effect.catch(() => Effect.void))
+      const isFile = Effect.fn('FileSystem.isFile')(function* (target: string) {
+        const info = yield* fs.stat(target).pipe(Effect.catch(() => Effect.void))
         return info?.type === 'File'
       })
 
@@ -60,8 +60,8 @@ export namespace FSUtil {
         )
       })
 
-      const readJson = Effect.fn('FileSystem.readJson')(function* (path: string) {
-        const text = yield* fs.readFileString(path)
+      const readJson = Effect.fn('FileSystem.readJson')(function* (target: string) {
+        const text = yield* fs.readFileString(target)
         return yield* Effect.try({
           try: () => JSON.parse(text),
           catch: (cause) =>
@@ -72,11 +72,11 @@ export namespace FSUtil {
         })
       })
 
-      const ensureDir = Effect.fn('FileSystem.ensureDir')(function* (path: string) {
-        yield* fs.makeDirectory(path, {recursive: true}).pipe(
+      const ensureDir = Effect.fn('FileSystem.ensureDir')(function* (target: string) {
+        yield* fs.makeDirectory(target, {recursive: true}).pipe(
           Effect.catchIf(
             (error) => error.reason._tag === 'AlreadyExists',
-            (error) => isDir(path).pipe(Effect.flatMap((exists) => (exists ? Effect.void : Effect.fail(error)))),
+            (error) => isDir(target).pipe(Effect.flatMap((exists) => (exists ? Effect.void : Effect.fail(error)))),
           ),
         )
       })

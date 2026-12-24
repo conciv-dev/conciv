@@ -29,7 +29,7 @@ export const load = (dir: string) =>
 export const registry = (dir: string) =>
   load(dir).pipe(
     Effect.map((config) => {
-      const registry = typeof config.registry === 'string' ? config.registry : 'https://registry.npmjs.org'
-      return registry.endsWith('/') ? registry.slice(0, -1) : registry
+      const configured = typeof config.registry === 'string' ? config.registry : 'https://registry.npmjs.org'
+      return configured.endsWith('/') ? configured.slice(0, -1) : configured
     }),
   )
