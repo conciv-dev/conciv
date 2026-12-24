@@ -141,20 +141,29 @@ const ballotsBehind = (input: {
 const UNPAGED =
   'a crop is kept under the page node it was cut at, and no pair names a page node for this finding, so this run kept no picture of it to ask for'
 
+const CUT_BY_THIS_CALL =
+  'this call cut the crops of this page node and kept them under this revision and region, so the rows this query answers are the ones it wrote'
+
+const KEPT_BEFORE_THIS_CALL =
+  'this call cut no crop at this page node, so every row this query answers was kept by an earlier run of the pairing this revision names, and the at of each row says when it was written'
+
 const picturesBehind = (input: {
-  readonly route: string
-  readonly revision: Revision
+  readonly at: {readonly route: string; readonly revision: Revision; readonly region: string}
   readonly page: string | null
-}): PicturesBehind =>
-  input.page === null
-    ? {kept: 'none', reason: UNPAGED}
-    : {
-        kept: 'asked',
-        from: 'assets',
-        route: input.route,
-        revision: String(input.revision),
-        where: `picturedNode == ${JSON.stringify(input.page)}`,
-      }
+  readonly pictures: Pictured
+}): PicturesBehind => {
+  if (input.page === null) return {kept: 'none', reason: UNPAGED}
+  const cut = input.pictures.pictured !== 'unread'
+  return {
+    kept: 'asked',
+    from: 'assets',
+    route: input.at.route,
+    revision: String(input.at.revision),
+    where: `picturedNode == ${JSON.stringify(input.page)} && region == ${JSON.stringify(input.at.region)}`,
+    took: cut ? 'fresh' : 'stored',
+    reason: cut ? CUT_BY_THIS_CALL : KEPT_BEFORE_THIS_CALL,
+  }
+}
 
 const saidBy = (delta: Delta): Said => {
   const {address} = delta
@@ -204,6 +213,7 @@ const runsHeldOver = (read: readonly Read[]): readonly Over[] => {
 const statedAt = (input: {
   readonly route: string
   readonly revision: Revision
+  readonly region: string
   readonly at: AtInterval
   readonly pairs: readonly Edge[]
   readonly paired: ReadonlyMap<string, Edge>
@@ -223,16 +233,18 @@ const statedAt = (input: {
     const ballots = ballotsBehind({route: input.route, revision: input.revision, design: design.key})
     const source = sources.get(design.key)
     const common = {design, stated: design, displaced: null, hint, place, ballots}
+    const filed = {route: input.route, revision: input.revision, region: input.region}
     const deltas = scored.get(hint)
     if (deltas === undefined) {
       const named = pairedAt(hint)
+      const pixels = whatThePixelsSaw({looked: input.pixels, design: design.key, page: null})
       return [
         {
           ...common,
           says: saidAbsent({hint, paired}),
           pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
-          pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: null}),
-          assets: picturesBehind({route: input.route, revision: input.revision, page: null}),
+          pixels,
+          assets: picturesBehind({at: filed, page: null, pictures: pixels.pictures}),
         },
       ]
     }
@@ -242,14 +254,15 @@ const statedAt = (input: {
         read: {pixels: input.pixels, dom: input.dom, pairs: input.pairs},
       })
       const mover = movedTo(displaced)
+      const pixels = whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key})
       return {
         ...common,
         design: mover?.design ?? design,
         displaced,
         says: saidBy(delta),
         pairing: pairingBehind({page: delta.pair, source}),
-        pixels: whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key}),
-        assets: picturesBehind({route: input.route, revision: input.revision, page: delta.pair.right.key}),
+        pixels,
+        assets: picturesBehind({at: filed, page: delta.pair.right.key, pictures: pixels.pictures}),
       }
     })
   })
@@ -258,6 +271,7 @@ const statedAt = (input: {
 export const readDepartures = (input: {
   readonly route: string
   readonly revision: Revision
+  readonly region: string
   readonly intervals: readonly AtInterval[]
   readonly pairs: readonly Edge[]
   readonly named: readonly Edge[]

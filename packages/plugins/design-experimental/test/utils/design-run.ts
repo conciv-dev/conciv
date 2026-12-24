@@ -992,6 +992,7 @@ const runDesign = (spoken: Spoken) =>
     const departures = readDepartures({
       route: input.route,
       revision: mapping.revision,
+      region: region.key,
       intervals: measured.map((reading) => ({
         interval: reading.interval,
         width: reading.width,

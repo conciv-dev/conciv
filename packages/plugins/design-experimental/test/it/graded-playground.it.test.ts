@@ -137,6 +137,44 @@ describe('the playground is graded through the tools an agent calls, against the
     )
   })
 
+  it('names the stored pairing it read back and how old it is, and says of a finding whose crops it cut that they are this call\u2019s', async () => {
+    const pair = PLAYGROUND_PAIRS[FIRST]
+    expect(pair, 'the playground names the pairs this grade asks about').toBeDefined()
+    if (pair === undefined) return
+
+    const answers = await Effect.runPromise(askedThroughTools({pair, directory: tempDir('design-pairing-')}))
+    const {pairing} = answers.check
+
+    expect(
+      pairing.read,
+      'the check pairs nothing itself, it reads the pairing design_get wrote back out of the store, and the answer says so beside served, which speaks for the design document the door answered and for nothing else',
+    ).toBe('stored')
+    if (pairing.read !== 'stored') return
+
+    const seen = answers.check.departures.flatMap((group) => group.seen)
+    expect(
+      [...new Set(seen.map((departure) => departure.ballots.revision))],
+      'the revision the answer names at the top is the revision every finding under it was read through, so a reader is told which run the pictures of this answer are filed under',
+    ).toEqual([pairing.revision])
+    expect(
+      Number.isInteger(pairing.age),
+      'and it says how old that pairing is in milliseconds, the courtesy served already extends to the design door',
+    ).toBe(true)
+
+    const cut = seen.flatMap((departure) =>
+      departure.pixels.pictures.pictured === 'unread' || departure.assets.kept !== 'asked' ? [] : [departure.assets],
+    )
+    expect(cut.length, 'this pair reports findings the pixel pass cropped').toBeGreaterThan(NONE)
+    expect(
+      [...new Set(cut.map((asked) => asked.took))],
+      'a finding whose crops this call cut says fresh, so a reader opening its pictures is holding this run\u2019s bytes rather than a previous run\u2019s under the same revision',
+    ).toEqual(['fresh'])
+    expect(
+      cut.every((asked) => asked.where.includes('region ==')),
+      'and the query it names is narrowed to the region the crop was cut in, because a revision outlives a call and another region of it answers the same page node',
+    ).toBe(true)
+  })
+
   it('names the folder its pictures are kept in, so the digest one finding states opens as a file nobody had to find by querying the store', async () => {
     const pair = PLAYGROUND_PAIRS[FIRST]
     expect(pair, 'the playground names the pairs this grade asks about').toBeDefined()

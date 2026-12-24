@@ -182,6 +182,8 @@ export const PicturesBehindSchema = z.discriminatedUnion('kept', [
     route: z.string().min(1),
     revision: z.string().min(1),
     where: z.string().min(1),
+    took: z.enum(['fresh', 'stored']),
+    reason: z.string().min(1),
   }),
   z.strictObject({kept: z.literal('none'), reason: z.string().min(1)}),
 ])
@@ -518,10 +520,23 @@ const DepartureGroupSchema = z.strictObject({cause: CauseSchema, seen: z.array(D
 
 export type DepartureGroup = z.infer<typeof DepartureGroupSchema>
 
+const PairingReadSchema = z.discriminatedUnion('read', [
+  z.strictObject({
+    read: z.literal('stored'),
+    revision: z.string().min(1),
+    age: z.number().int().nonnegative(),
+  }),
+  z.strictObject({read: z.literal('unaged'), revision: z.string().min(1), reason: z.string().min(1)}),
+  z.strictObject({read: z.literal('unpaired'), reason: z.string().min(1)}),
+])
+
+export type PairingRead = z.infer<typeof PairingReadSchema>
+
 export const CheckOutputSchema = z
   .object({
     region: RegionSchema,
     verdict: VerdictSchema,
+    pairing: PairingReadSchema,
     hints: z.array(HintSchema),
     addressed: z.array(AddressedSchema),
     departures: z.array(DepartureGroupSchema),
