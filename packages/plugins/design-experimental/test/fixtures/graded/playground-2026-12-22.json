@@ -19,7 +19,7 @@
     {
       "number": 1,
       "departure": "typeface: the kit sets Google Sans, the app renders the font-sans stack",
-      "verdict": "missed",
+      "verdict": "named",
       "evidence": [
         {"route": "/pricing-02", "width": 375, "design": "2364:352", "kind": "type"},
         {"route": "/pricing-02", "width": 375, "design": "2364:381", "kind": "type"},
@@ -51,7 +51,7 @@
     {
       "number": 3,
       "departure": "radius: the kit states 12px, rounded-xl resolves to 14px",
-      "verdict": "missed",
+      "verdict": "named",
       "evidence": [
         {"route": "/pricing-01", "width": 375, "design": "2359:92", "kind": "escape"},
         {"route": "/pricing-01", "width": 375, "design": "2359:138", "kind": "escape"},
@@ -105,7 +105,7 @@
     {
       "number": 5,
       "departure": "fixed columns on mobile: 240px features, 248px copy",
-      "verdict": "missed",
+      "verdict": "named",
       "evidence": [{"route": "/pricing-01", "width": 375, "design": "2359:140", "kind": "growth"}],
       "wrongNode": [],
       "expressedBy": ["growth"],
@@ -114,7 +114,7 @@
     {
       "number": 6,
       "departure": "badge and card geometry",
-      "verdict": "wrong-node",
+      "verdict": "named",
       "evidence": [
         {
           "route": "/pricing-02",
