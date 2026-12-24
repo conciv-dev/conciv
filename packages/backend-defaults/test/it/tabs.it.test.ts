@@ -39,10 +39,10 @@ describe.concurrent('a tool asks for the page it acts in', () => {
     await closed.arrived
 
     const gone = await engine.session.tool('measure_in_tab_direct').failure({length: 2, tabId: FIRST})
-    expect(gone.message).toContain(`The browser tab ${FIRST} is not open.`)
+    expect(gone.message).toContain(`tab ${FIRST} is not open on the conciv dev server of ${engine.root}`)
   })
 
-  test('with no page named it says which fact is missing: the pages it could name, the page waiting to be authorized, or the dev server with no page at all', async ({
+  test('a page that closed is named as not open on the dev server that was asked, and with no page named it says which fact is missing: the pages it could name, the page waiting to be authorized, or the dev server with no page at all', async ({
     createEngine,
     untrusted,
     expect,
@@ -98,6 +98,6 @@ describe.concurrent('a tool asks for the page it acts in', () => {
 
     const noBundler = await bare.session.tool('measure_in_tab_direct').failure({length: 2})
     expect(noBundler.message).toContain(bare.root)
-    expect(noBundler.message).toContain('no bundler is attached to it')
+    expect(noBundler.message).toContain('It cannot name an address to open the app at.')
   })
 })

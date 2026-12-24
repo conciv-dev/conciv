@@ -47,7 +47,18 @@ export const tabForCall = Effect.fn('Tab.tabForCall')(function* (
   call: {tabId: BrowserTabId | undefined; browserTabId: BrowserTabId | null},
 ): Effect.fn.Return<BrowserTab, EvlogError> {
   const named = call.tabId ?? call.browserTabId
-  return named === null ? yield* noTabRefusal(reading) : yield* reading.tabs.byId(named)
+  if (named === null) return yield* noTabRefusal(reading)
+  return yield* reading.tabs
+    .byId(named)
+    .pipe(Effect.mapError(() => aiErrors.TAB_NOT_OPEN({tab: named, root: reading.facts.root})))
+})
+
+export const panelPage = Effect.fn('Tab.panelPage')(function* (reading: {
+  tabs: Interface
+  facts: PageFacts
+}): Effect.fn.Return<void, EvlogError> {
+  const {tabs} = yield* reading.tabs.list()
+  if (tabs.length === 0) return yield* noTabRefusal(reading)
 })
 
 const noTabRefusal = Effect.fnUntraced(function* (reading: {

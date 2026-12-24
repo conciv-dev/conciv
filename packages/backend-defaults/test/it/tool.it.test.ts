@@ -96,7 +96,7 @@ describe.concurrent('plugin tools', () => {
       'Invalid arguments for tool measure_in_tab_direct: data/input/tabId must match pattern',
     )
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
-      `The browser tab ${UNKNOWN} is not open. List the tabs (browser_tabs.list in the chat, list_tabs over MCP)`,
+      `tab ${UNKNOWN} is not open on the conciv dev server of ${engine.root}`,
     )
     const stranger = await engine.newSession('Stranger')
     expect(await stranger.tool('measure_in_tab_direct').call({length: 2, tabId: VISIBLE})).toEqual({
@@ -113,17 +113,14 @@ describe.concurrent('plugin tools', () => {
     for (const socket of sockets) socket.close()
   })
 
-  test('with no page open a tool that asks for a page is still offered, and refuses by naming the dev server; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names, is listed while it runs by tabs.acting for that page and leaves that list when it ends or is stopped, and stays out of the chat; a chat turn drives the page it was sent from, and while its page is open it is offered the page tool the agent rules deny and still not the pageless tool they deny, an rpc tool call that names the page in its input lands in that page, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names', async ({
+  test('with no page open a tool that asks for a page is still offered, and refuses by naming the dev server, while the pageless tool that shares its permission stays denied; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names, is listed while it runs by tabs.acting for that page and leaves that list when it ends or is stopped, and stays out of the chat; a chat turn drives the page it was sent from, and while its page is open it is offered the page tool the agent rules deny and still not the pageless tool they deny, an rpc tool call that names the page in its input lands in that page, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names', async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine({
       plugins: ['./test/fixtures/plugins/toolbox'],
       hubAccess: 'open',
-      permissions: [
-        {action: 'measure_in_tab_direct', resource: '*', effect: 'deny'},
-        {action: 'measure_direct', resource: '*', effect: 'deny'},
-      ],
+      permissions: [{action: 'ruler', resource: '*', effect: 'deny'}],
     })
     await engine.reply(TestLLM.text('Ready'))
     await engine.session.send('Hello')
@@ -135,6 +132,8 @@ describe.concurrent('plugin tools', () => {
     const refused = await engine.session.tool('measure_in_tab_direct').failure({length: 2})
     expect(refused.message).toContain(engine.root)
     expect(refused.message).toContain('no browser page of it is open')
+    const pageless = await engine.session.tool('measure_direct').failure({length: 3})
+    expect(pageless.message).toContain('measure_direct')
     const page = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000004')
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const neverOpenedShown = await engine.event('tab.opened', {data: {tabId: page}})

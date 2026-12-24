@@ -20,7 +20,7 @@ import {Effect, Layer, Option, Schema} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {instructionsErrors, permissionErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
-import {once} from 'es-toolkit'
+import {once, partition} from 'es-toolkit'
 import {storedSessionRules, type StoredRules} from '../sessions/session-rows.js'
 import {loadInstructionEntries} from './instruction-entries.js'
 import {Log} from '@internal/log'
@@ -83,9 +83,14 @@ function sessionRules(
 }
 
 const pageToolRules = Effect.fnUntraced(function* (tools: Tool.Interface): Effect.fn.Return<Permission.Ruleset> {
-  return (yield* tools.list()).flatMap((tool): Permission.Ruleset =>
-    ToolRuntime.asksForTab(tool) ? [{action: tool.options?.permission ?? tool.id, resource: '*', effect: 'allow'}] : [],
+  const listed = yield* tools.list()
+  const readAction = (tool: Tool.Registered) => tool.options?.permission ?? tool.id
+  const [asking, pageless] = partition(listed, (tool) => ToolRuntime.asksForTab(tool))
+  const shared = new Set(pageless.map(readAction))
+  const allowed = new Set(
+    asking.flatMap((tool) => [tool.id, ...(shared.has(readAction(tool)) ? [] : [readAction(tool)])]),
   )
+  return [...allowed].map((action) => ({action, resource: '*', effect: 'allow'}))
 })
 
 const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (

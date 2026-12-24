@@ -15,7 +15,7 @@ describe('the refusal an agent reads when its call has no page', () => {
     const bare = aiErrors.NO_PAGE_OPEN({root: '/work/app', address: null})
     expect(bare.message).toContain('/work/app')
     expect(bare.message).not.toContain('null')
-    expect(bare.message).toContain('no bundler is attached to it')
+    expect(bare.message).toContain('It cannot name an address to open the app at.')
     expect(bare.fix).toBe(NO_PAGE_OPEN_GUIDANCE)
 
     const unnamed = aiErrors.TAB_NOT_NAMED({tabs: 'tab_a, tab_b'})

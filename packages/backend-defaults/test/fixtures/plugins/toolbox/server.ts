@@ -21,7 +21,7 @@ export default Plugin.define({
         description: 'Measure a length in centimetres, called by its own name',
         input: z.object({length: z.number()}),
         output: z.object({text: z.string()}),
-        options: {codemode: false},
+        options: {codemode: false, permission: 'ruler'},
         execute: async ({length}) => ({output: {text: `measured ${length} cm`}}),
       })
       tools.add({
@@ -66,7 +66,7 @@ export default Plugin.define({
         description: 'Measure a length in centimetres on the page open in a browser tab, called by its own name',
         input: z.object({length: z.number(), tabId}).meta({maxProperties: 2}),
         output: z.object({tab: z.string(), input: z.record(z.string(), z.unknown())}),
-        options: {codemode: false},
+        options: {codemode: false, permission: 'ruler'},
         execute: async ({length, tabId: named}, context) => ({
           output: {tab: (await context.tab.get(named)).id, input: {length}},
         }),
