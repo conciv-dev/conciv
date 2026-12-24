@@ -74,7 +74,7 @@ export function callPluginTool(
   | Identifier.Maker
   | Tab.Interface
 > {
-  const run = currentToolDomain(sessionId, call.caller.browserTabId).pipe(
+  const run = currentToolDomain(sessionId).pipe(
     Effect.flatMap(({snapshot, agent, permission}) => {
       const ids = {
         sessionId: SessionSchema.Id.make(sessionId),

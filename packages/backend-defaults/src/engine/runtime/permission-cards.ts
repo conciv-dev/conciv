@@ -15,7 +15,6 @@ import {
   Tool,
   ToolRuntime,
 } from '@conciv/backend-app-api'
-import * as Tab from '@conciv/backend-app-api/core/tab'
 import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
 import {Effect, Layer, Option, Schema} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
@@ -85,34 +84,17 @@ function sessionRules(
 
 const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
   sessionId: SessionId,
-  browserTabId: BrowserTabId | null,
 ): Effect.fn.Return<
   ToolDomain,
   never,
-  | Tool.Interface
-  | Agent.Interface
-  | Permission.Interface
-  | Permission.SessionsInterface
-  | Identifier.Maker
-  | Tab.Interface
+  Tool.Interface | Agent.Interface | Permission.Interface | Permission.SessionsInterface | Identifier.Maker
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
   const {agent, agentRules, ownRules} = yield* sessionRules(sessionId)
   const tools = yield* Tool.Service
-  const tabs = yield* Tab.Service
-  const tabOpen = yield* browserTabId === null
-    ? tabs.list().pipe(Effect.map(({tabs: open}) => open.length > 0))
-    : tabs.byId(browserTabId).pipe(
-        Effect.as(true),
-        Effect.catch(() => Effect.succeed(false)),
-      )
-  const tab: Permission.Ruleset = tabOpen
-    ? (yield* tools.list()).flatMap((tool): Permission.Ruleset =>
-        ToolRuntime.asksForTab(tool)
-          ? [{action: tool.options?.permission ?? tool.id, resource: '*', effect: 'allow'}]
-          : [],
-      )
-    : []
+  const tab: Permission.Ruleset = (yield* tools.list()).flatMap((tool): Permission.Ruleset =>
+    ToolRuntime.asksForTab(tool) ? [{action: tool.options?.permission ?? tool.id, resource: '*', effect: 'allow'}] : [],
+  )
   return {
     snapshot: yield* tools.snapshot(Permission.merge(agentRules, tab, ownRules)),
     agent,
@@ -123,7 +105,6 @@ const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
 
 export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')(function* (
   sessionId: SessionId,
-  browserTabId: BrowserTabId | null,
 ): Effect.fn.Return<
   ToolDomain,
   never,
@@ -133,11 +114,10 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
   | Permission.Interface
   | Permission.SessionsInterface
   | Identifier.Maker
-  | Tab.Interface
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
   yield* Plugin.awaitActivation
-  return yield* sessionToolDomain(sessionId, browserTabId)
+  return yield* sessionToolDomain(sessionId)
 })
 
 export const defaultToolDomain = Effect.fn('core.permissions.defaultToolDomain')(function* (): Effect.fn.Return<

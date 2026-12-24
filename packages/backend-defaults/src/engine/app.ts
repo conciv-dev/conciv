@@ -903,26 +903,22 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
     {getCacheKey: (tool) => `${tool.name}\u0000${tool.error.code ?? ''}`},
   )
-  const withPluginTools = async (
-    sessionId: SessionId,
-    capabilities: CodeCapability[],
-    browserTabId: BrowserTabId | null,
-  ): Promise<CodeCapability[]> =>
+  const withPluginTools = async (sessionId: SessionId, capabilities: CodeCapability[]): Promise<CodeCapability[]> =>
     toolDomainCapabilities(
       capabilities,
-      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId, browserTabId)),
-      (callTab) => currentToolDomain(sessionId, callTab),
+      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId)),
+      () => currentToolDomain(sessionId),
       (effect, signal) => pluginHost.runUnitExit('tool.call', effect, {signal}),
       reportToolCollision,
     )
 
   const offeredCapabilities = (sessionId: SessionId): CodeCapability[] =>
     assistCapabilities(concivSandboxTools(makeToolCtx(sessionId)))
-  const codeModeCapabilities = (sessionId: SessionId, browserTabId: BrowserTabId | null): Promise<CodeCapability[]> =>
-    withPluginTools(sessionId, offeredCapabilities(sessionId), browserTabId)
+  const codeModeCapabilities = (sessionId: SessionId): Promise<CodeCapability[]> =>
+    withPluginTools(sessionId, offeredCapabilities(sessionId))
   const sessionTools = async (sessionId: SessionId): Promise<ChatTool[]> => {
     const offered = offeredCapabilities(sessionId)
-    const given = await withPluginTools(sessionId, offered, null)
+    const given = await withPluginTools(sessionId, offered)
     return differenceBy(given, offered, (capability) => capability.name).map(({name, description}) => ({
       name,
       description,
