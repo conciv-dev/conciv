@@ -494,7 +494,7 @@ export const readLab = (value: ColorValue | null | undefined): Lab | null => {
 
 const TRANSPARENT_KEYWORD = 'transparent'
 
-const statedAlpha = (value: ColorValue): number | null => {
+export const statedAlpha = (value: ColorValue): number | null => {
   if (typeof value !== 'string') return value.a ?? OPAQUE
   const text = value.trim()
   if (text.toLowerCase() === TRANSPARENT_KEYWORD) return TRANSPARENT
@@ -544,8 +544,11 @@ const hexChannel = (channel: number): string =>
     .toString(HEX_RADIX)
     .padStart(HEX_DIGITS, '0')
 
-export const writtenColor = (color: Components): string =>
-  `#${hexChannel(color.r)}${hexChannel(color.g)}${hexChannel(color.b)}`
+export const writtenColor = (color: Components): string => {
+  const alpha = color.a ?? OPAQUE
+  const channels = `${hexChannel(color.r)}${hexChannel(color.g)}${hexChannel(color.b)}`
+  return alpha === OPAQUE ? `#${channels}` : `#${channels}${hexChannel(alpha)}`
+}
 
 export const readSolidComponents = (paints: readonly FomPaint[]): Components | null => {
   const solid = readSolid(paints)
@@ -600,3 +603,17 @@ export const scoreColor = (input: {
   readonly page: ColorValue
   readonly surface: Surface
 }): Agreement => comparedWithin({design: input.design, page: input.page, tolerance: unboundTolerance(input.surface)})
+
+const SURFACE_PER_PAINTED_PROPERTY: Readonly<Record<string, Surface>> = {[BACKGROUND_COLOR]: 'flat'}
+
+const paintSurface = (property: string): Surface => SURFACE_PER_PAINTED_PROPERTY[property] ?? 'text-or-edge'
+
+export const readPaintAgreement = (input: {
+  readonly design: ColorValue
+  readonly page: ColorValue
+  readonly property: string
+  readonly variable: string | null
+}): {readonly agreement: Agreement; readonly tolerance: number} => {
+  const tolerance = colourTolerance({surface: paintSurface(input.property), variable: input.variable})
+  return {agreement: comparedWithin({design: input.design, page: input.page, tolerance}), tolerance}
+}
