@@ -532,7 +532,7 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
       tabs: string;
     }) => string;
     readonly why: "A tool that acts on a page takes the id of that page, and neither the input nor the call carried one.";
-    readonly fix: "List the browser tabs, then name the id of the page to act in.";
+    readonly fix: "Pass one of those ids as tabId.";
   };
   readonly TAB_NOT_OPEN: {
     readonly status: 404;
