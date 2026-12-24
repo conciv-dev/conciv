@@ -48,8 +48,8 @@ export function bandMap(options: {bend: Bend; box: Box; drawer: Box; reach: numb
   const peak = clamp(bend.peak - drawer[band.start], 0, length)
   const stops = Array.from({length: 2 * HALF_STOPS + 1}, (_, index) => {
     const at = index <= HALF_STOPS ? peak * (index / HALF_STOPS) : peak + (length - peak) * (index / HALF_STOPS - 1)
-    const reach = at <= peak ? peak : length - peak
-    const share = reach > 0 ? (at - peak) / reach : 0
+    const span = at <= peak ? peak : length - peak
+    const share = span > 0 ? (at - peak) / span : 0
     const shade = Math.round(127.5 - 127.5 * band.toward * Math.max(0, 1 - share * share))
     return `<stop offset="${length > 0 ? at / length : 0}" stop-color="rgb(${shade},0,128)"/>`
   })

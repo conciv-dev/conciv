@@ -279,7 +279,7 @@ export const layer = Layer.effect(
               entry.kind === 'tool' ? [{name: entry.name, error: entry.error}] : [],
             ),
             definitions: Array.from(direct)
-              .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+              .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
               .flatMap(([name]) => data.definitions.get(name) ?? []),
             execute: Effect.fnUntraced(function* (input: Parameters<Snapshot['execute']>[0]) {
               const context: Tool.Call = {
@@ -342,7 +342,7 @@ function refusedTab(error: EvlogError) {
 }
 
 const whollyDisabled = (actions: readonly string[], rules: Permission.Ruleset) => {
-  const rule = rules.findLast((rule) => actions.some((action) => Wildcard.match(action, rule.action)))
+  const rule = rules.findLast((candidate) => actions.some((action) => Wildcard.match(action, candidate.action)))
   return rule?.resource === '*' && rule.effect === 'deny'
 }
 

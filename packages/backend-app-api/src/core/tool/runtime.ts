@@ -70,7 +70,7 @@ const validateInput = (schema: Tool.ValueSchema, value: unknown): Effect.Effect<
     return yield* Schema.decodeUnknownEffect(codec)(value, {errors: 'all'}).pipe(
       Effect.match({
         onFailure: (error) => formatEffectIssues(error.issue),
-        onSuccess: (value) => ({value}),
+        onSuccess: (decoded) => ({value: decoded}),
       }),
     )
   })
@@ -79,10 +79,10 @@ const validateInput = (schema: Tool.ValueSchema, value: unknown): Effect.Effect<
 const formatInputIssues = (tool: string, issues: ReadonlyArray<StandardSchemaV1.Issue>, value: unknown) => {
   const details = issues.slice(0, 5).map((issue) => {
     const path =
-      issue.path?.reduce<string>((path, segment) => {
+      issue.path?.reduce<string>((joined, segment) => {
         const key = typeof segment === 'object' ? segment.key : segment
-        if (typeof key === 'number') return `${path}[${key}]`
-        return path === '' ? String(key) : `${path}.${String(key)}`
+        if (typeof key === 'number') return `${joined}[${key}]`
+        return joined === '' ? String(key) : `${joined}.${String(key)}`
       }, '') || 'root'
     return `- ${path}: ${issue.message}`
   })

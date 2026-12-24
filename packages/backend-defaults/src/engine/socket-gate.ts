@@ -156,9 +156,9 @@ export function rpcSocketGate(
         Match.discriminatorsExhaustive('type')({
           'let-go': (going) => going.release(),
           show: (wanted) => {
-            const showing = socket.show(wanted.tab)
-            apply({type: 'showing', tab: wanted.tab, showing})
-            void showing.settled.then((holder) =>
+            const handle = socket.show(wanted.tab)
+            apply({type: 'showing', tab: wanted.tab, showing: handle})
+            void handle.settled.then((holder) =>
               apply({
                 type: 'settled',
                 tab: wanted.tab,

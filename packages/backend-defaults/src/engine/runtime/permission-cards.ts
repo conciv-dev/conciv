@@ -167,9 +167,9 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   const {previewed, observation} = yield* db
     .transaction(() =>
       Effect.gen(function* () {
-        const previewed = yield* InstructionState.preview(db, id, instructions, read)
-        const observation = yield* InstructionState.observe(db, instructions, id)
-        return {previewed, observation}
+        const preview = yield* InstructionState.preview(db, id, instructions, read)
+        const observed = yield* InstructionState.observe(db, instructions, id)
+        return {previewed: preview, observation: observed}
       }),
     )
     .pipe(
