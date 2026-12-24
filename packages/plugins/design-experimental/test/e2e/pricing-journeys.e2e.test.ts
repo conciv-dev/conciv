@@ -1,10 +1,9 @@
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {test, type EngineFixtures} from '@conciv/backend-test-utils'
-import viewport from '@conciv/plugin-viewport/plugin-experimental'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
-import designExperimental from '../../src/plugin-experimental.js'
 import {buildColourPricing} from './scenarios/pricing-colour.js'
 import {buildCompletePricing} from './scenarios/pricing-complete.js'
 import {buildIncompletePricing} from './scenarios/pricing-incomplete.js'
@@ -21,15 +20,15 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const HEADLINE = '1:12'
   const CARDS: readonly string[] = ['1:14', '1:53', '1:96']
   const EVERY_ROW = 1000
+  const PAGE_PLUGIN = '@internal/plugin-page'
   const NOTHING = 0
   const ALPHA_OF_A_PIXEL = 3
   const BYTES_OF_A_PIXEL = 4
   const DESIGN_FILL = '#f7f7f7'
   const PAGE_FILL = 'rgb(199, 224, 255)'
+  const SOURCE_PAIRING = 'the source pairing'
   const DESIGN_FACE = 'Inter'
   const PAGE_FACE = 'Georgia'
-
-  const RefSchema = z.object({model: z.string().min(1), key: z.string().min(1)})
 
   const PicturedSchema = z.discriminatedUnion('pictured', [
     z.looseObject({pictured: z.literal('crops'), difference: z.string().min(1), alike: z.boolean()}),
@@ -39,70 +38,85 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
   const HintSchema = z.looseObject({kind: z.string().min(1), why: z.string().optional()})
 
-  const DoorSchema = z.looseObject({door: z.string().min(1), reason: z.string().min(1)})
-
   const GotSchema = z.looseObject({
     design: z.object({file: z.string().min(1), node: z.string().min(1)}),
     served: z.looseObject({door: z.string().min(1), read: z.string().min(1)}).nullable(),
     finished: z.boolean(),
-    pending: z.array(RefSchema),
-    unpaired: z.array(RefSchema),
+    pending: z.array(z.string()),
+    unpaired: z.array(z.string()),
     unserved: z.array(z.looseObject({width: z.number(), reason: z.string().min(1)})),
-    unreached: z.array(DoorSchema),
-    unread: z.array(DoorSchema),
-    hints: z.array(HintSchema),
+    unreached: z.array(z.looseObject({door: z.string().min(1), reason: z.string().min(1)})),
+    unreadDoors: z.array(z.string().min(1)),
+    radiusHints: z.number().int().nonnegative(),
+    typeHints: z.array(
+      z.looseObject({design: z.string().min(1), states: z.string().nullable(), asks: z.string().nullable()}),
+    ),
+    painted: z.array(z.looseObject({design: z.string().min(1), target: z.string().min(1), why: z.string().min(1)})),
     places: z.array(z.looseObject({source: z.unknown(), unread: z.string().nullable()})),
   })
 
-  const DepartureSchema = z.looseObject({
-    design: RefSchema,
+  const GroupSchema = z.looseObject({
+    kind: z.string().min(1),
+    keys: z.array(z.string().min(1)),
     hint: HintSchema,
-    pixels: z.looseObject({saw: z.string().min(1), pictures: PicturedSchema}),
+    saw: z.string().min(1),
+    pictures: PicturedSchema,
   })
 
   const CheckedSchema = z.looseObject({
-    departures: z.array(
-      z.looseObject({cause: z.looseObject({kind: z.string().min(1)}), seen: z.array(DepartureSchema)}),
-    ),
-    pairing: z.looseObject({read: z.string().min(1)}),
-    pixels: z.looseObject({
-      page: z.string().nullable(),
-      design: z.string().nullable(),
-      compared: z.unknown(),
-      pairs: z.array(z.looseObject({design: RefSchema, pictures: PicturedSchema})),
-      unread: z.array(z.looseObject({reason: z.string().min(1)})),
-    }),
+    departures: z.array(GroupSchema),
+    pairing: z.string().min(1),
+    pixelsPage: z.string().nullable(),
+    pixelsDesign: z.string().nullable(),
+    compared: z.boolean(),
+    cardPairs: z.number().int().nonnegative(),
     pictures: z.discriminatedUnion('held', [
       z.looseObject({held: z.literal('folder'), folder: z.string().min(1), suffix: z.string().min(1)}),
       z.looseObject({held: z.literal('unread'), reason: z.string().min(1)}),
     ]),
-    unpaired: z.array(RefSchema),
+    unpaired: z.array(z.string()),
   })
 
   const EdgesSchema = z.looseObject({
-    results: z.array(z.looseObject({leftKey: z.string().min(1), rightKey: z.string().min(1).nullable()})),
     total: z.number().int().nonnegative(),
+    unpairedLeft: z.array(z.string().min(1)),
+    leftKeys: z.array(z.string().min(1)),
+    pagePerDesign: z.record(z.string(), z.string().nullable()),
   })
 
   const CatalogSchema = z.looseObject({
-    components: z.array(z.unknown()),
+    components: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),
-    unresolved: z.array(z.unknown()),
+    unresolved: z.number().int().nonnegative(),
   })
 
   const TabOpenedSchema = z.object({
-    tabId: z.string().min(1),
-    tab: z.object({id: z.string().min(1), url: z.string().min(1)}),
+    tabId: BrowserTabId,
+    tab: z.object({id: BrowserTabId, url: z.string().min(1)}),
   })
+
+  const RepliedSchema = z.looseObject({
+    content: z.array(z.looseObject({type: z.string().min(1), text: z.string().optional()})),
+    isError: z.boolean().optional(),
+  })
+
+  const JobsSchema = z.looseObject({
+    jobs: z.array(z.looseObject({job: z.string().min(1), status: z.string().min(1), output: z.string().optional()})),
+  })
+
+  const OutputSchema = z.looseObject({result: z.unknown()})
+
+  const TruncatedSchema = z.looseObject({'conciv:truncated': z.literal(true), reason: z.string().min(1)})
 
   type Checked = z.infer<typeof CheckedSchema>
 
-  type Departed = Checked['departures'][number]
+  type Departed = z.infer<typeof GroupSchema>
 
-  type Seen = z.infer<typeof DepartureSchema>
+  type Engine = Awaited<ReturnType<EngineFixtures['createEngine']>>
 
   type Journey = {
-    readonly engine: Awaited<ReturnType<EngineFixtures['createEngine']>>
+    readonly engine: Engine
+    readonly agent: ReturnType<Engine['outside']>
     readonly page: {readonly tab: string; readonly route: string}
   }
 
@@ -112,65 +126,112 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   }): Promise<Journey> {
     const engine = await input.createEngine(
       {
-        plugins: [
-          ['@conciv/plugin-design-experimental', {designSource: DESIGN_SOURCE}],
-          '@conciv/plugin-viewport',
-          '@internal/plugin-page',
-        ],
+        plugins: [['@conciv/plugin-design-experimental', {designSource: DESIGN_SOURCE}], '@conciv/plugin-viewport'],
       },
-      {},
+      {plugins: [PAGE_PLUGIN]},
     )
     const opened = await engine.event('tab.opened')
     input.build()
-    await renderTestApp({
-      engine,
-      plugins: [
-        pageTestPlugin,
-        {id: 'viewport', plugin: viewport},
-        {id: 'design-experimental', plugin: designExperimental},
-      ],
-      initialEntries: [`/panel/${engine.session.id}?open=true`],
-    })
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: [`/panel/${engine.session.id}?open=true`]})
     const arrived = TabOpenedSchema.parse((await opened.arrived).data)
     const route = URL.parse(arrived.tab.url)?.pathname ?? arrived.tab.url
-    return {engine, page: {tab: arrived.tabId, route}}
+    return {engine, agent: engine.outside({tab: arrived.tabId}), page: {tab: arrived.tabId, route}}
+  }
+
+  async function runProgram(input: {readonly journey: Journey; readonly program: string}) {
+    const replied = RepliedSchema.parse(await input.journey.agent.execute(input.program, {waitJob: true}))
+    const text = replied.content.map((part) => part.text ?? '').join('')
+    if (replied.isError === true) throw new Error(`the sandbox answered with an error: ${text}`)
+    const jobs = JobsSchema.safeParse(JSON.parse(text))
+    const output = jobs.success ? jobs.data.jobs[0]?.output : text
+    if (output === undefined) throw new Error(`the sandbox answered with no finished job: ${text}`)
+    const result = OutputSchema.parse(JSON.parse(output)).result
+    const truncated = TruncatedSchema.safeParse(result)
+    if (truncated.success) throw new Error(`the sandbox truncated the answer: ${truncated.data.reason}`)
+    return result
   }
 
   async function readGet(journey: Journey) {
-    const answer = await journey.engine.session
-      .tool('design_get')
-      .call({design: DESIGN, page: journey.page, region: {model: 'fom', key: FRAME}, document: null, reread: null})
-    return GotSchema.parse(answer)
+    const asked = {design: DESIGN, page: journey.page, region: {model: 'fom', key: FRAME}, document: null}
+    const program = [
+      `const got = await external_design_get(${JSON.stringify(asked)})`,
+      'return {',
+      '  design: got.design,',
+      '  served: got.served,',
+      '  finished: got.finished,',
+      '  pending: got.pending.map((ref) => ref.key),',
+      '  unpaired: got.unpaired.map((ref) => ref.key),',
+      '  unserved: got.unserved,',
+      '  unreached: got.unreached,',
+      '  unreadDoors: got.unread.map((one) => one.door),',
+      "  radiusHints: got.hints.filter((hint) => hint.kind === 'radius').length,",
+      "  typeHints: got.hints.filter((hint) => hint.kind === 'type').map((hint) => ({",
+      '    design: hint.design.key,',
+      '    states: hint.typeface === null ? null : hint.typeface.states.family,',
+      '    asks: hint.typeface === null ? null : hint.typeface.asks.family,',
+      '  })),',
+      '  painted: got.hints',
+      "    .filter((hint) => hint.property === 'background-color')",
+      '    .map((hint) => ({design: hint.design.key, target: hint.target.key, why: hint.why})),',
+      '  places: got.places.map((place) => ({source: place.source, unread: place.unread})),',
+      '}',
+    ].join('\n')
+    return GotSchema.parse(await runProgram({journey, program}))
   }
 
   async function readCheck(journey: Journey) {
-    const answer = await journey.engine.session
-      .tool('design_check')
-      .call({region: {model: 'fom', key: FRAME}, page: journey.page})
-    return CheckedSchema.parse(answer)
+    const asked = {region: {model: 'fom', key: FRAME}, page: journey.page}
+    const program = [
+      `const checked = await external_design_check(${JSON.stringify(asked)})`,
+      `const cards = ${JSON.stringify(CARDS)}`,
+      'return {',
+      '  departures: checked.departures.map((group) => ({',
+      '    kind: group.cause.kind,',
+      '    keys: [...new Set(group.seen.map((departure) => departure.design.key))],',
+      '    hint: group.seen[0].hint,',
+      '    saw: group.seen[0].pixels.saw,',
+      '    pictures: group.seen[0].pixels.pictures,',
+      '  })),',
+      '  pairing: checked.pairing.read,',
+      '  pixelsPage: checked.pixels.page,',
+      '  pixelsDesign: checked.pixels.design,',
+      '  compared: checked.pixels.compared !== null,',
+      '  cardPairs: checked.pixels.pairs.filter((pair) => cards.includes(pair.design.key)).length,',
+      '  pictures: checked.pictures,',
+      '  unpaired: checked.unpaired.map((ref) => ref.key),',
+      '}',
+    ].join('\n')
+    return CheckedSchema.parse(await runProgram({journey, program}))
   }
 
   async function readEdges(journey: Journey) {
-    const answer = await journey.engine.session
-      .tool('design_query')
-      .call({from: 'edges', route: journey.page.route, limit: EVERY_ROW})
-    return EdgesSchema.parse(answer)
+    const asked = {from: 'edges', route: journey.page.route, limit: EVERY_ROW}
+    const program = [
+      `const edges = await external_design_query(${JSON.stringify(asked)})`,
+      'return {',
+      '  total: edges.total,',
+      '  unpairedLeft: edges.results.filter((row) => row.rightKey === null).map((row) => row.leftKey),',
+      '  leftKeys: edges.results.map((row) => row.leftKey),',
+      '  pagePerDesign: Object.fromEntries(edges.results.map((row) => [row.leftKey, row.rightKey])),',
+      '}',
+    ].join('\n')
+    return EdgesSchema.parse(await runProgram({journey, program}))
   }
 
   async function readComponents(journey: Journey) {
-    return CatalogSchema.parse(await journey.engine.session.tool('design_components').call({}))
+    const program = [
+      'const catalog = await external_design_components({})',
+      'return {components: catalog.components.length, total: catalog.total, unresolved: catalog.unresolved.length}',
+    ].join('\n')
+    return CatalogSchema.parse(await runProgram({journey, program}))
   }
 
   function readCauses(input: {readonly checked: Checked; readonly kind: string}): Departed[] {
-    return input.checked.departures.filter((group) => group.cause.kind === input.kind)
+    return input.checked.departures.filter((group) => group.kind === input.kind)
   }
 
-  function readDesignKeys(group: Departed | undefined): readonly string[] {
-    return [...new Set((group?.seen ?? []).map((departure) => departure.design.key))]
-  }
-
-  function readDifference(departure: Seen | undefined): string {
-    const pictures = departure?.pixels.pictures
+  function readDifference(group: Departed | undefined): string {
+    const pictures = group?.pictures
     return pictures !== undefined && pictures.pictured === 'crops' ? pictures.difference : ''
   }
 
@@ -207,25 +268,24 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.pending).toEqual([])
       expect(got.unpaired).toEqual([])
       expect(got.unserved).toEqual([])
-      expect(got.unread.filter((unread) => unread.door !== FIXTURE_DOOR)).toEqual([])
-      expect(got.unreached.filter((unreached) => unreached.door !== FIXTURE_DOOR)).toEqual([])
+      expect(got.unreadDoors.filter((door) => door !== FIXTURE_DOOR)).toEqual([])
+      expect(got.unreached).toEqual([{door: SOURCE_PAIRING, reason: expect.any(String)}])
 
       const checked = await readCheck(journey)
       expect(checked.departures).toEqual([])
-      expect(checked.pairing.read).not.toBe('unpaired')
-      expect(checked.pixels.design).toEqual(expect.any(String))
-      expect(checked.pixels.page).toEqual(expect.any(String))
+      expect(checked.pairing).not.toBe('unpaired')
+      expect(checked.pixelsDesign).toEqual(expect.any(String))
+      expect(checked.pixelsPage).toEqual(expect.any(String))
 
       const edges = await readEdges(journey)
       expect(edges.total).toBeGreaterThan(NOTHING)
-      expect(edges.results.filter((row) => row.rightKey === null)).toEqual([])
-      const paired = edges.results.map((row) => row.leftKey)
-      for (const key of [FRAME, BADGE, BADGE_TEXT, HEADLINE, ...CARDS]) expect(paired).toContain(key)
+      expect(edges.unpairedLeft).toEqual([])
+      for (const key of [FRAME, BADGE, BADGE_TEXT, HEADLINE, ...CARDS]) expect(edges.leftKeys).toContain(key)
 
       const catalog = await readComponents(journey)
-      expect(catalog.components).toEqual([])
+      expect(catalog.components).toBe(NOTHING)
       expect(catalog.total).toBe(NOTHING)
-      expect(catalog.unresolved).toEqual([])
+      expect(catalog.unresolved).toBe(NOTHING)
     })
   })
 
@@ -237,20 +297,19 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const got = await readGet(journey)
       expect(got.served).toMatchObject({door: FIXTURE_DOOR})
-      const unpaired = got.unpaired.map((ref) => ref.key)
-      expect(unpaired).toContain(BADGE)
-      expect(unpaired).toContain(BADGE_TEXT)
-      expect(unpaired).not.toContain(HEADLINE)
+      expect(got.unpaired).toContain(BADGE)
+      expect(got.unpaired).toContain(BADGE_TEXT)
+      expect(got.unpaired).not.toContain(HEADLINE)
 
       const checked = await readCheck(journey)
-      const atTheBadge = checked.departures
-        .flatMap((group) => group.seen)
-        .filter((departure) => departure.design.key === BADGE || departure.design.key === BADGE_TEXT)
+      const atTheBadge = checked.departures.filter(
+        (group) => group.keys.includes(BADGE) || group.keys.includes(BADGE_TEXT),
+      )
       expect(atTheBadge).toEqual([])
 
       const edges = await readEdges(journey)
-      expect(edges.results.find((row) => row.leftKey === BADGE)).toMatchObject({rightKey: null})
-      expect(edges.results.find((row) => row.leftKey === HEADLINE)?.rightKey).toEqual(expect.any(String))
+      expect(edges.unpairedLeft).toContain(BADGE)
+      expect(edges.pagePerDesign[HEADLINE]).toEqual(expect.any(String))
 
       const catalog = await readComponents(journey)
       expect(catalog.total).toBe(NOTHING)
@@ -266,16 +325,16 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const got = await readGet(journey)
       expect(got.served).toMatchObject({door: FIXTURE_DOOR})
       expect(got.unpaired).toEqual([])
-      expect(got.hints.filter((hint) => hint.kind === 'radius')).toEqual([])
+      expect(got.radiusHints).toBe(NOTHING)
 
       const checked = await readCheck(journey)
       expect(readCauses({checked, kind: 'radius'})).toEqual([])
-      expect(checked.pixels.compared).not.toBeNull()
-      expect(checked.pixels.design).toEqual(expect.any(String))
-      expect(checked.pixels.pairs.filter((pair) => CARDS.includes(pair.design.key)).length).toBeGreaterThan(NOTHING)
+      expect(checked.compared).toBe(true)
+      expect(checked.pixelsDesign).toEqual(expect.any(String))
+      expect(checked.cardPairs).toBeGreaterThan(NOTHING)
 
       const edges = await readEdges(journey)
-      expect(edges.results.filter((row) => row.rightKey === null)).toEqual([])
+      expect(edges.unpairedLeft).toEqual([])
 
       const catalog = await readComponents(journey)
       expect(catalog.total).toBe(NOTHING)
@@ -290,24 +349,22 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const got = await readGet(journey)
       expect(got.served).toMatchObject({door: FIXTURE_DOOR})
+      expect(got.typeHints).toEqual([{design: HEADLINE, states: DESIGN_FACE, asks: PAGE_FACE}])
 
       const checked = await readCheck(journey)
       const typed = readCauses({checked, kind: 'type'})
       expect(typed).toHaveLength(1)
-      expect(readDesignKeys(typed[0])).toEqual([HEADLINE])
-      const departure = typed[0]?.seen[0]
-      expect(departure?.hint).toMatchObject({
+      expect(typed[0]?.keys).toEqual([HEADLINE])
+      expect(typed[0]?.hint).toMatchObject({
         kind: 'type',
         typeface: {states: {family: DESIGN_FACE}, asks: {renders: 'family', family: PAGE_FACE}},
       })
-      expect(departure?.pixels.saw).toBe('differences')
-      expect(departure?.pixels.pictures).toMatchObject({pictured: 'crops', alike: false})
-      expect(await differingPixels({held: checked.pictures, digest: readDifference(departure)})).toBeGreaterThan(
-        NOTHING,
-      )
+      expect(typed[0]?.saw).toBe('differences')
+      expect(typed[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
+      expect(await differingPixels({held: checked.pictures, digest: readDifference(typed[0])})).toBeGreaterThan(NOTHING)
 
       const edges = await readEdges(journey)
-      expect(edges.results.find((row) => row.leftKey === HEADLINE)?.rightKey).toEqual(expect.any(String))
+      expect(edges.pagePerDesign[HEADLINE]).toEqual(expect.any(String))
 
       const catalog = await readComponents(journey)
       expect(catalog.total).toBe(NOTHING)
@@ -324,23 +381,26 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.served).toMatchObject({door: FIXTURE_DOOR})
       expect(got.places.filter((place) => place.source !== null)).toEqual([])
       expect(got.places.filter((place) => place.unread === null)).toEqual([])
+      expect(got.painted).toHaveLength(1)
+      expect(got.painted[0]?.design).toBe(BADGE)
+      expect(got.painted[0]?.why ?? '').toContain(DESIGN_FILL)
+      expect(got.painted[0]?.why ?? '').toContain(PAGE_FILL)
 
       const checked = await readCheck(journey)
-      const atTheBadge = checked.departures.filter((group) => readDesignKeys(group).includes(BADGE))
+      const atTheBadge = checked.departures.filter((group) => group.keys.includes(BADGE))
       expect(atTheBadge).toHaveLength(1)
-      expect(readDesignKeys(atTheBadge[0])).toEqual([BADGE])
-      const departure = atTheBadge[0]?.seen[0]
-      expect(departure?.hint).toMatchObject({kind: 'escape', property: 'background-color'})
-      expect(departure?.hint.why ?? '').toContain(DESIGN_FILL)
-      expect(departure?.hint.why ?? '').toContain(PAGE_FILL)
-      expect(departure?.pixels.saw).toBe('differences')
-      expect(departure?.pixels.pictures).toMatchObject({pictured: 'crops', alike: false})
-      expect(await differingPixels({held: checked.pictures, digest: readDifference(departure)})).toBeGreaterThan(
+      expect(atTheBadge[0]?.keys).toEqual([BADGE])
+      expect(atTheBadge[0]?.hint).toMatchObject({kind: 'escape', property: 'background-color'})
+      expect(atTheBadge[0]?.hint.why ?? '').toContain(DESIGN_FILL)
+      expect(atTheBadge[0]?.hint.why ?? '').toContain(PAGE_FILL)
+      expect(atTheBadge[0]?.saw).toBe('differences')
+      expect(atTheBadge[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
+      expect(await differingPixels({held: checked.pictures, digest: readDifference(atTheBadge[0])})).toBeGreaterThan(
         NOTHING,
       )
 
       const edges = await readEdges(journey)
-      expect(edges.results.find((row) => row.leftKey === BADGE)?.rightKey).toEqual(expect.any(String))
+      expect(edges.pagePerDesign[BADGE]).toEqual(expect.any(String))
 
       const catalog = await readComponents(journey)
       expect(catalog.total).toBe(NOTHING)

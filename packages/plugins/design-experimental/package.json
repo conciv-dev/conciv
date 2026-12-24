@@ -55,6 +55,7 @@
     "@conciv/backend-test-utils": "workspace:*",
     "@conciv/client": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
+    "@conciv/types": "workspace:^",
     "@effect/platform-node": "catalog:",
     "@figma/rest-api-spec": "0.47.0",
     "@internal/frontend-test-utils": "workspace:*",
