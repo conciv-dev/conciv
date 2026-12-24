@@ -63,8 +63,9 @@ describe('the page plugin in the widget', () => {
     }) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine, {page: {...pageTestPlugin, options: {taskTimeoutMs: 50}}})
+      const tabId = await openTab(engine)
       const click = await engine.gate()
-      await engine.reply(pageCall('c1', 'click', {selector: '#buy'}), TestLLM.text('The fern is in the cart'))
+      await engine.reply(pageCall('c1', 'click', {tabId, selector: '#buy'}), TestLLM.text('The fern is in the cart'))
       render(() => (
         <button type="button" id="buy">
           Buy the fern
@@ -373,7 +374,7 @@ describe('the page plugin in the widget', () => {
       const tabId = await openTab(engine)
       const effect = engine.session.tool('page_effect')
       await engine.reply(
-        pageCall('c1', 'effect', {action: 'enable', effect: 'highlight'}),
+        pageCall('c1', 'effect', {tabId, action: 'enable', effect: 'highlight'}),
         TestLLM.text('The highlight is on'),
       )
 
@@ -582,7 +583,6 @@ describe('the page plugin in the widget', () => {
       const address = new URL(location.href)
       onTestFinished(() => history.replaceState(null, '', address.href))
       const engine = await openPage(createEngine, {panelClosed: true})
-      const tabId = await openTab(engine)
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
 
       const search = '?plant=fern&token=%5Bredacted%5D'
@@ -597,7 +597,8 @@ describe('the page plugin in the widget', () => {
       await reported.arrived
       const listed = await engine.session.tool('browser_tabs_list').call({})
       expect(listed).toMatchObject({tabs: [{url: vouched, focused: true, visible: true}]})
-      const route = await engine.session.tool('page_route').call({tabId})
+      const [tab] = BrowserTabList.parse(listed).tabs
+      const route = await engine.session.tool('page_route').call({tabId: tab?.id})
       expect(route).toEqual({
         pathname: '/',
         search,
