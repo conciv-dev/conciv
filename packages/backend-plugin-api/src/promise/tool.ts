@@ -15,7 +15,7 @@ export interface TabAccess {
   readonly get: (tabId?: BrowserTabId) => Promise<BrowserTab>
 }
 
-export interface ToolContext extends Omit<Tool.Context, 'progress' | 'cancel' | 'permission'> {
+export interface ToolContext extends Omit<Tool.Context, 'progress' | 'cancel' | 'permission' | 'tab'> {
   readonly signal: AbortSignal
   readonly progress: (update: Tool.Metadata) => Promise<void>
   readonly permission: CallPermission

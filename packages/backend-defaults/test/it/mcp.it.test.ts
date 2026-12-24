@@ -5,6 +5,7 @@ import {devServerBridge} from '../utils/bundler-bridge.js'
 import {pendingAsks} from '@conciv/types/permission-rows'
 import {aiErrors, toolErrors} from '@conciv/errors'
 import {createBrowserTabId, SessionId} from '@conciv/types/chat-types'
+import {browserClient} from '@internal/engine-kit'
 
 describe.concurrent('agent tools', () => {
   test('a capability answers, an oversized answer is truncated, a photo comes back as an image, and a direct tool is called by name', async ({
@@ -174,24 +175,31 @@ describe.concurrent('agent tools', () => {
     })
   })
 
-  test('a run that names neither tab nor session is consented like a named one: the act waits for the card the user answers', async ({
+  test('a run that names neither tab nor session is consented like a named one: the act waits for the card the user answers, in the session that run acts in', async ({
     createEngine,
-    connect,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/toolbox'], hubAccess: 'project'})
     const asked = await engine.event('permission.asked')
 
     const running = engine.outside().execute('return await external_measure({length: 3, unit: "cm"})')
-    await asked.arrived
-    expect(pendingAsks((await connect(engine).chat.hydrate({sessionId: engine.session.id})).messages)).toHaveLength(1)
-    await engine.session.approve()
+    const card = z.object({id: z.string(), sessionId: SessionId}).parse((await asked.arrived).data)
+    expect(card.sessionId).not.toBe(engine.session.id)
+    const widget = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      session: () => card.sessionId,
+    })
+    const pending = pendingAsks((await widget.rpc.chat.hydrate({sessionId: card.sessionId})).messages)
+    expect(pending).toHaveLength(1)
+
+    await engine.rpc.call('asks', 'reply', {sessionId: card.sessionId, requestId: card.id, decision: 'once'})
 
     expect(await running).toEqual(
       expect.objectContaining({
         content: [expect.objectContaining({type: 'text', text: expect.stringContaining('measured 3 cm')})],
       }),
     )
+    widget.close()
   })
 
   test('a malformed session header is refused', async ({createEngine, expect}) => {

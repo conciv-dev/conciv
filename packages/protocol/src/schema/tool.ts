@@ -21,7 +21,7 @@ export type Caller = {
   readonly browserTabId: BrowserTabId | null
 }
 
-export interface Context {
+export interface Call {
   readonly sessionId: Session.Id
   readonly agent: Agent.Id
   readonly messageId: SessionMessage.Id | undefined
@@ -47,7 +47,7 @@ export interface TabAccess {
   readonly get: (tabId?: BrowserTabId) => Effect.Effect<BrowserTab, Error>
 }
 
-export interface CallContext extends Context {
+export interface Context extends Call {
   readonly tab: TabAccess
 }
 
@@ -139,7 +139,7 @@ export type Info<
   readonly name: string
   readonly input: Input
   readonly description: string
-  execute(input: InputValue<Input>, context: CallContext): Effect.Effect<Result<Output>, Error>
+  execute(input: InputValue<Input>, context: Context): Effect.Effect<Result<Output>, Error>
   readonly output?: Output
   readonly options?: Options
 }

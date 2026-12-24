@@ -38,7 +38,6 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
         address === null
           ? 'It cannot name an address to open, because no bundler is attached to it.'
           : `Open the app at ${address}.`,
-        NO_PAGE_OPEN_GUIDANCE,
       ].join(' '),
     why: 'The call needs a browser page and the dev server holds none: no page has connected its widget to it.',
     fix: NO_PAGE_OPEN_GUIDANCE,
@@ -55,7 +54,7 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     message: ({tabs}: {tabs: string}) =>
       `This call names no browser page and did not come from one, so it has no tab to act in. Name one of the pages open on this dev server: ${tabs}.`,
     why: 'A tool that acts on a page takes the id of that page, and neither the input nor the call carried one.',
-    fix: 'List the browser tabs, then name the id of the page to act in.',
+    fix: 'Pass one of those ids as tabId.',
   },
   TAB_NOT_OPEN: {
     status: 404,
