@@ -228,7 +228,7 @@ describe('a finding at a node that merely shifted names what moved it, and says 
       label: null,
       children,
     })
-    const built = [...keys].reverse().reduce<DomNode[]>((under, key) => [node(key, under)], [])
+    const built = keys.toReversed().reduce<DomNode[]>((under, key) => [node(key, under)], [])
     const [root] = built
     if (root === undefined) throw new Error('a tree states at least one node')
     const byKey: Record<string, DomNode> = {}
