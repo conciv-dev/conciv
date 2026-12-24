@@ -1,10 +1,10 @@
 import {KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from './stamps.js'
-import {readChildren} from './walk.js'
+import {readChildren, type PageElement} from './walk.js'
 
 export type ElementStamp = {readonly opening: string; readonly site: string; readonly list: string | null}
 
 export type KeyedElement = {
-  readonly element: HTMLElement
+  readonly element: PageElement
   readonly key: string
   readonly stamp: ElementStamp | null
   readonly parent: string | null
@@ -21,12 +21,12 @@ const REPEAT = '#'
 
 const WITHIN = '@'
 
-const readAttribute = (element: HTMLElement, name: string): string | null => {
+const readAttribute = (element: PageElement, name: string): string | null => {
   const value = element.getAttribute(name)
   return value === null || value === '' ? null : value
 }
 
-const readStamp = (element: HTMLElement): ElementStamp | null => {
+const readStamp = (element: PageElement): ElementStamp | null => {
   const opening = readAttribute(element, KEY_ATTRIBUTE)
   const site = readAttribute(element, SITE_ATTRIBUTE)
   return opening === null || site === null ? null : {opening, site, list: readAttribute(element, LIST_ATTRIBUTE)}
@@ -46,9 +46,9 @@ const placedOpening = (stamp: ElementStamp, parent: string | null, seen: Map<str
 
 const pathUnder = (parent: string | null, path: readonly number[]): string => under(parent, path.join(STEP))
 
-export const readKeyedElements = (root: HTMLElement): KeyedElement => {
+export const readKeyedElements = (root: PageElement): KeyedElement => {
   const seen = new Map<string, number>()
-  const grow = (element: HTMLElement, parent: string | null, path: readonly number[]): KeyedElement => {
+  const grow = (element: PageElement, parent: string | null, path: readonly number[]): KeyedElement => {
     const stamp = readStamp(element)
     const key = stamp === null ? pathUnder(parent, path) : placedOpening(stamp, parent, seen)
     const children = readChildren(element).map((child, index) =>

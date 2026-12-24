@@ -3,6 +3,7 @@ import {mintFingerprint} from '../model/fingerprint.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {CssomReader} from '../services/measurer.js'
 import {readKeyedElements, type KeyedElement} from './keys.js'
+import type {PageElement} from './walk.js'
 
 type View = Window & typeof globalThis
 
@@ -227,7 +228,7 @@ const stronger = (one: Specificity, other: Specificity): Specificity => {
   return oneTypes >= otherTypes ? one : other
 }
 
-const matches = (element: HTMLElement, selector: string): boolean => {
+const matches = (element: PageElement, selector: string): boolean => {
   try {
     return element.matches(selector)
   } catch {
@@ -300,7 +301,7 @@ type Placed = {
 const cascadedFrom = (declared: readonly Declared[], placed: Placed): readonly Declaration[] =>
   declared.map(({property, value}) => ({property, value, authored: value, ...placed}))
 
-const matchedSpecificity = (element: HTMLElement, rule: AuthorRule): Specificity | null => {
+const matchedSpecificity = (element: PageElement, rule: AuthorRule): Specificity | null => {
   const hit = rule.selectors.map((selector) => selector.trim()).filter((selector) => matches(element, selector))
   const [first, ...rest] = hit.map(readSpecificity)
   return first === undefined ? null : rest.reduce(stronger, first)
@@ -373,7 +374,7 @@ const indexRules = (rules: readonly AuthorRule[]): RuleIndex => {
   return {any, byId: buckets.id, byClass: buckets.class, byTag: buckets.tag}
 }
 
-const candidateRules = (index: RuleIndex, element: HTMLElement): readonly AuthorRule[] => {
+const candidateRules = (index: RuleIndex, element: PageElement): readonly AuthorRule[] => {
   const picked = new Set<AuthorRule>(index.any)
   const take = (held: readonly AuthorRule[] | undefined) => {
     for (const rule of held ?? []) picked.add(rule)
@@ -384,7 +385,7 @@ const candidateRules = (index: RuleIndex, element: HTMLElement): readonly Author
   return [...picked].toSorted((one, other) => one.order - other.order)
 }
 
-const readDeclarations = (element: HTMLElement, index: RuleIndex, inlineOrder: number): readonly Declaration[] => {
+const readDeclarations = (element: PageElement, index: RuleIndex, inlineOrder: number): readonly Declaration[] => {
   const cascaded = candidateRules(index, element).flatMap((rule) => {
     const specificity = matchedSpecificity(element, rule)
     return specificity === null
@@ -446,7 +447,7 @@ const ownContainer = (computed: CSSStyleDeclaration): ContainerContext | null =>
   return {name: name === '' || name === 'none' ? null : name, type}
 }
 
-const containerAbove = (element: HTMLElement, view: View): ContainerContext | null => {
+const containerAbove = (element: PageElement, view: View): ContainerContext | null => {
   for (let node = element.parentElement; node !== null; node = node.parentElement) {
     const found = ownContainer(view.getComputedStyle(node))
     if (found !== null) return found

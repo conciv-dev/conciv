@@ -1,7 +1,7 @@
 import type {PageCapture} from '@conciv/frontend-plugin-api/page'
 import {z} from 'zod'
 import {readKeyedElements, type KeyedElement} from './keys.js'
-import {CONCIV_UI} from './walk.js'
+import {CONCIV_UI, type PageElement} from './walk.js'
 
 export const SHOT_OPERATION = 'design-experimental.shot'
 
@@ -30,11 +30,11 @@ const ONE = 1
 
 const NO_EXCLUDE = ''
 
-const elementAt = (root: HTMLElement, key: string): HTMLElement | null => {
-  const found = (node: KeyedElement): HTMLElement | null =>
+const elementAt = (root: PageElement, key: string): PageElement | null => {
+  const found = (node: KeyedElement): PageElement | null =>
     node.key === key
       ? node.element
-      : node.children.reduce<HTMLElement | null>((hit, child) => hit ?? found(child), null)
+      : node.children.reduce<PageElement | null>((hit, child) => hit ?? found(child), null)
   return found(readKeyedElements(root))
 }
 

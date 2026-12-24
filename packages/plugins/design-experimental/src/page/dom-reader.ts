@@ -1,12 +1,17 @@
 import {mintFingerprint} from '../model/fingerprint.js'
-import type {Box} from '../model/geometry.js'
+import type {Box, Size} from '../model/geometry.js'
 import type {DomNode, Mark} from '../model/nodes.js'
 import type {DomReader} from '../services/measurer.js'
 import {readKeyedElements, type KeyedElement} from './keys.js'
+import type {PageElement} from './walk.js'
 
 const NO_SCROLL = 0
 
-const readText = (element: HTMLElement): string | null => {
+const NO_SOURCE = ''
+
+const HIDDEN_FROM_READERS = 'true'
+
+const readText = (element: PageElement): string | null => {
   const own = Array.from(element.childNodes)
     .filter((node) => node.nodeType === Node.TEXT_NODE)
     .map((node) => node.textContent ?? '')
@@ -16,12 +21,12 @@ const readText = (element: HTMLElement): string | null => {
   return own === '' ? null : own
 }
 
-const ownTextNodes = (element: HTMLElement): readonly ChildNode[] =>
+const ownTextNodes = (element: PageElement): readonly ChildNode[] =>
   Array.from(element.childNodes).filter(
     (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '',
   )
 
-const readTextBoxes = (element: HTMLElement): readonly Box[] | null => {
+const readTextBoxes = (element: PageElement): readonly Box[] | null => {
   const view = element.ownerDocument.defaultView
   if (view === null) return null
   return ownTextNodes(element).flatMap((node) => {
@@ -36,12 +41,17 @@ const readTextBoxes = (element: HTMLElement): readonly Box[] | null => {
   })
 }
 
-const readRendered = (element: HTMLElement): string | null => {
+const readRendered = (element: PageElement): string | null => {
   const whole = (element.textContent ?? '').replace(/\s+/gu, ' ').trim()
   return whole === '' ? null : whole
 }
 
-const readMarks = (element: HTMLElement): readonly Mark[] => {
+const statedViewBox = (element: SVGSVGElement): Size => {
+  const stated = element.viewBox.baseVal
+  return {w: stated.width, h: stated.height}
+}
+
+const readMarks = (element: PageElement): readonly Mark[] => {
   const view = element.ownerDocument.defaultView
   if (view === null) return []
   if (element instanceof view.HTMLImageElement)
@@ -51,6 +61,15 @@ const readMarks = (element: HTMLElement): readonly Mark[] => {
         source: element.currentSrc === '' ? element.src : element.currentSrc,
         natural: {w: element.naturalWidth, h: element.naturalHeight},
         decorative: element.alt === '',
+      },
+    ]
+  if (element instanceof view.SVGSVGElement)
+    return [
+      {
+        kind: 'svg',
+        source: NO_SOURCE,
+        natural: statedViewBox(element),
+        decorative: element.getAttribute('aria-hidden') === HIDDEN_FROM_READERS,
       },
     ]
   if (element instanceof view.HTMLVideoElement)
@@ -65,7 +84,7 @@ const readMarks = (element: HTMLElement): readonly Mark[] => {
   return []
 }
 
-const readBox = (element: HTMLElement): Box => {
+const readBox = (element: PageElement): Box => {
   const rect = element.getBoundingClientRect()
   const view = element.ownerDocument.defaultView
   return {
