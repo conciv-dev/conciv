@@ -299,6 +299,7 @@ describe.concurrent('outside agents', () => {
           state: 'visible',
         }),
       ],
+      server: {root: engine.root, address: null},
     })
 
     const firstAsk = await engine.event('permission.asked')

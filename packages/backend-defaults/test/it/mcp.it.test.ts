@@ -183,7 +183,7 @@ describe.concurrent('agent tools', () => {
     const asked = await engine.event('permission.asked')
 
     const running = engine.outside().execute('return await external_measure({length: 3, unit: "cm"})')
-    const card = z.object({id: z.string(), sessionId: SessionId}).parse((await asked.arrived).data)
+    const card = z.object({sessionId: SessionId}).parse((await asked.arrived).data)
     expect(card.sessionId).not.toBe(engine.session.id)
     const widget = browserClient(engine.address.apiBase, {
       token: engine.address.token,
@@ -192,7 +192,8 @@ describe.concurrent('agent tools', () => {
     const pending = pendingAsks((await widget.rpc.chat.hydrate({sessionId: card.sessionId})).messages)
     expect(pending).toHaveLength(1)
 
-    await engine.rpc.call('asks', 'reply', {sessionId: card.sessionId, requestId: card.id, decision: 'once'})
+    for (const ask of pending)
+      await widget.rpc.chat.permissionDecision({sessionId: card.sessionId, approvalId: ask.approvalId, reply: 'once'})
 
     expect(await running).toEqual(
       expect.objectContaining({
