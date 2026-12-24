@@ -196,7 +196,11 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       (answer) => {
         const read = readTabsAnswer(answer)
         if (read.tabs === null) return unread(read.failure)
-        return {tabs: read.tabs, servers: [serverRow(root, read.tabs)], unreachable: []}
+        return {
+          tabs: read.tabs,
+          servers: [serverRow({root, rows: read.tabs, server: read.server})],
+          unreachable: [],
+        }
       },
       (error: unknown) => unread(errorText(error)),
     )

@@ -5,7 +5,8 @@ import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {isDefinedError, safe} from '@orpc/client'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import {causeFrom, cliErrors} from '@conciv/errors'
+import {TabServer} from '@conciv/protocol/schema/browser-tab'
+import {aiErrors, causeFrom, cliErrors} from '@conciv/errors'
 
 export const ENGINE_READ_MS = 2_000
 
@@ -26,7 +27,9 @@ const TabRowSchema = z
 
 export type TabRow = z.infer<typeof TabRowSchema>
 
-const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(TabRowSchema)})})
+const TabsAnswerSchema = z.object({
+  structuredContent: z.object({tabs: z.array(TabRowSchema), server: TabServer.optional()}),
+})
 
 const AnswerTextSchema = z.object({content: z.array(z.unknown())})
 
@@ -53,17 +56,19 @@ type ServerRow = {
 
 export type TabsListing = {tabs: TabRow[]; servers: ServerRow[]; unreachable: Unreachable[]; guidance?: string}
 
-export const NO_PAGE_OPEN_GUIDANCE =
-  'No page is open on these dev servers. To act in one, open the app in a browser (the terminal running the dev server prints the Link: line), then call list_tabs again and pass the tab it lists. A tool that needs no page already runs without one.'
+function announcedOrScrapedAddress(server: TabServer | null, rows: readonly TabRow[]): string | null {
+  if (server !== null) return server.address
+  return rows.find((row) => row.address !== undefined)?.address ?? null
+}
 
-export function serverRow(root: string, rows: readonly TabRow[]): ServerRow {
+export function serverRow(read: {root: string; rows: readonly TabRow[]; server: TabServer | null}): ServerRow {
+  const {root, rows, server} = read
   const named = rows.find((row) => row.project !== undefined || row.branch !== undefined)
-  const placed = rows.find((row) => row.address !== undefined)
   return {
     root,
     ...(named?.project === undefined ? {} : {project: named.project}),
     ...(named?.branch === undefined ? {} : {branch: named.branch}),
-    address: placed?.address ?? null,
+    address: announcedOrScrapedAddress(server, rows),
     pages: rows.filter((row) => row.tab !== undefined).length,
     unauthorized: rows.filter((row) => row.state === 'unauthorized').length,
   }
@@ -76,7 +81,7 @@ export function gatherTabs(reads: readonly TabsListing[], unreachable: readonly 
     tabs,
     servers,
     unreachable: [...unreachable, ...reads.flatMap((read) => read.unreachable)],
-    ...(tabs.length === 0 && servers.length > 0 ? {guidance: NO_PAGE_OPEN_GUIDANCE} : {}),
+    ...(tabs.length === 0 && servers.length > 0 ? {guidance: aiErrors.NO_PAGE_OPEN.fix} : {}),
   }
 }
 
@@ -154,7 +159,11 @@ async function engineTabs(row: EngineRow): Promise<TabsListing> {
     const read = readTabsAnswer(answer)
     return read.tabs === null
       ? unreadEngine(row.root, read.failure)
-      : {tabs: read.tabs, servers: [serverRow(row.root, read.tabs)], unreachable: []}
+      : {
+          tabs: read.tabs,
+          servers: [serverRow({root: row.root, rows: read.tabs, server: read.server})],
+          unreachable: [],
+        }
   } catch (error) {
     return unreadEngine(row.root, errorText(error))
   }
@@ -192,11 +201,13 @@ function fetchUntil(signal: AbortSignal): typeof fetch {
     fetch(input, {...init, signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])})
 }
 
-export function readTabsAnswer(answer: unknown): {tabs: TabRow[]; failure: null} | {tabs: null; failure: string} {
-  const tabs = TabsAnswerSchema.safeParse(answer)
-  return tabs.success
-    ? {tabs: tabs.data.structuredContent.tabs, failure: null}
-    : {tabs: null, failure: answerText(answer)}
+export function readTabsAnswer(
+  answer: unknown,
+): {tabs: TabRow[]; server: TabServer | null; failure: null} | {tabs: null; server: null; failure: string} {
+  const read = TabsAnswerSchema.safeParse(answer)
+  if (!read.success) return {tabs: null, server: null, failure: answerText(answer)}
+  const {tabs, server} = read.data.structuredContent
+  return {tabs, server: server ?? null, failure: null}
 }
 
 function answerText(answer: unknown): string {
