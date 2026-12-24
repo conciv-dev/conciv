@@ -35,6 +35,12 @@ const UNCOMPARED = 'the two pictures were not compared, so nothing was cropped f
 
 const UNPICTURED = 'the pair this finding stands at was not among the pairs the comparison read, so it carries no crop'
 
+const sayTheEvidenceWasCutAtAnotherWidth = (cut: number): string =>
+  `the pass compared one pair of pictures, taken with the page laid out at ${String(cut)}, and read what moved from the page as it stood there, so the crops and the displacement this reading carries are of that width and not of the widths this reading itself was read at`
+
+const cutElsewhereThanHere = (input: {readonly cut: number | null; readonly width: number}): string | null =>
+  input.cut === null || input.cut === input.width ? null : sayTheEvidenceWasCutAtAnotherWidth(input.cut)
+
 type AtInterval = {
   readonly interval: WidthRun
   readonly width: number
@@ -242,8 +248,10 @@ const statedAt = (input: {
   readonly places: ReadonlyMap<string, SourcedTarget>
   readonly pixels: Looked
   readonly dom: Tree<DomNode> | null
+  readonly cut: number | null
 }): readonly Stated[] => {
   const {at, paired, places, sources} = input
+  const cutElsewhere = cutElsewhereThanHere({cut: input.cut, width: at.width})
   const scored = new Map<Hint, readonly Delta[]>()
   for (const delta of at.deltas) scored.set(delta.hint, [...(scored.get(delta.hint) ?? []), delta])
   return at.hints.flatMap((hint): readonly Stated[] => {
@@ -253,7 +261,7 @@ const statedAt = (input: {
     const place = placedAt({hint, places})
     const ballots = ballotsBehind({route: input.route, revision: input.revision, design: design.key})
     const source = sources.get(design.key)
-    const common = {design, stated: design, displaced: null, hint, place, ballots}
+    const common = {design, stated: design, displaced: null, hint, place, ballots, cutElsewhere}
     const filed = {route: input.route, revision: input.revision, region: input.region}
     const deltas = scored.get(hint)
     if (deltas === undefined) {
@@ -300,13 +308,15 @@ export const readEveryReading = (input: {
   readonly places: readonly SourcedTarget[]
   readonly pixels: Looked
   readonly dom: Tree<DomNode> | null
+  readonly cut?: number | null
 }): readonly ReadingAt[] => {
   const paired = pairedEdges(input.pairs)
   const sources = namedEdges(input.named)
   const places = new Map(input.places.map((place) => [place.target.key, place] as const))
+  const cut = input.cut ?? null
   const held = new Map<string, {readonly stated: Stated; readonly read: Read[]}>()
   for (const at of input.intervals)
-    for (const stated of statedAt({...input, at, paired, sources, places})) {
+    for (const stated of statedAt({...input, cut, at, paired, sources, places})) {
       const named = JSON.stringify(stated)
       const standing = held.get(named)
       const read = {interval: at.interval, width: at.width}

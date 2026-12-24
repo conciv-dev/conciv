@@ -513,6 +513,7 @@ const ReadingAtSchema = z.strictObject({
   says: SaidSchema,
   place: PlacedAtSchema,
   pixels: PixelEvidenceSchema,
+  cutElsewhere: z.string().min(1).nullable(),
   pairing: PairingBehindSchema,
   ballots: BallotsBehindSchema,
   assets: PicturesBehindSchema,
