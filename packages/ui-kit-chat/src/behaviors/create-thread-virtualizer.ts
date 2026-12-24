@@ -236,7 +236,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const releaseOrReland = (): void => {
     if (landingIsOurs()) {
-      landOnEnd()
+      returnToEnd()
       return
     }
     landedOffset = undefined
@@ -351,7 +351,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const onThreadResized = (): void => {
-    if (landingIsOurs()) returnToEnd()
+    if (landingIsOurs()) landOnEnd()
     syncAtEnd()
   }
 
