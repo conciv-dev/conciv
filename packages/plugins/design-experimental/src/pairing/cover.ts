@@ -5,6 +5,7 @@ import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {readChildren, readPlacement} from './placement.js'
+import {sitsUnder, type Lineage} from './settled.js'
 import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
 import {normaliseText} from './text.js'
 
@@ -226,6 +227,56 @@ export const unbuiltLeftovers = (input: {
     return [{node: refusal.node, states}]
   })
 }
+
+export type Carry = {readonly node: Ref; readonly partner: Ref}
+
+export type Carriable = (carry: Carry) => string | null
+
+export const readCarriable = (input: {
+  readonly edges: readonly Edge[]
+  readonly lineage: {readonly left: Lineage; readonly right: Lineage}
+}): Carriable => {
+  const leftAt = new Map<string, Ref>()
+  const rightAt = new Map<string, Ref>()
+  for (const edge of input.edges) {
+    if (!leftAt.has(seenAt(edge.right))) leftAt.set(seenAt(edge.right), edge.left)
+    if (!rightAt.has(seenAt(edge.left))) rightAt.set(seenAt(edge.left), edge.right)
+  }
+  return (carry) => {
+    const seatedLeft = leftAt.get(seenAt(carry.partner))
+    const over = seatedLeft ?? rightAt.get(seenAt(carry.partner))
+    if (over === undefined) return null
+    const lineage = seatedLeft === undefined ? input.lineage.right : input.lineage.left
+    if (sitsUnder({lineage, key: carry.node.key, over: over.key})) return null
+    return `${carry.node.key} is no part of ${over.key}, which ${carry.partner.key} is already paired to`
+  }
+}
+
+export type Uncarried = {readonly count: number; readonly examples: readonly string[]}
+
+const UNCARRIED_SHOWN = 5
+
+export const countUncarried = (input: {
+  readonly leftovers: readonly Ref[]
+  readonly costs: CostMatrix
+  readonly carriable: Carriable
+}): Uncarried => {
+  const examples: string[] = []
+  let count = NOTHING
+  for (const node of input.leftovers)
+    for (const partner of input.costs.of(node)) {
+      const why = input.carriable({node, partner})
+      if (why === null) continue
+      count += 1
+      if (examples.length < UNCARRIED_SHOWN) examples.push(why)
+    }
+  return {count, examples}
+}
+
+export const carriableCosts = (input: {readonly costs: CostMatrix; readonly carriable: Carriable}): CostMatrix => ({
+  ...input.costs,
+  of: (node) => input.costs.of(node).filter((partner) => input.carriable({node, partner}) === null),
+})
 
 export const edgeCoverStage = {
   name: 'minimum-weight-edge-cover',

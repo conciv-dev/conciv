@@ -9,7 +9,7 @@ import type {Candidacy} from '../services/candidates.js'
 import type {Matcher} from '../services/pair.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import type {CostMatrix, Pairings, RefusalPrice} from '../services/solver.js'
-import {unbuiltLeftovers} from './cover.js'
+import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers} from './cover.js'
 import {NOTHING_SETTLED, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
@@ -19,6 +19,8 @@ const NO_EVIDENCE = 0
 const NOTHING_UNBUILT = 0
 
 const UNBUILT_SHOWN = 5
+
+const NOTHING_UNCARRIED = 0
 
 const countStanding = (mapping: Mapping, state: Standing['state']) =>
   mapping.standings.filter((entry) => entry.standing.state === state).length
@@ -189,7 +191,22 @@ export const measuredPairing: Matcher = (input) =>
       edges: grounded.value.edges,
       refused: grounded.value.refused.filter((refusal) => !standsOut(refusal)),
     }
-    const joined = input.pairing.covers.reduce((solved, cover) => cover({solved, costs, refuse}), offered)
+    const carriable = readCarriable({edges: grounded.value.edges, lineage})
+    const seatedAt = new Set(grounded.value.edges.map((edge) => address(edge.right)))
+    const leftovers = [
+      ...offered.refused.map((refusal) => refusal.node),
+      ...rightRefs.filter((ref) => !seatedAt.has(address(ref))),
+    ]
+    const uncarried = countUncarried({leftovers, costs, carriable})
+    if (uncarried.count > NOTHING_UNCARRIED)
+      yield* Log.info('design would not carry a node onto a partner the tree it came from does not place it under', {
+        kind: input.kind,
+        uncarried: uncarried.count,
+        leftovers: leftovers.length,
+        examples: uncarried.examples,
+      })
+    const carried = carriableCosts({costs, carriable})
+    const joined = input.pairing.covers.reduce((solved, cover) => cover({solved, costs: carried, refuse}), offered)
     const covered: Pairings = {
       edges: joined.edges,
       refused: [...joined.refused, ...grounded.value.refused.filter(standsOut)],
