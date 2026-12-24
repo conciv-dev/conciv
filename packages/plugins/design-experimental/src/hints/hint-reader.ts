@@ -43,7 +43,7 @@ import {
   type PadSide,
   type PadSideWord,
 } from './flow.js'
-import {readBuiltGrowth, saysGrowth, type Growth} from './growth.js'
+import {readStatedGrowth, saysGrowth, statesAGrowthWord, type Growth} from './growth.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
@@ -214,8 +214,6 @@ const readImagePaint = (node: FomNode): ImagePaint | null =>
   node.fills.reduce<ImagePaint | null>((held, fill) => held ?? (fill.layer === 'image' ? fill : null), null)
 
 const statesMedia = (node: FomNode): boolean => node.kind === 'image' || readImagePaint(node) !== null
-
-const NOTHING_ASKED = 0
 
 const readSmallestGap = (sides: readonly Span[]): number | null => {
   const ordered = sides.toSorted((left, right) => left.start - right.start)
@@ -640,8 +638,7 @@ const readPad = (input: {
   const read = Object.values(sides)
   if (!read.some(departsAtTheSide)) return []
   const refused = read.flatMap((one) => (one.escape === null ? [] : [one.escape]))
-  if (refused.length > NOTHING_ASKED) return refused
-  if (!read.some((one) => statesAnAmount(one.says))) return []
+  if (!read.some((one) => statesAnAmount(one.says))) return refused
   const pad: Pad = {
     kind: 'pad',
     target: input.target,
@@ -651,7 +648,7 @@ const readPad = (input: {
     bottom: sides.bottom.says,
     left: sides.left.says,
   }
-  return [pad]
+  return [...refused, pad]
 }
 
 const GROWTH_WORDS: Readonly<Record<string, string>> = {fill: 'FILL', hug: 'HUG'}
@@ -1051,8 +1048,19 @@ const readGrowth = (input: {
   FIXED_AXES.flatMap((one): readonly Hint[] => {
     const states = input.parent === null ? null : (input.node.sizing?.[one.growth] ?? null)
     if (states === null) return []
-    const built = readBuiltGrowth({style: input.style, axis: one.axis})
-    if (built === null || built.growth === states) return []
+    const built = readStatedGrowth({style: input.style, axis: one.axis})
+    if (built === null) return []
+    if (!statesAGrowthWord(built))
+      return [
+        escapes({
+          target: input.target,
+          design: input.design,
+          property: one.axis,
+          built: built.authored,
+          why: `the design states a ${one.axis} that ${saysGrowth[states]} and the rule the cascade leaves standing answers ${one.axis} with "${built.unrecognised}", which this reader cannot read as a fill, a hug or a length, so it says nothing about how the page arrives at that ${one.axis} rather than reading a rule that lost`,
+        }),
+      ]
+    if (built.growth === states) return []
     const growth: Growth = {
       kind: 'growth',
       target: input.target,
@@ -1341,11 +1349,15 @@ const SHADOW_PARTS = 3
 const readShadows = (effects: readonly FomEffect[]): readonly FomShadow[] =>
   effects.flatMap((effect) => ('blur' in effect ? [effect] : []))
 
-export type PageShadow = {readonly lengths: readonly number[]; readonly colour: string | null}
+export type PageShadow = {readonly lengths: readonly number[]; readonly colour: string | null; readonly inset: boolean}
 
-const NOTHING_CAST: PageShadow = {lengths: [], colour: null}
+const NOTHING_CAST: PageShadow = {lengths: [], colour: null, inset: false}
 
 const SHADOW_LAYERS = /(?:[^(,]|\([^)]*\))+/gu
+
+const PAINTED_INSIDE = /(?:^|\s)inset(?:\s|$)/u
+
+const INNER_SHADOW: FomShadow['layer'] = 'inner-shadow'
 
 const paintsAnything = (layer: string): boolean => {
   const colour = SHADOW_COLOUR.exec(layer)?.[0]
@@ -1360,7 +1372,11 @@ export const castShadow = (value: string): PageShadow | null => {
   if (painted === undefined) return NOTHING_CAST
   const lengths = [...painted.matchAll(SHADOW_LENGTHS)].map((found) => Number(found[1]))
   if (lengths.length < SHADOW_PARTS) return null
-  return {lengths, colour: SHADOW_COLOUR.exec(painted)?.[0] ?? null}
+  return {
+    lengths,
+    colour: SHADOW_COLOUR.exec(painted)?.[0] ?? null,
+    inset: PAINTED_INSIDE.test(painted),
+  }
 }
 
 const readPageShadow = (input: {readonly style: CssomNode | null; readonly layer: string}): PageShadow | string => {
@@ -1377,6 +1393,7 @@ const readPageShadow = (input: {readonly style: CssomNode | null; readonly layer
 const shadowDeparts = (input: {readonly shadow: FomShadow; readonly page: PageShadow}): boolean => {
   const {lengths} = input.page
   if (lengths.length < SHADOW_PARTS) return true
+  if ((input.shadow.layer === INNER_SHADOW) !== input.page.inset) return true
   const stated = castPlaces(input.shadow)
   if (stated.some((px, at) => px !== UNSTATED && Math.abs(px - (lengths[at] ?? NO_LENGTH)) > AUTHORED_PX)) return true
   const {colour} = input.page

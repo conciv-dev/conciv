@@ -10,6 +10,9 @@ export type WindowFigma = {
 
 export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDocument => {
   const NOTHING = 0
+  const PERCENT = 'PERCENT'
+  const PIXELS = 'PIXELS'
+  const WHOLE_IN_PERCENT = 100
   const NUMBERS = [
     'paddingTop',
     'paddingRight',
@@ -89,21 +92,29 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     return read === null ? {} : {value: number(read.value), unit: word(read.unit)}
   }
 
+  const inPixels = (read: {value?: number; unit?: string}, size: number | undefined): number | undefined => {
+    if (read.value === undefined) return undefined
+    if (read.unit === PERCENT) return size === undefined ? undefined : (read.value * size) / WHOLE_IN_PERCENT
+    return read.unit === undefined || read.unit === PIXELS ? read.value : undefined
+  }
+
   const typography = (node: WindowNode): FigmaNode['style'] => {
     const font = held(settled(node.fontName))
     const size = number(settled(node.fontSize))
     const weight = number(settled(node.fontWeight))
     const height = unitted(node.lineHeight)
     const spacing = unitted(node.letterSpacing)
+    const leading = inPixels(height, size)
+    const tracking = inPixels(spacing, size)
     const textCase = word(settled(node.textCase))
     const family = font === null ? undefined : word(font.family)
     const style = {
       ...(family === undefined ? {} : {fontFamily: family}),
       ...(size === undefined ? {} : {fontSize: size}),
       ...(weight === undefined ? {} : {fontWeight: weight}),
-      ...(height.value === undefined ? {} : {lineHeightPx: height.value}),
+      ...(leading === undefined ? {} : {lineHeightPx: leading}),
       ...(height.unit === undefined ? {} : {lineHeightUnit: height.unit}),
-      ...(spacing.value === undefined ? {} : {letterSpacing: spacing.value}),
+      ...(tracking === undefined ? {} : {letterSpacing: tracking}),
       ...(textCase === undefined ? {} : {textCase}),
     }
     return Object.keys(style).length === NOTHING ? undefined : style

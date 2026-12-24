@@ -41,7 +41,6 @@ const UNREAD = null
 const OMITTED_IS_NOTHING = 0
 const PERCENT = 100
 const DEGREES = 180
-const PIXELS = 'PIXELS'
 
 const KINDS: Readonly<Record<string, FomKind>> = {
   FRAME: 'frame',
@@ -236,15 +235,12 @@ const readEffect = (effect: FigmaEffect): readonly FomEffect[] => {
 
 const readEffects = (node: FigmaNode): readonly FomEffect[] => (node.effects ?? []).filter(seen).flatMap(readEffect)
 
-const readLineHeight = (style: FigmaStyle, size: number | null): number | null =>
-  style.lineHeightUnit === PIXELS ? (style.lineHeightPx ?? size) : size
-
 const readTypography = (style: FigmaStyle, size: number | null): Typography => ({
   family: style.fontFamily ?? UNREAD,
   weight: style.fontWeight ?? UNREAD,
   size,
-  lineHeight: readLineHeight(style, size),
-  letterSpacing: style.letterSpacing ?? 0,
+  lineHeight: style.lineHeightPx ?? UNREAD,
+  letterSpacing: style.letterSpacing ?? UNREAD,
   capHeight: UNREAD,
   baseline: UNREAD,
 })
