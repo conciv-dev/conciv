@@ -1,7 +1,14 @@
 import type {MirrorLimits} from './measurement.js'
 import {CONCIV_UI} from './walk.js'
 
-type Held = {readonly route: string; readonly frame: HTMLIFrameElement; readonly limits: MirrorLimits}
+type Held = {
+  readonly route: string
+  readonly frame: HTMLIFrameElement
+  readonly settled: boolean
+  readonly html: string
+  readonly scripts: number
+  readonly stylesheets: number
+}
 
 export type MirrorSlot = {current: Held | null}
 
@@ -50,6 +57,10 @@ const NEXT = 1
 const INLINE_SIZED = '[style]'
 
 const UNSET = ''
+
+const UNCONDITIONED = ''
+
+const UNNESTABLE: readonly string[] = ['@import', '@charset', '@namespace']
 
 const SCREENS: readonly {readonly from: number; readonly height: number}[] = [
   {from: 0, height: 844},
@@ -127,9 +138,9 @@ const quiet = async (root: HTMLElement): Promise<boolean> => {
   }
 }
 
-const ruleText = (sheet: CSSStyleSheet): string | null => {
+const ruleTexts = (sheet: CSSStyleSheet): readonly string[] | null => {
   try {
-    return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
+    return Array.from(sheet.cssRules, (rule) => rule.cssText)
   } catch {
     return null
   }
@@ -138,17 +149,38 @@ const ruleText = (sheet: CSSStyleSheet): string | null => {
 const relinks = (node: Node | null): boolean =>
   node instanceof HTMLLinkElement && node.relList.contains(STYLESHEET) && !node.hasAttribute('disabled')
 
+const nests = (rule: string): boolean => !UNNESTABLE.some((named) => rule.startsWith(named))
+
+const underItsCondition = (input: {readonly rules: readonly string[]; readonly media: string}): string | null => {
+  if (input.media === UNCONDITIONED) return input.rules.join('\n')
+  if (!input.rules.every(nests)) return null
+  return `@media ${input.media} {\n${input.rules.join('\n')}\n}`
+}
+
+const carriedInto = (
+  sheet: CSSStyleSheet,
+): {readonly css: string | null; readonly unread: boolean; readonly refetched: boolean} => {
+  const rules = ruleTexts(sheet)
+  if (rules === null)
+    return relinks(sheet.ownerNode)
+      ? {css: null, unread: false, refetched: true}
+      : {css: null, unread: true, refetched: false}
+  if (sheet.disabled) return {css: null, unread: false, refetched: false}
+  const css = underItsCondition({rules, media: sheet.media.mediaText})
+  return {css, unread: css === null, refetched: false}
+}
+
 const sheetText = (): {
   readonly css: string
   readonly read: ReadonlySet<Node>
-  readonly unrelinked: number
+  readonly unread: number
 } => {
   const sheets = [...document.styleSheets, ...document.adoptedStyleSheets]
-  const parts = sheets.map((sheet) => ({node: sheet.ownerNode, css: ruleText(sheet)}))
+  const parts = sheets.map((sheet) => ({node: sheet.ownerNode, ...carriedInto(sheet)}))
   return {
     css: parts.flatMap((part) => (part.css === null ? [] : [part.css])).join('\n'),
-    read: new Set(parts.flatMap((part) => (part.css !== null && part.node !== null ? [part.node] : []))),
-    unrelinked: parts.filter((part) => part.css === null && !relinks(part.node)).length,
+    read: new Set(parts.flatMap((part) => (part.node !== null && !part.refetched ? [part.node] : []))),
+    unread: parts.filter((part) => part.unread).length,
   }
 }
 
@@ -179,7 +211,7 @@ const copyFields = (input: {readonly from: ParentNode; readonly to: ParentNode})
 const laidOut = (): {readonly html: string; readonly scripts: number; readonly stylesheets: number} => {
   const clone = document.documentElement.cloneNode(true)
   const sheet = sheetText()
-  if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: sheet.unrelinked}
+  if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: sheet.unread}
   copyFields({from: document.documentElement, to: clone})
   const scripts = clone.querySelectorAll('script').length
   stripLinks({from: document.documentElement, to: clone, read: sheet.read})
@@ -190,7 +222,7 @@ const laidOut = (): {readonly html: string; readonly scripts: number; readonly s
   const base = document.createElement('base')
   base.setAttribute('href', document.baseURI)
   head.prepend(base, style)
-  return {html: `<!doctype html>${clone.outerHTML}`, scripts, stylesheets: sheet.unrelinked}
+  return {html: `<!doctype html>${clone.outerHTML}`, scripts, stylesheets: sheet.unread}
 }
 
 const mirrorLimits = (input: {
@@ -257,11 +289,13 @@ const openFrame = async (input: {
     host.remove()
     return {reason: UNREADABLE}
   }
-  return {
-    route: input.route,
-    frame,
-    limits: mirrorLimits({doc, settled, scripts: page.scripts, stylesheets: page.stylesheets}),
-  }
+  return {route: input.route, frame, settled, html: page.html, scripts: page.scripts, stylesheets: page.stylesheets}
+}
+
+const standsForThePageNow = (input: {readonly current: Held | null; readonly route: string}): Held | null => {
+  const {current} = input
+  if (current === null || current.route !== input.route || !current.frame.isConnected) return null
+  return current.html === laidOut().html ? current : null
 }
 
 export const openMirror = async (input: {
@@ -272,14 +306,16 @@ export const openMirror = async (input: {
   readonly signal: AbortSignal
 }): Promise<MirrorReading | MirrorRefusal> => {
   const {slot, route, width, height} = input
-  const current = slot.current
-  const kept = current !== null && current.route === route && current.frame.isConnected ? current : null
+  const kept = standsForThePageNow({current: slot.current, route})
   if (kept === null) releaseMirror(slot)
   const held = kept ?? (await openFrame({route, width, height, signal: input.signal}))
   if ('reason' in held) return held
   slot.current = held
   if (kept !== null) sizeFrame({frame: held.frame, width, height})
-  const root = frameDocument(held.frame)?.body ?? null
-  if (root === null) return {reason: UNREADABLE}
-  return {root, limits: held.limits}
+  const doc = frameDocument(held.frame)
+  if (doc === null) return {reason: UNREADABLE}
+  return {
+    root: doc.body,
+    limits: mirrorLimits({doc, settled: held.settled, scripts: held.scripts, stylesheets: held.stylesheets}),
+  }
 }
