@@ -149,7 +149,9 @@ started. The script keeps running. The agent reads its result with `wait_jobs`, 
 
 ## Pick the tab
 
-A call with no tab named goes to a visible tab first, the one you focused last among them; else the tab you focused last. Two ids pick another one:
+Every page call names the tab it acts in. A call that names none is refused, with the open tabs listed so you can
+name one; with no page open at all the refusal names this dev server and the address to open your app at. Two ids
+name where a call goes:
 
 - `--tab` takes a browser tab id (`tab_...`) from `tools tabs`: a page row's `tab`. The call acts on that page, on
   whichever dev server holds it.
