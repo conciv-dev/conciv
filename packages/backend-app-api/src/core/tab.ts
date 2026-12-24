@@ -42,16 +42,35 @@ export interface Interface {
 
 export const Service = Context.Service<Interface>('@conciv/Tab')
 
-export const tabForCall = Effect.fnUntraced(function* (
+export const tabForCall = Effect.fn('Tab.tabForCall')(function* (
   reading: {tabs: Interface; facts: PageFacts},
   call: {tabId: BrowserTabId | undefined; browserTabId: BrowserTabId | null},
 ): Effect.fn.Return<BrowserTab, EvlogError> {
   const named = call.tabId ?? call.browserTabId
-  if (named !== null) return yield* reading.tabs.byId(named)
+  if (named === null) return yield* noTabRefusal({facts: reading.facts, open: (yield* reading.tabs.list()).tabs})
+  return yield* reading.tabs
+    .byId(named)
+    .pipe(Effect.mapError(() => aiErrors.TAB_NOT_OPEN({tab: named, root: reading.facts.root})))
+})
+
+export const assertPageOpen = Effect.fn('Tab.assertPageOpen')(function* (reading: {
+  tabs: Interface
+  facts: PageFacts
+}): Effect.fn.Return<void, EvlogError> {
   const {tabs} = yield* reading.tabs.list()
-  if (tabs.length > 0) return yield* Effect.fail(aiErrors.TAB_NOT_NAMED({tabs: tabs.map((tab) => tab.id).join(', ')}))
-  const [waiting] = yield* reading.facts.unauthorized
+  if (tabs.length === 0) return yield* noTabRefusal({facts: reading.facts, open: tabs})
+})
+
+const noTabRefusal = Effect.fnUntraced(function* (refusing: {
+  facts: PageFacts
+  open: BrowserTabList['tabs']
+}): Effect.fn.Return<never, EvlogError> {
+  const {facts, open} = refusing
+  if (open.length > 0) return yield* Effect.fail(aiErrors.TAB_NOT_NAMED({tabs: open.map((tab) => tab.id).join(', ')}))
+
+  const [waiting] = yield* facts.unauthorized
   if (waiting !== undefined) return yield* Effect.fail(aiErrors.TAB_NOT_AUTHORIZED({href: waiting.url}))
-  const address = yield* reading.facts.address
-  return yield* Effect.fail(aiErrors.NO_PAGE_OPEN({root: reading.facts.root, address}))
+
+  const address = yield* facts.address
+  return yield* Effect.fail(aiErrors.NO_PAGE_OPEN({root: facts.root, address}))
 })

@@ -249,10 +249,10 @@ export const layer = Layer.effect(
           const active = new Map<string, Tool.Info>()
           const rules = permissions ?? []
           for (const [name, tool] of data.tools) {
-            if (whollyDisabled(tool.options?.permission ?? name, rules)) continue
+            if (whollyDisabled([name, tool.options?.permission ?? name], rules)) continue
             active.set(name, tool)
           }
-          const codeModeEnabled = !whollyDisabled('execute', rules)
+          const codeModeEnabled = !whollyDisabled(['execute'], rules)
           const direct = codeModeEnabled
             ? new Map(Array.from(active).filter(([, tool]) => tool.options?.codemode === false))
             : active
@@ -341,8 +341,8 @@ function refusedTab(error: EvlogError) {
   })
 }
 
-const whollyDisabled = (action: string, rules: Permission.Ruleset) => {
-  const rule = rules.findLast((rule) => Wildcard.match(action, rule.action))
+const whollyDisabled = (actions: readonly string[], rules: Permission.Ruleset) => {
+  const rule = rules.findLast((rule) => actions.some((action) => Wildcard.match(action, rule.action)))
   return rule?.resource === '*' && rule.effect === 'deny'
 }
 

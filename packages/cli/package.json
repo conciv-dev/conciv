@@ -81,7 +81,7 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 23
+    "testBudget": 24
   },
   "inlinedDependencies": {
     "@ag-ui/core": "1.0.0",

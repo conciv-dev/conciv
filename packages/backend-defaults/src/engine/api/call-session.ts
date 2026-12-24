@@ -39,8 +39,7 @@ import {
 } from '../../code-mode-job.js'
 import type {callTrace, CallEnd, HubOrigin} from './call-trace.js'
 import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
-import type {TabRow} from './tab-rows.js'
-import type {TabServer} from '@conciv/protocol/schema/browser-tab'
+import type {TabRowsAnswer} from './tab-rows.js'
 
 export type CallDeps = {
   codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
@@ -51,7 +50,7 @@ export type CallDeps = {
   agentSession: (ref: NativeSessionRef) => Promise<SessionId>
   anonymousSession: () => Promise<SessionId>
   engine: {harnessKind: string; cwd: string}
-  tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<{tabs: TabRow[]; server: TabServer}>
+  tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRowsAnswer>
   tabOpen: (tabId: BrowserTabId) => Promise<boolean>
   sessionExists: (sessionId: SessionId) => Promise<boolean>
   admitOutside: (

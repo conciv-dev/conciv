@@ -137,7 +137,7 @@ import type {OpenInEditor} from './editor/open.js'
 import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
-import type {RequestLogger} from 'evlog'
+import {EvlogError, type RequestLogger} from 'evlog'
 import {contextUnitRuntime, LogSettings, promiseInUnit, requestUnits, unit, unitLog} from '@internal/log/server'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
@@ -769,8 +769,21 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       )
   }
   const sessionModel = (sessionId: SessionId): Promise<string | null> => readModel(rows, sessionId)
+  const refusedPage = (error: unknown): unknown =>
+    EvlogError.isEvlogError(error) && error.fix !== undefined
+      ? new EvlogError({code: error.code, message: `${error.message} ${error.fix}`})
+      : error
+  const assertPanelPage = Effect.gen(function* () {
+    const tabs = yield* Tab.Service
+    const facts = yield* Tab.Facts
+    return yield* Tab.assertPageOpen({tabs, facts})
+  })
   const makeToolCtx = (sessionId: SessionId): ConcivToolContext => ({
-    askUi: () => runtime.forSession(sessionId).asks.ui(),
+    askUi: async () => {
+      const page = await pluginHost.runUnitExit('tabs.list', assertPanelPage)
+      if (Exit.isFailure(page)) throw refusedPage(Cause.squash(page.cause))
+      return runtime.forSession(sessionId).asks.ui()
+    },
     setLogLevel: async (input) => {
       if (exposesPageData(input)) {
         const answer = await askPermission(
@@ -1087,10 +1100,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     agentSession: async (ref) => (await ensureAgentRow(rows, ref)).id,
     anonymousSession: () => anonymousExternalRow(rows),
     engine: {harnessKind: rows.harnessKind, cwd: rows.cwd},
-    tabRows: async (only) => ({
-      tabs: await readTabRows(tabRowDeps, only),
-      server: {root: project.root, address: await tabRowDeps.address()},
-    }),
+    tabRows: (only) => readTabRows(tabRowDeps, only),
     tabOpen: (tabId) =>
       pluginHost.runUnit(
         'tabs.list',

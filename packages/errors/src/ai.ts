@@ -35,9 +35,7 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     message: ({root, address}: {root: string; address: string | null}) =>
       [
         `The conciv dev server of ${root} is running, and no browser page of it is open.`,
-        address === null
-          ? 'It cannot name an address to open, because no bundler is attached to it.'
-          : `Open the app at ${address}.`,
+        address === null ? 'It cannot name an address to open the app at.' : `Open the app at ${address}.`,
       ].join(' '),
     why: 'The call needs a browser page and the dev server holds none: no page has connected its widget to it.',
     fix: NO_PAGE_OPEN_GUIDANCE,
@@ -58,7 +56,8 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   },
   TAB_NOT_OPEN: {
     status: 404,
-    message: ({tab}: {tab: string}) => `tab ${tab} is not open on this engine; call list_tabs`,
+    message: ({tab, root}: {tab: string; root?: string}) =>
+      `tab ${tab} is not open on ${root === undefined ? 'this engine' : `the conciv dev server of ${root}`}; call list_tabs`,
     why: 'The tab closed, or it is open on another engine.',
     fix: 'Call list_tabs and pass the id of an open tab.',
   },
