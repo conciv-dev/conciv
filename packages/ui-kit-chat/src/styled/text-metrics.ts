@@ -29,6 +29,10 @@ const PARAGRAPH_BREAK = /\n[^\S\n]*\n+/
 const COLLAPSED_TRACE_APPROX_PX = 23
 const COLLAPSED_CARD_APPROX_PX = 32
 const PROMPT_GAP_PX = 6
+const FENCE_BLOCK = /```[\s\S]*?```/g
+const FENCE_OPENING = /^```[^\n]*\n?/
+const FENCE_CLOSING = /\n?```$/
+const MARKDOWN_FENCE_CAP_LINES = 17
 
 type RowStyle = {
   font: string
@@ -206,6 +210,30 @@ function readText(part: ChatPart | undefined): string | undefined {
   return part?.type === 'text' ? part.content : undefined
 }
 
+type ContentSegment = {kind: 'prose' | 'fence'; text: string}
+
+function splitFences(content: string): ContentSegment[] {
+  const segments: ContentSegment[] = []
+  let cursor = 0
+  for (const match of content.matchAll(FENCE_BLOCK)) {
+    const start = match.index
+    if (start > cursor) segments.push({kind: 'prose', text: content.slice(cursor, start)})
+    segments.push({kind: 'fence', text: match[0]})
+    cursor = start + match[0].length
+  }
+  if (cursor < content.length) segments.push({kind: 'prose', text: content.slice(cursor)})
+  return segments
+}
+
+function fenceBodyLines(fence: string): number {
+  const body = fence.replace(FENCE_OPENING, '').replace(FENCE_CLOSING, '').replace(/\n$/, '')
+  return body.length === 0 ? 1 : body.split('\n').length
+}
+
+function cappedFenceHeight(fence: string, style: RowStyle): number {
+  return Math.min(fenceBodyLines(fence), MARKDOWN_FENCE_CAP_LINES) * style.lineHeight
+}
+
 function splitParagraphs(text: string): string[] {
   return text
     .split(PARAGRAPH_BREAK)
@@ -268,10 +296,19 @@ export function createTurnEstimator(
     const content = readText(parts[node.index])
     if (content === undefined) return {height: COLLAPSED_CARD_APPROX_PX, exact: false}
     const style = resolved.assistant
-    const plain = !MARKDOWN_SYNTAX.test(content)
-    const text = plain ? content : stripMarkdown(content)
     const rowChrome = style.padY + style.borderY
-    return {height: rowChrome + proseHeight(text, style, width, resolved.paragraphGapY), exact: plain}
+    if (!MARKDOWN_SYNTAX.test(content))
+      return {height: rowChrome + proseHeight(content, style, width, resolved.paragraphGapY), exact: true}
+    const segments = splitFences(content)
+    const stacked = segments.reduce(
+      (sum, segment) =>
+        sum +
+        (segment.kind === 'fence'
+          ? cappedFenceHeight(segment.text, style)
+          : proseHeight(stripMarkdown(segment.text), style, width, resolved.paragraphGapY)),
+      0,
+    )
+    return {height: rowChrome + stacked, exact: false}
   }
 
   const nodesFor = (turn: Turn): readonly GroupNode[] => {
