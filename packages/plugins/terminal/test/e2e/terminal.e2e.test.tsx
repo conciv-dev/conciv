@@ -78,7 +78,7 @@ describe('view tabs', () => {
 })
 
 describe('the terminal', () => {
-  test('the CLI starts on first open, is locked and interrupted while busy by Escape from inside the terminal and from the tab outside it but not from the launcher of a closed widget, restarts fresh, and replays after a reload', async ({
+  test('the CLI starts on first open, is locked and interrupted while busy by Escape from inside the terminal and from the tab outside it but never from an Escape a layer or a field of the widget already owns, restarts fresh, and replays after a reload', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
@@ -156,6 +156,19 @@ describe('the terminal', () => {
     await browserUserEvent.keyboard("printf '\\e]9;4;1\\a'{Enter}")
     await expect.element(replayedTerminal).toBeDisabled()
     await browserUserEvent.keyboard(`trap 'echo quiet' INT; read -rsn1 k; echo "got:$k"{Enter}`)
+    await user.click(screen.getByRole('button', {name: 'Session options'}))
+    const card = await screen.findByRole('dialog', {name: 'Session options'})
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(card).not.toBeVisible()
+
+    const address = screen.getByRole('combobox', {name: 'Widget URL'})
+    await browserUserEvent.click(address)
+    await expect.element(address).toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(address).toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(address).not.toHaveFocus()
+
     await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     await expect.element(launcher).toHaveFocus()
