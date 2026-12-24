@@ -1,9 +1,9 @@
 import {fileURLToPath} from 'node:url'
 import {defineConfig} from 'tsdown'
-import {publishedBundlerPath} from '@conciv/types/plugin-layout'
+import {publishedPageHalfPaths} from '@conciv/types/plugin-layout'
 import solid from 'unplugin-solid/rolldown'
 
-function pageHalf(name: string): string {
+function inPagePlugin(name: string): string {
   return fileURLToPath(new URL(name, import.meta.resolve('@internal/plugin-page/package.json')))
 }
 
@@ -14,13 +14,5 @@ export default defineConfig({
   dts: {dtsOnly: true},
   deps: {neverBundle: [/\?inline$/]},
   plugins: [solid()],
-  copy: [
-    {
-      from: [
-        pageHalf(publishedBundlerPath('pageHalf')),
-        pageHalf(publishedBundlerPath('pageHalfShared')),
-        pageHalf(publishedBundlerPath('pageHalfInline')),
-      ],
-    },
-  ],
+  copy: [{from: publishedPageHalfPaths().map(inPagePlugin)}],
 })

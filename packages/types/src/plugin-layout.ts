@@ -6,10 +6,14 @@ export const engineArtefacts = {
   bundle: 'plugin-experimental.cjs',
 } as const
 
-export const bundlerArtefacts = {
+export const pageHalfArtefacts = {
   pageHalf: 'page-half.js',
   pageHalfShared: 'page-half-shared.js',
   pageHalfInline: 'page-half.inline.js',
+} as const
+
+export const bundlerArtefacts = {
+  ...pageHalfArtefacts,
   bundlerHalf: 'bundler-hooks.js',
 } as const
 
@@ -27,4 +31,8 @@ export function publishedBundlerPath(artefact: BundlerArtefact): string {
 
 export function bundlerSpecifier(artefact: BundlerArtefact): string {
   return `./${bundlerArtefacts[artefact]}`
+}
+
+export function publishedPageHalfPaths(): readonly string[] {
+  return Object.values(pageHalfArtefacts).map((name) => `${publishedOutDir}/${name}`)
 }
