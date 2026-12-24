@@ -14,6 +14,8 @@ import {
 } from '@conciv/protocol/page'
 import {PAGE_NAMESPACE, PageChangeEntrySchema} from './page-helpers.js'
 import {RawFrameSchema, SourceLocSchema} from '@conciv/protocol'
+import {TabIdInput, type BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import {toolFailure, type Connection} from './connection.js'
 import {PageFiles, type Disk} from './files.js'
 import {pageErrors} from './errors/errors.js'
@@ -46,6 +48,10 @@ const Located = z.looseObject({
 })
 const Frame = RawFrameSchema.required({fileName: true, line: true})
 
+type Acting = {readonly action: Action; readonly tab: BrowserTab; readonly tool: Tool.Context}
+
+type Call = {readonly input: {readonly tabId?: BrowserTabId}; readonly tool: Tool.Context}
+
 function asToolError(message: string) {
   return (error: unknown): Tool.Error =>
     Tool.toolError({message: error instanceof Error ? error.message : `${message}: ${String(error)}`, error})
@@ -57,13 +63,10 @@ export const register = Effect.fn('PageTools.register')(function* (
   symbolicator: Symbolicator,
 ) {
   const disk = {fileSystem: yield* FileSystem.FileSystem, path: yield* Path.Path, root: ctx.location.directory}
-  const execute = Effect.fn('PageTools.execute')(function* (
-    operation: Operation,
-    action: Action,
-    tool: Tool.TabContext,
-  ) {
+  const execute = Effect.fn('PageTools.execute')(function* (operation: Operation, acting: Acting) {
+    const {action, tab, tool} = acting
     const queueing = {
-      tabId: tool.tab.id,
+      tabId: tab.id,
       agentId: tool.agent,
       toolCallId: tool.id,
       origin: tool.origin,
@@ -86,7 +89,7 @@ export const register = Effect.fn('PageTools.register')(function* (
     const response = yield* connection
       .run({
         sessionId: tool.sessionId,
-        tabId: tool.tab.id,
+        tabId: tab.id,
         action,
         reading: !operation.mutating,
         agentId: tool.agent,
@@ -116,12 +119,13 @@ export const register = Effect.fn('PageTools.register')(function* (
     if (action.type === 'locate') return yield* exportResult(yield* located(output, symbolicator), response.files, disk)
     return yield* exportResult(output, response.files, disk)
   })
-  const invoke = Effect.fn('PageTools.invoke')(function* (operation: Operation, input: unknown, tool: Tool.TabContext) {
+  const invoke = Effect.fn('PageTools.invoke')(function* (operation: Operation, call: Call) {
+    const tab = yield* call.tool.tab.get(call.input.tabId)
     const action = yield* Effect.try({
-      try: () => operation.action.parse({...JsonObject.safeParse(input).data, type: operation.name}),
+      try: () => operation.action.parse({...JsonObject.safeParse(call.input).data, type: operation.name}),
       catch: (error) => Tool.toolError({message: `Invalid input for page.${operation.name}.`, error}),
     })
-    return yield* execute(operation, action, tool)
+    return yield* execute(operation, {action, tab, tool: call.tool})
   })
 
   yield* ctx.skill.transform((editor) => editor.add(PageSkill.info))
@@ -136,16 +140,15 @@ export const register = Effect.fn('PageTools.register')(function* (
       editor.add({
         name: operation.name.slice(separator + 1),
         description: operation.description,
-        input: operation.input,
+        input: operation.input.extend({tabId: TabIdInput}),
         output: operation.output,
         options: {
           namespace: separator < 0 ? PAGE_NAMESPACE : `${PAGE_NAMESPACE}.${operation.name.slice(0, separator)}`,
           permission: PAGE_NAMESPACE,
           codemode: true,
           pinned: PINNED.includes(operation.name),
-          inTab: true,
         },
-        execute: (input, tool) => invoke(operation, input, tool),
+        execute: (input, tool) => invoke(operation, {input, tool}),
       })
     })
     editor.add({

@@ -2,7 +2,7 @@ import {describe} from 'vitest'
 import {TestLLM, test} from '@conciv/backend-test-utils'
 
 describe('the agent shows the page at another viewport size', () => {
-  test('the agent is told about the viewport skill, is offered the tool, and a call with no page open says no tab is open and what to do about it', async ({
+  test('the agent is told about the viewport skill, is offered the tool, and a call with no page open names the dev server to open one at', async ({
     createEngine,
     expect,
   }) => {
@@ -15,7 +15,6 @@ describe('the agent shows the page at another viewport size', () => {
     expect(request?.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(['viewport_set']))
 
     const refused = await engine.session.tool('viewport_set').failure({size: {width: 390, height: 844}})
-    expect(refused.message).toContain('No browser tab is open.')
-    expect(refused.message).toContain('Ask the user to open the page with the conciv panel')
+    expect(refused.message).toContain(engine.root)
   })
 })

@@ -11,7 +11,7 @@ import {test, TestLLM} from '@conciv/backend-test-utils'
 import {aiErrors} from '@conciv/errors'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
-import {actingNow, widgetClient} from '../utils/page-attachment.js'
+import {actingNow, openTab, widgetClient} from '../utils/page-attachment.js'
 import {openPage} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
@@ -370,6 +370,7 @@ describe('the page plugin in the widget', () => {
     }) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       const effect = engine.session.tool('page_effect')
       await engine.reply(
         pageCall('c1', 'effect', {action: 'enable', effect: 'highlight'}),
@@ -386,14 +387,17 @@ describe('the page plugin in the widget', () => {
         .toBeVisible()
       const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
       expect(within(reply).getByText('Drove an effect')).toBeVisible()
-      expect(await effect.call({action: 'report', effect: 'highlight'})).toEqual({effect: 'highlight', enabled: true})
+      expect(await effect.call({tabId, action: 'report', effect: 'highlight'})).toEqual({
+        effect: 'highlight',
+        enabled: true,
+      })
 
       await user.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
       await realInput.keyboard('{Escape}')
       await expect
         .element(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}))
         .not.toBeInTheDocument()
-      expect(await effect.call({action: 'list'})).toEqual({
+      expect(await effect.call({tabId, action: 'list'})).toEqual({
         effects: [
           {
             name: 'highlight',
@@ -418,15 +422,16 @@ describe('the page plugin in the widget', () => {
       const opened = await engine.event('tab.opened')
       await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: [`/panel/${bravo.id}?open=true`]})
       await opened.arrived
-      expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
+      const tabId = await openTab(engine)
+      expect(await bravo.tool('page_route').call({tabId})).toMatchObject({pathname: '/'})
 
       await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Bravo'}))
       await user.click(await screen.findByRole('button', {name: 'Session: Bravo'}))
       await user.click(await screen.findByRole('option', {name: /^Alpha, Edited/}))
       expect(await screen.findByText('Switched to Alpha')).toBeVisible()
 
-      expect(await alpha.tool('page_route').call({})).toMatchObject({pathname: '/'})
-      expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
+      expect(await alpha.tool('page_route').call({tabId})).toMatchObject({pathname: '/'})
+      expect(await bravo.tool('page_route').call({tabId})).toMatchObject({pathname: '/'})
     })
   })
 
@@ -543,6 +548,7 @@ describe('the page plugin in the widget', () => {
   describe('the agent reads a page with shadow roots of its own', () => {
     test('the agent reads into the host shadow root and never into the widget overlay', async ({createEngine}) => {
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       render(() => (
         <section
           id="card"
@@ -553,15 +559,19 @@ describe('the page plugin in the widget', () => {
           }}
         />
       ))
-      expect(await engine.session.tool('page_effect').call({action: 'enable', effect: 'highlight'})).toMatchObject({
+      expect(
+        await engine.session.tool('page_effect').call({tabId, action: 'enable', effect: 'highlight'}),
+      ).toMatchObject({
         enabled: true,
       })
       await expect
         .element(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}))
         .toBeVisible()
 
-      expect(await engine.session.tool('page_text').call({selector: '#inside'})).toEqual({text: 'Water once a week'})
-      expect(await engine.session.tool('page_exists').call({selector: 'kbd'})).toEqual({exists: false, count: 0})
+      expect(await engine.session.tool('page_text').call({tabId, selector: '#inside'})).toEqual({
+        text: 'Water once a week',
+      })
+      expect(await engine.session.tool('page_exists').call({tabId, selector: 'kbd'})).toEqual({exists: false, count: 0})
     })
   })
 
@@ -572,6 +582,7 @@ describe('the page plugin in the widget', () => {
       const address = new URL(location.href)
       onTestFinished(() => history.replaceState(null, '', address.href))
       const engine = await openPage(createEngine, {panelClosed: true})
+      const tabId = await openTab(engine)
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
 
       const search = '?plant=fern&token=%5Bredacted%5D'
@@ -586,7 +597,7 @@ describe('the page plugin in the widget', () => {
       await reported.arrived
       const listed = await engine.session.tool('browser_tabs_list').call({})
       expect(listed).toMatchObject({tabs: [{url: vouched, focused: true, visible: true}]})
-      const route = await engine.session.tool('page_route').call({})
+      const route = await engine.session.tool('page_route').call({tabId})
       expect(route).toEqual({
         pathname: '/',
         search,
@@ -631,6 +642,7 @@ describe('the page plugin in the widget', () => {
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       render(() => (
         <section id="sale">
           <Dynamic component="constructor">Spring sale</Dynamic>
@@ -648,7 +660,7 @@ describe('the page plugin in the widget', () => {
       expect(screen.getByRole('button', {name: 'Buy'})).toBeVisible()
       expect(screen.getByRole('checkbox', {name: 'Gift wrap'})).toBeVisible()
       expect(screen.getByRole('textbox', {name: 'Coupon'})).toBeVisible()
-      expect(await engine.session.tool('page_snapshot').call({selector: '#sale'})).toMatchObject({
+      expect(await engine.session.tool('page_snapshot').call({tabId, selector: '#sale'})).toMatchObject({
         nodes: [
           {role: 'button', name: 'Buy'},
           {role: 'checkbox', name: 'Gift wrap'},
@@ -664,6 +676,7 @@ describe('the page plugin in the widget', () => {
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       render(() => (
         <section id="plants">
           <h2>Ferns</h2>
@@ -674,20 +687,22 @@ describe('the page plugin in the widget', () => {
       ))
 
       expect(screen.getByRole('heading', {name: 'Ferns'})).toBeVisible()
-      expect(await engine.session.tool('page_exists').call({selector: '#plants button'})).toEqual({
+      expect(await engine.session.tool('page_exists').call({tabId, selector: '#plants button'})).toEqual({
         exists: true,
         count: 1,
       })
-      expect(await engine.session.tool('page_query').call({selector: '#plants button'})).toMatchObject({
+      expect(await engine.session.tool('page_query').call({tabId, selector: '#plants button'})).toMatchObject({
         count: 1,
         elements: [{tagName: 'button', id: 'buy'}],
       })
-      expect(await engine.session.tool('page_text').call({selector: '#plants'})).toEqual({text: 'FernsBuy the fern'})
-      expect(await engine.session.tool('page_dom').call({selector: '#plants'})).toEqual({
+      expect(await engine.session.tool('page_text').call({tabId, selector: '#plants'})).toEqual({
+        text: 'FernsBuy the fern',
+      })
+      expect(await engine.session.tool('page_dom').call({tabId, selector: '#plants'})).toEqual({
         html: '<section id="plants"><h2>Ferns</h2><button type="button" id="buy">Buy the fern</button></section>',
       })
       expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
-      expect(await engine.session.tool('page_text').call({selector: 'button'})).toEqual({text: 'Buy the fern'})
+      expect(await engine.session.tool('page_text').call({tabId, selector: 'button'})).toEqual({text: 'Buy the fern'})
     })
   })
 
@@ -726,6 +741,7 @@ describe('the page plugin in the widget', () => {
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       render(() => (
         <form id="login">
           <label>
@@ -742,18 +758,20 @@ describe('the page plugin in the widget', () => {
 
       expect(screen.getByRole('textbox', {name: 'Code'})).toHaveValue('123456')
 
-      expect(await engine.session.tool('page_attr').call({selector: '#city', attribute: 'placeholder'})).toEqual({
-        value: 'Lisbon',
-      })
-      expect(await engine.session.tool('page_value').call({selector: '#password'})).toEqual({value: '***'})
-      expect(await engine.session.tool('page_value').call({selector: '#code'})).toEqual({value: '***'})
-      expect(await engine.session.tool('page_attr').call({selector: '#password', attribute: 'value'})).toEqual({
+      expect(await engine.session.tool('page_attr').call({tabId, selector: '#city', attribute: 'placeholder'})).toEqual(
+        {
+          value: 'Lisbon',
+        },
+      )
+      expect(await engine.session.tool('page_value').call({tabId, selector: '#password'})).toEqual({value: '***'})
+      expect(await engine.session.tool('page_value').call({tabId, selector: '#code'})).toEqual({value: '***'})
+      expect(await engine.session.tool('page_attr').call({tabId, selector: '#password', attribute: 'value'})).toEqual({
         value: '***',
       })
-      const markup = await engine.session.tool('page_dom').call({selector: '#login'})
+      const markup = await engine.session.tool('page_dom').call({tabId, selector: '#login'})
       expect(markup).not.toMatchObject({html: expect.stringContaining('hunter2')})
       expect(markup).not.toMatchObject({html: expect.stringContaining('123456')})
-      expect(await engine.session.tool('page_snapshot').call({selector: '#login'})).toMatchObject({
+      expect(await engine.session.tool('page_snapshot').call({tabId, selector: '#login'})).toMatchObject({
         nodes: expect.arrayContaining([
           expect.objectContaining({role: 'textbox', name: 'Password', value: '***'}),
           expect.objectContaining({role: 'textbox', name: 'Code', value: '***'}),
@@ -767,6 +785,7 @@ describe('the page plugin in the widget', () => {
       createEngine,
     }) => {
       const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '#shop'}]]}})
+      const tabId = await openTab(engine)
       render(() => (
         <main>
           <section id="shop">
@@ -781,15 +800,20 @@ describe('the page plugin in the widget', () => {
       ))
 
       expect(screen.getByRole('button', {name: 'Buy the cactus'})).toBeVisible()
-      expect(await engine.session.tool('page_query').call({selector: 'button'})).toMatchObject({
+      expect(await engine.session.tool('page_query').call({tabId, selector: 'button'})).toMatchObject({
         count: 1,
         elements: [{tagName: 'button'}],
       })
-      expect(await engine.session.tool('page_exists').call({selector: '#garden'})).toEqual({exists: false, count: 0})
-      expect(await engine.session.tool('page_dom').call({})).toEqual({
+      expect(await engine.session.tool('page_exists').call({tabId, selector: '#garden'})).toEqual({
+        exists: false,
+        count: 0,
+      })
+      expect(await engine.session.tool('page_dom').call({tabId})).toEqual({
         html: '<section id="shop"><h2>Ferns</h2><button type="button">Buy the fern</button></section>',
       })
-      expect(await engine.session.tool('page_settext').call({selector: 'h2', text: 'Sold out'})).toEqual({ok: true})
+      expect(await engine.session.tool('page_settext').call({tabId, selector: 'h2', text: 'Sold out'})).toEqual({
+        ok: true,
+      })
       expect(screen.getByRole('heading', {name: 'Sold out'})).toBeVisible()
       expect(screen.getByRole('heading', {name: 'Cacti'})).toBeVisible()
     })
@@ -803,6 +827,7 @@ describe('the page plugin in the widget', () => {
       const engine = await openPage(createEngine, {
         config: {plugins: [['conciv.page', {root: '#preview'}]]},
       })
+      const tabId = await openTab(engine)
       render(() => (
         <main>
           <p>Outside the preview</p>
@@ -827,17 +852,24 @@ describe('the page plugin in the widget', () => {
       await expect.element(frame.getByText('Shop ready')).toBeVisible()
       await frame.getByRole('button', {name: 'Buy the fern'}).click()
 
-      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+      expect(await engine.session.tool('page_console').call({tabId})).toMatchObject({
         entries: [
           expect.objectContaining({level: 'info', text: 'Fern shop loaded'}),
           expect.objectContaining({level: 'info', text: 'Fern added in the frame'}),
         ],
       })
-      expect(await engine.session.tool('page_route').call({})).toMatchObject({href: 'about:srcdoc', title: 'Fern shop'})
-      expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Ferns'})
-      expect(await engine.session.tool('page_eval').call({code: 'document.title'})).toEqual({result: 'Fern shop'})
+      expect(await engine.session.tool('page_route').call({tabId})).toMatchObject({
+        href: 'about:srcdoc',
+        title: 'Fern shop',
+      })
+      expect(await engine.session.tool('page_text').call({tabId, selector: 'h1'})).toEqual({text: 'Ferns'})
+      expect(await engine.session.tool('page_eval').call({tabId, code: 'document.title'})).toEqual({
+        result: 'Fern shop',
+      })
 
-      expect(await engine.session.tool('page_effect').call({action: 'enable', effect: 'highlight'})).toMatchObject({
+      expect(
+        await engine.session.tool('page_effect').call({tabId, action: 'enable', effect: 'highlight'}),
+      ).toMatchObject({
         enabled: true,
       })
       await frame.getByRole('heading', {name: 'Ferns'}).hover({force: true})
@@ -845,21 +877,25 @@ describe('the page plugin in the widget', () => {
       await user.hover(screen.getByText('Outside the preview'))
       await expect.element(page.getByText('<h1>', {exact: true})).not.toBeInTheDocument()
       expect(page.getByText('<p>', {exact: true}).query()).toBeNull()
-      expect(await engine.session.tool('page_effect').call({action: 'disable', effect: 'highlight'})).toMatchObject({
+      expect(
+        await engine.session.tool('page_effect').call({tabId, action: 'disable', effect: 'highlight'}),
+      ).toMatchObject({
         enabled: false,
       })
 
-      expect(await engine.session.tool('page_css').call({text: 'button { display: none }'})).toEqual({ok: true})
+      expect(await engine.session.tool('page_css').call({tabId, text: 'button { display: none }'})).toEqual({ok: true})
       await expect.element(frame.getByText('Buy the fern')).not.toBeVisible()
       expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
-      expect(await engine.session.tool('page_settext').call({selector: 'h1', text: 'Sold out'})).toEqual({ok: true})
+      expect(await engine.session.tool('page_settext').call({tabId, selector: 'h1', text: 'Sold out'})).toEqual({
+        ok: true,
+      })
       await expect.element(frame.getByRole('heading', {name: 'Sold out'})).toBeVisible()
 
-      expect(await engine.session.tool('page_reload').call({})).toMatchObject({initiated: true})
+      expect(await engine.session.tool('page_reload').call({tabId})).toMatchObject({initiated: true})
       await expect.element(frame.getByRole('heading', {name: 'Ferns'})).toBeVisible()
       await expect.element(frame.getByText('Shop ready')).toBeVisible()
       await frame.getByRole('button', {name: 'Buy the fern'}).click()
-      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+      expect(await engine.session.tool('page_console').call({tabId})).toMatchObject({
         entries: [
           expect.objectContaining({level: 'info', text: 'Fern shop loaded'}),
           expect.objectContaining({level: 'info', text: 'Fern added in the frame'}),
@@ -871,8 +907,9 @@ describe('the page plugin in the widget', () => {
   describe('the page plugin is configured with a root that matches nothing', () => {
     test('a page tool fails at once naming the root, and works once the page renders it', async ({createEngine}) => {
       const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '#shop'}]]}})
+      const tabId = await openTab(engine)
 
-      expect(await engine.session.tool('page_text').failure({selector: 'h2'})).toMatchObject({
+      expect(await engine.session.tool('page_text').failure({tabId, selector: 'h2'})).toMatchObject({
         message: expect.stringContaining('No element on the page matches the page root #shop'),
       })
       render(() => (
@@ -880,7 +917,7 @@ describe('the page plugin in the widget', () => {
           <h2>Ferns</h2>
         </section>
       ))
-      expect(await engine.session.tool('page_text').call({selector: 'h2'})).toEqual({text: 'Ferns'})
+      expect(await engine.session.tool('page_text').call({tabId, selector: 'h2'})).toEqual({text: 'Ferns'})
     })
   })
 })

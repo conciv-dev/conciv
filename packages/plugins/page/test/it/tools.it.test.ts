@@ -80,7 +80,7 @@ describe('page tools follow the open pages, not the chat', () => {
 
     await openPage(engine)
     const asked = await nextCommand(engine)
-    const routed = stranger.tool('page_route').call({})
+    const routed = stranger.tool('page_route').call({tabId: TAB})
     const checkout = {
       pathname: '/checkout',
       search: '?plant=fern&token=%5Bredacted%5D',
@@ -99,7 +99,7 @@ describe('page tools follow the open pages, not the chat', () => {
 })
 
 describe('the agent reads the page in code mode', () => {
-  it("with a page open the tools and the skill reach the agent and an outside agent, a screenshot reaches the model as an image, the changes are journaled, a queued list wakes the agent when it finishes, a queued list from an outside agent ends as a completed job that only its own agent reads with wait_jobs, never posted in the chat, once a session's own page leaves, its call falls back to the page still open, two sessions acting on the same page are both listed by tabs.acting with one entry each and take turns (the second command reaches the page only after the first is answered), and with no page open the tools are gone", async ({
+  it("with a page open the tools and the skill reach the agent and an outside agent, a screenshot reaches the model as an image, the changes are journaled, a queued list wakes the agent when it finishes, a queued list from an outside agent ends as a completed job that only its own agent reads with wait_jobs, never posted in the chat, once a session's own page leaves, its call names the page still open, two sessions acting on the same page are both listed by tabs.acting with one entry each and take turns (the second command reaches the page only after the first is answered), and with no page open the tools are gone, while a call that names no tab is refused with the open tabs listed", async ({
     createEngine,
   }) => {
     const engine = await createEngine({}, {plugins: [page]})
@@ -112,24 +112,27 @@ describe('the agent reads the page in code mode', () => {
       title: 'Cart',
       visible: false,
     })
+    const unnamed = await engine.session.tool('page_click').failure({selector: '#buy'})
+    expect(unnamed.message).toContain(TAB)
     const served = await engine.event('rpc.experimental.page.control', {data: {type: 'command'}})
-    const clicked = engine.session.tool('page_click').call({selector: '#buy'})
+    const clicked = engine.session.tool('page_click').call({tabId: TAB, selector: '#buy'})
     expect((await served.arrived).data).toMatchObject({tabId: TAB})
     await answerCommands(engine, served, [() => ({value: {ok: true}, files: []})])
     expect(await clicked).toEqual({ok: true})
     hidden.close()
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: 'return await external_browser_tabs_list({})'}),
-      TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: 'return await external_page_screenshot({})'}),
+      TestLLM.toolCall('c2', 'execute_typescript', {
+        typescriptCode: `return await external_page_screenshot({tabId: '${TAB}'})`,
+      }),
       TestLLM.toolCall('c3', 'execute_typescript', {
-        typescriptCode: "return await external_page_click({selector: '#buy'})",
+        typescriptCode: `return await external_page_click({tabId: '${TAB}', selector: '#buy'})`,
       }),
       TestLLM.toolCall('c4', 'execute_typescript', {
-        typescriptCode: "return await external_page_settext({selector: '#title', text: 'Fern shop'})",
+        typescriptCode: `return await external_page_settext({tabId: '${TAB}', selector: '#title', text: 'Fern shop'})`,
       }),
       TestLLM.toolCall('c5', 'execute_typescript', {
-        typescriptCode:
-          "return await external_page_queue_async({actions: [{tool: 'page_fill', selector: '#name', value: 'Grace'}]})",
+        typescriptCode: `return await external_page_queue_async({tabId: '${TAB}', actions: [{tool: 'page_fill', selector: '#name', value: 'Grace'}]})`,
       }),
       TestLLM.text('The checkout tab is open'),
       TestLLM.text('Grace is saved too'),
@@ -195,7 +198,7 @@ describe('the agent reads the page in code mode', () => {
       () => ({value: {ok: true}, files: []}),
     ])
     const outside = engine.outside({session: SessionId.parse(engine.session.id)})
-    await outside.call('page_queue_async', {actions: [{tool: 'page_click', selector: '#buy'}]})
+    await outside.call('page_queue_async', {tabId: TAB, actions: [{tool: 'page_click', selector: '#buy'}]})
     await outsideAnswered
     expect(await engine.outside({client: 'conciv-test', session: SessionId.parse(engine.session.id)}).wait()).toEqual({
       content: [{type: 'text', text: '{"jobs":[]}'}],
@@ -233,7 +236,7 @@ describe('the agent reads the page in code mode', () => {
     await left.arrived
     expect(await bravo.tool('browser_tabs_list').call({})).toMatchObject({tabs: [{url: REDACTED_URL}]})
     const fallback = await nextCommand(engine)
-    const routed = bravo.tool('page_route').call({})
+    const routed = bravo.tool('page_route').call({tabId: TAB})
     const checkout = {
       pathname: '/checkout',
       search: '?plant=fern&token=%5Bredacted%5D',
@@ -252,12 +255,12 @@ describe('the agent reads the page in code mode', () => {
     ]()
     expect((await acting.next()).value).toEqual([])
     const ownAsked = await nextCommand(engine)
-    const ownClicked = engine.session.tool('page_click').call({selector: '#buy'})
+    const ownClicked = engine.session.tool('page_click').call({tabId: TAB, selector: '#buy'})
     await ownAsked.arrived
     expect((await acting.next()).value).toEqual([expect.objectContaining({sessionId: engine.session.id})])
     const bravoAsked = await nextCommand(engine)
     const bravoDispatched = bravoAsked.arrived.then(() => order.push('bravo dispatched'))
-    const bravoClicked = bravo.tool('page_click').call({selector: '#cart'})
+    const bravoClicked = bravo.tool('page_click').call({tabId: TAB, selector: '#cart'})
     expect((await acting.next()).value).toEqual([
       expect.objectContaining({sessionId: engine.session.id}),
       expect.objectContaining({sessionId: bravo.id}),
@@ -290,7 +293,9 @@ describe('the page never answers what the agent asked', () => {
     await openPage(engine)
     const command = await nextCommand(engine)
 
-    const queued = engine.session.tool('page_queue').call({actions: [{tool: 'page_click', selector: '#buy'}]})
+    const queued = engine.session
+      .tool('page_queue')
+      .call({tabId: TAB, actions: [{tool: 'page_click', selector: '#buy'}]})
     const acceptance = z.object({requestId: z.string()}).parse((await command.arrived).data)
     await engine.rpc.call('experimental.page', 'result', {
       sessionId: engine.session.id,
@@ -317,7 +322,9 @@ describe('the page never answers what the agent asked', () => {
     const engine = await createEngine({plugins: [['conciv.page', {pageReplyTimeoutMs: 1}]]}, {plugins: [page]})
     await openPage(engine)
 
-    expect(await engine.session.tool('page_wait').failure({selector: '#never', state: 'visible'})).toMatchObject({
+    expect(
+      await engine.session.tool('page_wait').failure({tabId: TAB, selector: '#never', state: 'visible'}),
+    ).toMatchObject({
       message: expect.stringContaining('[page.timeout] page.wait did not finish within 0.001 seconds'),
     })
     await engine.restart()

@@ -45,6 +45,12 @@ export type WidgetHistoryLog = z.infer<typeof WidgetHistoryLog>
 export const WidgetHistoryAppendOutcome = z.enum(['written', 'taken', 'gone', 'full'])
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>
 
+const TAB_ID_INPUT_DESCRIPTION =
+  'the browser tab to act in, as browser_tabs.list reports it; leave it out only when this call comes from a page, which is then the tab it acts in'
+
+export const TabIdInput = BrowserTabId.describe(TAB_ID_INPUT_DESCRIPTION).optional()
+export type TabIdInput = z.infer<typeof TabIdInput>
+
 export const BrowserTab = z.object({
   id: BrowserTabId,
   url: z.string().max(16_384),

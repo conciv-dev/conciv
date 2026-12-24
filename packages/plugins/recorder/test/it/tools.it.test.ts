@@ -1,7 +1,8 @@
 import {describe} from 'vitest'
-import {test} from '@conciv/backend-test-utils'
+import {browserClient, test} from '@conciv/backend-test-utils'
 import {z} from 'zod'
 import {TestLLM} from '@conciv/backend-test-utils'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 
 describe.concurrent('the agent is told about the recorder', () => {
   test('the model request lists the recorder skill and the recording tool namespace', async ({
@@ -34,8 +35,18 @@ describe.concurrent('the agent records what the user does on the page', () => {
     const clientId = 'checkout-tab'
     const log = '+0.0s [navigation] http://localhost:5173/checkout\n+0.0s [click] clicked button#pay "Pay now"'
 
+    const tab = BrowserTab.parse({
+      id: 'tab_55555555-5555-4555-8555-555555555555',
+      url: 'http://localhost:5173/checkout',
+      title: 'Checkout',
+      focused: true,
+      visible: true,
+    })
+    const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
+    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
+    await shown.arrived
     const turnedLive = await engine.event('rpc.recorder.control')
-    const started = engine.session.tool('recording_start').call({})
+    const started = engine.session.tool('recording_start').call({tabId: tab.id})
     expect((await turnedLive.arrived).data).toEqual({live: true, snapshot: true, flush: true})
     const at = Date.now()
     expect(
@@ -151,14 +162,27 @@ describe.concurrent('the agent records what the user does on the page', () => {
 })
 
 describe.concurrent('the agent records with nothing to record', () => {
-  test('a start with no page open gives up after 5 s, an unknown capture cannot stop, and a pull finds no activity', async ({
+  test('a start with no page open says which dev server to open one at, a start with a page that never streams gives up after 5 s, an unknown capture cannot stop, and a pull finds no activity', async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {clock: 'test'})
+    const pageless = await engine.session.tool('recording_start').failure({})
+    expect(pageless.message).toContain(engine.root)
+
+    const tab = BrowserTab.parse({
+      id: 'tab_55555555-5555-4555-8555-555555555555',
+      url: 'http://localhost:5173/checkout',
+      title: 'Checkout',
+      focused: true,
+      visible: true,
+    })
+    const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
+    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
+    await shown.arrived
     const capturing = await engine.event('rpc.recorder.control', {data: {live: true, snapshot: true}})
 
-    const started = engine.session.tool('recording_start').failure({})
+    const started = engine.session.tool('recording_start').failure({tabId: tab.id})
     await capturing.arrived
     await engine.clock.drain()
     await engine.clock.drain()
