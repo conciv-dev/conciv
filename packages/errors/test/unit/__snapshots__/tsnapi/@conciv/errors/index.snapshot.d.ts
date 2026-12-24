@@ -516,7 +516,7 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
       address: string | null;
     }) => string;
     readonly why: "The call needs a browser page and the dev server holds none: no page has connected its widget to it.";
-    readonly fix: "Ask the user to open the app in a browser, then list the browser tabs again and name the page to act in. A tool that needs no page runs in this call already, so a pageless call needs none of this.";
+    readonly fix: "Open a page yourself, if you can drive a browser: `conciv auth link <address> --json` mints a one-time link, which expires, and opening the bare address instead leaves the page unauthorized, which nothing can act in. Or ask the user to open the app, which is the way when you need the page they are looking at. Then list the browser tabs again and name the page to act in. A tool that needs no page runs in this call already, so a pageless call needs none of this.";
   };
   readonly CATALOG_NOT_CALLABLE: {
     readonly status: 500;
@@ -548,7 +548,7 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
       href: string;
     }) => string;
     readonly why: "The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.";
-    readonly fix: "ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again";
+    readonly fix: "if you can drive a browser, run `conciv auth link <that page url> --json` for a one-time link, which expires, and open it yourself to get a page of your own; otherwise ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there. Then call list_tabs again.";
   };
   readonly SESSION_NOT_YOURS: {
     readonly status: 403;
