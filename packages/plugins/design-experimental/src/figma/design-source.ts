@@ -1,5 +1,6 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
+import type {PluginOptions} from '@conciv/protocol/options'
 import {isAbsolute, join, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {Effect, FileSystem, Layer, Result, type Scope} from 'effect'
@@ -187,7 +188,7 @@ const desktopServer = (options: unknown): string =>
 
 const chosenDesignSource = (input: {
   readonly rest: DesignSource
-  readonly options: unknown
+  readonly options: PluginOptions
   readonly browser: FigmaBrowser | null
   readonly project: string
 }): Effect.Effect<DesignSource, DesignError, Scope.Scope> =>
