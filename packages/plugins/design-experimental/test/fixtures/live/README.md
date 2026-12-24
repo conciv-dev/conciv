@@ -10,15 +10,19 @@ What it would take is written in `docs/design-experimental-live-run-2026-12-22.m
 
 ## What this branch carries
 
-Of the ten files the run recorded, this branch keeps the two the offline replay reads —
-`pricing-live-figma-document.json` and `pricing-live-measure-get.json` — plus this README. The
-pictures, and `pricing-live-measure-check.json`, were left out: nothing reads them yet and together
-they are 1.6 MB. The sections below describe the whole recording, so a file named there and absent
-here is one of those.
+Of the ten files the run recorded, this branch keeps the three the offline replay reads —
+`pricing-live-figma-document.json`, `pricing-live-measure-get.json` and
+`pricing-live-measure-check.json` — plus the pictures and this README.
 
-`test/utils/live-pair.ts` reads the two that are here: the Figma document through `pickFrame` and
-`readFomTree`, and the measure reply through the same `browserMeasurer` the plugin uses, so the
-offline pair is read by the product's own readers and not by a loader written for the test.
+`test/utils/live/live-pair.ts` reads the three: the Figma document through `pickFrame` and
+`readFomTree`, and either measure reply through the same `browserMeasurer` the plugin uses, so the
+offline pair is read by the product's own readers and not by a loader written for the test. Which
+reply answers a call is settled by the widths that call asks for, the way the playground pairs are
+chosen: `settleTarget` asks for the widths the design frame states, which is 390 here, and
+`design_check` asks for `PAGE_WIDTHS`, so the first gets `…-get.json` and the second `…-check.json`.
+
+Nothing reads the pictures. They are what a person opens to check a finding by eye; the sections
+below say what each one is and the plugin takes none of them itself.
 
 ## The design side
 

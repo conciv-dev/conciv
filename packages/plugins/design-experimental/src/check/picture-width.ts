@@ -70,7 +70,7 @@ export const picturedAtTheWidthTheDesignStates = <A, R>(input: {
   Effect.gen(function* pictureIt() {
     const {at, live, stated} = input
     const region = live?.dom.root.box.w ?? null
-    if (stated === null || region === null || atTheWidthItStates({region, stated})) return yield* input.take(live)
+    if (stated === null || (region !== null && atTheWidthItStates({region, stated}))) return yield* input.take(live)
     const widths = yield* PageWidths
     const held = yield* Effect.result(widths.read({session: at.session, page: at.page}))
     if (Result.isFailure(held)) {

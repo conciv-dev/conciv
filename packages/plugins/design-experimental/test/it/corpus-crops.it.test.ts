@@ -412,7 +412,7 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
     ).toEqual(PLACED.map((one) => one.key))
   })
 
-  it('puts the page at the width the design frame states before it pictures it, so the two crops of the region sit on one grid, where the page as the tab happens to stand is not compared at all', async () => {
+  it('puts the page at the width the design frame states before it pictures it, so the two crops of the region sit on one grid, where the page as the tab happens to stand is not compared at all, and a page read in a mirror at every width and never itself is put there too rather than refused for having no reading of its own', async () => {
     const TAB_WIDE = 96
 
     const AT_THE_TAB: Placed = {
@@ -474,7 +474,7 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
 
     const pairs = [pairedTo(AT_THE_TAB.key), wholeRegion]
 
-    const pictured = (directory: string, through: 'the tab' | 'the frame') =>
+    const pictured = (directory: string, through: 'the tab' | 'the frame' | 'a mirror') =>
       Effect.gen(function* lookOnce() {
         const mapping: Mapping = reviveMapping({
           edges: [...pairs],
@@ -524,7 +524,7 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
                 deadline: SHOT_DEADLINE,
               },
               stated: SIDE,
-              live: readingAt(TAB_WIDE),
+              live: through === 'the frame' ? readingAt(TAB_WIDE) : null,
               take,
             })
       }).pipe(
@@ -604,6 +604,19 @@ describe('a crop names its own side: each side of a pair is cut at the box its o
       'and nothing inside the window agrees better than no offset at all, so this is register rather than a tie',
     ).toBe(true)
     expect(shown.size, 'the page is handed back at the size it was shown at before the check borrowed it').toBeNull()
+
+    const readOnlyInAMirror = await Effect.runPromise(pictured(tempDir('design-pixels-mirrored-'), 'a mirror'))
+    const mirroredRegion = readOnlyInAMirror.pairs.find((one) => one.design.key === DESIGN.node)
+
+    expect(
+      readOnlyInAMirror.unread.map((one) => one.reason),
+      'a page every reading of which was taken in a mirror names no box of itself, and that is a page to put at the width the frame states rather than a pair to refuse',
+    ).toEqual([])
+    expect(
+      mirroredRegion?.registered,
+      'put there it reads itself, so the region is compared on one grid exactly as a page read at the tab width is',
+    ).toMatchObject({put: 'measured', dx: NONE, dy: NONE})
+    expect(shown.size, 'and this page too is handed back at the size it was shown at').toBeNull()
   })
 
   it('reads the picture and the register of the region off what the comparison weighed, so type the pass leaves out of its count is left out of its picture too', async () => {

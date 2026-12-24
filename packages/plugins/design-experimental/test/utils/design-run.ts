@@ -330,6 +330,8 @@ export type RunRecord = {
   readonly tentative: number
   readonly lost: number
   readonly orphan: number
+  readonly pairedLeft: number
+  readonly pairedRight: number
   readonly unpairedLeft: number
   readonly unpairedRight: number
   readonly counts: Counts
@@ -1010,6 +1012,7 @@ const runDesign = (spoken: Spoken) =>
     const row: RunRow | undefined = held === undefined ? undefined : {...held.settings, ...held.runs}
     if (row === undefined) return yield* Effect.fail(designErrors.STORE({detail: 'no run row names this revision'}))
     const taken = new Set(mapping.edges.map((edge) => edge.right.key))
+    const seated = new Set(mapping.edges.map((edge) => edge.left.key))
     const stood = {
       matched: standing(mapping, 'matched'),
       tentative: standing(mapping, 'tentative'),
@@ -1036,7 +1039,9 @@ const runDesign = (spoken: Spoken) =>
       tentative: stood.tentative,
       lost: stood.lost,
       orphan: stood.orphan,
-      unpairedLeft: Object.keys(design.byKey).length - mapping.edges.length,
+      pairedLeft: Object.keys(design.byKey).filter((key) => seated.has(key)).length,
+      pairedRight: page === null ? NONE : Object.keys(page.byKey).filter((key) => taken.has(key)).length,
+      unpairedLeft: Object.keys(design.byKey).filter((key) => !seated.has(key)).length,
       unpairedRight: page === null ? NONE : Object.keys(page.byKey).filter((key) => !taken.has(key)).length,
       counts: scored.counts.current,
       hints: countHints(expressible.hints),
@@ -1359,7 +1364,7 @@ export const formatRun = (record: RunRecord): string =>
     `slots nearness=${record.facts.nearness} assignment=${record.facts.assignment} text=${record.facts.textStrategy} structure=${record.facts.structure}`,
     `alignmentPx=${record.facts.alignmentPx} lengthPx=${record.facts.lengthPx} flatAreaDeltaE2000=${record.facts.flatAreaDeltaE2000}`,
     `design ${record.facts.designHash.slice(0, 12)} page ${record.facts.pageHash.slice(0, 12)}`,
-    `solve edges=${record.edges} matched=${record.matched} tentative=${record.tentative} lost=${record.lost} orphan=${record.orphan} unpaired=${record.unpairedLeft}/${record.unpairedRight} complete=${String(record.complete)}`,
+    `solve edges=${record.edges} paired=${record.pairedLeft}/${record.pairedRight} matched=${record.matched} tentative=${record.tentative} lost=${record.lost} orphan=${record.orphan} unpaired=${record.unpairedLeft}/${record.unpairedRight} complete=${String(record.complete)}`,
     `scored much=${record.counts.much} noticeably=${record.counts.noticeably} pins=${record.counts.pins} other=${record.counts.other}`,
     `score key=${writtenRate(record.score.key)} decided=${writtenRate(record.score.decided)} agreed=${writtenRate(record.score.agreed)}`,
     `reach ${writtenReach(record.score.reach)}`,
