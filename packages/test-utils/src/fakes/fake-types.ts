@@ -11,8 +11,8 @@ export type Promisable<T> = T | Promise<T>
 export type Call = {readonly signal: AbortSignal | undefined; readonly holder: BrowserTabHolder | null}
 
 type Handler<P> =
-  P extends ProcedureContract<infer Input, infer Output, infer _Errors>
-    ? (input: InferSchemaOutput<Input>, call: Call) => Promisable<InferSchemaInput<Output>>
+  P extends ProcedureContract<infer Input, infer Result, infer _Errors>
+    ? (input: InferSchemaOutput<Input>, call: Call) => Promisable<InferSchemaInput<Result>>
     : never
 
 type Handlers<Router> = {
