@@ -35,17 +35,17 @@ A negative answer is a real result and must be reportable without anybody having
 Every arm gets the same instruction, the same model, the same repo state, and a fresh worktree. They differ
 in one thing only.
 
-| arm                      | what it has                                                                                                                            |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **A — blind**            | the instruction and the design's exported PNG. No Figma access, no tools.                                                              |
-| **B — design, no tools** | the instruction, the PNG, and the Figma file through the normal Figma MCP (`get_design_context`, `get_metadata`, `get_variable_defs`). |
-| **C — tools**            | everything in B, plus `design_get`, `design_check` and `design_query` against its own running page.                                    |
+| arm                      | what it has                                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **B — design, no tools** | the instruction, the design's exported PNG, and the Figma file through the normal Figma MCP (`get_design_context`, `get_metadata`, `get_variable_defs`). |
+| **C — tools**            | everything in B, plus `design_get`, `design_check` and `design_query` against its own running page.                                                      |
 
-**B is the arm that makes this honest.** Without it the comparison is "our tools versus guessing", which
-proves nothing anyone cares about. With it the comparison is "our tools versus already having the design",
-which is the claim the product actually makes.
+**Two arms, and B is the one that makes this honest.** The comparison is "our tools versus already having
+the design", which is the claim the product makes and the only one it can lose.
 
-Arm A is worth keeping as a floor: if A scores near B, the design access is not what is helping either.
+A third arm was considered and cut: an agent with the PNG and no Figma access at all. It measures "our
+tools versus guessing", which nobody disputes, and a floor nobody argues about is not worth the runs. Add
+it only if B and C come out level and the question becomes whether the design access is doing anything.
 
 ## The instruction
 
@@ -83,8 +83,8 @@ Secondary, and worth recording per run: total departures, cause groups, and whet
   produced page that departs differently is a new finding, and belongs in a new document, not in that file.
 - **Score every arm with the same instrument, including the arms that did badly.** A run that produced a page
   that does not render scores as a failure, not as a missing data point.
-- **Report the arm that wins even when it is A or B.** This document exists to be able to say the tools did
-  not help.
+- **Report the arm that wins even when it is B.** This document exists to be able to say the tools did not
+  help.
 - **Each run is a fresh worktree.** A warm store would let a later run read back an earlier one's pairing,
   which is the bug fixed today as CONCIV-277 and the exact way this measurement would quietly corrupt itself.
 - **Rebuild the plugin before any arm runs.** The dev server loads `dist/`; a stale build means arm C is
@@ -99,6 +99,6 @@ Secondary, and worth recording per run: total departures, cause groups, and whet
 
 ## The cheapest first cut
 
-One run of each arm, by hand, scored. Not a conclusion — a check that the harness holds and that the prompt
+One run of B and one of C, by hand, scored. Not a conclusion — a check that the harness holds and that the prompt
 does not leak the answers. If arm C cannot even be driven end to end by an agent that did not write it, that
 is the first finding and it arrives in an afternoon.
