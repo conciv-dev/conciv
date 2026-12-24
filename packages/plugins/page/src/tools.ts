@@ -157,7 +157,7 @@ export const register = Effect.fn('PageTools.register')(function* (
         'list the page edits made in this session (newest last); clear: true empties the list after returning it',
       input: z.object({clear: z.boolean().optional().describe('empty the list after returning it')}),
       output: z.object({changes: z.array(PageChangeEntrySchema)}),
-      options: {namespace: PAGE_NAMESPACE, permission: PAGE_NAMESPACE, codemode: true},
+      options: {namespace: PAGE_NAMESPACE, codemode: true},
       execute: ({clear}, tool) =>
         connection.records.changes(tool.sessionId).pipe(
           Effect.tap(() => (clear === true ? connection.records.clear(tool.sessionId) : Effect.void)),

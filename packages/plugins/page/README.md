@@ -95,10 +95,11 @@ pushes its page rules onto every agent. A tool call that arrives while its plugi
 after a reload meets the restart window: work started after the reload waits for activation (`Plugin.awaitActivation`
 in `@conciv/backend-app-api`), a call already in flight does not.
 
-Page tools are offered to every chat and to an outside agent whether or not a page is open, and never ask. They
-carry `permission: 'page'`; the engine half denies `page` on every agent and the engine allows it, so what a page
-needs is settled by the call, not by the listing: a tool that reaches a page asks for one through `tool.tab.get`,
-and with none it is refused by name. An agent therefore reads the signatures before a page exists, and the page
+Page tools are offered to every chat and to an outside agent whether or not a page is open, and never ask. Every
+tool that reaches a page carries `permission: 'page'`; the engine half denies `page` on every agent and the engine
+allows each of those tools back by its own id, so what a page needs is settled by the call, not by the listing: a
+tool that reaches a page asks for one through `tool.tab.get`, and with none it is refused by name. `changes` is in
+the namespace and reaches no page, so it carries no `page` permission and the denial never touches it. An agent therefore reads the signatures before a page exists, and the page
 skill, listed either way, tells it to ask the user to open the app.
 
 A page failure is the plugin's own error, a `[page.<code>]` message:
