@@ -75,6 +75,7 @@ import type {ResolvedConcivConfig} from '../config.js'
 import * as EventFeed from '../event-feed.js'
 import * as Tab from '../../core/tab/tab.js'
 import * as TabCore from '@conciv/backend-app-api/core/tab'
+import {devServerAddress} from '../../core/tab/dev-server.js'
 import * as TabProjector from '../../core/tab/projector.js'
 import * as Job from '../../core/job/job.js'
 import * as History from '../../core/history/history.js'
@@ -94,20 +95,9 @@ import * as Bundler from '@conciv/protocol/schema/bundler'
 import corePackage from '../../../package.json' with {type: 'json'}
 import type {EngineObservability} from './observability.js'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {Log} from '@internal/log'
 
 export function provideBundlerSource(bundler: Bundler.BundlerBridge | undefined) {
   return Layer.succeed(PluginHost.BundlerSource, bundler)
-}
-
-export function devServerAddress(bundler: Bundler.BundlerBridge | undefined): Effect.Effect<string | null> {
-  if (bundler === undefined) return Effect.succeed(null)
-  return Effect.tryPromise({try: async () => bundler.urls(), catch: (cause) => cause}).pipe(
-    Effect.map((urls) => urls.local[0] ?? urls.network[0] ?? null),
-    Effect.catch((cause) =>
-      Log.warn('the dev server addresses could not be read, so a refusal names none', {cause}).pipe(Effect.as(null)),
-    ),
-  )
 }
 
 function provideTabFacts(input: Pick<PluginRuntimeInput, 'bundler' | 'cwd' | 'unauthorizedPages'>) {

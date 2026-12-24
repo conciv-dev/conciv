@@ -109,7 +109,8 @@ import {
   currentToolDomain,
 } from './runtime/permission-cards.js'
 import {followPermissionRows} from './runtime/permission-rows.js'
-import {devServerAddress, makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
+import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
+import {devServerAddress} from '../core/tab/dev-server.js'
 import {startObservability, type EngineObservability} from './runtime/observability.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
 import {makeRpcRouter} from './api/rpc/router.js'

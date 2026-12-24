@@ -41,14 +41,14 @@ import {WaitJobsInputSchema, WAIT_JOBS_DESCRIPTION, WAIT_JOBS_TOOL_NAME} from '.
 import {EXECUTE_TOOL_NAME, ExecuteInputSchema} from '@conciv/protocol/execute-schemas'
 import {Log} from '@internal/log'
 
-export function sessionIdFromHeaders(headers: Headers): SessionId | null {
+function sessionIdFromHeaders(headers: Headers): SessionId | null {
   const raw = headers.get(CONCIV_SESSION_HEADER)?.trim()
   if (!raw) return null
   if (!isSessionId(raw)) throw new HTTPException(400, {message: 'invalid session id (must be ours)'})
   return raw
 }
 
-export function nativeIdFromHeaders(headers: Headers): HarnessSessionId | null {
+function nativeIdFromHeaders(headers: Headers): HarnessSessionId | null {
   const raw = headers.get(CONCIV_HARNESS_SESSION_HEADER)?.trim()
   if (!raw) return null
   if (!isHarnessSessionId(raw)) throw new HTTPException(400, {message: 'invalid harness session id'})
