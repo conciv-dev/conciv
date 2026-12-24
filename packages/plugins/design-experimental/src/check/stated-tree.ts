@@ -15,6 +15,7 @@ import {
   type GapSides,
 } from '../hints/hint-reader.js'
 import type {Declaration} from '../model/declaration.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {castPlaces, type CssomNode, type DomNode, type FomNode, type FomShadow, type Measured} from '../model/nodes.js'
@@ -525,13 +526,27 @@ const statedInsets = (compared: Compared): readonly Stated[] => {
   })
 }
 
+const pairedEdges = (mapping: Mapping): readonly Edge[] =>
+  mapping.edges.filter((edge) => {
+    if (edge.kind !== 'fom-dom') return false
+    const standing = mapping.at(edgeStanding(edge))
+    return standing !== null && PAIRED.includes(standing.state)
+  })
+
+const readAnchors = (paired: readonly Edge[]): ReadonlyMap<string, string> =>
+  new Map(paired.filter(anchorsItsPair).map((edge): [string, string] => [edge.right.key, edge.left.key]))
+
+const APART = '\u0000'
+
+const partProperty = (input: {readonly property: string; readonly design: string}): string =>
+  `${input.property}${APART}${input.design}`
+
 export const readStated = (reading: StatedReading): StatedTree => {
   const designParents = readParents(reading.design)
   const pageParents = readParents(reading.page.dom)
-  const stated = reading.mapping.edges.flatMap((edge): readonly Stated[] => {
-    if (edge.kind !== 'fom-dom') return []
-    const standing = reading.mapping.at(edgeStanding(edge))
-    if (standing === null || !PAIRED.includes(standing.state)) return []
+  const paired = pairedEdges(reading.mapping)
+  const anchors = readAnchors(paired)
+  const stated = paired.flatMap((edge): readonly Stated[] => {
     const node = reading.design.byKey[edge.left.key]
     const dom = reading.page.dom.byKey[edge.right.key]
     if (node === undefined || dom === undefined) return []
@@ -590,10 +605,35 @@ export const readStated = (reading: StatedReading): StatedTree => {
   const byPage: Record<string, Record<string, Stated>> = {}
   for (const one of stated) {
     const held = byPage[one.page.key] ?? {}
-    held[one.property] = one
+    const states =
+      anchors.get(one.page.key) === one.design.key
+        ? one.property
+        : partProperty({property: one.property, design: one.design.key})
+    held[states] = one
     byPage[one.page.key] = held
   }
   return {byPage}
+}
+
+type Asked = {
+  readonly stated: StatedTree
+  readonly key: string
+  readonly property: string
+  readonly design: string
+}
+
+const statedProperty = (input: Asked): string | null => {
+  const held = input.stated.byPage[input.key]
+  const part = partProperty({property: input.property, design: input.design})
+  if (held?.[part] !== undefined) return part
+  const one = held?.[input.property]
+  if (one === undefined) return input.property
+  return one.design.key === input.design ? input.property : null
+}
+
+const statedAt = (input: Asked): Stated | null => {
+  const property = statedProperty(input)
+  return property === null ? null : (input.stated.byPage[input.key]?.[property] ?? null)
 }
 
 export type Agreements = Readonly<Record<string, Readonly<Record<string, Agreement>>>>
@@ -610,39 +650,38 @@ const FILLED_SHARE = 'filled-share'
 
 export type Shares = {readonly design: number; readonly page: number}
 
-export const shareAt = (input: {readonly stated: StatedTree; readonly key: string}): Shares | null =>
-  input.stated.byPage[input.key]?.[FILLED_SHARE]?.share ?? null
+export const shareAt = (input: {
+  readonly stated: StatedTree
+  readonly key: string
+  readonly design: string
+}): Shares | null => statedAt({...input, property: FILLED_SHARE})?.share ?? null
 
 export type Lengths = {readonly design: number; readonly page: number; readonly read: Read}
 
 export type DesignLength = {readonly px: number; readonly read: Read}
 
-export const designLengthAt = (input: {
-  readonly stated: StatedTree
-  readonly key: string
-  readonly property: string
-}): DesignLength | null => {
-  const one = input.stated.byPage[input.key]?.[input.property]
-  if (one === undefined) return null
+export const designLengthAt = (input: Asked): DesignLength | null => {
+  const one = statedAt(input)
+  if (one === null) return null
   if (one.size !== null) return {px: one.size.design, read: one.size.read}
   if (one.inset !== null) return {px: one.inset.design.around, read: DECLARED}
   if (one.spacing !== null) return {px: one.spacing.design.inside, read: MEASURED}
   return null
 }
 
-export const keepsItsSmallestChild = (input: {readonly stated: StatedTree; readonly key: string}): boolean => {
-  const one = input.stated.byPage[input.key]?.[SMALLEST_CHILD_WIDTH]
-  if (one === undefined || one.size === null) return true
+export const keepsItsSmallestChild = (input: {
+  readonly stated: StatedTree
+  readonly key: string
+  readonly design: string
+}): boolean => {
+  const one = statedAt({...input, property: SMALLEST_CHILD_WIDTH})
+  if (one === null || one.size === null) return true
   return one.size.page >= one.size.design
 }
 
-export const lengthAt = (input: {
-  readonly stated: StatedTree
-  readonly key: string
-  readonly property: string
-}): Lengths | null => {
-  const one = input.stated.byPage[input.key]?.[input.property]
-  if (one === undefined) return null
+export const lengthAt = (input: Asked): Lengths | null => {
+  const one = statedAt(input)
+  if (one === null) return null
   if (one.inset !== null) return {design: one.inset.design.around, page: one.inset.page.around, read: DECLARED}
   if (one.spacing !== null) return {design: one.spacing.design.inside, page: one.spacing.page.inside, read: MEASURED}
   return null
@@ -653,3 +692,8 @@ export const agreementAt = (input: {
   readonly key: string
   readonly property: string
 }): Agreement => input.agreements[input.key]?.[input.property] ?? UNSTATED
+
+export const agreementStatedAt = (input: Asked & {readonly agreements: Agreements}): Agreement => {
+  const property = statedProperty(input)
+  return property === null ? UNSTATED : agreementAt({agreements: input.agreements, key: input.key, property})
+}

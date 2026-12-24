@@ -361,9 +361,11 @@ const bounded = (node: FigmaNode): FigmaNode | null => {
   return null
 }
 
+const NAMES_NO_NODE = ''
+
 export const pickFrame = (document: FigmaNodesDocument, node: string): FigmaNode | null => {
   const entries = Object.entries(document.nodes).flatMap(([id, entry]) => (entry === null ? [] : [{id, entry}]))
-  const chosen = entries.find((entry) => entry.id === node) ?? entries[0]
+  const chosen = node === NAMES_NO_NODE ? entries[0] : entries.find((entry) => entry.id === node)
   return chosen === undefined ? null : bounded(chosen.entry.document)
 }
 
@@ -375,15 +377,20 @@ export const readFomTree = (frame: FigmaNode): Tree<FomNode> => {
   return {root, byKey}
 }
 
+type Missing = {readonly facts: ReadonlySet<UnreadFact>; readonly nodes: ReadonlySet<string> | null}
+
+const cameUpShortAt = (missing: Missing, key: string): boolean => missing.nodes === null || missing.nodes.has(key)
+
 const filledNode = (
   live: FomNode,
   stored: Readonly<Record<string, FomNode>>,
-  facts: ReadonlySet<UnreadFact>,
+  missing: Missing,
   byKey: Record<string, FomNode>,
 ): FomNode => {
-  const children = live.children.map((child) => filledNode(child, stored, facts, byKey))
+  const children = live.children.map((child) => filledNode(child, stored, missing, byKey))
   const held = stored[live.key]
-  const read = (fact: UnreadFact): FomNode => (held !== undefined && facts.has(fact) ? held : live)
+  const short = cameUpShortAt(missing, live.key)
+  const read = (fact: UnreadFact): FomNode => (held !== undefined && short && missing.facts.has(fact) ? held : live)
   const said = read('text')
   const painted = read('fills')
   const laid = read('autoLayout')
@@ -410,12 +417,19 @@ const filledNode = (
   return built
 }
 
+export const FACTS_THE_STORE_SUPPLIES: readonly UnreadFact[] = ['text', 'fills', 'autoLayout']
+
 export const readFilledTree = (input: {
   readonly live: Tree<FomNode>
   readonly stored: Tree<FomNode>
   readonly facts: readonly UnreadFact[]
+  readonly nodes?: readonly string[]
 }): Tree<FomNode> => {
   const byKey: Record<string, FomNode> = {}
-  const root = filledNode(input.live.root, input.stored.byKey, new Set(input.facts), byKey)
+  const missing: Missing = {
+    facts: new Set(input.facts),
+    nodes: input.nodes === undefined ? null : new Set(input.nodes),
+  }
+  const root = filledNode(input.live.root, input.stored.byKey, missing, byKey)
   return {root, byKey}
 }
