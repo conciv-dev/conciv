@@ -209,7 +209,7 @@ const statesMedia = (node: FomNode): boolean => node.kind === 'image' || readIma
 
 const NOTHING_ASKED = 0
 
-export const readSmallestGap = (sides: readonly Span[]): number | null => {
+const readSmallestGap = (sides: readonly Span[]): number | null => {
   const ordered = sides.toSorted((left, right) => left.start - right.start)
   const gaps = ordered.flatMap((side, at) => {
     const previous = ordered[at - 1]
@@ -409,59 +409,94 @@ const BOTH_AXES: readonly Axis[] = ['row', 'column']
 
 const axesTheLayoutSpans = (layout: AutoLayout): readonly Axis[] => (layout.wrap ? BOTH_AXES : [layout.axis])
 
-export const readDeclaredGap = (input: {
+export const readDeclaredGap = (input: {readonly style: CssomNode | null; readonly axis: Axis}): number | null => {
+  const value = input.style?.properties[GAP_OF_AXIS[input.axis]]
+  return value === undefined ? null : readLengthPx(value)
+}
+
+export const laidOutGap = (node: {readonly children: readonly {readonly box: Box}[]}, axis: Axis): number | null =>
+  readSmallestGap(node.children.map((child) => along(child.box, axis)))
+
+const distributesItsChildren = (layout: AutoLayout): boolean =>
+  layout.justify === 'between' || layout.justify === 'around'
+
+export type GapSides = {readonly design: number; readonly page: number; readonly axis: Axis}
+
+const apartBy = (sides: GapSides): number => Math.abs(sides.design - sides.page)
+
+const gapSidesOn = (input: {
+  readonly node: FomNode
+  readonly dom: DomNode
   readonly style: CssomNode | null
   readonly layout: AutoLayout
-  readonly stated: number
-}): number | null => {
-  const properties = input.style?.properties
-  if (properties === undefined) return null
-  const declared = axesTheLayoutSpans(input.layout).flatMap((axis): readonly number[] => {
-    const value = properties[GAP_OF_AXIS[axis]]
-    const px = value === undefined ? null : readLengthPx(value)
-    return px === null ? [] : [px]
+  readonly axis: Axis
+}): GapSides | null => {
+  const {axis} = input
+  const stated = axis === input.layout.axis ? input.layout.gap : null
+  const declared = stated === null ? null : readDeclaredGap({style: input.style, axis})
+  if (stated !== null && declared !== null) return {design: stated, page: declared, axis}
+  const laid = laidOutGap(input.dom, axis)
+  if (laid === null) return null
+  const keeps = stated !== null && !distributesItsChildren(input.layout)
+  const design = keeps ? stated : laidOutGap(input.node, axis)
+  return design === null ? null : {design, page: laid, axis}
+}
+
+export const readGapSides = (input: {
+  readonly node: FomNode
+  readonly dom: DomNode
+  readonly style: CssomNode | null
+  readonly axis: Axis
+}): GapSides | null => {
+  const layout = input.node.autoLayout
+  if (layout === null) {
+    const laid = laidOutGap(input.dom, input.axis)
+    const design = laidOutGap(input.node, input.axis)
+    return laid === null || design === null ? null : {design, page: laid, axis: input.axis}
+  }
+  const read = axesTheLayoutSpans(layout).flatMap((axis): readonly GapSides[] => {
+    const sides = gapSidesOn({...input, layout, axis})
+    return sides === null ? [] : [sides]
   })
-  const [first, ...rest] = declared
+  const [first, ...rest] = read
   if (first === undefined) return null
-  const apart = (px: number): number => Math.abs(px - input.stated)
-  return rest.reduce((held, px) => (apart(px) > apart(held) ? px : held), first)
+  return rest.reduce((held, sides) => (apartBy(sides) > apartBy(held) ? sides : held), first)
 }
 
 const readGap = (input: {
   readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
+  readonly node: FomNode
+  readonly dom: DomNode
   readonly layout: AutoLayout
   readonly children: readonly Placed[]
   readonly parentGap: number | null
   readonly style: CssomNode | null
 }): readonly Hint[] => {
-  const wanted = input.layout.gap
-  if (wanted === null || input.children.length < EDGES) return []
-  const observed =
-    readDeclaredGap({style: input.style, layout: input.layout, stated: wanted}) ??
-    readSmallestGap(input.children.map((child) => along(child.dom.box, input.layout.axis)))
-  if (observed !== null && Math.abs(observed - wanted) <= lengthPx) return []
-  const axis = input.layout.wrap ? 'both' : input.layout.axis
+  if (input.layout.gap === null || input.children.length < EDGES) return []
+  const sides = readGapSides({node: input.node, dom: input.dom, style: input.style, axis: input.layout.axis})
+  if (sides === null) return []
+  if (Math.abs(sides.page - sides.design) <= lengthPx) return []
   const statesAGap = (amount: Spaced): readonly Hint[] => {
-    const gap: Gap = {kind: 'gap', target: input.target, design: input.design, amount, axis}
+    const gap: Gap = {kind: 'gap', target: input.target, design: input.design, amount, axis: sides.axis}
     return [gap]
   }
-  if (wanted === NO_LENGTH) return statesAGap(ABSENT)
-  const property = input.layout.axis === 'row' ? 'column-gap' : 'row-gap'
+  if (sides.design === NO_LENGTH) return statesAGap(ABSENT)
+  const value = {property: GAP_OF_AXIS[sides.axis], px: sides.design}
   const amounted = readAmounted({
     resolved: input.reading.resolver.resolve({
-      value: {property, px: wanted},
+      value,
       dialect: input.reading.dialect,
       unit: input.reading.unit,
       element: input.style,
     }),
-    value: {property, px: wanted},
+    value,
     target: input.target,
     design: input.design,
   })
   if (amounted === null) return []
-  const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - wanted) <= lengthPx
+  const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - sides.design) <= lengthPx
   if ('escape' in amounted && !sharesItsParentsGap) return [amounted.escape]
   return statesAGap('escape' in amounted ? 'equal' : amounted.amount)
 }
@@ -1574,6 +1609,8 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               reading,
               target,
               design,
+              node,
+              dom,
               layout,
               children,
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
