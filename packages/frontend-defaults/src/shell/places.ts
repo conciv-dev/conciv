@@ -81,7 +81,7 @@ export function usePlaces(props: {
     return [...views, ...settings]
   })
   return {
-    items: () => places().map((place) => place.item),
-    current: () => places().findLast((place) => place.open())?.item,
+    items: () => places().map((entry) => entry.item),
+    current: () => places().findLast((entry) => entry.open())?.item,
   }
 }

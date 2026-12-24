@@ -458,7 +458,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
   const madeApp = Promise.withResolvers<MadeApp>()
   madeApp.promise.catch(() => {})
   const {port, close, restoreRecord} = await servePort(
-    (request, env) => madeApp.promise.then((made) => made.fetch(request, env)),
+    (request, fetchEnv) => madeApp.promise.then((made) => made.fetch(request, fetchEnv)),
     opts.port,
     {file: paths.server, token: agentToken},
     earlyRuntime,

@@ -468,7 +468,7 @@ function partitionResults<T, A, E>(items: readonly T[], check: (item: T) => Resu
 function sandboxWrapper(name: string): Result.Result<string, EvlogError> {
   return Result.try({
     try: () => {
-      new Script(`async function ${CODE_MODE_EXTERNAL_PREFIX}${name}(input) {}`)
+      void new Script(`async function ${CODE_MODE_EXTERNAL_PREFIX}${name}(input) {}`)
       return name
     },
     catch: (cause) => aiErrors.TOOL_NOT_BINDABLE({tool: name, reason: failureText(cause)}),

@@ -109,9 +109,9 @@ function engineOn(handle: EngineHandle, options: EngineStart): Engine {
     },
     outside: (agent = {}) => ({
       describe: () => commands.concivOutsideDescribe(id, agent),
-      discover: (toolNames, options) => commands.concivOutsideDiscover(id, agent, toolNames, options),
-      call: (name, input, options) => commands.concivOutsideCall(id, agent, name, input, options),
-      execute: (typescriptCode, options) => commands.concivOutsideExecute(id, agent, typescriptCode, options),
+      discover: (toolNames, callOptions) => commands.concivOutsideDiscover(id, agent, toolNames, callOptions),
+      call: (name, input, callOptions) => commands.concivOutsideCall(id, agent, name, input, callOptions),
+      execute: (typescriptCode, callOptions) => commands.concivOutsideExecute(id, agent, typescriptCode, callOptions),
       wait: (jobs) => commands.concivOutsideWait(id, agent, jobs),
       tabs: () => commands.concivOutsideTabs(id, agent),
     }),
