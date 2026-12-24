@@ -106,8 +106,12 @@ Three were considered, in this order, and the first two were dropped in conversa
   ruleset is empty and every tool that asks for a tab falls to the base `deny *` and never enters the snapshot. An
   agent calling one reads `ReferenceError: 'external_page_route' is not defined`, not the refusal below. The
   structure predates this change — it was keyed on `options.inTab` and is now keyed on `asksForTab` — and the
-  built-in `agent_*` tools, which the rules do offer, do reach the refusal. Whether a page tool should be offered
-  and refuse through `get`, or stay denied until a page exists, is a permission-boundary decision left open.
+  built-in `agent_*` tools, which the rules do offer, do reach the refusal. **Decided: a tool that asks for a tab is
+  offered whether or not a page is open, and `get` does the gatekeeping.** An unreachable tool that answers
+  `ReferenceError` is the same dead end this spec exists to remove. It widens nothing: every such tool asks for its
+  tab before it does any work (`page`'s `invoke`, `tanstack`'s `execute`, `viewport`'s `set`), so a call with no page
+  reaches `get` and is refused, and no page action becomes possible that was not before. With a page open those tools
+  stay allowed without a card, which is the "act in the page the person is looking at" rule and does not change.
 - Nothing is refused up front for want of a page. The unnamed run offers every capability; a tool that needs a page
   refuses from inside, through its own `get`. `whiteboard_canvas_export` asks inside its `png` branch and not its
   `json` branch, and the canvas tools keep asserting a room, which is the fact they actually wait on.
