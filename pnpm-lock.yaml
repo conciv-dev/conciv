@@ -4533,9 +4533,15 @@ importers:
       '@figma/rest-api-spec':
         specifier: 0.47.0
         version: 0.47.0
+      '@internal/frontend-test-utils':
+        specifier: workspace:*
+        version: link:../../frontend-test-utils
       '@internal/log':
         specifier: workspace:*
         version: link:../../log
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
