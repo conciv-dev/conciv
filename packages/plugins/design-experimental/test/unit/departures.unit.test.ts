@@ -6,7 +6,7 @@ import type {Tree} from '../../src/model/tree.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
-import {readDepartures} from '../../src/tools/departures.js'
+import {readEveryReading} from '../../src/tools/departures.js'
 import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
 
 describe('a departure that says nothing says it in its own shape', () => {
@@ -149,7 +149,7 @@ describe('a departure that says nothing says it in its own shape', () => {
     readonly pixels: Looked
     readonly dom?: Tree<DomNode> | null
   }) =>
-    readDepartures({
+    readEveryReading({
       route: ROUTE,
       revision: REVISION,
       region: REGION,

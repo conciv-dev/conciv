@@ -4,7 +4,7 @@ import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
-import {groupedByCause, readDepartures} from '../../src/tools/departures.js'
+import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked} from '../../src/tools/schemas.js'
 
 describe('the answer counts causes, and a cause carries every place it was seen', () => {
@@ -73,7 +73,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
 
   const grouped = (deltas: readonly Delta[]) =>
     groupedByCause(
-      readDepartures({
+      readEveryReading({
         route: ROUTE,
         revision: REVISION,
         region: REGION,
@@ -93,7 +93,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
   const overIntervals = (
     read: readonly {readonly interval: WidthRun; readonly width: number; readonly deltas: readonly Delta[]}[],
   ) =>
-    readDepartures({
+    readEveryReading({
       route: ROUTE,
       revision: REVISION,
       region: REGION,
@@ -165,7 +165,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
       causes.flatMap((one) => one.seen),
       'every place the node-by-node answer reported is still reported, once, so grouping joins and never reduces',
     ).toEqual(
-      readDepartures({
+      readEveryReading({
         route: ROUTE,
         revision: REVISION,
         region: REGION,
