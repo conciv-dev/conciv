@@ -1,7 +1,7 @@
-import {Effect} from 'effect'
+import {Effect, Result} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
-import {and, desc, eq, getTableColumns, inArray, isNull, lt, max, or, sql} from 'drizzle-orm'
-import {filterAsync, keyBy, mapValues, uniqBy} from 'es-toolkit'
+import {and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, max, or, sql} from 'drizzle-orm'
+import {filterAsync, keyBy, mapValues, omit, uniqBy} from 'es-toolkit'
 import {z} from 'zod'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {
@@ -17,7 +17,6 @@ import {
   HarnessSessionId as HarnessSessionIdSchema,
   isSessionId,
   PermissionRuleSchema,
-  SessionId as SessionIdSchema,
   SessionRecordSchema,
 } from '@conciv/types/chat-types'
 import type {
@@ -28,7 +27,7 @@ import type {
 } from '@conciv/types/harness-types'
 import {SessionId as SessionIdMaker} from '@conciv/protocol/schema/session-id'
 import {anchorKey, chatMetadata, chatRuns, TRANSCRIPT_NAMESPACE} from '../../db/run-schema.js'
-import {markers} from '../../db/schema.js'
+import {markers, sessionHarnesses} from '../../db/schema.js'
 import {MarkerId} from '../../marker-id.js'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
@@ -46,7 +45,26 @@ export type RowScope = RowStore & {
   ids: Maker
 }
 
-const sessionColumns = {...getTableColumns(sessions), permissions: sql<string | null>`${sessions.permissions}`}
+const openHarnessSessionId = sql<HarnessSessionId | null>`(select ${sessionHarnesses.harnessSessionId} from ${sessionHarnesses} where ${sessionHarnesses.sessionId} = ${sessions.id} and ${sessionHarnesses.endedAt} is null)`
+
+const sessionColumns = {
+  ...getTableColumns(sessions),
+  permissions: sql<string | null>`${sessions.permissions}`,
+  harnessSessionId: openHarnessSessionId,
+}
+
+const nativeKeyTarget = [sessionHarnesses.harnessKind, sessionHarnesses.cwd, sessionHarnesses.harnessSessionId]
+
+const storedRow = (record: SessionRecord) => omit(record, ['harnessSessionId'])
+
+const openHarnessRow = (record: SessionRecord, ref: NativeSessionRef) => ({
+  sessionId: record.id,
+  harnessKind: ref.harnessKind,
+  harnessSessionId: ref.nativeId,
+  cwd: ref.cwd,
+  createdAt: record.createdAt,
+  endedAt: null,
+})
 
 type StoredSessionRow = {permissions: string | null}
 
@@ -103,11 +121,12 @@ export async function rowByNativeRef(store: RowStore, ref: NativeSessionRef): Pr
     store.db
       .select(sessionColumns)
       .from(sessions)
+      .innerJoin(sessionHarnesses, eq(sessionHarnesses.sessionId, sessions.id))
       .where(
         and(
-          eq(sessions.harnessKind, ref.harnessKind),
-          eq(sessions.cwd, ref.cwd),
-          eq(sessions.harnessSessionId, ref.nativeId),
+          eq(sessionHarnesses.harnessKind, ref.harnessKind),
+          eq(sessionHarnesses.cwd, ref.cwd),
+          eq(sessionHarnesses.harnessSessionId, ref.nativeId),
         ),
       ),
   )
@@ -121,62 +140,121 @@ function freshRecord(input: FreshRowInput): SessionRecord {
   return SessionRecordSchema.parse({...input, createdAt: now, updatedAt: now})
 }
 
-async function insertBorn(scope: RowScope, record: SessionRecord): Promise<void> {
-  const born = await scope.run(
-    scope.db
-      .insert(sessions)
-      .values(record)
-      .onConflictDoNothing({target: [sessions.harnessKind, sessions.cwd, sessions.harnessSessionId]})
-      .returning({id: sessions.id}),
-  )
-  if (born.length > 0) await scope.publishCreated(record)
-}
-
 export async function createRow(scope: RowScope, input: FreshRowInput): Promise<SessionRecord> {
   const record = freshRecord(input)
-  await insertBorn(scope, record)
+  await scope.run(scope.db.insert(sessions).values(storedRow(record)))
+  await scope.publishCreated(record)
   return record
 }
 
-async function claimNativeRow(
-  scope: RowScope,
-  ref: NativeSessionRef,
-  origin: 'agent' | 'external',
-): Promise<SessionRecord> {
+type NativeClaim = {ref: NativeSessionRef; origin: 'agent' | 'external'}
+
+const CLAIM_TAKEN = 'the harness session is already claimed'
+
+async function claimNativeRow(scope: RowScope, claim: NativeClaim): Promise<SessionRecord> {
   const now = Date.now()
   const record = SessionRecordSchema.parse({
     id: SessionIdMaker.create(scope.ids),
-    harnessSessionId: ref.nativeId,
-    harnessKind: ref.harnessKind,
-    origin,
+    harnessSessionId: claim.ref.nativeId,
+    harnessKind: claim.ref.harnessKind,
+    origin: claim.origin,
     title: null,
     model: null,
     usage: null,
-    cwd: ref.cwd,
+    cwd: claim.ref.cwd,
     deletedAt: null,
     createdAt: now,
     updatedAt: now,
   })
-  await insertBorn(scope, record)
-  const settled = await rowByNativeRef(scope, ref)
-  if (settled === null) throw engineRuntimeErrors.NATIVE_ROW_VANISHED({nativeId: ref.nativeId})
+  const claimed = await scope.run(
+    Effect.result(
+      scope.db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* tx.insert(sessions).values(storedRow(record))
+          const held = yield* tx
+            .insert(sessionHarnesses)
+            .values(openHarnessRow(record, claim.ref))
+            .onConflictDoNothing({target: nativeKeyTarget})
+            .returning({sessionId: sessionHarnesses.sessionId})
+          if (held.length === 0) return yield* Effect.fail(CLAIM_TAKEN)
+        }),
+      ),
+    ),
+  )
+  if (Result.isFailure(claimed) && claimed.failure !== CLAIM_TAKEN) throw claimed.failure
+  if (Result.isSuccess(claimed)) await scope.publishCreated(record)
+  else
+    await scope.run(
+      Log.info('[core] another session claimed this harness session first, answering with the session that holds it', {
+        harnessKind: claim.ref.harnessKind,
+        nativeId: claim.ref.nativeId,
+      }),
+    )
+  const settled = await rowByNativeRef(scope, claim.ref)
+  if (settled === null) throw engineRuntimeErrors.NATIVE_ROW_VANISHED({nativeId: claim.ref.nativeId})
   return settled
 }
 
 export const nativeIdFor = async (store: RowStore, id: SessionId): Promise<HarnessSessionId | null> =>
   (await rowById(store, id))?.harnessSessionId ?? null
 
-export async function recordNativeId(
-  store: RowStore,
-  id: SessionId,
-  harnessKind: string,
-  nativeId: HarnessSessionId,
-): Promise<void> {
+type NativeRecording = {sessionId: SessionId; harnessKind: string; nativeId: HarnessSessionId}
+
+export async function recordNativeId(store: RowStore, recording: NativeRecording): Promise<void> {
+  const now = Date.now()
+  const openRow = and(eq(sessionHarnesses.sessionId, recording.sessionId), isNull(sessionHarnesses.endedAt))
+  const landed = await store.run(
+    store.db.transaction((tx) =>
+      Effect.gen(function* () {
+        const row = yield* tx
+          .select({harnessKind: sessions.harnessKind, cwd: sessions.cwd})
+          .from(sessions)
+          .where(eq(sessions.id, recording.sessionId))
+          .get()
+        if (row === undefined || row.harnessKind !== recording.harnessKind) return 'notOnThisHarness' as const
+        const open = yield* tx
+          .select({harnessSessionId: sessionHarnesses.harnessSessionId})
+          .from(sessionHarnesses)
+          .where(openRow)
+          .get()
+        if (open?.harnessSessionId === recording.nativeId) return 'recorded' as const
+        const thread = and(
+          eq(sessionHarnesses.harnessKind, recording.harnessKind),
+          eq(sessionHarnesses.cwd, row.cwd),
+          eq(sessionHarnesses.harnessSessionId, recording.nativeId),
+        )
+        const held = yield* tx
+          .select({sessionId: sessionHarnesses.sessionId})
+          .from(sessionHarnesses)
+          .where(thread)
+          .get()
+        if (held !== undefined && held.sessionId !== recording.sessionId) return 'heldElsewhere' as const
+        if (open !== undefined) yield* tx.update(sessionHarnesses).set({endedAt: now}).where(openRow)
+        if (held === undefined)
+          yield* tx.insert(sessionHarnesses).values({
+            sessionId: recording.sessionId,
+            harnessKind: recording.harnessKind,
+            harnessSessionId: recording.nativeId,
+            cwd: row.cwd,
+            createdAt: now,
+            endedAt: null,
+          })
+        else yield* tx.update(sessionHarnesses).set({endedAt: null}).where(thread)
+        yield* tx.update(sessions).set({updatedAt: now}).where(eq(sessions.id, recording.sessionId))
+        return 'recorded' as const
+      }),
+    ),
+  )
+  if (landed === 'recorded') return
+  const told = {
+    sessionId: recording.sessionId,
+    harnessKind: recording.harnessKind,
+    nativeId: recording.nativeId,
+  }
   await store.run(
-    store.db
-      .update(sessions)
-      .set({harnessSessionId: nativeId, updatedAt: Date.now()})
-      .where(and(eq(sessions.id, id), eq(sessions.harnessKind, harnessKind))),
+    landed === 'notOnThisHarness'
+      ? Log.info('[core] a harness session arrived for a session that is not on that harness, dropping it', told)
+      : Log.warn('[core] a harness session another session already holds arrived, the session keeps none open', told),
   )
 }
 
@@ -193,7 +271,11 @@ export async function ensureRow(scope: RowScope, id: SessionId): Promise<void> {
     deletedAt: null,
   })
   const born = await scope.run(
-    scope.db.insert(sessions).values(record).onConflictDoNothing({target: sessions.id}).returning({id: sessions.id}),
+    scope.db
+      .insert(sessions)
+      .values(storedRow(record))
+      .onConflictDoNothing({target: sessions.id})
+      .returning({id: sessions.id}),
   )
   if (born.length === 0) return
   await scope.publishCreated(record)
@@ -229,7 +311,7 @@ export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<
     const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId: nativeId.data}
     const wrapped = await rowByNativeRef(scope, ref)
     if (wrapped) return wrapped.deletedAt === null ? {sessionId: wrapped.id} : null
-    const claimed = await claimNativeRow(scope, ref, 'external')
+    const claimed = await claimNativeRow(scope, {ref, origin: 'external'})
     return {sessionId: claimed.id}
   }
   const latest = await latestRow(scope)
@@ -242,7 +324,7 @@ export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<
 export async function openNativeRow(scope: RowScope, ref: NativeSessionRef): Promise<{sessionId: SessionId} | null> {
   const existing = await rowByNativeRef(scope, ref)
   if (existing) return existing.deletedAt === null ? {sessionId: existing.id} : null
-  const claimed = await claimNativeRow(scope, ref, 'external')
+  const claimed = await claimNativeRow(scope, {ref, origin: 'external'})
   return {sessionId: claimed.id}
 }
 
@@ -264,11 +346,10 @@ export async function setMetadata(store: RowStore, id: SessionId, metadata: Sess
   await store.run(store.db.update(sessions).set({metadata, updatedAt: Date.now()}).where(eq(sessions.id, id)))
 }
 
-export async function ensureAgentRow(scope: RowScope, nativeId: HarnessSessionId): Promise<SessionRecord> {
-  const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId}
+export async function ensureAgentRow(scope: RowScope, ref: NativeSessionRef): Promise<SessionRecord> {
   const existing = await rowByNativeRef(scope, ref)
   if (existing) return existing
-  return claimNativeRow(scope, ref, 'agent')
+  return claimNativeRow(scope, {ref, origin: 'agent'})
 }
 
 export async function mintExternalRow(scope: RowScope): Promise<SessionId> {
@@ -295,7 +376,7 @@ export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> 
         and(
           eq(sessions.origin, 'external'),
           eq(sessions.harnessKind, scope.harnessKind),
-          isNull(sessions.harnessSessionId),
+          isNull(openHarnessSessionId),
           isNull(sessions.deletedAt),
           inArray(sessions.cwd, cwdSpellings(scope.cwd)),
         ),
@@ -320,46 +401,26 @@ export async function recordActivity(store: RowStore, sessionId: SessionId, titl
   )
 }
 
-const EARLIER_NATIVES_NAMESPACE = 'conciv.session.earlierNatives'
+type HarnessSwitch = {sessionId: SessionId; harnessKind: string; model: string | null}
 
-const EarlierNativesSchema = z.array(z.object({harnessKind: z.string(), nativeId: HarnessSessionIdSchema})).catch([])
-
-export async function switchRowHarness(
-  store: RowStore,
-  id: SessionId,
-  harnessKind: string,
-  model: string | null,
-): Promise<void> {
+export async function switchRowHarness(store: RowStore, target: HarnessSwitch): Promise<void> {
+  const now = Date.now()
   await store.run(
     store.db.transaction((tx) =>
       Effect.gen(function* () {
-        const outgoing = yield* tx
-          .select({harnessKind: sessions.harnessKind, nativeId: sessions.harnessSessionId})
-          .from(sessions)
-          .where(eq(sessions.id, id))
-          .get()
-        if (outgoing?.nativeId) {
-          const stored = yield* tx
-            .select({valueJson: chatMetadata.valueJson})
-            .from(chatMetadata)
-            .where(and(eq(chatMetadata.namespace, EARLIER_NATIVES_NAMESPACE), eq(chatMetadata.key, id)))
-            .get()
-          const valueJson = [
-            ...EarlierNativesSchema.parse(stored?.valueJson),
-            {harnessKind: outgoing.harnessKind, nativeId: outgoing.nativeId},
-          ]
-          yield* tx
-            .insert(chatMetadata)
-            .values({namespace: EARLIER_NATIVES_NAMESPACE, key: id, valueJson})
-            .onConflictDoUpdate({target: [chatMetadata.namespace, chatMetadata.key], set: {valueJson}})
-        }
+        yield* tx
+          .update(sessionHarnesses)
+          .set({endedAt: now})
+          .where(and(eq(sessionHarnesses.sessionId, target.sessionId), isNull(sessionHarnesses.endedAt)))
         yield* tx
           .update(sessions)
-          .set({harnessKind, harnessSessionId: null, model, effort: null, updatedAt: Date.now()})
-          .where(eq(sessions.id, id))
+          .set({harnessKind: target.harnessKind, model: target.model, effort: null, updatedAt: now})
+          .where(eq(sessions.id, target.sessionId))
         yield* tx
           .delete(chatMetadata)
-          .where(and(eq(chatMetadata.namespace, TRANSCRIPT_NAMESPACE), eq(chatMetadata.key, anchorKey(id))))
+          .where(
+            and(eq(chatMetadata.namespace, TRANSCRIPT_NAMESPACE), eq(chatMetadata.key, anchorKey(target.sessionId))),
+          )
       }),
     ),
   )
@@ -543,10 +604,14 @@ async function currentOwners(input: SessionListInput, natives: NativeSession[]):
     input.store.db
       .select(sessionColumns)
       .from(sessions)
+      .innerJoin(sessionHarnesses, eq(sessionHarnesses.sessionId, sessions.id))
       .where(
-        inArray(
-          sessions.harnessSessionId,
-          natives.map(({meta}) => meta.id),
+        and(
+          isNull(sessionHarnesses.endedAt),
+          inArray(
+            sessionHarnesses.harnessSessionId,
+            natives.map(({meta}) => meta.id),
+          ),
         ),
       ),
   )
@@ -558,27 +623,28 @@ async function currentOwners(input: SessionListInput, natives: NativeSession[]):
   )
 }
 
-const EarlierOwnerSchema = z.object({
-  ownerId: SessionIdSchema,
-  harnessKind: z.string(),
-  nativeId: HarnessSessionIdSchema,
-})
-
 async function earlierOwners(input: SessionListInput, natives: NativeSession[]): Promise<Map<string, SessionRecord>> {
   if (natives.length === 0) return new Map()
   const wanted = new Set(natives.map(buildNativeKey))
-  const nativeId = sql`json_extract(earlier.value, '$.nativeId')`
   const found = await input.store.run(
-    input.store.db.all(
-      sql`select ${chatMetadata.key} as ownerId, json_extract(earlier.value, '$.harnessKind') as harnessKind, ${nativeId} as nativeId from ${chatMetadata}, json_each(${chatMetadata.valueJson}) as earlier where ${eq(chatMetadata.namespace, EARLIER_NATIVES_NAMESPACE)} and ${inArray(
-        nativeId,
-        natives.map(({meta}) => meta.id),
-      )}`,
-    ),
+    input.store.db
+      .select({
+        ownerId: sessionHarnesses.sessionId,
+        harnessKind: sessionHarnesses.harnessKind,
+        nativeId: sessionHarnesses.harnessSessionId,
+      })
+      .from(sessionHarnesses)
+      .where(
+        and(
+          isNotNull(sessionHarnesses.endedAt),
+          inArray(
+            sessionHarnesses.harnessSessionId,
+            natives.map(({meta}) => meta.id),
+          ),
+        ),
+      ),
   )
-  const claims = validRows(EarlierOwnerSchema, found, 'an earlier native session claim', input.runtime).filter(
-    (claim) => wanted.has(nativeKey(claim.harnessKind, claim.nativeId)),
-  )
+  const claims = found.filter((claim) => wanted.has(nativeKey(claim.harnessKind, claim.nativeId)))
   if (claims.length === 0) return new Map()
   const ownerRows = await input.store.run(
     input.store.db

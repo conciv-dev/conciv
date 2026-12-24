@@ -2778,7 +2778,7 @@ export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
     readonly status: 409;
     readonly message: "No browser tab is open.";
     readonly why: "The call runs in a browser tab, and no page with the conciv panel is connected.";
-    readonly fix: "Ask the user to open the page with the conciv panel and wait for it to connect, then call browser_tabs.list. Repeating the call while no tab is open will not help.";
+    readonly fix: "Ask the user to open the page with the conciv panel and wait for it to connect, then list the tabs (browser_tabs.list in the chat, list_tabs over MCP). Repeating the call while no tab is open will not help.";
   };
   readonly UNKNOWN: {
     readonly status: 404;
@@ -2786,9 +2786,10 @@ export declare const tabErrors: import("evlog").ErrorCatalog<"tab", {
       tabId: string;
     }) => string;
     readonly why: "The tab id names no open browser tab.";
-    readonly fix: "Call browser_tabs.list and pass an exact returned id as tabId, or leave tabId out. Never pass an element ref as tabId.";
+    readonly fix: "List the tabs (browser_tabs.list in the chat, list_tabs over MCP) and pass an exact returned id as tabId, or leave tabId out. Never pass an element ref as tabId.";
   };
 }>;
+export declare const TABS_LIST_TOOLS: string;
 export declare const terminalKitErrors: import("evlog").ErrorCatalog<"terminal-kit", {
   readonly OUTSIDE_ROOT: {
     readonly message: "useTerminal outside <TerminalPrimitive.Root>";

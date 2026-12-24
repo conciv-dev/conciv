@@ -461,7 +461,9 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
             )
         }
         if (chat.plane.driving(input.sessionId)) return yield* Effect.fail(engineErrors.SESSION_RUNNING())
-        yield* Effect.promise(() => switchRowHarness(scope, input.sessionId, target.id, model))
+        yield* Effect.promise(() =>
+          switchRowHarness(scope, {sessionId: input.sessionId, harnessKind: target.id, model}),
+        )
         return {harnessId: target.id}
       }),
     ),

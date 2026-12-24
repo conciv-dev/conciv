@@ -1,23 +1,12 @@
 import {createEffect, type Accessor} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 
-export const SCROLL_END_THRESHOLD_PX = 1
-
-export type ReaderInput = 'untouched' | 'holding' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
-
-const READER_OWNED: ReaderInput[] = ['touched', 'holding', 'aiming-at-end']
-
 export type ReaderInputHandle = {
-  state: () => ReaderInput
-  owned: () => boolean
-  settle: () => void
-  glide: () => void
-  land: () => void
-  aim: () => void
+  holding: () => boolean
 }
 
 export type ReaderInputOptions = {
-  onInput?: () => void
+  onInput?: (event: Event) => void
   onWheel?: (event: WheelEvent, element: HTMLElement) => void
 }
 
@@ -25,22 +14,21 @@ export function createReaderInput(
   scrollElement: Accessor<HTMLElement | undefined>,
   options?: ReaderInputOptions,
 ): ReaderInputHandle {
-  let input: ReaderInput = 'untouched'
+  let held = false
 
-  const hold = (): void => {
-    options?.onInput?.()
-    input = 'holding'
+  const note = (event: Event): void => {
+    options?.onInput?.(event)
+  }
+  const hold = (event: Event): void => {
+    note(event)
+    held = true
   }
   const release = (): void => {
-    if (input === 'holding') input = 'touched'
-  }
-  const note = (): void => {
-    options?.onInput?.()
-    if (input !== 'holding') input = 'touched'
+    held = false
   }
   const noteWheel = (event: WheelEvent, element: HTMLElement): void => {
-    note()
-    if (input === 'holding') return
+    note(event)
+    if (held) return
     options?.onWheel?.(event, element)
   }
 
@@ -55,20 +43,5 @@ export function createReaderInput(
     makeEventListener(element.ownerDocument, 'pointercancel', release, {passive: true})
   })
 
-  return {
-    state: () => input,
-    owned: () => READER_OWNED.includes(input),
-    settle: () => {
-      if (input !== 'holding') input = 'untouched'
-    },
-    glide: () => {
-      if (input !== 'holding') input = 'gliding-to-end'
-    },
-    land: () => {
-      if (input === 'gliding-to-end') input = 'untouched'
-    },
-    aim: () => {
-      if (input !== 'holding') input = 'aiming-at-end'
-    },
-  }
+  return {holding: () => held}
 }

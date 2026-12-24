@@ -34,6 +34,7 @@ import {
   type PageCaptureBundle,
   type SessionCaptures,
 } from '@conciv/protocol/page'
+import {TABS_LIST_TOOLS} from '@conciv/errors'
 import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
 import {ACCESS, disconnectedBeforeDispatch} from './machine.js'
 import {PageQueue} from './queue.js'
@@ -142,18 +143,17 @@ function workName(action: Work): string {
 
 function disconnectedAfterDispatch() {
   return Tool.toolError({
-    message:
-      '[page.disconnected] The page connection closed; the action may already have run. Call browser_tabs.list once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.',
+    message: `[page.disconnected] The page connection closed; the action may already have run. List the tabs ${TABS_LIST_TOOLS} once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.`,
   })
 }
 
 function dispatchFailed(action: Work, error: unknown) {
-  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and call browser_tabs.list before deciding whether to retry.`
+  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and list the tabs ${TABS_LIST_TOOLS} before deciding whether to retry.`
   return Tool.toolError({message, metadata: {code: 'not_dispatched', message}, error})
 }
 
 function timedOut(action: Work, timeoutMs: number) {
-  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. Call browser_tabs.list and inspect the page before you repeat a changing action.`
+  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. List the tabs ${TABS_LIST_TOOLS} and inspect the page before you repeat a changing action.`
   return Tool.toolError({message, metadata: {code: 'timeout', message}})
 }
 

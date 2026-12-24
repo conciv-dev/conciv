@@ -1,0 +1,1 @@
+export const SCROLL_END_THRESHOLD_PX = 1

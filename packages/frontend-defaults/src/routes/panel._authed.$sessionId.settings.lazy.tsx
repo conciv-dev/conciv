@@ -22,6 +22,7 @@ import {Icon} from '@conciv/ui-kit-chat'
 import {Route as SettingsRoute} from './panel._authed.$sessionId.settings'
 import {CHAT_INSET_END} from '../pane/inset-classes.js'
 import {useRpc} from '../app/engine-provider.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const SCOPE = 'min-h-11 px-1.5'
@@ -69,6 +70,7 @@ function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
 function SettingsLayout(): JSX.Element {
   const params = Route.useParams()
   const router = useRouter()
+  const {navigate} = useWidgetAddress('settings')
   const openedPage = useMatch({
     from: '/panel/_authed/$sessionId/settings/plugins/$page',
     shouldThrow: false,
@@ -109,10 +111,9 @@ function SettingsLayout(): JSX.Element {
   const current = () => tabs().find((tab) => tab.selected())?.id ?? 'general'
   const select = (id: string) => {
     const tab = tabs().find((candidate) => candidate.id === id)
-    if (tab) void router.navigate(tab.link)
+    if (tab) navigate(tab.link)
   }
-  const changeScope = (scope: SettingsScope) =>
-    void router.navigate({to: '.', search: (previous) => ({...previous, scope})})
+  const changeScope = (scope: SettingsScope) => navigate({to: '.', search: (previous) => ({...previous, scope})})
   return (
     <div class={PAGE}>
       <SettingsHeader

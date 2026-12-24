@@ -7,10 +7,11 @@ import {ORPCError} from '@orpc/client'
 
 export const Route = createFileRoute('/quick')({
   validateSearch: quickSearchSchema,
-  search: {middlewares: [retainSearchParams(['from']), stripSearchParams(['open'])]},
+  staticData: {shell: 'quick'},
+  search: {middlewares: [retainSearchParams(['from']), stripSearchParams({open: false})]},
   beforeLoad: async (input) => {
-    if (input.search.open === true)
-      throw redirect({state: SYSTEM_MOVE, replace: true, to: '/quick', search: {...input.search, open: undefined}})
+    if (input.search.open)
+      throw redirect({state: SYSTEM_MOVE, replace: true, to: '/quick', search: {...input.search, open: false}})
     if (!input.context.conciv.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})
     await ensureLoggedIn(input)
     const panes = input.search.panes.filter((id) => !input.context.conciv.sessions.deleted(id))

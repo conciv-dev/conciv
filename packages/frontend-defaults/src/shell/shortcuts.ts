@@ -6,23 +6,25 @@ import {usePreferences, useSettings} from '../app/preferences-provider.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {usePlacement} from './placement.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 export function createShellShortcuts(): void {
   const panel = usePanel()
   const placement = usePlacement()
   const platform = usePlatform()
   const router = useRouter()
+  const {navigate} = useWidgetAddress('shortcuts')
   const settings = useSettings()
   const preferences = usePreferences()
   const onQuick = () => router.latestLocation.pathname === '/quick'
-  const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
+  const leaveQuick = () => navigate(latestQuickExitOptions(router))
   const switchQuick = () => {
     const revealed = settings.surface === 'dock' && revealDock(platform)
     if (onQuick()) {
       if (!revealed) leaveQuick()
       return
     }
-    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: router.latestLocation.href}})
+    navigate({to: '/quick', search: {panes: [], focus: 0, open: false, from: router.latestLocation.href}})
   }
   createHotkeys(() => [
     ...preferences

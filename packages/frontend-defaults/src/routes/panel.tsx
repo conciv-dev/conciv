@@ -1,5 +1,5 @@
-import {Outlet, createFileRoute, useRouter} from '@tanstack/solid-router'
-import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
+import {Outlet, createFileRoute} from '@tanstack/solid-router'
+import {Show, createMemo, onCleanup, type JSX, type ParentProps} from 'solid-js'
 import {useSettings} from '../app/preferences-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePanel} from '../lib/panel.js'
@@ -20,6 +20,7 @@ import {
   panelStyle,
   type PanelLook,
 } from '../shell/panel/place.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 function PluginServerCover(props: ParentProps) {
   const servers = usePluginServers()
@@ -66,19 +67,19 @@ function PanelLayout(): JSX.Element {
   const layers = useLayers()
   const panel = usePanel()
   const place = usePlacement()
-  const open = Route.useSearch({select: (search) => search.open ?? false})
+  const open = Route.useSearch({select: (search) => search.open})
   const docked = useSettings().surface === 'dock'
   const look = (): PanelLook => {
     if (docked) return 'fill'
     return place.sheet() ? 'sheet' : 'float'
   }
   usePanelMotion({open, panel: place.element, morphing: place.morphing})
-  const router = useRouter()
+  const {navigate} = useWidgetAddress('panel-escape')
   const exitSettings = useSettingsExitLink()
   const escape = leaveOnEscape(() => {
     if (!open()) return
     const settings = exitSettings()
-    if (settings) return void router.navigate(settings)
+    if (settings) return navigate(settings)
     void panel.verbs.close()
   })
 
@@ -95,7 +96,10 @@ function PanelLayout(): JSX.Element {
           inert={layers.anyHiding()}
           aria-hidden={layers.anyHiding() || undefined}
           style={panelStyle({place, look: look()})}
-          ref={place.frame}
+          ref={(element) => {
+            place.frame(element)
+            onCleanup(() => place.frame(undefined))
+          }}
           role="dialog"
           tabindex={-1}
           aria-label="conciv chat agent"

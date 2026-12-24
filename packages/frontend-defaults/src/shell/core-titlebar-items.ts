@@ -44,7 +44,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
     icon: 'eye',
     tone: 'warning',
     run: () =>
-      void router.navigate({
+      router.navigate({
         to: '/panel/$sessionId/settings/advanced',
         params: {sessionId: sessionId()},
         search: {from: returnView()},
@@ -61,7 +61,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
       icon: 'lock',
       tone: 'warning',
       description: 'Log in',
-      run: () => void router.navigate(loginLink(sessionId(), view())),
+      run: () => router.navigate(loginLink(sessionId(), view())),
     }
   })
   const outdated = createMemo(() => engineVersion.isSuccess && engineOlderThanWidget(engineVersion.data))

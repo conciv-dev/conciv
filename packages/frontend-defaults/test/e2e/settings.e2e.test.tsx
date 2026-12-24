@@ -374,7 +374,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, closes the panel with a page click, which leaves no open in the address while opening puts open=true there, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
@@ -398,6 +398,19 @@ describe('the general settings change the panel', () => {
     expect(screen.queryByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', {name: 'Position'})).not.toBeInTheDocument()
 
+    await browserUserEvent.keyboard('{ControlOrMeta>}.{/ControlOrMeta}')
+    await expect.element(panel).not.toBeVisible()
+    await browserUserEvent.keyboard('{ControlOrMeta>}.{/ControlOrMeta}')
+    await expect.element(panel).toBeVisible()
+    const outsideClickSwitch = screen.getByRole('switch', {name: 'Close on outside click'})
+    outsideClickSwitch.focus()
+    const otherClient = createORPCClient<EngineClient>(engine.connect().link)
+    await otherClient.settings.set({scope: 'project', namespace: 'conciv', key: 'launcher', value: 'mascot'})
+    await expect.element(page.getByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    await expect.element(page.getByRole('switch', {name: 'Close on outside click'})).toHaveFocus()
+    await otherClient.settings.set({scope: 'project', namespace: 'conciv', key: 'launcher', value: 'hidden'})
+    await expect.element(page.getByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
+
     await user.click(screen.getByRole('combobox', {name: 'Launcher'}))
     await user.click(await screen.findByRole('option', {name: 'Mascot'}))
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
@@ -419,9 +432,11 @@ describe('the general settings change the panel', () => {
 
     render(() => <p>The host page</p>)
     render(() => <input aria-label="A host field" />)
+    expect(new URLSearchParams(history.location.search).get('open')).toBe('true')
     await user.click(screen.getByText('The host page'))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+    expect(new URLSearchParams(history.location.search).has('open')).toBe(false)
 
     const hostField = screen.getByRole('textbox', {name: 'A host field'})
     hostField.focus()
@@ -433,8 +448,18 @@ describe('the general settings change the panel', () => {
     await expect.element(panel).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
     await expect.element(panel).not.toBeVisible()
-    expect(screen.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
-    expect(hostField).not.toHaveFocus()
+    await expect.element(hostField).toHaveFocus()
+    expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
+
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(panel).toBeVisible()
+    await user.click(screen.getByText('The host page'))
+    await expect.element(panel).not.toBeVisible()
+    history.push('/panel?open=true')
+    await expect.element(panel).toBeVisible()
+    history.back()
+    await expect.element(panel).not.toBeVisible()
+    await expect.element(hostField).toHaveFocus()
 
     const closed = Promise.withResolvers<string>()
     const unsubscribe = history.subscribe(({location}) => {
@@ -447,6 +472,7 @@ describe('the general settings change the panel', () => {
     unsubscribe()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+
     cleanup()
 
     await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel?open=true']})})
@@ -499,12 +525,18 @@ describe('the general settings change the panel', () => {
     cleanup()
 
     await mountShell({
-      engine: shellEngine(createFakeEngine({handlers: {settings: {all: () => new Promise<never>(() => {})}}})),
+      engine: shellEngine(createFakeEngine({handlers: {settings: {changes: () => new Promise<never>(() => {})}}})),
       settings: {launcher: 'native', defaultOpen: true},
       initialEntries: ['/'],
     })
 
-    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    const openedWithoutPreferences = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await pressSettings(user)
+    expect(await within(openedWithoutPreferences).findByRole('progressbar')).toBeVisible()
+    expect(screen.queryByRole('combobox', {name: 'Launcher'})).not.toBeInTheDocument()
+    expect(openedWithoutPreferences).toBeVisible()
+    expect(screen.queryByRole('combobox', {name: 'Launcher'})).not.toBeInTheDocument()
+    expect(openedWithoutPreferences).toBeVisible()
   })
 })
 

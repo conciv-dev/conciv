@@ -25,6 +25,7 @@ import type {HarnessAdapter} from '@conciv/harness'
 import {sameCwd} from '@conciv/harness/cwd'
 import {pageAfter} from '@conciv/harness/page'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
+import {sessionHarnesses} from '../../db/schema.js'
 import type {ConcivDb} from '../../db/connection.js'
 import type {EngineRuntime} from '../lib/logging.js'
 import type {SessionsChange} from '@conciv/protocol'
@@ -163,7 +164,7 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       const walked = await listedSessions(source.history, scope)
       const unscoped = scoped === null ? {kept: walked, folders: {}} : await keepUnscoped(walked, scoped, {})
       const metas = unscoped.kept
-      const titles = await rowTitles(deps.db, source.harness.id, metas, deps.runtime)
+      const titles = await rowTitles(deps.db, {harnessKind: source.harness.id, metas, runtime: deps.runtime})
       const states = keyBy(await statesOwned(unscoped.folders), (row) => row.id)
       const listed = metas.map((meta): Listed => {
         const id = formatDocumentId(source.harness.id, meta.id)
@@ -385,30 +386,26 @@ async function listedSessions(history: HarnessHistory, scope: HarnessListScope):
   return walk(null)
 }
 
-async function rowTitles(
-  db: ConcivDb,
-  harnessKind: string,
-  metas: HarnessSessionMeta[],
-  runtime: EngineRuntime,
-): Promise<ReadonlyMap<string, string>> {
-  const rows = await runtime.runInCurrentUnit(
+type TitledThreads = {harnessKind: string; metas: HarnessSessionMeta[]; runtime: EngineRuntime}
+
+async function rowTitles(db: ConcivDb, threads: TitledThreads): Promise<ReadonlyMap<string, string>> {
+  const rows = await threads.runtime.runInCurrentUnit(
     db
-      .select({nativeId: sessions.harnessSessionId, title: sessions.title})
-      .from(sessions)
+      .select({nativeId: sessionHarnesses.harnessSessionId, title: sessions.title})
+      .from(sessionHarnesses)
+      .innerJoin(sessions, eq(sessions.id, sessionHarnesses.sessionId))
       .where(
         and(
-          eq(sessions.harnessKind, harnessKind),
+          eq(sessionHarnesses.harnessKind, threads.harnessKind),
           isNotNull(sessions.title),
           inArray(
-            sessions.harnessSessionId,
-            metas.map((meta) => meta.id),
+            sessionHarnesses.harnessSessionId,
+            threads.metas.map((meta) => meta.id),
           ),
         ),
       ),
   )
-  return new Map(
-    rows.flatMap((row) => (row.nativeId !== null && row.title !== null ? [[row.nativeId, row.title]] : [])),
-  )
+  return new Map(rows.flatMap((row) => (row.title === null ? [] : [[row.nativeId, row.title]])))
 }
 
 function sameListing(current: IndexState | undefined, entry: Listed): boolean {
