@@ -15,6 +15,7 @@ import {
 } from '@conciv/protocol/ui-agent'
 import {BrowserTabId, type SessionId} from '@conciv/types/chat-types'
 import {TAB_ID_DESCRIPTION} from '@conciv/backend-app-api/core/tab'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {z} from 'zod'
 import {agentErrors, permissionErrors, toolErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
@@ -339,15 +340,14 @@ export const Plugin = {
       tool,
       request,
       context,
-      tabId,
+      tab,
     }: {
       tool: string
       request: AgentRequest
       context: Tool.Context
-      tabId: BrowserTabId | undefined
+      tab: BrowserTab
     }) =>
       Effect.gen(function* () {
-        const tab = yield* context.tab.get(tabId)
         const call: PendingCall = {
           requestId: crypto.randomUUID(),
           tabId: tab.id,
@@ -385,14 +385,14 @@ export const Plugin = {
       tool,
       request,
       context,
-      tabId,
+      tab,
     }: {
       tool: string
       request: AgentRequest
       context: Tool.Context
-      tabId: BrowserTabId | undefined
+      tab: BrowserTab
     }) =>
-      exchange({tool, request, context, tabId}).pipe(
+      exchange({tool, request, context, tab}).pipe(
         Effect.timed,
         Effect.tap(([duration, answer]) =>
           Log.info('[agent] tool call', {
@@ -421,11 +421,12 @@ export const Plugin = {
         const {tabId, ...asked} = named.data
         const invalid = tool === 'act' ? malformed(asked) : undefined
         if (invalid !== undefined) return yield* catalogFailure(agentErrors.MALFORMED({explanation: invalid.message}))
+        const tab = yield* context.tab.get(tabId)
         const caller = callerKey(context)
         if (tool !== 'snapshot') yield* remember({caller, callId: context.id})
         const own = (yield* Ref.get(ownCalls)).get(caller) ?? []
         const request = yield* readRequest({name: tool, input: asked, callId: context.id, own})
-        return yield* run({tool, request, context, tabId})
+        return yield* run({tool, request, context, tab})
       })
 
     yield* ctx.tool
