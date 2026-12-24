@@ -393,11 +393,11 @@ describe('the words a design states are read against the words the page renders'
       {honoured: 'violated', observed: 'Nothing like what it said', pair: {left: {key: '0:2'}}},
     ])
 
-    const transformed = read({says: 'Julia Huang', case: 'upper', renders: 'julia huang'})
+    const transformed = read({says: 'Julia Huang', case: 'upper', renders: 'JULIA HUANG'})
 
     expect(
       transformed.hints,
-      'the design states the case the page renders through a transform of its own, so the two agree',
+      'the design states a case for these words and the page renders them in it through a transform of its own, so the two agree on the words and the case is no departure',
     ).toEqual([])
     expect(transformed.deltas).toEqual([])
 

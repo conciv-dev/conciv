@@ -198,14 +198,16 @@ export const establishIntervals = async (input: {
   return {intervals, probes: taken.count, unestablished}
 }
 
-const readingWidth = (input: {
+const readingWidths = (input: {
   readonly interval: WidthRun
   readonly asked: readonly number[]
   readonly live: number
-}): number => {
+}): readonly number[] => {
   const {from, to} = input.interval
   const within = (width: number): boolean => width >= from && width <= to
-  return input.asked.find(within) ?? (within(input.live) ? input.live : from + Math.floor((to - from) / HALF))
+  const inside = input.asked.filter(within)
+  if (inside.length > NONE) return inside
+  return [within(input.live) ? input.live : from + Math.floor((to - from) / HALF)]
 }
 
 export const readingPlan = (input: {
@@ -214,7 +216,10 @@ export const readingPlan = (input: {
   readonly live: number
 }): readonly PlannedReading[] => {
   const wanted = new Set(input.asked)
-  return input.intervals
-    .map((interval) => ({interval, width: readingWidth({interval, asked: input.asked, live: input.live})}))
-    .toSorted((left, right) => Number(wanted.has(right.width)) - Number(wanted.has(left.width)))
+  const planned = input.intervals.flatMap((interval) =>
+    readingWidths({interval, asked: input.asked, live: input.live}).map((width) => ({interval, width})),
+  )
+  return [...new Map(planned.map((one) => [one.width, one])).values()].toSorted(
+    (left, right) => Number(wanted.has(right.width)) - Number(wanted.has(left.width)),
+  )
 }
