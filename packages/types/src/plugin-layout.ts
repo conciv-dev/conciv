@@ -32,7 +32,3 @@ export function publishedBundlerPath(artefact: BundlerArtefact): string {
 export function bundlerSpecifier(artefact: BundlerArtefact): string {
   return `./${bundlerArtefacts[artefact]}`
 }
-
-export function publishedPageHalfPaths(): readonly string[] {
-  return Object.values(pageHalfArtefacts).map((name) => `${publishedOutDir}/${name}`)
-}

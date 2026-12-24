@@ -24,5 +24,10 @@ export declare const engineArtefacts: {
   readonly rpc: 'rpc.js';
   readonly bundle: 'plugin-experimental.cjs';
 };
+export declare const pageHalfArtefacts: {
+  readonly pageHalf: 'page-half.js';
+  readonly pageHalfShared: 'page-half-shared.js';
+  readonly pageHalfInline: 'page-half.inline.js';
+};
 export declare const publishedOutDir: string;
 // #endregion

@@ -10,5 +10,6 @@ export function publishedEnginePath(_) {}
 // #region Variables
 export var bundlerArtefacts /* const */
 export var engineArtefacts /* const */
+export var pageHalfArtefacts /* const */
 export var publishedOutDir /* const */
 // #endregion

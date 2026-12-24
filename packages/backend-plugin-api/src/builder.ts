@@ -19,11 +19,13 @@ import {
 } from './split/analyse.js'
 import type {Lang} from './split/lang.js'
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
-import {bundlerArtefacts, bundlerSpecifier, publishedEnginePath} from '@conciv/types/plugin-layout'
+import {bundlerArtefacts, bundlerSpecifier, pageHalfArtefacts, publishedEnginePath} from '@conciv/types/plugin-layout'
 
 export interface ExperimentalOptions {
   readonly entry?: string
   readonly outFile?: string
+  readonly halvesFor?: string
+  readonly halves?: boolean
 }
 
 const provided: readonly string[] = [...pluginSharedModules, ...pluginWindowModules]
@@ -424,6 +426,18 @@ interface Engine {
   readonly file: string
 }
 
+function borrowedEngine(halvesFor: string | undefined): Engine | undefined {
+  if (halvesFor === undefined) return undefined
+
+  const file = path.resolve(process.cwd(), halvesFor)
+  const code = readSource(file)
+
+  if (code === undefined)
+    throw new Error(`${halvesFor} names the definition to emit page halves for, and it is not there`)
+
+  return {code, file}
+}
+
 interface Halves {
   readonly page: string
   readonly shared: string
@@ -481,13 +495,17 @@ function dropStaleHalves(outDir: string): void {
     rmSync(halfFile(outDir, artefact), {force: true})
 }
 
-function emitHalves(context: UnpluginBuildContext, halves: Halves): void {
-  context.emitFile({type: 'asset', fileName: bundlerArtefacts.pageHalf, source: halves.page})
+function emitPageHalves(context: UnpluginBuildContext, halves: Halves): void {
+  context.emitFile({type: 'asset', fileName: pageHalfArtefacts.pageHalf, source: halves.page})
 
   if (halves.shared !== '')
-    context.emitFile({type: 'asset', fileName: bundlerArtefacts.pageHalfShared, source: halves.shared})
+    context.emitFile({type: 'asset', fileName: pageHalfArtefacts.pageHalfShared, source: halves.shared})
 
-  context.emitFile({type: 'asset', fileName: bundlerArtefacts.pageHalfInline, source: halves.inline})
+  context.emitFile({type: 'asset', fileName: pageHalfArtefacts.pageHalfInline, source: halves.inline})
+}
+
+function emitHalves(context: UnpluginBuildContext, halves: Halves): void {
+  emitPageHalves(context, halves)
   context.emitFile({type: 'asset', fileName: bundlerArtefacts.bundlerHalf, source: halves.bundler})
 }
 
@@ -627,6 +645,8 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
   const entry = path.resolve(process.cwd(), options.entry ?? DEFAULT_ENTRY)
   const outFile = path.resolve(process.cwd(), options.outFile ?? DEFAULT_OUT_FILE)
   const found: {engine: Engine | undefined} = {engine: undefined}
+  const borrowed = borrowedEngine(options.halvesFor)
+  const emits = options.halves !== false
 
   return {
     name: 'conciv-experimental',
@@ -654,14 +674,17 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
       return lifted === undefined ? undefined : {code: lifted, map: null}
     },
     async buildEnd() {
-      const root = path.resolve(path.dirname(found.engine?.file ?? entry), '..')
+      const engine = borrowed ?? found.engine
+      const root = path.resolve(path.dirname(engine?.file ?? entry), '..')
       const outDir = path.dirname(outFile)
-      const halves = found.engine === undefined ? undefined : await builtHalves({root, outDir, engine: found.engine})
+      const halves = engine === undefined || !emits ? undefined : await builtHalves({root, outDir, engine})
 
-      if (halves === undefined) dropStaleHalves(outDir)
-      else emitHalves(this, halves)
+      if (halves === undefined) {
+        if (emits) dropStaleHalves(outDir)
+      } else if (borrowed === undefined) emitHalves(this, halves)
+      else emitPageHalves(this, halves)
 
-      if (readSource(entry) === undefined) return
+      if (borrowed !== undefined || readSource(entry) === undefined) return
 
       emitBundle(this, await buildBundle({root, entry, outFile}, found.engine !== undefined), outFile)
     },

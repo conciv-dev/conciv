@@ -1,11 +1,9 @@
 import {fileURLToPath} from 'node:url'
 import {defineConfig} from 'tsdown'
-import {publishedPageHalfPaths} from '@conciv/types/plugin-layout'
+import {experimental} from '@conciv/backend-plugin-api/rolldown'
 import solid from 'unplugin-solid/rolldown'
 
-function inPagePlugin(name: string): string {
-  return fileURLToPath(new URL(name, import.meta.resolve('@internal/plugin-page/package.json')))
-}
+const pageDefinition = fileURLToPath(new URL('src/page.ts', import.meta.resolve('@internal/plugin-page/package.json')))
 
 export default defineConfig({
   entry: ['src/mount.ts'],
@@ -13,6 +11,5 @@ export default defineConfig({
   tsconfig: 'tsconfig.build.json',
   dts: {dtsOnly: true},
   deps: {neverBundle: [/\?inline$/]},
-  plugins: [solid()],
-  copy: [{from: publishedPageHalfPaths().map(inPagePlugin)}],
+  plugins: [solid(), experimental({halvesFor: pageDefinition})],
 })
