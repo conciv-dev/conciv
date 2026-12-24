@@ -121,8 +121,14 @@ describe('one entry per departure carries the hint, the verdict, the place and w
     ).toEqual({from: 'assets', route: ROUTE, revision: departure.ballots.revision})
     expect(
       asked.where,
-      'and it asks for the page node the finding was read at, because that is the node a crop is filed under',
-    ).toBe(`picturedNode == ${JSON.stringify(departure.says.answered === 'scored' ? departure.says.page.key : '')}`)
+      'and it asks for the page node the finding was read at and the region it was cut in, because that is what a crop is filed under, and a query over the node alone also answers with the crops another region of this same revision kept',
+    ).toBe(
+      `picturedNode == ${JSON.stringify(departure.says.answered === 'scored' ? departure.says.page.key : '')} && region == ${JSON.stringify(record.region.key)}`,
+    )
+    expect(
+      asked.took,
+      'this run compared no pictures, so it cut no crop at that node, and the entry says the rows its query reaches are an earlier run\u2019s of this pairing rather than shaping them like the crops this call wrote',
+    ).toBe('stored')
 
     const pictured = await Effect.runPromise(
       Effect.gen(function* behind() {
