@@ -1,0 +1,104 @@
+# Does an agent holding these tools build a closer page?
+
+Everything this plugin reports today answers a proxy question: _given a page someone already wrote, does the
+tool find the ways it departs from its design?_ The product claim is different and has never been measured:
+_does an agent holding these tools produce a page that departs less?_
+
+This is the design of that measurement. It is written so it can fail.
+
+## Why the one Figma file is enough for it
+
+The objection to the current corpus — one file, two pages — is about generality, and it is right. It does not
+apply here, because this experiment does not ask whether the tool generalises. It asks whether it helps, and
+one design is enough to ask that, provided the same design is used by every arm.
+
+What the file gives:
+
+- `OeGlUQ32uOTCQS1uxqMzTL`, frame `2547:18355` (`/pricing-02` desktop, 1440) and `2547:18354` (375).
+- 91 nodes in the desktop frame: 39 frames, 28 text, 20 component instances, 3 lines. Real structure.
+- The current implementation is `apps/examples/design-playground/src/routes/pricing-02.tsx`, 121 lines.
+  Small enough that a fresh agent can rebuild it in one sitting, which is what makes repetition affordable.
+- A person has written down six specific departures of that implementation from the design, in
+  `test/fixtures/graded/playground-2026-12-22.json`, and the grade scores against them.
+
+That last point is the hard part of any study of this kind, and it already exists here.
+
+## The question, stated so it can be answered wrongly
+
+> Given the same design and the same instruction, does an agent with `design_get` / `design_check` /
+> `design_query` produce an implementation with fewer departures from that design than an agent without them?
+
+A negative answer is a real result and must be reportable without anybody having to rephrase it.
+
+## The arms
+
+Every arm gets the same instruction, the same model, the same repo state, and a fresh worktree. They differ
+in one thing only.
+
+| arm                      | what it has                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **A — blind**            | the instruction and the design's exported PNG. No Figma access, no tools.                                                              |
+| **B — design, no tools** | the instruction, the PNG, and the Figma file through the normal Figma MCP (`get_design_context`, `get_metadata`, `get_variable_defs`). |
+| **C — tools**            | everything in B, plus `design_get`, `design_check` and `design_query` against its own running page.                                    |
+
+**B is the arm that makes this honest.** Without it the comparison is "our tools versus guessing", which
+proves nothing anyone cares about. With it the comparison is "our tools versus already having the design",
+which is the claim the product actually makes.
+
+Arm A is worth keeping as a floor: if A scores near B, the design access is not what is helping either.
+
+## The instruction
+
+One prompt, identical in every arm but the paragraph naming what is available. It must not name any of the
+six judged departures, or any of the properties they concern (typeface, radius, casing, column widths, badge
+geometry). Steering an arm toward the answer key invalidates it. Write the prompt, then read it back
+specifically hunting for that leak.
+
+The task: implement the route at `/pricing-02` from the Figma frame, as a TanStack route in the playground
+app, using the project's existing component library and tokens.
+
+## How a result is scored
+
+For each produced implementation, run the existing grade against the same judgement:
+
+```
+pnpm run grade
+```
+
+and report `real`, `false`, `unaccounted` and the `predictions:` line.
+
+**The primary measure is the predictions line**, not `real`. `real` counts places a departure was found and
+rises when one departure appears at more nodes; it moved 83 → 201 today while the honest unit, causes, fell
+42 → 34. The six predictions are a person's list of what is actually wrong, so the number to report is how
+many of the six the produced page is _free of_.
+
+Secondary, and worth recording per run: total departures, cause groups, and whether the page renders at all.
+
+## Rules the measurement has to obey, each from a mistake already made here
+
+- **Same prompt, one difference.** Otherwise the experiment measures prompting.
+- **n > 1 per arm.** Agents vary run to run; a single run per arm proves nothing. At 121 lines, five runs an
+  arm is affordable and is the floor.
+- **The judgement is never edited for this.** The six predictions describe the _current_ implementation. A
+  produced page that departs differently is a new finding, and belongs in a new document, not in that file.
+- **Score every arm with the same instrument, including the arms that did badly.** A run that produced a page
+  that does not render scores as a failure, not as a missing data point.
+- **Report the arm that wins even when it is A or B.** This document exists to be able to say the tools did
+  not help.
+- **Each run is a fresh worktree.** A warm store would let a later run read back an earlier one's pairing,
+  which is the bug fixed today as CONCIV-277 and the exact way this measurement would quietly corrupt itself.
+- **Rebuild the plugin before any arm runs.** The dev server loads `dist/`; a stale build means arm C is
+  really arm B. This cost a day on 2026-12-24.
+
+## What this cannot tell you
+
+- Whether the tool generalises past this design. That needs a second built page and is a different study.
+- Whether a person would prefer the output. Departure count is not taste.
+- Whether the tool helps on a page that already exists and needs _fixing_, which is the other half of the
+  product and wants its own arm later: hand each arm the current implementation and ask it to close the gap.
+
+## The cheapest first cut
+
+One run of each arm, by hand, scored. Not a conclusion — a check that the harness holds and that the prompt
+does not leak the answers. If arm C cannot even be driven end to end by an agent that did not write it, that
+is the first finding and it arrives in an afternoon.
