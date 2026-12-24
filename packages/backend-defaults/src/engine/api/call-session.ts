@@ -42,7 +42,6 @@ import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
 import type {TabRow} from './tab-rows.js'
 import type {TabServer} from '@conciv/protocol/schema/browser-tab'
 
-
 export type CallDeps = {
   codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
   catalog: () => Promise<ToolCatalog>

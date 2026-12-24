@@ -23,7 +23,7 @@ export const definition = (tool: Tool.Info<Tool.ValueSchema, Tool.ValueSchema | 
 export const execute = (
   tool: Tool.Info<Tool.ValueSchema, Tool.ValueSchema | undefined>,
   input: unknown,
-  context: Tool.CallContext,
+  context: Tool.Context,
 ) =>
   Effect.gen(function* () {
     const decoded = yield* decodeInput(tool, input)

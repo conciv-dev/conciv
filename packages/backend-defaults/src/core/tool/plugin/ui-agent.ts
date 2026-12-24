@@ -318,7 +318,7 @@ export const Plugin = {
     const remember = ({caller, callId}: {caller: string; callId: string}) =>
       Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId]))
 
-    const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.CallContext}) =>
+    const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
       Effect.gen(function* () {
         const tab = yield* context.tab.get()
         const call: PendingCall = {
@@ -354,7 +354,7 @@ export const Plugin = {
         return {output: outcome.value, tabId: tab.id}
       }).pipe(Effect.scoped)
 
-    const run = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.CallContext}) =>
+    const run = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
       exchange({tool, request, context}).pipe(
         Effect.timed,
         Effect.tap(([duration, answer]) =>
@@ -377,7 +377,7 @@ export const Plugin = {
         ),
       )
 
-    const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.CallContext}) =>
+    const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.Context}) =>
       Effect.gen(function* () {
         const invalid = tool === 'act' ? malformed(input) : undefined
         if (invalid !== undefined) return yield* catalogFailure(agentErrors.MALFORMED({explanation: invalid.message}))

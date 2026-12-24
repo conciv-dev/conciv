@@ -82,7 +82,7 @@ export function callPluginTool(
         messageId: undefined,
         id: Tool.CallId.make(call.id),
       }
-      const context: Tool.Context = {
+      const context: Tool.Call = {
         ...ids,
         ...call.caller,
         progress: () => Effect.void,

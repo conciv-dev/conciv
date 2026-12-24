@@ -1,5 +1,5 @@
 export {CallId, Content, Error, FileContent, TextContent, makeError} from '@conciv/protocol/schema/tool'
-export type {CallPermission, Context, Metadata, Namespace, Options, Result} from '@conciv/protocol/schema/tool'
+export type {Call, CallPermission, Context, Metadata, Namespace, Options, Result} from '@conciv/protocol/schema/tool'
 
 import {makeToolDefinition, ToolDefinition, type ToolCall} from '../ai/effect.js'
 import * as Tool from '@conciv/protocol/schema/tool'
@@ -52,11 +52,7 @@ export interface Snapshot {
   readonly codeMode?: {
     readonly tools: ReadonlyMap<string, Tool.Info>
     readonly namespaces: ReadonlyMap<string, Tool.Namespace>
-    readonly execute: (
-      name: string,
-      input: unknown,
-      context: Tool.Context,
-    ) => Effect.Effect<NormalizedResult, Tool.Error>
+    readonly execute: (name: string, input: unknown, context: Tool.Call) => Effect.Effect<NormalizedResult, Tool.Error>
   }
   readonly execute: (input: {
     readonly sessionId: SessionSchema.Id
@@ -84,7 +80,7 @@ export const layer = Layer.effect(
     const tabs = yield* Tab.Service
     const facts = yield* Tab.Facts
 
-    const tabAccess = (context: Tool.Context, scope: Scope.Scope): Tool.TabAccess => ({
+    const tabAccess = (context: Tool.Call, scope: Scope.Scope): Tool.TabAccess => ({
       get: (tabId) =>
         Tab.tabForCall({tabs, facts}, {tabId, browserTabId: context.browserTabId}).pipe(
           Effect.mapError(refusedTab),
@@ -128,7 +124,7 @@ export const layer = Layer.effect(
       ]
     })
 
-    const beforeExecute = (name: string, input: unknown, context: Tool.Context) =>
+    const beforeExecute = (name: string, input: unknown, context: Tool.Call) =>
       hooks.trigger('tool', 'execute.before', {
         tool: name,
         sessionId: context.sessionId,
@@ -142,7 +138,7 @@ export const layer = Layer.effect(
       tool: Tool.Info,
       name: string,
       input: unknown,
-      context: Tool.Context,
+      context: Tool.Call,
     ) {
       yield* Effect.annotateCurrentSpan({
         'gen_ai.tool.name': name,
@@ -191,7 +187,7 @@ export const layer = Layer.effect(
       }
     })
 
-    const run = (tool: Tool.Info, name: string, input: unknown, context: Tool.Context) =>
+    const run = (tool: Tool.Info, name: string, input: unknown, context: Tool.Call) =>
       beforeExecute(name, input, context).pipe(Effect.flatMap((event) => executeTool(tool, name, event.input, context)))
 
     const state = State.create<Data, Editor>({
@@ -268,7 +264,7 @@ export const layer = Layer.effect(
                   codeMode: {
                     tools: codeModeTools,
                     namespaces: data.namespaces,
-                    execute: (name: string, input: unknown, context: Tool.Context) => {
+                    execute: (name: string, input: unknown, context: Tool.Call) => {
                       const tool = codeModeTools.get(name)
                       if (tool) return run(tool, name, input, context)
                       return Effect.fail(
@@ -286,7 +282,7 @@ export const layer = Layer.effect(
               .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
               .flatMap(([name]) => data.definitions.get(name) ?? []),
             execute: Effect.fnUntraced(function* (input: Parameters<Snapshot['execute']>[0]) {
-              const context: Tool.Context = {
+              const context: Tool.Call = {
                 sessionId: input.sessionId,
                 agent: input.agent,
                 messageId: input.messageId,
