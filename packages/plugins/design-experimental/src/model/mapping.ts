@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {readAppearance} from './appearance.js'
 import {BallotSchema, EdgeKindSchema, EdgeSchema, edgeModels, type Edge, type EdgeKind} from './edge.js'
 import type {CssomNode} from './nodes.js'
-import {RefSchema, type Ref} from './ref.js'
+import {RefSchema, type Model, type Ref} from './ref.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
 
 const RunsSchema = z.number().int().nonnegative()
@@ -193,4 +193,14 @@ export const printsMoved = (sides: PairedSides & {readonly seen: Seen}): boolean
     const was = sides.seen[seenAt(edge.right)]
     const now = sides.right.byKey[edge.right.key]?.fingerprint ?? null
     return was !== undefined && now !== null && was !== now
+  })
+
+export const treeMoved = (side: {
+  readonly model: Model
+  readonly tree: Tree<Identified>
+  readonly seen: Seen
+}): boolean =>
+  Object.entries(side.tree.byKey).some(([key, node]) => {
+    const now = node.fingerprint
+    return now !== null && side.seen[seenAt({model: side.model, key})] !== now
   })
