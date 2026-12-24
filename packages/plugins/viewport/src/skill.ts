@@ -16,7 +16,7 @@ export const info: Skill.Info = {
     '',
     '- `viewport_set({size: {width, height}})` shows the page at that size. Each side is a whole number of pixels between 200 and 4000; a size outside that is refused.',
     '- `viewport_set({size: null})` ends emulation and puts the page back at the real window size.',
-    '- Add `tabId` to act on a named browser tab; without it the call acts on the tab it came from, else the visible tab the user focused last. `browser_tabs.list` lists them.',
+    '- `tabId` names the browser tab to act on, from `browser_tabs.list`; leave it out only when your call comes from a page, which is then the tab it acts on. A call that names none and came from none is refused, with the open tabs listed.',
     '- It answers `{tabId, size, presetId}`: `size` is what the page is showing now, and `null` means the page is at its real size.',
     '',
     '## Working with it',

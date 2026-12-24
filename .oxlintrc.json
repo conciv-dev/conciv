@@ -22,7 +22,7 @@
   ],
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
+    "suspicious": "error"
   },
   "rules": {
     "conciv/banned-vocabulary": "error",
@@ -100,7 +100,7 @@
     "react/hooks": "off",
     "react/capitalized-calls": "off",
     "no-underscore-dangle": [
-      "warn",
+      "error",
       {
         "allow": [
           "__conciv",
@@ -127,21 +127,29 @@
           "_debugHookTypes",
           "_debugStack",
           "_context",
-          "_splat"
+          "_splat",
+          "_tag",
+          "_meta",
+          "_codes",
+          "_willUpdate",
+          "_didMount",
+          "__toolSide",
+          "__concivNative",
+          "__TANSTACK_EVENT_TARGET__"
         ]
       }
     ],
-    "unocss/order": "warn",
+    "unocss/order": "error",
     "unocss/blocklist": "error",
     "solid/jsx-no-duplicate-props": "error",
     "solid/jsx-no-undef": "error",
     "solid/jsx-uses-vars": "error",
     "solid/no-unknown-namespaces": "error",
-    "solid/no-innerhtml": "warn",
+    "solid/no-innerhtml": "error",
     "solid/jsx-no-script-url": "error",
-    "solid/components-return-once": "warn",
-    "solid/no-destructure": "warn",
-    "solid/prefer-for": "warn",
+    "solid/components-return-once": "error",
+    "solid/no-destructure": "error",
+    "solid/prefer-for": "error",
     "solid/reactivity": [
       "error",
       {
@@ -161,9 +169,9 @@
     ],
     "solid/event-handlers": "error",
     "solid/imports": "error",
-    "solid/style-prop": "warn",
+    "solid/style-prop": "error",
     "solid/no-react-deps": "error",
-    "solid/no-react-specific-props": "warn",
+    "solid/no-react-specific-props": "error",
     "solid/self-closing-comp": "error",
     "no-restricted-imports": [
       "error",
@@ -238,6 +246,33 @@
     "es2022": true
   },
   "overrides": [
+    {
+      "files": ["packages/backend-defaults/src/core/image/photon.ts"],
+      "rules": {"unicorn/require-post-message-target-origin": "off"}
+    },
+    {
+      "files": ["packages/test-utils/src/fakes/fake-channel.ts"],
+      "rules": {"no-unmodified-loop-condition": "off"}
+    },
+    {
+      "files": ["packages/plugins/page/test/e2e/page.e2e.test.tsx"],
+      "rules": {"react/iframe-missing-sandbox": "off"}
+    },
+    {
+      "files": ["packages/ui-kit-system/src/relative-time.tsx"],
+      "rules": {"solid/style-prop": "off"}
+    },
+    {
+      "files": ["packages/ui-kit-system/src/anchored-listbox.tsx"],
+      "rules": {"no-shadow": "off"}
+    },
+    {
+      "files": [
+        "packages/frontend-defaults/src/app/page-host-provider.tsx",
+        "packages/ui-kit-chat/src/primitives/composer/composer-actions.tsx"
+      ],
+      "rules": {"solid/components-return-once": "off"}
+    },
     {
       "files": ["apps/site/src/routes/__root.tsx"],
       "rules": {"conciv/no-suppress-hydration-warning": "off"}
@@ -586,7 +621,8 @@
         "packages/brand-react/**",
         "apps/examples/tanstack-start/src/**",
         "apps/examples/shadcn-start/src/**",
-        "apps/examples/design-playground/src/**"
+        "apps/examples/design-playground/src/**",
+        "apps/examples/nextjs-app/**"
       ],
       "rules": {
         "solid/jsx-no-duplicate-props": "off",
@@ -609,8 +645,8 @@
         "react/purity": "error",
         "react/globals": "error",
         "react/static-components": "error",
-        "react/hooks": "warn",
-        "react/capitalized-calls": "warn",
+        "react/hooks": "error",
+        "react/capitalized-calls": "off",
         "solid/self-closing-comp": "off"
       }
     },

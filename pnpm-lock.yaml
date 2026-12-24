@@ -4321,6 +4321,9 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
+      '@conciv/types':
+        specifier: workspace:^
+        version: link:../../types
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
         version: 4.1.5(effect@4.1.5)
@@ -4384,6 +4387,9 @@ importers:
       postcss-selector-parser:
         specifier: 'catalog:'
         version: 7.1.7
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@conciv/backend-plugin-api':
         specifier: workspace:^
@@ -4996,6 +5002,9 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
+      '@conciv/types':
+        specifier: workspace:^
+        version: link:../../types
       '@internal/frontend-app-api':
         specifier: workspace:*
         version: link:../../frontend-app-api

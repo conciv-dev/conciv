@@ -104,7 +104,7 @@ function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    seek: (to: number, options?: {callId?: string}) =>
+    seek: (to: number, call?: {callId?: string}) =>
       inTurn(async () => {
         const {entries, position: from} = owner.state
         const target = Math.max(0, Math.min(entries.length, to))
@@ -118,14 +118,14 @@ function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded
         dispatch({type: 'moved', position: target})
         const failed = await restore(
           [...touched].map(([id, step]) => ({...step, value: selectValueAt(owner.state, target, id)})),
-          options?.callId,
+          call?.callId,
         )
         if (failed.length === touched.size && owner.state.entries === entries) {
           dispatch({type: 'moved', position: from})
         }
         return failed
       }),
-    undoSource: (source: string, options?: {callId?: string}) =>
+    undoSource: (source: string, call?: {callId?: string}) =>
       inTurn(async () => {
         const undone = new Set<HistoryEntry>()
         const values = new Map<string, unknown>()
@@ -150,7 +150,7 @@ function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded
         }
         const failed = await restore(
           [...steps].map(([id, step]) => ({...step, value: values.get(id)})),
-          options?.callId,
+          call?.callId,
         )
         dispatch({type: 'reverted', undone, stayed: new Set(failed.map(idOf))})
         return failed

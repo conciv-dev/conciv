@@ -48,9 +48,9 @@ an input, textarea or contenteditable shows the inspector too, until Alt is rele
 
 Open tabs are core (`tabs.*` in `@conciv/protocol`): the shell opens a browser tab for its mounted session
 (`frontend-defaults/src/runtime/browser-tab/open-browser-tab.ts`) and the engine lists it whether or not this plugin
-is installed. The page plugin holds no tab data and picks no tab: its tools declare `inTab`, so the platform adds
-`tabId`, resolves the tab and hands it on `context.tab`; `page.operate` and `hmr.wait` take the resolved `tabId` from
-their caller. Its engine half reads no tab list; a page call is matched by its tab id
+is installed. The page plugin holds no tab data and picks no tab: each page tool declares an optional `tabId` in its
+own input and resolves it with `tool.tab.get(input.tabId)`, which falls back to the tab the call came from and
+refuses when there is none; `page.operate` and `hmr.wait` take that tab from their caller. Its engine half reads no tab list; a page call is matched by its tab id
 alone, and the tab is checked open with `ctx.browserTabs.byId` before a command is
 sent and when a reading call waits for its tab to come back. A mutating command and a queue's playback wait in the
 tab's lane (`serialized` in `connection.ts`, one at a time per browser tab, whatever session sent them), so two
@@ -65,9 +65,9 @@ answer, and puts `[redacted]` in place of secret query and hash values and secre
 the terminal and the thread's tool card.
 
 The terminal runs the page tools as `conciv tools page <verb>`: the engine's `registry.invoke` runs the plugin's
-tool for the session `--session` or `CONCIV_SESSION_ID` names, on the page `--tab` names (else the visible tab the user
-focused last). No page tool asks for permission, `eval` included: each runs while any page is open, or when the
-call names an open page.
+tool for the session `--session` or `CONCIV_SESSION_ID` names, on the page `--tab` names. A terminal call comes from
+no page, so it names its tab; without one the call is refused with the open tabs listed. No page tool asks for
+permission, `eval` included: each runs while any page is open, or when the call names an open page.
 
 A queue hands its work to the core job service: `runQueue` (`src/connection.ts`) starts a job (`ctx.job.start`, id
 `pq_<queueId>`, recovery `{kind: 'page-queue', sessionID, queueId, caller}`) whose run waits for the queue to finish. A
@@ -95,16 +95,18 @@ pushes its page rules onto every agent. A tool call that arrives while its plugi
 after a reload meets the restart window: work started after the reload waits for activation (`Plugin.awaitActivation`
 in `@conciv/backend-app-api`), a call already in flight does not.
 
-Page tools are offered while any page is open, to every chat and to an outside agent, and never ask. They carry
-`permission: 'page'`; the engine half denies `page` on every agent, and the engine allows every `inTab` tool while a
-page is open, so with no page neither the chat nor an outside agent is offered a page tool, and they are gone again
-once the last page goes. The page skill is listed either way: its text tells the agent to ask the user to open the
-page when no page tool is offered.
+Page tools are offered to every chat and to an outside agent whether or not a page is open, and never ask. Every
+tool that reaches a page carries `permission: 'page'`; the engine half denies `page` on every agent and the engine
+allows each of those tools back by its own id, so what a page needs is settled by the call, not by the listing: a
+tool that reaches a page asks for one through `tool.tab.get`, and with none it is refused by name. `changes` is in
+the namespace and reaches no page, so it carries no `page` permission and the denial never touches it. An agent therefore reads the signatures before a page exists, and the page
+skill, listed either way, tells it to ask the user to open the app.
 
 A page failure is the plugin's own error, a `[page.<code>]` message:
 
-- no tab open, or a `tabId` that names none: the platform's `tab.NONE_OPEN` / `tab.UNKNOWN`; a tab that went away
-  during the call: `[page.disconnected]`; a tab that does not answer in time: `[page.timeout]`.
+- no page open at all, no `tabId` on a call that came from no page, or a `tabId` that names no open tab: the
+  refusals `tool.tab.get` raises, which name this dev server and its address, or list the open tabs to name; a tab
+  that went away during the call: `[page.disconnected]`; a tab that does not answer in time: `[page.timeout]`.
 - a missing target: `[page.invalid-args] <the page's message>`. Input that fails the schema is the tool runtime's own
   failure in a chat turn or code mode (`Invalid arguments for tool "page_<name>":`, one `- <field>: <message>` line
   per failing field, the arguments provided, then `Update the arguments and call the tool again.`), and a user error
@@ -113,8 +115,8 @@ A page failure is the plugin's own error, a `[page.<code>]` message:
 - a dropped request's page is told to stop (a `cancel` control for that request id) and the request is gone
   (`command` for it answers unavailable `Page request is no longer available.`); a late result for it is accepted and
   ignored.
-- with no tab open an outside run is offered no page tools, so a call answers
-  `external_page_<name> is not defined` and `discover_tools` does not list it.
+- an outside run is offered every page tool whether or not a page is open: `discover_tools` lists them, and a call
+  that needs a page and names none is refused by `tool.tab.get`, naming this dev server and its address.
 
 ## Cards
 

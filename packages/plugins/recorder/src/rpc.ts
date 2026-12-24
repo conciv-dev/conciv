@@ -31,14 +31,14 @@ const RecorderControlSchema = z.object({
 
 export type RecorderControl = z.infer<typeof RecorderControlSchema>
 
-const ClientId = z.string().min(1).max(128)
+const TabId = z.string().min(1).max(128)
 
-const RangeInput = z.object({fromTs: z.number().optional(), toTs: z.number().optional(), clientId: ClientId})
+const RangeInput = z.object({fromTs: z.number().optional(), toTs: z.number().optional(), tabId: TabId})
 
 const MAX_FLUSH_EVENTS = 5000
 
 const FlushInput = z
-  .object({clientId: ClientId, events: z.array(RrwebEventSchema).max(MAX_FLUSH_EVENTS)})
+  .object({tabId: TabId, events: z.array(RrwebEventSchema).max(MAX_FLUSH_EVENTS)})
   .refine((input) => jsonByteLength(input.events) <= MAX_FLUSH_BYTES)
 
 const NoInput = z.unknown()
@@ -80,7 +80,7 @@ export const Recorder = Rpc.define({
     clients: {input: NoInput, output: z.object({clients: z.array(z.object({id: z.string(), lastSeen: z.number()}))})},
     flush: {input: FlushInput, output: OkOutput},
     window: {input: RangeInput, output: EventWindow},
-    since: {input: z.object({clientId: ClientId, cursor: z.number().int().nonnegative()}), output: EventWindow},
+    since: {input: z.object({tabId: TabId, cursor: z.number().int().nonnegative()}), output: EventWindow},
     state: {input: NoInput, output: z.object({live: z.boolean()})},
     presence: {input: z.object({viewerId: z.string().min(1).max(128), live: z.boolean()}), output: OkOutput},
     reset: {input: NoInput, output: OkOutput},
@@ -100,6 +100,6 @@ export const Recorder = Rpc.define({
   },
   events: {
     control: {schema: RecorderControlSchema},
-    appended: {schema: z.object({clientId: z.string(), cursor: z.number()})},
+    appended: {schema: z.object({tabId: TabId, cursor: z.number()})},
   },
 })

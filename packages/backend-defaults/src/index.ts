@@ -117,12 +117,7 @@ export type ChatPlane = {
   running: () => Promise<ReadonlySet<string>>
   answerUi: (sessionId: SessionId, toolCallId: string, value: unknown) => boolean
   askUi: (sessionId: SessionId) => Promise<UiAnswer>
-  codeRunner: (
-    sessionId: SessionId,
-    publish: (chunk: ChatEvent) => void,
-    caller: Caller,
-    capabilities?: readonly CodeCapability[],
-  ) => Promise<CodeRunner | null>
+  codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
   wake: (sessionId: SessionId) => Promise<void>
   catchUp: (sessionId: SessionId) => Promise<ChatEvent[]>
 }
@@ -311,10 +306,9 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
     caller: Caller,
-    given: readonly CodeCapability[] | undefined,
   ): Promise<CodeRunner | null> => {
     const model = (await deps.sessions.row(sessionId))?.model ?? null
-    const capabilities = given ?? (await deps.capabilities(sessionId, caller.browserTabId))
+    const capabilities = await deps.capabilities(sessionId)
     const toolSet = chatToolSet(
       capabilities,
       {sessionId, agentId: sessionId, model, ...caller},
@@ -400,9 +394,9 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       return active === null ? [] : [sessionRunEvent.create({runId: active.runId})]
     },
     wake: (sessionId) => wake(sessionId).catch(wakeFailed(sessionId)),
-    codeRunner: (sessionId, publish, caller, given) =>
+    codeRunner: (sessionId, publish, caller) =>
       inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>
-        buildCodeRunner(sessionId, publish, caller, given),
+        buildCodeRunner(sessionId, publish, caller),
       ),
   }
 }

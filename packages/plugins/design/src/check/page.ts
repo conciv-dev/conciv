@@ -5,6 +5,7 @@ import type {RpcClient} from '@conciv/backend-plugin-api/effect/rpc'
 import {Definition as PageDefinition} from '@conciv/protocol/page'
 import type {SystemError} from '@conciv/protocol/schema/rpc'
 import type * as Session from '@conciv/protocol/schema/session'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import {designErrors} from '../errors/errors.js'
 import {
   MEASURE_OPERATION,
@@ -20,12 +21,14 @@ import {
   type ShotsInput,
 } from '../model/live.js'
 
+export type DesignTarget = {readonly sessionId: Session.Id; readonly tabId: BrowserTabId}
+
 export interface DesignPageShape {
-  readonly settle: (sessionId: Session.Id, timeout: number) => Effect.Effect<{readonly applied: boolean}, EvlogError>
-  readonly measure: (sessionId: Session.Id, input: MeasureInput) => Effect.Effect<Measured, EvlogError>
-  readonly shots: (sessionId: Session.Id, input: ShotsInput) => Effect.Effect<ShotsOutput, EvlogError>
-  readonly pictures: (sessionId: Session.Id, input: PicturesInput) => Effect.Effect<PicturesOutput, EvlogError>
-  readonly route: (sessionId: Session.Id) => Effect.Effect<RouteOutput, EvlogError>
+  readonly settle: (target: DesignTarget, timeout: number) => Effect.Effect<{readonly applied: boolean}, EvlogError>
+  readonly measure: (target: DesignTarget, input: MeasureInput) => Effect.Effect<Measured, EvlogError>
+  readonly shots: (target: DesignTarget, input: ShotsInput) => Effect.Effect<ShotsOutput, EvlogError>
+  readonly pictures: (target: DesignTarget, input: PicturesInput) => Effect.Effect<PicturesOutput, EvlogError>
+  readonly route: (target: DesignTarget) => Effect.Effect<RouteOutput, EvlogError>
 }
 
 const NO_PAGE_CODES = ['disconnected']
@@ -39,22 +42,16 @@ function noPage(cause: PageError): boolean {
 
 export const DesignPage = Context.Service<DesignPageShape>('@conciv/plugin-design/DesignPage')
 
-export const designPageLayer = (ctx: Pick<PluginContext, 'rpc' | 'browserTabs'>) =>
+export const designPageLayer = (ctx: Pick<PluginContext, 'rpc'>) =>
   Layer.sync(DesignPage)(() => {
     const page = ctx.rpc(PageDefinition)
     const failed = (cause: {readonly message: string}) => designErrors.PAGE({detail: cause.message})
     const operateFailed = (cause: PageError) => (noPage(cause) ? designErrors.NO_PAGE() : failed(cause))
-    const served = () =>
-      Effect.flatMap(ctx.browserTabs.list(), ({tabs}) => {
-        const [tab] = tabs
-        return tab === undefined ? Effect.fail(designErrors.NO_PAGE()) : Effect.succeed(tab)
-      })
     type Payload = Parameters<typeof page.operate>[0]['input']
-    const operate = <A, I>(sessionId: Session.Id, name: string, input: Payload, output: Schema.Codec<A, I>) =>
+    const operate = <A, I>(target: DesignTarget, name: string, input: Payload, output: Schema.Codec<A, I>) =>
       Effect.gen(function* () {
-        const tab = yield* served()
         const value = yield* page
-          .operate({sessionId, tabId: tab.id, name, input, reading: true})
+          .operate({sessionId: target.sessionId, tabId: target.tabId, name, input, reading: true})
           .pipe(Effect.mapError(operateFailed))
         return yield* Schema.decodeUnknownEffect(output)(value).pipe(
           Effect.mapError((cause) =>
@@ -63,21 +60,19 @@ export const designPageLayer = (ctx: Pick<PluginContext, 'rpc' | 'browserTabs'>)
         )
       })
     const service: DesignPageShape = {
-      settle: (sessionId, timeout) =>
-        served().pipe(
-          Effect.flatMap((tab) => page['hmr.wait']({sessionId, tabId: tab.id, timeout}).pipe(Effect.mapError(failed))),
-        ),
-      measure: (sessionId, input) => operate(sessionId, MEASURE_OPERATION, input, Measured),
-      shots: (sessionId, input) =>
-        operate(sessionId, SHOTS_OPERATION, {...input, nodes: input.nodes.map((node) => ({...node}))}, ShotsOutput),
-      pictures: (sessionId, input) =>
+      settle: (target, timeout) =>
+        page['hmr.wait']({sessionId: target.sessionId, tabId: target.tabId, timeout}).pipe(Effect.mapError(failed)),
+      measure: (target, input) => operate(target, MEASURE_OPERATION, input, Measured),
+      shots: (target, input) =>
+        operate(target, SHOTS_OPERATION, {...input, nodes: input.nodes.map((node) => ({...node}))}, ShotsOutput),
+      pictures: (target, input) =>
         operate(
-          sessionId,
+          target,
           PICTURES_OPERATION,
           {pictures: input.pictures.map((picture) => ({...picture}))},
           PicturesOutput,
         ),
-      route: (sessionId) => operate(sessionId, ROUTE_OPERATION, {}, RouteOutput),
+      route: (target) => operate(target, ROUTE_OPERATION, {}, RouteOutput),
     }
     return service
   })

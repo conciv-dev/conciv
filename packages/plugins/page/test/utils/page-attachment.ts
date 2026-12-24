@@ -19,6 +19,11 @@ const Asked = z.object({requestId: z.string()})
 
 export const REDACTED_URL = 'http://localhost:3000/checkout?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D'
 
+export async function openTab(engine: Pick<Engine, 'address'>): Promise<BrowserTabId> {
+  const {tabs} = await widgetClient(engine).tabs.list({})
+  return BrowserTabId.parse(tabs[0]?.id)
+}
+
 export function widgetClient(engine: Pick<Engine, 'address'>): EngineClient {
   return makeRpcClient(engine.address.apiBase, {token: engine.address.token})
 }
