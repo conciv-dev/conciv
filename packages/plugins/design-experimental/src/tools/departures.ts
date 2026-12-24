@@ -74,14 +74,20 @@ const pairingBehind = (input: {readonly page: Edge | undefined; readonly source:
   source: pairBehind(input.source),
 })
 
+const UNTARGETED =
+  'this finding names no page node at all, so there was nothing to look a source place up by and this run looked none up: where in the source to fix it is not established here, rather than merely absent'
+
+const UNSOUGHT =
+  'a source place is looked up for the page node of each statement the page was found to depart from, and no such statement names this page node, so this run looked none up for it: where in the source to fix it is not established here, rather than merely absent'
+
 export const placedAtTheNode = (input: {
   readonly target: Ref | null
   readonly places: ReadonlyMap<string, SourcedTarget>
 }): PlacedAt => {
   const {target} = input
-  if (target === null) return {placed: 'untargeted'}
+  if (target === null) return {placed: 'untargeted', reason: UNTARGETED}
   const found = input.places.get(target.key)
-  if (found === undefined) return {placed: 'unsought', target}
+  if (found === undefined) return {placed: 'unsought', target, reason: UNSOUGHT}
   if (found.unread !== null) return {placed: 'unread', target, component: found.component, reason: found.unread}
   if (found.source === null) return {placed: 'unresolved', target, component: found.component}
   return {placed: 'source', target, source: found.source, component: found.component}
@@ -330,12 +336,35 @@ const NAMED_ELSEWHERE: readonly string[] = ['kind', 'target', 'design']
 
 const CARRIED_BY_THE_PLACE: readonly string[] = ['variable']
 
-const statedBy = (hint: Hint): Record<string, unknown> =>
+const READ_FROM_THE_PAGE: readonly string[] = [
+  'arranges',
+  'authored',
+  'built',
+  'builds',
+  'departure',
+  'difference',
+  'holds',
+  'layer',
+  'parent',
+  'read',
+  'renders',
+  'why',
+]
+
+const bodyWithout = (hint: Hint, elsewhere: readonly string[]): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(hint)
-      .filter(([name]) => !NAMED_ELSEWHERE.includes(name) && !CARRIED_BY_THE_PLACE.includes(name))
+      .filter(([name]) => !elsewhere.includes(name))
       .toSorted(([one], [other]) => one.localeCompare(other)),
   )
+
+const READ_AS_THE_CAUSE: readonly string[] = [...NAMED_ELSEWHERE, ...CARRIED_BY_THE_PLACE]
+
+const READ_AS_THE_STATEMENT: readonly string[] = [...READ_AS_THE_CAUSE, ...READ_FROM_THE_PAGE]
+
+const statedBy = (hint: Hint): Record<string, unknown> => bodyWithout(hint, READ_AS_THE_CAUSE)
+
+export const statedByTheDesign = (hint: Hint): Record<string, unknown> => bodyWithout(hint, READ_AS_THE_STATEMENT)
 
 const readAnswer = (says: Said): Cause['answer'] =>
   says.answered === 'absent'

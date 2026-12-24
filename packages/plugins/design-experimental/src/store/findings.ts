@@ -1,6 +1,7 @@
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Revision} from '../model/mapping.js'
 import type {FindingFacts, UnexplainedFacts} from '../model/row.js'
+import {statedByTheDesign} from '../tools/departures.js'
 import type {Cause, PlacedAt, Pictured, ReadingAt, ReadingGroup, Unexplained} from '../tools/schemas.js'
 import type {findings, unexplained} from './store-schema.js'
 
@@ -56,8 +57,11 @@ const picturedBy = (pictures: Pictured) => {
   }
 }
 
-const readStatement = (input: {readonly stated: string; readonly cause: Cause}): string =>
-  mintFingerprint({node: input.stated, kind: input.cause.kind, states: input.cause.states})
+const readStatement = (input: {
+  readonly stated: string
+  readonly kind: Cause['kind']
+  readonly hint: ReadingAt['hint']
+}): string => mintFingerprint({node: input.stated, kind: input.kind, states: statedByTheDesign(input.hint)})
 
 const answeredBy = (says: ReadingAt['says']) =>
   says.answered === 'absent'
@@ -84,7 +88,7 @@ const findingWrite = (input: {
     revision: filed.revision,
     at: filed.at,
     region: filed.region,
-    statement: readStatement({stated: seen.stated.key, cause}),
+    statement: readStatement({stated: seen.stated.key, kind: cause.kind, hint: seen.hint}),
     cause: causeKey,
     kind: cause.kind,
     states: cause.states,

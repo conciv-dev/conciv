@@ -397,8 +397,8 @@ const PlacedAtSchema = z.discriminatedUnion('placed', [
     component: PlacedComponentSchema.nullable(),
     reason: z.string().min(1),
   }),
-  z.strictObject({placed: z.literal('unsought'), target: RefSchema}),
-  z.strictObject({placed: z.literal('untargeted')}),
+  z.strictObject({placed: z.literal('unsought'), target: RefSchema, reason: z.string().min(1)}),
+  z.strictObject({placed: z.literal('untargeted'), reason: z.string().min(1)}),
 ])
 
 export type PlacedAt = z.infer<typeof PlacedAtSchema>
