@@ -9,6 +9,7 @@ import {SCROLL_END_THRESHOLD_PX} from '../../src/behaviors/scroll-end.js'
 import {ChatProvider} from '../../src/store/chat-context.js'
 import {Composer} from '../../src/styled/composer.js'
 import {Thread} from '../../src/styled/thread.js'
+import {watchThreadRows, type ThreadRowWatch} from '../utils/thread-row-watch.js'
 import '../fixtures/code-block-viewport.css'
 
 describe('a reader who reaches the end of the thread', () => {
@@ -32,6 +33,7 @@ describe('a reader who reaches the end of the thread', () => {
   const TOOL_OUTPUT_LINES = 40
   const REASONING_LINES = 24
   const TALL_TRACE_PX = 200
+  const FRAME_EXAMPLES = 3
   const CODE_STEPS = 5
   const EVICTION_STEPS = 16
 
@@ -173,6 +175,28 @@ describe('a reader who reaches the end of the thread', () => {
     return `${label}\n${head}\n${rows}`
   }
 
+  function describeFrames(label: string, watch: ThreadRowWatch): string {
+    const blind = watch.framesWithNothingInView()
+    const examples = blind
+      .slice(0, FRAME_EXAMPLES)
+      .map(
+        (frame) =>
+          `  at ${Math.round(frame.at)}ms: ${frame.rowsKnown} rows known, none in view, spacer ${Math.round(frame.spacerHeight)}`,
+      )
+      .join('\n')
+    return `${label}\nframes ${watch.frames().length}, frames with no row in view ${blind.length}\n${examples}`
+  }
+
+  function reportFrames(label: string, watch: ThreadRowWatch): string {
+    const written = describeFrames(label, watch)
+    console.info(written)
+    return written
+  }
+
+  function expectEveryFrameShowedARow(written: string, watch: ThreadRowWatch): void {
+    expect(watch.framesWithNothingInView().length, written).toBe(0)
+  }
+
   function reportGeometry(label: string, geometry: ThreadGeometry): string {
     const written = describeGeometry(label, geometry)
     console.info(written)
@@ -195,10 +219,13 @@ describe('a reader who reaches the end of the thread', () => {
     const turns = fencedThread(EVICTION_STEPS)
     render(() => <ThreadPane connection={storyConnection()} messages={turns} height={SHORT_PANE} width={PANEL_WIDTH} />)
     const viewport = page.getByRole('log')
+    const watch = watchThreadRows(viewport.element())
     const newest = page.getByText(`Step ${EVICTION_STEPS - 1} is done.`, {exact: true})
     const latest = page.getByRole('button', {name: 'Scroll to bottom'})
     await expect.element(newest).toBeVisible()
     await settled()
+
+    expectEveryFrameShowedARow(reportFrames('arriving at the end, before anything was read', watch), watch)
 
     const atEnd = readThreadGeometry(viewport.element(), turns.length - 1)
     const atEndWritten = reportGeometry(`arrived at the end of a ${turns.length}-turn thread`, atEnd)
@@ -222,6 +249,9 @@ describe('a reader who reaches the end of the thread', () => {
     const backWritten = reportGeometry('pressed Latest after reading from the top', backAtEnd)
     expectNoVoidBelowTheReply(backWritten, backAtEnd)
     await expect.element(latest).toBeDisabled()
+
+    watch.stop()
+    expectEveryFrameShowedARow(reportFrames('the whole 32-turn run, end to top and back', watch), watch)
   })
 
   test('a reply whose tool trace the reader collapses when the run has finished ends on its newest line', async () => {
@@ -237,6 +267,7 @@ describe('a reader who reaches the end of the thread', () => {
     render(() => <ThreadPane connection={connection} messages={[]} height={SHORT_PANE} width={PANEL_WIDTH} />)
     const replyTurnIndex = 1
     const viewport = page.getByRole('log')
+    const watch = watchThreadRows(viewport.element())
     const latest = page.getByRole('button', {name: 'Scroll to bottom'})
     const answer = page.getByText('No matches: the symbol is unused and safe to delete.', {exact: true})
     await page.getByRole('textbox', {name: 'Message'}).fill('search for the symbol')
@@ -245,6 +276,8 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(answer).toBeVisible()
     await expect.element(page.getByRole('button', {name: /Hide trace/})).toBeVisible()
     await settled()
+
+    expectEveryFrameShowedARow(reportFrames('the run, before anything was read', watch), watch)
 
     const openTrace = traceHeight(viewport.element())
     const expanded = readThreadGeometry(viewport.element(), replyTurnIndex)
@@ -265,15 +298,22 @@ describe('a reader who reaches the end of the thread', () => {
     expectTheFoldShrankTheRow(collapsedWritten, openTrace - foldedTrace)
     expectNoVoidBelowTheReply(collapsedWritten, collapsed)
     await expect.element(latest).toBeDisabled()
+
+    watch.stop()
+    expectEveryFrameShowedARow(reportFrames('the whole run and the reader collapse', watch), watch)
   })
 
   test('a reply with a long fenced code block ends on the line a reader last wrote', async () => {
     const turns = [prompt(0), reply(0, fencedReply(0)), prompt(1), reply(1, 'Step 1 is done.')]
     render(() => <ThreadPane connection={storyConnection()} messages={turns} height={SHORT_PANE} width={PANEL_WIDTH} />)
     const viewport = page.getByRole('log')
+    const watch = watchThreadRows(viewport.element())
     const latest = page.getByRole('button', {name: 'Scroll to bottom'})
     await expect.element(page.getByText('Step 1 is done.', {exact: true})).toBeVisible()
     await settled()
+
+    watch.stop()
+    expectEveryFrameShowedARow(reportFrames('the fence arriving, before anything was read', watch), watch)
 
     const geometry = readThreadGeometry(viewport.element(), turns.length - 1)
     const written = reportGeometry('a 34-line fence in the turn before the newest reply', geometry)
@@ -285,9 +325,13 @@ describe('a reader who reaches the end of the thread', () => {
     const turns = [prompt(0), reply(0, 'Step 0 is done.'), prompt(1)]
     render(() => <ThreadPane connection={storyConnection()} messages={turns} height={TALL_PANE} width={PANEL_WIDTH} />)
     const viewport = page.getByRole('log')
+    const watch = watchThreadRows(viewport.element())
     const latest = page.getByRole('button', {name: 'Scroll to bottom'})
     await expect.element(page.getByRole('article', {name: 'You: show me step 1'})).toBeVisible()
     await settled()
+
+    watch.stop()
+    expectEveryFrameShowedARow(reportFrames('three turns arriving, before anything was read', watch), watch)
 
     const geometry = readThreadGeometry(viewport.element(), turns.length - 1)
     const written = reportGeometry('three turns in a pane several times their height', geometry)
@@ -337,6 +381,7 @@ describe('a reader who reaches the end of the thread', () => {
     })
     render(() => <ThreadPane connection={connection} messages={[]} height={SHORT_PANE} width={PANEL_WIDTH} />)
     const viewport = page.getByRole('log')
+    const watch = watchThreadRows(viewport.element())
     const composer = page.getByRole('textbox', {name: 'Message'})
     const running = page.getByRole('button', {name: 'Stop generating'})
     await composer.fill('search for the symbol')
@@ -345,6 +390,8 @@ describe('a reader who reaches the end of the thread', () => {
     await expect.element(page.getByText(`${TOOL_OUTPUT_LINES} call sites, all in generated steps.`)).toBeVisible()
     await expect.element(running).not.toBeInTheDocument()
     await settled()
+
+    expectEveryFrameShowedARow(reportFrames('the run, before anything was read', watch), watch)
 
     const openTrace = traceHeight(viewport.element())
     const finished = readThreadGeometry(viewport.element(), lastRenderedIndex(viewport.element()))
@@ -356,6 +403,8 @@ describe('a reader who reaches the end of the thread', () => {
     expectLandedOnTheEnd(finishedWritten, finished)
     expectNoVoidBelowTheReply(finishedWritten, finished)
 
+    await userEvent.hover(page.getByRole('button', {name: /Confirming step 0/}))
+    await userEvent.hover(composer)
     await composer.fill('and the handwritten ones?')
     await userEvent.keyboard('{Enter}')
     await expect.element(page.getByRole('button', {name: /Show trace/})).toBeVisible()
@@ -371,5 +420,8 @@ describe('a reader who reaches the end of the thread', () => {
     expectTheFoldShrankTheRow(foldedWritten, openTrace - foldedTrace)
     expectLandedOnTheEnd(foldedWritten, folded)
     expectNoVoidBelowTheReply(foldedWritten, folded)
+
+    watch.stop()
+    expectEveryFrameShowedARow(reportFrames('the whole run, hover and second turn included', watch), watch)
   })
 })
