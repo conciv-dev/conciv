@@ -4,6 +4,7 @@ import {tanstackStart} from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import conciv from '@conciv/it/plugin/vite'
+import {experimental} from '@conciv/backend-plugin-api/vite'
 
 const withNitro = process.env.CONCIV_NITRO === '1'
 
@@ -29,6 +30,10 @@ export default defineConfig(async () => {
           './node_modules/@conciv/plugin-design',
           './node_modules/@conciv/plugin-viewport',
         ],
+      }),
+      experimental({
+        entry: 'conciv/plugins/deploy/plugin-experimental.tsx',
+        outFile: 'conciv/plugins/deploy/plugin-experimental.cjs',
       }),
     ],
   }

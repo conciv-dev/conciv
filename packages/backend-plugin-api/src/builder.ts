@@ -1,11 +1,11 @@
-import {existsSync, readdirSync, readFileSync, rmSync} from 'node:fs'
+import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
 import {z} from 'zod'
 import {build, type OutputChunk, type Plugin} from 'rolldown'
 import solid from 'unplugin-solid/rolldown'
-import {createUnplugin, type UnpluginBuildContext, type UnpluginInstance} from 'unplugin'
+import {createUnplugin, type UnpluginInstance} from 'unplugin'
 import {
   bundlerHooksSource,
   declaredId,
@@ -18,7 +18,7 @@ import {
 import {engineWithoutHooks} from './split/compile.js'
 import type {Lang} from './split/lang.js'
 import {pluginSharedModules, pluginWindowModules} from '@conciv/types/plugin-modules'
-import {bundlerArtefacts, pageHalfArtefacts, publishedEnginePath, widgetPackage} from '@conciv/types/plugin-layout'
+import {bundlerArtefacts, publishedEnginePath, widgetPackage} from '@conciv/types/plugin-layout'
 
 export interface ExperimentalOptions {
   readonly entry?: string
@@ -560,54 +560,28 @@ function carriedBuiltin(cwd: string): Engine | undefined {
   return undefined
 }
 
-function emitPageHalves(context: UnpluginBuildContext, halves: Halves): void {
-  context.emitFile({type: 'asset', fileName: pageHalfArtefacts.pageHalf, source: halves.page})
-
-  context.emitFile({type: 'asset', fileName: pageHalfArtefacts.pageHalfInline, source: halves.inline})
+function writeArtefact(file: string, source: string): void {
+  mkdirSync(path.dirname(file), {recursive: true})
+  writeFileSync(file, source)
 }
 
-function emitHalves(context: UnpluginBuildContext, halves: Halves): void {
-  emitPageHalves(context, halves)
-  context.emitFile({type: 'asset', fileName: bundlerArtefacts.bundlerHalf, source: halves.bundler})
+function writePageHalves(outDir: string, halves: Halves): void {
+  writeArtefact(halfFile(outDir, 'pageHalf'), halves.page)
+  writeArtefact(halfFile(outDir, 'pageHalfInline'), halves.inline)
 }
 
-function emitBundle(context: UnpluginBuildContext, chunks: readonly OutputChunk[], outFile: string): void {
-  const entry = path.basename(outFile)
-
-  for (const chunk of chunks) context.emitFile({type: 'asset', fileName: chunk.fileName, source: chunk.code})
-
-  context.emitFile({type: 'asset', fileName: `${entry}.manifest.json`, source: chunkManifest(chunks)})
-  context.emitFile({
-    type: 'asset',
-    fileName: `${path.basename(outFile, '.cjs')}.d.cts`,
-    source: typesSource(outFile),
-  })
+function writeHalves(outDir: string, halves: Halves): void {
+  writePageHalves(outDir, halves)
+  writeArtefact(halfFile(outDir, 'bundlerHalf'), halves.bundler)
 }
 
-const CARRIER = 'conciv-experimental-carrier'
+function writeBundle(chunks: readonly OutputChunk[], outFile: string): void {
+  const outDir = path.dirname(outFile)
 
-const CARRIER_FILE = '__conciv-experimental-carrier.js'
+  for (const chunk of chunks) writeArtefact(path.join(outDir, chunk.fileName), chunk.code)
 
-const CARRIER_FORMATS: ['es'] = ['es']
-
-interface CarrierHost {
-  readonly build?: {readonly lib?: unknown; readonly rollupOptions?: {readonly input?: unknown}}
-}
-
-function carrierEntry(outFile: string): string {
-  return path.join(path.dirname(outFile), CARRIER)
-}
-
-function carrierConfig(config: CarrierHost, outFile: string) {
-  if (config.build?.lib !== undefined || config.build?.rollupOptions?.input !== undefined) return undefined
-
-  return {
-    build: {
-      outDir: path.dirname(outFile),
-      emptyOutDir: false,
-      lib: {entry: carrierEntry(outFile), formats: CARRIER_FORMATS, fileName: () => CARRIER_FILE},
-    },
-  }
+  writeArtefact(`${outFile}.manifest.json`, chunkManifest(chunks))
+  writeArtefact(path.join(outDir, `${path.basename(outFile, '.cjs')}.d.cts`), typesSource(outFile))
 }
 
 const EXPERIMENTAL_EXPORT = './plugin-experimental'
@@ -681,9 +655,9 @@ export function experimentalExports(options: ExperimentalOptions = {}) {
  * mentions `defineBundlerHook` declares nothing and is not it, and two modules that both declare one fail the build
  * naming both, because a plugin has one engine definition.
  *
- * A Vite config whose only job is this plugin names no input of its own, so on Vite it supplies one: an empty module
- * it drops again before the output is written, which leaves the emitted bundle, manifest, types and halves beside the
- * `outFile` and nothing else. A config that names its own `build.lib` or `build.rollupOptions.input` keeps it.
+ * Every artefact is written beside the `outFile`, by this plugin, and never handed to the host build's output: a
+ * plugin added to an app's own build puts its bundle, manifest, types and halves where the engine resolves them and
+ * leaves the app's output exactly as it was, so an app needs no second config to build the plugins it carries.
  *
  * A definition that declares `hooks` is split: the bundle's entry keeps the declarations and exports `__splitSetup`,
  * which the app awaits to get the real `setup` out of its own chunk, so the declarations load without the setup's code.
@@ -743,20 +717,12 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
 
       if (halves === undefined) {
         if (!carried) dropStaleHalves(outDir)
-      } else if (carriesTheBuiltins(cwd)) emitPageHalves(this, halves)
-      else emitHalves(this, halves)
+      } else if (carriesTheBuiltins(cwd)) writePageHalves(outDir, halves)
+      else writeHalves(outDir, halves)
 
       if (readSource(entry) === undefined) return
 
-      emitBundle(this, await buildBundle({root, entry, outFile}, found.engine !== undefined), outFile)
-    },
-    vite: {
-      config: (config: CarrierHost) => carrierConfig(config, outFile),
-      resolveId: (source: string) => (source === carrierEntry(outFile) ? source : undefined),
-      load: (id: string) => (id === carrierEntry(outFile) ? 'export {}' : undefined),
-      generateBundle: (_options: unknown, bundle: Record<string, unknown>) => {
-        delete bundle[CARRIER_FILE]
-      },
+      writeBundle(await buildBundle({root, entry, outFile}, found.engine !== undefined), outFile)
     },
   }
 })
