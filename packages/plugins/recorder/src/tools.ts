@@ -1,5 +1,6 @@
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Tool from '@conciv/protocol/schema/tool'
+import {TabIdInput} from '@conciv/protocol/schema/browser-tab'
 import {Clock, Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import {z} from 'zod'
@@ -38,11 +39,12 @@ export const register = Effect.fn('RecorderTools.register')(function* (ctx: Pick
       name: 'start',
       description:
         "Start a marked recording of the user's app page. Waits for the page to attach and begin streaming, then returns a captureId, so acting right after it returns is safe. Use before performing page actions you want to review, then call recording_stop.",
-      input: z.object({}),
+      input: z.object({tabId: TabIdInput}),
       output: z.object({captureId: z.string(), startedAt: z.number()}),
       options,
-      execute: () =>
+      execute: ({tabId}, tool) =>
         Effect.gen(function* () {
+          yield* tool.tab.get(tabId)
           const {captureId, startTs, appendCursor} = yield* control.startCapture
           const covered = yield* control.awaitAppendAfter(appendCursor, START_WAIT_MS)
           if (covered) return {output: {captureId, startedAt: startTs}}

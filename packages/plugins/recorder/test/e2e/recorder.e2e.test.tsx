@@ -4,6 +4,7 @@ import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {distill} from '../../src/distill.js'
@@ -139,7 +140,10 @@ describe('the agent records during a reply', () => {
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await served.arrived
-    const capture = z.object({captureId: z.string()}).parse(await engine.session.tool('recording_start').call({}))
+    const [tab] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs
+    const capture = z
+      .object({captureId: z.string()})
+      .parse(await engine.session.tool('recording_start').call({tabId: tab?.id}))
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
     await engine.reply(
       recordingCall('c1', 'start', {}),
