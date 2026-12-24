@@ -82,6 +82,12 @@ function sessionRules(
   })
 }
 
+const pageToolRules = Effect.fnUntraced(function* (tools: Tool.Interface): Effect.fn.Return<Permission.Ruleset> {
+  return (yield* tools.list()).flatMap((tool): Permission.Ruleset =>
+    ToolRuntime.asksForTab(tool) ? [{action: tool.options?.permission ?? tool.id, resource: '*', effect: 'allow'}] : [],
+  )
+})
+
 const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
   sessionId: SessionId,
 ): Effect.fn.Return<
@@ -92,11 +98,8 @@ const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
   yield* Effect.annotateCurrentSpan({sessionId})
   const {agent, agentRules, ownRules} = yield* sessionRules(sessionId)
   const tools = yield* Tool.Service
-  const tab: Permission.Ruleset = (yield* tools.list()).flatMap((tool): Permission.Ruleset =>
-    ToolRuntime.asksForTab(tool) ? [{action: tool.options?.permission ?? tool.id, resource: '*', effect: 'allow'}] : [],
-  )
   return {
-    snapshot: yield* tools.snapshot(Permission.merge(agentRules, tab, ownRules)),
+    snapshot: yield* tools.snapshot(Permission.merge(agentRules, yield* pageToolRules(tools), ownRules)),
     agent,
     ids: yield* Identifier.Service,
     permission: yield* Permission.Service,
@@ -127,7 +130,8 @@ export const defaultToolDomain = Effect.fn('core.permissions.defaultToolDomain')
 > {
   yield* Plugin.awaitActivation
   const agent = yield* (yield* Agent.Service).select()
-  const snapshot = yield* (yield* Tool.Service).snapshot(Permission.merge(agent.info?.permissions ?? [], []))
+  const tools = yield* Tool.Service
+  const snapshot = yield* tools.snapshot(Permission.merge(agent.info?.permissions ?? [], yield* pageToolRules(tools)))
   return {snapshot, agent: agent.id, ids: yield* Identifier.Service, permission: yield* Permission.Service}
 })
 
