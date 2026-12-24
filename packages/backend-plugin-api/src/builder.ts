@@ -525,18 +525,35 @@ function builtinRoots(cwd: string): readonly string[] {
   })
 }
 
-function definitionIn(directory: string): Engine | undefined {
-  if (!existsSync(directory)) return undefined
+function twoDefinitions(one: string, other: string): string {
+  const cwd = process.cwd()
 
-  for (const name of readdirSync(directory)) {
+  return `${named(cwd, one)} and ${named(cwd, other)} both declare a plugin's ${MARKER}, and a plugin has one engine definition`
+}
+
+function definitionsIn(directory: string): readonly Engine[] {
+  if (!existsSync(directory)) return []
+
+  return readdirSync(directory).flatMap((name): Engine[] => {
     const file = path.join(directory, name)
     const code = isScriptName(name) ? readSource(file) : undefined
 
-    if (code !== undefined && code.includes(MARKER) && declaresBundlerHook(code, readLang(file)))
-      return {code, file, lifted: false}
-  }
+    if (code === undefined || !code.includes(MARKER) || !declaresBundlerHook(code, readLang(file))) return []
 
-  return undefined
+    return [{code, file, lifted: false}]
+  })
+}
+
+function oneDefinition(found: readonly Engine[]): Engine | undefined {
+  const [first, second] = found
+
+  if (first !== undefined && second !== undefined) throw new Error(twoDefinitions(first.file, second.file))
+
+  return first
+}
+
+function definitionIn(directory: string): Engine | undefined {
+  return oneDefinition(definitionsIn(directory))
 }
 
 function isScriptName(name: string): boolean {
@@ -554,13 +571,14 @@ function carriesTheBuiltins(cwd: string): boolean {
 function carriedBuiltin(cwd: string): Engine | undefined {
   if (!carriesTheBuiltins(cwd)) return undefined
 
-  for (const root of builtinRoots(cwd)) {
-    const found = definitionIn(path.join(root, DEFINITION_DIR))
+  const roots = builtinRoots(cwd)
+  const found = oneDefinition(roots.flatMap((root) => definitionsIn(path.join(root, DEFINITION_DIR))))
 
-    if (found !== undefined) return found
-  }
+  if (found !== undefined) return found
 
-  return undefined
+  throw new Error(
+    `${widgetPackage} carries the page halves of the built-in plugin, and no module under ${roots.map((root) => path.join(named(cwd, root), DEFINITION_DIR)).join(', ') || `the ${DEFINITION_DIR} of a dependency marked conciv.builtin`} declares a plugin's ${MARKER}`,
+  )
 }
 
 function diskDefinition(entry: string): Engine | undefined {
@@ -735,12 +753,8 @@ export const experimental: UnpluginInstance<ExperimentalOptions | undefined> = c
       if (!declaresBundlerHook(code, lang)) return undefined
 
       const already = found.engine
-      const cwd = process.cwd()
 
-      if (already !== undefined && already.file !== file)
-        this.error(
-          `${named(cwd, already.file)} and ${named(cwd, file)} both declare a plugin's ${MARKER}, and a plugin has one engine definition`,
-        )
+      if (already !== undefined && already.file !== file) this.error(twoDefinitions(already.file, file))
 
       found.engine = {code, file, lifted: true}
 

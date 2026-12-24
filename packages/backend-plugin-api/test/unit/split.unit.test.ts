@@ -97,6 +97,15 @@ describe('building a plugin', () => {
       "src/plugin.js declares a plugin's engine part whose id the build cannot read, so write it there as a string literal",
     )
 
+    const onDisk = await split(copied('hooks-two-on-disk')).then(
+      (outDir) => `resolved ${written(outDir).join(', ')}`,
+      (error: unknown) => String(error),
+    )
+
+    expect(onDisk).toContain('a-definition.js')
+    expect(onDisk).toContain('b-definition.js')
+    expect(onDisk).toContain("both declare a plugin's defineBundlerHook, and a plugin has one engine definition")
+
     const two = await split(copied('hooks-two-engines')).then(
       (outDir) => `resolved ${written(outDir).join(', ')}`,
       (error: unknown) => String(error),

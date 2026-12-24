@@ -25,6 +25,7 @@ describe('finding the file of a plugin that the page loads', () => {
         plugin('hooks-named-in-the-manifest', elsewhere),
         plugin('nested/shared-name', plain, 'export {}\n'),
         plugin('shared-name', plain, 'export {}\n'),
+        plugin('built-hooks', plain, 'export {}\n'),
       ],
       root,
     )
