@@ -139,6 +139,9 @@ export const tightenedBy = (input: {
 export type HeldToTheRatchet = {
   readonly unsettled: readonly string[]
   readonly moved: readonly string[]
+  readonly uncompared: readonly string[]
+  readonly pictured: number
+  readonly sided: number
   readonly reads: string
 }
 
@@ -162,6 +165,9 @@ export const heldToTheRatchet = (scratch: () => string): Effect.Effect<HeldToThe
     return {
       unsettled: grade.unsettled,
       moved,
+      uncompared: runs.filter((run) => run.compared === null).map((run) => `${run.route}@${String(run.width)}`),
+      pictured: summed(grade.runs, (run) => run.pictured),
+      sided: summed(grade.runs, (run) => run.sided),
       reads: [
         `the grade reads ${readReached(reachedBy(grade))} where the ratchet records ${readReached(ratchet.best)}`,
         ...moved,

@@ -341,7 +341,7 @@ const readProperty = (departure: Departure): string | null =>
   'property' in departure.hint && typeof departure.hint.property === 'string' ? departure.hint.property : null
 
 const claims = (member: z.infer<typeof MemberSchema>, departure: Departure): boolean =>
-  member.design === departure.design.key &&
+  member.design === departure.stated.key &&
   member.kind === departure.hint.kind &&
   (member.property === undefined || member.property === readProperty(departure))
 
@@ -484,7 +484,7 @@ const reported = (runs: readonly GradedRun[], evidence: z.infer<typeof EvidenceS
     (run) =>
       run.route === evidence.route &&
       run.width === evidence.width &&
-      seenIn(readViolated(run)).some((one) => one.design.key === evidence.design && one.hint.kind === evidence.kind),
+      seenIn(readViolated(run)).some((one) => one.stated.key === evidence.design && one.hint.kind === evidence.kind),
   )
 
 const readAbsent = (

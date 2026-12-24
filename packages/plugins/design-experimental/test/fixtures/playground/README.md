@@ -1,8 +1,9 @@
 # The four playground pairs, recorded
 
 Captured 2026-12-22 from `apps/examples/design-playground` and Figma file `OeGlUQ32uOTCQS1uxqMzTL`, the four
-route and width pairs the playground README's route map names. Nothing here was written, shaped or edited by
-hand: every file is bytes a tool answered with.
+route and width pairs the playground README's route map names, with the four design exports re-recorded on
+2026-12-24 through the Figma REST door for the reason the picture sections below give. Nothing here was written,
+shaped or edited by hand: every file is bytes a tool answered with.
 
 These are what `pnpm run grade` serves to `design_get` and `design_check`, so the grade asks the tools the
 way an agent asks them and still reaches neither Figma nor a browser.
@@ -49,9 +50,9 @@ Settling these four pairs reproduces the design and page hashes the live runs wr
 ## The pictures
 
 `2547-18355.export.png`, `2547-18348.export.png`, `2547-18347.export.png` and `2547-18354.export.png` are the
-pictures the design door exported for the four nodes, and `pricing-02-1440.shot.png`, `pricing-01-1440.shot.png`,
+pictures of the four design nodes, and `pricing-02-1440.shot.png`, `pricing-01-1440.shot.png`,
 `pricing-01-375.shot.png` and `pricing-02-375.shot.png` are the pictures the page sent of the region each run
-checked. Both halves are the bytes of the four runs the measurements above were copied out of, taken in the same
+checked. The page half is the bytes of the four runs the measurements above were copied out of, taken in the same
 sessions, which is why the boxes of a recorded reading name parts of the picture beside it.
 
 Each page picture carries a `.shot.json` of two facts of its own run: `key`, the page node the picture is of, read
@@ -59,40 +60,41 @@ from that run's `fom-dom` edge for the region, and `scale`, the scale the page r
 four and is the width of the picture over the width of that node's box in the reading. A check that asks for
 another node is told which node the recording pictures rather than served a picture of something else.
 
-## What the pictures cannot do
+## The design pictures come through the REST door, and that is why they can be compared
 
-They cannot be compared. The design door exports a node with its long side capped at 1024, so the four exports
-cover their frames at 0.711x, 0.757x, 0.711x and 0.501x, while every page picture was taken at 1x. Pixel n of one
-is not pixel n of the other, so a graded run states no comparison and no difference: it cuts each side at its own
-box instead, and every finding carries the two crops and the sentence saying why there is no third.
+The four `.export.png` were re-recorded on 2026-12-24 through the Figma REST door, the one
+`src/figma/figma-api.ts` asks (`GET /v1/images/:file?ids=:node&format=png&scale=1`), and they are 1440x668,
+375x1356, 1440x924 and 375x2044: each covers its frame at the width that frame states, so it is at 1x and
+`exported.shot.width / statedWidth` is one.
 
-## What it would take for them to be comparable
+They replace exports taken through the Figma desktop door (`get_screenshot` in `src/figma/mcp-design-source.ts`),
+which fits a node to a ceiling of 1024 on its long side whatever scale it is asked for. Those four were 1024x476,
+284x1024, 1024x658 and 188x1024, covering their frames at 0.711x, 0.757x, 0.711x and 0.501x against page pictures
+taken at 1x. `readPixels` refused them, correctly: pixel n of one was not pixel n of the other, so a graded run
+stated no comparison and no difference, and every finding carried the two sides apart with the sentence saying why
+there was no third.
 
-The disagreement is in the recording, not in the raster. The page capture takes a scale the whole way down —
-`PageShots.read({scale})` in `src/services/page-shots.ts`, carried as `{key, scale}` through
-`src/shots/page-shots.ts:41`, validated by `ShotInputSchema` in `src/page/shot.ts:10`, and handed to snapdom as
-`dpr: scale` at `src/page/shot.ts:55`. snapdom sizes its canvas by that factor and draws the serialised document
-into it, so the browser lays out and rasterises glyphs at the target size through the text renderer: a page asked
-for 0.711x is rendered at 0.711x, never shrunk from a bigger bitmap. `src/check/pixels.ts` asks for exactly that,
-the design's own scale, which is why a live run compares and answers a difference image.
+A recording cannot be re-rasterised out of that — bringing a 1x picture down to 0.711x resamples pixels drawn at
+another size, which measures the resampler and not the page — so the half that had to be re-recorded was the half
+whose scale was an artifact of the door it came through. The page half is untouched, byte for byte what it was.
 
-These four recordings predate that: each was taken at 1x and `playground-shots.ts` hands back the one scale it
-holds, whatever scale the check asks for. A recording cannot be re-rasterised — bringing a 1x picture down to
-0.711x resamples pixels that were drawn at another size, which measures the resampler and not the page — so the
-two sides stand apart at the scales they were taken at:
+The design side of the pair is therefore read through two doors: the tree from the desktop door's three recorded
+calls, the picture from the REST door. Both are bytes Figma answered for the same node of the same file, and a
+run's own `shoot` asks for a picture alone, so the tree and the picture are two facts and not one.
 
-| pair              | taken at 1x | at the export's scale | pixels |
-| ----------------- | ----------- | --------------------- | ------ |
-| `pricing-01-1440` | 1440x900    | 0.711x, 1024x640      | 50.6%  |
-| `pricing-01-375`  | 375x1376    | 0.757x, 284x1042      | 57.4%  |
-| `pricing-02-1440` | 1440x949    | 0.711x, 1024x675      | 50.6%  |
-| `pricing-02-375`  | 375x2099    | 0.501x, 188x1052      | 25.1%  |
+## What a graded run compares now
 
-Until a run is taken the way these were — the browser at the pair's own width, the design door reached for the
-export the scale is read from — a graded finding carries its two sides cut apart rather than a comparison nobody
-should trust. That the capture honours the scale it is asked for is proved on its own, away from these
-recordings, by `test/e2e/shot.e2e.test.ts`: a real browser, a real element, `shotPage` asked for half scale and
-answering a PNG at half the element's size. The grade replays; the camera is exercised there.
+All four pairs compare at 1x, over the region the two pictures share, and 187 of the 263 findings carry the three
+crops of a comparison: the page crop, the design crop, and the difference between them.
+
+The 76 that carry none are text: the comparison leaves every text box out of itself, on both sides, because Figma
+hints glyphs its own way and the browser the operating system's, so a finding on a text node is read in the type
+channel and the pass kept no crop at that node to hand it.
+
+With a comparison the pass also registers each pair, and reads several nodes of these four pages as displaced: the
+two crops agree better two pixels up than where each sits, so the finding is reported at the nearest node above it
+that did not shift. The whole-picture offset the same measure reads between page and design is 4, 6, 14 and 4
+pixels down, so the displacement is in the recording and not in the registration.
 
 ## These four page pictures duplicate bytes the store already holds
 

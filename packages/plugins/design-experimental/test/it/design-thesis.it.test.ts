@@ -964,13 +964,25 @@ describe('a run says what it read before it says anything about the page, so a r
 })
 
 describe('the thesis holds only where the machinery is consistent and the answer is useful to the degree a person measured, so the suite states both halves', () => {
-  it('asks design_get and design_check for the four graded pairs and holds what they answer to the bar the ratchet records, which only ever tightens', async () => {
+  it('asks design_get and design_check for the four graded pairs, compares the two pictures of each at one scale so a finding carries the three crops, and holds what they answer to the bar the ratchet records, which only ever tightens', async () => {
     const held = await Effect.runPromise(heldToTheRatchet(() => tempDir('design-thesis-graded-')))
 
     expect(
       held.unsettled,
       'the channels above prove the machinery against deviations this file chose, and this holds the same tools to the pairs a person judged, so every one of them must settle',
     ).toEqual([])
+    expect(
+      held.uncompared,
+      'the recorded design export of each pair covers the frame at the width that frame states and the recorded page picture is at that width too, so every pair is comparable and a pair that reports no comparison is a recording that stopped matching the frame',
+    ).toEqual([])
+    expect(
+      held.sided,
+      'a finding falls back to the two sides apart only where the two pictures cannot be put on one grid, which none of these four can be',
+    ).toBe(0)
+    expect(
+      held.pictured > 0,
+      `a reader of a graded finding opens the page crop, the design crop and the difference between them, and ${String(held.pictured)} findings carry all three`,
+    ).toBe(true)
     expect(held.moved, held.reads).toEqual([])
   })
 })
