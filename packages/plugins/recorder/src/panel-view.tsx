@@ -6,7 +6,7 @@ import {Page} from '@conciv/frontend-plugin-api/page'
 import {REPLAY_MIN_EVENTS, Recorder} from './rpc.js'
 import {saveFileToDisk, videoPieceReader} from './download.js'
 import {RecorderErrorNotice} from './notices.js'
-import {followClient} from './page-capture.js'
+import {followPage} from './page-capture.js'
 import {openPanel, recorderPanelCalls} from './panel.js'
 import type {ReplaySource} from './player-follow.js'
 import {streamPlayer, type PlayerKit} from './player.js'
@@ -19,7 +19,7 @@ function recordingWithEnoughEvents(recording: ReplaySource | undefined): ReplayS
 }
 
 export function RecorderPanel(props: {
-  clientId: string
+  tabId: string
   runtime: RecorderRuntime
   captureFailed: () => boolean
   flushNow: Effect.Effect<void>
@@ -30,10 +30,10 @@ export function RecorderPanel(props: {
   const recorder = () => ctx.client.rpc(Recorder)
   const viewerId = crypto.randomUUID()
   const runtime = untrack(() => props.runtime)
-  const followedClientId = untrack(() => props.clientId)
+  const followedClientId = untrack(() => props.tabId)
   const flushNow = untrack(() => props.flushNow)
   const queryClient = useQueryClient()
-  const recordingKey = () => recorder().window.key({input: {clientId: props.clientId}})
+  const recordingKey = () => recorder().window.key({input: {tabId: props.tabId}})
   const refresh = (): Promise<void> => queryClient.invalidateQueries({queryKey: recordingKey()})
   const save = useMutation(() => recorder()['recordings.save'].mutationOptions())
   const reset = useMutation(() => recorder().reset.mutationOptions())
@@ -46,7 +46,7 @@ export function RecorderPanel(props: {
         client: () => ctx.client,
         save: save.mutateAsync,
         reset: () => reset.mutateAsync(undefined),
-        clientId: followedClientId,
+        tabId: followedClientId,
         viewerId,
         refresh,
         flush: flushNow,
@@ -75,7 +75,7 @@ export function RecorderPanel(props: {
   const run = (effect: Effect.Effect<void>): void => void runtime.runFork(effect)
 
   const recording = useQuery(() => ({
-    ...recorder().window.queryOptions({input: {clientId: props.clientId}}),
+    ...recorder().window.queryOptions({input: {tabId: props.tabId}}),
     retry: false,
     refetchOnWindowFocus: false,
   }))
@@ -85,7 +85,7 @@ export function RecorderPanel(props: {
     'appended',
     (event) =>
       untrack(() => {
-        if (event.data.clientId !== props.clientId || recordingWithEnoughEvents(recording.data)) return
+        if (event.data.tabId !== props.tabId || recordingWithEnoughEvents(recording.data)) return
         void refresh()
       }),
     {signal: ctx.signal},
@@ -94,7 +94,7 @@ export function RecorderPanel(props: {
 
   const playerKit = usePlayerKit()
 
-  const followFrom = followClient(ctx, followedClientId)
+  const followFrom = followPage(ctx, followedClientId)
 
   const replayRef = (kit: PlayerKit, source: ReplaySource) => (container: HTMLDivElement) => {
     if (source.events.length < 2) return

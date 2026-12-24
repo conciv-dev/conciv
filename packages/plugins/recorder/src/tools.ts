@@ -1,5 +1,6 @@
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Tool from '@conciv/protocol/schema/tool'
+import {TabIdInput} from '@conciv/protocol/schema/browser-tab'
 import {Clock, Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import {z} from 'zod'
@@ -26,8 +27,8 @@ export const register = Effect.fn('RecorderTools.register')(function* (ctx: Pick
   const services = yield* Effect.context<ClientRingsInterface | RendererCacheInterface>()
   const control = yield* CaptureControl
   const recordings = yield* RecordingStore
-  const pull = (fromTs: number, toTs: number, keyframes: number) =>
-    pullWindow(fromTs, toTs, keyframes).pipe(Effect.provideContext(services))
+  const pull = (page: {readonly tabId: string; readonly fromTs: number; readonly toTs: number}, keyframes: number) =>
+    pullWindow(page, keyframes).pipe(Effect.provideContext(services))
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
       name: 'recording',
@@ -38,13 +39,14 @@ export const register = Effect.fn('RecorderTools.register')(function* (ctx: Pick
       name: 'start',
       description:
         "Start a marked recording of the user's app page. Waits for the page to attach and begin streaming, then returns a captureId, so acting right after it returns is safe. Use before performing page actions you want to review, then call recording_stop.",
-      input: z.object({}),
+      input: z.object({tabId: TabIdInput}),
       output: z.object({captureId: z.string(), startedAt: z.number()}),
       options,
-      execute: () =>
+      execute: ({tabId}, tool) =>
         Effect.gen(function* () {
-          const {captureId, startTs, appendCursor} = yield* control.startCapture
-          const covered = yield* control.awaitAppendAfter(appendCursor, START_WAIT_MS)
+          const tab = yield* tool.tab.get(tabId)
+          const {captureId, startTs, streamed} = yield* control.startCapture(tab.id)
+          const covered = yield* control.awaitStreamAfter({tabId: tab.id, streamed}, START_WAIT_MS)
           if (covered) return {output: {captureId, startedAt: startTs}}
           yield* control.stopCapture(captureId).pipe(Effect.ignore)
           return yield* toolFailure(recorderErrors.NO_PAGE_CLIENT())
@@ -60,8 +62,8 @@ export const register = Effect.fn('RecorderTools.register')(function* (ctx: Pick
       execute: ({captureId, keyframes}) =>
         Effect.gen(function* () {
           const range = yield* control.stopCapture(captureId)
-          yield* control.awaitAppendAfter(range.appendCursor, FLUSH_WAIT_MS)
-          return yield* pull(range.startTs, range.stopTs, keyframes)
+          yield* control.awaitStreamAfter({tabId: range.tabId, streamed: range.streamed}, FLUSH_WAIT_MS)
+          return yield* pull({tabId: range.tabId, fromTs: range.startTs, toTs: range.stopTs}, keyframes)
         }).pipe(Effect.catch(toolFailure)),
     })
     editor.add({
@@ -69,19 +71,21 @@ export const register = Effect.fn('RecorderTools.register')(function* (ctx: Pick
       description:
         'Pull the last N seconds of the on-demand page recording. Recording happens only while a requested recording is live, so data exists only during or after a recording_start; start one before acting. Returns a semantic action log plus keyframe screenshots.',
       input: z.object({
+        tabId: TabIdInput,
         secondsBack: z.number().int().positive().max(MAX_SECONDS_BACK).default(60),
         keyframes: Keyframes,
       }),
       output: z.string(),
       options,
-      execute: ({secondsBack, keyframes}) =>
+      execute: ({tabId, secondsBack, keyframes}, tool) =>
         Effect.gen(function* () {
+          const tab = yield* tool.tab.get(tabId)
           const toTs = yield* Clock.currentTimeMillis
           if (yield* control.isLive) {
-            const appendCursor = yield* control.emit({flush: true})
-            yield* control.awaitAppendAfter(appendCursor, FLUSH_WAIT_MS)
+            const streamed = yield* control.emit({flush: true})
+            yield* control.awaitStreamAfter({tabId: tab.id, streamed}, FLUSH_WAIT_MS)
           }
-          return yield* pull(toTs - secondsBack * 1000, toTs, keyframes)
+          return yield* pull({tabId: tab.id, fromTs: toTs - secondsBack * 1000, toTs}, keyframes)
         }),
     })
     editor.add({

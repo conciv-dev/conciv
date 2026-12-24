@@ -68,7 +68,7 @@ export function designGetTool(input: {
     execute: (args, context) =>
       Effect.gen(function* () {
         const read = yield* Effect.forEach(args.frames, reader.read, {concurrency: 4})
-        const route = args.route ?? (yield* probeRoute(page, context.sessionId))
+        const route = args.route ?? (yield* probeRoute({page, context}))
         const effects = yield* session.dispatch({
           type: 'read',
           sessionId: context.sessionId,
@@ -110,8 +110,10 @@ export function designGetTool(input: {
   return tool
 }
 
-function probeRoute(page: DesignPageShape, sessionId: Parameters<DesignPageShape['route']>[0]) {
-  return page.route(sessionId).pipe(
+function probeRoute(input: {readonly page: DesignPageShape; readonly context: Tool.Context}) {
+  const {page, context} = input
+  return context.tab.get().pipe(
+    Effect.flatMap((tab) => page.route({sessionId: context.sessionId, tabId: tab.id})),
     Effect.map((found): string | null => found.route),
     Effect.catch((failure) =>
       Effect.as(Log.warn('design_get could not read the tab route, design_check measures /', {cause: failure}), null),

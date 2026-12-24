@@ -78,7 +78,7 @@ describe('view tabs', () => {
 })
 
 describe('the terminal', () => {
-  test('the CLI starts on first open, is locked and interrupted while busy, restarts fresh, and replays after a reload', async ({
+  test('the CLI starts on first open, is locked and interrupted while busy by Escape from inside the terminal and from the tab outside it but never from an Escape a layer or a field of the widget already owns, restarts fresh, and replays after a reload', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
@@ -117,6 +117,24 @@ describe('the terminal', () => {
     const secondInput = screen.getByRole('textbox', {name: 'Terminal input'})
     await browserUserEvent.click(secondInput)
     expect(secondInput).toHaveFocus()
+
+    await browserUserEvent.keyboard("printf '\\e]9;4;1\\a'{Enter}")
+    await expect.element(newTerminal).toBeDisabled()
+    await browserUserEvent.keyboard("trap 'echo outside' INT; read -rsn1 k{Enter}")
+    const terminalTab = screen.getByRole('tab', {name: 'Terminal', selected: true})
+    await browserUserEvent.click(terminalTab)
+    await expect.element(terminalTab).toHaveFocus()
+    await expect.element(secondInput).not.toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    expect((await screen.findAllByText('outside')).at(-1)).toBeVisible()
+    expect(screen.getByRole('tabpanel', {name: 'Terminal'})).toBeVisible()
+    await browserUserEvent.click(secondInput)
+    await expect.element(secondInput).toHaveFocus()
+    await browserUserEvent.keyboard('x')
+
+    await browserUserEvent.keyboard("printf '\\e]9;4;0\\a'{Enter}")
+    await expect.element(newTerminal).toBeEnabled()
+
     await browserUserEvent.keyboard('echo "mark:$MARK."; echo replay-me{Enter}')
     expect((await screen.findAllByText('mark:.')).at(-1)).toBeVisible()
     expect((await screen.findAllByText('replay-me')).at(-1)).toBeVisible()
@@ -130,6 +148,38 @@ describe('the terminal', () => {
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
     expect((await screen.findAllByText('replay-me')).at(-1)).toBeVisible()
     expect(screen.getAllByText('mark:.').at(-1)).toBeVisible()
+
+    const replayedTerminal = screen.getByRole('button', {name: 'New terminal'})
+    const replayedInput = await screen.findByRole('textbox', {name: 'Terminal input'})
+    await browserUserEvent.click(replayedInput)
+    await expect.element(replayedInput).toHaveFocus()
+    await browserUserEvent.keyboard("printf '\\e]9;4;1\\a'{Enter}")
+    await expect.element(replayedTerminal).toBeDisabled()
+    await browserUserEvent.keyboard(`trap 'echo quiet' INT; read -rsn1 k; echo "got:$k"{Enter}`)
+    await user.click(screen.getByRole('button', {name: 'Session options'}))
+    const card = await screen.findByRole('dialog', {name: 'Session options'})
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(card).not.toBeVisible()
+
+    const address = screen.getByRole('combobox', {name: 'Widget URL'})
+    await browserUserEvent.click(address)
+    await expect.element(address).toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(address).toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(address).not.toHaveFocus()
+
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+    const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
+    await expect.element(launcher).toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    await user.click(launcher)
+    const backInput = await screen.findByRole('textbox', {name: 'Terminal input'})
+    expect(screen.queryByText('quiet')).not.toBeInTheDocument()
+    await browserUserEvent.click(backInput)
+    await expect.element(backInput).toHaveFocus()
+    await browserUserEvent.keyboard('z')
+    expect((await screen.findAllByText('got:z')).at(-1)).toBeVisible()
   })
 
   test('a picked CLI model restarts the pty, is the default for the next session, and stays with the session it was picked in', async ({

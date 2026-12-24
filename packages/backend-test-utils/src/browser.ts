@@ -50,6 +50,7 @@ function crossing(reply: Reply): Reply | 'hang' {
 
 function crossingStart(options: EngineStart): EngineStart {
   if (options.harness !== undefined) throw testKitErrors.HARNESS_IN_BROWSER()
+  if (options.devServer !== undefined) throw testKitErrors.DEV_SERVER_IN_BROWSER()
   if (options.plugins?.some((plugin) => typeof plugin !== 'string')) {
     throw testKitErrors.PLUGIN_OBJECT_IN_BROWSER()
   }

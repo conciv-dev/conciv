@@ -236,7 +236,7 @@ async function bootEngine(
     options,
     root: server.config.root,
     port: options.port === undefined ? undefined : {preferred: options.port},
-    bridge: await makeViteBridge(server),
+    devServer: await makeViteBridge(server),
     launchEditor: makeOpenInEditor(server.config.root),
     allowedOrigins: devOrigins(server),
     widgetPageDir,
