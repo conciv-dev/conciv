@@ -4527,15 +4527,24 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
+      '@conciv/types':
+        specifier: workspace:^
+        version: link:../../types
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.1.5(effect@4.1.5)(redis@6.3.1(@opentelemetry/api@1.9.1))
       '@figma/rest-api-spec':
         specifier: 0.47.0
         version: 0.47.0
+      '@internal/frontend-test-utils':
+        specifier: workspace:*
+        version: link:../../frontend-test-utils
       '@internal/log':
         specifier: workspace:*
         version: link:../../log
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
