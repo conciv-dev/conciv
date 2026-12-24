@@ -1104,7 +1104,7 @@ export const mappingStoreLayer = (project: string) =>
                 revision: input.revision,
                 region: input.region,
                 deltasReported: input.scored.deltasReported,
-                causes: input.concluded.departures.length,
+                causes: input.concluded.readings.length,
                 regions: input.concluded.unexplained.length,
               },
             )
@@ -1128,7 +1128,7 @@ export const mappingStoreLayer = (project: string) =>
                 held,
                 scored: input.pairs,
                 deltasReported: input.scored.deltasReported,
-                causes: input.concluded.departures.length,
+                causes: input.concluded.readings.length,
                 regions: input.concluded.unexplained.length,
               },
             )
@@ -1137,7 +1137,7 @@ export const mappingStoreLayer = (project: string) =>
           const revision = namedRun(input.revision)
           const stamped = yield* Clock.currentTimeMillis
           const filed = {target, revision, region: input.region, at: stamped}
-          const concluded = findingWrites({filed, departures: input.concluded.departures})
+          const concluded = findingWrites({filed, readings: input.concluded.readings})
           const regions = unexplainedWrites({filed, regions: input.concluded.unexplained})
           const of = (table: typeof findings | typeof unexplained) =>
             and(eq(table.target, target), eq(table.revision, revision), eq(table.region, input.region))
