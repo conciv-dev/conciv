@@ -1,8 +1,7 @@
-import {Effect} from 'effect'
+import {Effect, FileSystem} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {savePrivateFile} from '@conciv/home/state-dir'
-import {causeFrom, engineErrors} from '@conciv/errors'
-import {readFile, rm} from 'node:fs/promises'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {z} from 'zod'
@@ -36,18 +35,23 @@ export const writeDevEndpoint = Effect.fn('core.writeDevEndpoint')(function* (di
   yield* writePrivateFile(endpointPath(dir), JSON.stringify(parsed))
 })
 
-export async function readDevEndpoint(dir: string): Promise<DevEndpoint | null> {
-  try {
-    const raw = await readFile(endpointPath(dir), 'utf8')
-    const parsed = DevEndpointSchema.safeParse(JSON.parse(raw))
-    return parsed.success ? parsed.data : null
-  } catch {
-    return null
-  }
-}
+const endpointFailure = (cause: unknown) => engineRuntimeErrors.ENDPOINT_UNAVAILABLE(causeFrom(cause))
+export const readDevEndpoint = Effect.fn('core.readDevEndpoint')(function* (dir: string) {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString(endpointPath(dir)).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.succeed(null),
+    ),
+    Effect.mapError(endpointFailure),
+  )
+  if (text === null) return null
+  return yield* Effect.try({try: () => DevEndpointSchema.parse(JSON.parse(text)), catch: endpointFailure})
+}, Effect.provide(NodeFileSystem.layer))
 
-export async function removeDevEndpoint(dir: string, pid: number): Promise<void> {
-  const current = await readDevEndpoint(dir)
-  if (current && current.pid !== pid) return
-  await rm(endpointPath(dir), {force: true})
-}
+export const removeDevEndpoint = Effect.fn('core.removeDevEndpoint')(function* (dir: string, pid: number) {
+  const current = yield* readDevEndpoint(dir)
+  if (current?.pid !== pid) return
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.remove(endpointPath(dir), {force: true}).pipe(Effect.mapError(endpointFailure))
+}, Effect.provide(NodeFileSystem.layer))

@@ -4,40 +4,40 @@ import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {serveHono, type ServeFetch} from '@conciv/serve'
 import {probeEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
-import {type ConfigProvider, Effect, Exit, FileSystem, type Layer, Schedule, Scope, Stream} from 'effect'
+import {type ConfigProvider, Deferred, Effect, Exit, FileSystem, type Layer, Schedule, Scope, Stream} from 'effect'
 import {z} from 'zod'
-import {context, ROOT_CONTEXT} from '@opentelemetry/api'
+
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {harnessRegistry, type HarnessAdapter} from '@conciv/harness'
 import {realpathOrSelf} from '@conciv/harness/cwd'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {Plugin as PluginRegistry} from '@conciv/backend-app-api'
-import {makeApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js'
+import {buildApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js'
 import {EngineId} from './lib/engine-id.js'
 import {makeMaker, type Maker} from '@conciv/protocol/schema/identifier'
 import type {EngineRuntime} from './lib/logging.js'
-import {inSpan, type Tracer} from '../ai.js'
+
 import {openObservability, type EngineObservability} from './runtime/observability.js'
 import {engineMcpUrl, type LoginAnnouncement} from './engine-login.js'
 import {carryEngineRouter, readEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {makeEditorOpener} from './editor/open.js'
 import {resolveConfig, type ConcivConfig, type ResolvedConcivConfig} from './config.js'
-import {createConcivStateDir, concivStateDir} from '@conciv/home/state-dir'
+import {ensureStateDirectory, concivStateDir} from '@conciv/home/state-dir'
 import {savedLogs} from '@conciv/home/log-settings'
 import {requireHarness} from './lib/require-harness.js'
-import type {Simulation, StartSimulation} from './lib/simulation.js'
+import {openSimulation, closeSimulation, type StartSimulation} from './lib/simulation.js'
 import ownPackage from '../../package.json' with {type: 'json'}
 import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
-import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
+
 import {defaultDevEndpointDir, removeDevEndpoint, writeDevEndpoint, writePrivateFile} from './lib/dev-endpoint.js'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {BrowserRequester} from '@conciv/home/engine-trust'
-import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
-import {dirname, join} from 'node:path'
+
+import {join} from 'node:path'
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {contextUnitRuntime, promiseInUnit, unit, unitLog} from '@internal/log/server'
+import {contextUnitRuntime, unit, unitLog} from '@internal/log/server'
 
 const serverStateSchema = z.object({port: z.number().int().min(1).max(65535)})
 
@@ -68,29 +68,33 @@ function hasErrorCode(error: unknown, code: string): boolean {
   return z.object({code: z.literal(code)}).safeParse(error).success
 }
 
-async function readOptionalText(file: string): Promise<string | undefined> {
-  try {
-    return await readFile(file, 'utf8')
-  } catch (error) {
-    if (hasErrorCode(error, 'ENOENT')) return undefined
-    throw error
-  }
-}
+const readOptionalText = Effect.fn('core.server.readOptionalText')(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.readFileString(file).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.undefined,
+    ),
+    Effect.mapError((cause) => engineErrors.PORT_READ_FAILED(causeFrom(cause))),
+  )
+})
 
-async function writePersistedPort(
+const writePersistedPort = Effect.fn('core.server.writePersistedPort')(function* (
   file: string,
-  state: {port: number; token: string; runtime: EngineRuntime},
-): Promise<ShutdownStep> {
-  const previous = await readOptionalText(file)
+  state: {port: number; token: string},
+) {
+  const previous = yield* readOptionalText(file)
   const written = `${JSON.stringify(state, null, 2)}\n`
-  await state.runtime.runInCurrentUnit(writePrivateFile(file, written))
-  return async () => {
-    if ((await readOptionalText(file)) !== written) return
-    if (previous === undefined) await rm(file, {force: true})
-    else await state.runtime.runInCurrentUnit(writePrivateFile(file, previous))
-  }
-}
-
+  yield* writePrivateFile(file, written)
+  return Effect.gen(function* () {
+    if ((yield* readOptionalText(file)) !== written) return
+    if (previous !== undefined) return yield* writePrivateFile(file, previous)
+    const fs = yield* FileSystem.FileSystem
+    yield* fs
+      .remove(file, {force: true})
+      .pipe(Effect.mapError((cause) => engineRuntimeErrors.ENDPOINT_UNAVAILABLE(causeFrom(cause))))
+  }).pipe(Effect.provide(NodeFileSystem.layer))
+})
 function isAddressInUse(error: unknown): boolean {
   return error instanceof Error && hasErrorCode(error.cause, 'EADDRINUSE')
 }
@@ -108,11 +112,6 @@ export function statePaths(stateRoot: string): StatePaths {
     systemPrompt: join(dir, 'chat-system-prompt.txt'),
     server: join(dir, 'server.json'),
   }
-}
-
-async function writeText(path: string, text: string): Promise<void> {
-  await mkdir(dirname(path), {recursive: true})
-  await writeFile(path, text)
 }
 
 export type PortRequest = {exact: number} | {preferred: number}
@@ -161,13 +160,17 @@ function runBundlerHook<Answer>(
 }
 
 function watchBundlerChanges(made: MadeApp, listener: () => void) {
-  made.pluginHost.forkEach(
-    'bundler.changed',
-    Stream.unwrap(PluginRegistry.Service.use((plugins) => Effect.succeed(plugins.bundlerChanges))),
-    () =>
-      Effect.try({try: listener, catch: (error) => error}).pipe(
-        Effect.catch((error) => Log.error('conciv: a bundler change listener failed', {cause: error})),
+  made.pluginHost.forkUnit(
+    'bundler.watch',
+    Stream.unwrap(PluginRegistry.Service.use((plugins) => Effect.succeed(plugins.bundlerChanges))).pipe(
+      Stream.runForEach(() =>
+        Effect.sync(listener).pipe(
+          Effect.catchDefect((cause) => Log.error('A bundler change listener failed.', {cause})),
+          unit('bundler.changed'),
+        ),
       ),
+      Effect.forkIn(made.pluginHost.scope),
+    ),
   )
 }
 
@@ -192,11 +195,6 @@ type FetchHandler = ServeFetch
 const PERSISTED_PORT_ATTEMPTS = 4
 const PERSISTED_PORT_RETRY_MS = 300
 const AccessTokenSchema = z.uuid().optional()
-
-function assertAccessToken(accessToken: string | undefined): void {
-  const parsed = AccessTokenSchema.safeParse(accessToken)
-  if (!parsed.success) throw engineRuntimeErrors.ACCESS_TOKEN_INVALID()
-}
 
 const serveRequestedPort = Effect.fn('core.server.serveRequestedPort')(function* (
   fetch: FetchHandler,
@@ -223,44 +221,6 @@ const serveRequestedPort = Effect.fn('core.server.serveRequestedPort')(function*
   })
   return serving
 })
-
-async function servePort(
-  fetchHandler: FetchHandler,
-  request: PortRequest | undefined,
-  state: {file: string; token: string},
-  runtime: EngineRuntime,
-  tracer: Tracer | undefined,
-): Promise<{port: number; close: ShutdownStep; restoreRecord: ShutdownStep}> {
-  const scope = Scope.makeUnsafe()
-  const close = () => runtime.runUnit('engine.stop', Scope.close(scope, Exit.void))
-  try {
-    const serving = await inSpan(tracer, 'Engine.listen', {}, () =>
-      context.with(ROOT_CONTEXT, () =>
-        runtime.runUnit(
-          'engine.start',
-          serveRequestedPort(fetchHandler, {request, file: state.file}).pipe(
-            Effect.provide(NodeFileSystem.layer),
-            Scope.provide(scope),
-          ),
-        ),
-      ),
-    )
-    return {
-      port: serving.port,
-      close,
-      restoreRecord: await writePersistedPort(state.file, {port: serving.port, token: state.token, runtime}),
-    }
-  } catch (error) {
-    await cleanupAfterFailedStart([close], runtime)
-    throw error
-  }
-}
-
-function cleanupAfterFailedStart(steps: readonly ShutdownStep[], runtime: EngineRuntime): Promise<void> {
-  return runInOrder(steps, 'conciv: stopping the engine failed').catch((failure: unknown) => {
-    runtime.logInUnit('engine.start', Log.error('conciv: cleanup after a failed start also failed', {cause: failure}))
-  })
-}
 
 function onceNotifier(callback?: () => void): () => void {
   let fired = false
@@ -308,68 +268,65 @@ function registerForOutsideAgents(
   }
 }
 
-export async function createBackend(opts: BackendOptions): Promise<Engine> {
-  assertAccessToken(opts.accessToken)
-  const root = realpathOrSelf(opts.root)
+export function createBackend(opts: BackendOptions): Promise<Engine> {
   const configProvider = opts.configProvider ?? defaultConfigProvider()
+  return runWithProvider(configProvider, openBackend(opts, configProvider))
+}
+
+const openBackend = Effect.fn('Engine.openBackend')(function* (
+  opts: BackendOptions,
+  configProvider: ConfigProvider.ConfigProvider,
+) {
+  const parsed = AccessTokenSchema.safeParse(opts.accessToken)
+  if (!parsed.success) return yield* Effect.fail(engineRuntimeErrors.ACCESS_TOKEN_INVALID())
+  const root = realpathOrSelf(opts.root)
   const cfg = resolveConfig(opts.options, root, configProvider)
   const simulation = cfg.simulate ? opts.simulation : undefined
   const paths = statePaths(cfg.stateRoot)
-  await createConcivStateDir(paths.dir)
+  yield* ensureStateDirectory(paths.dir).pipe(Effect.provide(NodeFileSystem.layer))
 
   const systemPrompt = cfg.systemPrompt
-  if (systemPrompt) await writeText(paths.systemPrompt, systemPrompt)
+  if (systemPrompt) yield* writePrivateFile(paths.systemPrompt, systemPrompt)
 
   const agentToken = opts.accessToken ?? randomUUID()
   const ids = makeMaker()
   const engineId = EngineId.create(ids)
-  const {home, env} = await runWithProvider(
+  const {home, env} = yield* Effect.all({home: readConcivHome(opts.homeDir), env: readProcessEnv})
+  const observability = yield* openObservability({
+    home,
+    fallbackRoots: join(paths.dir, 'plugin-host'),
     configProvider,
-    Effect.all({home: readConcivHome(opts.homeDir), env: readProcessEnv}),
-  )
-  const observability = await runWithProvider(
-    configProvider,
-    openObservability({
-      home,
-      fallbackRoots: join(paths.dir, 'plugin-host'),
-      configProvider,
-      engineId,
-      logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
-      logRetention: cfg.logRetention,
-      logDrain: opts.logDrain,
-    }),
-  )
+    engineId,
+    logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
+    logRetention: cfg.logRetention,
+    logDrain: opts.logDrain,
+  })
   const earlyRuntime = contextUnitRuntime(observability.context)
   const registry = harnessRegistry(configProvider, unitLog(earlyRuntime))
-  const starting = (): Promise<Engine> => {
+  return yield* Effect.suspend(() => {
     if (!opts.harness && !simulation) requireHarness(registry, cfg.harness)
-    return inSpan(
-      observability.tracer,
-      'Engine.start',
-      {'conciv.engine.id': engineId, 'conciv.harness.id': cfg.harness},
-      () =>
-        startEngine({
-          opts: {...opts, simulation},
-          root,
-          cfg,
-          configProvider,
-          registry,
-          paths,
-          home,
-          env,
-          agentToken,
-          engineId,
-          ids,
-          systemPrompt,
-          observability,
-        }),
-    )
-  }
-  return earlyRuntime.runOwnUnit('engine.start', promiseInUnit(starting)).catch(async (error: unknown) => {
-    await observability.dispose()
-    throw error
-  })
-}
+    return startEngine({
+      opts: {...opts, simulation},
+      root,
+      cfg,
+      configProvider,
+      registry,
+      paths,
+      home,
+      env,
+      agentToken,
+      engineId,
+      ids,
+      systemPrompt,
+      observability,
+    })
+  }).pipe(
+    Effect.withSpan('Engine.start', {attributes: {'conciv.engine.id': engineId, 'conciv.harness.id': cfg.harness}}),
+    unit('engine.start'),
+    Effect.provide(observability.context),
+    Effect.onError(() => observability.disposeEffect),
+  )
+})
 
 type EngineStart = {
   opts: BackendOptions
@@ -391,7 +348,14 @@ function endpointNotRemoved(endpointDir: string, error: unknown) {
   return Log.error('conciv: failed to remove the dev endpoint file', {endpointDir, cause: error})
 }
 
-async function startEngine(engine: EngineStart): Promise<Engine> {
+const startEngine = Effect.fn('core.server.startEngine')(function* (engine: EngineStart) {
+  const rollback = (step: Effect.Effect<unknown, EvlogError>) =>
+    Effect.addFinalizer((exit) =>
+      Exit.isFailure(exit)
+        ? step.pipe(Effect.catch((cause) => Log.error('Engine startup rollback failed.', {cause})))
+        : Effect.void,
+    )
+
   const {
     opts,
     root,
@@ -407,7 +371,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     systemPrompt,
     observability,
   } = engine
-  const tracer = observability.tracer
+
   const openInEditor = makeEditorOpener(
     (file, line, column) => opts.launchEditor(file, line, column),
     4000,
@@ -424,11 +388,20 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     return `http://127.0.0.1:${portRef.port}`
   }
 
-  const simulation: Simulation | undefined = await opts.simulation?.(
-    {version: ownPackage.version, directory: root, harness: opts.harness, harnesses: opts.harnesses},
-    configProvider,
-  )
-  const closeSimulation = async (): Promise<void> => simulation?.close()
+  const simulation = opts.simulation
+    ? yield* Effect.acquireRelease(
+        openSimulation(
+          opts.simulation,
+          {version: ownPackage.version, directory: root, harness: opts.harness, harnesses: opts.harnesses},
+          configProvider,
+        ),
+        (value, exit) =>
+          Exit.isFailure(exit)
+            ? closeSimulation(value).pipe(Effect.catch((cause) => Log.error('The simulation failed to stop.', {cause})))
+            : Effect.void,
+      )
+    : undefined
+  const stopSimulation = simulation ? closeSimulation(simulation) : Effect.void
   const appOpts: MakeAppOpts = {
     home,
     configProvider,
@@ -463,40 +436,35 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     observability,
     announce: opts.announce,
   }
-  const madeApp = Promise.withResolvers<MadeApp>()
-  madeApp.promise.catch(() => {})
-  const {port, close, restoreRecord} = await servePort(
-    (request, fetchEnv) => madeApp.promise.then((made) => made.fetch(request, fetchEnv)),
-    opts.port,
-    {file: paths.server, token: agentToken},
-    earlyRuntime,
-    tracer,
-  ).catch(async (error: unknown) => {
-    await cleanupAfterFailedStart([closeSimulation], earlyRuntime)
-    throw error
-  })
+  const ready = yield* Deferred.make<MadeApp>()
+  const scope = Scope.makeUnsafe()
+  const close = Scope.close(scope, Exit.void)
+  yield* rollback(close)
+  yield* rollback(Deferred.interrupt(ready))
+  const {port} = yield* serveRequestedPort(
+    (request, fetchEnv) =>
+      earlyRuntime
+        .runInCurrentUnit(Deferred.await(ready), {signal: request.signal})
+        .then((made) => made.fetch(request, fetchEnv)),
+    {request: opts.port, file: paths.server},
+  ).pipe(Effect.provide(NodeFileSystem.layer), Scope.provide(scope), Effect.withSpan('Engine.listen'))
+  const restore = yield* writePersistedPort(paths.server, {port, token: agentToken}).pipe(
+    Effect.provide(NodeFileSystem.layer),
+  )
+  yield* rollback(restore)
   portRef.port = port
-  const abandonStart = (steps: readonly ShutdownStep[]): Promise<void> =>
-    cleanupAfterFailedStart([close, ...steps, restoreRecord, closeSimulation], earlyRuntime)
-  const made = await inSpan(tracer, 'Engine.makeApp', {}, () => makeApp(appOpts)).catch(async (error: unknown) => {
-    madeApp.reject(error)
-    await abandonStart([])
-    throw error
-  })
-  madeApp.resolve(made)
-  const {endWork, dispose, trustBrowser, awaitActivation} = made
+  const made = yield* buildApp(appOpts)
+  yield* rollback(made.disposing)
+  yield* Deferred.succeed(ready, made)
+  const {trustBrowser} = made
   const endpointDir = opts.devEndpointDir ?? defaultDevEndpointDir()
   const origin = boundOrigin()
-  try {
-    if (opts.widgetPageDir && origin) {
-      await earlyRuntime.runInCurrentUnit(
-        writeDevEndpoint(endpointDir, {apiBase: origin, token: agentToken, pid: process.pid}),
-      )
-    }
-  } catch (error) {
-    await abandonStart([dispose])
-    throw error
-  }
+  if (opts.widgetPageDir && origin)
+    yield* writeDevEndpoint(endpointDir, {apiBase: origin, token: agentToken, pid: process.pid})
+  const clearEndpoint = opts.widgetPageDir
+    ? removeDevEndpoint(endpointDir, process.pid).pipe(Effect.catch((cause) => endpointNotRemoved(endpointDir, cause)))
+    : Effect.void
+  yield* rollback(clearEndpoint)
   const retire = origin
     ? registerForOutsideAgents(
         made.home,
@@ -512,22 +480,28 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
         made.pluginHost,
       )
     : () => {}
-  const clearEndpoint = async (): Promise<void> => {
-    if (!opts.widgetPageDir) return
-    try {
-      await removeDevEndpoint(endpointDir, process.pid)
-    } catch (error) {
-      await made.pluginHost.runUnit('engine.stop', endpointNotRemoved(endpointDir, error))
-    }
-  }
-  try {
-    await inSpan(tracer, 'Engine.awaitActivation', {}, awaitActivation)
-  } catch (error) {
-    await clearEndpoint()
-    retire()
-    await abandonStart([dispose])
-    throw error
-  }
+  yield* rollback(Effect.sync(retire))
+  yield* made.pluginHost.contextEffect.pipe(
+    Effect.flatMap((services) => PluginRegistry.awaitActivation.pipe(Effect.provide(services))),
+    Effect.withSpan('Engine.awaitActivation'),
+  )
+  const stopping = yield* Effect.cached(
+    Effect.gen(function* () {
+      yield* clearEndpoint
+      retire()
+      yield* made.endingWork
+    }).pipe(
+      Effect.ensuring(close),
+      Effect.ensuring(made.disposing),
+      Effect.exit,
+      Effect.flatMap((exit) => stopSimulation.pipe(Effect.andThen(exit))),
+      Effect.withSpan('Engine.stop', {attributes: {'conciv.engine.id': engineId}}),
+      unit('engine.stop'),
+      Effect.provide(observability.context),
+      Effect.ensuring(observability.disposeEffect),
+      Effect.uninterruptible,
+    ),
+  )
   return carryEngineRouter(
     {
       port,
@@ -543,17 +517,8 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
         load: (id: string) => runBundlerHook(made, (plugins) => plugins.load(id)),
         changes: (listener: () => void) => watchBundlerChanges(made, listener),
       },
-      stop: () =>
-        earlyRuntime.startOutsideUnits(
-          promiseInUnit(() =>
-            inSpan(tracer, 'Engine.stop', {'conciv.engine.id': engineId}, async () => {
-              await clearEndpoint()
-              retire()
-              await runInOrder([endWork, close, dispose, closeSimulation], 'conciv: stopping the engine failed')
-            }),
-          ).pipe(unit('engine.stop'), Effect.ensuring(observability.disposeEffect), Effect.uninterruptible),
-        ),
+      stop: () => earlyRuntime.startOutsideUnits(stopping),
     },
     readEngineRouter(made),
   )
-}
+}, Effect.scoped)

@@ -2393,6 +2393,18 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
   };
 }>;
 export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-runtime", {
+  readonly ENDPOINT_UNAVAILABLE: {
+    readonly status: 500;
+    readonly message: "The engine could not check or remove the local endpoint record";
+    readonly why: "The saved endpoint could not be opened, decoded or removed safely";
+    readonly fix: "Check the endpoint file and the permissions on its directory";
+  };
+  readonly SIMULATION_START_FAILED: {
+    readonly status: 500;
+    readonly message: "The engine could not start the simulation";
+    readonly why: "The simulation provider failed to load or initialize";
+    readonly fix: "Check the configured simulation and its dependencies";
+  };
   readonly WORKER_START_FAILED: {
     readonly status: 500;
     readonly message: "the engine could not start the QuickJS worker pool";

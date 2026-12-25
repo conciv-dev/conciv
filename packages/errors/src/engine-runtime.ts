@@ -1,6 +1,18 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-runtime', {
+  ENDPOINT_UNAVAILABLE: {
+    status: 500,
+    message: 'The engine could not check or remove the local endpoint record',
+    why: 'The saved endpoint could not be opened, decoded or removed safely',
+    fix: 'Check the endpoint file and the permissions on its directory',
+  },
+  SIMULATION_START_FAILED: {
+    status: 500,
+    message: 'The engine could not start the simulation',
+    why: 'The simulation provider failed to load or initialize',
+    fix: 'Check the configured simulation and its dependencies',
+  },
   WORKER_START_FAILED: {
     status: 500,
     message: 'the engine could not start the QuickJS worker pool',
