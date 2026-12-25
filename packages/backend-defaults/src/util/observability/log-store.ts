@@ -140,7 +140,7 @@ export function layer(retention: Retention) {
     Service,
     Effect.gen(function* () {
       const ready = yield* Deferred.make<ConcivDb>()
-      const inserted = yield* PubSub.unbounded<StoredLogEvent>()
+      const inserted = yield* Effect.acquireRelease(PubSub.unbounded<StoredLogEvent>(), PubSub.shutdown)
       const dropped = yield* Ref.make(0)
       const services = yield* Effect.context<never>()
       const run = Effect.runPromiseWith(services)

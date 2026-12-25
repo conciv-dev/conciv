@@ -82,7 +82,7 @@ type Target = {
 export interface NativeInterface {
   readonly subscribe: (
     input: Target & {readonly publish: (update: Update) => void},
-  ) => Effect.Effect<Subscription | undefined>
+  ) => Effect.Effect<Subscription | undefined, never, Scope.Scope>
 }
 
 export const Native = Context.Service<NativeInterface>('@conciv/Watcher/Native')
@@ -256,16 +256,15 @@ export const nativeLayer = Layer.effect(
             }
           }
           return Effect.gen(function* () {
-            const scope = yield* Scope.make()
+            const scope = yield* Scope.fork(yield* Effect.scope)
             const handle = yield* RcMap.get(directories, directory).pipe(
               Scope.provide(scope),
               Effect.onError(() => Scope.close(scope, Exit.void)),
             )
-            handle.on('change', listener)
-            yield* Scope.addFinalizer(
-              scope,
-              Effect.sync(() => handle.off('change', listener)),
-            )
+            yield* Effect.acquireRelease(
+              Effect.sync(() => handle.on('change', listener)),
+              (watched) => Effect.sync(() => watched.off('change', listener)),
+            ).pipe(Scope.provide(scope))
             return {
               unsubscribe: Scope.close(scope, Exit.void),
               backend: 'node',

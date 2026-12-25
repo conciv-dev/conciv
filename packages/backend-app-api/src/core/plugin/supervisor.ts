@@ -227,7 +227,7 @@ export const layer = Layer.effectDiscard(
         Effect.forkScoped({startImmediately: true}),
       )
     })
-    const triggers = yield* Queue.sliding<number>(1)
+    const triggers = yield* Effect.acquireRelease(Queue.sliding<number>(1), Queue.shutdown)
     const notify = Effect.gen(function* () {
       observed++
       if (!release) release = yield* registry.hold()

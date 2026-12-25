@@ -23,7 +23,7 @@ import type {CoreRuntime, SessionScope} from '../../runtime/scope-types.js'
 import type {RowScope} from '../../sessions/session-rows.js'
 import {hubOrigin} from '../call-trace.js'
 import type {AuthRouter} from '../../engine-login.js'
-import type {createSessionSearch} from '../../sessions/session-search.js'
+import type {SessionSearch} from '../../sessions/session-search.js'
 import type {createHubInstaller} from './hub.js'
 import type * as Settings from '../../settings/settings-storage.js'
 import {resolveCaller} from '../call-session.js'
@@ -126,7 +126,7 @@ export type RpcDeps = {
     scope: SessionScope,
     caller: {client: string | null; browserTabId: BrowserTabId | null},
   ) => Effect.Effect<string | null, EvlogError>
-  search: ReturnType<typeof createSessionSearch>
+  search: SessionSearch
   settings: Settings.Interface
   hub: ReturnType<typeof createHubInstaller>
   assist: (sessionId: SessionId) => readonly ConcivServerTool[]

@@ -21,7 +21,7 @@ import {EngineId} from './lib/engine-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {requireHarness} from './lib/require-harness.js'
 import {defaultConfigProvider} from './lib/default-config-provider.js'
-import {createSessionSearch} from './sessions/session-search.js'
+import {Search, sessionSearchLayer} from './sessions/session-search.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import {concivSandboxTools, concivSandboxToolNames, type ConcivToolContext} from '../tools.js'
 import {exposesPageData} from '../tools/log-level.js'
@@ -1001,14 +1001,14 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
       catch: (cause) => engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause)),
     })
   })
-  const search = createSessionSearch({
-    db,
-    cwd: chatDeps.cwd,
-    harnesses: chatDeps.harnesses,
-    runtime: pluginHost,
-    scope: pluginHost.scope,
-  })
-  yield* rollback(search.dispose.pipe(Effect.catch((cause) => Log.error('The search worker failed to stop.', {cause}))))
+  const searchScope = yield* Scope.fork(pluginHost.scope)
+  const closeSearch = Scope.close(searchScope, Exit.void)
+  yield* rollback(closeSearch)
+  const searchServices = yield* Layer.buildWithScope(
+    sessionSearchLayer({db, cwd: chatDeps.cwd, harnesses: chatDeps.harnesses, runtime: pluginHost}),
+    searchScope,
+  ).pipe(Effect.provide(pluginContext))
+  const search = Context.get(searchServices, Search)
   const project = {
     root: opts.cwd,
     instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
@@ -1153,7 +1153,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     yield* onStop(disposeScope, 'Engine.dispose.disposePluginHost', plugins.dispose)
     yield* onStop(disposeScope, 'Engine.dispose.closeBrowsers', closeBrowsers)
     yield* onStop(disposeScope, 'Engine.dispose.closeSettings', Scope.close(settingsScope, Exit.void))
-    yield* onStop(disposeScope, 'Engine.dispose.disposeSearch', search.dispose)
+    yield* onStop(disposeScope, 'Engine.dispose.disposeSearch', closeSearch)
     yield* onStop(disposeScope, 'Engine.dispose.shutdownPtys', Effect.sync(ptys.shutdown))
     yield* onStop(disposeScope, 'Engine.dispose.stopLogListeners', Scope.close(logListenersScope, Exit.void))
     yield* onStop(disposeScope, 'Engine.dispose.stopHubUpdate', Scope.close(hubScope, Exit.void))

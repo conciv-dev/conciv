@@ -4,7 +4,7 @@ import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {MessageChannel, Worker} from 'node:worker_threads'
-import {Effect, Exit, Fiber, FileSystem, PubSub, Queue, Scope, Stream} from 'effect'
+import {Context, Effect, Fiber, FileSystem, Layer, PubSub, Queue, type Scope, Stream} from 'effect'
 import {extname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {and, eq, inArray, isNotNull} from 'drizzle-orm'
@@ -40,16 +40,14 @@ type SessionSearchDeps = {
   cwd: string
   harnesses: readonly HarnessAdapter[]
   runtime: UnitRuntime<LogSettingsInterface>
-  scope: Scope.Scope
 }
 
-type SessionSearch = {
+export type SessionSearch = {
   listed: Effect.Effect<void, EvlogError>
   changes(signal: AbortSignal | undefined): AsyncIteratorObject<SessionsChange, unknown, void>
   pages(term: string, page: HarnessListPage, everywhere: boolean): Effect.Effect<NativePage[], EvlogError>
   retitle(harnessKind: string, nativeId: HarnessSessionId, title: string): Effect.Effect<void, EvlogError>
   cover(cwd: string): void
-  dispose: Effect.Effect<void, EvlogError>
 }
 
 type Indexed = {harness: HarnessAdapter; history: HarnessHistory}
@@ -74,7 +72,15 @@ const TYPO_MIN_LENGTH = 4
 
 const LIVE_REINDEX_MS = 30_000
 
-export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
+export const Search = Context.Service<SessionSearch>('@conciv/SessionSearch')
+
+export function sessionSearchLayer(deps: SessionSearchDeps) {
+  return Layer.effect(Search, makeSearch(deps))
+}
+
+const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
+  deps: SessionSearchDeps,
+): Effect.fn.Return<SessionSearch, never, Scope.Scope | LogSettingsInterface> {
   const indexed = deps.harnesses.flatMap((harness): Indexed[] =>
     harness.capabilities.transcriptHistory && harness.history !== undefined
       ? [{harness, history: harness.history}]
@@ -91,15 +97,15 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
     scopes: [{cwd: deps.cwd}],
     everywhere: null,
   }
-  const indexedChanges = deps.runtime.runSyncInCurrentUnit(PubSub.unbounded<SessionsChange>())
+  const indexedChanges = yield* Effect.acquireRelease(PubSub.unbounded<SessionsChange>(), PubSub.shutdown)
 
   const indexedChanged = (): void => {
     state.version += 1
     PubSub.publishUnsafe(indexedChanges, {version: state.version})
   }
 
-  const lifetime = Scope.forkUnsafe(deps.scope, 'sequential')
-  const refreshes = deps.runtime.runSyncInCurrentUnit(Queue.dropping<void>(1))
+  const lifetime = yield* Effect.scope
+  const refreshes = yield* Effect.acquireRelease(Queue.dropping<void>(1), Queue.shutdown)
   const refresh = (): void => {
     Queue.offerUnsafe(refreshes, undefined)
   }
@@ -278,27 +284,20 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       catch: (cause) => engineRuntimeErrors.SEARCH_WORKER_STOP_FAILED(causeFrom(cause)),
     }).pipe(Effect.catch((cause) => Log.error('[core] stopping the search worker failed', {cause})))
   })
-  deps.runtime.runSyncInCurrentUnit(
-    Effect.gen(function* () {
-      yield* Scope.addFinalizer(lifetime, stop)
-      yield* Effect.forkIn(
-        Effect.forever(
-          Queue.take(refreshes).pipe(
-            Effect.andThen(
-              rebuild().pipe(
-                Effect.catch((cause) =>
-                  state.running?.stopped.signal.aborted
-                    ? Effect.void
-                    : Log.error('[core] indexing the sessions for search failed, a later search retries', {cause}),
-                ),
-                unit('sessions.index'),
-              ),
-            ),
-          ),
+  yield* Effect.addFinalizer(() => stop)
+  yield* Queue.take(refreshes).pipe(
+    Effect.andThen(
+      rebuild().pipe(
+        Effect.catch((cause) =>
+          state.running?.stopped.signal.aborted
+            ? Effect.void
+            : Log.error('[core] indexing the sessions for search failed, a later search retries', {cause}),
         ),
-        lifetime,
-      )
-    }),
+        unit('sessions.index'),
+      ),
+    ),
+    Effect.forever,
+    Effect.forkScoped,
   )
 
   return {
@@ -369,9 +368,8 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       state.scopes.push({cwd})
       refresh()
     },
-    dispose: Scope.close(lifetime, Exit.void),
   }
-}
+})
 
 function indexOptions(running: Running, signal: AbortSignal) {
   return {signal: AbortSignal.any([running.stopped.signal, signal])}

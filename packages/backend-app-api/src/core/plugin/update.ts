@@ -26,7 +26,7 @@ export const layer = Layer.effect(
     const npm = yield* Npm.Service
     const locks = KeyedMutex.makeUnsafe<string>()
     const status = new Map<string, {readonly outdated: boolean; readonly checkedAt: number}>()
-    const changes = yield* PubSub.unbounded<Change>()
+    const changes = yield* Effect.acquireRelease(PubSub.unbounded<Change>(), PubSub.shutdown)
 
     return Service.of({
       check: (target, options) =>

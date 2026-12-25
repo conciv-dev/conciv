@@ -22,8 +22,8 @@ export const Plugin = define({
     const location = yield* Location.Service
     const watcher = yield* Watcher.Service
     const loaded: {skills: Skill.Info[]} = {skills: []}
+    const changes = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown)
     const watches = yield* FiberMap.make<string>()
-    const changes = yield* PubSub.sliding<string>(1)
     const lock = Semaphore.makeUnsafe(1)
 
     const watch = Effect.fn('ConfigSkillPlugin.watch')(function* (directory: string, type: 'file' | 'directory') {
