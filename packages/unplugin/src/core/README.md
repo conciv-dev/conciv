@@ -24,7 +24,10 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
   `tsdown.config.ts`'s second config bundles `prelude.ts` into `dist/core/prelude.iife.js`, one self-contained IIFE
   under `concivPrelude` with `@conciv/*` inlined (`deps.alwaysBundle`) and 1.9 kB in all, and `preludeSource` serves
   that text followed by a block that calls `concivPrelude.startConcivPrelude`. Nothing about the magic-link read is
-  restated in the generated text; the only thing the block adds is what has to be a literal in the served file.
+  restated in the generated text; the only thing the block adds is what has to be a literal in the served file. The
+  bundle is read once per dev server, by the reader `vite.ts:makeViteHook` creates (`makePreludeBundleReader`) and
+  hands to `loadWidgetModule`; a `dist/core/prelude.iife.js` a partial build left out is a
+  `PRELUDE_BUNDLE_NOT_BUILT` naming the file, not an `ENOENT` through Vite.
 - `import()` is the one specifier the prelude's text carries, and it has to stay the plain argument of `import(...)`:
   `embedEntry` is an absolute filesystem path (`fileURLToPath(import.meta.resolve('@conciv/app'))` in
   `@conciv/it:plugin-instance.ts`), which no browser can fetch, and Vite's import analysis is what rewrites it to a
@@ -36,14 +39,25 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
   prepend replaces the opening `<head …>` with `match + tags`, so the last injector to prepend is closest to
   `<head>`, and `devHtmlHook`, which prepends `/@vite/client`, runs between the normal and the post hooks. The dock
   surface keeps `type="module"` at `injectTo: 'head'`, because Vite DevTools imports that renderer as a module.
-  `widget-middleware.ts:injectInto` does the same by hand for html a host renders itself: the two metas go before
-  `</head>`, the prelude immediately after the opening `<head …>` tag, attributes and all, and a template with no
-  head gets the prelude prepended to the whole document, warned on the first and then every hundredth. A document
-  that already carries the prelude or the dock module gets no second tag.
+  `widget-middleware.ts:injectAfterAnchor` and `injectBeforeEnd` do the same by hand for html a host renders itself:
+  the two metas go before `</head>`, then `</body>`, and the prelude immediately after the first anchor the document
+  has — the opening `<head …>` tag, attributes and all, then `<html …>`, then `<!doctype html>`, mirroring Vite's own
+  `prependInjectFallback`, because content before the doctype puts the browser in quirks mode. Only a document with
+  none of the three gets the tag prepended to the whole text, and anything that lands outside the head is warned on
+  the first and then every hundredth, with the anchor it landed on and the count. `<head` is matched with a lookahead
+  for a space, `/` or `>`, so a `<header>` in a headless body is not read as the head. A document that already
+  carries the prelude or the dock module gets no second tag.
+- Both Vite paths join `config.base` onto the route themselves (`widget-middleware.ts:withBase`), because at
+  `order: 'post'` Vite's `devHtmlHook`, which joins the base onto a root-relative `src` through `processNodeUrl`, has
+  already run, and the middleware path never reaches it at all. Without that join an app with a non-default base
+  serves a tag at `/@conciv/prelude.js`, which the base middleware answers with 404, and nothing on the page says so.
 - The prelude and the webpack/rspack/Next client reach **no schema**. `readLogRedact` of `@conciv/types/config-types`
   pulls `effect` and `zod` into the host's dev bundle, and at these call sites it cannot use them: `widget-start.ts`
   is handed a boolean (`redact ?? false`) and `nextjs/widget.ts` reads `NEXT_PUBLIC_CONCIV_LOG_REDACT`, which
-  `nextjs.ts:withConciv` writes as `String(logs.redact)` and Next inlines, so `=== 'true'` is the whole read.
+  `nextjs.ts:withConciv` writes as `String(logs.redact)` and Next inlines, so an `includes` over the same five truthy
+  strings `LogRedactSchema` accepts (`true`, `yes`, `on`, `1`, `y`) is the whole read: a developer who sets the
+  variable by hand to `1` gets redaction on, as the schema promises, and the five strings are duplicated rather than
+  imported because importing them is what pulls `effect` and `zod` into the page.
   `LogRedactSchema` stays where it is, for the config paths that validate untrusted input.
 - The browser starter is `startConcivWidget(port)`: it mounts only in a browser, outside `production`, for an integer `port` in 1..65535 (`isEnginePort`); it sets `window.__CONCIV_API_BASE__` to `http://127.0.0.1:<port>` only when the page has not set it, consumes a magic-link code from the URL at once (`consumeMagicLinkCode` of `@conciv/client/magic-link`), before a host router can read the URL (Next creates its router from the URL after `instrumentation-client` runs, and would write the code back), then imports `@conciv/app` and calls `mountConciv(document.body, {id: 'conciv', logRedact, loginCode})` with that code once the DOM is ready (`widget-start.ts`, through `startConcivPrelude`). It is a build entry of its own (`dist/core/widget-start.js`).
 - The webpack/rspack client `../unplugin.ts:writeWidgetClient(root, {askedPort, port})` writes `.conciv/widget-client.<askedPort>.gen.js` (named for the asked port, so compilers that share a context with different ports each keep their own), whose text is constant except the chosen engine port and the page's first log redaction: `import {startConcivWidget} from '@conciv/widget-start'` (`WIDGET_START_SPECIFIER`, aliased by the webpack and rspack hooks to `dist/core/widget-start.js`) and `startConcivWidget(<port>, <redact>)` with the port as an integer literal and the effective redaction read when it is written (`host-log.ts:readHostLogs`). A port outside 1..65535, or a `.conciv/` it cannot write, logs one `conciv:` line and writes nothing. It stays synchronous, because the entry it feeds is set while the compiler is configured.
@@ -60,6 +74,9 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
 - `vite.ts:makeViteHook` - when the resolved config is not `enabled`, `configureServer` boots nothing, `transformIndexHtml` adds no tags and `transform` returns null.
 - `widget-module.ts` - the dock renderer keeps one `mounted` widget and, on each `dom:panel:mounted`, unmounts it and mounts `mountConciv(panel, {id: 'conciv', ...})`, the same widget id the prelude's mount uses (the two never run together), so the docked widget keeps its history across a reload too.
 - `vite.ts:makeViteHook` - returns the `conciv` plugin and `conciv:server-gate`. Once the engine boots, the packages the project's own `package.json` lists that a plugin's bundler part resolves (`engine.bundler.resolveId`) are claimed: added to every server environment's `resolve.noExternal` (unless it is `true`), so a server render runs the plugin's redirect instead of the real package, and to the client's `optimizeDeps.include` (unless its `exclude` names them), so the first optimizer run bundles them and a cold start does not re-optimize and reload. The boot runs in `buildStart`, which Vite awaits before an environment's `listen` starts its optimizer. The gate holds every server-environment transform until that boot settles (a failed boot releases it). A bundler change that claims a package not yet applied restarts the server; any other change invalidates every module graph and reloads the client.
+- `vite.ts:mountWidget` - the injector is built per api base, so an engine that moved to another port is advertised
+  at the port it answers on rather than the one the first request saw; the headless-template counter is created by
+  `mountWidget` and passed in, so it survives those rebuilds and the count stays one count.
 - `vite.ts:makeViteHook` - dock settings (`launcher: false`, `surface: 'dock'`) and the dock module go only through `transformIndexHtml`, the one pipeline Vite DevTools injects its dock into; html that reaches the page through the widget middleware alone (server-rendered hosts) gets the prelude and the plain widget settings, so the launcher shows.
 
 ## Side Effects

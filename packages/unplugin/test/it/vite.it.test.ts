@@ -226,7 +226,7 @@ describe.concurrent('the vite dev server', () => {
     expect(server.environments.client.config.optimizeDeps.include).toContain('stamped-package')
     expect(await server.ssrLoadModule(entry)).toMatchObject({virtualGreeting: 'from the stamper'})
   })
-  test("the prelude is the page's first script and it is classic, in vite's own html pipeline and in html a host renders itself", async ({
+  test("the prelude is the page's first script and it is classic, in vite's own html pipeline and in html a host renders itself, and under a non-default base every tag carries the base and the served prelude answers there", async ({
     project,
     serve,
     expect,
@@ -252,20 +252,24 @@ describe.concurrent('the vite dev server', () => {
         })
       },
     }
-    const server = await serve({root, plugins: [conciv({homeDir: join(root, 'home')}), rendersItsOwnHtml]})
-    const base = z.url().parse(server.resolvedUrls?.local[0])
-    const served = async (path: string): Promise<string> => (await fetch(new URL(path, base))).text()
+    const base = '/under-a-base/'
+    const server = await serve({root, base, plugins: [conciv({homeDir: join(root, 'home')}), rendersItsOwnHtml]})
+    const origin = new URL(z.url().parse(server.resolvedUrls?.local[0])).origin
+    const served = async (path: string): Promise<string> => (await fetch(new URL(path, origin))).text()
     const openingScriptTags = (html: string): string[] => [...html.matchAll(/<script\b[^>]*>/gi)].map(([tag]) => tag)
+    const basedPrelude = `${base.slice(0, -1)}${PRELUDE_ROUTE}`
 
-    const page = await served('/')
+    const page = await served(base)
     const rendered = await served('/rendered')
 
     for (const html of [page, rendered]) {
-      expect(openingScriptTags(html)[0]).toContain(PRELUDE_ROUTE)
+      expect(openingScriptTags(html)[0]).toContain(basedPrelude)
       expect(openingScriptTags(html)[0]).not.toContain('type=')
       expect(html.match(/prelude\.js/g)).toHaveLength(1)
     }
     expect(openingScriptTags(page).slice(1).join('')).toContain('/@vite/client')
+    expect((await fetch(new URL(basedPrelude, origin))).status).toBe(200)
+    expect((await fetch(new URL(PRELUDE_ROUTE, origin))).status).toBe(404)
   })
   test.for([
     {name: 'a plain folder', folder: 'widget'},

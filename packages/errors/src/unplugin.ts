@@ -18,6 +18,11 @@ export const unpluginErrors = /* @__PURE__ */ defineErrorCatalog('unplugin', {
     fix: 'Check the options passed to the conciv Next.js plugin.',
   },
   OPTIONS_NOT_JSON: {message: 'conciv: CONCIV_OPTIONS is not JSON'},
+  PRELUDE_BUNDLE_NOT_BUILT: {
+    message: ({file}: {file: string}) => `conciv: the prelude bundle ${file} was not built`,
+    why: "The prelude comes from @conciv/it's second tsdown config, which a partial build can miss.",
+    fix: 'Build @conciv/it again, then restart the dev server.',
+  },
 })
 
 declare module 'evlog' {
