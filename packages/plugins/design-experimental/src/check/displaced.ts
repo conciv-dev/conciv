@@ -7,6 +7,8 @@ import {beyondTheDisplacementFloor, type By} from './image-levels.js'
 
 const NOTHING = 0
 
+const ONE_NODE = 1
+
 export type Mover = {readonly design: Ref; readonly page: Ref}
 
 export type Shift =
@@ -37,6 +39,9 @@ const sayNothingNamedIt = (by: By): string =>
 const sayNoneOfThemCouldBeRead = (input: {readonly by: By; readonly unread: number}): string =>
   `the two crops of this node agree better ${String(Math.abs(input.by.dx))} across and ${String(Math.abs(input.by.dy))} down than where each sits, so it draws what the design states and sits elsewhere, and of the nodes that hold it ${String(input.unread)} carry no reading of whether they shifted with it, named in unread, and none of the rest both stayed put and is paired to a design node, so nothing here names what moved it and none of those was ruled out either: the finding stays where it was stated rather than being moved to a guess`
 
+const sayTheDesignHoldsSeveralNodesThere = (designs: number): string =>
+  `the design pairs ${String(designs)} of its own nodes to this page node, so the crops the comparison measured there were cut for one of them and this reading cannot say which: nothing here establishes whether this node shifted with the one below it or stayed put, and naming it as what moved that node would name a design node this run never measured it against`
+
 export const readShift = (pair: LookedPair | undefined): Shift => {
   if (pair === undefined) return {read: 'unread', reason: NO_PAIR_READ}
   const {registered} = pair
@@ -49,8 +54,15 @@ export const readShift = (pair: LookedPair | undefined): Shift => {
   return {read: 'shifted', by}
 }
 
-const pairedAt = (input: {readonly pixels: Looked; readonly page: string}): LookedPair | undefined =>
-  input.pixels.pairs.find((one) => one.target.key === input.page)
+const pairsAt = (input: {readonly pixels: Looked; readonly page: string}): readonly LookedPair[] =>
+  input.pixels.pairs.filter((one) => one.target.key === input.page)
+
+const pairedAt = (input: {
+  readonly pixels: Looked
+  readonly design: string
+  readonly page: string
+}): LookedPair | undefined =>
+  input.pixels.pairs.find((one) => one.target.key === input.page && one.design.key === input.design)
 
 const readParents = (tree: Tree<DomNode>): ReadonlyMap<string, string> => {
   const held = new Map<string, string>()
@@ -64,10 +76,10 @@ const readParents = (tree: Tree<DomNode>): ReadonlyMap<string, string> => {
   return held
 }
 
-const designPairedTo = (input: {readonly pairs: readonly Edge[]; readonly page: string}): Ref | null =>
-  input.pairs.find((edge) => edge.kind === 'fom-dom' && edge.right.key === input.page)?.left ?? null
-
 type Above = {readonly mover: Mover | null; readonly unread: readonly UnreadShift[]}
+
+const designsPairedTo = (input: {readonly pairs: readonly Edge[]; readonly page: string}): number =>
+  input.pairs.filter((edge) => edge.kind === 'fom-dom' && edge.right.key === input.page).length
 
 const heldAbove = (input: {
   readonly page: string
@@ -78,13 +90,15 @@ const heldAbove = (input: {
   const unread: UnreadShift[] = []
   let at = input.parents.get(input.page)
   while (at !== undefined) {
-    const above = pairedAt({pixels: input.pixels, page: at})
-    const shift = readShift(above)
-    if (shift.read === 'unread' || shift.read === 'unlike')
-      unread.push({node: above?.target ?? {model: 'dom', key: at}, reason: shift.reason})
-    if (shift.read === 'still' && above !== undefined) {
-      const design = designPairedTo({pairs: input.pairs, page: at})
-      if (design !== null) return {mover: {design, page: above.target}, unread}
+    const above = pairsAt({pixels: input.pixels, page: at})
+    const [only] = above
+    const held = Math.max(above.length, designsPairedTo({pairs: input.pairs, page: at}))
+    if (held > ONE_NODE) unread.push({node: {model: 'dom', key: at}, reason: sayTheDesignHoldsSeveralNodesThere(held)})
+    else {
+      const shift = readShift(only)
+      if (shift.read === 'unread' || shift.read === 'unlike')
+        unread.push({node: only?.target ?? {model: 'dom', key: at}, reason: shift.reason})
+      if (shift.read === 'still' && only !== undefined) return {mover: {design: only.design, page: only.target}, unread}
     }
     at = input.parents.get(at)
   }
@@ -97,7 +111,7 @@ export const readDisplaced = (input: {
 }): Displaced | null => {
   const {at, read} = input
   if (at.page === null || read.dom === null) return null
-  const shift = readShift(pairedAt({pixels: read.pixels, page: at.page.key}))
+  const shift = readShift(pairedAt({pixels: read.pixels, design: at.design.key, page: at.page.key}))
   if (shift.read !== 'shifted') return null
   const {by} = shift
   const above = heldAbove({
