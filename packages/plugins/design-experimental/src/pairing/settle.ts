@@ -41,7 +41,7 @@ import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer, type Reading} from '../services/measurer.js'
 import {ScorerFactory} from '../services/scorer.js'
-import type {Pairing} from '../services/pair.js'
+import type {KindMatchers as Matchers, Pairing} from '../model/pairing.js'
 import type {CallerSession} from '../services/session.js'
 import {Covers, Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
@@ -93,7 +93,7 @@ type SettleAnswer = Answer<Mapping> & {
 }
 
 export type SettleServices =
-  | KindMatchers
+  | Matchers
   | Candidates
   | Chosen
   | DesignSource

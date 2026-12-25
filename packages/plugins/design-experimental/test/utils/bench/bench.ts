@@ -6,7 +6,7 @@ import type {Mapping} from '../../../src/model/mapping.js'
 import {CANDIDATES_KEPT, runPairing} from '../../../src/pairing/pair.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../../src/pairing/tolerances.js'
 import type {Bench, Contest, Edit, LabelledPage, PageScore, Placed, Report} from './service.js'
-import type {Pairing} from '../../../src/services/pair.js'
+import type {Pairing} from '../../../src/model/pairing.js'
 import {applyEdit, WRAPPED} from './edits.js'
 
 const BENCH_DEADLINE = {ms: 120_000}
