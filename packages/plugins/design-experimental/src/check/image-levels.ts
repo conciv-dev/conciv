@@ -1,11 +1,13 @@
 import type {Edge} from '../model/edge.js'
 import type {Box} from '../model/geometry.js'
 import type {DomNode, FomKind, FomNode, Tolerances} from '../model/nodes.js'
+import type {Components} from '../model/paint.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {overlapFromTheCorner} from '../raster/compare.js'
 import {CHANNELS, type Pixels} from '../raster/raster.js'
+import {deltaE2000, readLab} from './color-scorer.js'
 import {paintedOutside, type PaintedOutside} from './outside.js'
 import type {Compare, Mask, Render} from './renders.js'
 
@@ -203,6 +205,16 @@ const AT_GREEN = 1
 
 const AT_BLUE = 2
 
+const LEVELS_PER_CHANNEL = 255
+
+const AT_GREEN_PLACE = 256
+
+const AT_RED_PLACE = 65_536
+
+const COLOURS = 16_777_216
+
+const APART_IN_COLOUR = MEASURED_TOLERANCES.color.provisionalTextAndEdgeDeltaE2000
+
 export const A_CROP_IS_UNMARKED =
   'one of the two crops of this pair carries no edge of its own, so nothing in them states whether they were cut of the same thing, and an offset of zero here would claim they agree where nothing was read'
 
@@ -317,14 +329,46 @@ const eachPixelTheyShare = (input: {
 
 type Counted = {coinciding: number; onThePage: number; inTheDesign: number; differing: number}
 
+const packedAt = (pixels: Pixels, at: number): number =>
+  (pixels.data[at * CHANNELS] ?? NOTHING) * AT_RED_PLACE +
+  (pixels.data[at * CHANNELS + AT_GREEN] ?? NOTHING) * AT_GREEN_PLACE +
+  (pixels.data[at * CHANNELS + AT_BLUE] ?? NOTHING)
+
+const unpacked = (packed: number): Components => ({
+  r: Math.floor(packed / AT_RED_PLACE) / LEVELS_PER_CHANNEL,
+  g: (Math.floor(packed / AT_GREEN_PLACE) % AT_GREEN_PLACE) / LEVELS_PER_CHANNEL,
+  b: (packed % AT_GREEN_PLACE) / LEVELS_PER_CHANNEL,
+})
+
+const apartInColour = (input: {readonly page: number; readonly design: number}): boolean => {
+  const page = readLab(unpacked(input.page))
+  const design = readLab(unpacked(input.design))
+  return page === null || design === null || deltaE2000(design, page) > APART_IN_COLOUR
+}
+
+const differsInColour = (input: {
+  readonly page: number
+  readonly design: number
+  readonly read: Map<number, boolean>
+}): boolean => {
+  if (input.page === input.design) return false
+  const named = input.design * COLOURS + input.page
+  const standing = input.read.get(named)
+  if (standing !== undefined) return standing
+  const apart = apartInColour({page: input.page, design: input.design})
+  input.read.set(named, apart)
+  return apart
+}
+
 const countOneSharedPixel = (input: {
   readonly crops: {readonly page: Pixels; readonly design: Pixels}
   readonly profiles: {readonly page: Profile; readonly design: Profile}
   readonly tally: Counted
+  readonly read: Map<number, boolean>
   readonly at: SharedPixel
 }): void => {
-  const {at, crops, profiles, tally} = input
-  if (Math.abs(luminanceAt(crops.page, at.inPage) - luminanceAt(crops.design, at.inDesign)) > APART)
+  const {at, crops, profiles, read, tally} = input
+  if (differsInColour({page: packedAt(crops.page, at.inPage), design: packedAt(crops.design, at.inDesign), read}))
     tally.differing += STEP
   if (profiles.page.marks[at.inPage] === STEP) tally.onThePage += STEP
   if (profiles.design.marks[at.inDesign] !== STEP) return
@@ -339,11 +383,12 @@ const alikeOnceShifted = (input: {
 }): Alike => {
   const {by, crops, profiles} = input
   const tally: Counted = {coinciding: NOTHING, onThePage: NOTHING, inTheDesign: NOTHING, differing: NOTHING}
+  const read = new Map<number, boolean>()
   const shared = eachPixelTheyShare({
     page: crops.page,
     design: crops.design,
     by,
-    count: (at) => countOneSharedPixel({crops, profiles, tally, at}),
+    count: (at) => countOneSharedPixel({crops, profiles, read, tally, at}),
   })
   const busier = Math.max(tally.onThePage, tally.inTheDesign)
   if (shared === NOTHING || busier === NOTHING) return NOTHING_SHARED
@@ -359,7 +404,7 @@ const sayItIsNotTheSameDrawing = (input: {readonly by: By; readonly alike: Alike
     input.alike.agreeing,
   )} of the marked edges of the busier crop land on a marked edge of the other and ${asPercent(
     input.alike.apart,
-  )} of the pixels the two then share still differ, so the better offset is not one drawing pictured in two places and nothing here says this node merely moved: what it draws is not what the design states, and the finding stays at this node rather than being carried to whatever would have shifted it`
+  )} of the pixels the two then share still differ in colour, so the better offset is not one drawing pictured in two places and nothing here says this node merely moved: what it draws is not what the design states, and the finding stays at this node rather than being carried to whatever would have shifted it`
 
 export const beyondTheDisplacementFloor = (by: By): boolean =>
   Math.abs(by.dx) > MEASURED_TOLERANCES.lengthPx || Math.abs(by.dy) > MEASURED_TOLERANCES.lengthPx

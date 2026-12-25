@@ -101,7 +101,7 @@ const namesTheNode = (input: {
   readonly design: string
   readonly page: string | null
 }): boolean =>
-  input.difference.design?.key === input.design || (input.page !== null && input.difference.target?.key === input.page)
+  input.difference.design?.key === input.design && (input.page === null || input.difference.target?.key === input.page)
 
 const sayUncompared = (unread: Looked['unread']): string =>
   unread.length === NOTHING
@@ -132,6 +132,9 @@ const sayNothingWasWeighedAtTheNode = (input: {readonly excluded: number; readon
 const UNPAIRED_IN_THE_COMPARISON =
   'the pair this finding stands at was not among the pairs the comparison read, so the pixel channel weighed none of this node and this reading neither reports a difference here nor rules one out'
 
+const sayAnotherDesignNodeWasWeighedThere = (design: readonly string[]): string =>
+  `the comparison weighed the pixels this page node covers under ${design.join(', ')}, which the design pairs to the same page node, and read no pair at this design node, so the pixel channel weighed none of this node and this reading neither reports a difference here nor rules one out`
+
 const sayNoPixelOfItWasWeighed = (excluded: number | null): string =>
   excluded === null
     ? 'the comparison read a pair at this node and weighed no pixel of it, and it could not read which pixels text covers, so it cannot say how many of them it left out: this reading neither reports a difference here nor rules one out'
@@ -150,7 +153,18 @@ const whatThePixelsSaw = (input: {
   )
   if (seen.length > NOTHING) return {saw: 'differences', differences: seen, pictures}
   const pair = input.looked.pairs.find((one) => namesThePair(one, input))
-  if (pair === undefined) return {saw: 'unweighed', pixels: NOTHING, reason: UNPAIRED_IN_THE_COMPARISON, pictures}
+  if (pair === undefined) {
+    const {page} = input
+    const weighed =
+      page === null
+        ? []
+        : input.looked.pairs.filter((one) => one.target.key === page && one.design.key !== input.design)
+    const reason =
+      weighed.length === NOTHING
+        ? UNPAIRED_IN_THE_COMPARISON
+        : sayAnotherDesignNodeWasWeighedThere(weighed.map((one) => one.design.key))
+    return {saw: 'unweighed', pixels: NOTHING, reason, pictures}
+  }
   if (pair.pixels > NOTHING) return {saw: 'nothing', pictures}
   const {excluded} = pair
   if (excluded === null || excluded === NOTHING)
@@ -184,13 +198,18 @@ const CUT_BY_THIS_CALL =
 const KEPT_BEFORE_THIS_CALL =
   'this call cut no crop at this page node, so every row this query answers was kept by an earlier run of the pairing this revision names, and the at of each row says when it was written'
 
+const picturedTheNode = (input: {readonly looked: Looked; readonly page: string}): boolean =>
+  [...input.looked.pairs, ...input.looked.sides].some(
+    (one) => one.target.key === input.page && one.pictures.pictured !== 'unread',
+  )
+
 const picturesBehind = (input: {
   readonly at: {readonly route: string; readonly revision: Revision; readonly region: string}
   readonly page: string | null
-  readonly pictures: Pictured
+  readonly looked: Looked
 }): PicturesBehind => {
   if (input.page === null) return {kept: 'none', reason: UNPAGED}
-  const cut = input.pictures.pictured !== 'unread'
+  const cut = picturedTheNode({looked: input.looked, page: input.page})
   return {
     kept: 'asked',
     from: 'assets',
@@ -281,7 +300,7 @@ const statedAt = (input: {
           says: saidAbsent({hint, paired}),
           pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
           pixels,
-          assets: picturesBehind({at: filed, page: null, pictures: pixels.pictures}),
+          assets: picturesBehind({at: filed, page: null, looked: input.pixels}),
         },
       ]
     }
@@ -300,7 +319,7 @@ const statedAt = (input: {
         says: saidBy(delta),
         pairing: pairingBehind({page: delta.pair, source}),
         pixels,
-        assets: picturesBehind({at: filed, page: delta.pair.right.key, pictures: pixels.pictures}),
+        assets: picturesBehind({at: filed, page: delta.pair.right.key, looked: input.pixels}),
       }
     })
   })
@@ -351,6 +370,23 @@ const READ_FROM_THE_PAGE: readonly string[] = [
   'why',
 ]
 
+const READ_FROM_THE_PAGE_WITHIN: Readonly<Record<string, readonly string[]>> = {typeface: ['asks', 'draws']}
+
+const isBody = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const withoutWhatThePageRendersWithin = (body: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(body).map(([name, value]) => {
+      const elsewhere = READ_FROM_THE_PAGE_WITHIN[name]
+      if (elsewhere === undefined || !isBody(value)) return [name, value] as const
+      return [
+        name,
+        Object.fromEntries(Object.entries(value).filter(([within]) => !elsewhere.includes(within))),
+      ] as const
+    }),
+  )
+
 const bodyWithout = (hint: Hint, elsewhere: readonly string[]): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(hint)
@@ -364,7 +400,8 @@ const READ_AS_THE_STATEMENT: readonly string[] = [...READ_AS_THE_CAUSE, ...READ_
 
 const statedBy = (hint: Hint): Record<string, unknown> => bodyWithout(hint, READ_AS_THE_CAUSE)
 
-export const statedByTheDesign = (hint: Hint): Record<string, unknown> => bodyWithout(hint, READ_AS_THE_STATEMENT)
+export const statedByTheDesign = (hint: Hint): Record<string, unknown> =>
+  withoutWhatThePageRendersWithin(bodyWithout(hint, READ_AS_THE_STATEMENT))
 
 const readAnswer = (says: Said): Cause['answer'] =>
   says.answered === 'absent'
