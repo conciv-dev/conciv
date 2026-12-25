@@ -1,19 +1,18 @@
 import {paintProperty, readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from './color-scorer.js'
 import {scoreStated} from './spacing-scorer.js'
 import {readWords, TEXT_PROPERTY, type Ancestry} from './text-scorer.js'
+import {FONT_SIZE} from '../model/typography.js'
 import {
   along,
   castShadow,
   cornerProperty,
-  FIXED_AXES,
-  fixesTheAxis,
-  FONT_SIZE,
   laidOutGap,
   readDeclaredGap,
   readGapSides,
   readPageCorners,
   type GapSides,
-} from '../hints/hint-reader.js'
+} from '../hints/declared-and-measured.js'
+import {FIXED_AXES, fixesTheAxis} from '../hints/reach.js'
 import {drawsItsEdgeAsAVector, readVectorStroke, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
 import type {Declaration} from '../model/declaration.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'

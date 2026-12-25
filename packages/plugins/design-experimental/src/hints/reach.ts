@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {FomNode} from '../model/nodes.js'
+import type {FomKind, FomNode} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {hasArea} from '../pairing/placement.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
@@ -47,6 +47,25 @@ const ENDS = 2
 const NOTHING = 0
 
 const DIM: Readonly<Record<SizeAxis, 'w' | 'h'>> = {width: 'w', height: 'h'}
+
+type FixedAxis = {readonly axis: SizeAxis; readonly growth: 'h' | 'v'; readonly dim: 'w' | 'h'}
+
+export const FIXED_AXES: readonly FixedAxis[] = [
+  {axis: 'width', growth: 'h', dim: 'w'},
+  {axis: 'height', growth: 'v', dim: 'h'},
+]
+
+const STATES_A_SIZE: readonly FomKind[] = ['frame', 'instance', 'component']
+
+export const fixesTheAxis = (input: {
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly axis: FixedAxis
+}): boolean => {
+  const {node, parent, axis} = input
+  if (!STATES_A_SIZE.includes(node.kind) || node.sizing?.[axis.growth] !== 'fixed') return false
+  return parent === null || node.box[axis.dim] <= parent.box[axis.dim] + lengthPx
+}
 
 const PADS_THE_AXIS: Readonly<Record<SizeAxis, readonly string[]>> = {
   width: ['padding-inline', 'padding-left'],

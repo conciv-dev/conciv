@@ -11,13 +11,11 @@ import {
   BORDER_RADIUS,
   castShadow,
   cornerProperty,
-  FIXED_AXES,
-  FONT_SIZE,
   readArrangement,
   readBleedEdge,
   readInsets,
   spokenBleed,
-} from '../hints/hint-reader.js'
+} from '../hints/declared-and-measured.js'
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import {drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
@@ -31,11 +29,11 @@ import {
   stackNames,
   statedFaceIsAbsent,
 } from '../hints/typeface.js'
-import {FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../model/typography.js'
+import {FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../model/typography.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
-import type {SizeAxis} from '../hints/reach.js'
+import {FIXED_AXES, type SizeAxis} from '../hints/reach.js'
 import type {Address, Delta, Stands} from '../model/check.js'
 import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
 import {edgeStanding, standsAt, type Standing, type StandingEntry} from '../model/mapping.js'
