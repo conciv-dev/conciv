@@ -1,4 +1,3 @@
-import {mintFingerprint} from '../model/fingerprint.js'
 import {
   readCornersBy,
   statesACorner,
@@ -9,6 +8,7 @@ import {
   type Padding,
 } from '../model/geometry.js'
 import {
+  mintFomIdentity,
   readReflowStatement,
   type AutoLayout,
   type FomAnchor,
@@ -22,6 +22,7 @@ import {
   type FomSizing,
   type FomStroke,
   type FomStrokeAlign,
+  type StatedFacts,
 } from '../model/nodes.js'
 import {EFFECT_SLOT, FILL_SLOT, GRID_SLOT, STROKE_SLOT, TEXT_SLOT} from '../model/naming.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
@@ -349,7 +350,7 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
   if (!seen(node)) return []
   const bounds = node.absoluteBoundingBox
   if (bounds === undefined || bounds === null) return fomChildren(node, growing)
-  const content = {
+  const stated: StatedFacts = {
     name: node.name,
     kind: readKind(node),
     clips: node.clipsContent ?? false,
@@ -368,8 +369,8 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
   }
   const built: FomNode = {
     key: node.id,
-    fingerprint: mintFingerprint(content),
-    ...content,
+    fingerprint: mintFomIdentity(stated),
+    ...stated,
     ...statedStyles(readStyleNames(node, growing.spelled)),
     box: boxIn(bounds, growing.origin),
     children: fomChildren(node, growing),
@@ -435,7 +436,7 @@ const filledNode = (
   const said = read('text')
   const painted = read('fills')
   const laid = read('autoLayout')
-  const content = {
+  const stated: StatedFacts = {
     name: live.name,
     kind: live.kind,
     clips: live.clips,
@@ -454,8 +455,8 @@ const filledNode = (
   }
   const built: FomNode = {
     key: live.key,
-    fingerprint: mintFingerprint(content),
-    ...content,
+    fingerprint: mintFomIdentity(stated),
+    ...stated,
     ...statedStyles(live.styles),
     box: live.box,
     children,
