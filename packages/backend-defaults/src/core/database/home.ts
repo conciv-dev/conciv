@@ -2,7 +2,7 @@ import {join} from 'node:path'
 import {Effect, Layer} from 'effect'
 import type {EvlogError} from 'evlog'
 import {causeFrom, engineErrors} from '@conciv/errors'
-import {closeHomeDb, openHomeDb, prepareRegistry, type HomeDb, type PreparedHome} from '@conciv/home'
+import {acquireHomeDb, prepareRegistry, type HomeDb, type PreparedHome} from '@conciv/home'
 import {Credential} from '@conciv/backend-app-api'
 import {layer} from './layer.js'
 
@@ -14,13 +14,9 @@ export const openHomeDatabase = Effect.fn('core.database.openHome')(function* (h
   const unreachable = (cause: unknown) =>
     engineErrors.HOME_UNREACHABLE({message: `the conciv home ${home} could not be opened`, ...causeFrom(cause)})
   const prepared = yield* prepareRegistry(home).pipe(Effect.mapError(unreachable))
-  const db = yield* Effect.try({try: () => openHomeDb(prepared), catch: unreachable})
+  const db = yield* acquireHomeDb(prepared).pipe(Effect.mapError(unreachable))
   return {prepared, db}
 })
-
-export function closeHomeDatabase(home: HomeDatabase): void {
-  if (home.ok) closeHomeDb(home.db)
-}
 
 const storedCredentials = (file: string) => Credential.layer.pipe(Layer.provide(Layer.fresh(layer({path: file}))))
 

@@ -1,6 +1,13 @@
 import {basename} from 'node:path'
 import {engineTooOld, makeBrowserEngineConnection, makeEngineRpcClient, type EngineConnection} from '@conciv/client'
-import {probeEngines, listEngines, prepareRegistry, withHomeDb, type EngineRow, type PreparedHome} from '@conciv/home'
+import {
+  probeEngines,
+  listEngines,
+  prepareRegistry,
+  acquireHomeDb,
+  type EngineRow,
+  type PreparedHome,
+} from '@conciv/home'
 import {Conciv} from '@conciv/client'
 import {PluginHost} from '@conciv/backend-app-api'
 import {Context, Effect, Result, Latch, Layer, Ref, Schedule, Semaphore, Stream} from 'effect'
@@ -54,17 +61,12 @@ const reachHome = Effect.fn('core.servers.reachHome')(function* (home: string): 
   return {ok: false, error: result.failure}
 })
 
-function listedIn(reach: HomeReach): ReadonlyArray<EngineRow> {
-  if (!reach.ok) throw reach.error
-  return withHomeDb(reach.home, listEngines)
-}
-
 const listedRows = Effect.fn('core.servers.rows')(function* (reach: HomeReach) {
-  return yield* Effect.try({
-    try: () => listedIn(reach),
-    catch: (cause) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause)),
-  })
-})
+  const failed = (cause: unknown) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+  if (!reach.ok) return yield* Effect.fail(failed(reach.error))
+  const db = yield* acquireHomeDb(reach.home)
+  return yield* Effect.try({try: () => listEngines(db), catch: failed})
+}, Effect.scoped)
 
 const checked = Effect.fn('core.servers.check')(function* (home: string, reach: HomeReach) {
   const engines = yield* probeEngines(home, {timeoutMs: PROBE_MS})
@@ -126,14 +128,23 @@ export function provideServersSource(input: ServersSourceInput) {
             uniqBy([...current().rows.filter((row) => row.apiBase === apiBase), ...marked], (row) => row.id),
           ),
         )
-      const clientAt = memoize((row: EngineRow) => connect(row, markTooOld), {getCacheKey: connectionKey})
+      const clients = new Map<string, Connected>()
+      const clientAt = memoize((row: EngineRow) => connect(row, markTooOld), {
+        getCacheKey: connectionKey,
+        cache: clients,
+      })
       const retire = (before: Snapshot, next: Snapshot): void => {
         differenceBy(before.rows, next.rows, connectionKey).forEach((row) => {
-          clientAt.cache.get(connectionKey(row))?.dispose()
-          clientAt.cache.delete(connectionKey(row))
+          clients.get(connectionKey(row))?.dispose()
+          clients.delete(connectionKey(row))
         })
       }
-      yield* Effect.addFinalizer(() => Effect.sync(() => retire(current(), {rows: [], reached: []})))
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          clients.forEach((connection) => connection.dispose())
+          clients.clear()
+        }),
+      )
       const refresh = checked(input.home, reach).pipe(
         Effect.flatMap((next) => Ref.getAndSet(snapshot, next).pipe(Effect.map((before) => retire(before, next)))),
         Effect.catch((error) =>
@@ -152,7 +163,7 @@ export function provideServersSource(input: ServersSourceInput) {
       )
       const listed = (): ReadonlyArray<EngineRow> => {
         Latch.openUnsafe(read)
-        return listedIn(reach)
+        return units.runSyncInCurrentUnit(listedRows(reach))
       }
       const serverRef = memoize(
         (first: EngineRow) =>

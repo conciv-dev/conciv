@@ -27,7 +27,7 @@ import {Log} from '@internal/log'
 
 const OUTSIDE_AGENT = 'outside-agent'
 
-export type PermissionOutcome = 'replied' | 'foreign' | 'gone'
+type PermissionOutcome = 'replied' | 'foreign' | 'gone'
 
 type CardDecision = {approvalId: string; reply: Permission.Reply}
 
@@ -216,7 +216,7 @@ export const askForHarness = Effect.fn('core.permissions.askForHarness')(functio
   )
 })
 
-export const answerPermission = Effect.fn('core.permissions.answer')(function* (
+const answerPermission = Effect.fn('core.permissions.answer')(function* (
   sessionId: SessionId,
   requestId: string,
   reply: Permission.Reply,

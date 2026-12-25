@@ -17,7 +17,8 @@ import {
   recordHubConnection,
   removeHubConnection,
   takeHubOperation,
-  withHomeDb,
+  acquireHomeDb,
+  type HomeDb,
   type HubOperation,
   type PreparedHome,
 } from '@conciv/home'
@@ -130,7 +131,7 @@ export function hubOperations(home: string, run: ChildRun) {
       if (hub === undefined) return {ok: false, message: `${harness} cannot connect to the conciv hub`}
       const prepared = yield* reachHome(home)
       if (!prepared.ok) return prepared
-      const current = readGeneration(prepared.home)
+      const current = yield* readGeneration(prepared.home)
       if (!current.ok) return current
       const installing = yield* installHubCli(prepared.home, home, run)
       const installed = installing === BUSY ? {ok: false, message: HUB_INSTALL_BUSY} : installing
@@ -161,7 +162,7 @@ export function hubOperations(home: string, run: ChildRun) {
       if (hub === undefined) return {ok: false, message: `${harness} cannot connect to the conciv hub`}
       const prepared = yield* reachHome(home)
       if (!prepared.ok) return prepared
-      const forgotten = forget(prepared.home, harness)
+      const forgotten = yield* forget(prepared.home, harness)
       if (!forgotten.ok) return forgotten
       const remove = hub.remove
       if (remove === undefined) {
@@ -199,17 +200,17 @@ const installHub = Effect.fn('core.hub.installHub')(function* (
   hub: Hub,
   add: string[],
   run: LeasedRun,
-  record: () => HubOutcome,
+  record: () => Effect.Effect<HubOutcome>,
 ): Effect.fn.Return<HubOutcome, EvlogError> {
   const added = yield* run(add)
-  if (added.ok) return record()
+  if (added.ok) return yield* record()
   if (!ALREADY_EXISTS.test(added.output)) return {ok: false, message: added.message}
-  if (hub.remove === undefined) return record()
+  if (hub.remove === undefined) return yield* record()
   const removed = yield* run(hub.remove)
   if (!removed.ok) return {ok: false, message: removed.message}
   const replaced = yield* run(add)
   if (!replaced.ok) return {ok: false, message: replaced.message}
-  return record()
+  return yield* record()
 })
 
 const uninstallHub = Effect.fn('core.hub.uninstallHub')(function* (
@@ -245,12 +246,16 @@ const underLease = Effect.fn('core.hub.underLease')(function* (
   change: (leased: LeasedRun) => Effect.Effect<HubOutcome, EvlogError>,
 ): Effect.fn.Return<HubOutcome | typeof BUSY, EvlogError, Scope.Scope> {
   const operation = {harness: key, pid: process.pid, childPid: null, startedAt: Date.now()}
+  const opened = yield* Effect.result(acquireHomeDb(home))
+  if (Result.isFailure(opened))
+    return {ok: false, message: `conciv could not reach its home db: ${errorText(opened.failure)}`}
+  const db = opened.success
   const taken = yield* Effect.acquireRelease(
-    Effect.sync(() => takeLease(home, operation)),
+    Effect.sync(() => takeLease(db, operation)),
     (lease) =>
       lease.ok
         ? Effect.try({
-            try: () => withHomeDb(home, (db) => endHubOperation(db, operation)),
+            try: () => endHubOperation(db, operation),
             catch: (cause) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause)),
           }).pipe(Effect.catch((cause) => Log.error('The hub operation lease could not be released.', {key, cause})))
         : Effect.void,
@@ -261,7 +266,7 @@ const underLease = Effect.fn('core.hub.underLease')(function* (
     (pid: number): string | null => {
       const name = bin ?? 'agent CLI'
       try {
-        if (withHomeDb(home, (db) => markHubOperationChild(db, operation, pid))) return null
+        if (markHubOperationChild(db, operation, pid)) return null
         return `conciv lost the ${name} lease to another connect or disconnect; try again`
       } catch (error) {
         return `conciv could not record the ${name} process in its home db: ${errorText(error)}`
@@ -270,12 +275,9 @@ const underLease = Effect.fn('core.hub.underLease')(function* (
   return yield* change((argv) => run(argv, {...limits, started: started(argv[0])}))
 }, Effect.scoped)
 
-function takeLease(
-  home: PreparedHome,
-  operation: HubOperation,
-): {ok: true} | {ok: false; outcome: HubOutcome | typeof BUSY} {
+function takeLease(db: HomeDb, operation: HubOperation): {ok: true} | {ok: false; outcome: HubOutcome | typeof BUSY} {
   try {
-    if (withHomeDb(home, (db) => takeHubOperation(db, operation, staleFor(operation.startedAt)))) return {ok: true}
+    if (takeHubOperation(db, operation, staleFor(operation.startedAt))) return {ok: true}
     return {ok: false, outcome: BUSY}
   } catch (error) {
     return {ok: false, outcome: {ok: false, message: `conciv could not reach its home db: ${errorText(error)}`}}
@@ -342,31 +344,51 @@ export function makeChildRun(env?: NodeJS.ProcessEnv): ChildRun {
   })
 }
 
-function readGeneration(home: PreparedHome): {ok: true; generation: number} | {ok: false; message: string} {
-  try {
-    return {ok: true, generation: withHomeDb(home, lastHubRevocation)}
-  } catch (error) {
-    return {ok: false, message: `conciv could not reach its home db: ${errorText(error)}`}
-  }
-}
+const registryFailure = (cause: unknown) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
 
-function recordSince(home: PreparedHome, harness: InitHarnessId, name: string, generation: number): HubOutcome {
-  try {
-    if (withHomeDb(home, (db) => recordHubConnection(db, harness, Date.now(), generation))) return {ok: true}
+const readGeneration = Effect.fn('core.hub.readGeneration')(
+  function* (home: PreparedHome) {
+    const db = yield* acquireHomeDb(home)
+    const generation = yield* Effect.try({try: () => lastHubRevocation(db), catch: registryFailure})
+    return {ok: true as const, generation}
+  },
+  Effect.scoped,
+  Effect.catch((cause) =>
+    Effect.succeed({ok: false as const, message: `conciv could not reach its home db: ${errorText(cause)}`}),
+  ),
+)
+
+const recordSince = Effect.fn('core.hub.recordSince')(
+  function* (
+    home: PreparedHome,
+    harness: InitHarnessId,
+    name: string,
+    generation: number,
+  ): Effect.fn.Return<HubOutcome, EvlogError, Scope.Scope> {
+    const db = yield* acquireHomeDb(home)
+    if (
+      yield* Effect.try({try: () => recordHubConnection(db, harness, Date.now(), generation), catch: registryFailure})
+    )
+      return {ok: true}
     return {ok: false, message: `${name} was disconnected while connecting; connect again`}
-  } catch (error) {
-    return {ok: false, message: `conciv could not record the connection: ${errorText(error)}`}
-  }
-}
+  },
+  Effect.scoped,
+  Effect.catch((cause) =>
+    Effect.succeed({ok: false as const, message: `conciv could not record the connection: ${errorText(cause)}`}),
+  ),
+)
 
-function forget(home: PreparedHome, harness: InitHarnessId): HubOutcome {
-  try {
-    withHomeDb(home, (db) => removeHubConnection(db, harness))
-    return {ok: true}
-  } catch (error) {
-    return {ok: false, message: `conciv could not forget the connection: ${errorText(error)}`}
-  }
-}
+const forget = Effect.fn('core.hub.forget')(
+  function* (home: PreparedHome, harness: InitHarnessId) {
+    const db = yield* acquireHomeDb(home)
+    yield* Effect.try({try: () => removeHubConnection(db, harness), catch: registryFailure})
+    return {ok: true as const}
+  },
+  Effect.scoped,
+  Effect.catch((cause) =>
+    Effect.succeed({ok: false as const, message: `conciv could not forget the connection: ${errorText(cause)}`}),
+  ),
+)
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

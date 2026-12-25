@@ -13,7 +13,7 @@ export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-ru
     why: 'The widget bundle or chunk was inaccessible',
     fix: 'Check the widget directory and file permissions',
   },
-  TOOL_BRIDGE_FAILED: {
+  TOOL_SERVER_REQUEST_FAILED: {
     status: 500,
     message: 'The tool bridge could not process the request',
     why: 'The request body was interrupted or the sandbox RPC handler failed',

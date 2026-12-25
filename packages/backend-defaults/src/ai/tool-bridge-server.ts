@@ -110,7 +110,7 @@ const answer = Effect.fn('ToolServer.answer')(function* (
   request: Request,
 ) {
   if (request.method !== 'POST') return new Response(null, {status: 405})
-  const failed = (cause: unknown) => engineRuntimeErrors.TOOL_BRIDGE_FAILED(causeFrom(cause))
+  const failed = (cause: unknown) => engineRuntimeErrors.TOOL_SERVER_REQUEST_FAILED(causeFrom(cause))
   const message = parsed(yield* Effect.tryPromise({try: () => request.text(), catch: failed}))
   if (message === undefined) return new Response('invalid JSON body', {status: 400})
   const core = coreFor(message)

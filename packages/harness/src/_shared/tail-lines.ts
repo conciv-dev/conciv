@@ -39,31 +39,43 @@ export function tailLines<Line>(source: {
       const fs = yield* FileSystem.FileSystem
       const file = yield* fs.open(source.path)
       const size = Number((yield* file.stat).size)
+      const checkAbort = Effect.suspend(() => (source.signal?.aborted ? Effect.interrupt : Effect.void))
       const carried: Buffer[] = []
       let position = Math.min(source.end ?? size, size)
       while (position > 0) {
-        if (source.signal?.aborted) return yield* Effect.interrupt
+        yield* checkAbort
         const start = Math.max(0, position - CHUNK_BYTES)
         const chunk = Buffer.allocUnsafe(position - start)
         const bytesRead = yield* file.read(chunk, {position: BigInt(start)})
         if (bytesRead < chunk.byteLength) return yield* Effect.fail(harnessErrors.FILE_SHRANK({path: source.path}))
-        let lineEnd = chunk.byteLength
-        let newline = chunk.lastIndexOf(NEWLINE, lineEnd - 1)
-        while (newline >= 0) {
-          const found = scan(
-            Buffer.concat([chunk.subarray(newline + 1, lineEnd), ...carried]).toString('utf8'),
-            start + newline + 1,
-          )
-          if (found) return found
-          carried.length = 0
-          lineEnd = newline
-          newline = lineEnd > 0 ? chunk.lastIndexOf(NEWLINE, lineEnd - 1) : -1
-        }
-        carried.unshift(chunk.subarray(0, lineEnd))
+        const found = scanChunk(chunk, start, carried, scan)
+        if (found) return found
         position = start
       }
-      if (source.signal?.aborted) return yield* Effect.interrupt
+      yield* checkAbort
       return scan(Buffer.concat(carried).toString('utf8'), 0) ?? finish()
     }),
   )
+}
+
+function scanChunk(
+  chunk: Buffer,
+  start: number,
+  carried: Buffer[],
+  scan: (line: string, offset: number) => TranscriptPage | null,
+) {
+  let lineEnd = chunk.byteLength
+  let newline = chunk.lastIndexOf(NEWLINE, lineEnd - 1)
+  while (newline >= 0) {
+    const found = scan(
+      Buffer.concat([chunk.subarray(newline + 1, lineEnd), ...carried]).toString('utf8'),
+      start + newline + 1,
+    )
+    if (found) return found
+    carried.length = 0
+    lineEnd = newline
+    newline = lineEnd > 0 ? chunk.lastIndexOf(NEWLINE, lineEnd - 1) : -1
+  }
+  carried.unshift(chunk.subarray(0, lineEnd))
+  return null
 }

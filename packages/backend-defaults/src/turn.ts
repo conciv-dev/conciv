@@ -127,21 +127,33 @@ function ownRow(harness: HarnessAdapter, row: SessionRow | null): SessionRow | n
   return row?.harnessKind === harness.id ? row : null
 }
 
+const existingTranscript = Effect.fn('core.history.existingTranscript')(function* (path: string | null) {
+  if (path === null) return null
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.access(path).pipe(
+    Effect.as(path),
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.succeed(null),
+    ),
+    Effect.mapError((cause) =>
+      engineErrors.TRANSCRIPT_READ_FAILED({step: 'check transcript access', ...causeFrom(cause)}),
+    ),
+  )
+})
+
 const resumableToken = Effect.fn('core.history.resumableToken')(function* (
   deps: TurnDeps,
   harness: HarnessAdapter,
   row: SessionRow | null,
 ) {
-  if (row === null || row.harnessKind !== harness.id || !harness.capabilities.resume || row.nativeId === null)
-    return null
-  const token = row.nativeId
+  const token = ownRow(harness, row)?.nativeId
+  if (!token || !harness.capabilities.resume) return null
   const history = harness.history
   if (!history) return token
   if (!history.transcriptPath) return (yield* historyOperations(history).withinProject(deps.cwd, token)) ? token : null
-  const path = yield* transcriptPathWithin(history, deps.cwd, token)
-  if (path === null) return null
-  const fs = yield* FileSystem.FileSystem
-  return (yield* Effect.isSuccess(fs.access(path))) ? token : null
+  const path = yield* transcriptPathWithin(history, deps.cwd, token).pipe(Effect.flatMap(existingTranscript))
+  return path === null ? null : token
 }, Effect.provide(NodeFileSystem.layer))
 
 function mintedSessionId(chunk: ChatEvent): HarnessSessionId | null {
@@ -254,12 +266,11 @@ const recordContext = Effect.fn('core.history.recordContext')(function* (deps: T
   const harness = yield* deps.harnessFor(sessionId)
   const history = harness.history
   const row = yield* deps.sessions.row(sessionId)
-  const nativeId = row?.harnessKind === harness.id ? row.nativeId : null
+  const nativeId = ownRow(harness, row)?.nativeId ?? null
   if (!history?.contextTokens || !history.transcriptPath || nativeId === null) return
   const lineTokens = history.contextTokens
-  const path = yield* transcriptPathWithin(history, deps.cwd, nativeId)
-  const fs = yield* FileSystem.FileSystem
-  if (path === null || !(yield* Effect.isSuccess(fs.access(path)))) return
+  const path = yield* transcriptPathWithin(history, deps.cwd, nativeId).pipe(Effect.flatMap(existingTranscript))
+  if (path === null) return
   const contextTokens = yield* foldJsonlFile<number | undefined>(
     path,
     undefined,

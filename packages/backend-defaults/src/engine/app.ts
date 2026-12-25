@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {closeHomeDatabase, openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
+import {openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
 import {join} from 'node:path'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
@@ -604,7 +604,11 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     yield* Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true})
   })
   yield* rollback(endListings)
+  const homeScope = Scope.makeUnsafe()
+  const closeHome = Scope.close(homeScope, Exit.void)
+  yield* rollback(closeHome)
   const home = yield* openHomeDatabase(appEnv.home).pipe(
+    Scope.provide(homeScope),
     Effect.map((opened): HomeDatabase => ({ok: true, ...opened})),
     Effect.catch((error) =>
       Log.error('conciv: the home could not be opened; stored credentials are unavailable', {
@@ -615,8 +619,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     unit('engine.start'),
     Effect.provide(observability.context),
   )
-  const closeHome = () => closeHomeDatabase(home)
-  yield* rollback(Effect.sync(closeHome))
+
   const dbScope = Scope.makeUnsafe()
   yield* rollback(Scope.close(dbScope, Exit.void))
   const db = yield* openDb(opts.cfg.stateRoot).pipe(
@@ -1143,7 +1146,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
       failed: (cause) => Log.error('conciv: ending the engine work failed', {cause}),
     })
     yield* onStop(disposeScope, 'Engine.dispose.uninstrumentRpc', Effect.sync(uninstrumentRpc))
-    yield* onStop(disposeScope, 'Engine.dispose.closeHome', Effect.sync(closeHome))
+    yield* onStop(disposeScope, 'Engine.dispose.closeHome', closeHome)
     yield* onStop(disposeScope, 'Engine.dispose.closeDatabase', Scope.close(dbScope, Exit.void))
     yield* onStop(disposeScope, 'Engine.dispose.disposePluginHost', plugins.dispose)
     yield* onStop(disposeScope, 'Engine.dispose.closeBrowsers', closeBrowsers)

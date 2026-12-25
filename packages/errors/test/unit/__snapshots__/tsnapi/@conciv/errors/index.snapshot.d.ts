@@ -2405,7 +2405,7 @@ export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-r
     readonly why: "The widget bundle or chunk was inaccessible";
     readonly fix: "Check the widget directory and file permissions";
   };
-  readonly TOOL_BRIDGE_FAILED: {
+  readonly TOOL_SERVER_REQUEST_FAILED: {
     readonly status: 500;
     readonly message: "The tool bridge could not process the request";
     readonly why: "The request body was interrupted or the sandbox RPC handler failed";
