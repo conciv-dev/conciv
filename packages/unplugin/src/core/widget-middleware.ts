@@ -1,6 +1,6 @@
 import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:http'
 import {log} from 'evlog'
-import {PRELUDE_ROUTE, WIDGET_DOCK_ROUTE, WIDGET_ROUTE} from './widget-module.js'
+import {PRELUDE_ROUTE, WIDGET_DOCK_ROUTE} from './widget-module.js'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 
 export type Middleware = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
@@ -52,7 +52,7 @@ function widgetTags(apiBase: string, widgetConfig?: ConcivSettingsInit | false):
       injectTo: 'head',
     },
     {
-      present: (html) => [PRELUDE_ROUTE, WIDGET_ROUTE, WIDGET_DOCK_ROUTE].some((route) => html.includes(route)),
+      present: (html) => [PRELUDE_ROUTE, WIDGET_DOCK_ROUTE].some((route) => html.includes(route)),
       html: `<script src="${escapeAttr(PRELUDE_ROUTE)}"></script>`,
       injectTo: 'head-prepend',
     },
@@ -81,11 +81,13 @@ function injectInto(html: string, tags: string, at: HtmlPosition): string {
 
 type HeadlessTemplates = {count: number}
 
+const HEADLESS_WARN_EVERY = 100
+
 function reportHeadlessTemplate(headless: HeadlessTemplates): void {
   headless.count += 1
-  if (headless.count > 1) return
+  if (headless.count !== 1 && headless.count % HEADLESS_WARN_EVERY !== 0) return
   log.warn({
-    message: 'the page has no head, so the prelude could not be the first script in it',
+    message: 'the page has no head, so the prelude was prepended to the whole document instead',
     action: 'unplugin',
     templates: headless.count,
   })
@@ -190,7 +192,7 @@ export function makeWidgetInject(apiBase: string, widgetConfig?: ConcivSettingsI
       const isHtml = String(res.getHeader('content-type') ?? '').includes('text/html')
       const inHead = isHtml ? missingTags(body, tags, 'head') : ''
       const firstInHead = isHtml ? missingTags(body, tags, 'head-prepend') : ''
-      if (`${inHead}${firstInHead}` !== '' && !OPENING_HEAD.test(body)) reportHeadlessTemplate(headless)
+      if (firstInHead !== '' && !OPENING_HEAD.test(body)) reportHeadlessTemplate(headless)
       const out = injectInto(injectInto(body, inHead, 'head'), firstInHead, 'head-prepend')
 
       res.write = realWrite

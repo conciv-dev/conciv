@@ -6,9 +6,8 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
 
 ## Invariants
 
-- `widget-module.ts` serves three ids: `/@conciv/widget.js` (`WIDGET_ROUTE`, the page module),
-  `/@conciv/widget-dock.js` (`WIDGET_DOCK_ROUTE`, the Vite DevTools dock renderer) and `/@conciv/prelude.js`
-  (`PRELUDE_ROUTE`, the prelude). The prelude is the one script a host page runs **first**, and it is first because it
+- `widget-module.ts` serves two ids: `/@conciv/prelude.js` (`PRELUDE_ROUTE`, the prelude, the one thing a host page
+  loads) and `/@conciv/widget-dock.js` (`WIDGET_DOCK_ROUTE`, the Vite DevTools dock renderer). The prelude is the one script a host page runs **first**, and it is first because it
   is a **classic** script: no `type="module"`, no `defer`, no `async`. A classic script blocks the parser and runs
   before every module script in the document, deferred or `async`, wherever its tag sits; position only decides
   against another classic script.
@@ -32,6 +31,15 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
   `/@fs/` URL when it serves the module. Wrap it, or put it anywhere a bundler does not read as an import, and the
   page gets a prelude it cannot load — or, if the path does not exist, Vite fails the whole module with
   `Failed to resolve import`.
+- The prelude's tag is injected by both Vite paths and by neither of the others.
+  `vite.ts:transformIndexHtml` returns it at `injectTo: 'head-prepend'` from a hook at `order: 'post'`: Vite's
+  prepend replaces the opening `<head …>` with `match + tags`, so the last injector to prepend is closest to
+  `<head>`, and `devHtmlHook`, which prepends `/@vite/client`, runs between the normal and the post hooks. The dock
+  surface keeps `type="module"` at `injectTo: 'head'`, because Vite DevTools imports that renderer as a module.
+  `widget-middleware.ts:injectInto` does the same by hand for html a host renders itself: the two metas go before
+  `</head>`, the prelude immediately after the opening `<head …>` tag, attributes and all, and a template with no
+  head gets the prelude prepended to the whole document, warned on the first and then every hundredth. A document
+  that already carries the prelude or the dock module gets no second tag.
 - The prelude and the webpack/rspack/Next client reach **no schema**. `readLogRedact` of `@conciv/types/config-types`
   pulls `effect` and `zod` into the host's dev bundle, and at these call sites it cannot use them: `widget-start.ts`
   is handed a boolean (`redact ?? false`) and `nextjs/widget.ts` reads `NEXT_PUBLIC_CONCIV_LOG_REDACT`, which
@@ -50,9 +58,9 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
 - `open-editor.ts:makeOpenInEditor` - a relative path is opened only when it resolves inside `root`.
 - `vite.ts:makeViteHook` - in vitest (`mode === 'test'`) the plugin adds no config, starts no engine and stamps no JSX source. It knows no test kit: a package's test projects come from the plugin it adds for them (`concivTest()` from `@internal/vitest-config/conciv-test`).
 - `vite.ts:makeViteHook` - when the resolved config is not `enabled`, `configureServer` boots nothing, `transformIndexHtml` adds no tags and `transform` returns null.
-- `widget-module.ts` - the page module calls `mountConciv(document.body, {id: 'conciv', logRedact})`; the dock renderer keeps one `mounted` widget and, on each `dom:panel:mounted`, unmounts it and mounts `mountConciv(panel, {id: 'conciv', ...})`, the same widget id the page mount uses (the two never run together), so the docked widget keeps its history across a reload too.
+- `widget-module.ts` - the dock renderer keeps one `mounted` widget and, on each `dom:panel:mounted`, unmounts it and mounts `mountConciv(panel, {id: 'conciv', ...})`, the same widget id the prelude's mount uses (the two never run together), so the docked widget keeps its history across a reload too.
 - `vite.ts:makeViteHook` - returns the `conciv` plugin and `conciv:server-gate`. Once the engine boots, the packages the project's own `package.json` lists that a plugin's bundler part resolves (`engine.bundler.resolveId`) are claimed: added to every server environment's `resolve.noExternal` (unless it is `true`), so a server render runs the plugin's redirect instead of the real package, and to the client's `optimizeDeps.include` (unless its `exclude` names them), so the first optimizer run bundles them and a cold start does not re-optimize and reload. The boot runs in `buildStart`, which Vite awaits before an environment's `listen` starts its optimizer. The gate holds every server-environment transform until that boot settles (a failed boot releases it). A bundler change that claims a package not yet applied restarts the server; any other change invalidates every module graph and reloads the client.
-- `vite.ts:makeViteHook` - dock settings (`launcher: false`, `surface: 'dock'`) and the dock module go only through `transformIndexHtml`, the one pipeline Vite DevTools injects its dock into; html that reaches the page through the widget middleware alone (server-rendered hosts) gets the page module and the plain widget settings, so the launcher shows.
+- `vite.ts:makeViteHook` - dock settings (`launcher: false`, `surface: 'dock'`) and the dock module go only through `transformIndexHtml`, the one pipeline Vite DevTools injects its dock into; html that reaches the page through the widget middleware alone (server-rendered hosts) gets the prelude and the plain widget settings, so the launcher shows.
 
 ## Side Effects
 
@@ -62,7 +70,7 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
 - `vite.ts` - the engine is one Effect resource (`Effect.acquireRelease`, cached so it boots once) in a `Scope` the plugin instance owns. `configureServer` prepares it and mounts the widget middleware; `buildStart` boots it, so on an in-process restart (a config change, `r`, `server.restart()`) the new engine starts after Vite's `_closeServer` has stopped the old one, and takes the same port. The widget middleware, the widget module `load`, `transformIndexHtml`, `api.engine` and the DevTools token action wait on the same boot and get its engine or its failure; a failed boot rejects `buildStart` with `unpluginErrors.ENGINE_START_FAILED` (the boot's error as its cause), so Vite reports it. The scope closes when Vite's http server emits `close` and in the `closeServer` hook, which awaits that one close (the engine's `stop` runs once) and gives the instance a fresh scope for a server that reuses it. A failed stop is logged as `unpluginErrors.ENGINE_STOP_FAILED`, never thrown into Vite. In middleware mode Vite runs `buildStart` before it closes the old server, so the engine port can still move there.
 - `nextjs.ts:withConciv` - writes missing keys into `process.env`.
 - `host-log.ts:startHostLog(options, root)` - starts the dev server's own logger (`conciv-unplugin`, with `startLogger` of `@internal/log/server`, printed by evlog's own output) at the level and redaction `readHostLogs` gives (`projectLogs` of `@conciv/home/log-settings`: `CONCIV_LOG_LEVEL`/`CONCIV_LOG_REDACT` in exact case, the project's then the home's saved `conciv` settings, then `logLevel`/`logRedact`), so a saved Redact logs masks from its first line. Its logger is evlog's global config, which the engine never touches. Once the engine has started, `drainHostLogToEngine` (called by `boot.ts:makeEngineBooter` and `vite.ts:bootEngine`) starts it again with the engine's drain, `engine.logs.drain`, and again with the engine's effective values on each `engine.logs.changes` call, so the host's level and redaction follow a live change. The host's logger drains through a function that forwards to that engine only until the engine it returns is stopped, so a restart never hands the host's lines to a stopped engine, and stopping one engine never resets evlog's global logger, so it never clears the drain another engine in the same process installed since. The host's own lines are plain evlog `log.warn`/`log.error` calls, which evlog stamps with the logger's `env.service`, `conciv-unplugin`, so after the engine starts they reach the engine's drains (the store and OTLP) under their own service. evlog prints the host's lines and the engine's in the format the host's config sets; the engine keeps its own level and redaction, and the login code reaches it through the engine's `announce`. The widget's first redaction comes from the same read (webpack/rspack client, Next.js `NEXT_PUBLIC_CONCIV_LOG_REDACT` env) or the running engine's `engine.logs.current()` (the Vite widget module).
-- `vite.ts:invalidateWidgetModules` - on every `engine.logs.changes` call it invalidates `/@conciv/widget.js` and `/@conciv/widget-dock.js` in the client module graph, since Vite keeps a loaded module's result (a `?t=` query included), so the next page load gets the effective redaction.
+- `vite.ts:invalidateWidgetModules` - on every `engine.logs.changes` call it invalidates `/@conciv/prelude.js` and `/@conciv/widget-dock.js` in the client module graph, since Vite keeps a loaded module's result (a `?t=` query included), so the next page load gets the effective redaction.
 - `open-editor.ts` - launches the editor process.
 
 ## Verification
