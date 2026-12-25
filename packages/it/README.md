@@ -13,15 +13,17 @@ not the host lets a plugin edit the served HTML:
 | Setup                       | How the widget loads                                                         |
 | --------------------------- | ---------------------------------------------------------------------------- |
 | Vite (classic `index.html`) | `transformIndexHtml` injects the loader `<script>` + `conciv-api-base` meta. |
-| TanStack Start (± nitro)    | The widget module is imported from the client entry (module graph).          |
+| TanStack Start (± nitro)    | conciv rewrites the html the host renders, on its way out (see below).       |
 | Next.js                     | `plugin/nextjs/widget` client entry + fixed `port`.                          |
 | webpack, Rspack             | The plugin adds a generated client entry in dev builds + fixed `port`.       |
 
-For SSR hosts like TanStack Start (with or without the nitro server layer), the
-rendered document never passes through vite's HTML seam; no static `index.html`
-for `transformIndexHtml`, and the connect-stack response is discarded. So instead
-of editing HTML, conciv appends a dynamic `import` of its virtual widget module (`/@conciv/widget.js`)
-to the framework's client entry and bakes the engine origin into that module
+For SSR hosts like TanStack Start (with or without the nitro server layer) there is
+no static `index.html`, so nothing reaches vite's `transformIndexHtml`. conciv edits
+the html the host was about to send instead: a middleware holds the response, puts
+the `conciv-api-base` and `conciv-widget` metas before `</head>`, and puts its
+loader `<script>` immediately after the opening `<head>`. That script is a plain
+one, not a module, so it runs before every module script on the page — conciv is
+first even on html it never templated — and it carries the engine origin
 (`window.__CONCIV_API_BASE__`, the same seam Next.js uses). No user config, no
 fixed port. See `apps/examples/tanstack-start` (toggle the nitro stack with
 `CONCIV_NITRO=1`).
