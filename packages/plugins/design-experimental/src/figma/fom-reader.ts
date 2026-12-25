@@ -319,7 +319,6 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
   const content = {
     name: node.name,
     kind: readKind(node),
-    box: boxIn(bounds, origin),
     clips: node.clipsContent ?? false,
     radius: readCorners(node),
     text: readTextRun(node),
@@ -338,6 +337,7 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
     key: node.id,
     fingerprint: mintFingerprint(content),
     ...content,
+    box: boxIn(bounds, origin),
     children: fomChildren(node, origin, byKey),
   }
   byKey[built.key] = built
@@ -393,7 +393,6 @@ const filledNode = (
   const content = {
     name: live.name,
     kind: live.kind,
-    box: live.box,
     clips: live.clips,
     radius: live.radius,
     text: said.text,
@@ -408,7 +407,7 @@ const filledNode = (
     variables: live.variables,
     variants: live.variants,
   }
-  const built: FomNode = {key: live.key, fingerprint: mintFingerprint(content), ...content, children}
+  const built: FomNode = {key: live.key, fingerprint: mintFingerprint(content), ...content, box: live.box, children}
   byKey[built.key] = built
   return built
 }
