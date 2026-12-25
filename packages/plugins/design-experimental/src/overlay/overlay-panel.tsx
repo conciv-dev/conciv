@@ -6,6 +6,7 @@ import type {Drawn, DrawOutput} from './overlay-draw-machine.js'
 import type {OverlayLayer, OverlayRevision, Scene, Standing} from './overlay-rpc.js'
 import {EVERY_LAYER, setLayer, type OverlayHeld, type StandingHeld} from './overlay-state.js'
 import {LAYER_LABEL, LAYER_TONES} from './overlay-tones.js'
+import {fellBackSaid} from './overlay-unvoted.js'
 
 export type PanelDeps = {
   readonly ui: Ui
@@ -60,19 +61,6 @@ const UNMOVED_SAID =
 const standingSaid = (standing: Standing): string => (standing.stands === 'unmoved' ? UNMOVED_SAID : standing.reason)
 
 const SCALE_DIGITS = 2
-
-const ANCHORED = 'rests on the page element that anchors the design'
-
-const UNVOTED_SCALE =
-  'no scale had votes enough to clear, so a projected box is sized by the one pair that anchors the design'
-
-const UNTOUCHED = 'and that touches none of the boxes drawn on a partner'
-
-const fellBackSaid = (placed: Placed): string | null => {
-  if (!placed.sizing.took) return `${UNVOTED_SCALE}, ${UNTOUCHED}`
-  if (!placed.shift.took) return `the offset vote did not clear, so a projected box ${ANCHORED}, ${UNTOUCHED}`
-  return null
-}
 
 const ON_PARTNERS = 'each drawn at the size the element it is paired with is drawn at, read from that pair alone'
 
