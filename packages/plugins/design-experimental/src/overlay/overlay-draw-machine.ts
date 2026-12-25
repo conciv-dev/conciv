@@ -1,6 +1,14 @@
 import {placeBox, readPlacing, votedPlacing, type Paired, type Placed} from '../pairing/geometry.js'
 import type {LiveRects} from './live-page.js'
-import type {Anchor, Box, OverlayLayer, OverlayNode, Stated} from './overlay-rpc.js'
+import {
+  readDesignNode,
+  type Anchor,
+  type Box,
+  type FomNodeView,
+  type OverlayLayer,
+  type OverlayNode,
+  type Stated,
+} from './overlay-rpc.js'
 
 export type PlacedBy = 'partner' | 'projected'
 
@@ -121,7 +129,7 @@ const readProjectedScale = (placed: Placed | null): number =>
   placed === null ? AT_ITS_STATED_SIZE : placed.placing.scale
 
 const readDesignBox = (input: {
-  readonly node: OverlayNode
+  readonly node: FomNodeView
   readonly rects: LiveRects
   readonly placed: Placed | null
 }): Boxed => {
@@ -143,7 +151,8 @@ const readDrawnBox = (input: {
   readonly placed: Placed | null
 }): Boxed => {
   const {node} = input
-  if (node.layer === 'fom') return readDesignBox(input)
+  const design = readDesignNode(node)
+  if (design !== null) return readDesignBox({...input, node: design})
   if (node.drawnAt === null) return {why: UNNAMED}
   const rect = input.rects.get(node.drawnAt)
   if (rect !== undefined) return {box: rect, placedBy: 'partner', partner: null}
