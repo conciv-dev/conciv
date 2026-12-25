@@ -2393,6 +2393,18 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
   };
 }>;
 export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-runtime", {
+  readonly WIDGET_FILE_FAILED: {
+    readonly status: 500;
+    readonly message: "The engine could not read the widget asset";
+    readonly why: "The widget bundle or chunk was inaccessible";
+    readonly fix: "Check the widget directory and file permissions";
+  };
+  readonly TOOL_BRIDGE_FAILED: {
+    readonly status: 500;
+    readonly message: "The tool bridge could not process the request";
+    readonly why: "The request body was interrupted or the sandbox RPC handler failed";
+    readonly fix: "Check the harness connection and tool server diagnostics";
+  };
   readonly INSTRUCTION_STATE_FAILED: {
     readonly status: 500;
     readonly message: "The engine could not read or advance the instruction state";

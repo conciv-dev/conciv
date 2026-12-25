@@ -431,6 +431,7 @@ const sweepAbandonedRuns = Effect.fn('ChatServer.sweepAbandonedRuns')(function* 
 })
 
 type LiveRun = {
+  lifetime: Scope.Scope
   threadId: string
   controller: AbortController
   ending: AbortController
@@ -933,8 +934,14 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     Deferred.doneUnsafe(entry.settled, Effect.void)
   }
 
-  function run(turn: Turn, messages: Array<ChatMessage | ModelMessage>, controller: AbortController) {
+  function run(
+    turn: Turn,
+    messages: Array<ChatMessage | ModelMessage>,
+    controller: AbortController,
+    lifetime: Scope.Scope,
+  ) {
     const entry: LiveRun = {
+      lifetime,
       threadId: turn.threadId,
       controller,
       ending: new AbortController(),
@@ -1021,7 +1028,16 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
           name: 'conciv-image-tools',
           provides: [ToolBridgeProvisionerCapability],
           setup: (ctx) =>
-            provideToolBridgeProvisioner(ctx, askingToolProvisioner(config.askPermission, tracer, config.runtime)),
+            provideToolBridgeProvisioner(
+              ctx,
+              askingToolProvisioner(
+                (threadId, question, signal) =>
+                  config.runtime.runUnit('permission.ask', config.askPermission(threadId, question), {signal}),
+                tracer,
+                config.runtime,
+                entry.lifetime,
+              ),
+            ),
         }),
         withPersistence(persistence),
         withLocks(locks),

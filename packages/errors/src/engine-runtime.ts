@@ -1,6 +1,18 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-runtime', {
+  WIDGET_FILE_FAILED: {
+    status: 500,
+    message: 'The engine could not read the widget asset',
+    why: 'The widget bundle or chunk was inaccessible',
+    fix: 'Check the widget directory and file permissions',
+  },
+  TOOL_BRIDGE_FAILED: {
+    status: 500,
+    message: 'The tool bridge could not process the request',
+    why: 'The request body was interrupted or the sandbox RPC handler failed',
+    fix: 'Check the harness connection and tool server diagnostics',
+  },
   INSTRUCTION_STATE_FAILED: {
     status: 500,
     message: 'The engine could not read or advance the instruction state',

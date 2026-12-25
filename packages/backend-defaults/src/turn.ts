@@ -98,11 +98,7 @@ export type TurnDeps = {
     inventory: CodeModeCatalog.Inventory | undefined,
   ) => Effect.Effect<PluginInstructions, EvlogError>
   runtime: EngineRuntime
-  askPermission: (
-    sessionId: SessionId,
-    ask: HarnessPermissionAsk,
-    signal: AbortSignal,
-  ) => Promise<HarnessPermissionVerdict>
+  askPermission: (sessionId: SessionId, ask: HarnessPermissionAsk) => Effect.Effect<HarnessPermissionVerdict>
 }
 
 export const COMPACT_FALLBACK_PROMPT =
@@ -355,7 +351,8 @@ export function turnHooks(
       const config = yield* resolveChatConfig(harness, {
         cwd: deps.cwd,
         sessionId,
-        askPermission: (ask) => deps.askPermission(sessionId, ask, runSignal),
+        askPermission: (ask) =>
+          deps.runtime.runUnit('permission.ask', deps.askPermission(sessionId, ask), {signal: runSignal}),
         resumeSessionId,
         model: model ?? undefined,
         effort: own?.effort ?? undefined,

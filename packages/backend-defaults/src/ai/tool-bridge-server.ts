@@ -1,7 +1,6 @@
 import {randomBytes} from 'node:crypto'
-import {once} from 'node:events'
-import {createServer, type IncomingMessage, type ServerResponse} from 'node:http'
-import {text} from 'node:stream/consumers'
+import {Effect, Exit, Scope} from 'effect'
+import {serveHono} from '@conciv/serve'
 import {
   createToolBridgeCore,
   handleBridgeJsonRpc,
@@ -20,14 +19,10 @@ import {imageBlocks, imagesIn, withoutImages} from '@conciv/types/chat-message-t
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {inSpan, type SpanAttributes, type Tracer} from './spans.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
-import {aiErrors} from '@conciv/errors'
+import {aiErrors, engineRuntimeErrors, causeFrom} from '@conciv/errors'
 import {Log} from '@internal/log'
 
-export type AskPermission = (
-  threadId: string,
-  ask: HarnessPermissionAsk,
-  signal: AbortSignal,
-) => Promise<HarnessPermissionVerdict>
+export type AskPermission = (threadId: string, ask: HarnessPermissionAsk) => Effect.Effect<HarnessPermissionVerdict>
 
 const PromptRequestSchema = z.object({
   tool_name: z.string().catch('tool'),
@@ -48,18 +43,16 @@ function readPromptAsk(request: unknown): HarnessPermissionAsk {
   }
 }
 
-async function answerPrompt(
-  ask: AskPermission,
+type PermissionCallback = (
   threadId: string,
-  request: unknown,
+  ask: HarnessPermissionAsk,
   signal: AbortSignal,
-): Promise<PermissionToolResult> {
-  const asked = readPromptAsk(request)
-  const verdict = await ask(threadId, asked, signal)
+) => Promise<HarnessPermissionVerdict>
+
+function permissionReply(asked: HarnessPermissionAsk, verdict: HarnessPermissionVerdict): PermissionToolResult {
   if (verdict.allowed) return {behavior: 'allow', updatedInput: asked.metadata}
   return {behavior: 'deny', message: verdict.message}
 }
-
 const ToolReplySchema = z.looseObject({
   result: z.looseObject({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])}),
 })
@@ -112,29 +105,25 @@ function toolServerAttributes(message: unknown): SpanAttributes {
   return params === undefined ? {'rpc.method': method} : {'rpc.method': method, 'conciv.tool.name': params.name}
 }
 
-async function answer(
+const answer = Effect.fn('ToolServer.answer')(function* (
   coreFor: (message: unknown) => ToolBridgeCore,
-  request: IncomingMessage,
-  response: ServerResponse,
-  tracer: Tracer | undefined,
-): Promise<void> {
-  if (request.method !== 'POST') return void response.writeHead(405).end()
-  const message = parsed(await text(request))
-  if (message === undefined) return void response.writeHead(400).end('invalid JSON body')
+  request: Request,
+) {
+  if (request.method !== 'POST') return new Response(null, {status: 405})
+  const failed = (cause: unknown) => engineRuntimeErrors.TOOL_BRIDGE_FAILED(causeFrom(cause))
+  const message = parsed(yield* Effect.tryPromise({try: () => request.text(), catch: failed}))
+  if (message === undefined) return new Response('invalid JSON body', {status: 400})
   const core = coreFor(message)
-  const reply =
-    tracer === undefined
-      ? await handleBridgeJsonRpc(core, message)
-      : await inSpan(tracer, 'ToolServer.request', toolServerAttributes(message), () =>
-          handleBridgeJsonRpc(core, message),
-        )
-  if (reply === null) return void response.writeHead(202).end()
-  response.writeHead(200, {'content-type': 'application/json'}).end(JSON.stringify(withImageBlocks(reply)))
-}
+  const reply = yield* Effect.tryPromise({try: () => handleBridgeJsonRpc(core, message), catch: failed}).pipe(
+    Effect.withSpan('ToolServer.request', {attributes: toolServerAttributes(message)}),
+  )
+  if (reply === null) return new Response(null, {status: 202})
+  return Response.json(withImageBlocks(reply))
+})
 
 function promptPermission(
   permission: BridgePermission | undefined,
-  ask: AskPermission,
+  ask: PermissionCallback,
   threadId: string,
   signal: AbortSignal,
   tracer: Tracer | undefined,
@@ -143,22 +132,18 @@ function promptPermission(
   return {
     toolName: permission.toolName,
     resolve: (request) =>
-      inSpan(tracer, 'ToolServer.permission', {'conciv.session.id': threadId}, () =>
-        answerPrompt(ask, threadId, request, signal),
-      ),
+      inSpan(tracer, 'ToolServer.permission', {'conciv.session.id': threadId}, () => {
+        const asked = readPromptAsk(request)
+        return ask(threadId, asked, signal).then((verdict) => permissionReply(asked, verdict))
+      }),
   }
 }
 
-function requestSignal(response: ServerResponse, run: AbortSignal | undefined): AbortSignal {
-  const closed = new AbortController()
-  response.once('close', () => closed.abort())
-  return run === undefined ? closed.signal : AbortSignal.any([closed.signal, run])
-}
-
 export function askingToolProvisioner(
-  ask: AskPermission,
+  ask: PermissionCallback,
   tracer: Tracer | undefined,
   runtime: EngineRuntime,
+  parent?: Scope.Scope,
 ): ToolBridgeProvisioner {
   return {
     provision: (tools, {provider, ...options}) =>
@@ -166,49 +151,61 @@ export function askingToolProvisioner(
         tracer,
         'ToolServer.provision',
         {'conciv.session.id': options.threadId, 'conciv.tool.count': tools.length},
-        () => provisionToolServer(tools, provider, options, ask, tracer, runtime),
+        () =>
+          runtime.runUnit(
+            'tool-bridge.open',
+            provisionToolServer(tools, provider, options, ask, runtime, parent, tracer),
+            {
+              signal: options.signal,
+            },
+          ),
       ),
   }
 }
 
-async function provisionToolServer(
+const provisionToolServer = Effect.fn('ToolServer.listen')(function* (
   tools: Array<AnyTool>,
   provider: string,
   options: ToolBridgeCoreOptions,
-  ask: AskPermission,
-  tracer: Tracer | undefined,
+  ask: PermissionCallback,
   runtime: EngineRuntime,
-): Promise<ProvisionedBridge> {
+  parent: Scope.Scope | undefined,
+  tracer: Tracer | undefined,
+) {
   const token = randomBytes(24).toString('hex')
-  const server = createServer((request, response) => {
-    if (!timingSafeBearerEqual(request.headers.authorization, token)) {
-      response.writeHead(401).end('unauthorized')
-      return
-    }
-    const signal = requestSignal(response, options.signal)
-    const coreFor = (message: unknown) =>
-      createToolBridgeCore(tools, {
-        ...options,
-        context: callContext(options.context, message),
-        permission: promptPermission(options.permission, ask, options.threadId, signal, tracer),
-      })
-    answer(coreFor, request, response, tracer).catch((error: unknown) => {
-      runtime.logInUnit('tool-bridge.request', Log.error('[ai] the tool bridge request failed', {cause: error}))
-      if (!response.headersSent) response.writeHead(500)
-      response.end()
-    })
-  })
-  await once(server.listen(0, '127.0.0.1'), 'listening')
-  const address = server.address()
-  if (!isRecord(address) || typeof address.port !== 'number') throw aiErrors.TOOL_SERVER_NO_PORT()
-  return {
-    name: 'tanstack',
-    url: `http://${hostForSandbox(provider)}:${address.port}/mcp`,
-    token,
-    close: () => {
-      const closed = new Promise<void>((resolve) => server.close(() => resolve()))
-      server.closeAllConnections()
-      return closed
-    },
-  }
-}
+  const scope = parent ? yield* Scope.fork(parent, 'sequential') : yield* Scope.make()
+  const close = Scope.close(scope, Exit.void)
+  return yield* Effect.gen(function* () {
+    const {port} = yield* serveHono({
+      port: 0,
+      gracefulCloseMs: 0,
+      fetch: (request) => {
+        if (!timingSafeBearerEqual(request.headers.get('authorization') ?? undefined, token))
+          return new Response('unauthorized', {status: 401})
+        const signal = options.signal ? AbortSignal.any([request.signal, options.signal]) : request.signal
+        const coreFor = (message: unknown) =>
+          createToolBridgeCore(tools, {
+            ...options,
+            context: callContext(options.context, message),
+            permission: promptPermission(options.permission, ask, options.threadId, signal, tracer),
+          })
+        return runtime.runUnit(
+          'tool-bridge.request',
+          answer(coreFor, request).pipe(
+            Effect.catchCause((cause) =>
+              Log.error('The tool bridge request failed.', {cause}).pipe(Effect.as(new Response(null, {status: 500}))),
+            ),
+          ),
+          {signal},
+        )
+      },
+    }).pipe(Scope.provide(scope))
+    if (!port) return yield* Effect.fail(aiErrors.TOOL_SERVER_NO_PORT())
+    return {
+      name: 'tanstack',
+      url: `http://${hostForSandbox(provider)}:${port}/mcp`,
+      token,
+      close: () => runtime.runUnit('tool-bridge.close', close),
+    } satisfies ProvisionedBridge
+  }).pipe(Effect.onError(() => close))
+})

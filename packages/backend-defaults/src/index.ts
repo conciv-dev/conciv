@@ -162,7 +162,7 @@ export const createChatPlane = Effect.fn('Engine.createChatPlane')(function* (
     firstOutputTimeoutMs: deps.firstOutputTimeoutMs ?? FIRST_OUTPUT_TIMEOUT_MS,
     runtime: deps.runtime,
     driver: deps.driver,
-    askPermission: (threadId, ask, signal) => deps.askPermission(SessionId.parse(threadId), ask, signal),
+    askPermission: (threadId, ask) => deps.askPermission(SessionId.parse(threadId), ask),
     tracer: deps.tracer,
     ids: deps.ids,
     codeModeJob: deps.codeModeJob,

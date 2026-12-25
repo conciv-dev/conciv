@@ -875,20 +875,16 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     )
   const hub = appEnv.hub
   const driver = yield* scopedIsolateDriver(pluginHost).pipe(Scope.provide(pluginHost.scope))
-  const askPermission = async (
+  const askPermission = Effect.fn('core.sessions.askPermission')(function* (
     sessionId: SessionId,
     ask: HarnessPermissionAsk,
-    signal: AbortSignal,
-  ): Promise<HarnessPermissionVerdict> => {
-    const asked = await pluginHost.runUnitExit('permission.ask', askForHarness(sessionId, ask), {signal})
+  ): Effect.fn.Return<HarnessPermissionVerdict> {
+    const asked = yield* Effect.exit(askForHarness(sessionId, ask).pipe(Effect.provide(pluginContext)))
     if (Exit.isSuccess(asked)) return asked.value
     if (!Cause.hasInterruptsOnly(asked.cause))
-      await pluginHost.runUnit(
-        'permission.ask',
-        Log.error('[core] the permission ask failed', {sessionId, cause: Cause.squash(asked.cause)}),
-      )
+      yield* Log.error('The permission ask failed.', {sessionId, cause: Cause.squash(asked.cause)})
     return {allowed: false, message: 'The ask ended before the user answered it.'}
-  }
+  })
   const programsScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   const programs = yield* makeCodeModePrograms(
     (sessionID, program) => planeRef.current?.saveProgram(sessionID, program) ?? Effect.void,
@@ -1105,7 +1101,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   const uninstrumentRpc = instrumentRpc(tracer)
   yield* rollback(Effect.sync(uninstrumentRpc))
 
-  if (opts.widgetPageDir) app.route(WIDGET_PAGE_PATH, makeWidgetPageApp(opts.widgetPageDir))
+  if (opts.widgetPageDir) app.route(WIDGET_PAGE_PATH, makeWidgetPageApp(opts.widgetPageDir, pluginHost))
 
   const workScope = Scope.makeUnsafe('sequential')
   const disposeScope = Scope.makeUnsafe('sequential')

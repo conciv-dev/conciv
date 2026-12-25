@@ -43,6 +43,7 @@ type DeliveryDeps = {
     turn: Turn,
     messages: Array<ChatMessage | ModelMessage>,
     controller: AbortController,
+    lifetime: Scope.Scope,
   ) => {events: AsyncIterable<ChatEvent>; release: () => void}
   scope: Scope.Scope
   logSettings: LogSettings.Interface
@@ -89,12 +90,13 @@ export function createDelivery({run, seenRun, debug, runtime, scope, logSettings
   const driveTurn = Effect.fn('ChatServer.drive')(function* (turn: Turn, messages: Array<ChatMessage | ModelMessage>) {
     const failed = (cause: unknown) => engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))
     const controller = new AbortController()
+    const lifetime = yield* Effect.scope
     const active = yield* Effect.acquireRelease(
       Effect.try({
         try: () => {
           IdentifiedMessagesSchema.parse(messages)
           const durability = memoryStream({runId: turn.runId})
-          return {durability, ...run(turn, messages, controller)}
+          return {durability, ...run(turn, messages, controller, lifetime)}
         },
         catch: failed,
       }),
