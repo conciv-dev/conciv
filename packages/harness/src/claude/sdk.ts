@@ -1,4 +1,4 @@
-import {Context, Deferred, Effect, Layer, Queue, Scope, Stream} from 'effect'
+import {Context, Effect, Layer, Queue, Scope, Stream} from 'effect'
 import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import type {
@@ -117,7 +117,7 @@ function readLogin(init: SDKControlInitializeResponse): HarnessLoginStatus {
 type ProbeState = {
   configDir: string
   held?: SDKControlInitializeResponse
-  pending?: Deferred.Deferred<SDKControlInitializeResponse, EvlogError>
+  pending?: {read: Effect.Effect<SDKControlInitializeResponse, EvlogError>; callers: number}
 }
 
 const ClaudeProbe = Context.Reference<{current?: ProbeState}>('@conciv/ClaudeProbe', {
@@ -130,29 +130,29 @@ export function claudeQueries(configDir: string, environment: () => ClaudeProbeE
     if (cache.current?.configDir !== configDir) cache.current = {configDir}
     return cache.current
   })
+  const makeProbe = Effect.cached(
+    Effect.suspend(() => probe({cwd: process.cwd(), env: environment()})).pipe(
+      Effect.filterOrFail(
+        (init) => toHarnessModels(init.models).length > 0,
+        () => harnessErrors.CLAUDE_NO_MODELS(),
+      ),
+    ),
+  )
   const listed = (state: ProbeState, signal?: AbortSignal) =>
-    Effect.uninterruptibleMask((restore) => {
-      if (state.pending) return restore(Deferred.await(state.pending))
-      const gate = Deferred.makeUnsafe<SDKControlInitializeResponse, EvlogError>()
-      state.pending = gate
-      return restore(interruptedBy(probe({cwd: process.cwd(), env: environment()}), signal)).pipe(
-        Effect.filterOrFail(
-          (init) => toHarnessModels(init.models).length > 0,
-          () => harnessErrors.CLAUDE_NO_MODELS(),
-        ),
-        Effect.tap((init) =>
-          Effect.sync(() => {
-            state.held = init
-          }),
-        ),
-        Effect.onExit((exit) =>
-          Effect.sync(() => {
-            state.pending = undefined
-            Deferred.doneUnsafe(gate, exit)
-          }),
-        ),
-      )
-    })
+    Effect.acquireUseRelease(
+      Effect.gen(function* () {
+        const read = state.pending?.read ?? (yield* makeProbe)
+        const pending = (state.pending ??= {read, callers: 0})
+        pending.callers++
+        return pending
+      }),
+      ({read}) => interruptedBy(read, signal),
+      (pending, exit) =>
+        Effect.sync(() => {
+          if (exit._tag === 'Success') state.held = exit.value
+          if (--pending.callers === 0) state.pending = undefined
+        }),
+    )
   const models = Effect.gen(function* () {
     const state = yield* current
     const init = state.held && !state.pending ? state.held : yield* listed(state)
