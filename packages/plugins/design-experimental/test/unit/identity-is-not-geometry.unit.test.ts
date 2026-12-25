@@ -2,11 +2,14 @@
 import {describe, expect, it} from 'vitest'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
 import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
+import {readMcpDesign} from '../../src/figma/mcp-fom.js'
+import type {McpShape} from '../../src/figma/mcp-metadata.js'
 import type {Box} from '../../src/model/geometry.js'
 import type {DomNode, FomNode} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
 import {readDom} from '../../src/page/dom-reader.js'
 
-describe('an element keeps its identity when only its geometry changes', () => {
+describe('a node prints what it is, not where it sits or which door read it', () => {
   type Scroll = {readonly x: number; readonly y: number}
 
   type Said = {readonly tag: string; readonly text: string; readonly role: string; readonly label: string}
@@ -20,6 +23,10 @@ describe('an element keeps its identity when only its geometry changes', () => {
   const PLACED: Box = {x: 0, y: 0, w: 80, h: 20}
 
   const REFLOWED: Box = {x: 4, y: 2, w: 96, h: 24}
+
+  const CARD: Box = {x: 0, y: 0, w: 600, h: 72}
+
+  const REDRAWN: Box = {x: 12, y: 8, w: 640, h: 96}
 
   const readPageNode = (said: Said, scroll: Scroll): DomNode => {
     const root = document.createElement('section')
@@ -35,7 +42,7 @@ describe('an element keeps its identity when only its geometry changes', () => {
     return read
   }
 
-  const readDesignNode = (node: Record<string, unknown>, bounds: Box): FomNode => {
+  const readDesignTree = (node: Record<string, unknown>, bounds: Box): Tree<FomNode> => {
     const answer = FigmaNodesDocumentSchema.parse({
       nodes: {
         '1:2': {
@@ -61,10 +68,21 @@ describe('an element keeps its identity when only its geometry changes', () => {
     })
     const frame = pickFrame(answer, '1:2')
     if (frame === null) throw new Error('the fixture holds no frame')
-    const read = readFomTree(frame).root.children[0]
+    return readFomTree(frame)
+  }
+
+  const readDesignNode = (node: Record<string, unknown>, bounds: Box): FomNode => {
+    const read = readDesignTree(node, bounds).root.children[0]
     if (read === undefined) throw new Error('the fixture frame holds no child')
     return read
   }
+
+  const readDoorNode = (shape: Partial<McpShape>, box: Box, classes: readonly string[]): FomNode =>
+    readMcpDesign(
+      {id: '1:2', kind: 'frame', name: 'Card', box, children: [], ...shape},
+      {'1:2': {classes, text: null}},
+      {},
+    ).tree.root
 
   it('prints the same for a reflowed element on both sides, and differently for changed content', () => {
     const still = readPageNode(SAID, UNSCROLLED)
@@ -89,5 +107,18 @@ describe('an element keeps its identity when only its geometry changes', () => {
     expect(readDesignNode({fills: [{type: 'SOLID', color: {r: 1, g: 0, b: 0, a: 1}}]}, PLACED).fingerprint).not.toBe(
       placed.fingerprint,
     )
+  })
+
+  it('prints a node the desktop door read as the REST API prints that same unchanged node', () => {
+    const atTheDoor = readDoorNode({}, CARD, [])
+    const redrawn = readDoorNode({}, REDRAWN, [])
+
+    expect(redrawn.box).not.toEqual(atTheDoor.box)
+    expect(redrawn.fingerprint).toBe(atTheDoor.fingerprint)
+    expect(atTheDoor.fingerprint).toBe(readDesignTree({}, PLACED).root.fingerprint)
+
+    expect(readDoorNode({name: 'Cost'}, CARD, []).fingerprint).not.toBe(atTheDoor.fingerprint)
+    expect(readDoorNode({kind: 'group'}, CARD, []).fingerprint).not.toBe(atTheDoor.fingerprint)
+    expect(readDoorNode({}, CARD, ['overflow-hidden']).fingerprint).not.toBe(atTheDoor.fingerprint)
   })
 })
