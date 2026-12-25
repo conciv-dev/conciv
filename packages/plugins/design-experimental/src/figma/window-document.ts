@@ -5,6 +5,7 @@ export type WindowNode = Readonly<Record<string, unknown>>
 export type WindowFigma = {
   readonly mixed: symbol
   readonly getNodeById: (id: string) => WindowNode | null
+  readonly getStyleById?: (id: string) => WindowNode | null
   readonly variables?: {readonly getVariableById: (id: string) => WindowNode | null}
 }
 
@@ -21,9 +22,20 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     'itemSpacing',
     'layoutGrow',
     'cornerRadius',
+    'strokeWeight',
+    'opacity',
   ]
+  const STYLE_SLOTS = [
+    ['fillStyleId', 'fill'],
+    ['strokeStyleId', 'stroke'],
+    ['effectStyleId', 'effect'],
+    ['textStyleId', 'text'],
+    ['gridStyleId', 'grid'],
+  ]
+  const SIDES = ['top', 'right', 'bottom', 'left']
   const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius']
   const WORDS = [
+    'strokeAlign',
     'layoutMode',
     'layoutWrap',
     'counterAxisAlignItems',
@@ -138,9 +150,87 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     return alias === null ? undefined : word(alias.id)
   }
 
+  const ALIAS = 'VARIABLE_ALIAS'
+  const HOPS = 8
+
+  const aliasedTo = (variable: Readonly<Record<string, unknown>>): string | undefined => {
+    const modes = held(variable.valuesByMode)
+    if (modes === null) return undefined
+    for (const value of Object.values(modes)) {
+      const next = held(value)
+      if (next !== null && word(next.type) === ALIAS) return word(next.id)
+    }
+    return undefined
+  }
+
   const spelled = (alias: string): string | undefined => {
-    const variable = held(figma.variables?.getVariableById(alias))
-    return variable === null ? undefined : word(variable.name)
+    let at: string | undefined = alias
+    let name: string | undefined = undefined
+    for (let hop = NOTHING; hop < HOPS && at !== undefined; hop += 1) {
+      const variable = held(figma.variables?.getVariableById(at))
+      if (variable === null) break
+      const spoken = word(variable.name)
+      if (spoken !== undefined && name === undefined) name = spoken
+      at = aliasedTo(variable)
+    }
+    return name
+  }
+
+  const styled = (node: WindowNode): FigmaNode['styles'] => {
+    const named: Record<string, string> = {}
+    for (const [key, slot] of STYLE_SLOTS) {
+      const styleId = word(settled(node[key ?? '']))
+      if (styleId === undefined || styleId === '') continue
+      const style = held(figma.getStyleById?.(styleId))
+      const name = style === null ? undefined : word(style.name)
+      named[slot ?? ''] = name === undefined ? styleId : name
+    }
+    return Object.keys(named).length === NOTHING ? undefined : named
+  }
+
+  const cast = (offset: unknown): {x: number; y: number} | undefined => {
+    const at = held(offset)
+    if (at === null) return undefined
+    const x = number(at.x)
+    const y = number(at.y)
+    return x === undefined || y === undefined ? undefined : {x, y}
+  }
+
+  const shadow = (entry: unknown): NonNullable<FigmaNode['effects']> => {
+    const effect = held(entry)
+    const type = effect === null ? undefined : word(effect.type)
+    if (effect === null || type === undefined) return []
+    const visible = flag(effect.visible)
+    const radius = number(effect.radius)
+    const spread = number(effect.spread)
+    const tint = colour(effect.color)
+    const offset = cast(effect.offset)
+    return [
+      {
+        type,
+        ...(visible === undefined ? {} : {visible}),
+        ...(radius === undefined ? {} : {radius}),
+        ...(spread === undefined ? {} : {spread}),
+        ...(tint === undefined ? {} : {color: tint}),
+        ...(offset === undefined ? {} : {offset}),
+      },
+    ]
+  }
+
+  const effects = (value: unknown): FigmaNode['effects'] => {
+    const list = settled(value)
+    return Array.isArray(list) ? list.flatMap(shadow) : undefined
+  }
+
+  const strokeSides = (node: WindowNode): FigmaNode['individualStrokeWeights'] => {
+    const read: Record<string, number> = {}
+    for (const side of SIDES) {
+      const px = number(
+        settled(node[`stroke${(side ?? '').charAt(NOTHING).toUpperCase()}${(side ?? '').slice(1)}Weight`]),
+      )
+      if (px !== undefined) read[side ?? ''] = px
+    }
+    return Object.keys(read).length === SIDES.length ? read : undefined
   }
 
   const variables = (node: WindowNode): FigmaNode['boundVariables'] => {
@@ -165,30 +255,58 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     return found
   }
 
-  const grow = (node: WindowNode): FigmaNode => {
-    const children = Array.isArray(node.children) ? node.children : []
-    const characters = word(settled(node.characters))
-    const box = bounds(node.absoluteBoundingBox)
-    const style = typography(node)
+  const painted = (node: WindowNode): Partial<FigmaNode> => {
     const fills = paints(node.fills)
+    const strokes = paints(node.strokes)
+    const shadows = effects(node.effects)
+    const sides = strokeSides(node)
+    const styles = styled(node)
+    return {
+      ...(fills === undefined ? {} : {fills}),
+      ...(strokes === undefined ? {} : {strokes}),
+      ...(shadows === undefined ? {} : {effects: shadows}),
+      ...(sides === undefined ? {} : {individualStrokeWeights: sides}),
+      ...(styles === undefined ? {} : {styles}),
+    }
+  }
+
+  const shaped = (node: WindowNode): Partial<FigmaNode> => {
+    const box = bounds(node.absoluteBoundingBox)
     const constraints = edges(node)
     const radii = corners(node)
     const boundVariables = variables(node)
+    const clipsContent = flag(node.clipsContent)
     const visible = flag(node.visible)
+    return {
+      ...(visible === undefined ? {} : {visible}),
+      ...(box === undefined ? {} : {absoluteBoundingBox: box}),
+      ...(clipsContent === undefined ? {} : {clipsContent}),
+      ...(radii === undefined ? {} : {rectangleCornerRadii: radii}),
+      ...(constraints === undefined ? {} : {constraints}),
+      ...(boundVariables === undefined ? {} : {boundVariables}),
+    }
+  }
+
+  const written = (node: WindowNode): Partial<FigmaNode> => {
+    const characters = word(settled(node.characters))
+    const style = typography(node)
+    return {
+      ...(characters === undefined ? {} : {characters}),
+      ...(style === undefined ? {} : {style}),
+    }
+  }
+
+  const grow = (node: WindowNode): FigmaNode => {
+    const children = Array.isArray(node.children) ? node.children : []
     return {
       id: word(node.id) ?? '',
       name: word(node.name) ?? '',
       type: word(node.type) ?? '',
-      ...(visible === undefined ? {} : {visible}),
-      ...(box === undefined ? {} : {absoluteBoundingBox: box}),
-      ...(characters === undefined ? {} : {characters}),
-      ...(style === undefined ? {} : {style}),
-      ...(fills === undefined ? {} : {fills}),
+      ...written(node),
+      ...painted(node),
+      ...shaped(node),
       ...picked(node, WORDS, word),
       ...picked(node, NUMBERS, number),
-      ...(radii === undefined ? {} : {rectangleCornerRadii: radii}),
-      ...(constraints === undefined ? {} : {constraints}),
-      ...(boundVariables === undefined ? {} : {boundVariables}),
       children: children.map((child) => grow(child as WindowNode)),
     }
   }

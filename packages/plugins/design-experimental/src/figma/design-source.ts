@@ -7,6 +7,7 @@ import {Effect, FileSystem, Layer, Result, type Scope} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
 import {JUST_READ, keepServed, keepUnreached, type Served, type Tree} from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
@@ -16,7 +17,7 @@ import type {DesignRef, Pasted} from '../tools/schemas.js'
 import {cachedFigmaApiLayer, FIGMA_API, FigmaApi, readNodesDocument, refName} from './figma-api.js'
 import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import {FigmaNodesDocumentSchema, type FigmaNodesDocument} from './figma-schema.js'
-import {pickFrame, readFomTree} from './fom-reader.js'
+import {pickFrame, pickStyleNames, readFomTree} from './fom-reader.js'
 import {mcpDesignSource} from './mcp-design-source.js'
 import {connectDevMode, DEV_MODE_SERVER} from './mcp-server.js'
 import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
@@ -40,10 +41,22 @@ const grow = (
 ): Effect.Effect<Tree<FomNode>, DesignError> => {
   const frame = pickFrame(document, ref.node)
   if (frame === null) return Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: refName(ref)}))
-  return Effect.try({
-    try: () => readFomTree(frame),
-    catch: (cause) => designErrors.UNPARSED({file, detail: readDetail(cause)}),
-  })
+  return Effect.tap(
+    Effect.try({
+      try: () => readFomTree(frame, pickStyleNames(document, ref.node)),
+      catch: (cause) => designErrors.UNPARSED({file, detail: readDetail(cause)}),
+    }),
+    (tree) => {
+      const rungs = countRungs(tree.root)
+      return Log.info('a design was read, and these are the rungs its nodes state a name on', {
+        ref: refName(ref),
+        nodes: rungs.nodes,
+        binding: rungs.binding,
+        styled: rungs.styled,
+        bare: rungs.bare,
+      })
+    },
+  )
 }
 
 const BROWSER_READ: Served = {door: BROWSER_DOOR, read: 'fresh', age: JUST_READ}

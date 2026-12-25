@@ -2,6 +2,7 @@ import {
   authoredAs,
   countsAFittedBase,
   namesAToken,
+  namesOnlyWhatTheDesignBinds,
   statesNoRawLength,
   RelationSchema,
   type Absent,
@@ -112,6 +113,7 @@ import {
   type FomShadow,
   type FomStroke,
 } from '../model/nodes.js'
+import {namedByTheDesign} from '../model/naming.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
@@ -275,7 +277,7 @@ const refusingALength = (input: {
 }): Amounted | null => {
   const {named} = input
   if (named === null) return null
-  if (statesNoRawLength(named)) return {amount: named}
+  if (namesOnlyWhatTheDesignBinds(named) || statesNoRawLength(named)) return {amount: named}
   return {
     escape: escapes({
       target: input.target,
@@ -284,6 +286,12 @@ const refusingALength = (input: {
       why: `this project names ${authoredAs(named)} for ${input.value.property}, which spells a length rather than naming one, so it hands over the number the design states instead of a name the project has for it`,
     }),
   }
+}
+
+const namedToken = (resolved: Extract<Resolved, {tier: 'token'}>): Token | null => {
+  if (!written(resolved.authored)) return null
+  const binds = resolved.binds
+  return {token: resolved.token, as: resolved.authored, ...(binds === undefined ? {} : {binds})}
 }
 
 const readAmounted = (input: {
@@ -295,8 +303,8 @@ const readAmounted = (input: {
   const {resolved, value} = input
   const names = (named: Token | null): Amounted | null =>
     refusingALength({named, value, target: input.target, design: input.design})
-  if (resolved.tier === 'token')
-    return names(written(resolved.authored) ? {token: resolved.token, as: resolved.authored} : null)
+  if (resolved.tier === 'bound') return {amount: {binds: resolved.binds}}
+  if (resolved.tier === 'token') return names(namedToken(resolved))
   if (resolved.tier === 'utility') return names(written(resolved.className) ? {utility: resolved.className} : null)
   if (resolved.tier === 'unit') {
     const {name} = resolved.declaration
@@ -330,6 +338,7 @@ const askTheProject = (input: {
   readonly design: Ref
   readonly style: CssomNode | null
   readonly value: DesignValue
+  readonly node?: FomNode
 }): Amounted | null =>
   readAmounted({
     resolved: input.reading.resolver.resolve({
@@ -337,6 +346,7 @@ const askTheProject = (input: {
       dialect: input.reading.dialect,
       unit: input.reading.unit,
       element: input.style,
+      named: input.node === undefined ? null : namedByTheDesign(input.node, input.value.property),
     }),
     value: input.value,
     target: input.target,
@@ -549,6 +559,7 @@ const readGap = (input: {
     design: input.design,
     style: input.style,
     value,
+    node: input.node,
   })
   if (amounted === null) return []
   const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - sides.design) <= lengthPx
@@ -651,6 +662,7 @@ const readPad = (input: {
   readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
+  readonly node: FomNode
   readonly dom: DomNode
   readonly style: CssomNode | null
   readonly layout: AutoLayout
@@ -667,6 +679,7 @@ const readPad = (input: {
         dialect: input.reading.dialect,
         unit: input.reading.unit,
         element: input.style,
+        named: namedByTheDesign(input.node, property),
       }),
       value: {property, px},
       target: input.target,
@@ -839,6 +852,7 @@ const readTypeAmount = (input: {
   readonly target: Ref
   readonly design: Ref
   readonly style: CssomNode | null
+  readonly node: FomNode
   readonly length: TypeLength
 }): TypeAmount => {
   const {property, stated} = input.length
@@ -849,6 +863,7 @@ const readTypeAmount = (input: {
     design: input.design,
     style: input.style,
     value,
+    node: input.node,
   })
   const unnamed: TypeAmount = {property, token: null, escape: null}
   if (amounted === null) return unnamed
@@ -885,7 +900,14 @@ const readType = (input: {
     weight: readWeightDeparture({node: input.node, style: input.style}),
   }
   const amounts = departingLengths({node: input.node, style: input.style}).map((length) =>
-    readTypeAmount({reading: input.reading, target: input.target, design: input.design, style: input.style, length}),
+    readTypeAmount({
+      reading: input.reading,
+      target: input.target,
+      design: input.design,
+      style: input.style,
+      node: input.node,
+      length,
+    }),
   )
   const tokenAt = (property: string): Type['token'] => amounts.find((one) => one.property === property)?.token ?? null
   const departures = amounts.flatMap((one): readonly Escape[] => (one.escape === null ? [] : [one.escape]))
@@ -976,6 +998,7 @@ const readRounded = (input: {
         dialect: input.reading.dialect,
         unit: input.reading.unit,
         element: input.style,
+        named: namedByTheDesign(input.node, property),
       }),
       value: {property, px},
       target: input.target,
@@ -1306,6 +1329,7 @@ const readPaint = (input: {
     dialect: input.reading.dialect,
     unit: input.reading.unit,
     element: input.style,
+    named: namedByTheDesign(input.node, property),
   })
   if (resolved.tier === 'escape')
     return [
@@ -1321,11 +1345,17 @@ const readPaint = (input: {
       }),
     ]
   if (resolved.tier !== 'token') return []
+  const binds = resolved.binds
   const paint: Paint = {
     kind: 'paint',
     target: input.target,
     design: input.design,
-    stack: [{layer: 'solid', color: {token: resolved.token, as: resolved.authored}}],
+    stack: [
+      {
+        layer: 'solid',
+        color: {token: resolved.token, as: resolved.authored, ...(binds === undefined ? {} : {binds})},
+      },
+    ],
   }
   return [paint]
 }
@@ -1403,6 +1433,7 @@ type Ask = {
   readonly target: Ref
   readonly design: Ref
   readonly style: CssomNode | null
+  readonly node?: FomNode
 }
 
 const asked = (ask: Ask, value: DesignValue): Amounted | null =>
@@ -1412,6 +1443,7 @@ const asked = (ask: Ask, value: DesignValue): Amounted | null =>
       dialect: ask.reading.dialect,
       unit: ask.reading.unit,
       element: ask.style,
+      named: ask.node === undefined ? null : namedByTheDesign(ask.node, value.property),
     }),
     value,
     target: ask.target,
@@ -1461,7 +1493,13 @@ const readStroke = (input: {
   const colour = readSolidComponents(stroke.paints)
   if (colour === null) return unread()
   const strokeVariable = readSolidBinding(stroke.paints)
-  const ask: Ask = {reading: input.reading, target: input.target, design: input.design, style: input.style}
+  const ask: Ask = {
+    reading: input.reading,
+    target: input.target,
+    design: input.design,
+    style: input.style,
+    node: input.node,
+  }
   const weight = asked(ask, {property: BORDER_WIDTH, px: stroke.weight})
   const named = asked(ask, {
     property: BORDER_COLOR,
@@ -1615,7 +1653,13 @@ const readEffect = (input: {
   const page = readPageShadow({style: input.style, layer: shadow.layer})
   if (typeof page === 'string') return [escapes({...unsaid, why: page})]
   if (!shadowDeparts({shadow, page})) return []
-  const ask: Ask = {reading: input.reading, target: input.target, design: input.design, style: input.style}
+  const ask: Ask = {
+    reading: input.reading,
+    target: input.target,
+    design: input.design,
+    style: input.style,
+    node: input.node,
+  }
   const named = readShadowAmounts({ask, shadow, page})
   if (named === null)
     return [escapes({...unsaid, why: whyNoShadowAmount({reading: input.reading, shadow, style: input.style})})]
@@ -1772,7 +1816,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
               style,
             }),
-            ...readPad({reading, target, design, dom, style, layout}),
+            ...readPad({reading, target, design, node, dom, style, layout}),
           ]
     const owner = parents.get(key)
     const parent = owner === undefined ? null : place(owner)

@@ -23,6 +23,7 @@ import {
   type FomStroke,
   type FomStrokeAlign,
 } from '../model/nodes.js'
+import {EFFECT_SLOT, FILL_SLOT, GRID_SLOT, STROKE_SLOT, TEXT_SLOT} from '../model/naming.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
 import type {Tree, UnreadFact} from '../model/tree.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
@@ -305,6 +306,28 @@ const readVariants = (node: FigmaNode): Readonly<Record<string, string>> =>
     Object.entries(node.componentProperties ?? {}).map(([name, property]) => [name, String(property.value)]),
   )
 
+const SLOT_OF: Readonly<Record<string, string>> = {
+  fill: FILL_SLOT,
+  fills: FILL_SLOT,
+  stroke: STROKE_SLOT,
+  strokes: STROKE_SLOT,
+  effect: EFFECT_SLOT,
+  effects: EFFECT_SLOT,
+  text: TEXT_SLOT,
+  grid: GRID_SLOT,
+}
+
+const readStyleNames = (node: FigmaNode, spelled: StyleNames): Readonly<Record<string, string>> | undefined => {
+  const named = Object.fromEntries(
+    Object.entries(node.styles ?? {}).flatMap(([slot, held]) => {
+      const kind = SLOT_OF[slot]
+      const name = spelled[held] ?? held
+      return kind === undefined || name === '' ? [] : [[kind, name] as const]
+    }),
+  )
+  return Object.keys(named).length === NOTHING ? undefined : named
+}
+
 const boxIn = (bounds: FigmaBounds, origin: FigmaBounds): Box => ({
   x: Math.round(bounds.x - origin.x),
   y: Math.round(bounds.y - origin.y),
@@ -312,10 +335,20 @@ const boxIn = (bounds: FigmaBounds, origin: FigmaBounds): Box => ({
   h: Math.round(bounds.height),
 })
 
-const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, FomNode>): readonly FomNode[] => {
+const statedStyles = (
+  named: Readonly<Record<string, string>> | undefined,
+): {readonly styles?: Readonly<Record<string, string>>} => (named === undefined ? {} : {styles: named})
+
+type Growing = {
+  readonly origin: FigmaBounds
+  readonly spelled: StyleNames
+  readonly byKey: Record<string, FomNode>
+}
+
+const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
   if (!seen(node)) return []
   const bounds = node.absoluteBoundingBox
-  if (bounds === undefined || bounds === null) return fomChildren(node, origin, byKey)
+  if (bounds === undefined || bounds === null) return fomChildren(node, growing)
   const content = {
     name: node.name,
     kind: readKind(node),
@@ -331,21 +364,22 @@ const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, Fo
     sizing: readSizing(node),
     constraints: readConstraints(node),
     variables: readBoundVariables(node),
+    ...statedStyles(readStyleNames(node, growing.spelled)),
     variants: readVariants(node),
   }
   const built: FomNode = {
     key: node.id,
     fingerprint: mintFingerprint(content),
     ...content,
-    box: boxIn(bounds, origin),
-    children: fomChildren(node, origin, byKey),
+    box: boxIn(bounds, growing.origin),
+    children: fomChildren(node, growing),
   }
-  byKey[built.key] = built
+  growing.byKey[built.key] = built
   return [built]
 }
 
-const fomChildren = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, FomNode>): readonly FomNode[] =>
-  (node.children ?? []).flatMap((child) => fomNodes(child, origin, byKey))
+const fomChildren = (node: FigmaNode, growing: Growing): readonly FomNode[] =>
+  (node.children ?? []).flatMap((child) => fomNodes(child, growing))
 
 const bounded = (node: FigmaNode): FigmaNode | null => {
   if (!seen(node)) return null
@@ -365,10 +399,21 @@ export const pickFrame = (document: FigmaNodesDocument, node: string): FigmaNode
   return chosen === undefined ? null : bounded(chosen.entry.document)
 }
 
-export const readFomTree = (frame: FigmaNode): Tree<FomNode> => {
+export type StyleNames = Readonly<Record<string, string>>
+
+const NAMES_NO_STYLE: StyleNames = {}
+
+export const pickStyleNames = (document: FigmaNodesDocument, node: string): StyleNames => {
+  const entries = Object.entries(document.nodes).flatMap(([id, entry]) => (entry === null ? [] : [{id, entry}]))
+  const chosen = node === NAMES_NO_NODE ? entries[0] : entries.find((entry) => entry.id === node)
+  if (chosen === undefined) return NAMES_NO_STYLE
+  return Object.fromEntries(Object.entries(chosen.entry.styles ?? {}).map(([id, held]) => [id, held.name] as const))
+}
+
+export const readFomTree = (frame: FigmaNode, spelled: StyleNames = NAMES_NO_STYLE): Tree<FomNode> => {
   const origin = frame.absoluteBoundingBox ?? {x: 0, y: 0, width: 0, height: 0}
   const byKey: Record<string, FomNode> = {}
-  const [root] = fomNodes(frame, origin, byKey)
+  const [root] = fomNodes(frame, {origin, spelled, byKey})
   if (root === undefined) throw new Error('the Figma frame has no visible root node')
   return {root, byKey}
 }
@@ -405,6 +450,7 @@ const filledNode = (
     sizing: live.sizing,
     constraints: live.constraints,
     variables: live.variables,
+    ...statedStyles(live.styles),
     variants: live.variants,
   }
   const built: FomNode = {key: live.key, fingerprint: mintFingerprint(content), ...content, box: live.box, children}
