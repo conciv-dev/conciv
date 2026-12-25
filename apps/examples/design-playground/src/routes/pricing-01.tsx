@@ -72,7 +72,7 @@ function Plan({plan}: {plan: (typeof PLANS)[number]}) {
             {plan.features.map((feature) => (
               <li key={feature} className="flex items-center gap-2">
                 <Check className="size-4 shrink-0" />
-                <span className="text-base leading-6">{feature}</span>
+                <span className="grow text-base leading-6">{feature}</span>
               </li>
             ))}
           </ul>
