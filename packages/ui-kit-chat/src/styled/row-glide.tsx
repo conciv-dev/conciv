@@ -63,7 +63,7 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
   })
   const followLayout = (on: boolean): void => {
     watched.forEach((element) => observer.unobserve(element))
-    watched = on ? [area, ...[...area.children].filter((child) => child !== block)] : []
+    watched = on ? [area, ...[...area.children].filter((child) => !child.contains(block))] : []
     watched.forEach((element) => observer.observe(element))
   }
   const apply = (effect: GlideEffect<Element>): void => {
@@ -95,16 +95,22 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
 }
 
 export const GLIDE_AREA = '[&_[data-rail-line]:hover]:bg-transparent'
+const GLIDE_LAYER = 'absolute inset-0 overflow-clip pointer-events-none'
 const GLIDE =
   'absolute top-0 left-0 rounded-sm bg-primary-soft opacity-0 pointer-events-none [transition-property:opacity] [transition-duration:200ms] ease-expo motion-safe:[transition-property:translate,width,height,opacity]'
 
 export function RowGlide(): JSX.Element {
+  let layer: HTMLDivElement | undefined
   let block: HTMLDivElement | undefined
   onMount(() => {
-    const area = block?.parentElement
+    const area = layer?.parentElement
     if (area && block) followRows(area, block)
   })
-  return <div ref={(element) => (block = element)} aria-hidden="true" class={GLIDE} />
+  return (
+    <div ref={(element) => (layer = element)} aria-hidden="true" class={GLIDE_LAYER}>
+      <div ref={(element) => (block = element)} class={GLIDE} />
+    </div>
+  )
 }
 
 export function GlideArea(props: ParentProps): JSX.Element {
