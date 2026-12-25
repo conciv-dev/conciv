@@ -2,9 +2,12 @@ import {createHash, randomBytes, randomUUID} from 'node:crypto'
 import {chmod, readFile, rename, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
+import {takeMigrationLock} from './migration-lock.js'
 import {createConcivStateDir} from './state-dir.js'
 
 export const TRUSTED_BROWSERS_FILE = 'trusted-browsers.json'
+
+const TRUSTED_BROWSERS_LOCK_FILE = 'trusted-browsers.lock'
 
 const TrustedBrowserSchema = z.object({
   id: z.string().min(1),
@@ -19,6 +22,8 @@ const TrustFileSchema = z.object({browsers: z.array(TrustedBrowserSchema)})
 export type TrustedBrowser = z.infer<typeof TrustedBrowserSchema>
 
 export type BrowserRequester = {browser: string; origin: string}
+
+type TrustChange<T> = {browsers: readonly TrustedBrowser[]; answer: T}
 
 function trustFile(stateDir: string): string {
   return join(stateDir, TRUSTED_BROWSERS_FILE)
@@ -55,9 +60,8 @@ export async function readTrustedBrowsers(stateDir: string): Promise<TrustedBrow
   return parseTrustedBrowsers(raw)
 }
 
-export async function writeTrustedBrowsers(stateDir: string, browsers: readonly TrustedBrowser[]): Promise<void> {
+async function writeTrustedBrowsers(stateDir: string, browsers: readonly TrustedBrowser[]): Promise<void> {
   const path = trustFile(stateDir)
-  await createConcivStateDir(stateDir)
   const tempPath = `${path}.${process.pid}.${randomUUID()}.tmp`
   try {
     await writeFile(tempPath, `${JSON.stringify({browsers}, null, 2)}\n`, {mode: 0o600})
@@ -69,14 +73,31 @@ export async function writeTrustedBrowsers(stateDir: string, browsers: readonly 
   }
 }
 
+async function changeTrustedBrowsers<T>(
+  stateDir: string,
+  change: (browsers: readonly TrustedBrowser[]) => TrustChange<T>,
+): Promise<T> {
+  await createConcivStateDir(stateDir)
+  const lock = takeMigrationLock(join(stateDir, TRUSTED_BROWSERS_LOCK_FILE))
+  try {
+    const browsers = await readTrustedBrowsers(stateDir)
+    const changed = change(browsers)
+    if (changed.browsers !== browsers) await writeTrustedBrowsers(stateDir, changed.browsers)
+    return changed.answer
+  } finally {
+    lock.close()
+  }
+}
+
 export async function grantBrowser(stateDir: string, requester: BrowserRequester, grantedAt: number): Promise<string> {
   const token = randomBytes(32).toString('base64url')
-  const hash = tokenHash(token)
-  await writeTrustedBrowsers(stateDir, [
-    ...(await readTrustedBrowsers(stateDir)),
-    {id: browserId(token), hash, browser: requester.browser, origin: requester.origin, grantedAt},
-  ])
-  return token
+  return changeTrustedBrowsers(stateDir, (browsers) => ({
+    browsers: [
+      ...browsers,
+      {id: browserId(token), hash: tokenHash(token), browser: requester.browser, origin: requester.origin, grantedAt},
+    ],
+    answer: token,
+  }))
 }
 
 export async function isTrustedBrowser(stateDir: string, token: string): Promise<boolean> {
@@ -85,12 +106,9 @@ export async function isTrustedBrowser(stateDir: string, token: string): Promise
 }
 
 export async function revokeBrowsers(stateDir: string, which: {id: string} | 'all'): Promise<TrustedBrowser[]> {
-  const browsers = await readTrustedBrowsers(stateDir)
-  const revoked = which === 'all' ? browsers : browsers.filter((entry) => entry.id === which.id)
-  if (revoked.length === 0) return []
-  await writeTrustedBrowsers(
-    stateDir,
-    browsers.filter((entry) => !revoked.includes(entry)),
-  )
-  return revoked
+  return changeTrustedBrowsers(stateDir, (browsers) => {
+    const revoked = which === 'all' ? [...browsers] : browsers.filter((entry) => entry.id === which.id)
+    if (revoked.length === 0) return {browsers, answer: revoked}
+    return {browsers: browsers.filter((entry) => !revoked.includes(entry)), answer: revoked}
+  })
 }

@@ -69,7 +69,9 @@ The login above is one command, but the code it mints is single-use, so every fr
 pays the round trip again. A scripted browser or a CI job can hold a reusable credential instead. A
 process that can read the project's `.conciv/server.json` is, by the operating system's own answer,
 the user on this machine, so it may ask the engine to grant a browser token. The grant is a trust row
-like any other: it has an id, a label, a grant time, and it dies on `conciv auth revoke`.
+like any other: it has an id, a label, a grant time, and it dies on `conciv auth revoke`. The row keeps the
+origin of the URL you pass and nothing else of it, so a path, query, fragment or userinfo never reaches the trust
+file nor the output of `conciv auth revoke`.
 
 ```sh
 conciv auth grant http://localhost:3000/ --label 'a Playwright context'

@@ -63,15 +63,16 @@ describe('auth', () => {
     })
   })
 
-  it('grant mints a reusable browser token with the localStorage key to place it under, a browser holding nothing else is trusted with no code, and revoking that row closes its live socket and leaves the next connection untrusted', async ({
+  it('grant mints a reusable browser token with the localStorage key to place it under, keeping only the origin of the page URL in the row, a browser holding nothing else is trusted with no code and a second browser is admitted by the same token, and revoking that row closes its live socket as unauthorized and leaves the next connection untrusted', async ({
     createEngine,
   }) => {
     const engine = await createEngine()
     const origin = new URL(engine.address.apiBase).origin
 
-    const granted = await cli(['auth', 'grant', 'http://localhost:3001/shop', '--label', 'a CI run'], {
-      cwd: engine.root,
-    })
+    const granted = await cli(
+      ['auth', 'grant', 'http://localhost:3001/shop?access_token=secret#cart', '--label', 'a CI run'],
+      {cwd: engine.root},
+    )
     expect(granted.exitCode).toBe(0)
     const grant = z
       .object({data: z.object({token: z.string().min(1), id: z.string().min(1), storageKey: z.string()})})
@@ -82,11 +83,15 @@ describe('auth', () => {
     await expect(browser.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
     await expect(browser.rpc.auth.issueCode()).rejects.toMatchObject({code: 'FORBIDDEN'})
 
+    const reused = browserClient(origin, {token: grant.token})
+    await expect(reused.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
+    reused.close()
+
     const revoked = await cli(['auth', 'revoke', grant.id], {cwd: engine.root})
     expect(JSON.parse(revoked.stdout)).toEqual({
       ok: true,
       data: {
-        revoked: [expect.objectContaining({id: grant.id, browser: 'a CI run', origin: 'http://localhost:3001/shop'})],
+        revoked: [expect.objectContaining({id: grant.id, browser: 'a CI run', origin: 'http://localhost:3001'})],
         trusted: [],
       },
     })
@@ -94,10 +99,10 @@ describe('auth', () => {
       .poll(() =>
         browser.rpc.sessions.list({}).then(
           () => 'answered',
-          () => 'refused',
+          (error) => z.object({code: z.string()}).safeParse(error).data?.code ?? 'refused',
         ),
       )
-      .toBe('refused')
+      .toBe('UNAUTHORIZED')
     browser.close()
 
     const after = browserClient(origin, {token: grant.token})

@@ -20,7 +20,6 @@ export declare function revokeBrowsers(_: string, _: {
   id: string;
 } | 'all'): Promise<TrustedBrowser[]>;
 export declare function tokenHash(_: string): string;
-export declare function writeTrustedBrowsers(_: string, _: readonly TrustedBrowser[]): Promise<void>;
 // #endregion
 
 // #region Variables
