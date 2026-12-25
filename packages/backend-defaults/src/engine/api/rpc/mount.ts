@@ -107,7 +107,7 @@ export type EngineRpcContext = RpcContext & EvlogLoggerContext & WithEffectConte
 export type ChatContext = {
   defaultHarness: HarnessAdapter
   harnesses: readonly HarnessAdapter[]
-  harnessFor: (sessionId: SessionId) => Promise<HarnessAdapter>
+  harnessFor: (sessionId: SessionId) => Effect.Effect<HarnessAdapter, EvlogError>
   cwd: string
   agentToken: string
   db: ConcivDb

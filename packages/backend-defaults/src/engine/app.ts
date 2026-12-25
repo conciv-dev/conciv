@@ -667,20 +667,20 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     publishCreated: (born) => publishCreated(born).pipe(unit('session.create'), Effect.provideContext(pluginContext)),
     ids: opts.ids,
   }
-  const harnessFor = async (sessionId: SessionId): Promise<HarnessAdapter> => {
-    const kind = (await rows.run(rowById(rows, sessionId)))?.harnessKind
+  const harnessFor = Effect.fn('core.sessions.harnessFor')(function* (sessionId: SessionId) {
+    const kind = (yield* rowById(rows, sessionId))?.harnessKind
     return harnesses.find((adapter) => adapter.id === kind) ?? harness
-  }
+  })
   const serverSessions: ServerSessions = {
     resumeToken: (sessionId) => nativeIdFor(rows, sessionId),
     recordToken: async (sessionId, token) => {
       await rows.run(ensureRow(rows, sessionId))
-      await recordNativeId(rows, {sessionId, harnessKind: (await harnessFor(sessionId)).id, nativeId: token})
+      await recordNativeId(rows, {sessionId, harnessKind: (await rows.run(harnessFor(sessionId))).id, nativeId: token})
     },
     model: async (sessionId) => readModel(rows, sessionId),
   }
   const serverHarness = async (sessionId: SessionId): Promise<ServerHarness> =>
-    makeServerHarness(await harnessFor(sessionId), opts.cwd)
+    makeServerHarness(await rows.run(harnessFor(sessionId)), opts.cwd)
 
   const idleFailed = async (sessionId: SessionId, runId: string, error: unknown): Promise<void> => {
     await pluginHost.runUnit(
@@ -968,7 +968,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
-      harnessFor,
+      harnessFor: (sessionId) => rows.run(harnessFor(sessionId)),
       harnessEnv: opts.harnessEnv ?? (() => appEnv.env),
       systemPrompt: {
         systemPromptFile: opts.systemPromptFile,

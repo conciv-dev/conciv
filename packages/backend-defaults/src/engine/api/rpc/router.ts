@@ -142,7 +142,7 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
 }
 
 type CommandSource = {
-  harnessFor: (sessionId: SessionId) => Promise<HarnessAdapter>
+  harnessFor: (sessionId: SessionId) => Effect.Effect<HarnessAdapter, EvlogError>
   cwd: string
   agentToken: string
 }
@@ -153,12 +153,17 @@ function commandSource(name: string): ChatCommand['source'] {
   return 'harness'
 }
 
-async function listCommands(deps: CommandSource, opts: {sessionId: SessionId; origin: string}): Promise<ChatCommands> {
-  const harness = await deps.harnessFor(opts.sessionId)
+const listCommands = Effect.fn('core.rpc.listCommands')(function* (
+  deps: CommandSource,
+  opts: {sessionId: SessionId; origin: string},
+): Effect.fn.Return<ChatCommands, EvlogError> {
+  const harness = yield* deps.harnessFor(opts.sessionId)
   const commands = harness.commands
   if (!commands) return {commands: []}
   const mcpUrl = harness.capabilities.mcp === 'http' ? engineMcpUrl(opts.origin, deps.agentToken) : undefined
-  const list = await commands({cwd: deps.cwd, sessionId: opts.sessionId, mcpUrl})
+  const list = yield* attempt('list harness commands', () =>
+    commands({cwd: deps.cwd, sessionId: opts.sessionId, mcpUrl}),
+  )
   return {
     commands: list.map((command) => ({
       name: command.name,
@@ -167,7 +172,7 @@ async function listCommands(deps: CommandSource, opts: {sessionId: SessionId; or
       source: commandSource(command.name),
     })),
   }
-}
+})
 
 const OUTPUT_CAPACITY = 1024
 
@@ -630,7 +635,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     meta: {
       models: os.meta.models.handler(
         handlerGen(function* ({input}) {
-          const harness = yield* attempt('resolve the harness', () => chat.harnessFor(input.sessionId))
+          const harness = yield* chat.harnessFor(input.sessionId)
           const {models, defaultModel, modelsFailed, login} = yield* buildHarnessMenuEntry(harness)
           return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
         }),
@@ -647,9 +652,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       commands: os.meta.commands.handler(
         handlerGen(function* ({input, context}) {
-          return yield* attempt('list commands', () =>
-            listCommands(chat, {sessionId: input.sessionId, origin: context.origin}),
-          )
+          return yield* listCommands(chat, {sessionId: input.sessionId, origin: context.origin})
         }),
       ),
       tools: os.meta.tools.handler(

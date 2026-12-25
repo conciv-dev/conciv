@@ -21,8 +21,8 @@ import type {
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import {resolveHarnessModels, type HarnessAdapter} from '@conciv/harness'
 import {rpcHeader} from '@conciv/types/rpc-types'
+import type {HarnessAdapter} from '@conciv/harness'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {
   ensureRow,
@@ -92,44 +92,50 @@ function nullWhenFirstPageEmpty(page: TranscriptPage, before: TranscriptCursor |
   return page.messages.length === 0 && page.earlier === null && before === null ? null : page
 }
 
-async function loadTranscriptTail(
+const loadTranscriptTail = Effect.fn('Sessions.readTranscriptTail')(function* (
   chat: ChatContext,
-  harnessKind: string,
-  nativeId: HarnessSessionId,
-  cwd: string,
-  options: TranscriptTailOptions,
-): Promise<TranscriptPage | null> {
+  input: {harnessKind: string; nativeId: HarnessSessionId; cwd: string; options: TranscriptTailOptions},
+) {
+  const {harnessKind, nativeId, cwd, options} = input
   const history = chat.harnesses.find((harness) => harness.id === harnessKind)?.history
   if (history === undefined)
-    return loadSavedPage(chat, await chat.rows.run(rowByNativeRef(chat.rows, {harnessKind, cwd, nativeId})), options)
-  if (history.withinProject && !(await history.withinProject(cwd, nativeId))) return null
-  try {
-    const page = await inSpan(chat.tracer, 'Sessions.readTranscriptTail', {'conciv.harness.id': harnessKind}, () =>
-      history.tail(cwd, nativeId, options),
-    )
-    return nullWhenFirstPageEmpty(page, options.before)
-  } catch (error) {
-    if (options.signal?.aborted) throw error
-    chat.runtime.logInUnit(
-      'sessions.list',
-      Log.error('[core] previewing a native session failed', {harness: harnessKind, nativeId, cause: error}),
-    )
+    return yield* loadSavedPage(chat, {row: yield* rowByNativeRef(chat.rows, {harnessKind, cwd, nativeId}), options})
+  if (
+    history.withinProject &&
+    !(yield* attempt('check the transcript project', history.withinProject.bind(history, cwd, nativeId)))
+  )
     return null
-  }
-}
+  yield* Effect.annotateCurrentSpan({'conciv.harness.id': harnessKind})
+  return yield* attempt('load the native transcript', (signal) =>
+    history.tail(cwd, nativeId, {
+      ...options,
+      signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal,
+    }),
+  ).pipe(
+    Effect.map((page) => nullWhenFirstPageEmpty(page, options.before)),
+    Effect.catch((cause) =>
+      options.signal?.aborted
+        ? Effect.fail(cause)
+        : Log.error('Previewing a native session failed', {harness: harnessKind, nativeId, cause}).pipe(
+            Effect.as(null),
+          ),
+    ),
+  )
+})
 
-async function loadSavedPage(
+const loadSavedPage = Effect.fn('core.sessions.loadSavedPage')(function* (
   chat: ChatContext,
-  row: SessionRecord | null,
-  options: TranscriptTailOptions,
-): Promise<TranscriptPage | null> {
+  {row, options}: {row: SessionRecord | null; options: TranscriptTailOptions},
+) {
   if (row === null) return null
-  const {messages, page} = await chat.plane.hydrate(row.id, {
-    limit: options.limit,
-    ...(options.before === null ? {} : {before: options.before}),
-  })
+  const {messages, page} = yield* attempt('load the saved transcript', () =>
+    chat.plane.hydrate(row.id, {
+      limit: options.limit,
+      ...(options.before === null ? {} : {before: options.before}),
+    }),
+  )
   return {messages, earlier: page?.truncated ? page.cursor : null}
-}
+})
 
 async function listedPages(chat: ChatContext, page: HarnessListPage): Promise<NativePage[]> {
   const pages = await Promise.all(chat.harnesses.map((harness) => loadNativePage(chat, harness, page)))
@@ -207,22 +213,32 @@ function recoverWith<A>(harness: HarnessAdapter, fallback: A) {
     )
 }
 
-function listMenuModels(harness: HarnessAdapter) {
-  return Effect.tryPromise({
-    try: (signal) => resolveHarnessModels(harness, {signal}),
+export const harnessModels = Effect.fn('core.sessions.harnessModels')(function* (
+  harness: HarnessAdapter,
+  signal?: AbortSignal,
+) {
+  const models = harness.models
+  if (typeof models !== 'function') return models ?? []
+  return yield* Effect.tryPromise({
+    try: async (interrupted) => models({signal: signal ? AbortSignal.any([signal, interrupted]) : interrupted}),
     catch: (error) => harnessErrors.MODELS_NOT_LISTED({harness: harness.id, ...causeFrom(error)}),
-  }).pipe(
+  })
+})
+
+function listMenuModels(harness: HarnessAdapter) {
+  return harnessModels(harness).pipe(
     Effect.map((models) => ({models, modelsFailed: false})),
     Effect.catch(recoverWith(harness, {models: [], modelsFailed: true})),
   )
 }
 
-function readDefaultModel(harness: HarnessAdapter) {
-  return Effect.tryPromise({
-    try: async () => (await harness.defaultModel?.()) ?? null,
+const readDefaultModel = Effect.fn('core.sessions.defaultModel')(function* (harness: HarnessAdapter) {
+  if (!harness.defaultModel) return null
+  return yield* Effect.tryPromise({
+    try: harness.defaultModel.bind(harness),
     catch: (error) => harnessErrors.DEFAULT_MODEL_NOT_READ({harness: harness.id, ...causeFrom(error)}),
-  }).pipe(Effect.catch(recoverWith(harness, null)))
-}
+  })
+})
 
 function checkHarnessLogin(harness: HarnessAdapter) {
   const loggedIn: HarnessLoginStatus = {loggedIn: true}
@@ -238,7 +254,9 @@ export const buildHarnessMenuEntry = Effect.fn('core.rpc.harnessMenuEntry')(func
   const [{models, modelsFailed}, login] = yield* Effect.all([listMenuModels(harness), checkHarnessLogin(harness)], {
     concurrency: 'unbounded',
   })
-  const defaultModel = (yield* readDefaultModel(harness)) ?? (modelsFailed ? null : (models[0]?.id ?? null))
+  const defaultModel =
+    (yield* readDefaultModel(harness).pipe(Effect.catch(recoverWith(harness, null)))) ??
+    (modelsFailed ? null : (models[0]?.id ?? null))
   const entry: HarnessMenuEntry = {...buildHarnessMeta(harness), models, defaultModel, modelsFailed, login}
   return entry
 })
@@ -270,23 +288,19 @@ function keptEffort(effort: ReasoningEffort | null | undefined, efforts: readonl
   return effort !== null && effort !== undefined && efforts.includes(effort) ? effort : null
 }
 
-async function readFallbackModel(harness: HarnessAdapter, firstListed: string | undefined) {
-  return (await harness.defaultModel?.()) ?? firstListed
-}
-
-async function checkSessionChoice(
+const checkSessionChoice = Effect.fn('core.sessions.checkChoice')(function* (
   chat: ChatContext,
   {choice, before, harness}: {choice: SessionChoice; before: SessionRecord | null; harness: HarnessAdapter},
-): Promise<{effort: ReasoningEffort | null} | 'unknown' | 'unsupported'> {
-  const models = await resolveHarnessModels(harness, {signal: chat.signal})
+): Effect.fn.Return<{effort: ReasoningEffort | null} | 'unknown' | 'unsupported', EvlogError> {
+  const models = yield* harnessModels(harness, chat.signal)
   if (choice.model !== undefined && !models.some((listed) => listed.id === choice.model && !listed.disabled))
     return 'unknown'
-  const modelId = choice.model ?? before?.model ?? (await readFallbackModel(harness, models[0]?.id))
+  const modelId = choice.model ?? before?.model ?? (yield* readDefaultModel(harness)) ?? models[0]?.id
   const efforts = models.find((listed) => listed.id === modelId)?.efforts ?? []
   const effort = choice.effort === undefined ? keptEffort(before?.effort, efforts) : choice.effort
   if (effort !== null && !efforts.includes(effort)) return 'unsupported'
   return {effort}
-}
+})
 
 export function switchSessionChoice(
   chat: ChatContext,
@@ -298,9 +312,7 @@ export function switchSessionChoice(
     const harness =
       before === null ? chat.defaultHarness : chat.harnesses.find((adapter) => adapter.id === before.harnessKind)
     if (harness === undefined) return 'unknownHarness' as const
-    const checked = yield* attempt('validate the session choice', () =>
-      checkSessionChoice(chat, {choice, before, harness}),
-    )
+    const checked = yield* checkSessionChoice(chat, {choice, before, harness})
     if (typeof checked === 'string') return checked
     yield* ensureRow(chat.rows, choice.sessionId)
     const written = yield* chat.db
@@ -375,12 +387,15 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     preview: os.sessions.preview.handler(
       handlerGen(function* ({input, signal}) {
         const options = {limit: input.limit, before: input.before, signal}
-        const row = 'sessionId' in input ? yield* rowById(scope, input.sessionId) : null
-        const page = yield* attempt('load the transcript', () =>
+        const page =
           'sessionId' in input
-            ? loadSavedPage(chat, row, options)
-            : loadTranscriptTail(chat, input.harness, input.nativeId, input.cwd ?? chat.cwd, options),
-        )
+            ? yield* loadSavedPage(chat, {row: yield* rowById(scope, input.sessionId), options})
+            : yield* loadTranscriptTail(chat, {
+                harnessKind: input.harness,
+                nativeId: input.nativeId,
+                cwd: input.cwd ?? chat.cwd,
+                options,
+              })
         if (page === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         if ('cwd' in input && input.cwd !== undefined) search.cover(input.cwd)
         return page
@@ -455,9 +470,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
           return yield* Effect.fail(engineErrors.SESSION_RUNNING())
         const model = input.model ?? null
         if (model !== null) {
-          const models = yield* attempt('list target harness models', () =>
-            resolveHarnessModels(target, {signal: chat.signal}),
-          )
+          const models = yield* harnessModels(target, chat.signal)
           if (!models.some((listed) => listed.id === model && !listed.disabled))
             return yield* Effect.fail(
               engineErrors.UNKNOWN_MODEL({message: 'the target harness does not offer that model'}),

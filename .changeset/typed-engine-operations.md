@@ -5,4 +5,4 @@
 '@conciv/serve': patch
 ---
 
-Return Effects from serveHono and server shutdown. Report rejected engine operations through the Effect error channel with their original cause and the failed step.
+Run serveHono in an Effect scope that closes the server on exit. Return Effects from the npm package helpers. Report rejected engine operations through the Effect error channel with their original cause and the failed step.

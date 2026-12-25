@@ -1,6 +1,7 @@
-import {attempt} from '@conciv/backend-app-api/util/attempt'
+import {operationFailed} from '@conciv/backend-app-api/util/attempt'
 import {homedir} from 'node:os'
-import {Config, Effect} from 'effect'
+import type {EvlogError} from 'evlog'
+import {Config, Deferred, Effect} from 'effect'
 import {detectHarnesses} from '@conciv/harness/init/detect'
 import {createHubConnections, makeChildRun} from '@conciv/harness/init/hub'
 import {initContributions} from '@conciv/harness/init/registry'
@@ -55,14 +56,20 @@ export function createHubInstaller(
   }
   const refreshConnected = async (signal: AbortSignal): ReturnType<HubConnections['refresh']> =>
     (await connected()).length === 0 ? {ok: true} : connections().refresh(signal)
-  const refreshUntilExited = Effect.callback<Awaited<ReturnType<HubConnections['refresh']>>, unknown>(
+  const refreshUntilExited = Effect.callback<Awaited<ReturnType<HubConnections['refresh']>>, EvlogError>(
     (resume, signal) => {
-      const refreshing = refreshConnected(signal)
-      refreshing.then(
-        (updated) => resume(Effect.succeed(updated)),
-        (error: unknown) => resume(Effect.fail(error)),
+      const exited = Deferred.makeUnsafe<void>()
+      refreshConnected(signal).then(
+        (updated) => {
+          Deferred.doneUnsafe(exited, Effect.void)
+          resume(Effect.succeed(updated))
+        },
+        (error: unknown) => {
+          Deferred.doneUnsafe(exited, Effect.void)
+          resume(Effect.fail(operationFailed('refresh hub connections')(error)))
+        },
       )
-      return attempt('wait for the refresh to finish', () => Promise.allSettled([refreshing])).pipe(Effect.orDie)
+      return Deferred.await(exited)
     },
   )
   return {

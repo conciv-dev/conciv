@@ -2,7 +2,7 @@ import type {UnitRuntime} from '@internal/log/server'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {Effect, Layer} from 'effect'
 import {clamp} from 'es-toolkit'
-import {resolveHarnessModels, type HarnessAdapter} from '@conciv/harness'
+import type {HarnessAdapter} from '@conciv/harness'
 import {
   HarnessListCursorSchema,
   ReasoningEffortSchema,
@@ -22,7 +22,7 @@ import * as Model from '@conciv/protocol/schema/model'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import type {ChatContext} from '../api/rpc/mount.js'
-import {listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
+import {harnessModels, listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
 import {createChatSession, deleteSession, renameSession} from '../sessions/session-actions.js'
 import type {createSessionSearch} from '../sessions/session-search.js'
 import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
@@ -101,7 +101,7 @@ function sessionInfo(chat: ChatContext, row: SessionRecord): SessionInfo {
 }
 
 function modelChoice(harness: HarnessAdapter, ref: ModelRef, signal: AbortSignal) {
-  return attempt('list harness models', () => resolveHarnessModels(harness, {signal})).pipe(
+  return harnessModels(harness, signal).pipe(
     Effect.map((models): ModelChoice | null => {
       if (ref.providerId !== harness.id) return null
       const listed = models.find((candidate) => candidate.id === ref.id && candidate.disabled !== true)
@@ -243,14 +243,13 @@ export function provideSessions(started: () => SessionKeyDeps) {
           yield* Effect.annotateCurrentSpan({sessionId: input.sessionId})
           const {chat} = started()
           yield* found(input.sessionId)
-          const harness = yield* Effect.tryPromise({
-            try: () => chat.harnessFor(input.sessionId),
-            catch: (cause) =>
-              sessionErrors.HARNESS_READ_FAILED({
-                sessionId: input.sessionId,
-                ...causeFrom(cause),
-              }),
-          }).pipe(Effect.orDie)
+          const harness = yield* chat
+            .harnessFor(input.sessionId)
+            .pipe(
+              Effect.mapError((cause) =>
+                sessionErrors.HARNESS_READ_FAILED({sessionId: input.sessionId, ...causeFrom(cause)}),
+              ),
+            )
           const choice = yield* modelChoice(harness, input.model, chat.signal)
           if (choice === null || !(yield* applyModelChoice(chat, input.sessionId, choice))) {
             return yield* Effect.fail(
