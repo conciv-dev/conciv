@@ -120,8 +120,12 @@ const readThroughFigmaMcp = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<
       return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: `${FIGMA_MCP_DOOR}: ${UNSCRIPTED}`}))
     const answered = yield* mcp.run({file: ref.file, code: figmaReadScript(node), says: FIGMA_SCRIPT_SAYS})
     const read = readScriptAnswer(answered)
-    if ('detail' in read)
-      return yield* Effect.fail(designErrors.UNPARSED({file: `the ${USE_FIGMA_CALL} answer`, detail: read.detail}))
+    if ('missed' in read)
+      return yield* Effect.fail(
+        read.missed === 'nothing'
+          ? designErrors.ANSWERED_NOTHING({call: USE_FIGMA_CALL})
+          : designErrors.UNPARSED({file: `the ${USE_FIGMA_CALL} answer`, detail: read.detail}),
+      )
     const tree = yield* grow(read.document, {file: ref.file, node}, refName(ref))
     yield* Log.info('a design was read through the Figma MCP, which runs the read in the file itself', {
       door: FIGMA_MCP_DOOR,

@@ -56,8 +56,8 @@ describe('the reply a use_figma call answers inside', () => {
 
     expect(
       'detail' in unreadBeside && unreadBeside.detail,
-      'a reply whose parts hold no document at all quotes its first part, which is the raster and not the sentence the door spoke, so what a reader is shown is the part least able to explain the miss',
-    ).toContain(rasterPart.slice(0, 40))
-    expect('detail' in unreadBeside && unreadBeside.detail).not.toContain(advicePart)
+      'a reply whose parts hold no document at all quotes the part that reads as a sentence rather than the first part in the list, so what a reader is shown is the sentence the door spoke and not the raster beside it',
+    ).toContain(advicePart)
+    expect('detail' in unreadBeside && unreadBeside.detail).not.toContain(rasterPart.slice(0, 40))
   })
 })
