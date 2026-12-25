@@ -11,7 +11,7 @@ import type {Measurer} from '../services/measurer.js'
 import type {MappingStore} from '../services/mapping-store.js'
 import type {CallerSession} from '../services/session.js'
 import type {DesignRef, PageRef} from '../tools/schemas.js'
-import type {Standing} from './overlay-rpc.js'
+import type {OverlayStanding} from './overlay-rpc.js'
 
 const NO_WIDTHS: readonly number[] = []
 
@@ -61,7 +61,7 @@ export const readStanding = (input: {
   readonly design: DesignRef
   readonly revision: string
   readonly page: PageRef
-}): Effect.Effect<Standing, DesignError> =>
+}): Effect.Effect<OverlayStanding, DesignError> =>
   Effect.gen(function* () {
     const {design, revision, route} = input
     const target = {route, design}

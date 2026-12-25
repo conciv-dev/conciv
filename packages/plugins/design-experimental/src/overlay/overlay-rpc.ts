@@ -155,7 +155,7 @@ const SceneSchema = z.object({
 
 export type Scene = z.infer<typeof SceneSchema>
 
-const StandingSchema = z.discriminatedUnion('stands', [
+const OverlayStandingSchema = z.discriminatedUnion('stands', [
   z.object({stands: z.literal('unmoved'), revision: RevisionSchema, at: z.number().int().positive()}),
   z.object({
     stands: z.literal('moved'),
@@ -169,7 +169,7 @@ const StandingSchema = z.discriminatedUnion('stands', [
   z.object({stands: z.literal('unpaired'), reason: z.string().min(1)}),
 ])
 
-export type Standing = z.infer<typeof StandingSchema>
+export type OverlayStanding = z.infer<typeof OverlayStandingSchema>
 
 const Failed = z.object({code: z.string(), fix: z.string()})
 
@@ -198,7 +198,7 @@ export const DesignOverlay = Rpc.define({
         revision: RevisionSchema,
         page: PageRefSchema,
       }),
-      output: StandingSchema,
+      output: OverlayStandingSchema,
       errors: failures,
     },
   },
