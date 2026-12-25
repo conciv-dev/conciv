@@ -234,18 +234,47 @@ idle     nodes [0,0,0,0,0,0]  listeners [0,0,0,0,0,0]         heapKB [0,0,6,14,6
 resize   nodes [0,0,0,0]      listeners [0,0,0,0]             heapKB [0,149,265,304]               40 cycles
 ```
 
-- **A settings route visit leaks three JS event listeners, every time, linearly, with the DOM node count
-  exactly flat** (~67 KB per visit). No unmount is involved, so this is a second leak class, not the unmount
-  one. It is also the cheapest reproduction we have of "a listener whose target outlives its owner".
-- **A session switch holds ~36 KB**, with nodes and listeners both flat.
-- Idle with the panel open is clean. Panel open and close while mounted is clean (~17 KB per cycle, 0 nodes,
-  0 listeners over 20 cycles). Agent turns plateau: ~295 nodes for each of the first ten turns, then exactly
-  zero for the next ten, because the virtualiser caps the thread's DOM.
-- **CONCIV-125 is refuted as a DOM leak**: switching between 3 and between 10 sessions both plateau after the
-  second switch (nodes +2464 then +5368, then identical for 22 more switches). What remains is heap only.
-- A probe artefact worth knowing: keying listener registrations by the listener function alone blames
-  `ui-kit-chat/src/behaviors/create-reader-input.ts` for a per-cycle `document pointerup`, because `release`
-  is registered for both `pointerup` and `pointercancel`. Key by target, type and function.
+**One retainer explains almost all of it: a Solid store keyed by per-mount tooltip ids.**
+
+- `ui-kit-system/src/tooltip.tsx:63` mints `tooltip-member-${createUniqueId()}` per `Tooltip.Root` mount;
+  `Content` (`:152`) reads `provider.layer(member.key)`, i.e. `parts.layers[key]` on the store created for the
+  life of the panel (`tooltip-provider.tsx:115`, `:122`). **Reading a key a Solid store does not have creates
+  a data node that nothing ever removes**, and `enterLayer`'s cleanup writes `undefined` (`:325-327`), which
+  keeps the key.
+- Measured in isolation, no product code: 50 unique keys read from a bare `solid-js/store`, every reader
+  disposed, gives `{"whileAlive":50,"afterDispose":50,"ownKeys":0}` — alive, and invisible to the app.
+- Measured in the widget, by grouped retainer path, per iteration: **+44 nodes a settings visit, +81.75 a
+  scroll sweep of a long thread, +26.75 an agent turn**, with no plateau. At ~100 bytes a node it is a count
+  leak rather than a byte leak, but it is unbounded in a mounted session and it grows with the most ordinary
+  thing a reader does. `readLayerKeys` only ever returns two keys, so the store never needed per-member keys.
+- `@solid-primitives/map`'s `ReactiveMap`, used for `machine.members`, is not affected: `leave` deletes the
+  key (`tooltip-machine.ts:359`).
+
+**Still without an owner: three JS event listeners a settings visit**, linear to 60 visits, DOM nodes exactly
+flat. What is retained is named — the settings screen's zag switch and radio controls, detached and still
+alive (`span[data-scope=switch][data-part=control]`, `input[role=switch]`,
+`input[data-ownedby=radio-group…][name=colorScheme]`) — but who holds them is not. `detachedness` is 0 for all
+of them, so a detached-node walk returns nothing, and a shortest-path walk is the instrument that misled two
+lanes. The next instrument is `Runtime.queryObjects` on `HTMLInputElement.prototype`, pinned to the tester
+iframe's `contextId`, with a control that proves the census can see an element the test itself holds.
+
+Clean or plateauing, each measured against a control in the same run: idle for 120 s (+6 KB against a +1 KB
+control, 0 nodes, 0 listeners); panel open and close while mounted (0/0, ~16 KB a cycle); agent turns (+295
+nodes a turn for ten turns, then exactly 0 — the virtualiser caps the thread's DOM); scrolling a long thread
+(0 nodes, 0 listeners, front-loaded by paging, ~40 KB a sweep at the tail, all of it the tooltip store);
+keyboard resize (0 nodes, 0 listeners, a decaying 221/58/43 KB per 20 cycles). A session switch holds ~36 KB
+with nodes and listeners flat.
+
+**CONCIV-125 is refuted as a DOM leak**: switching among 3 and among 10 sessions both plateau after the second
+switch and stay flat for 22 more (nodes `[0,2464,5368,5368,…]` and `[0,2895,2902,2902,…]`). Only a heap slope
+remains, part of it the tooltip store.
+
+Two probe artefacts worth keeping, both self-refuted by the lane that made them: keying listener registrations
+by the listener function alone blames `ui-kit-chat/src/behaviors/create-reader-input.ts` for a per-cycle
+`document pointerup`, because `release` is registered for both `pointerup` and `pointercancel` — key by
+target, type and function, and that site is clean. And **a heap snapshot taken without an explicit GC first is
+worthless**: the same class diff read +9643 `Object` a route visit against a measured 67 KB, and +1803 with
+three collections before each snapshot. Any snapshot number in this investigation not preceded by GC is void.
 
 ## The drafts store loses the user's last keystrokes
 
