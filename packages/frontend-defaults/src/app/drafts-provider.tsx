@@ -147,7 +147,8 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
           },
         )
     const forgetGoneDraft = async (sessionId: string): Promise<void> => {
-      if (!store || !(await sessionGone(sessionId))) return
+      if (!store || reading.signal.aborted) return
+      if (!(await sessionGone(sessionId)) || reading.signal.aborted) return
       await store.removeItem(sessionId).catch((error: unknown) => {
         log.error({message: 'could not remove the local draft of a gone session', action: 'drafts', sessionId, error})
       })
