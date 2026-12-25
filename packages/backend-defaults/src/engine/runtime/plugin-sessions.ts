@@ -176,11 +176,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
       const inbox = yield* SessionInbox.Service
       const ids = yield* Identifier.Service
       const synthetic = SessionSynthetic.make({get: found}, inbox, ids, (sessionId) =>
-        Effect.tryPromise({
-          try: () => started().chat.plane.wake(sessionId),
-          catch: (cause: unknown) =>
-            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_WAKE_FAILED(causeFrom(cause)),
-        }),
+        started().chat.plane.wake(sessionId),
       )
       return Session.Service.of({
         get,

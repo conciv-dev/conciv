@@ -2441,6 +2441,24 @@ export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-r
     readonly why: "Node rejected forced termination after pool shutdown";
     readonly fix: "Check the worker exit logs and restart the engine";
   };
+  readonly ADAPTER_STREAM_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not read the harness stream";
+    readonly why: "The harness rejected a request for the next output event";
+    readonly fix: "Check the harness process and its stderr for a failed turn";
+  };
+  readonly ADAPTER_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not close the harness stream";
+    readonly why: "The harness rejected the iterator return request";
+    readonly fix: "Check the harness process for outstanding work";
+  };
+  readonly TURN_DRAIN_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not drain the turn response";
+    readonly why: "The streaming response failed before the run could finish";
+    readonly fix: "Check the run and harness logs for the last event";
+  };
   readonly PROGRAM_FAILED: {
     readonly status: 500;
     readonly message: ({ detail }: {

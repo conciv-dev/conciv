@@ -2,7 +2,7 @@ import {Result} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
-import {Effect, type Scope} from 'effect'
+import {Effect, type Scope, Fiber} from 'effect'
 import {
   ChatEventType,
   codeModeActivity,
@@ -61,6 +61,7 @@ const FIRST_START_TIMEOUT_MS = 30_000
 
 type ChatPlaneDeps = TurnDeps & {
   scope: Scope.Scope
+  logSettings: import('@internal/log/server').LogSettings.Interface
   store: RowStore
   firstOutputTimeoutMs?: number
   firstStartTimeoutMs?: number
@@ -70,7 +71,7 @@ type ChatPlaneDeps = TurnDeps & {
   driver: CodeDriver | null
   openPermissions: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>>
   tracer: Tracer | undefined
-  inbox: {promote: (sessionId: SessionId) => Promise<number | undefined>}
+  inbox: {promote: (sessionId: SessionId) => Effect.Effect<number | undefined, EvlogError>}
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
@@ -121,7 +122,7 @@ export type ChatPlane = {
   answerUi: (sessionId: SessionId, toolCallId: string, value: unknown) => boolean
   askUi: (sessionId: SessionId) => Promise<UiAnswer>
   codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
-  wake: (sessionId: SessionId) => Promise<void>
+  wake: (sessionId: SessionId) => Effect.Effect<void>
   catchUp: (sessionId: SessionId) => Effect.Effect<ChatEvent[]>
 }
 
@@ -154,6 +155,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
   })
   const server = await createChatServer({
     scope: deps.scope,
+    logSettings: deps.logSettings,
     stores,
     sandbox: {dir: deps.cwd, groupExitTimeoutMs: deps.groupExitTimeoutMs},
     hooks: turnHooks(deps, {ui, transcripts, codeMode: deps.driver !== null}),
@@ -215,15 +217,17 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       page: thread.page,
     }
   })
-  const deliveredMessages = async (sessionId: SessionId, promoted: number | undefined): Promise<ModelMessage[]> =>
-    promoted === undefined || promoted === 0 ? [] : (await stores.messages.loadThread(sessionId)).slice(-promoted)
+  const deliveredMessages = Effect.fn('ChatPlane.deliveredMessages')(function* (id: SessionId) {
+    const promoted = yield* deps.inbox.promote(id)
+    return promoted === undefined || promoted === 0 ? [] : (yield* stores.messages.wholeThread(id)).slice(-promoted)
+  })
 
   async function* send(request: ChatSend, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
     if (!isSessionId(request.threadId) || (await stores.runs.known(request.runId))) {
       yield* server.send(request, signal)
       return
     }
-    const delivered = await deliveredMessages(request.threadId, await deps.inbox.promote(request.threadId))
+    const delivered = await deps.runtime.runInCurrentUnit(deliveredMessages(request.threadId))
     yield* server.send(
       {
         ...request,
@@ -234,51 +238,43 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     )
   }
 
-  const deliverInbox = async (sessionId: SessionId): Promise<{driven: Promise<unknown>} | null> => {
-    if (server.driving(sessionId) || (await stores.runs.findActiveRun(sessionId)) !== null) return null
-    const delivered = await deliveredMessages(sessionId, await deps.inbox.promote(sessionId))
+  const deliverInbox = Effect.fn('ChatPlane.deliverInbox')(function* (sessionId: SessionId) {
+    if (server.driving(sessionId) || (yield* stores.runs.activeRun(sessionId)) !== null) return null
+    const delivered = yield* deliveredMessages(sessionId)
     if (delivered.length === 0) return null
     const runId = RunId.create(deps.ids)
-    const driven = server
+    return yield* server
       .drive({threadId: sessionId, runId, kind: 'chat', delivered: deliveredIds(delivered), browserTabId: null}, [])
-      .catch((error: unknown) =>
-        deps.runtime.forkUnit(
-          'chat.wake',
-          Log.error('[chat] the run that delivers the session inbox failed', {sessionId, runId, cause: error}),
+      .pipe(
+        Effect.catch((cause) =>
+          Log.error('[chat] the run that delivers the session inbox failed', {sessionId, runId, cause}),
         ),
+        Effect.forkIn(deps.scope, {startImmediately: true}),
       )
-    return {driven}
-  }
+  })
   const waking = new Map<SessionId, {again: boolean}>()
   const ended = new AbortController()
-  const wakeFailed =
-    (sessionId: SessionId) =>
-    (error: unknown): void => {
-      deps.runtime.forkUnit(
-        'chat.wake',
-        Log.error('[chat] waking a session for its inbox failed', {sessionId, cause: error}),
-      )
-    }
-  const wakeAgain = (sessionId: SessionId, waked: {again: boolean}): Promise<void> => {
-    waking.delete(sessionId)
-    return waked.again ? wake(sessionId) : Promise.resolve()
-  }
-  const wake = async (sessionId: SessionId): Promise<void> => {
+  const wake = Effect.fn('ChatPlane.wake')(function* (sessionId: SessionId): Effect.fn.Return<void> {
     if (ended.signal.aborted) return
     const inFlight = waking.get(sessionId)
-    if (inFlight !== undefined) {
+    if (inFlight) {
       inFlight.again = true
       return
     }
-    const waked = {again: false}
-    waking.set(sessionId, waked)
-    const delivering = await deliverInbox(sessionId).catch(async (error: unknown) => {
-      await wakeAgain(sessionId, waked).catch(wakeFailed(sessionId))
-      throw error
+    const pending = {again: false}
+    waking.set(sessionId, pending)
+    const finish = Effect.suspend(() => {
+      waking.delete(sessionId)
+      return pending.again ? wake(sessionId) : Effect.void
     })
-    if (delivering === null) return wakeAgain(sessionId, waked)
-    void delivering.driven.then(() => wakeAgain(sessionId, waked)).catch(wakeFailed(sessionId))
-  }
+    const driven = yield* deliverInbox(sessionId).pipe(
+      Effect.catch((cause) =>
+        Log.error('[chat] waking a session for its inbox failed', {sessionId, cause}).pipe(Effect.as(null)),
+      ),
+    )
+    if (driven === null) return yield* finish
+    yield* Fiber.await(driven).pipe(Effect.ensuring(finish), Effect.forkIn(deps.scope))
+  }, Effect.uninterruptible)
 
   const endRuns = (sessionId: SessionId) => server.endRuns(sessionId)
 
@@ -302,11 +298,9 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       )
       .pipe(Effect.mapError((cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause))))
     if (!marked) return yield* Effect.fail(deletedSessionError(sessionId))
-    yield* Effect.tryPromise({
-      try: () =>
-        server.drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, []),
-      catch: (cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause)),
-    })
+    yield* server
+      .drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, [])
+      .pipe(Effect.mapError((cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause))))
   }, Effect.uninterruptible)
 
   const buildCodeRunner = async (
@@ -392,7 +386,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       }
       return active.success === null ? [] : [sessionRunEvent.create({runId: active.success.runId})]
     }),
-    wake: (sessionId) => wake(sessionId).catch(wakeFailed(sessionId)),
+    wake,
     codeRunner: (sessionId, publish, caller) =>
       inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>
         buildCodeRunner(sessionId, publish, caller),

@@ -750,15 +750,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const wakeAfterRun = (sessionId: SessionId): void => {
     const current = planeRef.current
     if (current === null) return
-    void pluginHost
-      .runInCurrentUnit(current.settled(sessionId))
-      .then(() => current.wake(sessionId))
-      .catch((error: unknown) =>
-        pluginHost.forkUnit(
-          'chat.wake',
-          Log.error('[core] the session inbox could not wake', {sessionId, cause: error}),
-        ),
-      )
+    pluginHost.forkUnit(
+      'chat.wake',
+      current.settled(sessionId).pipe(Effect.andThen(current.wake(sessionId)), Effect.forkIn(pluginHost.scope)),
+    )
   }
   const refusedPage = (error: unknown): unknown =>
     EvlogError.isEvlogError(error) && error.fix !== undefined
@@ -956,6 +951,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     pluginHost.runUnit('codemode.wait', waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
+      logSettings,
       scope: pluginHost.scope,
       cwd: opts.cwd,
       harnessFor,
@@ -997,14 +993,11 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       livePrograms: () => liveProgramJobs(programs),
       inbox: {
         promote: (sessionId) =>
-          pluginHost.runUnit(
-            'inbox.promote',
-            Effect.gen(function* () {
-              const database = yield* Database.Service
-              const bus = yield* Bus.Service
-              return yield* SessionInbox.promote(database.db, bus, sessionId, 'input')
-            }),
-          ),
+          Effect.gen(function* () {
+            const database = yield* Database.Service
+            const bus = yield* Bus.Service
+            return yield* SessionInbox.promote(database.db, bus, sessionId, 'input')
+          }).pipe(unit('inbox.promote'), Effect.provide(pluginContext)),
       },
     }),
   ).catch(startFailed([]))

@@ -272,6 +272,7 @@ export type TurnHooks = {
 
 export type ChatServerConfig = {
   scope: Scope.Scope
+  logSettings: import('@internal/log/server').LogSettings.Interface
   stores: ChatStores
   sandbox: {dir: string; groupExitTimeoutMs?: number}
   hooks: TurnHooks
@@ -785,10 +786,8 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         })
       } catch (error) {
         config.runtime.logInUnit('chat.turn', Log.error('[ai] ending a run failed', {runId: turn.runId, cause: error}))
-      } finally {
-        live.delete(turn.runId)
-        Deferred.doneUnsafe(entry.settled, Effect.void)
       }
+      releaseRun(turn.runId, entry)
     }
     return defineChatMiddleware({
       name: 'conciv-turn',
@@ -929,6 +928,12 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     }
   }
 
+  function releaseRun(runId: string, entry: LiveRun) {
+    if (live.get(runId) !== entry) return
+    live.delete(runId)
+    Deferred.doneUnsafe(entry.settled, Effect.void)
+  }
+
   function run(turn: Turn, messages: Array<ChatMessage | ModelMessage>, controller: AbortController) {
     const entry: LiveRun = {
       threadId: turn.threadId,
@@ -939,9 +944,12 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       interrupted: [],
     }
     live.set(turn.runId, entry)
-    return streamInSpan(tracer, 'ChatServer.turn', turnAttributes(turn), () =>
-      admitted(turn, messages, controller, entry),
-    )
+    return {
+      events: streamInSpan(tracer, 'ChatServer.turn', turnAttributes(turn), () =>
+        admitted(turn, messages, controller, entry),
+      ),
+      release: () => releaseRun(turn.runId, entry),
+    }
   }
 
   async function* admitted(
@@ -953,18 +961,15 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     const plan = await inSpan(tracer, 'ChatServer.plan', turnAttributes(turn), () =>
       planned(hooks, turn, controller.signal),
     )
-    const ready = await inSpan(tracer, 'ChatServer.admit', turnAttributes(turn), () => hooks.admit(turn))
-      .then(async () => {
+    const ready = await inSpan(tracer, 'ChatServer.admit', turnAttributes(turn), () => hooks.admit(turn)).then(
+      async () => {
         const prompted = await inSpan(tracer, 'ChatServer.prompt', turnAttributes(turn), () =>
           promptedMessages(turn.threadId, messages, plan, controller.signal),
         )
         return {prompted, offered: await offeredTools(turn, plan, controller.signal)}
-      })
-      .catch((error: unknown) => {
-        live.delete(turn.runId)
-        Deferred.doneUnsafe(entry.settled, Effect.void)
-        throw error
-      })
+      },
+    )
+
     yield* started(turn, ready.prompted, controller, entry, plan, ready.offered)
   }
 
@@ -1110,6 +1115,8 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
   }, Effect.uninterruptible)
   return {
     ...createDelivery({
+      scope: config.scope,
+      logSettings: config.logSettings,
       run,
       seenRun: async (runId) => live.has(runId) || (await stores.runs.known(runId)),
       debug,

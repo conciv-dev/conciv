@@ -14,7 +14,10 @@ import type {BrowserTabId} from '@conciv/types/chat-types'
 import {z} from 'zod'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
-import {promiseInUnit} from '@internal/log/server'
+import {LogSettings, unit} from '@internal/log/server'
+import {Effect, Scope} from 'effect'
+import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 
 export type Turn =
   | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]; browserTabId: BrowserTabId | null}
@@ -32,7 +35,7 @@ export type ChatSend = ChatJoin & {
 export type ChatDelivery = {
   send: (request: ChatSend, signal?: AbortSignal) => AsyncGenerator<ChatEvent>
   join: (request: ChatJoin, signal?: AbortSignal) => AsyncGenerator<ChatEvent>
-  drive: (turn: Turn, messages: Array<ChatMessage | ModelMessage>) => Promise<void>
+  drive: (turn: Turn, messages: Array<ChatMessage | ModelMessage>) => Effect.Effect<void, EvlogError>
 }
 
 type DeliveryDeps = {
@@ -40,7 +43,9 @@ type DeliveryDeps = {
     turn: Turn,
     messages: Array<ChatMessage | ModelMessage>,
     controller: AbortController,
-  ) => AsyncIterable<ChatEvent>
+  ) => {events: AsyncIterable<ChatEvent>; release: () => void}
+  scope: Scope.Scope
+  logSettings: LogSettings.Interface
   seenRun: (runId: string) => Promise<boolean>
   debug: DebugConfig
   runtime: EngineRuntime
@@ -80,22 +85,38 @@ async function* finishLast(stream: AsyncIterable<ChatEvent>): AsyncGenerator<Cha
   }
 }
 
-export function createDelivery({run, seenRun, debug, runtime}: DeliveryDeps): ChatDelivery {
-  const driveTurn = async (turn: Turn, messages: Array<ChatMessage | ModelMessage>): Promise<void> => {
-    IdentifiedMessagesSchema.parse(messages)
-    const durability = memoryStream({runId: turn.runId})
-    const stream = run(turn, messages, new AbortController())
-    const response = toServerSentEventsResponse(finishLast(stream), {
-      durability: {adapter: durability, batch: LIVE_BATCH},
-      debug,
+export function createDelivery({run, seenRun, debug, runtime, scope, logSettings}: DeliveryDeps): ChatDelivery {
+  const driveTurn = Effect.fn('ChatServer.drive')(function* (turn: Turn, messages: Array<ChatMessage | ModelMessage>) {
+    const failed = (cause: unknown) => engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))
+    const controller = new AbortController()
+    const active = yield* Effect.acquireRelease(
+      Effect.try({
+        try: () => {
+          IdentifiedMessagesSchema.parse(messages)
+          const durability = memoryStream({runId: turn.runId})
+          return {durability, ...run(turn, messages, controller)}
+        },
+        catch: failed,
+      }),
+      (entry, exit) =>
+        Effect.sync(() => {
+          if (exit._tag === 'Failure') controller.abort()
+          entry.release()
+        }),
+    )
+    yield* Effect.tryPromise({
+      try: () =>
+        toServerSentEventsResponse(finishLast(active.events), {
+          durability: {adapter: active.durability, batch: LIVE_BATCH},
+          debug,
+        }).text(),
+      catch: failed,
     })
-    await response.text()
-  }
-  const drive = (turn: Turn, messages: Array<ChatMessage | ModelMessage>): Promise<void> =>
-    runtime.runOwnUnit(
-      'chat.turn',
-      promiseInUnit(() => driveTurn(turn, messages)),
-      {fields: {sessionId: turn.threadId, runId: turn.runId, kind: turn.kind}},
+  }, Effect.scoped)
+  const drive: ChatDelivery['drive'] = (turn, messages) =>
+    driveTurn(turn, messages).pipe(
+      unit('chat.turn', {fields: {sessionId: turn.threadId, runId: turn.runId, kind: turn.kind}}),
+      Effect.provideService(LogSettings.Service, logSettings),
     )
 
   const starts = new InMemoryLockStore()
@@ -117,19 +138,19 @@ export function createDelivery({run, seenRun, debug, runtime}: DeliveryDeps): Ch
     await starts.withLock(params.runId, async () => {
       if (await seenRun(params.runId)) return
       IdentifiedMessagesSchema.parse(params.messages)
-      drive(
-        {
-          threadId: params.threadId,
-          runId: params.runId,
-          kind: 'chat',
-          delivered: request.delivered ?? [],
-          browserTabId: request.browserTabId,
-        },
-        params.messages,
-      ).catch((error: unknown) =>
-        runtime.forkUnit(
-          'chat.send',
-          Log.error('[ai] a run failed outside its stream', {runId: params.runId, cause: error}),
+      await runtime.runInCurrentUnit(
+        drive(
+          {
+            threadId: params.threadId,
+            runId: params.runId,
+            kind: 'chat',
+            delivered: request.delivered ?? [],
+            browserTabId: request.browserTabId,
+          },
+          params.messages,
+        ).pipe(
+          Effect.catch((cause) => Log.error('[ai] a run failed outside its stream', {runId: params.runId, cause})),
+          Effect.forkIn(scope, {startImmediately: true}),
         ),
       )
     })

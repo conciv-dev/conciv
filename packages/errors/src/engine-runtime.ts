@@ -49,6 +49,24 @@ export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-ru
     why: 'Node rejected forced termination after pool shutdown',
     fix: 'Check the worker exit logs and restart the engine',
   },
+  ADAPTER_STREAM_FAILED: {
+    status: 500,
+    message: 'the engine could not read the harness stream',
+    why: 'The harness rejected a request for the next output event',
+    fix: 'Check the harness process and its stderr for a failed turn',
+  },
+  ADAPTER_CLOSE_FAILED: {
+    status: 500,
+    message: 'the engine could not close the harness stream',
+    why: 'The harness rejected the iterator return request',
+    fix: 'Check the harness process for outstanding work',
+  },
+  TURN_DRAIN_FAILED: {
+    status: 500,
+    message: 'the engine could not drain the turn response',
+    why: 'The streaming response failed before the run could finish',
+    fix: 'Check the run and harness logs for the last event',
+  },
   PROGRAM_FAILED: {
     status: 500,
     message: ({detail}: {detail: string}) => detail,

@@ -28,7 +28,7 @@ export type ChatPlane = {
   answerUi: (_: SessionId, _: string, _: unknown) => boolean;
   askUi: (_: SessionId) => Promise<UiAnswer>;
   codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller) => Promise<CodeRunner | null>;
-  wake: (_: SessionId) => Promise<void>;
+  wake: (_: SessionId) => Effect.Effect<void>;
   catchUp: (_: SessionId) => Effect.Effect<ChatEvent[]>;
 };
 export type CodeRunner = {
@@ -64,6 +64,7 @@ export declare function createChatPlane(_: ChatPlaneDeps): Promise<ChatPlane>;
 // #region Referenced (internal)
 type ChatPlaneDeps = TurnDeps & {
   scope: Scope.Scope;
+  logSettings: log_settings_d_exports.Interface;
   store: RowStore;
   firstOutputTimeoutMs?: number;
   firstStartTimeoutMs?: number;
@@ -74,7 +75,7 @@ type ChatPlaneDeps = TurnDeps & {
   openPermissions: (_: SessionId) => Effect.Effect<ReadonlySet<string>>;
   tracer: Tracer$1 | undefined;
   inbox: {
-    promote: (_: SessionId) => Promise<number | undefined>;
+    promote: (_: SessionId) => Effect.Effect<number | undefined, EvlogError>;
   };
   ids: Maker;
   codeModeJob: CodeModeJob;
