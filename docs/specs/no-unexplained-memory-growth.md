@@ -182,19 +182,45 @@ timers does not change. That is the remaining unmount-path leak.
    prepared; we would carry it the way we carry the solid-query patch and drop it on the release that
    includes #12561.
 
-## Open contradiction
+## Two leaks, not one: the contradiction, settled
 
-`panelopen` measured that clamping the five-minute timers leaves the launcher-only row unchanged (24 nodes,
-18 listeners, 593 KB per cycle), which would mean a second retainer; `deps` measured that at that same depth
-everything retained sits on a timer path. The most likely explanation is a clamp that never applied: a CDP
-probe must pass the tester iframe's `contextId` or every count reads as clean, and
-`packages/client/dist/index.js:567` captures `Object.setTimeout` into query-core's `TimeoutManager`, so a late
-patch of the global would not reach it. Being settled by counting surviving 300000 ms timers at the
-launcher-only depth with the clamp in place.
+One run with the timer census and the clamp in the same patched `setTimeout`, so a clamp that failed to
+apply would show up as surviving timers (3 warm cycles then 4):
 
-Also unsettled: whether the retention is bounded at five minutes or unbounded, since a live query's
-cancellation may never settle and can keep rescheduling. A probe counting live instances 330 s and 660 s
-after the cycles decides it.
+```
+launcher, clamp on  : nodes 24, listeners 18, heapKB 775, 300 s timers alive 0    per cycle
+launcher, clamp off : nodes 24, listeners 18, heapKB 659, 300 s timers alive 8.75 per cycle
+open,     clamp on  : nodes 3,  listeners 0,  heapKB 283, 300 s timers alive 0    per cycle
+```
+
+The clamp reaches the timers at both depths, and the settled-mount 24 nodes and 18 listeners do not move
+while the same clamp takes the open depth to 3 and 0. So the query timers are the open-panel leak and only
+that, and the bare mount's 24/18/~700 KB is a **second, unexplained retainer**.
+
+A shortest root path through `DOMTimerCoordinator -> DOMTimer -> ScheduledAction` is not evidence of
+retention: `ScheduledAction` links on to `ScriptStateProtectingContext -> ScriptStateImpl ->
+V8PerContextData -> Modulator`, the whole module graph of the realm, so nearly every object in the page has a
+short path through some pending timer. Attribution needs a dominator tree or an intervention. Two lanes hit
+this artefact, one of them twice.
+
+The retention from the timers is **bounded at `gcTime`**: firing them releases everything, and `:1761` is a
+plain 300 s `setTimeout`. It accumulates only when the widget is remounted faster than five minutes — which
+is exactly what a looping playground does.
+
+## The amplifier: query options capture the component scope
+
+The retainer walk from a detached panel root to the nearest `Query`, the same for every sample:
+
+```
+Query -> options -> getNextPageParam closure -> Context (search) -> Context (content)
+      -> combobox content <div> -> detached ShadowRoot -> detached panel root
+```
+
+`composer/session-selector.tsx:143` stores `getNextPageParam` on the query; `:253` declares `let content`,
+`:334` assigns the element to it, and both live in the same `SessionSelector` scope as `search`, so V8 gives
+them one `Context` and the query's option closure transitively holds the panel. With the timer orphan fixed
+this capture is harmless — the query dies with the cache — but it is why _one_ surviving query costs a whole
+panel rather than its own data. Worth hardening separately, not urgent.
 
 ## What grows while the widget stays mounted
 
