@@ -51,6 +51,8 @@ const HUGS: readonly string[] = ['fit-content', 'min-content', 'max-content']
 
 const LENGTH = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|pt|pc|in|cm|mm|q)$/iu
 
+const COUNTS_A_TOKEN = /^calc\(\s*var\(\s*--[\w-]+\s*\)\s*\*\s*-?(?:\d+(?:\.\d+)?|\.\d+)\s*\)$/u
+
 const SINGLE_CLASS = /^\.((?:\\.|[^\s,>+~\\])+)$/u
 
 const ESCAPED = /\\(.)/gu
@@ -59,7 +61,7 @@ const readWord = (value: string): GrowthWord | null => {
   const written = value.trim().toLowerCase()
   if (FILLS.includes(written)) return 'fill'
   if (HUGS.includes(written)) return 'hug'
-  return LENGTH.test(written) ? 'fixed' : null
+  return LENGTH.test(written) || COUNTS_A_TOKEN.test(written) ? 'fixed' : null
 }
 
 const insistedOn = (declaration: Declaration): boolean => declaration.important === true
