@@ -29,9 +29,9 @@ const PARAGRAPH_BREAK = /\n[^\S\n]*\n+/
 const COLLAPSED_TRACE_APPROX_PX = 23
 const COLLAPSED_CARD_APPROX_PX = 32
 const PROMPT_GAP_PX = 6
-const FENCE_BLOCK = /```[\s\S]*?```/g
-const FENCE_OPENING = /^```[^\n]*\n?/
-const FENCE_CLOSING = /\n?```$/
+const FENCE_BLOCK = /^(```|~~~)[^\n]*\n[\s\S]*?(?:\n\1[^\n]*$|(?![\s\S]))/gm
+const FENCE_OPENING = /^(?:```|~~~)[^\n]*\n?/
+const FENCE_CLOSING = /\n(?:```|~~~)[^\n]*$/
 const MARKDOWN_FENCE_CAP_LINES = 17
 
 type RowStyle = {
