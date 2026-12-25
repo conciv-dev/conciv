@@ -319,6 +319,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
   const KEPT = {id: 'ses_kept', title: 'Kept'}
   const LAUNCHER = 'Open conciv chat'
   const COMPOSER = 'Message the conciv agent'
+  const FORM_LISTENERS = /^form-devtools:/
 
   type Reading = {nodes: number; listeners: number; heapKB: number}
 
@@ -506,11 +507,47 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     await expect.element(composer).toHaveTextContent(DRAFT)
     typing.unmount()
 
+    const onWindow = new Map<string, number>()
+    let formsSeen = 0
+    const addedToWindow = window.addEventListener
+    const removedFromWindow = window.removeEventListener
+    const tally = (type: string, by: number) => {
+      if (!FORM_LISTENERS.test(type)) return
+      onWindow.set(type, (onWindow.get(type) ?? 0) + by)
+      if (by > 0) formsSeen += by
+    }
+    type Listener = EventListenerOrEventListenerObject | null
+    window.addEventListener = (type: string, listener: Listener, options?: boolean | AddEventListenerOptions) => {
+      tally(type, 1)
+      Reflect.apply(addedToWindow, window, [type, listener, options])
+    }
+    window.removeEventListener = (type: string, listener: Listener, options?: boolean | EventListenerOptions) => {
+      tally(type, -1)
+      Reflect.apply(removedFromWindow, window, [type, listener, options])
+    }
+    onTestFinished(() => {
+      window.addEventListener = addedToWindow
+      window.removeEventListener = removedFromWindow
+    })
+
     const reopened = mount()
     sendPanel('open')
     await expect.element(composer).toBeVisible()
     await openKept()
     await expect.element(composer).toHaveTextContent(DRAFT)
+
+    await userEvent.click(scope.getByRole('button', {name: 'Connection'}))
+    const settings = scope.getByRole('link', {name: 'Settings', exact: true})
+    await userEvent.click(settings)
+    await expect.element(scope.getByRole('tab', {name: 'General', selected: true})).toBeVisible()
+    await userEvent.click(settings)
+    await expect.element(composer).toBeVisible()
+
+    expect(formsSeen, 'window registrations a form makes while the settings screen is open').toBeGreaterThan(0)
+    expect(
+      [...onWindow].filter(([, open]) => open !== 0),
+      'form registrations left on window once the reader has left the settings screen',
+    ).toEqual([])
     reopened.unmount()
   })
 })
