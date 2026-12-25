@@ -32,9 +32,9 @@ const FRAME_STYLE = 'border:0'
 
 const FRAME_SANDBOX = 'allow-same-origin'
 
-const STRIPPED = `script, style, noscript, template, ${CONCIV_UI}`
+const STRIPPED = `script, noscript, template, ${CONCIV_UI}`
 
-const LINKS = 'link'
+const CARRIERS = 'style, link'
 
 const STYLESHEET = 'stylesheet'
 
@@ -170,30 +170,43 @@ const carriedInto = (
   return {css, unread: css === null, refetched: false}
 }
 
-const sheetText = (): {
-  readonly css: string
-  readonly read: ReadonlySet<Node>
-  readonly unread: number
-} => {
-  const sheets = [...document.styleSheets, ...document.adoptedStyleSheets]
-  const parts = sheets.map((sheet) => ({node: sheet.ownerNode, ...carriedInto(sheet)}))
-  return {
-    css: parts.flatMap((part) => (part.css === null ? [] : [part.css])).join('\n'),
-    read: new Set(parts.flatMap((part) => (part.node !== null && !part.refetched ? [part.node] : []))),
-    unread: parts.filter((part) => part.unread).length,
-  }
+const asStyle = (css: string): HTMLStyleElement => {
+  const style = document.createElement('style')
+  style.textContent = css
+  return style
 }
 
-const stripLinks = (input: {
-  readonly from: ParentNode
-  readonly to: ParentNode
-  readonly read: ReadonlySet<Node>
-}): void => {
-  const live = Array.from(input.from.querySelectorAll<HTMLLinkElement>(LINKS))
-  for (const [at, element] of Array.from(input.to.querySelectorAll<HTMLLinkElement>(LINKS)).entries()) {
-    const source = live[at]
-    if (relinks(element) && source !== undefined && !input.read.has(source)) continue
-    element.remove()
+const readSheet = (element: Element): CSSStyleSheet | null =>
+  element instanceof HTMLStyleElement || element instanceof HTMLLinkElement || element instanceof SVGStyleElement
+    ? element.sheet
+    : null
+
+const carriedInPlace = (input: {readonly live: Element | undefined; readonly cloned: Element}): boolean => {
+  const sheet = input.live === undefined ? null : readSheet(input.live)
+  if (sheet === null) {
+    if (input.live === undefined || !relinks(input.live)) input.cloned.remove()
+    return false
+  }
+  const carried = carriedInto(sheet)
+  if (carried.css !== null) {
+    input.cloned.replaceWith(asStyle(carried.css))
+    return false
+  }
+  if (!carried.refetched) input.cloned.remove()
+  return carried.unread
+}
+
+const carrySheets = (input: {readonly from: ParentNode; readonly to: ParentNode}): number => {
+  const live = Array.from(input.from.querySelectorAll(CARRIERS))
+  const cloned = Array.from(input.to.querySelectorAll(CARRIERS))
+  return cloned.filter((element, at) => carriedInPlace({live: live[at], cloned: element})).length
+}
+
+const carryAdopted = (): {readonly css: string; readonly unread: number} => {
+  const parts = document.adoptedStyleSheets.map(carriedInto)
+  return {
+    css: parts.flatMap((part) => (part.css === null ? [] : [part.css])).join('\n'),
+    unread: parts.filter((part) => part.unread).length,
   }
 }
 
@@ -203,26 +216,28 @@ const copyFields = (input: {readonly from: ParentNode; readonly to: ParentNode})
   for (const [at, element] of cloned.entries()) {
     const source = live[at]
     if (source === undefined) continue
-    element.setAttribute('value', source.value)
-    if (source instanceof HTMLInputElement && source.checked) element.setAttribute('checked', UNSET)
+    if (element instanceof HTMLTextAreaElement) element.textContent = `\n${source.value}`
+    else element.setAttribute('value', source.value)
+    if (!(source instanceof HTMLInputElement)) continue
+    if (source.checked) element.setAttribute('checked', UNSET)
+    else element.removeAttribute('checked')
   }
 }
 
 const laidOut = (): {readonly html: string; readonly scripts: number; readonly stylesheets: number} => {
   const clone = document.documentElement.cloneNode(true)
-  const sheet = sheetText()
-  if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: sheet.unread}
+  const adopted = carryAdopted()
+  if (!(clone instanceof HTMLElement)) return {html: UNSET, scripts: NONE, stylesheets: adopted.unread}
   copyFields({from: document.documentElement, to: clone})
   const scripts = clone.querySelectorAll('script').length
-  stripLinks({from: document.documentElement, to: clone, read: sheet.read})
+  const unread = carrySheets({from: document.documentElement, to: clone})
   for (const element of clone.querySelectorAll(STRIPPED)) element.remove()
   const head = clone.querySelector('head') ?? clone
-  const style = document.createElement('style')
-  style.textContent = sheet.css
   const base = document.createElement('base')
   base.setAttribute('href', document.baseURI)
-  head.prepend(base, style)
-  return {html: `<!doctype html>${clone.outerHTML}`, scripts, stylesheets: sheet.unread}
+  head.prepend(base)
+  if (adopted.css !== UNSET) (clone.querySelector('body') ?? head).append(asStyle(adopted.css))
+  return {html: `<!doctype html>${clone.outerHTML}`, scripts, stylesheets: unread + adopted.unread}
 }
 
 const mirrorLimits = (input: {
