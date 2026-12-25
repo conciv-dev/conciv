@@ -116,14 +116,16 @@ export type ListReading =
 
 const READ_WHOLE: readonly Expression['type'][] = ['Literal', 'Identifier', 'ThisExpression']
 
+const NO_COERCION: readonly string[] = ['!', 'typeof', 'void']
+
+const NO_EXPRESSIONS = 0
+
 const readParts = (node: Expression): readonly Expression[] | null => {
   if (READ_WHOLE.includes(node.type)) return []
-  if (node.type === 'TemplateLiteral') return node.expressions
-  if (node.type === 'MemberExpression') return node.computed ? [node.object, node.property] : [node.object]
+  if (node.type === 'TemplateLiteral') return node.expressions.length === NO_EXPRESSIONS ? [] : null
   if (node.type === 'LogicalExpression') return [node.left, node.right]
-  if (node.type === 'BinaryExpression') return node.left.type === 'PrivateIdentifier' ? null : [node.left, node.right]
   if (node.type === 'ConditionalExpression') return [node.test, node.consequent, node.alternate]
-  if (node.type === 'UnaryExpression') return node.operator === 'delete' ? null : [node.argument]
+  if (node.type === 'UnaryExpression') return NO_COERCION.includes(node.operator) ? [node.argument] : null
   return readThrough(node)
 }
 
@@ -210,18 +212,25 @@ export const insertAt = (node: JSXOpeningElement): number =>
 
 export type Replaced = {readonly start: number; readonly end: number}
 
-export type StampKey = {readonly value: string; readonly over: Replaced | null}
+export type KeyWriting =
+  | {readonly kind: 'write'; readonly value: string; readonly over: Replaced | null}
+  | {readonly kind: 'kept'}
+  | {readonly kind: 'declined'}
 
-export const stampKey = (node: JSXOpeningElement, key: string): StampKey | null => {
+const writableValue = (attribute: JSXAttribute): boolean =>
+  attribute.value === null || attribute.value.type === 'Literal'
+
+export const stampKey = (node: JSXOpeningElement, key: string): KeyWriting => {
   const attribute = namedAttribute(node, KEY_ATTRIBUTE)
-  if (attribute === undefined) return {value: key, over: null}
-  if (declaredKey(node) === key) return null
-  return {value: key, over: {start: attribute.start, end: attribute.end}}
+  if (attribute === undefined) return {kind: 'write', value: key, over: null}
+  if (!writableValue(attribute)) return {kind: 'declined'}
+  if (declaredKey(node) === key) return {kind: 'kept'}
+  return {kind: 'write', value: key, over: {start: attribute.start, end: attribute.end}}
 }
 
 export type Stamp = {
   readonly at: number
-  readonly key: StampKey | null
+  readonly key: KeyWriting
   readonly site: string
   readonly list: ListReading
 }
@@ -233,17 +242,22 @@ export const declinedLists = (stamps: readonly Stamp[]): readonly DeclinedList[]
     stamp.list.kind === 'declined' ? [{site: stamp.site, why: stamp.list.why}] : [],
   )
 
+export const declinedKeys = (stamps: readonly Stamp[]): readonly string[] =>
+  stamps.flatMap((stamp): readonly string[] => (stamp.key.kind === 'declined' ? [stamp.site] : []))
+
 type Edit = {readonly start: number; readonly end: number; readonly text: string}
 
 const writtenKey = (value: string): string => `${KEY_ATTRIBUTE}=${JSON.stringify(value)}`
 
 const stampEdits = (stamp: Stamp): readonly Edit[] => {
   const {key} = stamp
-  const added = key !== null && key.over === null ? ` ${writtenKey(key.value)}` : ''
+  const added = key.kind === 'write' && key.over === null ? ` ${writtenKey(key.value)}` : ''
   const site = ` ${SITE_ATTRIBUTE}=${JSON.stringify(stamp.site)}`
   const list = stamp.list.kind === 'repeatable' ? ` ${LIST_ATTRIBUTE}=${stamp.list.written}` : ''
   const replaced: readonly Edit[] =
-    key !== null && key.over !== null ? [{start: key.over.start, end: key.over.end, text: writtenKey(key.value)}] : []
+    key.kind === 'write' && key.over !== null
+      ? [{start: key.over.start, end: key.over.end, text: writtenKey(key.value)}]
+      : []
   return [...replaced, {start: stamp.at, end: stamp.at, text: `${added}${site}${list}`}]
 }
 
