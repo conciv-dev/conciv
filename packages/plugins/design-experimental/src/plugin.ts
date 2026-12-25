@@ -83,6 +83,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   const stored = yield* Layer.build(
     mappingStoreLayer(ctx.location.directory).pipe(
       Layer.provideMerge(Layer.merge(storeDbLayer(path.join(ctx.storage.directory, 'store')), celLayer)),
+      Layer.provide(Layer.succeed(ChosenStrategies)(composed.chosen)),
     ),
   ).pipe(Effect.provideContext(platform), Effect.orDie)
   const store = Layer.succeedContext(stored)

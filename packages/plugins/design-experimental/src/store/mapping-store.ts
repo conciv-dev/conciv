@@ -31,9 +31,10 @@ import {
 import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
 import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
-import type {RunFacts, RunPairs, RunScored} from '../model/run.js'
+import type {ChosenStrategies as Chosen, RunFacts, RunPairs, RunScored} from '../model/run.js'
 import {IntervalEdgeSchema, type WidthInterval} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
+import {ChosenStrategies} from '../services/chosen.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, greps, sift, type CelProgram} from './cel.js'
 import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
@@ -571,46 +572,65 @@ const factsAt = (
     Effect.mapError(storeFailed),
   )
 
-const runMeasuredAgainst = (
-  db: StoreDatabase,
-  revision: Revision,
-): Effect.Effect<MeasuredAgainst | null, DesignError> =>
-  db
-    .select({
-      id: runs.id,
-      settings: runs.settings,
-      checkout: runs.checkout,
-      branch: runs.branch,
-      head: runs.head,
-      dirty: runs.dirty,
-      treeUnread: runs.treeUnread,
-    })
-    .from(runs)
-    .where(eq(runs.id, namedRun(revision)))
-    .limit(ONE_TARGET)
-    .pipe(
-      Effect.map((found) => {
-        const row = found[0]
-        return row === undefined ? null : measuredAgainst(row)
-      }),
-      Effect.mapError(storeFailed),
-    )
+const chosenStrategies = (configuration: SettingsRow): Chosen => ({
+  nearness: configuration.nearness,
+  assignment: configuration.assignment,
+  text: configuration.textStrategy,
+  structure: configuration.structure,
+  naming: configuration.naming,
+})
 
-const runSettledBy = (db: StoreDatabase, revision: Revision): Effect.Effect<SettledBy | null, DesignError> =>
+const WITHOUT_STRATEGIES = {id: '', nearness: '', assignment: '', textStrategy: '', structure: '', naming: ''}
+
+const toleranceFingerprint = (configuration: SettingsRow): string =>
+  mintFingerprint({...configuration, ...WITHOUT_STRATEGIES})
+
+const settledUnder = (db: StoreDatabase, revision: Revision) =>
   db
-    .select({
-      version: runs.codeVersion,
-      commit: runs.codeCommit,
-      dirty: runs.codeDirty,
-      unread: runs.codeUnread,
-    })
+    .select()
     .from(runs)
+    .innerJoin(settings, eq(runs.settings, settings.id))
     .where(eq(runs.id, namedRun(revision)))
     .limit(ONE_TARGET)
     .pipe(
       Effect.map((found) => found[0] ?? null),
       Effect.mapError(storeFailed),
     )
+
+const runMeasuredAgainst = (
+  db: StoreDatabase,
+  revision: Revision,
+): Effect.Effect<MeasuredAgainst | null, DesignError> =>
+  settledUnder(db, revision).pipe(
+    Effect.map((joined) =>
+      joined === null
+        ? null
+        : measuredAgainst({
+            ...joined.runs,
+            strategies: chosenStrategies(joined.settings),
+            tolerances: toleranceFingerprint(joined.settings),
+          }),
+    ),
+  )
+
+type SettledRun = {readonly code: SettledBy; readonly strategies: Chosen}
+
+const runSettledBy = (db: StoreDatabase, revision: Revision): Effect.Effect<SettledRun | null, DesignError> =>
+  settledUnder(db, revision).pipe(
+    Effect.map((joined) =>
+      joined === null
+        ? null
+        : {
+            code: {
+              version: joined.runs.codeVersion,
+              commit: joined.runs.codeCommit,
+              dirty: joined.runs.codeDirty,
+              unread: joined.runs.codeUnread,
+            },
+            strategies: chosenStrategies(joined.settings),
+          },
+    ),
+  )
 
 const sayNoRunNamesIt = (revision: Revision): string =>
   `no run row names revision ${revision}, so the code that settled that pairing cannot be read`
@@ -784,6 +804,7 @@ export const mappingStoreLayer = (project: string) =>
     Effect.gen(function* () {
       const db = yield* StoreDb
       const cel = yield* Cel
+      const chosen = yield* ChosenStrategies
       const code = yield* readSettledBy()
       yield* Log.info('design store names the code that settles the pairings it writes', {
         version: code.version,
@@ -1414,7 +1435,12 @@ export const mappingStoreLayer = (project: string) =>
         Effect.gen(function* vouchedFor() {
           const stored = yield* runSettledBy(db, input.revision)
           if (stored === null) return {state: 'moved', why: [sayNoRunNamesIt(input.revision)]} as const
-          return reuseMachine({revision: input.revision, stored, running: code})
+          return reuseMachine({
+            revision: input.revision,
+            stored: stored.code,
+            running: code,
+            strategies: {stored: stored.strategies, running: chosen},
+          })
         })
 
       const moved: MappingStore['moved'] = (input) =>

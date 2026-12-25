@@ -17,6 +17,7 @@ import {
   type MeasuredAgainst,
 } from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
+import type {ChosenStrategies} from '../model/run.js'
 import type {StoreDatabase} from './mapping-store.js'
 import {checkouts} from './store-schema.js'
 
@@ -117,12 +118,15 @@ export const treeValues = (tree: CheckoutTree) =>
 
 export const measuredAgainst = (row: {
   readonly id: number
-  readonly settings: string
   readonly checkout: string | null
   readonly branch: string | null
   readonly head: string | null
   readonly dirty: boolean | null
   readonly treeUnread: string | null
+  readonly designHash: string
+  readonly pageHash: string
+  readonly strategies: ChosenStrategies
+  readonly tolerances: string
 }): MeasuredAgainst => ({
   revision: String(row.id),
   checkout: row.checkout,
@@ -130,7 +134,10 @@ export const measuredAgainst = (row: {
   head: row.head,
   dirty: row.dirty,
   treeUnread: row.treeUnread,
-  settings: row.settings,
+  strategies: row.strategies,
+  tolerances: row.tolerances,
+  designHash: row.designHash,
+  pageHash: row.pageHash,
 })
 
 const stillThere = (path: string): Effect.Effect<boolean> =>

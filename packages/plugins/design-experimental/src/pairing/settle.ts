@@ -23,7 +23,7 @@ import {
 } from '../model/mapping.js'
 import type {AnyNode, CssomNode, DomNode, FomNode, Measured, SrcNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {RunFacts} from '../model/run.js'
+import type {ChosenStrategies as Chosen, RunFacts} from '../model/run.js'
 import type {WidthBand} from '../page/intervals.js'
 import type {PageStamp} from '../page/stamps.js'
 import {NOTHING_UNREACHED, type Answer, type Deadline, type Tree, type Unreached, type Unserved} from '../model/tree.js'
@@ -95,7 +95,7 @@ type SettleAnswer = Answer<Mapping> & {
 export type SettleServices =
   | KindMatchers
   | Candidates
-  | ChosenStrategies
+  | Chosen
   | DesignSource
   | MappingStore
   | Measurer
@@ -362,7 +362,7 @@ type FrameInput = {
   readonly readings: readonly Measured[]
   readonly page: PageRef
   readonly pairing: Pairing
-  readonly strategies: ChosenStrategies
+  readonly strategies: Chosen
   readonly store: MappingStore
   readonly components: ProjectComponents
   readonly measured: Reading
@@ -396,6 +396,8 @@ const keptFrame = (input: {
   unreached: input.unreached,
 })
 
+type Serving = {readonly serves: boolean; readonly previous: Mapping | null}
+
 const servesWhatItStored = (input: {
   readonly store: MappingStore
   readonly at: {
@@ -406,25 +408,36 @@ const servesWhatItStored = (input: {
   }
   readonly stored: Mapping | null
   readonly moved: Moved | null
-}): Effect.Effect<boolean, DesignError> =>
+}): Effect.Effect<Serving, DesignError> =>
   Effect.gen(function* servedStored() {
     const {at, stored} = input
-    if (stored === null) return false
+    if (stored === null) return {serves: false, previous: null}
+    const vouched = yield* input.store.vouches({revision: stored.revision})
+    const otherwise = vouched.state === 'settled-otherwise'
+    const refused: Serving = {
+      serves: false,
+      previous: input.moved === 'keys' || otherwise ? null : stored,
+    }
+    if (otherwise)
+      yield* Log.info(
+        'design re-pairs a target because the pairing it stored was settled under strategies this call does not run, and it carries none of that pairing into the run it makes instead',
+        {...at, revision: stored.revision, why: vouched.why},
+      )
     if (input.moved !== null) {
       yield* Log.info('design re-pairs a target because what its stored pairing was made against has moved', {
         ...at,
         revision: stored.revision,
         moved: input.moved,
       })
-      return false
+      return refused
     }
-    const vouched = yield* input.store.vouches({revision: stored.revision})
+    if (otherwise) return refused
     if (vouched.state === 'moved') {
       yield* Log.info(
         'design re-pairs a target because the pairing it stored was settled by code this call does not run',
         {...at, revision: stored.revision, why: vouched.why},
       )
-      return false
+      return refused
     }
     yield* Log.info('design read a settled target instead of pairing it', {
       ...at,
@@ -434,7 +447,7 @@ const servesWhatItStored = (input: {
       why: vouched.state === 'unvouched' ? vouched.why : NOTHING_DOUBTED,
       paired: false,
     })
-    return true
+    return {serves: true, previous: stored}
   })
 
 const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: FrameInput) {
@@ -465,8 +478,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
   const seen = yield* input.store.seen(target)
   const moved =
     stored === null ? null : pairingMoved({mapping: stored, left, right: first.dom, styles: first.cssom, seen})
-  const previous = moved === 'keys' ? null : stored
-  const reused = yield* servesWhatItStored({
+  const serving = yield* servesWhatItStored({
     store: input.store,
     at: {
       route: input.page.route,
@@ -477,7 +489,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     stored,
     moved,
   })
-  if (reused) {
+  if (serving.serves) {
     const doors = [
       readStoredDoor({
         recorded,
@@ -508,7 +520,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     left,
     right: first.dom,
     seeds: [],
-    previous,
+    previous: serving.previous,
     explained,
     carried: null,
     pairing: input.pairing,

@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import type {ChosenStrategies} from './run.js'
 
 const CheckoutStateSchema = z.enum(['live', 'dormant'])
 
@@ -32,7 +33,10 @@ export type MeasuredAgainst = {
   readonly head: string | null
   readonly dirty: boolean | null
   readonly treeUnread: string | null
-  readonly settings: string
+  readonly strategies: ChosenStrategies
+  readonly tolerances: string
+  readonly designHash: string
+  readonly pageHash: string
 }
 
 export const DORMANT: CheckoutState = 'dormant'

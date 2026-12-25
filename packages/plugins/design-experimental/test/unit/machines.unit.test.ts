@@ -1,6 +1,9 @@
 import {readFile, readdir} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
 import type {SettledBy} from '../../src/model/code.js'
+import type {ChosenStrategies} from '../../src/model/run.js'
+import type {MeasuredAgainst} from '../../src/model/checkout.js'
+import {comparabilityMachine} from '../../src/store/checkout-machine.js'
 import {reuseMachine} from '../../src/store/code-machine.js'
 
 describe('the machines', () => {
@@ -25,7 +28,22 @@ describe('the machines', () => {
 describe('whether a stored pairing may be served as the answer to a call made now', () => {
   const REVISION = '23'
 
-  const asked = (stored: SettledBy, running: SettledBy) => reuseMachine({revision: REVISION, stored, running})
+  const UNDER: ChosenStrategies = {
+    nearness: 'modal-centre-offset>normalized-gaussian-wasserstein',
+    assignment: 'jonker-volgenant>minimum-weight-edge-cover',
+    text: 'levels',
+    structure: 'flat-assignment',
+    naming: 'carried-spine',
+  }
+
+  const asked = (
+    stored: SettledBy,
+    running: SettledBy,
+    strategies: {readonly stored: ChosenStrategies; readonly running: ChosenStrategies} = {
+      stored: UNDER,
+      running: UNDER,
+    },
+  ) => reuseMachine({revision: REVISION, stored, running, strategies})
 
   const SETTLED_BY: SettledBy = {version: '1.4.0', commit: 'cafe1', dirty: false, unread: null}
 
@@ -68,5 +86,130 @@ describe('whether a stored pairing may be served as the answer to a call made no
       'a working copy proves neither that the code which settled the pairing is the code running nor that it is not, and refusing every reuse mid-edit would leave a person editing a page with no answer at all',
     ).toBe('unvouched')
     expect(editing.state === 'unvouched' ? editing.why.length : 0).toBe(2)
+  })
+
+  it('re-pairs what another strategy settled, naming every slot the two compositions differ at', () => {
+    const otherAssignment = asked(SETTLED_BY, SETTLED_BY, {
+      stored: UNDER,
+      running: {...UNDER, assignment: 'greedy-nearest-first'},
+    })
+    expect(
+      otherAssignment.state,
+      'a pairing settled by one strategy is not the answer to a call made under another, however current the code that settled it is',
+    ).toBe('settled-otherwise')
+    expect(otherAssignment.state === 'settled-otherwise' ? otherAssignment.why : []).toEqual([
+      `the pairing at revision ${REVISION} was settled by the assignment strategy jonker-volgenant>minimum-weight-edge-cover and this call runs greedy-nearest-first`,
+    ])
+
+    const otherTwo = asked(SETTLED_BY, SETTLED_BY, {
+      stored: UNDER,
+      running: {...UNDER, nearness: 'intersection-over-union', text: 'dice'},
+    })
+    expect(
+      otherTwo.state === 'settled-otherwise' ? otherTwo.why.length : 0,
+      'and it says so once per slot, because which slot moved is what a reader of the re-pair needs',
+    ).toBe(2)
+
+    const alsoMoved = asked({...SETTLED_BY, commit: 'beef2'}, SETTLED_BY, {
+      stored: UNDER,
+      running: {...UNDER, assignment: 'greedy-nearest-first'},
+    })
+    expect(
+      alsoMoved.state,
+      'code that moved is read first, because a pairing another commit settled cannot be attributed to its strategies either',
+    ).toBe('moved')
+
+    const editing = asked(
+      {...SETTLED_BY, dirty: true},
+      {...SETTLED_BY, dirty: true},
+      {
+        stored: UNDER,
+        running: {...UNDER, assignment: 'greedy-nearest-first'},
+      },
+    )
+    expect(
+      editing.state,
+      'and a strategy this call does not run is a certainty, so it is answered before the doubts a working copy raises',
+    ).toBe('settled-otherwise')
+  })
+})
+
+describe('what a comparison of two runs says about the difference between them', () => {
+  const UNDER: ChosenStrategies = {
+    nearness: 'modal-centre-offset>normalized-gaussian-wasserstein',
+    assignment: 'jonker-volgenant>minimum-weight-edge-cover',
+    text: 'levels',
+    structure: 'flat-assignment',
+    naming: 'carried-spine',
+  }
+
+  const MEASURED: MeasuredAgainst = {
+    revision: '11',
+    checkout: 'checkout-1',
+    branch: 'main',
+    head: 'head-1',
+    dirty: false,
+    treeUnread: null,
+    strategies: UNDER,
+    tolerances: 'tolerances-1',
+    designHash: 'design-1',
+    pageHash: 'page-1',
+  }
+
+  const other = (over: Partial<MeasuredAgainst>): MeasuredAgainst => ({...MEASURED, revision: '12', ...over})
+
+  const asked = (over: Partial<MeasuredAgainst>) => comparabilityMachine({one: MEASURED, other: other(over)})
+
+  it('reads a deliberate strategy difference as the contest it is, and refuses only what cannot be compared at all', () => {
+    expect(
+      asked({}),
+      'two runs of one composition over one tree and one page differ in nothing, which is the comparison this answer was written for',
+    ).toEqual({state: 'comparable', checkout: 'checkout-1', head: 'head-1'})
+
+    const contested = asked({strategies: {...UNDER, assignment: 'greedy-nearest-first'}})
+    expect(
+      contested.state,
+      'a run settled by another strategy over the same tree, design and page is the comparison someone asked for, not a pair of runs that cannot be compared',
+    ).toBe('contested')
+    expect(contested.state === 'contested' ? contested.differ : []).toEqual([
+      'run 11 was settled by the assignment strategy jonker-volgenant>minimum-weight-edge-cover and run 12 by greedy-nearest-first',
+    ])
+    expect(
+      contested.state === 'contested' ? {checkout: contested.checkout, head: contested.head} : null,
+      'and it names the one tree both were measured against, because a contest is only a contest where that is shared',
+    ).toEqual({checkout: 'checkout-1', head: 'head-1'})
+
+    const alsoMoved = asked({strategies: {...UNDER, assignment: 'greedy-nearest-first'}, head: 'head-2'})
+    expect(
+      alsoMoved.state,
+      'where the code moved too, no difference can be attributed to the strategies, so the answer refuses and says what moved',
+    ).toBe('incomparable')
+    expect(alsoMoved.state === 'incomparable' ? alsoMoved.why : []).toEqual([
+      'run 11 was measured against head-1 and run 12 against head-2',
+    ])
+
+    expect(
+      asked({tolerances: 'tolerances-2'}),
+      'a difference in what the runs tolerated is not a strategy anyone chose between, and it is read as it always was',
+    ).toEqual({
+      state: 'incomparable',
+      why: ['run 11 and run 12 were settled under different tolerances and band tests'],
+    })
+
+    const designMoved = asked({designHash: 'design-2'})
+    expect(
+      designMoved,
+      'a design that moved under the same commit makes two runs answers about different subjects',
+    ).toEqual({
+      state: 'incomparable',
+      why: ['run 11 was measured against the design at design-1 and run 12 against the design at design-2'],
+    })
+    expect(
+      asked({pageHash: 'page-2', strategies: {...UNDER, nearness: 'intersection-over-union'}}),
+      'and a page that moved refuses even where the strategies are the whole of what the caller changed',
+    ).toEqual({
+      state: 'incomparable',
+      why: ['run 11 was measured against the page at page-1 and run 12 against the page at page-2'],
+    })
   })
 })
