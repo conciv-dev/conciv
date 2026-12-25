@@ -39,10 +39,24 @@ analysis, which is the rejected compiler under another name.
 
 **A compiler lifts the function out of the plugin's source.** The two rejected branches. Not revisited.
 
-**The hook is registered from `setup`, like `ctx.bundler.transform`.** `setup` runs in the engine process, and the
-unplugin reaches those hooks through `engine.bundler.*`. A Turbopack loader runs in its own worker with no engine in
-the process, which is why `ctx.bundler` is inert there today (CONCIV-206). A hook that must reach every bundler
-cannot be registered from `setup`.
+**The hook is registered from `setup`, like `ctx.bundler.transform`.** This is closer to working than it looks, and
+fails for a reason worth stating exactly.
+
+`ctx.bundler` is **not** inert generally: `index.ts` wires `makePluginBundlerHooks` twice, once for webpack and
+rspack and once for Vite, so a plugin's `transform`, `resolveId` and `load` run on four of the six paths today.
+Turbopack is the only one where the worker boundary stops them.
+
+What stops it for the prelude is earlier than that. `withConciv` never touches an engine — it picks a port and sets
+env. The engine boots in `register()`, which Next calls from instrumentation **after** the config has been read. So
+at the moment Next needs the prelude's text, on _either_ bundler, there is no engine to ask. Turbopack's worker is a
+second reason, not the first.
+
+And `transform` is the wrong verb regardless: those three hooks serve modules, and a classic script cannot carry an
+`import`, so there is no module for them to supply. A plugin could only contribute through a new registration such
+as `ctx.bundler.prelude(() => text)`, which is not one of the three it has.
+
+So a `setup`-time registration would give preludes on Vite, webpack and rspack and leave Next without them — the
+path with no document position at all, and half the reason this work exists.
 
 A **field on the engine definition, holding a Node function that returns text**, avoids all three. The engine entry
 imports in Node, so the field is reachable at config time. The function emits code rather than being code, so
