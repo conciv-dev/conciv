@@ -280,7 +280,7 @@ describe('the registration a design and a page at another width share', () => {
     expect(chooseBand({bands, width: 900})).toEqual({at: 900, band: narrow, covers: true})
     expect(chooseBand({bands: [], width: WINDOW})).toBeNull()
 
-    const framed = (node: string, width: number) => ({design: {file: 'f', node}, revision: '1', width})
+    const framed = (node: string, width: number) => ({design: {file: 'f', node}, width})
     const wideFrame = framed('wide', FRAME)
     const narrowFrame = framed('narrow', 768)
     const frames = [wideFrame, narrowFrame]

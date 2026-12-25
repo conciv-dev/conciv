@@ -12,6 +12,7 @@ import {
   PlacedKindSchema,
   SawSchema,
   UnexplainedSaysSchema,
+  type DesignRef,
 } from '../tools/schemas.js'
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
 import {BandTestSchema, RevisionSchema} from './mapping.js'
@@ -179,6 +180,8 @@ export const StoredRunSchema = z.object({
 })
 
 export type StoredRun = z.infer<typeof StoredRunSchema>
+
+export type StoredFrame = {readonly design: DesignRef; readonly width: number}
 
 const BoxlessSchema = z.enum(['dom-of-the-same-key', 'no-single-box', 'unread'])
 

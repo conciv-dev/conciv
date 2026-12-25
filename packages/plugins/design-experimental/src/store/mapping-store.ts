@@ -24,15 +24,16 @@ import {
   type EdgeFacts,
   type ObservationFacts,
   type Query,
+  type StoredFrame,
   type StoredRun,
 } from '../model/row.js'
 import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
 import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
 import type {RunFacts, RunPairs, RunScored} from '../model/run.js'
-import {IntervalEdgeSchema} from '../page/intervals.js'
+import {IntervalEdgeSchema, type WidthInterval} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
-import {MappingStore, type MappingTarget, type StoredFrame} from '../services/mapping-store.js'
+import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, greps, matchesRow, type CelProgram} from './cel.js'
 import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
 import {reuseMachine} from './code-machine.js'
@@ -49,7 +50,7 @@ import {migrations} from './migrations.gen.js'
 import {objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
 import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
-import {intervalOfObservation, observationOfWidth, type SeenNode, type WidthInterval} from './seen.js'
+import {intervalOfObservation, observationOfWidth, type SeenNode} from './seen.js'
 import {
   assets,
   ballots,
@@ -390,18 +391,13 @@ const DESIGN_MODEL: Model = edgeModels(SOLVED_KIND)[0]
 const NO_BANDS: readonly WidthInterval[] = []
 
 const newestFrames = (
-  rows: readonly {
-    readonly file: string
-    readonly node: string
-    readonly revision: number
-    readonly width: number | null
-  }[],
+  rows: readonly {readonly file: string; readonly node: string; readonly width: number | null}[],
 ): readonly StoredFrame[] => {
   const held = new Map<string, StoredFrame>()
   for (const row of rows) {
     const at = `${row.file}:${row.node}`
     if (held.has(at) || row.width === null) continue
-    held.set(at, {design: {file: row.file, node: row.node}, revision: nameRun(row.revision), width: row.width})
+    held.set(at, {design: {file: row.file, node: row.node}, width: row.width})
   }
   return [...held.values()]
 }
@@ -834,12 +830,7 @@ export const mappingStoreLayer = (project: string) =>
 
       const readFrames: MappingStore['readFrames'] = (route) =>
         db
-          .select({
-            file: targets.designFile,
-            node: targets.designNode,
-            revision: observations.revision,
-            width: observations.boxW,
-          })
+          .select({file: targets.designFile, node: targets.designNode, width: observations.boxW})
           .from(observations)
           .innerJoin(runs, eq(observations.revision, runs.id))
           .innerJoin(targets, eq(runs.target, targets.id))

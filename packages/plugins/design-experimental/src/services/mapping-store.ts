@@ -9,9 +9,10 @@ import type {Mapping, Revision, Seen} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
 import type {Measurement} from '../page/measurement.js'
+import type {WidthInterval} from '../page/intervals.js'
 import type {Swept} from './images.js'
 import type {Recorded} from '../store/readings.js'
-import type {SeenNode, WidthInterval} from '../store/seen.js'
+import type {SeenNode} from '../store/seen.js'
 import type {
   AssetFacts,
   BallotFacts,
@@ -22,14 +23,13 @@ import type {
   ObservationFacts,
   Page,
   Query,
+  StoredFrame,
   StoredRun,
   UnexplainedFacts,
 } from '../model/row.js'
 import type {DesignRef} from '../tools/schemas.js'
 
 export type MappingTarget = {readonly route: string; readonly design: DesignRef}
-
-export type StoredFrame = {readonly design: DesignRef; readonly revision: Revision; readonly width: number}
 
 export type MappingStore = {
   readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>
