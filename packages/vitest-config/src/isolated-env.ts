@@ -7,6 +7,8 @@ const SECRET_SUFFIX = /(?:^|_)(?:API_KEY|AUTHORIZATION|TOKEN|SECRET|PASSWORD|CRE
 
 const CONCIV_PREFIX = /^CONCIV_/
 
+const CONCIV_LOG_VARIABLES = ['CONCIV_LOG_LEVEL', 'CONCIV_LOG_REDACT']
+
 const AGENT_SHELL_VARIABLES = ['CLAUDECODE', 'CODEX_THREAD_ID', 'GEMINI_CLI', 'OPENCODE']
 
 const RUNNER_VARIABLES = ['NODE_PATH']
@@ -15,7 +17,7 @@ function kept(name: string): boolean {
   return (
     !PROVIDER_PREFIX.test(name) &&
     !SECRET_SUFFIX.test(name) &&
-    !CONCIV_PREFIX.test(name) &&
+    (!CONCIV_PREFIX.test(name) || CONCIV_LOG_VARIABLES.includes(name)) &&
     !AGENT_SHELL_VARIABLES.includes(name) &&
     !RUNNER_VARIABLES.includes(name)
   )

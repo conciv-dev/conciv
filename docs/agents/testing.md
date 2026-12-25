@@ -104,8 +104,10 @@ maintainer's yes.
   `environment: 'happy-dom'`; one file may override it with a first-line `// @vitest-environment happy-dom`. vitest
   collects tests only from `test/{unit,it,e2e}/**`.
 - Every package's `test` script is plain `vitest run`. `concivTest()` adds a `globalSetup` that gives the run its own
-  home (removed after) with none of the developer's secrets or `CONCIV_*` variables; it keeps the developer's
-  Playwright browsers folder.
+  home (removed after) with none of the developer's secrets and none of their `CONCIV_*` variables but
+  `CONCIV_LOG_LEVEL` and `CONCIV_LOG_REDACT`, which a test engine reads so a failing test can be debugged at a
+  higher level from the shell, while a level the test pins itself still wins; it keeps the developer's Playwright
+  browsers folder.
 - A package lists the test utilities it uses in its own `devDependencies`, and that must close no loop (a plugin
   dev-depends on `@internal/frontend-test-utils`, never the reverse).
 
