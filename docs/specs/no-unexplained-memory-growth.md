@@ -530,38 +530,38 @@ teardown — one per accumulated local draft, which is why the early numbers gre
 count (18 nodes a cycle over 2 cycles, 154 over 10). The sweep's unmount guard closes it; with both in place
 the one-line cleanup leaves no timer at all.
 
-## CONTESTED AND REOPENED: one panel is pinned for the life of the page
+## The pinned panel: zag's focus tracking captured the root
 
-The section below says the last number is a one-time cost. A `WeakRef<ShadowRoot>` instrument — one weak
-reference per cycle, reported at every reading, locator-free — says it is paid once but is **a whole pinned
-panel**, not a chunk or a database creation:
+One panel a page opened stayed reachable from `window` for the life of the page — 404 nodes, 157 listeners,
+~3.5 MB — whatever the host mounted or unmounted afterwards. The owner is
+`@zag-js/focus-visible@1.47.0`: `setupGlobalFocusEvents(root)` registers one `beforeunload` listener per
+window to tear its own tracking down, and that listener's closure captures the root it was first called with
+(`dist/index.mjs:152-158`). In the widget that root is the panel's shadow root.
 
-```
-open-only  alive [[0],[0,1],[0],[0,3],[0],[0],[0],[0,7],[0,8],[0],[0,10],[0,10],[0,10],[0,10]]
-open-draft alive [[0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9],[0,10],[0,11],[0,12],[0,13]]
-```
+Named by intervention: firing that one `beforeunload` took the held roots from `[0]` to `[]` and the counters
+from 776 nodes / 221 listeners to 369 / 64. A 169 MB snapshot agrees exactly — `ShadowRoot <- context root
+<- Context <- closure <- V8EventListener <- RegisteredEventListener <- blink::EventTargetData <- Window`, a
+window listener whose only captured variable is `root`. Carried as
+`patches/@zag-js__focus-visible@1.47.0.patch`, handing the teardown the window it already derives; still
+present upstream in 1.49.5, so a version bump is not the fix.
 
-Two slots, never more. **Cycle 0's shadow root never dies** — alive at all 14 readings and through 9 s of
-drain, in both tests, 404 nodes and 157 listeners — and the newest cycle's root is often still alive at the
-reading and is freed by the next cycle. So a batch reports `(one or two panels) / N`: 235 at N = 2, 47 at
-N = 10, and 0 whenever both slots are free at both ends. Every figure in the section below — 96.2, 82.4,
-47.3, 1, 0 — is that arithmetic rather than a property of drafts, of the host element or of batch order.
+**The instrument that settled it, and every contradictory number before it:** a `WeakRef<ShadowRoot>` per
+cycle, taken before `unmount()`, reported after three collections. Counters cannot tell a one-panel offset
+from a slope — a batch reports `(one or two panels) / N`, which is 235 at N = 2, 47 at N = 10 and 0 when both
+slots happen to be free, and every per-cycle figure in this investigation was that arithmetic. Weak
+references name which cycle's panel is still alive.
 
-The correlation is sharper than "the page's first batch": the second test's cycle 0 is the fifteenth-plus
-widget that page mounted and is pinned too. What the two have in common is being **the first mount after the
-browser profile is wiped** (`vitest-config/src/browser-setup.ts` deletes storage, cookies, every IndexedDB
-database and every cache between tests). Refuted on the way there: draft rows (3 to 17 over 14 cycles with
-nodes flat), typing, engine identity, selection, the focus-navigation slot, and the gc timer (none survives,
-and this retention does not drain).
+Refuted along the way, each by a cut rather than a path: a fresh host element, a fresh engine per cycle,
+unique widget ids, the drafts rows growing 3 to 17 while counters stayed flat, focus, the selection, all 27
+surviving observers, `window.__TSR_ROUTER__`, and running the cycle with no assertion in it — every one left
+the pinned root exactly where it was. The profile-wipe correlation that first looked decisive was a red
+herring. And zag's `styleCache` WeakMap is **not** a retainer: a BFS that follows ephemeron edges makes every
+such entry look live, while an isolated control (five elements, each with its computed style in a WeakMap,
+then dropped) leaves 0 of 5 alive.
 
-Being settled now: whether a second permanent root appears after a mid-test wipe, which would put the owner
-on the first-storage path — the tab claim's first stored id, the first-run history write, or a drafts
-database creation. Whether a real host page can reach it at all, as opposed to only a wiped-profile test, is
-part of that answer and decides how much it matters.
-
-Consequence for the gate, which is being rewritten because of this: an open-depth batch carries up to two
-panels of offset, so a per-cycle quotient is the wrong assertion. Assert on surviving roots — no cycle's
-shadow root alive once the next cycle has run — and the wide budget below can go.
+What remains after the patch is not product retention: V8's own allocation-site boilerplate keeping one
+getter closure per object-literal site, an editor plugin cache on cycles that type, and vitest's input
+simulator retaining what it last typed into — the typing cousin of the locator floor above.
 
 ## The last number, as it was read before that instrument existed
 
