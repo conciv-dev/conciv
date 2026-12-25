@@ -30,6 +30,7 @@ const DeclarationSchema = z.strictObject({
   value: z.string(),
   authored: z.string(),
   specificity: z.tuple([z.number().int(), z.number().int(), z.number().int()]).readonly(),
+  important: z.boolean().optional(),
   order: z.number().int().nonnegative(),
   sheet: z.string().min(1).optional(),
   selector: z.string().min(1).optional(),

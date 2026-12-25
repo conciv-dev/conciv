@@ -9,7 +9,7 @@ import type {PageElement} from './walk.js'
 
 type View = Window & typeof globalThis
 
-type Declared = {readonly property: string; readonly value: string}
+type Declared = {readonly property: string; readonly value: string; readonly important: boolean}
 
 type AuthorRule = {
   readonly selectors: readonly string[]
@@ -176,6 +176,8 @@ const TRACKED: readonly string[] = [
   'container-name',
 ]
 
+const IMPORTANT = 'important'
+
 const INLINE_SPECIFICITY: Specificity = [1, 0, 0]
 
 const STYLE_ELEMENT = 'a style element of this document, number'
@@ -281,14 +283,15 @@ const authorRules = (doc: Document, view: View): readonly AuthorRule[] => {
 
 const declaredIn = (style: CSSStyleDeclaration): readonly Declared[] => {
   const found: Declared[] = []
+  const insistedOn = (property: string): boolean => style.getPropertyPriority(property) === IMPORTANT
   for (const property of TRACKED) {
     const value = style.getPropertyValue(property)
-    if (value !== '') found.push({property, value})
+    if (value !== '') found.push({property, value, important: insistedOn(property)})
   }
   for (let index = 0; index < style.length; index += 1) {
     const property = style.item(index)
     if (!property.startsWith(CUSTOM)) continue
-    found.push({property, value: style.getPropertyValue(property)})
+    found.push({property, value: style.getPropertyValue(property), important: insistedOn(property)})
   }
   return found
 }
@@ -301,7 +304,13 @@ type Placed = {
 }
 
 const cascadedFrom = (declared: readonly Declared[], placed: Placed): readonly Declaration[] =>
-  declared.map(({property, value}) => ({property, value, authored: value, ...placed}))
+  declared.map(({property, value, important}) => ({
+    property,
+    value,
+    authored: value,
+    ...placed,
+    ...(important ? {important} : {}),
+  }))
 
 const matchedSpecificity = (element: PageElement, rule: AuthorRule): Specificity | null => {
   const hit = rule.selectors.map((selector) => selector.trim()).filter((selector) => matches(element, selector))

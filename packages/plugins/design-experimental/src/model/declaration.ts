@@ -7,6 +7,7 @@ export type Declaration = {
   readonly value: string
   readonly authored: AuthoredForm
   readonly specificity: Specificity
+  readonly important?: boolean
   readonly order: number
   readonly sheet?: string
   readonly selector?: string
