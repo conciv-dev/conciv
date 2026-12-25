@@ -14,7 +14,7 @@ export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
 export type Region = z.infer<typeof RegionSchema>
 
-const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'stalled', 'done'])
+const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'done'])
 
 export type Verdict = z.infer<typeof VerdictSchema>
 

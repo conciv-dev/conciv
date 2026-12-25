@@ -22,19 +22,15 @@ export const readScored = (input: {
   const unpaired = readUnpaired(input.mapping)
   return {
     deltas: input.deltas,
-    coverage: {paired: input.mapping.edges, missing: unpaired, extra: []},
-    compiled: true,
+    coverage: {paired: input.mapping.edges, missing: unpaired},
     settled: input.mapping.standings.every((entry) => entry.standing.state === 'matched'),
     readings: input.readings,
     unrendered: input.complete ? [] : unpaired,
     counts: {
-      current: {
-        much: counted(input.deltas, 'violated'),
-        noticeably: counted(input.deltas, 'advisory'),
-        pins: readPins(input.mapping),
-        other: unpaired.length,
-      },
-      previous: null,
+      much: counted(input.deltas, 'violated'),
+      noticeably: counted(input.deltas, 'advisory'),
+      pins: readPins(input.mapping),
+      other: unpaired.length,
     },
   }
 }
@@ -42,8 +38,8 @@ export const readScored = (input: {
 export const readRunScored = (scored: Scored): RunScored => ({
   deltasReported: scored.deltas.length,
   deltasHonoured: counted(scored.deltas, 'honoured'),
-  deltasViolated: scored.counts.current.much,
-  deltasAdvisory: scored.counts.current.noticeably,
-  pins: scored.counts.current.pins,
-  unpaired: scored.counts.current.other,
+  deltasViolated: scored.counts.much,
+  deltasAdvisory: scored.counts.noticeably,
+  pins: scored.counts.pins,
+  unpaired: scored.counts.other,
 })
