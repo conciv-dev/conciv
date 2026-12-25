@@ -123,6 +123,79 @@ no cache can ever clear it. Whether that is carried as a patch or left to upstre
 Not explained by this: the launcher-only 24 nodes and 18 listeners per cycle, which clamping the query
 timers does not change. That is the remaining unmount-path leak.
 
+## Which library holds it, and what upstream already knows
+
+- The package is `@tanstack/query-core@5.107.1`, bundled into `@conciv/client`, and **the defect is already
+  filed upstream**: TanStack/query#12561, open since 2026-11-08, naming our exact version — "removed cache
+  entries retain or recreate garbage-collection timers after `clear()`", because an in-flight fetch's
+  cancellation runs its `finally` block and schedules collection again. One comment on it: "I'll work on this".
+- A snapshot of five bare cycles (151 MB, 859,893 nodes) puts every retained `Query` (28), `QueryObserver`
+  (29), `MutationObserver` (12), `QueryCache` (4), `MutationCache` (4) and `Router` (4) on a shortest root
+  path through `blink::DOMTimerCoordinator -> DOMTimer -> ScheduledAction`; 80,529 nodes and 4.94 MB of self
+  size sit on such paths, about 1 MB per cycle.
+- The retained queries, read out of the snapshot by `queryHash`, are five live (`settings.changes` project
+  and global, `logs.level`, `meta.hubAgents`, `tabs.acting`) and two plain (`conciv engine-version`,
+  `meta.project`). Live queries are the ones in flight when the widget unmounts, so they are precisely the
+  ones whose cancellation re-arms the timer.
+- Our own code already knows the remedy at exactly one site:
+  `frontend-defaults/src/data/forget-deleted-sessions.ts:35` sets `gcTime: 0` on `sessions.changes`, and
+  `src/data/README.md:26` explains why. Eight other live-query sites lack it.
+
+### Refuted, with the evidence
+
+- **The router is a victim, not a cause.** In isolation, eight instances each of a `QueryClient` (mounted,
+  unmounted, cleared; cleared only; with a fetched query), `createMemoryHistory`, a destroyed
+  `createBrowserHistory`, a router with `scrollRestoration: false`, a router updated to a scroll function and
+  a router created inside a disposed Solid root all leave **zero** survivors. `window`, `document`, `body`
+  and `documentElement` grow zero listeners of any type per cycle. TanStack/router#8775 cannot be our cause:
+  `setupScrollRestoration` runs once at construction and only installs listeners when the option is truthy
+  then, which at `router.tsx:79` it is not. TanStack/router PR #8908, which added `disposeRouter`, is closed
+  unmerged and no such function exists in 1.171.39 — the old plan to bump and call it has nothing to call and
+  needs nothing to call. TanStack/router#9053 is React-only.
+- **The engine transport is clean.** Retention is identical with and without an engine; the ten `WebSocket`
+  heap nodes are the constructor, not instances, and no `EngineConnection` survives.
+- **zag/Ark hold nothing**: every module-level cache in `@zag-js/dom-query@1.47.0` is a `WeakMap` keyed by the
+  element; the one plain `Map` is function-local.
+- **Devtools, streamdown and stick-to-bottom are not in the widget at all.** `@tanstack/solid-devtools` is not
+  installed; the router devtools are a peer of the opt-in tanstack plugin and a dependency of the React site;
+  the npm `streamdown` and `use-stick-to-bottom` are not installed.
+- **CONCIV-91's "clearing alone leaves 5-minute GC timers, so `gcTime: 0` is needed everywhere" is wrong as
+  stated.** A `QueryClient` that only gets `clear()` is fully collectable, including after a completed fetch.
+  The timers survive only for queries that were _in flight_ when `clear()` cancelled them. The remedy is
+  therefore narrow.
+- Both patches we carry are unrelated to memory and both still needed:
+  `@tanstack__solid-query@5.107.1` makes cached data resolve its resource synchronously (TanStack/query#11230,
+  still open), and `react-grab@0.2.0` fixes hit-testing beside a heading's text (no newer release exists).
+
+### The fix, in order
+
+1. **Live and streamed queries leave no timer.** One place: a `@orpc/tanstack-query` router-utils plugin in
+   `packages/client/src/index.ts`'s `makeRouterUtils`, merging `gcTime: 0` into `liveOptions` and
+   `streamedOptions` for every procedure, which covers all eight live-query sites at once and lets
+   `forget-deleted-sessions.ts` drop its hand-written copy. Live queries reopen on mount, so dropping the
+   entry at zero observers costs nothing.
+2. **The three non-live survivors** (`conciv engine-version`, `meta.project` twice) get the same treatment at
+   their call sites, or `QueryProvider` drops its cache rather than only clearing it. Not a global
+   `gcTime: 0`: with `staleTime: Infinity` that changes pane behaviour, and `drafts-provider.tsx:61,82`
+   deliberately sets `gcTime: Infinity`.
+3. **A query-core patch only if 1 and 2 leave a residue.** Upstream says a fix with regression cases is
+   prepared; we would carry it the way we carry the solid-query patch and drop it on the release that
+   includes #12561.
+
+## Open contradiction
+
+`panelopen` measured that clamping the five-minute timers leaves the launcher-only row unchanged (24 nodes,
+18 listeners, 593 KB per cycle), which would mean a second retainer; `deps` measured that at that same depth
+everything retained sits on a timer path. The most likely explanation is a clamp that never applied: a CDP
+probe must pass the tester iframe's `contextId` or every count reads as clean, and
+`packages/client/dist/index.js:567` captures `Object.setTimeout` into query-core's `TimeoutManager`, so a late
+patch of the global would not reach it. Being settled by counting surviving 300000 ms timers at the
+launcher-only depth with the clamp in place.
+
+Also unsettled: whether the retention is bounded at five minutes or unbounded, since a live query's
+cancellation may never settle and can keep rescheduling. A probe counting live instances 330 s and 660 s
+after the cycles decides it.
+
 ## What grows while the widget stays mounted
 
 One mount, never unmounted, three collections before every reading, a control (panel open, nothing done) in
