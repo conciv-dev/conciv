@@ -1,10 +1,12 @@
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {attempt, operationFailed} from '@conciv/backend-app-api/util/attempt'
 import {mkdir, rename, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import {createStorage, type Driver, type Storage} from 'unstorage'
 import fsDriver from 'unstorage/drivers/fs'
 import {z} from 'zod'
-import {Context, Effect, Layer, PubSub, Schedule, Schema, Scope, Semaphore, Stream} from 'effect'
+import {Context, Effect, FileSystem, Layer, PubSub, Schedule, Schema, Scope, Semaphore, Stream} from 'effect'
 import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema'
@@ -155,7 +157,9 @@ function settingsKey(namespace: string): Effect.Effect<string, SettingsFailure> 
 type FileTarget = {readonly key: string; readonly ids: Maker; readonly watcher: Watcher.Interface}
 
 const openSettingsFile = Effect.fn('settings.file.open')(function* (location: SettingsLocation, target: FileTarget) {
-  yield* Effect.tryPromise(() => mkdir(location.directory, {recursive: true})).pipe(
+  yield* FileSystem.FileSystem.use((fs) => fs.makeDirectory(location.directory, {recursive: true})).pipe(
+    Effect.provide(NodeFileSystem.layer),
+    Effect.mapError((error) => operationFailed('create the settings directory')(error.reason.cause ?? error)),
     Effect.catch((error) =>
       Log.warn('[core] the settings folder could not be made, changes made outside conciv are not followed', {
         directory: location.directory,
@@ -216,7 +220,9 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
   const writeNow = Effect.suspend(() => {
     if (!held.pending) return Effect.void
     const value = held.snapshot.value
-    return Effect.tryPromise(() => location.storage.setItem(target.key, `${JSON.stringify(value, null, 2)}\n`)).pipe(
+    return attempt('write the settings file', () =>
+      location.storage.setItem(target.key, `${JSON.stringify(value, null, 2)}\n`),
+    ).pipe(
       Effect.retry({times: WRITE_RETRIES, schedule: Schedule.spaced(WRITE_RETRY_DELAY)}),
       Effect.andThen(
         Effect.sync(() => {

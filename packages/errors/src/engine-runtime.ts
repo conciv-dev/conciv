@@ -1,6 +1,12 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-runtime', {
+  PROGRAM_FAILED: {
+    status: 500,
+    message: ({detail}: {detail: string}) => detail,
+    why: 'the Code Mode program returned a failed execution result',
+    fix: 'review the program output and correct the failing operation before running it again',
+  },
   SESSION_ID_INVALID: {
     message: ({declared}: {declared: string}) =>
       `the configured conciv session id "${declared}" is not a conciv session id (ses_...)`,

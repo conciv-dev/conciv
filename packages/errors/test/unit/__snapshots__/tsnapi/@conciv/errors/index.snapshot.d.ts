@@ -1701,6 +1701,14 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
   };
 }>;
 export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-runtime", {
+  readonly PROGRAM_FAILED: {
+    readonly status: 500;
+    readonly message: ({ detail }: {
+      detail: string;
+    }) => string;
+    readonly why: "the Code Mode program returned a failed execution result";
+    readonly fix: "review the program output and correct the failing operation before running it again";
+  };
   readonly SESSION_ID_INVALID: {
     readonly message: ({ declared }: {
       declared: string;

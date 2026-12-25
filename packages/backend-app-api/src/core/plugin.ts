@@ -9,7 +9,6 @@ export {
   State,
 } from '@conciv/protocol/schema/plugin'
 
-import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import * as Plugin from '@conciv/protocol/schema/plugin'
@@ -26,6 +25,7 @@ import {
   Context,
   Effect,
   Exit,
+  FileSystem,
   Latch,
   Layer,
   Option,
@@ -392,23 +392,27 @@ type PendingFailure = {
   readonly release: Effect.Effect<void>
 }
 
-function servedChunks(entry: string, chunks: Chunks, roots: readonly string[]) {
-  return Effect.forEach(
+const servedChunks = Effect.fn('Plugin.serveChunks')(function* (
+  entry: string,
+  chunks: Chunks,
+  roots: readonly string[],
+) {
+  const fs = yield* FileSystem.FileSystem
+  return yield* Effect.forEach(
     closure(chunks, roots),
     (file) =>
-      Effect.tryPromise({
-        try: () => readFile(path.join(path.dirname(entry), file)),
-        catch: () => Plugin.ChunkNotFound.make({file}),
-      }).pipe(
-        Effect.flatMap((bytes) =>
-          Hash.sha256(bytes) === chunks.files.get(file)?.sha256
-            ? Effect.succeed({file, code: bytes.toString('utf8')})
-            : Effect.fail(Plugin.ChunkNotFound.make({file})),
-        ),
+      fs.readFile(path.join(path.dirname(entry), file)).pipe(
+        Effect.mapError(() => Plugin.ChunkNotFound.make({file})),
+        Effect.flatMap((bytes) => {
+          const content = Buffer.from(bytes)
+          return Hash.sha256(content) === chunks.files.get(file)?.sha256
+            ? Effect.succeed({file, code: content.toString('utf8')})
+            : Effect.fail(Plugin.ChunkNotFound.make({file}))
+        }),
       ),
     {concurrency: 8},
   )
-}
+}, Effect.provide(NodeFileSystem.layer))
 
 function closure(chunks: Chunks, roots: readonly string[]): readonly string[] {
   const visit = (order: readonly string[], file: string, trail: readonly string[]): readonly string[] => {

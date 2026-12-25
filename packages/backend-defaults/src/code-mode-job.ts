@@ -1,3 +1,4 @@
+import {engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {
@@ -15,7 +16,7 @@ import {
   Stream,
   SubscriptionRef,
 } from 'effect'
-import {noop, omit} from 'es-toolkit'
+import {omit} from 'es-toolkit'
 import {z} from 'zod'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {CodeModeProgram} from '@conciv/types/chat-event-types'
@@ -300,21 +301,27 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
         Effect.forkChild,
       )
       const clock = yield* Clock.Clock
-      const controller = new AbortController()
-      const running = input.run(controller.signal, programSink(events, clock))
-      const stopping = Effect.sync(() => controller.abort()).pipe(
-        Effect.andThen(attempt('wait for the program to stop', () => running.then(noop, noop))),
-        Effect.timeoutOption(STOP_SETTLE),
+      const exited = yield* Deferred.make<void>()
+      const stopping = Deferred.await(exited).pipe(
+        Effect.timeoutOrElse({
+          duration: STOP_SETTLE,
+          orElse: () => Log.warn('The Code Mode program did not stop before the deadline', {programId: id}),
+        }),
       )
-      return yield* attempt('run the program', () => running).pipe(
+      return yield* attempt('run the program', (signal) =>
+        input.run(signal, programSink(events, clock)).finally(() => Deferred.doneUnsafe(exited, Effect.void)),
+      ).pipe(
         Effect.onInterrupt(() => stopping),
         Effect.interruptible,
         Effect.onExit((exit) => folded(fold, exit)),
       )
     }).pipe(
+      Effect.withSpan('CodeModeJob.run'),
       Effect.flatMap((value) => {
         const outcome = input.outcome(value)
-        return outcome.failed ? Effect.fail(new Error(outcome.text)) : Effect.succeed(outcome.text)
+        return outcome.failed
+          ? Effect.fail(engineRuntimeErrors.PROGRAM_FAILED({detail: outcome.text}))
+          : Effect.succeed(outcome.text)
       }),
     )
     const emitLive = (emit: ProgramEmit | null) =>
