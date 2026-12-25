@@ -41,7 +41,7 @@ function Plan({plan}: {plan: (typeof PLANS)[number]}) {
   return (
     <div className={`flex w-full flex-1 flex-col items-start rounded-xl p-8 lg:p-10 ${plan.tint}`}>
       <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
-        <div className="flex w-full flex-col gap-6 lg:w-[228px] lg:shrink-0 lg:justify-between lg:self-stretch">
+        <div className="flex w-full flex-col gap-6 lg:basis-[228px] lg:justify-between lg:self-stretch">
           <div className="flex flex-col gap-3">
             <Badge className="px-3 py-1 text-sm font-normal">{plan.name}</Badge>
             <p className="text-sm leading-5 text-muted-foreground">{BLURB}</p>
@@ -55,18 +55,18 @@ function Plan({plan}: {plan: (typeof PLANS)[number]}) {
             </div>
             <Button
               variant="outline"
-              className="h-12 w-fit gap-4 rounded-full border-transparent py-1 pr-1 pl-5 shadow-[0px_1px_1px_0px_#0000000d]"
+              className="h-auto w-fit gap-4 rounded-full border-0 py-1 pr-1 pl-5 shadow-[0px_1px_1px_0px_#0000000d]"
             >
               Let&rsquo;s Collaborate
-              <span className="flex size-10 items-center justify-center rounded-full bg-foreground">
-                <ArrowUpRight className="size-4 text-background" />
+              <span className="flex items-center justify-center rounded-full bg-foreground p-3">
+                <ArrowUpRight className="text-background" />
               </span>
             </Button>
           </div>
         </div>
         <Separator className="lg:hidden" />
         <Separator orientation="vertical" className="hidden lg:block lg:self-stretch" />
-        <div className="flex w-full flex-col gap-3 lg:h-60 lg:flex-1">
+        <div className="flex w-full flex-col gap-3 lg:flex-1">
           <h2 className="text-xl leading-[30px] font-medium">Features</h2>
           <ul className="flex flex-col gap-3">
             {plan.features.map((feature) => (
@@ -90,13 +90,13 @@ function PricingOne() {
           <Badge variant="outline" className="px-3 py-1 text-sm font-normal">
             Pricing
           </Badge>
-          <h1 className="text-center text-3xl leading-9 font-medium tracking-[-1px] lg:w-[368px] lg:text-5xl lg:leading-12">
+          <h1 className="text-center text-3xl leading-9 font-medium tracking-[-1px] lg:text-5xl lg:leading-12">
             Pick the plan that
             <br />
             fits your start-up
           </h1>
         </header>
-        <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-center lg:px-16">
+        <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-stretch lg:px-16">
           {PLANS.map((plan) => (
             <Plan key={plan.name} plan={plan} />
           ))}
