@@ -1,174 +1,139 @@
-# `beforeRegister` runs before the host framework, as it says it does
+# A plugin's first-in-the-page code is produced in Node, not shipped to the browser
 
 Status: proposed, not started. Successor to `script-is-first.md`, which built the prelude and proved it is the
-page's first script on every bundler.
+page's first script on every bundler path.
 
 Reuses nothing from `feat/plugin-definition-split` or `spike/half-may-import`.
 
-## The author API already exists, and it is the right one
+## The shape
+
+A plugin declares, on its **engine** definition, a hook that runs in the bundler's Node context and **returns the
+code** that must run before the host framework:
 
 ```ts
-export default Plugin.define({enforce: 'pre', beforeRegister: () => installHook(), setup(ctx) {}})
+export default Plugin.define({
+  id: 'page',
+  enforce: 'pre',
+  prelude: () => installReactBridgeSource(),
+  setup(ctx) { … },
+})
 ```
 
-`beforeRegister` is declared in `frontend-plugin-api/src/declarations.ts` with `enforce` beside it, validated in
-`frontend-app-api/src/plugin/module.ts`, dispatched in `frontend-app-api/src/plugin/host.tsx`, and already used by
-the page plugin for its React bridge. Nothing about that shape needs changing: a function, run once, synchronously,
-with the plugin's options, ordered `pre` → unset → `post`. This spec proposes **no new author-facing API** and no
-second way to say the same thing.
+The function runs in Node, at config time, and produces text. `@conciv/unplugin` collects what every declared
+plugin returns, orders it, and concatenates it into the page's first script.
 
-## The defect: it says "before the host page's own code" and it is not
+That is the whole mechanism. What makes it simple is what it is _not_: the function is not the browser code and is
+never turned into the browser code. It is a producer of text, running where the bundler runs.
 
-Its own documentation reads:
+## Why the obvious alternatives are not this
 
-> Runs once, synchronously, with the plugin's options, before any plugin's window setup: as soon as the host knows
-> the plugin, which for a built-in is the top of the app's mount. **For page-wide hooks that must exist before the
-> host page's own code reads them.**
+Three shapes were considered and each fails on something measured.
 
-The second sentence is true. The emphasised one is not. `beforeRegister` is dispatched from the widget's plugin
-host, which exists only after all of this:
+**The hook is the browser function, and conciv serialises it.** Fails twice over, measured on the page plugin, the
+one real user of the existing API. Node cannot import the module that holds it — both browser entries answer
+`SyntaxError: The requested module 'js-beautify' does not provide an export named 'html'`, and the entry that does
+import is the engine side, which carries no such field. And its source is not runnable alone: `installReactBridge`
+references `instrument`, `pageErrors` and `causeFrom`, all module-scope imports, so inlining `String(fn)` throws
+`instrument is not defined` at the first call. Collecting the bindings a stringified function reaches is dependency
+analysis, which is the rejected compiler under another name.
 
-1. the prelude waits for `DOMContentLoaded`,
-2. `import('@conciv/app')` resolves,
-3. `mountConciv` runs and builds the plugin host,
-4. the plugin's own module loads (`effect.load`),
-5. and only then does `register` dispatch `beforeRegister`.
+**A compiler lifts the function out of the plugin's source.** The two rejected branches. Not revisited.
 
-By step 1 the host framework has already booted. On `e2e/nextjs` the app's own client code ran at 295 ms; a widget
-mount is later still. So a hook installed in `beforeRegister` is reliably _after_ anything the host read during its
-own startup — which is the entire category the sentence promises. "Before any plugin's window setup" is what it
-actually guarantees.
+**The hook is registered from `setup`, like `ctx.bundler.transform`.** `setup` runs in the engine process, and the
+unplugin reaches those hooks through `engine.bundler.*`. A Turbopack loader runs in its own worker with no engine in
+the process, which is why `ctx.bundler` is inert there today (CONCIV-206). A hook that must reach every bundler
+cannot be registered from `setup`.
 
-This is a claim the code cannot keep, and the page plugin depends on it: its React bridge installs from
-`beforeRegister`, and `react-dom` has long since registered its renderer by then.
+A **field on the engine definition, holding a Node function that returns text**, avoids all three. The engine entry
+imports in Node, so the field is reachable at config time. The function emits code rather than being code, so
+nothing is serialised and no binding is lost. And it is read from the definition, not from a running engine, so a
+Turbopack loader is no different from a Vite config.
 
-## Why this cannot be fixed by moving the call
+## Where it lives, and what leaves
 
-The prelude is a classic script: parser-blocking, self-contained, no `import` statements possible — measured, not
-assumed. A function declared in a plugin's browser module is reachable only through the module graph, and the only
-way into that graph from a classic script is `import()`, which is asynchronous by construction. Starting an
-`import()` earlier does not make it resolve before the host's own module scripts evaluate.
+**Added** to `@conciv/backend-plugin-api`: the field, beside `id` and `setup`, plus `enforce`. The engine-side
+definition is `{id, setup}` today, so this is purely additive.
 
-So the tension is structural, and stating it plainly is most of the design:
+**Removed** from `@conciv/frontend-plugin-api`: `beforeRegister`, and `enforce` with it if nothing else uses it,
+along with its validation in `frontend-app-api/src/plugin/module.ts` and its dispatch in
+`frontend-app-api/src/plugin/host.tsx`. Nothing browser-side is needed for this, and keeping it would leave two
+ways to ask for the same thing — one of which cannot deliver it.
 
-> Code cannot both live in the plugin's module graph and run before the host framework. Something has to be text in
-> the first script.
+`beforeRegister` is not merely redundant, it is a false promise today. Its documentation reads "For page-wide hooks
+that must exist before the host page's own code reads them", and it is dispatched from the widget's plugin host,
+which exists only after the prelude waits for `DOMContentLoaded`, `import('@conciv/app')` resolves, `mountConciv`
+builds the host, and the plugin's module loads. The host framework booted long before the first of those. The page
+plugin's React bridge installs from it, after `react-dom` has registered its renderer.
 
-The only real decision is **who turns the function into text.**
+Pre-release, v0: it is deleted, not deprecated.
 
-### Measured: conciv cannot read the function itself
+## What the producer may do, and what the text may be
 
-The obvious third answer is that conciv calls `beforeRegister` at config time, or reads its source with
-`toString()`, and hands that to each bundler path. It does not work, for two independent reasons, both measured on
-the page plugin — the one real user of the API.
+The producer is ordinary Node code. It may read a file, resolve a dependency's built output, interpolate the
+plugin's options, or return a constant. What it returns is constrained, and the constraints are measured, not
+chosen:
 
-**Node cannot import the module that holds it.** Importing the plugin's browser entries from Node:
-
-```
-./dist/renderer.js  SyntaxError: The requested module 'js-beautify' does not provide an export named 'html'
-./dist/builtins.js  SyntaxError: The requested module 'js-beautify' does not provide an export named 'html'
-./dist/page.js      imports, but carries no beforeRegister — it is the engine entry
-```
-
-A plugin's browser half is a browser bundle, and this one fails CJS/ESM interop in Node. So the definition that
-holds `beforeRegister` cannot be reached at config time at all, before any question of what to do with it.
-
-**And its source is not runnable on its own.** `installReactBridge` is three lines:
-
-```ts
-export function installReactBridge(): void {
-  try {
-    instrument({})
-  } catch (error) {
-    throw pageErrors.REACT_HOOK_UNAVAILABLE(causeFrom(error))
-  }
-}
-```
-
-`String(fn)` yields exactly that text, referencing `instrument`, `pageErrors` and `causeFrom` — three module-scope
-imports. Inlined into the prelude it throws `instrument is not defined` at the first call. Collecting the bindings a
-stringified function reaches is dependency analysis, which is the compiler answer under another name.
-
-Making every plugin's browser entry Node-importable would address the first and leave the second untouched, so it
-buys nothing on its own. That is why the choice is only between the compiler and the author, and not a third thing.
-
-## The two answers, and why one is rejected
-
-**A compiler does it.** This is what the two rejected branches built: mark a function in the plugin's engine entry,
-lift it out with Babel, run dead-code elimination to find what it reaches, and emit half files for a bundler to
-pick up. It works — it was measured working — and the maintainer rejected the direction. It is not revisited here.
-
-**The author does it.** The author writes the before-the-framework code as a self-contained file, and conciv reads
-that file in Node at config time and concatenates it into the served prelude. No compiler, no lifting, no emitted
-artifacts, and nothing of the plugin executed to find it.
-
-What makes the second viable on every path, including the one where engine-side hooks die: `ConcivConfig.plugins`
-is already a list of package names or paths, `@conciv/unplugin` already receives that config, and every bundler
-path configures in Node — Vite's config, the webpack and rspack hooks, and `next.config.ts` for Turbopack and
-webpack alike. A file read keyed off the config needs no engine in the process, which is exactly the constraint a
-Turbopack loader imposes.
-
-## What the author writes
-
-The same thing they write today, in a file instead of a closure:
-
-```js
-// plugins/<name>/prelude.js — self-contained, no imports
-{
-  const hook = window.__REACT_DEVTOOLS_GLOBAL_HOOK__
-  …
-}
-```
-
-and one line in the `package.json` `conciv` field that already exists there:
-
-```json
-{"conciv": {"prelude": "./prelude.js"}}
-```
-
-`enforce` keeps its current home on the definition and keeps its current meaning. The declaration of the _file_
-sits in `package.json` because reading it must not require executing the plugin's entry, which would pull `effect`,
-`zod` and the plugin's dependencies into the bundler's config — the cost the compiler approach existed to avoid.
-
-Two authoring rules, both measured, both enforced by a build-time refusal naming the plugin and the file:
-
-- **No `import` statements.** In a block an `import` is a parse error before any resolver runs; hoisted above the
-  block the specifier resolves against the _app's_ folder, and an absolute path leaves the project, which Turbopack
-  refuses even for a file on disk. `import()` works, and is how anything larger arrives.
-- **Size is the author's budget.** 113,844 bytes of plugin-shaped text in the first script cost 17–28 ms of
+- **No `import` statements in the returned text.** In a block an `import` is a parse error before any resolver runs;
+  hoisted above the block its specifier resolves against the _app's_ folder rather than the plugin's, and an
+  absolute path leaves the project, which Turbopack refuses even for a file on disk.
+- **`import()` works** — it resolved at 25.6 ms against the classic block's own 16.6 ms. Anything large arrives that
+  way, after the first moment.
+- **Size is the plugin's budget.** 113,844 bytes of plugin-shaped text in the first script cost 17–28 ms of
   synchronous work before first paint, against nothing measurable at 1.1 KB.
 
-## What becomes of `beforeRegister`
+A build-time refusal enforces the first rule, naming the plugin whose text carries the import. A prelude that threw
+at parse time is the failure this whole line of work exists to prevent, so it must not be silent.
 
-It stays, unchanged, for what it actually guarantees: running before any plugin's window setup, inside the widget,
-with the plugin's options. Its documentation stops promising what it cannot do, and points at the prelude file for
-code that must precede the host.
+## Ordering
 
-The page plugin's React bridge moves to a prelude file, because it is the one case in the repo that genuinely needs
-to precede `react-dom` and currently does not.
+`pre`, then unset, then `post`, ties broken by the order the app's config lists the plugins in — the meaning
+`enforce` already has in the plugin API, moved to where the declaration now is.
+
+## How it reaches each path
+
+The unplugin reads `ConcivConfig.plugins` — already a list of package names or paths, already handed to it —
+resolves each entry, imports its engine entry in Node, and calls the producer. Effect and zod are already in the
+unplugin's Node graph through `@conciv/backend`, so importing an engine entry adds no new weight to a dev server's
+config step.
+
+- **Vite, both pipelines.** The texts join the existing concatenation in the served `/@conciv/prelude.js`, between
+  the bundle that defines `startConcivPrelude` and the generated block that calls it — so plugin code runs after the
+  api base is set and the login code consumed, and before the widget is imported.
+- **webpack and rspack.** The same texts go into the generated `.conciv/widget-client.<port>.gen.js`, ahead of its
+  `startConcivWidget` call, landing in the entry chunk's first evaluated module.
+- **Next, both bundlers.** `withConciv` already runs in Node and already reads the config, so it calls the producers
+  there; `instrumentation-client` carries the texts ahead of the widget import — the anchor measured at 212 ms
+  against the app's own client code at 295 ms, and before `react-dom` registered a renderer.
+
+## The migration that tests it
+
+The page plugin's React bridge is the one case in the repo that genuinely must precede `react-dom` and currently
+does not. Its producer returns text that installs the hook, with bippy's `instrument` inlined — read in Node from
+its built output rather than imported into anything. Measured split, that code is 529 B + 5,285 B, and 5,660 B
+inlined, which sits well inside the prelude's budget.
+
+If that migration is comfortable, the shape is right. If it is awkward, the awkwardness will be in how a producer
+gets a dependency's text, and that is worth seeing before more plugins follow.
 
 ## Open decisions
 
-1. **Does the declaration belong in `package.json` at all?** It is the only place readable without executing the
-   plugin, but it splits one plugin's description across two files. The alternative is a convention — a
-   `prelude.js` beside the entry, found by name — which costs no declaration but makes the feature invisible.
-2. **Is a prelude-only plugin a plugin?** A `fetch` decorator needs no tools, no rpc, no engine and no setup. If a
-   package with one JSON field and one file is enough, that is a much smaller thing to ask of an author.
-3. **What does the page plugin's bridge cost as text?** It is `instrument` from `bippy`, measured at 529 B + 5,285
-   B split, 5,660 B inlined. Bundling it by hand into a committed file is the first real test of whether the
-   author-does-it answer is pleasant to live with.
+1. **What the field is called.** `prelude` names the place; something like `pageCode` or `firstInPage` names the
+   job. The name is what an author reads first.
+2. **Does the producer receive anything?** The plugin's resolved options are the obvious candidate, and the
+   bundler's `root`, `base` and `mode` are available at the call site. Passing nothing is the smaller start.
+3. **Is a producer-only plugin a plugin?** A `fetch` decorator needs no tools, no rpc and no `setup`. If the field
+   alone is enough, that is a much smaller thing to ask of an author than a full definition.
 
 ## Out of scope
 
-- Any build-time transformation of a plugin's source.
-- `transform`, `resolveId` and `load`; `ctx.bundler` keeps them and keeps being inert on Turbopack (CONCIV-206),
-  which is its own question.
+- `transform`, `resolveId` and `load`. `ctx.bundler` keeps them and keeps being inert on Turbopack, which is its own
+  question.
 - Rollup and esbuild, documented no-ops.
 - Production builds, which ship no conciv.
 
 ## What is already measured
 
-Every readout this rests on is in `script-is-first.md`: classic-script ordering on six hosts, the impossibility of
-`import` statements against the viability of `import()`, 1.1 KB versus 113 KB, Next's `instrumentation-client` at
-212 ms against the app's 295 ms, and the webpack/rspack entry order. The three decisions above need judgement, not
-new measurement.
+Classic-script ordering on six hosts, the impossibility of `import` statements against the viability of `import()`,
+1.1 KB versus 113 KB, Next's `instrumentation-client` timing, the webpack/rspack entry order, and the two failures
+of reading `beforeRegister` itself — all in `script-is-first.md` and in this file. The three decisions above need
+judgement, not new measurement.
