@@ -21,6 +21,7 @@ import {
   agentStarted,
   childEnv,
   fakeClaude,
+  installWidgetEntry,
   readyLine,
   runEnded,
   running,
@@ -129,6 +130,7 @@ describe.concurrent('the vite dev server', () => {
   }) => {
     const plugin = (name: string) => join(import.meta.dirname, '..', 'fixtures', 'plugins', name)
     const root = realpathSync(project('app'))
+    installWidgetEntry(root)
     const stamper = join(root, 'stamper')
     cpSync(plugin('stamper'), stamper, {recursive: true})
     writeFileSync(join(root, 'src', 'virtual.js'), "export {virtualGreeting} from 'virtual:stamper'\n")
@@ -196,6 +198,7 @@ describe.concurrent('the vite dev server', () => {
     ])
 
     const prelude = () => served(PRELUDE_ROUTE)
+    expect((await fetch(new URL(PRELUDE_ROUTE, first.url))).status).toBe(200)
     expect(await prelude()).toContain('logRedact: false')
     await browser.rpc.settings.set({scope: 'project', namespace: 'conciv', key: 'logRedact', value: true})
     await expect.poll(prelude).toContain('logRedact: true')
@@ -232,6 +235,7 @@ describe.concurrent('the vite dev server', () => {
     expect,
   }) => {
     const root = realpathSync(project('app'))
+    installWidgetEntry(root)
     const hostRendered = [
       '<!doctype html>',
       '<html lang="en">',
