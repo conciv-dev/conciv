@@ -35,6 +35,11 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const PAGE_FACE = 'Georgia'
   const BADGE_RADIUS = '--radius-badge'
   const ONE_CAUSE = 1
+  const BADGE_STATED = {width: 56, height: 20}
+  const BADGE_TEXT_STATED = {width: 40, height: 16}
+  const BADGE_WHOLE = BADGE_STATED.width * BADGE_STATED.height
+  const BADGE_OUTSIDE_ITS_TEXT = BADGE_WHOLE - BADGE_TEXT_STATED.width * BADGE_TEXT_STATED.height
+  const BADGE_CORNERS_DIFFER = 28
 
   const PicturedSchema = z.discriminatedUnion('pictured', [
     z.looseObject({pictured: z.literal('crops'), difference: z.string().min(1), alike: z.boolean()}),
@@ -43,6 +48,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   ])
 
   const HintSchema = z.looseObject({kind: z.string().min(1), why: z.string().optional()})
+
+  const WeighedSchema = z.looseObject({pixels: z.number().int().nonnegative()})
 
   const GotSchema = z.looseObject({
     design: z.object({file: z.string().min(1), node: z.string().min(1)}),
@@ -378,7 +385,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   })
 
   describe('a pricing page whose badge is rounded off the radius the design states for it', () => {
-    test('one radius cause is reported, at the badge and nowhere else in the region, naming the token the project has for the radius the design states, and the pixel channel says the difference it weighed there was not told from chance rather than that it looked and found nothing', async ({
+    test('one radius cause is reported, at the badge and nowhere else in the region, naming the token the project has for the radius the design states, and the pixel channel says the difference it weighed there was not told from chance rather than that it looked and found nothing, over a weighed count asserted only as the badge outside its own text, because how many columns a crop at a fractional box reaches is for the renderer to decide and not for the design', async ({
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildCornerPricing})
@@ -397,7 +404,10 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         corners: {token: BADGE_RADIUS, as: `var(${BADGE_RADIUS})`},
       })
       expect(checked.departures).toEqual(rounded)
-      expect(rounded[0]?.evidence).toMatchObject({saw: 'undistinguished', pixels: 488, differing: 28})
+      expect(rounded[0]?.evidence).toMatchObject({saw: 'undistinguished', differing: BADGE_CORNERS_DIFFER})
+      const weighed = WeighedSchema.parse(rounded[0]?.evidence)
+      expect(weighed.pixels).toBeGreaterThanOrEqual(BADGE_OUTSIDE_ITS_TEXT)
+      expect(weighed.pixels).toBeLessThanOrEqual(BADGE_WHOLE)
       expect(rounded[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
       expect(await differingPixels({held: checked.pictures, digest: readDifference(rounded[0])})).toBeGreaterThan(
         NOTHING,
