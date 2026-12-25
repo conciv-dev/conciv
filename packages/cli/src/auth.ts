@@ -1,10 +1,8 @@
-import {spawn} from 'node:child_process'
-import {once} from 'node:events'
 import {z} from 'zod'
 import {argument, command, description, name, route, schema, toggle} from '@bomb.sh/router'
 import {log} from '@clack/prompts'
-import open from 'open'
 import {makeRpcClient} from '@conciv/client'
+import {openBrowser} from '@internal/open-browser'
 import {readTrustedBrowsers, revokeBrowsers} from '@conciv/home/engine-trust'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {discoveredEngine, scopedOrigin} from './engine-origin.js'
@@ -31,19 +29,8 @@ async function localEngine(cwd: string): Promise<NonNullable<Awaited<ReturnType<
   return engine
 }
 
-async function launchBrowser(url: string): Promise<void> {
-  const browser = process.env.BROWSER
-  if (browser === undefined || browser === '') {
-    await open(url)
-    return
-  }
-  const named = spawn(browser, [url], {detached: true, stdio: 'ignore'})
-  named.unref()
-  await once(named, 'spawn')
-}
-
 async function openLink(url: string): Promise<boolean> {
-  const failure = await launchBrowser(url).then(
+  const failure = await openBrowser(url, process.env).then(
     () => null,
     (error: unknown) => (error instanceof Error ? error.message : 'the browser command gave no reason'),
   )
@@ -51,7 +38,7 @@ async function openLink(url: string): Promise<boolean> {
   log.warn(`conciv could not open the link in a browser: ${failure}`, {output: process.stderr})
   log.message(
     [
-      'The link is printed on stdout and still valid; open it yourself, or set BROWSER to a command that opens a browser.',
+      'The link is printed on stdout and still valid; open it yourself, or set BROWSER to a browser to open it in, or to a .mjs script that is run with the link.',
     ],
     {
       output: process.stderr,

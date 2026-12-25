@@ -102,9 +102,10 @@ npx @conciv/cli auth link http://localhost:5173/ --open
 ```
 
 It prints the same JSON either way, so a script that logs its output still has the link. The link goes to your
-default browser, or to the command `BROWSER` names when you set it. If no browser could be started, the command
-exits non-zero and says why on stderr, so `--open && next-step` stops instead of carrying on with nobody logged in.
-The link is still printed and still unused, so you can open it yourself.
+default browser, or to the browser `BROWSER` names when you set it, with `BROWSER_ARGS` as its arguments; a
+`BROWSER` ending in `.mjs`, `.js` or `.cjs` is run with node and the link, and `BROWSER=none` opens nothing. If no
+browser could be started, the command exits non-zero and says why on stderr, so `--open && next-step` stops instead
+of carrying on with nobody logged in. The link is still printed and still unused, so you can open it yourself.
 
 Learn more in [Logging in](/docs/usage/logging-in).
 
