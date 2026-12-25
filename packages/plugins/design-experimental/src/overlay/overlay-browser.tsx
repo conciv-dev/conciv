@@ -3,7 +3,7 @@ import {render} from 'solid-js/web'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import type {FindingFacts} from '../model/row.js'
 import {readLiveRects, readPaintedBy} from './live-page.js'
-import {overlayDrawn, readPlacement, type Drawn} from './overlay-draw-machine.js'
+import {overlayDrawn, readRegistration, type Drawn} from './overlay-draw-machine.js'
 import {DesignOverlayLayer, type DrawTone, type LayerDeps} from './overlay-layer.js'
 import {DesignOverlayPanel, type PanelDeps} from './overlay-panel.js'
 import {createSceneReader} from './overlay-load.js'
@@ -38,19 +38,16 @@ export const installOverlay = (ctx: Context): void => {
   const reader = createSceneReader({ctx, held})
   const scene = (): Scene | null => (held.state.scene.status === 'ready' ? held.state.scene.scene : null)
 
-  const placement = createMemo(() => {
-    const anchor = scene()?.anchor ?? null
-    if (anchor === null) return null
-    const rect = held.state.rects.get(anchor.domKey)
-    return rect === undefined ? null : readPlacement({anchor, rect})
-  })
+  const registration = createMemo(() =>
+    readRegistration({nodes: scene()?.nodes ?? NO_NODES, rects: held.state.rects, anchor: scene()?.anchor ?? null}),
+  )
 
   const drawn = createMemo(() =>
     overlayDrawn({
       nodes: scene()?.nodes ?? NO_NODES,
       layers: held.state.layers,
       rects: held.state.rects,
-      placement: placement(),
+      placing: registration()?.placing ?? null,
     }),
   )
 
@@ -87,6 +84,7 @@ export const installOverlay = (ctx: Context): void => {
     held,
     drawn,
     scene,
+    registration,
     focused,
     findingsAt,
     reload,

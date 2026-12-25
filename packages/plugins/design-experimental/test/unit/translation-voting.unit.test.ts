@@ -4,7 +4,18 @@ import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {compositionsFrom, pairingOptions} from '../../src/pairing/composition.js'
-import {blendNearness, foldFraming, modalOffset, votedOffset, type Shift} from '../../src/pairing/geometry.js'
+import {
+  blendNearness,
+  foldFraming,
+  modalOffset,
+  placeBox,
+  readPlacing,
+  UNPLACED,
+  votedOffset,
+  votedPlacing,
+  type Shift,
+} from '../../src/pairing/geometry.js'
+import {chooseBand, chooseFrame} from '../../src/overlay/overlay-width-machine.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, MODAL_OFFSET, VOTED_OFFSET} from '../../src/pairing/registry.js'
 import {chosenScorer} from '../../src/pairing/scorer.js'
@@ -204,5 +215,80 @@ describe('the offset a page and a design share', () => {
     expect(blended.message).toContain('this slot takes one strategy')
     expect(unnamed.message).toContain('no strategy named shouting is registered')
     expect(shapeless.message).toContain('the nearness composition was refused')
+  })
+})
+
+describe('the registration a design and a page at another width share', () => {
+  it('votes a scale beside the offset, declines when the pairs disagree, and reads the band and frame the width falls in', () => {
+    const FRAME = 1440
+
+    const WINDOW = 1279
+
+    const SHRUNK = WINDOW / FRAME
+
+    const design = (x: number, y: number, w: number, h: number) => ({x, y, w, h})
+
+    const rendered = (box: {x: number; y: number; w: number; h: number}) => ({
+      x: box.x * SHRUNK,
+      y: box.y * SHRUNK,
+      w: box.w * SHRUNK,
+      h: box.h * SHRUNK,
+    })
+
+    const frame = design(0, 0, FRAME, 900)
+    const starter = design(80, 200, 400, 300)
+    const middle = design(520, 200, 400, 300)
+    const last = design(960, 200, 400, 300)
+    const cards = [starter, middle, last]
+    const from = readPlacing({left: frame, right: rendered(frame)})
+
+    expect(from).not.toBeNull()
+    expect(from?.scale).toBeCloseTo(SHRUNK, 5)
+
+    const fluid = votedPlacing({
+      pairs: cards.map((card) => ({left: card, right: rendered(card)})),
+      bin: 4,
+      from: from ?? UNPLACED,
+    })
+
+    expect(fluid.sizing.took).toBe(true)
+    expect(fluid.sizing.voted).toBe(3)
+    expect(fluid.shift.took).toBe(true)
+    expect(fluid.placing.scale).toBeCloseTo(SHRUNK, 5)
+    expect(placeBox(starter, fluid.placing).x).toBeCloseTo(rendered(starter).x, 4)
+    expect(placeBox(starter, fluid.placing).w).toBeCloseTo(rendered(starter).w, 4)
+
+    const scattered = votedPlacing({
+      pairs: [
+        {left: starter, right: design(10, 10, 100, 300)},
+        {left: middle, right: design(900, 700, 220, 300)},
+      ],
+      bin: 4,
+      from: from ?? UNPLACED,
+    })
+
+    expect(scattered.sizing.took, 'two pairs never clear the three a vote needs').toBe(false)
+    expect(scattered.placing, 'so the design rests on the element that anchors it').toEqual(from)
+
+    const band = (width: number, to: number) => ({width, from: width, to, fromEdge: 'range', toEdge: 'range'}) as const
+
+    const wide = band(1422, 1445)
+    const narrow = band(760, 1024)
+    const bands = [wide, narrow]
+
+    expect(chooseBand({bands, width: WINDOW})).toEqual({at: 1422, band: wide, covers: false})
+    expect(chooseBand({bands, width: 900})).toEqual({at: 900, band: narrow, covers: true})
+    expect(chooseBand({bands: [], width: WINDOW})).toBeNull()
+
+    const framed = (node: string, width: number) => ({design: {file: 'f', node}, revision: '1', width})
+    const wideFrame = framed('wide', FRAME)
+    const narrowFrame = framed('narrow', 768)
+    const frames = [wideFrame, narrowFrame]
+
+    expect(chooseFrame({frames, width: WINDOW})).toEqual({design: narrowFrame.design, width: 768, governs: true})
+    expect(chooseFrame({frames, width: 1600})).toEqual({design: wideFrame.design, width: FRAME, governs: true})
+    expect(chooseFrame({frames, width: 500})).toEqual({design: narrowFrame.design, width: 768, governs: false})
+    expect(chooseFrame({frames: [framed('only', FRAME)], width: WINDOW}).governs).toBe(true)
+    expect(chooseFrame({frames: [], width: WINDOW})).toEqual({design: null, width: null, governs: false})
   })
 })

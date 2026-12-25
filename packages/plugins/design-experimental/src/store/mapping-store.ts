@@ -32,7 +32,7 @@ import type {SettledBy} from '../model/code.js'
 import type {RunFacts, RunPairs, RunScored} from '../model/run.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
-import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
+import {MappingStore, type MappingTarget, type StoredFrame} from '../services/mapping-store.js'
 import {Cel, greps, matchesRow, type CelProgram} from './cel.js'
 import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
 import {reuseMachine} from './code-machine.js'
@@ -49,7 +49,7 @@ import {migrations} from './migrations.gen.js'
 import {objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
 import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
-import {intervalOfObservation, observationOfWidth, type SeenNode} from './seen.js'
+import {intervalOfObservation, observationOfWidth, type SeenNode, type WidthInterval} from './seen.js'
 import {
   assets,
   ballots,
@@ -384,6 +384,27 @@ const newestCovering = (input: {
       Effect.map((found) => found[0]?.revision ?? null),
       Effect.mapError(storeFailed),
     )
+
+const DESIGN_MODEL: Model = edgeModels(SOLVED_KIND)[0]
+
+const NO_BANDS: readonly WidthInterval[] = []
+
+const newestFrames = (
+  rows: readonly {
+    readonly file: string
+    readonly node: string
+    readonly revision: number
+    readonly width: number | null
+  }[],
+): readonly StoredFrame[] => {
+  const held = new Map<string, StoredFrame>()
+  for (const row of rows) {
+    const at = `${row.file}:${row.node}`
+    if (held.has(at) || row.width === null) continue
+    held.set(at, {design: {file: row.file, node: row.node}, revision: nameRun(row.revision), width: row.width})
+  }
+  return [...held.values()]
+}
 
 type StoredRunRow = typeof runs.$inferSelect
 
@@ -810,6 +831,58 @@ export const mappingStoreLayer = (project: string) =>
               return named === undefined ? null : {file: named.file, node: named.node}
             }),
           )
+
+      const readFrames: MappingStore['readFrames'] = (route) =>
+        db
+          .select({
+            file: targets.designFile,
+            node: targets.designNode,
+            revision: observations.revision,
+            width: observations.boxW,
+          })
+          .from(observations)
+          .innerJoin(runs, eq(observations.revision, runs.id))
+          .innerJoin(targets, eq(runs.target, targets.id))
+          .innerJoin(objects, eq(objects.id, observations.object))
+          .where(
+            and(
+              eq(targets.project, project),
+              eq(targets.route, route),
+              eq(objects.model, DESIGN_MODEL),
+              isNull(observations.parentKey),
+              isNotNull(observations.boxW),
+            ),
+          )
+          .orderBy(byRevisionDescending)
+          .pipe(
+            Effect.mapError(storeFailed),
+            Effect.map((found) => newestFrames(found)),
+          )
+
+      const readBands: MappingStore['readBands'] = (input) =>
+        Effect.gen(function* () {
+          const target = yield* findTarget(db, project, input)
+          if (target === null) return NO_BANDS
+          const found = yield* db
+            .selectDistinct({
+              width: observations.width,
+              from: observations.widthFrom,
+              to: observations.widthTo,
+              fromEdge: observations.widthFromEdge,
+              toEdge: observations.widthToEdge,
+            })
+            .from(observations)
+            .innerJoin(runs, eq(observations.revision, runs.id))
+            .where(and(eq(runs.target, target), eq(observations.revision, namedRun(input.revision))))
+            .pipe(Effect.mapError(storeFailed))
+          return found.map((row): WidthInterval => ({
+            width: row.width,
+            from: row.from,
+            to: row.to,
+            fromEdge: IntervalEdgeSchema.parse(row.fromEdge),
+            toEdge: IntervalEdgeSchema.parse(row.toEdge),
+          }))
+        })
 
       const observedRoutes: MappingStore['observedRoutes'] = () =>
         db
@@ -1368,6 +1441,8 @@ export const mappingStoreLayer = (project: string) =>
         designsFor,
         designOfRevision,
         observedRoutes,
+        readFrames,
+        readBands,
         openings: readOpenings,
         keep,
         edgesWhere,

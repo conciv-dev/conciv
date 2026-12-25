@@ -81,10 +81,11 @@ const SceneSchema = z.object({
 export type Scene = z.infer<typeof SceneSchema>
 
 const StandingSchema = z.discriminatedUnion('stands', [
-  z.object({stands: z.literal('unmoved'), revision: RevisionSchema}),
+  z.object({stands: z.literal('unmoved'), revision: RevisionSchema, at: z.number().int().positive()}),
   z.object({
     stands: z.literal('moved'),
     revision: RevisionSchema,
+    at: z.number().int().positive(),
     what: z.enum(['keys', 'page', 'design', 'content']),
     reason: z.string().min(1),
   }),

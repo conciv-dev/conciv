@@ -29,6 +29,8 @@ import type {DesignRef} from '../tools/schemas.js'
 
 export type MappingTarget = {readonly route: string; readonly design: DesignRef}
 
+export type StoredFrame = {readonly design: DesignRef; readonly revision: Revision; readonly width: number}
+
 export type MappingStore = {
   readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>
   readonly designsFor: (route: string) => Effect.Effect<readonly DesignRef[], DesignError>
@@ -37,6 +39,10 @@ export type MappingStore = {
     readonly revision: Revision
   }) => Effect.Effect<DesignRef | null, DesignError>
   readonly observedRoutes: () => Effect.Effect<readonly ObservedRoute[], DesignError>
+  readonly readFrames: (route: string) => Effect.Effect<readonly StoredFrame[], DesignError>
+  readonly readBands: (
+    input: MappingTarget & {readonly revision: Revision},
+  ) => Effect.Effect<readonly WidthInterval[], DesignError>
   readonly write: (
     input: MappingTarget & {
       readonly mapping: Mapping

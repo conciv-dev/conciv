@@ -1,6 +1,7 @@
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import type {Ui} from '@conciv/frontend-plugin-api'
 import type {FindingFacts} from '../model/row.js'
+import type {Placed} from '../pairing/geometry.js'
 import type {Drawn, DrawOutput} from './overlay-draw-machine.js'
 import type {OverlayLayer, OverlayRevision, Scene, Standing} from './overlay-rpc.js'
 import {EVERY_LAYER, setLayer, type OverlayHeld, type StandingHeld} from './overlay-state.js'
@@ -11,6 +12,7 @@ export type PanelDeps = {
   readonly held: OverlayHeld
   readonly drawn: () => DrawOutput
   readonly scene: () => Scene | null
+  readonly registration: () => Placed | null
   readonly focused: () => Drawn | null
   readonly findingsAt: (drawn: Drawn) => readonly FindingFacts[]
   readonly reload: () => void
@@ -52,9 +54,31 @@ const STANDING_TITLE: Readonly<Record<string, string>> = {
 }
 
 const UNMOVED_SAID =
-  'every key, fingerprint and content the pairing was settled against is still on this page, so these boxes are drawn where the run read them'
+  'every key, fingerprint and content the pairing was settled against is still on this page where it was read, so these boxes describe the page this pairing names'
 
 const standingSaid = (standing: Standing): string => (standing.stands === 'unmoved' ? UNMOVED_SAID : standing.reason)
+
+const SCALE_DIGITS = 2
+
+const ANCHORED = 'rests on the page element that anchors the design'
+
+const fellBackSaid = (placed: Placed): string | null => {
+  if (!placed.sizing.took && !placed.shift.took) return `neither vote cleared, so the whole placement ${ANCHORED}`
+  if (!placed.sizing.took) return `the scale vote did not clear, so the scale ${ANCHORED}`
+  if (!placed.shift.took) return `the offset vote did not clear, so the offset ${ANCHORED}`
+  return null
+}
+
+const placedSaid = (placed: Placed): string => {
+  const said = `design projected ×${placed.placing.scale.toFixed(SCALE_DIGITS)} onto the page as it stands · scale voted by ${String(placed.sizing.voted)} of ${String(placed.sizing.of)} pairs, offset by ${String(placed.shift.voted)} of ${String(placed.shift.of)}`
+  const fell = fellBackSaid(placed)
+  return fell === null ? said : `${said}, and ${fell}`
+}
+
+const checkedSaid = (standing: Standing): string | null =>
+  'at' in standing
+    ? `read against this page laid out at ${String(standing.at)}px, whatever width this window is at`
+    : null
 
 const whenRevision = (revision: OverlayRevision): string => {
   const reported = revision.deltasReported
@@ -83,7 +107,10 @@ function Standing(props: {readonly ui: Ui; readonly standing: StandingHeld}): JS
             title={STANDING_TITLE[standing().stands] ?? standing().stands}
             tone={STANDING_TONE[standing().stands]}
           >
-            {standingSaid(standing())}
+            <div class="flex flex-col gap-1">
+              <span>{standingSaid(standing())}</span>
+              <Show when={checkedSaid(standing())}>{(said) => <span class="color-faint">{said()}</span>}</Show>
+            </div>
           </props.ui.Callout>
         )}
       </Show>
@@ -237,12 +264,16 @@ function Pinned(props: {readonly deps: PanelDeps}): JSX.Element {
   )
 }
 
+const unseenSaid = (unseen: number): string =>
+  `${String(unseen)} elements on this page carry a key no row of this revision names, so nothing is drawn on them`
+
 function Notes(props: {readonly deps: PanelDeps}): JSX.Element {
   const missing = createMemo(() => props.deps.drawn().missing)
   const unread = createMemo(() => props.deps.scene()?.unread ?? [])
+  const unseen = createMemo(() => props.deps.drawn().unseen)
 
   return (
-    <Show when={missing().length > NONE || unread().length > NONE}>
+    <Show when={missing().length > NONE || unread().length > NONE || unseen() > NONE}>
       <div class={SECTION}>
         <span class={HEADING}>What is not drawn</span>
         <For each={unread()}>
@@ -263,6 +294,12 @@ function Notes(props: {readonly deps: PanelDeps}): JSX.Element {
             </div>
           )}
         </For>
+        <Show when={unseen() > NONE}>
+          <div class={ROW}>
+            <span class="color-faint shrink-0">page</span>
+            <span class="color-muted min-w-0">{unseenSaid(unseen())}</span>
+          </div>
+        </Show>
       </div>
     </Show>
   )
@@ -311,6 +348,9 @@ export function DesignOverlayPanel(props: {readonly deps: PanelDeps}): JSX.Eleme
                 {`read over ${String(served().from)}–${String(served().to)}px, drawn at ${String(served().asked)}px`}
               </span>
             )}
+          </Show>
+          <Show when={props.deps.registration()}>
+            {(placed) => <span class="text-xs color-faint">{placedSaid(placed())}</span>}
           </Show>
         </div>
       </Show>
