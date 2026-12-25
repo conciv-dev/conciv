@@ -13,6 +13,6 @@ export function QueryProvider(props: ParentProps): JSX.Element {
       },
     },
   })
-  onCleanup(() => client.clear())
+  onCleanup(() => void client.cancelQueries(undefined, {silent: true}).then(() => client.clear()))
   return <QueryClientProvider client={client}>{props.children}</QueryClientProvider>
 }
