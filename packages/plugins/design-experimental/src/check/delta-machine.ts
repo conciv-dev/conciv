@@ -34,7 +34,7 @@ import {FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../m
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
-import type {FixedSize, SizeAxis} from '../hints/size.js'
+import type {SizeAxis} from '../hints/reach.js'
 import type {Address, Delta, Stands} from '../model/check.js'
 import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
 import {edgeStanding, standsAt, type Standing, type StandingEntry} from '../model/mapping.js'
@@ -84,7 +84,17 @@ const {lengthPx, reportWhenExpectedByChanceBelow} = MEASURED_TOLERANCES
 
 const {scored: scoredFrom} = MEASURED_BAND
 
-const BOX_READINGS: readonly Hint['kind'][] = ['flow', 'gap', 'pad', 'align', 'bleed', 'reflow', 'size', 'media']
+const BOX_READINGS: readonly Hint['kind'][] = [
+  'flow',
+  'gap',
+  'pad',
+  'align',
+  'bleed',
+  'reflow',
+  'reach',
+  'square',
+  'media',
+]
 
 type Asked = {
   readonly agreements: Agreements
@@ -678,7 +688,7 @@ const CLAMPS: Readonly<Record<SizeAxis, readonly string[]>> = {
   height: ['min-height', 'max-height'],
 }
 
-export const SIZE_AXES: readonly string[] = FIXED_AXES.map((one) => one.axis)
+const SIZE_AXES: readonly string[] = FIXED_AXES.map((one) => one.axis)
 
 const axisNamed = (property: string): SizeAxis | null => FIXED_AXES.find((one) => one.axis === property)?.axis ?? null
 
@@ -712,7 +722,15 @@ const laidOut = (input: {
   return read.length === NOTHING ? unscored(input.style, SIZE_PROPERTIES) : worst(read)
 }
 
-const sizedAxes = (hint: FixedSize): readonly SizeAxis[] => hint.fixed.map((one) => one.axis)
+const BOTH_AXES: readonly SizeAxis[] = FIXED_AXES.map((one) => one.axis)
+
+const axesReadAgainstTheBox = (hint: Hint): readonly SizeAxis[] | null => {
+  if (hint.kind === 'reach') return [hint.axis]
+  if (hint.kind === 'square') return BOTH_AXES
+  if (hint.kind !== 'escape' || PAINT_PROPERTIES.includes(hint.property)) return null
+  const axis = axisNamed(hint.property)
+  return axis === null ? null : [axis]
+}
 
 const padSides = (input: {
   readonly hint: Pad
@@ -791,14 +809,13 @@ const score = (input: {readonly hint: Hint; readonly asked: Asked; readonly meas
       reading: {dom, style},
       keeps: keepsItsSmallestChild({stated: asked.stated, key: asked.target, design: asked.design}),
     })
-  if (hint.kind === 'size') return laidOut({asked, style, dom, axes: sizedAxes(hint), extent})
+  const axes = axesReadAgainstTheBox(hint)
+  if (axes !== null) return laidOut({asked, style, dom, axes, extent})
   if (hint.kind === 'growth') return grown({hint, style})
-  if (hint.kind === 'escape') {
-    if (PAINT_PROPERTIES.includes(hint.property)) return painted({asked, style})
-    const axis = axisNamed(hint.property)
-    if (axis !== null) return laidOut({asked, style, dom, axes: [axis], extent})
-    return scoreEscape({hint, reading: {style, extent}, asked})
-  }
+  if (hint.kind === 'escape')
+    return PAINT_PROPERTIES.includes(hint.property)
+      ? painted({asked, style})
+      : scoreEscape({hint, reading: {style, extent}, asked})
   return scoreStated({hint, asked, style, extent})
 }
 
