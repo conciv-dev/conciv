@@ -2673,6 +2673,14 @@ export declare const formErrors: import("evlog").ErrorCatalog<"form", {
   };
 }>;
 export declare const harnessErrors: import("evlog").ErrorCatalog<"harness", {
+  readonly HISTORY_DATABASE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ path }: {
+      path: string;
+    }) => string;
+    readonly why: "The CLI database could not be opened read-only or its history query failed";
+    readonly fix: "Check database permissions and the installed CLI schema";
+  };
   readonly CLAUDE_PATH_HAS_WHITESPACE: {
     readonly message: ({ flag, path }: {
       flag: string;

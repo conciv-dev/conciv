@@ -3,7 +3,7 @@ import type {EvlogError} from 'evlog'
 import {causeFrom, engineErrors} from '@conciv/errors'
 import {randomUUID} from 'node:crypto'
 import type {Maker} from '@conciv/protocol/schema/identifier'
-import type {ServerHarness} from '@conciv/types/harness-types'
+import type {ServerHarness as ServerConfig} from '@conciv/types/harness-types'
 import {HarnessSessionId, type SessionId} from '@conciv/types/chat-types'
 import type {HarnessConnectContext} from '@conciv/types/harness-types'
 import {createTtySessions, type PtySize, type TtySession} from './pty-sessions.js'
@@ -12,6 +12,9 @@ const RESUMED_BANNER = '\u001b[2m─ conciv: resumed session ─\u001b[0m'
 
 type PersistentPtyInfo = {id: string; sessionId: SessionId; size: PtySize; busy: boolean}
 
+type ServerHarness = Omit<ServerConfig, 'transcriptExists'> & {
+  transcriptExists?: (token: HarnessSessionId) => Effect.Effect<boolean, EvlogError>
+}
 type TtyLauncher = NonNullable<ServerHarness['ttyCommand']>
 
 type CreateInput = {sessionId: SessionId; size?: PtySize; model?: string}
@@ -77,10 +80,7 @@ export function createPersistentPtys(deps: PersistentPtyDeps) {
       stateDir: deps.stateDir,
       concivSessionId: input.sessionId,
       harnessSessionId: token,
-      resume:
-        !minted &&
-        (!harness.transcriptExists ||
-          (yield* Effect.tryPromise({try: harness.transcriptExists.bind(harness, token), catch: failed}))),
+      resume: !minted && (!harness.transcriptExists || (yield* harness.transcriptExists(token))),
       model: input.model ?? (yield* deps.sessions.model(input.sessionId)),
       mcpUrl: deps.mcpUrl(),
     }

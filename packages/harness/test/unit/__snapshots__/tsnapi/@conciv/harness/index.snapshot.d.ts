@@ -42,6 +42,7 @@ export { defineHarness }
 export { foldJsonlFile }
 export { HarnessAdapter }
 export { HarnessChatConfig }
+export { historyOperations }
 export { lastUserImages }
 export { lastUserModelText }
 export { onPath }

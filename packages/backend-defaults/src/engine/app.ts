@@ -1,6 +1,5 @@
 import {randomUUID} from 'node:crypto'
 import {closeHomeDatabase, openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
-import {access} from 'node:fs/promises'
 import {join} from 'node:path'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
@@ -13,12 +12,7 @@ import {concivStateDir} from '@conciv/home/state-dir'
 import {idleFailedEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {RPC_WS_PATH} from '@conciv/types/rpc-types'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
-import type {
-  HarnessPermissionAsk,
-  HarnessPermissionVerdict,
-  ServerHarness,
-  HarnessModel,
-} from '@conciv/types/harness-types'
+import type {HarnessPermissionAsk, HarnessPermissionVerdict, HarnessModel} from '@conciv/types/harness-types'
 import {assertToolName} from '@conciv/types/tool-call-types'
 import type {ResolvedConcivConfig} from './config.js'
 import type {EffectiveLogs} from '@conciv/types/config-types'
@@ -481,19 +475,14 @@ export type EngineLogs = {
   readonly drain: LogSettings.LogDrain
 }
 
-function makeServerHarness(harness: HarnessAdapter, cwd: string): ServerHarness {
+function makeServerHarness(harness: HarnessAdapter, cwd: string) {
   const history = harness.history
-  const transcriptExists = async (token: HarnessSessionId): Promise<boolean> => {
-    if (history === undefined) return false
-    const path = await transcriptPathWithin(history, cwd, token)
-    return (
-      path !== null &&
-      (await access(path).then(
-        () => true,
-        () => false,
-      ))
-    )
-  }
+  const transcriptExists = Effect.fn('core.pty.transcriptExists')(function* (token: HarnessSessionId) {
+    if (!history) return false
+    const path = yield* transcriptPathWithin(history, cwd, token)
+    const fs = yield* FileSystem.FileSystem
+    return path !== null && (yield* Effect.isSuccess(fs.access(path)))
+  }, Effect.provide(NodeFileSystem.layer))
   return {
     id: harness.id,
     ttyCommand: harness.tty?.command,

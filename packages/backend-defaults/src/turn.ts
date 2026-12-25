@@ -1,5 +1,6 @@
-import {Effect, Result} from 'effect'
-import {access, readFile} from 'node:fs/promises'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Effect, FileSystem, Result} from 'effect'
+import {readFile} from 'node:fs/promises'
 import {ChatEventType, sessionRunEvent, type ChatEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {tokenUsageToSnapshot, toTokenUsage, type UsageSnapshot} from '@conciv/types/usage-types'
 import {
@@ -9,7 +10,7 @@ import {
   type ModelMessage,
 } from '@conciv/types/chat-message-types'
 import type {Turn, TurnHooks} from './ai.js'
-import {foldJsonlFile, resolveHarnessLogin, transcriptPathWithin} from '@conciv/harness'
+import {foldJsonlFile, historyOperations, resolveHarnessLogin, transcriptPathWithin} from '@conciv/harness'
 import {isEqual, once} from 'es-toolkit'
 import {
   ChatContentPartSchema,
@@ -26,7 +27,7 @@ import type {PluginHooks} from '@conciv/backend-app-api'
 import type {UiChannel} from './approvals.js'
 import {chatToolSet, type CodeCapability} from './code-mode.js'
 import {normalizedChunk, toolNameNormalizer, type TranscriptImporter} from './transcript.js'
-import {aiErrors, sessionErrors} from '@conciv/errors'
+import {aiErrors, sessionErrors, causeFrom, engineErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
 
@@ -126,35 +127,22 @@ function ownRow(harness: HarnessAdapter, row: SessionRow | null): SessionRow | n
   return row?.harnessKind === harness.id ? row : null
 }
 
-async function resumableToken(
+const resumableToken = Effect.fn('core.history.resumableToken')(function* (
   deps: TurnDeps,
   harness: HarnessAdapter,
   row: SessionRow | null,
-): Promise<HarnessSessionId | null> {
-  if (row === null || row.harnessKind !== harness.id) return null
-  return livingToken(deps, harness, row.nativeId)
-}
-
-function fileExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false,
-  )
-}
-
-async function livingToken(
-  deps: TurnDeps,
-  harness: HarnessAdapter,
-  token: HarnessSessionId | null,
-): Promise<HarnessSessionId | null> {
-  if (token === null || !harness.capabilities.resume) return null
+) {
+  if (row === null || row.harnessKind !== harness.id || !harness.capabilities.resume || row.nativeId === null)
+    return null
+  const token = row.nativeId
   const history = harness.history
-  if (history === undefined) return token
-  if (history.withinProject && !(await history.withinProject(deps.cwd, token))) return null
-  if (history.transcriptPath === undefined) return token
-  const path = await transcriptPathWithin(history, deps.cwd, token)
-  return path !== null && (await fileExists(path)) ? token : null
-}
+  if (!history) return token
+  if (!history.transcriptPath) return (yield* historyOperations(history).withinProject(deps.cwd, token)) ? token : null
+  const path = yield* transcriptPathWithin(history, deps.cwd, token)
+  if (path === null) return null
+  const fs = yield* FileSystem.FileSystem
+  return (yield* Effect.isSuccess(fs.access(path))) ? token : null
+}, Effect.provide(NodeFileSystem.layer))
 
 function mintedSessionId(chunk: ChatEvent): HarnessSessionId | null {
   if (chunk.type !== ChatEventType.CUSTOM || !chunk.name.endsWith('.session-id')) return null
@@ -262,23 +250,27 @@ export function firstUserTitle(messages: readonly ModelMessage[]): string {
   return titleText(messages.find(typedByUser)).slice(0, TITLE_MAX_CHARS)
 }
 
-async function countContextTokens(deps: TurnDeps, sessionId: SessionId): Promise<number | undefined> {
-  const harness = await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))
+const recordContext = Effect.fn('core.history.recordContext')(function* (deps: TurnDeps, sessionId: SessionId) {
+  const harness = yield* deps.harnessFor(sessionId)
   const history = harness.history
-  const row = await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId))
+  const row = yield* deps.sessions.row(sessionId)
   const nativeId = row?.harnessKind === harness.id ? row.nativeId : null
-  if (!history?.contextTokens || !history.transcriptPath || nativeId === null) return undefined
+  if (!history?.contextTokens || !history.transcriptPath || nativeId === null) return
   const lineTokens = history.contextTokens
-  const path = await transcriptPathWithin(history, deps.cwd, nativeId)
-  if (path === null || !(await fileExists(path))) return undefined
-  return foldJsonlFile<number | undefined>(path, undefined, (found, line) => lineTokens(line) ?? found)
-}
-
-async function recordContext(deps: TurnDeps, sessionId: SessionId): Promise<void> {
-  const contextTokens = await countContextTokens(deps, sessionId)
-  if (contextTokens !== undefined)
-    await deps.runtime.runInCurrentUnit(deps.sessions.recordContextTokens(sessionId, contextTokens))
-}
+  const path = yield* transcriptPathWithin(history, deps.cwd, nativeId)
+  const fs = yield* FileSystem.FileSystem
+  if (path === null || !(yield* Effect.isSuccess(fs.access(path)))) return
+  const contextTokens = yield* foldJsonlFile<number | undefined>(
+    path,
+    undefined,
+    (found, line) => lineTokens(line) ?? found,
+  ).pipe(
+    Effect.mapError((cause) =>
+      engineErrors.TRANSCRIPT_READ_FAILED({step: 'count context tokens', ...causeFrom(cause)}),
+    ),
+  )
+  if (contextTokens !== undefined) yield* deps.sessions.recordContextTokens(sessionId, contextTokens)
+}, Effect.provide(NodeFileSystem.layer))
 
 export const sessionDeleted = Effect.fn('core.sessions.deleted')(function* (
   sessions: SessionPort,
@@ -325,7 +317,7 @@ export function turnHooks(
       const row = await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId))
       const own = ownRow(harness, row)
       const model = own?.model ?? null
-      const resumeSessionId = await resumableToken(deps, harness, row)
+      const resumeSessionId = await deps.runtime.runInCurrentUnit(resumableToken(deps, harness, row))
       const reset: InstructionReset = turn.kind === 'compact' || resumeSessionId === null ? 'reset' : 'keep'
       const instructions = Promise.withResolvers<PluginInstructions>()
       const normalizer = once(async () =>
@@ -413,7 +405,7 @@ export function turnHooks(
             chunk.type === ChatEventType.TOOL_CALL_START ? normalizedChunk(chunk, await normalizer()) : chunk
           if (chunk.type === ChatEventType.RUN_FINISHED) await (await instructions.promise).told()
           if (chunk.type === ChatEventType.RUN_FINISHED && chunk.finishReason !== 'tool_calls') {
-            await recordContext(deps, sessionId)
+            await deps.runtime.runInCurrentUnit(recordContext(deps, sessionId))
           }
           if (shaped.type === ChatEventType.TOOL_CALL_START) {
             context.ui.noteToolCall(sessionId, shaped.toolCallId, shaped.toolCallName)
@@ -445,7 +437,7 @@ export function turnHooks(
     end: async (turn, run) => {
       const sessionId = SessionId.parse(turn.threadId)
       await deps.runtime.runInCurrentUnit(context.transcripts.settle(sessionId))
-      await recordContext(deps, sessionId)
+      await deps.runtime.runInCurrentUnit(recordContext(deps, sessionId))
       await deps.sessions.onRunEnd(sessionId, run)
     },
   }

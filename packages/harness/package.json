@@ -62,6 +62,7 @@
     "@conciv/home": "workspace:^",
     "@conciv/types": "workspace:^",
     "@effect/platform-node": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-acp": "catalog:",
     "@tanstack/ai-claude-code": "catalog:",

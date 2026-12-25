@@ -63,3 +63,4 @@ export const resolveHarnessLogin = Effect.fn('core.sessions.harnessLogin')(funct
     catch: (cause) => harnessErrors.LOGIN_NOT_CHECKED({harness: adapter.id, ...causeFrom(cause)}),
   })
 })
+export {historyOperations} from './_shared/history.js'

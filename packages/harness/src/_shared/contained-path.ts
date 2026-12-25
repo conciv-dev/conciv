@@ -1,14 +1,22 @@
-import {realpath} from 'node:fs/promises'
+import {historyOperations} from './history.js'
+import {Effect, FileSystem} from 'effect'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import type {HarnessHistory} from '@conciv/types/harness-types'
 import type {HarnessSessionId} from '@conciv/types/chat-types'
 
-export async function resolveRealPath(path: string): Promise<string> {
-  return realpath(path).catch(() => resolve(path))
+export function resolveRealPath(path: string) {
+  return Effect.flatMap(FileSystem.FileSystem, (fs) =>
+    fs.realPath(path).pipe(Effect.catch(() => Effect.succeed(resolve(path)))),
+  )
 }
 
-function realLeaf(path: string): Promise<string> {
-  return realpath(path).catch(async () => join(await resolveRealPath(dirname(path)), basename(path)))
+function realLeaf(path: string) {
+  return Effect.flatMap(FileSystem.FileSystem, (fs) =>
+    fs
+      .realPath(path)
+      .pipe(Effect.catch(() => Effect.map(resolveRealPath(dirname(path)), (dir) => join(dir, basename(path))))),
+  )
 }
 
 function insideRoot(realRoot: string, realCandidate: string): string | null {
@@ -17,22 +25,27 @@ function insideRoot(realRoot: string, realCandidate: string): string | null {
   return realCandidate
 }
 
-export async function containedPath(root: string, candidate: string): Promise<string | null> {
-  const [realRoot, realCandidate] = await Promise.all([resolveRealPath(root), realLeaf(candidate)])
-  return insideRoot(realRoot, realCandidate)
+export function containedPath(root: string, candidate: string) {
+  return Effect.map(
+    Effect.all([resolveRealPath(root), realLeaf(candidate)], {concurrency: 2}),
+    ([realRoot, realCandidate]) => insideRoot(realRoot, realCandidate),
+  )
 }
 
-export async function containedRealPath(realRoot: string, candidate: string): Promise<string | null> {
-  return insideRoot(realRoot, await realLeaf(candidate))
+export function containedRealPath(realRoot: string, candidate: string) {
+  return Effect.map(realLeaf(candidate), (realCandidate) => insideRoot(realRoot, realCandidate))
 }
 
-export async function transcriptPathWithin(
+export const transcriptPathWithin = Effect.fn('core.history.resolveTranscript')(function* (
   history: HarnessHistory,
   cwd: string,
   sessionId: HarnessSessionId,
-): Promise<string | null> {
-  if (history.transcriptPath === undefined) return null
-  if (history.withinProject && !(await history.withinProject(cwd, sessionId))) return null
-  const [root, path] = await Promise.all([history.transcriptRoot(cwd), history.transcriptPath(cwd, sessionId)])
-  return containedPath(root, path)
-}
+) {
+  if (!history.transcriptPath) return null
+  const operations = historyOperations(history)
+  if (!(yield* operations.withinProject(cwd, sessionId))) return null
+  const [root, path] = yield* Effect.all([operations.transcriptRoot(cwd), operations.transcriptPath(cwd, sessionId)], {
+    concurrency: 2,
+  })
+  return yield* containedPath(root, path)
+}, Effect.provide(NodeFileSystem.layer))

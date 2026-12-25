@@ -1,3 +1,4 @@
+import {historyOperations} from '@conciv/harness'
 import {aborted} from '../lib/aborted.js'
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
@@ -19,6 +20,7 @@ import type {
   HarnessListPage,
   HarnessListScope,
   HarnessSessionMeta,
+  HarnessSessionPage,
 } from '@conciv/types/harness-types'
 import type {HarnessAdapter} from '@conciv/harness'
 import {sameCwd} from '@conciv/harness/cwd'
@@ -202,24 +204,22 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
     for (const entry of ordered) {
       const now = Date.now()
       const current = entry.current
-      const text = yield* Effect.tryPromise({
-        try: () => entry.source.history.messages(entry.cwd, entry.meta.id),
-        catch: (cause) =>
-          engineErrors.TRANSCRIPT_READ_FAILED({step: 'read session text for search', ...causeFrom(cause)}),
-      }).pipe(
-        Effect.map(readText),
-        Effect.catch((error) =>
-          Effect.as(
-            current === undefined || current.read || current.readAt === 0
-              ? Log.error(
-                  '[core] reading a session for search failed, it is found by its title until a later search reads it',
-                  {harness: entry.source.harness.id, nativeId: entry.meta.id, cause: error},
-                )
-              : Effect.void,
-            null,
+      const text = yield* historyOperations(entry.source.history)
+        .messages(entry.cwd, entry.meta.id)
+        .pipe(
+          Effect.map(readText),
+          Effect.catch((error) =>
+            Effect.as(
+              current === undefined || current.read || current.readAt === 0
+                ? Log.error(
+                    '[core] reading a session for search failed, it is found by its title until a later search reads it',
+                    {harness: entry.source.harness.id, nativeId: entry.meta.id, cause: error},
+                  )
+                : Effect.void,
+              null,
+            ),
           ),
-        ),
-      )
+        )
       yield* Effect.tryPromise({
         try: (signal) =>
           running.index.read(
@@ -438,10 +438,7 @@ const listedSessions = Effect.fn('core.sessions.listForIndex')(function* (
   const collected: HarnessSessionMeta[] = []
   let after: HarnessListCursor | null = null
   do {
-    const listed = yield* Effect.tryPromise({
-      try: () => history.list(scope, {after, limit: REFRESH_PAGE}),
-      catch: (cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
-    })
+    const listed: HarnessSessionPage = yield* historyOperations(history).list(scope, {after, limit: REFRESH_PAGE})
     collected.push(...listed.sessions)
     after = listed.next
   } while (after !== null)

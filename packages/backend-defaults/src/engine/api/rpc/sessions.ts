@@ -1,3 +1,4 @@
+import {historyOperations} from '@conciv/harness'
 import {platform} from 'node:os'
 import {handlerGen} from '@orpc/effect'
 import {Effect, Stream} from 'effect'
@@ -43,7 +44,7 @@ import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount
 import {hubOrigin} from '../call-trace.js'
 
 import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
-import {EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
 
 const loadNativePage = Effect.fn('Sessions.listNative')(function* (
@@ -54,18 +55,17 @@ const loadNativePage = Effect.fn('Sessions.listNative')(function* (
   const history = harness.history
   if (!harness.capabilities.transcriptHistory || history === undefined) return null
   yield* Effect.annotateCurrentSpan({'conciv.harness.id': harness.id})
-  return yield* Effect.tryPromise({
-    try: () => history.list({cwd: chat.cwd}, page),
-    catch: (cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
-  }).pipe(
-    Effect.map((listed) => ({harnessKind: harness.id, page: listed})),
-    Effect.catch((cause) =>
-      Log.error('[core] listing the native sessions failed, its sessions list from their rows', {
-        harness: harness.id,
-        cause,
-      }).pipe(Effect.as(null)),
-    ),
-  )
+  return yield* historyOperations(history)
+    .list({cwd: chat.cwd}, page)
+    .pipe(
+      Effect.map((listed) => ({harnessKind: harness.id, page: listed})),
+      Effect.catch((cause) =>
+        Log.error('[core] listing the native sessions failed, its sessions list from their rows', {
+          harness: harness.id,
+          cause,
+        }).pipe(Effect.as(null)),
+      ),
+    )
 })
 
 const loadNativeMeta = Effect.fn('Sessions.readNativeMeta')(function* (chat: ChatContext, row: SessionRecord) {
@@ -73,21 +73,17 @@ const loadNativeMeta = Effect.fn('Sessions.readNativeMeta')(function* (chat: Cha
   const history = chat.harnesses.find((harness) => harness.id === row.harnessKind)?.history
   if (nativeId === null || history === undefined) return undefined
   yield* Effect.annotateCurrentSpan({'conciv.harness.id': row.harnessKind})
-  const meta = yield* Effect.tryPromise({
-    try: () => history.meta(chat.cwd, nativeId),
-    catch: (cause: unknown) =>
-      EvlogError.isEvlogError(cause) && cause.code
-        ? cause
-        : engineErrors.TRANSCRIPT_READ_FAILED({step: 'read native session metadata', ...causeFrom(cause)}),
-  }).pipe(
-    Effect.catch((cause) =>
-      Log.error('Reading a native session failed, using its stored metadata', {
-        harness: row.harnessKind,
-        nativeId,
-        cause,
-      }).pipe(Effect.as(undefined)),
-    ),
-  )
+  const meta = yield* historyOperations(history)
+    .meta(chat.cwd, nativeId)
+    .pipe(
+      Effect.catch((cause) =>
+        Log.error('Reading a native session failed, using its stored metadata', {
+          harness: row.harnessKind,
+          nativeId,
+          cause,
+        }).pipe(Effect.as(undefined)),
+      ),
+    )
   return meta ?? undefined
 })
 
@@ -103,36 +99,20 @@ const loadTranscriptTail = Effect.fn('Sessions.readTranscriptTail')(function* (
   const history = chat.harnesses.find((harness) => harness.id === harnessKind)?.history
   if (history === undefined)
     return yield* loadSavedPage(chat, {row: yield* rowByNativeRef(chat.rows, {harnessKind, cwd, nativeId}), options})
-  if (
-    history.withinProject &&
-    !(yield* Effect.tryPromise({
-      try: history.withinProject.bind(history, cwd, nativeId),
-      catch: (cause: unknown) =>
-        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.TRANSCRIPT_PROJECT_FAILED(causeFrom(cause)),
-    }))
-  )
-    return null
+  if (!(yield* historyOperations(history).withinProject(cwd, nativeId))) return null
   yield* Effect.annotateCurrentSpan({'conciv.harness.id': harnessKind})
-  return yield* Effect.tryPromise({
-    try: (signal) =>
-      history.tail(cwd, nativeId, {
-        ...options,
-        signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal,
-      }),
-    catch: (cause: unknown) =>
-      EvlogError.isEvlogError(cause) && cause.code
-        ? cause
-        : engineErrors.TRANSCRIPT_READ_FAILED({step: 'load the native transcript', ...causeFrom(cause)}),
-  }).pipe(
-    Effect.map((page) => nullWhenFirstPageEmpty(page, options.before)),
-    Effect.catch((cause) =>
-      options.signal?.aborted
-        ? Effect.fail(cause)
-        : Log.error('Previewing a native session failed', {harness: harnessKind, nativeId, cause}).pipe(
-            Effect.as(null),
-          ),
-    ),
-  )
+  return yield* historyOperations(history)
+    .tail(cwd, nativeId, options)
+    .pipe(
+      Effect.map((page) => nullWhenFirstPageEmpty(page, options.before)),
+      Effect.catch((cause) =>
+        options.signal?.aborted
+          ? Effect.fail(cause)
+          : Log.error('Previewing a native session failed', {harness: harnessKind, nativeId, cause}).pipe(
+              Effect.as(null),
+            ),
+      ),
+    )
 })
 
 const loadSavedPage = Effect.fn('core.sessions.loadSavedPage')(function* (

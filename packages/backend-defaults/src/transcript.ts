@@ -4,7 +4,7 @@ import {toModelMessages, type ChatMessage} from '@conciv/types/chat-message-type
 import type {ChatStores} from './ai.js'
 import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
-import {engineErrors, causeFrom} from '@conciv/errors'
+import {historyOperations} from '@conciv/harness'
 import {anchorKey, TRANSCRIPT_NAMESPACE} from './db/run-schema.js'
 import {readRun, sameTurn} from './ai/reply.js'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
@@ -106,16 +106,16 @@ export function createTranscriptImporter(source: TranscriptSource): TranscriptIm
       return null
     }
     yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId, 'conciv.harness.id': harness.id})
-    return yield* Effect.tryPromise({
-      try: () => history.messages(native.cwd, native.nativeId),
-      catch: (cause) => engineErrors.TRANSCRIPT_READ_FAILED({step: 'load the native transcript', ...causeFrom(cause)}),
-    }).pipe(
-      Effect.catch((cause) =>
-        Log.error('[chat] reading the transcript of a native session failed', {nativeId: native.nativeId, cause}).pipe(
-          Effect.as(null),
+    return yield* historyOperations(history)
+      .messages(native.cwd, native.nativeId)
+      .pipe(
+        Effect.catch((cause) =>
+          Log.error('[chat] reading the transcript of a native session failed', {
+            nativeId: native.nativeId,
+            cause,
+          }).pipe(Effect.as(null)),
         ),
-      ),
-    )
+      )
   })
   const advance = Effect.fn('Transcript.advance')(function* (sessionId: SessionId, transcript: ChatMessage[]) {
     const tail = transcript.at(-1)

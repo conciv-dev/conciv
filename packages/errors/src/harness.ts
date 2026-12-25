@@ -1,6 +1,12 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const harnessErrors = /* @__PURE__ */ defineErrorCatalog('harness', {
+  HISTORY_DATABASE_FAILED: {
+    status: 500,
+    message: ({path}: {path: string}) => `the harness could not read the session database at ${path}`,
+    why: 'The CLI database could not be opened read-only or its history query failed',
+    fix: 'Check database permissions and the installed CLI schema',
+  },
   CLAUDE_PATH_HAS_WHITESPACE: {
     message: ({flag, path}: {flag: string; path: string}) =>
       `claudeExecutable: ${flag} path "${path}" contains whitespace. The claude harness cannot pass a path containing whitespace because @tanstack/ai-claude-code splits its executable string on plain spaces before spawning. Move it to a space-free path.`,

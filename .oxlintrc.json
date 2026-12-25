@@ -71,6 +71,7 @@
           "packages/plugins/whiteboard/src/svg-convert.ts"
         ],
         "outsideUnits": {
+          "packages/harness/src/_shared/history.ts#defineHistory": "public HarnessHistory methods called by standalone consumers without an engine runtime. The engine yields historyOperations directly",
           "packages/harness/src/init/detect.ts#detectHarnesses": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
           "packages/harness/src/init/hub.ts#createHubConnections": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
           "packages/home/src/index.ts#checkEngines": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
