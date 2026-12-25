@@ -2319,6 +2319,20 @@ export declare const ripgrepErrors: import("evlog").ErrorCatalog<"ripgrep", {
 }>;
 export declare const SECRET_REFUSAL: string;
 export declare const serveErrors: import("evlog").ErrorCatalog<"serve", {
+  readonly LISTEN_FAILED: {
+    readonly status: 500;
+    readonly message: ({ port }: {
+      port: number;
+    }) => string;
+    readonly why: "the local HTTP server could not bind its loopback socket";
+    readonly fix: "check that the port is available and the process can listen on loopback";
+  };
+  readonly CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not close the local HTTP server";
+    readonly why: "the server reported a failure during shutdown";
+    readonly fix: "check the underlying socket error and verify that the server released its port";
+  };
   readonly SPLIT_ADAPTER: {
     readonly message: "the rpc websocket upgrade was refused by the hono node-server adapter: the upgradeWebSocket passed to rpcWebsocketRoute comes from a different @hono/node-server module instance than the running server.";
     readonly fix: "Import upgradeWebSocket from @conciv/serve so both come from one instance.";

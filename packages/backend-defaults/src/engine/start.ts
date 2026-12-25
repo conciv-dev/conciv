@@ -1,9 +1,11 @@
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {operationFailed} from '@conciv/backend-app-api/util/attempt'
 import type {DrainContext, EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {serveHono, type ServeFetch} from '@conciv/serve'
 import {checkEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
-import {type ConfigProvider, Effect, type Layer, Schedule, Stream} from 'effect'
+import {type ConfigProvider, Effect, Exit, FileSystem, type Layer, Schedule, Scope, Stream} from 'effect'
 import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
@@ -36,18 +38,32 @@ import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {contextUnitRuntime, outsideUnit, promiseInUnit, unitLog} from '@internal/log/server'
+import {contextUnitRuntime, promiseInUnit, unitLog} from '@internal/log/server'
 
 const serverStateSchema = z.object({port: z.number().int().min(1).max(65535)})
 
-async function readPersistedPort(file: string): Promise<number | undefined> {
-  try {
-    const parsed = serverStateSchema.safeParse(JSON.parse(await readFile(file, 'utf8')))
-    return parsed.success ? parsed.data.port : undefined
-  } catch {
-    return undefined
-  }
-}
+const readPersistedPort = Effect.fn('core.server.readPersistedPort')(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem
+  const failed = operationFailed('read the saved server port')
+  return yield* fs.readFileString(file).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.undefined,
+    ),
+    Effect.mapError((error) => failed(error.reason.cause ?? error)),
+    Effect.flatMap((text) =>
+      text === undefined
+        ? Effect.undefined
+        : Effect.try({
+            try: () => serverStateSchema.parse(JSON.parse(text)).port,
+            catch: failed,
+          }),
+    ),
+    Effect.catch((cause) =>
+      Log.warn('The saved server port could not be read, choosing a new port', {cause}).pipe(Effect.as(undefined)),
+    ),
+  )
+})
 
 function hasErrorCode(error: unknown, code: string): boolean {
   return z.object({code: z.literal(code)}).safeParse(error).success
@@ -74,7 +90,7 @@ async function writePersistedPort(file: string, state: {port: number; token: str
 }
 
 function isAddressInUse(error: unknown): boolean {
-  return hasErrorCode(error, 'EADDRINUSE')
+  return error instanceof Error && hasErrorCode(error.cause, 'EADDRINUSE')
 }
 
 type StatePaths = {
@@ -169,7 +185,6 @@ export type Engine = {
 
 export type {LoginAnnouncement}
 
-type Served = Awaited<ReturnType<typeof serveHono>>
 type FetchHandler = ServeFetch
 
 const PERSISTED_PORT_ATTEMPTS = 4
@@ -181,63 +196,31 @@ function assertAccessToken(accessToken: string | undefined): void {
   if (!parsed.success) throw engineRuntimeErrors.ACCESS_TOKEN_INVALID()
 }
 
-function reservePort(fetchHandler: FetchHandler, port: number, runtime: EngineRuntime): Promise<Served | undefined> {
-  return runtime.runUnit(
-    'engine.start',
-    Effect.tryPromise({
-      try: () => outsideUnit(() => serveHono({fetch: fetchHandler, port})),
-      catch: (error) => error,
-    }).pipe(
-      Effect.retry({
-        while: isAddressInUse,
-        schedule: Schedule.spaced(PERSISTED_PORT_RETRY_MS),
-        times: PERSISTED_PORT_ATTEMPTS - 1,
-      }),
-      Effect.catchIf(isAddressInUse, () => Effect.succeed(undefined)),
-    ),
-  )
-}
-
-async function servePersistedPort(
-  fetchHandler: FetchHandler,
-  stateFile: string,
-  runtime: EngineRuntime,
-): Promise<Served> {
-  const persisted = await readPersistedPort(stateFile)
-  const reused = persisted === undefined ? undefined : await reservePort(fetchHandler, persisted, runtime)
-  if (reused) return reused
-  return outsideUnit(() => serveHono({fetch: fetchHandler, port: 0}))
-}
-
-async function servePreferredPort(
-  fetchHandler: FetchHandler,
-  preferred: number,
-  runtime: EngineRuntime,
-): Promise<Served> {
-  const reserved = await reservePort(fetchHandler, preferred, runtime)
-  if (reserved) return reserved
-  const serving = await outsideUnit(() => serveHono({fetch: fetchHandler, port: 0}))
-  await runtime.runUnit(
-    'engine.start',
-    Log.warn('conciv: the preferred port is already in use, the engine is listening on another port', {
-      preferred,
-      port: serving.port,
-      url: `http://127.0.0.1:${serving.port}`,
+const serveRequestedPort = Effect.fn('core.server.serveRequestedPort')(function* (
+  fetch: FetchHandler,
+  input: {request: PortRequest | undefined; file: string},
+) {
+  const {request, file} = input
+  if (request && 'exact' in request) return yield* serveHono({fetch, port: request.exact})
+  const port = request === undefined ? yield* readPersistedPort(file) : request.preferred
+  if (port === undefined) return yield* serveHono({fetch, port: 0})
+  const reserved = yield* serveHono({fetch, port}).pipe(
+    Effect.retry({
+      while: isAddressInUse,
+      schedule: Schedule.spaced(PERSISTED_PORT_RETRY_MS),
+      times: PERSISTED_PORT_ATTEMPTS - 1,
     }),
+    Effect.catchIf(isAddressInUse, () => Effect.undefined),
   )
+  if (reserved) return reserved
+  const serving = yield* serveHono({fetch, port: 0})
+  yield* Log.warn('The requested port is in use, the engine is listening on another port', {
+    preferred: port,
+    port: serving.port,
+    url: `http://127.0.0.1:${serving.port}`,
+  })
   return serving
-}
-
-function serveRequestedPort(
-  fetchHandler: FetchHandler,
-  request: PortRequest | undefined,
-  stateFile: string,
-  runtime: EngineRuntime,
-): Promise<Served> {
-  if (request === undefined) return servePersistedPort(fetchHandler, stateFile, runtime)
-  if ('exact' in request) return outsideUnit(() => serveHono({fetch: fetchHandler, port: request.exact}))
-  return servePreferredPort(fetchHandler, request.preferred, runtime)
-}
+})
 
 async function servePort(
   fetchHandler: FetchHandler,
@@ -245,14 +228,28 @@ async function servePort(
   state: {file: string; token: string},
   runtime: EngineRuntime,
   tracer: Tracer | undefined,
-): Promise<Served & {restoreRecord: ShutdownStep}> {
-  const serving = await inSpan(tracer, 'Engine.listen', {}, () =>
-    context.with(ROOT_CONTEXT, () => serveRequestedPort(fetchHandler, request, state.file, runtime)),
-  )
+): Promise<{port: number; close: ShutdownStep; restoreRecord: ShutdownStep}> {
+  const scope = Scope.makeUnsafe()
+  const close = () => runtime.runUnit('engine.stop', Scope.close(scope, Exit.void))
   try {
-    return {...serving, restoreRecord: await writePersistedPort(state.file, {port: serving.port, token: state.token})}
+    const serving = await inSpan(tracer, 'Engine.listen', {}, () =>
+      context.with(ROOT_CONTEXT, () =>
+        runtime.runUnit(
+          'engine.start',
+          serveRequestedPort(fetchHandler, {request, file: state.file}).pipe(
+            Effect.provide(NodeFileSystem.layer),
+            Scope.provide(scope),
+          ),
+        ),
+      ),
+    )
+    return {
+      port: serving.port,
+      close,
+      restoreRecord: await writePersistedPort(state.file, {port: serving.port, token: state.token}),
+    }
   } catch (error) {
-    await cleanupAfterFailedStart([serving.close], runtime)
+    await cleanupAfterFailedStart([close], runtime)
     throw error
   }
 }

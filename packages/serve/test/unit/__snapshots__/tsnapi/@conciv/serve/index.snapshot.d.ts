@@ -5,7 +5,6 @@
 export type ServedHono = {
   server: ServerType;
   port: number;
-  close: () => Promise<void>;
 };
 export type ServeFetch = (_: Request, _: HttpBindings | Http2Bindings) => Response | Promise<Response>;
 export type ServeHonoOptions = {
@@ -16,8 +15,11 @@ export type ServeHonoOptions = {
 };
 // #endregion
 
-// #region Functions
-export declare function serveHono(_: ServeHonoOptions): Promise<ServedHono>;
+// #region Variables
+export declare const serveHono: (options: ServeHonoOptions) => Effect.Effect<{
+  server: ServerType;
+  port: number;
+}, EvlogError, import("effect/Scope").Scope>;
 // #endregion
 
 // #region Other
