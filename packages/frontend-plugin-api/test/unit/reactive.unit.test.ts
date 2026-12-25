@@ -30,4 +30,24 @@ describe('reactive helpers and scope', () => {
     end()
     expect(seen).toEqual(['start files', 'end files', 'start search', 'end search', 'end no tab'])
   })
+
+  it('a keyed run whose last cleanup throws still runs the cleanups registered before it', () => {
+    const seen: string[] = []
+    const end = createRoot((dispose) => {
+      createKeyed(
+        () => 'files',
+        () => {
+          onCleanup(() => seen.push('first'))
+          onCleanup(() => {
+            seen.push('second')
+            throw new Error('the second cleanup throws')
+          })
+        },
+      )
+      return dispose
+    })
+
+    expect(() => end()).not.toThrow()
+    expect(seen).toEqual(['second', 'first'])
+  })
 })
