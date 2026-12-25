@@ -86,7 +86,11 @@ const probe = Effect.fn('core.home.probe')(function* (row: EngineRow, timeoutMs:
   if (!(yield* Effect.isSuccess(fs.access(row.root)))) return retired
   return yield* HttpClient.get(`${origin}/health`).pipe(
     Effect.flatMap((response) => Effect.map(response.text, (text) => healthVerdict(row, response.status, text))),
-    Effect.timeout(timeoutMs),
+    Effect.timeoutOrElse({
+      duration: timeoutMs,
+      orElse: () =>
+        Effect.succeed<Verdict>({row, kind: 'unreachable', error: 'The operation was aborted due to timeout'}),
+    }),
     Effect.catch((error) => {
       const cause = error.cause ?? error
       const verdict: Verdict = RefusedSchema.safeParse(cause).success

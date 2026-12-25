@@ -56,17 +56,26 @@ export function writeTrustedBrowsers(stateDir: string, browsers: readonly Truste
 
 export const trustedBrowserEntries = Effect.fn('core.trustedBrowserEntries')(function* (stateDir: string) {
   const fs = yield* FileSystem.FileSystem
-  const raw = yield* fs.readFileString(trustFile(stateDir)).pipe(
+  const file = trustFile(stateDir)
+  const raw = yield* fs.readFileString(file).pipe(
     Effect.catchIf(
       (error) => error.reason._tag === 'NotFound',
       () => Effect.succeed(null),
     ),
-    Effect.mapError((cause) => engineErrors.TRUST_READ_FAILED(causeFrom(cause))),
+    Effect.mapError((cause) => {
+      const reason = cause.cause instanceof Error ? cause.cause.message : cause.reason._tag
+      const message = reason.includes(file) ? reason : `Could not read ${file}. ${reason}`
+      return engineErrors.TRUST_READ_FAILED({message, ...causeFrom(cause)})
+    }),
   )
   if (raw === null) return []
   return yield* Effect.try({
     try: () => parseTrustedBrowsers(raw),
-    catch: (cause) => engineErrors.TRUST_READ_FAILED(causeFrom(cause)),
+    catch: (cause) =>
+      engineErrors.TRUST_READ_FAILED({
+        message: `The trusted browser list in ${file} is invalid.`,
+        ...causeFrom(cause),
+      }),
   })
 })
 
