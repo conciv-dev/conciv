@@ -44,7 +44,7 @@ import {
   type PadSide,
   type PadSideWord,
 } from './flow.js'
-import {readStatedGrowth, saysGrowth, statesAGrowthWord, type Growth} from './growth.js'
+import {readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord, type Growth} from './growth.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
@@ -1248,7 +1248,7 @@ const readGrowth = (input: {
       states,
       builds: built.growth,
       authored: built.authored,
-      why: `the design states a ${one.axis} that ${saysGrowth[states]} and the page states a ${one.axis} that ${saysGrowth[built.growth]}, so the two arrive at that ${one.axis} differently and a length compared at one width would not say so`,
+      why: sayGrowth({axis: one.axis, states, builds: built.growth}),
     }
     return [growth]
   })

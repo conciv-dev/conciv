@@ -64,6 +64,7 @@ import {
   type Lengths,
 } from './stated-tree.js'
 import {TEXT_PROPERTY} from './text-scorer.js'
+import {readWidthTerms, sayWidthTerms} from './width-terms.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = Hashed & {
@@ -705,31 +706,50 @@ const axisNamed = (property: string): SizeAxis | null => FIXED_AXES.find((one) =
 const SIZE_PROPERTIES: readonly string[] = [...SIZE_AXES, ...Object.values(CLAMPS).flat()]
 
 const clampedBy = (style: CssomNode, axis: SizeAxis): string => {
-  const held = CLAMPS[axis].flatMap((property) => {
-    const value = style.properties[property]
-    return value === undefined ? [] : [`${property}: ${value}`]
-  })
-  return held.length === NOTHING ? '' : `, clamped by ${held.join(' and ')}`
+  const held = CLAMPS[axis].filter((property) => style.properties[property] !== undefined)
+  return held.length === NOTHING
+    ? ''
+    : `, and the page holds that length with ${held.join(' and ')}, whose value is a length this reader hands over to nobody`
+}
+
+const BELONGS_TO_A_CHILD: Delta['honoured'] = 'advisory'
+
+const sayUnreadTerms = (style: CssomNode): string => {
+  const declared = SIZE_PROPERTIES.filter((property) => style.properties[property] !== undefined)
+  return declared.length === NOTHING
+    ? 'the page states no size property on this node at all, and this reading takes no length apart for it'
+    : `the page states ${declared.join(', ')} on this node, whose values are lengths this reader hands over to nobody`
 }
 
 const laidOut = (input: {
   readonly asked: Asked
   readonly style: CssomNode
   readonly dom: DomNode
+  readonly node: FomNode | null
+  readonly paired: ReadonlyMap<string, string>
   readonly axes: readonly SizeAxis[]
   readonly extent: number
 }): Outcome => {
+  const {node} = input
   const read = input.axes.map((axis): Outcome => {
     const agreement = agreedOn({asked: input.asked, property: axis})
-    const one = FIXED_AXES.find((held) => held.axis === axis)
-    const px = one === undefined ? NOTHING : input.dom.box[one.dim]
+    const alternatives = agreement === UNSTATED ? ONE : bandsAcross(input.extent)
+    if (node === null)
+      return {
+        verdict: VERDICTS[agreement],
+        observed: `the design node this stands at was not read back from the design tree, so the terms its ${axis} is a sum of were not taken apart here: ${sayUnreadTerms(input.style)}`,
+        alternatives,
+      }
+    const terms = readWidthTerms({node, dom: input.dom, axis, paired: input.paired})
     return {
-      verdict: VERDICTS[agreement],
-      observed: `${String(Math.round(px))}px laid out${clampedBy(input.style, axis)}`,
-      alternatives: agreement === UNSTATED ? ONE : bandsAcross(input.extent),
+      verdict: terms.answers === 'a-child' ? BELONGS_TO_A_CHILD : VERDICTS[agreement],
+      observed: `${sayWidthTerms(terms)}${clampedBy(input.style, axis)}`,
+      alternatives,
     }
   })
-  return read.length === NOTHING ? unscored(input.style, SIZE_PROPERTIES) : worst(read)
+  return read.length === NOTHING
+    ? {verdict: 'advisory', observed: sayUnreadTerms(input.style), alternatives: ONE}
+    : worst(read)
 }
 
 const BOTH_AXES: readonly SizeAxis[] = FIXED_AXES.map((one) => one.axis)
@@ -803,7 +823,13 @@ const scoreStated = (input: Scoring): Outcome => {
   return ABSENT
 }
 
-const score = (input: {readonly hint: Hint; readonly asked: Asked; readonly measured: Measured}): Outcome | null => {
+const score = (input: {
+  readonly hint: Hint
+  readonly asked: Asked
+  readonly measured: Measured
+  readonly design: Tree<FomNode>
+  readonly paired: ReadonlyMap<string, string>
+}): Outcome | null => {
   const style = input.measured.cssom.byKey[input.asked.target]
   const dom = input.measured.dom.byKey[input.asked.target]
   if (style === undefined || dom === undefined) return null
@@ -821,7 +847,16 @@ const score = (input: {readonly hint: Hint; readonly asked: Asked; readonly meas
       keeps: keepsItsSmallestChild({stated: asked.stated, key: asked.target, design: asked.design}),
     })
   const axes = axesReadAgainstTheBox(hint)
-  if (axes !== null) return laidOut({asked, style, dom, axes, extent})
+  if (axes !== null)
+    return laidOut({
+      asked,
+      style,
+      dom,
+      node: input.design.byKey[asked.design] ?? null,
+      paired: input.paired,
+      axes,
+      extent,
+    })
   if (hint.kind === 'growth') return grown({hint, style})
   if (hint.kind === 'escape')
     return PAINT_PROPERTIES.includes(hint.property)
@@ -835,10 +870,12 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
   const units = readUnits(input.observed)
   const settled = settledPairs(input.standings)
   const pairs = new Map<string, readonly Edge[]>()
+  const paired = new Map<string, string>()
   for (const edge of input.pairs) {
     if (edge.kind !== 'fom-dom') continue
     const at = namedBy({target: edge.right.key, design: edge.left.key})
     pairs.set(at, [...(pairs.get(at) ?? []), edge])
+    paired.set(edge.left.key, edge.right.key)
   }
   const deltas = input.hints.flatMap((hint): readonly Delta[] => {
     if (!('target' in hint)) return NO_DELTAS
@@ -852,7 +889,7 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
       design: hint.design.key,
     }
     const scored = input.observed.flatMap((measured) => {
-      const outcome = score({hint, asked, measured})
+      const outcome = score({hint, asked, measured, design: input.design, paired})
       return outcome === null ? [] : [outcome]
     })
     const outcome = worst(scored)

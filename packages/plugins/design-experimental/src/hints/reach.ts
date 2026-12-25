@@ -83,7 +83,7 @@ export const sayReach = (input: {readonly axis: SizeAxis; readonly pads: Pads}):
   if (input.pads.names === 'unread')
     return `${fixes} and the door that answered the design carried nothing inside it with an area, so what it holds along that axis is not read here and neither is the padding that would come to that ${input.axis}`
   if (input.pads.names === 'holds-more-than-it-fixes')
-    return `${fixes} that what it holds already fills or overruns, so no padding comes to it: the length is pinned at the node rather than one its own parts reach`
+    return `${fixes} that what it holds already fills or overruns, so no padding comes to it and there is no padding step to answer in: the length to change is the length of what it holds, at the child that differs, and never a length written at this node`
   return `${fixes} ${DOES_NOT_FILL}, and the padding at each end that comes to it is what this project calls ${authoredAs(input.pads.amount)}, so the length follows from what it holds and that padding instead of being pinned at the node`
 }
 

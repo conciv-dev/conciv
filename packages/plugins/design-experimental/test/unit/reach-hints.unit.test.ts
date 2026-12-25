@@ -236,6 +236,9 @@ describe('a length the design fixes is answered with the padding step that comes
   const namesALength = (hints: readonly Hint[]): readonly string[] =>
     hints.flatMap((hint) => (LENGTH_IN_PROSE.test(JSON.stringify(hint)) ? [hint.kind] : []))
 
+  const NOTHING_TO_SUM =
+    'the page lays this node out at a length the design does not state, and one of the two sides holds nothing with an area along that axis, so its length is no sum of terms this reader can take apart and the difference is placed in none of them: the cause is not in anything this reading can name, and no length is handed over for it'
+
   const PADDED_TO_116_BY_36: Box = {x: 0, y: 0, w: 116, h: 36}
 
   const LAYS_116_BY_36: Box = {x: 0, y: 0, w: 116, h: 36}
@@ -251,7 +254,7 @@ describe('a length the design fixes is answered with the padding step that comes
     expect(built.deltas).toEqual([])
   })
 
-  it('answers the padding that comes to the length in the name this project states for it, and reports the box the page laid out and the clamp it declared', () => {
+  it('answers the padding that comes to the length in the name this project states for it, and reports which page property holds that length without ever stating it', () => {
     const built = read({states: PADDED_TO_116_BY_36, lays: TALLER, sizing: {h: 'hug', v: 'fixed'}})
 
     expect(built.hints).toMatchObject([
@@ -263,7 +266,7 @@ describe('a length the design fixes is answered with the padding step that comes
         pads: {names: 'stated', amount: {token: '--space-2', as: 'var(--space-2)'}},
       },
     ])
-    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: '48px laid out'}])
+    expect(built.deltas).toMatchObject([{honoured: 'violated', observed: NOTHING_TO_SUM}])
 
     const clamped = read({
       states: PADDED_TO_116_BY_36,
@@ -273,8 +276,13 @@ describe('a length the design fixes is answered with the padding step that comes
     })
     expect(
       clamped.deltas,
-      'a page box held at a length by a clamp states a different fix from a wrong length, so the clamp is reported beside the box',
-    ).toMatchObject([{honoured: 'violated', observed: '48px laid out, clamped by max-height: 48px'}])
+      'a page box held at a length by a clamp states a different fix from a wrong length, so the clamp is named beside the terms and its value is not',
+    ).toMatchObject([
+      {
+        honoured: 'violated',
+        observed: `${NOTHING_TO_SUM}, and the page holds that length with max-height, whose value is a length this reader hands over to nobody`,
+      },
+    ])
   })
 
   it('says nothing at a box as big as its contents, nor at one as big as its parent gives it, however far the page lays it from the design', () => {
@@ -345,7 +353,7 @@ describe('a length the design fixes is answered with the padding step that comes
     expect(namesALength(overfull.hints)).toEqual([])
   })
 
-  it('reads each axis on its own, and scores each against the box the page laid out on that axis', () => {
+  it('reads each axis on its own, and answers each with the terms that axis is a sum of', () => {
     const both = read({states: PADDED_TO_116_BY_36, lays: LAYS_140_BY_48, sizing: FIXED_BOTH})
 
     expect(
@@ -357,10 +365,10 @@ describe('a length the design fixes is answered with the padding step that comes
     ])
     expect(
       both.deltas.map((delta) => [delta.hint.kind, delta.honoured, delta.observed]),
-      'an axis is its own decision, so each one the page departs on is scored against the box it laid out on that axis rather than folded into the worse of the two',
+      'an axis is its own decision, so each one the page departs on is answered on that axis rather than folded into the worse of the two, and a page node that holds nothing is told there is no sum to take apart rather than handed the length it laid out',
     ).toEqual([
-      ['reach', 'violated', '140px laid out'],
-      ['reach', 'violated', '48px laid out'],
+      ['reach', 'violated', NOTHING_TO_SUM],
+      ['reach', 'violated', NOTHING_TO_SUM],
     ])
   })
 
