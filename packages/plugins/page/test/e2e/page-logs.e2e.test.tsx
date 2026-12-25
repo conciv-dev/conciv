@@ -3,7 +3,7 @@ import {render, screen} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {test} from '@conciv/backend-test-utils'
 import type {EngineClient} from '@conciv/client'
-import {widgetClient} from '../utils/page-attachment.js'
+import {openTab, widgetClient} from '../utils/page-attachment.js'
 import {openPage} from '../utils/widget-page.js'
 
 describe('the page plugin in the widget', () => {
@@ -26,6 +26,7 @@ describe('the page plugin in the widget', () => {
       performance.clearResourceTimings()
       const user = userEvent.setup()
       const engine = await openPage(createEngine, {config: {logLevel: 'debug'}})
+      const tabId = await openTab(engine)
       const rpc = widgetClient(engine)
       render(() => (
         <main>
@@ -44,17 +45,18 @@ describe('the page plugin in the widget', () => {
         </main>
       ))
 
-      const waited = engine.session.tool('page_wait').call({selector: '#toast', state: 'visible'})
+      const waited = engine.session.tool('page_wait').call({tabId, selector: '#toast', state: 'visible'})
       await user.click(screen.getByRole('button', {name: 'Add the fern'}))
 
       expect(screen.getByText('Added to your cart')).toBeVisible()
       expect(await waited).toEqual({ok: true, state: 'visible'})
-      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+      expect(await engine.session.tool('page_console').call({tabId})).toMatchObject({
         entries: expect.arrayContaining([expect.objectContaining({level: 'info', text: 'Fern added to cart'})]),
       })
 
       expect(
         await engine.session.tool('page_eval').call({
+          tabId,
           code: [
             'const seen = new Promise((resolve) => new PerformanceObserver((list, observer) => {',
             '  observer.disconnect()',

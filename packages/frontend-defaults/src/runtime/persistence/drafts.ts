@@ -199,10 +199,10 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
 
   const upload = (chunk: string) => {
     const id = driver.putBlob(new Blob([chunk])).then(
-      (id) => {
-        remember(chunks, id, chunk)
+      (stored) => {
+        remember(chunks, stored, chunk)
 
-        return id
+        return stored
       },
       (error: unknown) => {
         if (chunkIds.get(chunk) === id) chunkIds.delete(chunk)
@@ -580,10 +580,10 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
       return committed(transaction)
     },
     keys: async () => {
-      const request = (await db).transaction('documents').objectStore('documents').getAllKeys()
+      const keysRequest = (await db).transaction('documents').objectStore('documents').getAllKeys()
       return new Promise<string[]>((resolve, reject) => {
-        request.addEventListener('success', () => resolve(request.result.map(String)))
-        request.addEventListener('error', () => reject(request.error))
+        keysRequest.addEventListener('success', () => resolve(keysRequest.result.map(String)))
+        keysRequest.addEventListener('error', () => reject(keysRequest.error))
       })
     },
     putBlob: async (blob) => {

@@ -94,7 +94,7 @@ import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
-import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
+import {engineCatalog} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
@@ -110,6 +110,7 @@ import {
 } from './runtime/permission-cards.js'
 import {followPermissionRows} from './runtime/permission-rows.js'
 import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
+import {devServerAddress} from '../core/tab/dev-server.js'
 import {startObservability, type EngineObservability} from './runtime/observability.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
 import {makeRpcRouter} from './api/rpc/router.js'
@@ -136,7 +137,7 @@ import type {OpenInEditor} from './editor/open.js'
 import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
-import type {RequestLogger} from 'evlog'
+import {EvlogError, type RequestLogger} from 'evlog'
 import {contextUnitRuntime, LogSettings, promiseInUnit, requestUnits, unit, unitLog} from '@internal/log/server'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
@@ -231,7 +232,7 @@ export type MakeAppOpts = {
   engineId?: EngineId
   ids: Maker
   onTrusted?: () => void
-  bridge?: Bundler.BundlerBridge
+  devServer?: Bundler.BundlerBridge
   openInEditor: OpenInEditor
   systemPromptFile?: string
 
@@ -768,8 +769,21 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       )
   }
   const sessionModel = (sessionId: SessionId): Promise<string | null> => readModel(rows, sessionId)
+  const refusedPage = (error: unknown): unknown =>
+    EvlogError.isEvlogError(error) && error.fix !== undefined
+      ? new EvlogError({code: error.code, message: `${error.message} ${error.fix}`})
+      : error
+  const assertPanelPage = Effect.gen(function* () {
+    const tabs = yield* Tab.Service
+    const facts = yield* Tab.Facts
+    return yield* Tab.assertPageOpen({tabs, facts})
+  })
   const makeToolCtx = (sessionId: SessionId): ConcivToolContext => ({
-    askUi: () => runtime.forSession(sessionId).asks.ui(),
+    askUi: async () => {
+      const page = await pluginHost.runUnitExit('tabs.list', assertPanelPage)
+      if (Exit.isFailure(page)) throw refusedPage(Cause.squash(page.cause))
+      return runtime.forSession(sessionId).asks.ui()
+    },
     setLogLevel: async (input) => {
       if (exposesPageData(input)) {
         const answer = await askPermission(
@@ -821,7 +835,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       plugins: [...(opts.plugins ?? []), ...(opts.simulation?.plugins ?? [])],
       httpClient: opts.simulation?.httpClient,
       harness,
-      bundler: opts.bridge,
+      bundler: opts.devServer,
+      unauthorizedPages: trust.unauthorized.list,
       openInEditor: opts.openInEditor,
       sessions: () => ({chat: chatDeps, runtime, search, pluginHost}),
       inspectable,
@@ -892,26 +907,22 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
     {getCacheKey: (tool) => `${tool.name}\u0000${tool.error.code ?? ''}`},
   )
-  const withPluginTools = async (
-    sessionId: SessionId,
-    capabilities: CodeCapability[],
-    browserTabId: BrowserTabId | null,
-  ): Promise<CodeCapability[]> =>
+  const withPluginTools = async (sessionId: SessionId, capabilities: CodeCapability[]): Promise<CodeCapability[]> =>
     toolDomainCapabilities(
       capabilities,
-      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId, browserTabId)),
-      (callTab) => currentToolDomain(sessionId, callTab),
+      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId)),
+      () => currentToolDomain(sessionId),
       (effect, signal) => pluginHost.runUnitExit('tool.call', effect, {signal}),
       reportToolCollision,
     )
 
   const offeredCapabilities = (sessionId: SessionId): CodeCapability[] =>
     assistCapabilities(concivSandboxTools(makeToolCtx(sessionId)))
-  const codeModeCapabilities = (sessionId: SessionId, browserTabId: BrowserTabId | null): Promise<CodeCapability[]> =>
-    withPluginTools(sessionId, offeredCapabilities(sessionId), browserTabId)
+  const codeModeCapabilities = (sessionId: SessionId): Promise<CodeCapability[]> =>
+    withPluginTools(sessionId, offeredCapabilities(sessionId))
   const sessionTools = async (sessionId: SessionId): Promise<ChatTool[]> => {
     const offered = offeredCapabilities(sessionId)
-    const given = await withPluginTools(sessionId, offered, null)
+    const given = await withPluginTools(sessionId, offered)
     return differenceBy(given, offered, (capability) => capability.name).map(({name, description}) => ({
       name,
       description,
@@ -1073,13 +1084,16 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     root: opts.cwd,
     instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
   }
-  const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost, unauthorized: trust.unauthorized.list}
+  const tabRowDeps: TabRowDeps = {
+    chat: chatDeps,
+    project,
+    pluginHost,
+    unauthorized: trust.unauthorized.list,
+    address: () => pluginHost.runUnit('tabs.list', devServerAddress(opts.devServer)),
+  }
   const mcp: McpVars['mcp'] = {
-    codeRunner: (sessionId, publish, caller, capabilities) =>
-      plane.codeRunner(sessionId, publish, caller, capabilities),
+    codeRunner: (sessionId, publish, caller) => plane.codeRunner(sessionId, publish, caller),
     driving: (sessionId) => plane.driving(sessionId),
-    outsideCapabilities: async (sessionId) =>
-      outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId), null)),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
     forSession: (sessionId) => runtime.forSession(sessionId),

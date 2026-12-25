@@ -366,7 +366,7 @@ export const layer = Layer.effect(
       const name = yield* installedName(pkg, generation ?? root, target)
       const installed = generation ? yield* installedRevision(generation, name, target) : undefined
       if (!installed) return yield* Effect.fail(filesystemErrors.PACKAGE_NOT_INSTALLED({pkg, internal: {dir: root}}))
-      const {manifest, resolve} = yield* Effect.promise(() => import('pacote'))
+      const {manifest, resolve: resolveSpec} = yield* Effect.promise(() => import('pacote'))
       const options = {
         ...(yield* NpmConfig.load(root)),
         preferOnline: true,
@@ -376,7 +376,7 @@ export const layer = Layer.effect(
       }
       const available = yield* Effect.tryPromise({
         try: async () =>
-          target.type === 'git' ? gitRevision(await resolve(pkg, options)) : (await manifest(pkg, options)).version,
+          target.type === 'git' ? gitRevision(await resolveSpec(pkg, options)) : (await manifest(pkg, options)).version,
         catch: (cause) => installFailed({dir: root, cause}),
       })
       if (!available)

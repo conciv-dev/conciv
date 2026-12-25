@@ -235,9 +235,9 @@ function createPlacement(): Placement {
       rem,
     }),
   )
-  const elements = (panel: HTMLElement | undefined): Elements => ({
+  const elements = (panelEl: HTMLElement | undefined): Elements => ({
     launcher: dom.getLauncherEl(service.scope),
-    panel,
+    panel: panelEl,
     tab: dom.getTabEl(service.scope),
   })
   const playBetween = (parts: {elements: Elements; from: Boxes; to: Boxes; spring?: boolean}) =>
@@ -246,35 +246,35 @@ function createPlacement(): Placement {
       parts.spring ? 'spring' : 'glide',
     )
 
-  const settle = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
-    if (painted.missed && panel)
+  const settle = (painted: Painted, now: Painted, panelEl: HTMLElement | undefined): Painted => {
+    if (painted.missed && panelEl)
       followOpenMorph(
         playBetween({
-          elements: {launcher: null, panel, tab: null},
+          elements: {launcher: null, panel: panelEl, tab: null},
           from: {...now.boxes, panel: painted.missed},
           to: now.boxes,
         }),
       )
-    return {...now, missed: panel ? null : painted.missed}
+    return {...now, missed: panelEl ? null : painted.missed}
   }
   const glideWhileDragging = (parts: {painted: Painted; drag: Drag; next: Boxes; panel: HTMLElement | undefined}) => {
-    const {painted, drag, next, panel} = parts
+    const {painted, drag, next, panel: panelEl} = parts
     if (drag.broke && !painted.drag?.broke) {
       const from = {...painted.boxes, panel: {...painted.boxes.panel, box: bentBox(painted.boxes.panel)}}
-      playBetween({elements: elements(panel), from, to: next})
+      playBetween({elements: elements(panelEl), from, to: next})
       return
     }
     if (!flipped(painted.drag, drag)) return
-    const all = elements(panel)
+    const all = elements(panelEl)
     const carried = drag.from === 'header' ? {...all, panel: undefined} : {...all, launcher: null}
     playBetween({elements: {...carried, tab: null}, from: painted.boxes, to: next})
   }
 
-  const morphFromPainted = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
+  const morphFromPainted = (painted: Painted, now: Painted, panelEl: HTMLElement | undefined): Painted => {
     const spring = painted.drag?.moved === true && isDrawerPull(painted.drag, now.value)
-    const played = playBetween({elements: elements(panel), from: painted.boxes, to: now.boxes, spring})
+    const played = playBetween({elements: elements(panelEl), from: painted.boxes, to: now.boxes, spring})
     if (now.open !== painted.open) followOpenMorph(played)
-    return {...now, missed: panelMissed({from: painted.boxes, to: now.boxes, panel})}
+    return {...now, missed: panelMissed({from: painted.boxes, to: now.boxes, panel: panelEl})}
   }
 
   createEffect(
@@ -282,19 +282,19 @@ function createPlacement(): Placement {
       const {drag, dragging, value} = api()
       const open = next.panel.shown
       band.follow(next.panel.bend)
-      const panel = element?.isConnected ? element : undefined
+      const panelEl = element?.isConnected ? element : undefined
       const now = {boxes: next, drag, value, open, missed: null}
       if (!painted) {
-        playBetween({elements: elements(panel), from: {...next, tab: null}, to: next})
+        playBetween({elements: elements(panelEl), from: {...next, tab: null}, to: next})
         return now
       }
       if (drag && !dragging) return painted
       if (dragging && open === painted.open) {
-        if (drag) glideWhileDragging({painted, drag, next, panel})
+        if (drag) glideWhileDragging({painted, drag, next, panel: panelEl})
         return now
       }
       const settled = !painted.drag && isEqual(value, painted.value) && open === painted.open
-      return settled ? settle(painted, now, panel) : morphFromPainted(painted, now, panel)
+      return settled ? settle(painted, now, panelEl) : morphFromPainted(painted, now, panelEl)
     }),
   )
   const tabShown = createMemo(() => boxes().tab?.shown === true)

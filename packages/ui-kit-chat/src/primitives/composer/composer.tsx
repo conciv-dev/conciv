@@ -249,14 +249,14 @@ function Root(props: FormProps): JSX.Element {
     if (!hasAttachment(id)) return null
     const adapter = requireAttachmentAdapter(attachmentAdapter())
     assertAcceptedFile(file, adapter)
-    const staged: PendingAttachment[] = []
+    const collected: PendingAttachment[] = []
     const collect = (attachment: PendingAttachment): void => {
-      const index = staged.findIndex((entry) => entry.id === attachment.id)
-      if (index < 0) staged.push(attachment)
-      if (index >= 0) staged.splice(index, 1, attachment)
+      const index = collected.findIndex((entry) => entry.id === attachment.id)
+      if (index < 0) collected.push(attachment)
+      if (index >= 0) collected.splice(index, 1, attachment)
     }
     const replacement = await addAdapterAttachment(adapter, file, collect).catch(async (error: unknown) => {
-      const orphan = staged.at(-1)
+      const orphan = collected.at(-1)
       if (orphan) await removeAdapterAttachment(adapter, orphan).catch(() => {})
       throw error
     })

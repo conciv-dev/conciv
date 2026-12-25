@@ -470,7 +470,7 @@ export function createChat(
     return finish(turn, 'failed', error, reply.message, reply.code ?? null)
   }
   const placeInTab = (run: Run, reply: Extract<FakeReply, {kind: 'toolCall'}>): FakePlacement | undefined => {
-    if (options.tools?.[reply.name]?.inTab !== true) return undefined
+    if (options.tools?.[reply.name]?.asksForTab !== true) return undefined
     const named = inputRecord(reply.input)['tabId']
     return store.place({
       callId: reply.id,

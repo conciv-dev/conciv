@@ -45,10 +45,10 @@ function media(message: unknown) {
   if (!isRecord(message) || !Array.isArray(message.content)) return message
   return {
     ...message,
-    content: message.content.map((part: unknown) => {
-      if (!isRecord(part) || part.type !== 'media' || part.media !== undefined || typeof part.data !== 'string')
-        return part
-      const {mediaType, data, ...rest} = part
+    content: message.content.map((entry: unknown) => {
+      if (!isRecord(entry) || entry.type !== 'media' || entry.media !== undefined || typeof entry.data !== 'string')
+        return entry
+      const {mediaType, data, ...rest} = entry
       return {...rest, media: {source: {type: 'base64', data, mediaType}}}
     }),
   }

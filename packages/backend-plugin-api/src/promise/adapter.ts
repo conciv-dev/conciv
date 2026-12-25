@@ -326,6 +326,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
                       ...ids,
                       progress: (update) => Effect.promise(() => context.progress(update)),
                       permission: {assert: (ask) => promised(() => context.permission.assert(ask))},
+                      tab: {get: (tabId) => promised(() => context.tab.get(tabId))},
                     }),
                   ),
                   Effect.exit,
@@ -380,6 +381,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
               ),
             config: () => run(host.bundler.config()),
             resolve: (spec, importer) => run(host.bundler.resolve(spec, importer)),
+            urls: () => run(host.bundler.urls()),
           },
           event: {
             subscribe: <Type extends Exclude<ConcivEvent['type'], 'server.connected'>>(
@@ -651,6 +653,10 @@ const executePromiseTool = (units: PluginUnits, tool: Info, input: unknown, cont
                   {signal: interrupted},
                 )
                 .then(settledExit),
+          },
+          tab: {
+            get: (tabId) =>
+              units.runInCurrentUnit(Effect.exit(context.tab.get(tabId)), {signal: interrupted}).then(settledExit),
           },
         }),
       )

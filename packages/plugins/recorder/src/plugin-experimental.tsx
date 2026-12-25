@@ -155,8 +155,8 @@ const recorder: Plugin.Definition = Plugin.define({
     }
     const runtime = ManagedRuntime.make(Layer.empty)
     onCleanup(() => void runtime.dispose())
-    const clientId = crypto.randomUUID()
-    const capture = runInOwnerScope(runtime, bootCapture(ctx, runtime, clientId))
+    const tabId = ctx.browserTab.id
+    const capture = runInOwnerScope(runtime, bootCapture(ctx, runtime, tabId))
     const boot = follow(runtime, capture.boot)
     const captureFailed = () => boot().status === 'failed'
     ctx.add(Panel, {
@@ -165,7 +165,7 @@ const recorder: Plugin.Definition = Plugin.define({
       list: () => [recorderTab],
       render: (host) => (
         <RecorderPanel
-          clientId={clientId}
+          tabId={tabId}
           runtime={runtime}
           captureFailed={captureFailed}
           flushNow={capture.flushNow}
