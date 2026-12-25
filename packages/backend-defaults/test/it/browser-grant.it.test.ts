@@ -1,7 +1,9 @@
+import {writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {concivStateDir} from '@conciv/home/state-dir'
-import {readTrustedBrowsers} from '@conciv/home/engine-trust'
+import {TRUSTED_BROWSERS_FILE, readTrustedBrowsers} from '@conciv/home/engine-trust'
 import {GRANT_TTL_DEFAULT_MS} from '@conciv/protocol/schema/browser-grant'
 import {test} from '../utils/engine-test.js'
 
@@ -72,5 +74,46 @@ describe('a browser token granted to a local process', () => {
 
     expect(await untrusted(engine).rpc.auth.trust({token: granted.token})).toEqual({trusted: false})
     expect(await readTrustedBrowsers(concivStateDir(engine.root))).toEqual([])
+  })
+
+  test('a trust store that cannot be read untrusts nobody: the engine says the read failed, keeps the browsers it last read so a live socket stays open and its token is still trusted, answers a grant it cannot write as a failure of its own instead of dying, and revokes only on the next reading that succeeds, which closes the socket it held', async ({
+    connect,
+    untrusted,
+    holding,
+    engine,
+  }) => {
+    const grant = {label: 'a CI run', origin: 'http://localhost:3001/'}
+    const engineCaller = connect(engine)
+    const granted = await engineCaller.auth.grantBrowser(grant)
+    const job = holding(engine, granted.token)
+    await expect(job.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
+
+    const trustFile = join(concivStateDir(engine.root), TRUSTED_BROWSERS_FILE)
+    const trustChanged = await engineCaller.logs.tail({where: 'message == "login.trust-changed"'})
+    const unreadable = trustChanged.next()
+    await writeFile(trustFile, 'not json')
+    expect((await unreadable).value).toEqual(
+      expect.objectContaining({
+        level: 'error',
+        error: expect.stringContaining('the trusted browsers file could not be read'),
+      }),
+    )
+    await trustChanged.return()
+
+    expect(await untrusted(engine).rpc.auth.trust({token: granted.token})).toEqual({trusted: true})
+    await expect(job.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
+    await expect(engineCaller.auth.grantBrowser(grant)).rejects.toMatchObject({code: 'INTERNAL_SERVER_ERROR'})
+
+    await writeFile(trustFile, '{"browsers": []}\n')
+    await expect
+      .poll(() =>
+        job.rpc.sessions.list({}).then(
+          () => 'answered',
+          (error) => z.object({code: z.string()}).safeParse(error).data?.code ?? 'refused',
+        ),
+      )
+      .toBe('UNAUTHORIZED')
+    job.close()
+    expect(await untrusted(engine).rpc.auth.trust({token: granted.token})).toEqual({trusted: false})
   })
 })
