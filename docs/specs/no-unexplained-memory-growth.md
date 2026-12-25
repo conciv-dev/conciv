@@ -323,6 +323,40 @@ Two different things at the bare-mount depth, and conflating them would waste a 
   (#12562, #12664, #12680 — the last closed by the maintainer as "not worth the added complexity"). The
   product fix is the fix, not a stopgap.
 
+## What else the audit settled
+
+Every open item of CONCIV-144, CONCIV-143 and CONCIV-203 was re-derived against `13f8122280`.
+
+Fixed on main, with evidence, so nobody chases them again: the invalid engine address (reports
+`widget.MOUNT_FAILED` and leaves nothing mounted), the page-level scroll handlers (never installed, and no
+page-level listener of any kind survives a cycle), boot login after unmount (`login-provider.tsx:51-55`
+checks the signal before the exchange and before `requestTrust`), the late New Session reply (nothing calls a
+session-create mutation any more; "New session" is a plain navigation), the early-unmount test (now asserts
+the host element stays empty), and **CONCIV-143 in full** — `frontend-app-api/src/plugin/render.tsx:52-66`
+already renders every plugin subtree in its own root and disposes it from a guarded `onCleanup`, which is the
+`PluginBoundary` the issue asked for.
+
+**CONCIV-203 is located, and its own hypothesis is wrong.** Both warnings come from
+`shell/status-group.tsx:181-184`: `scheduleFold()` calls `makeTimer`, and `@solid-primitives/timer` registers
+`onCleanup(clear)` inside it, but `scheduleFold` is called from the DOM handlers at `:228` (`on:pointerout`)
+and `:232` (`on:focusout`), where there is no owner. Nothing in `login-provider.tsx` is involved; the login
+journey only triggers it through the focus trap. The consequence is also smaller than assumed: `cancelFold`
+still gets the clear function, so what leaks is one pending 160 ms timeout at unmount, which then runs
+`turn(false)` against a disposed component — one shot, not the life of the page.
+
+Confirmed and now owned by a fix lane: the cancelled tab claim that still writes the stored id, a failed claim
+that leaves a blank widget and an unhandled rejection, the draft sweep and the draft mutation that continue
+after unmount, the queued draft save that never settles, the in-flight route load that outlives the router
+view, and a throwing cleanup stranding the earlier cleanups of its own keyed run.
+
+Confirmed but outside this spec's subject, to be filed rather than fixed here: `id: null` is accepted and
+treated as a named widget with a per-mount random id (`mount.ts:54` uses `??`, `mount-impl.tsx:83` keys off
+`=== undefined`), an explicit `apiBase: ''` with a plugin enters servers mode (`mount-impl.tsx:56` uses a
+falsy check), console fallback log lines carry no widget or tab stamp (stamping happens only when an RPC batch
+is formatted), a failed final history write is silent in the `closed` state, and two tests that prove less
+than they claim (the lock unit test never aborts a pending claim; the log stamp test would pass with two
+widgets' stamps swapped).
+
 ## The gate
 
 One test, in the suite that already drives the public handle: `packages/app/test/e2e/mount.e2e.test.ts`, a
