@@ -530,12 +530,29 @@ teardown — one per accumulated local draft, which is why the early numbers gre
 count (18 nodes a cycle over 2 cycles, 154 over 10). The sweep's unmount guard closes it; with both in place
 the one-line cleanup leaves no timer at all.
 
-## What is still growing, and is now owned
+## The last number, and why it is not a leak
 
-With the fix, a bare mount and unmount is 0 nodes and 0 listeners (213-285 KB of heap, unexplained and below
-budget). The open-and-draft cycle is at the floor at two cycles and grows **47 nodes, 15.7 listeners and
-631 KB per cycle at ten**, deterministic to the tenth across three runs, with zero surviving timers. The
-two-versus-ten split is the clue: something turns on after a handful of cycles. A lane owns it.
+With the fix, a bare mount and unmount is 0 nodes and 0 listeners. The open-and-draft cycle looked like it
+still grew — 47 nodes, 15.7 listeners and 631 KB per cycle at ten cycles while sitting at the floor at two —
+deterministic to the tenth across three runs. It is **a one-time cost, not growth**, settled by three control
+pairs in single runs (3 warm-ups, 10 measured open cycles, three collections 150 ms apart):
+
+- draft typed against not typed: 96.2 nodes / 31.5 listeners against 1 / 0 — which looks like the draft;
+- the same pair with the order reversed: not typed 82.4 / 31.5, typed 1 / 0 — so it is not the draft;
+- host element reused against a fresh host per cycle, twice: reused 47.3 / 15.7, fresh 1 / 0, then reused
+  0 / 0, fresh 0.7 / 0 — so it is not the host.
+
+What decides the number is being the **first measured batch in the page that opens the panel**: that batch
+reads ~47 nodes and ~15.7 listeners per cycle, which is 470 and 157 over ten — one panel's worth, paid once —
+and every later batch of the same shape reads zero. The heap agrees: 572 KB per cycle at 3 warm-ups, 143 at
+10, 115 at 20. What that one-time cost is — a lazily fetched pane chunk, the first IndexedDB creation, the
+first engine subscription set — is unsettled, and the timer census is empty in all ten cells.
+
+Consequence for the gate: nothing three times the size of the fixed leak hides under `ALLOWED_DRAFTED`,
+because the thing filling it is paid once and a warm page reads about 1 node and 0 listeners a cycle. The
+budget stays wide only because paying that cost in warm-ups would put the case over the 30 s
+`conciv(max-test-timeout)` cap. Tightening it needs a cheaper way to pay the first open, not a smaller
+number.
 
 The gate's draft carries **no image**, which the spec originally asked for. Measured: in `packages/app` the
 widget mounts into a Shadow DOM and `userEvent.paste` produces no attachment chip for `image/png` or for
