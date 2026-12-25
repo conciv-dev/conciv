@@ -32,7 +32,7 @@ describe('the overlay rows the rpc carries', () => {
 
   const readRow = (layer: OverlayLayer) =>
     overlayNodes({
-      observations: [seen('fom', 'f1'), seen('dom', 'd1'), seen('cssom', 'c1'), seen('com', 'm1')],
+      observations: [seen('fom', 'f1'), seen('dom', 'd1'), seen('cssom', 'c1'), seen('com', 'm1'), seen('src', 's1')],
       edges: [],
       findings: [],
       stated: null,
@@ -44,6 +44,7 @@ describe('the overlay rows the rpc carries', () => {
     {layer: 'dom', wearing: 'cssom'},
     {layer: 'cssom', wearing: 'com'},
     {layer: 'com', wearing: 'fom'},
+    {layer: 'src', wearing: 'com'},
   ]
 
   it.for(mistagged)('carries a $layer row and refuses that row wearing the $wearing tag', ({layer, wearing}) => {

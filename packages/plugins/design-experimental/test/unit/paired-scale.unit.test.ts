@@ -7,7 +7,7 @@ describe('a paired design box takes its own partner scale', () => {
   const STATED_H = 50
   const VOTED_SCALE = 3.48
 
-  const EVERY_LAYER: Readonly<Record<OverlayLayer, boolean>> = {dom: true, com: true, cssom: true, fom: true}
+  const EVERY_LAYER: Readonly<Record<OverlayLayer, boolean>> = {dom: true, com: true, cssom: true, fom: true, src: true}
 
   const UNSCALED =
     'the design box or the partner box it rests on states no width, so no scale can be read from the pair'

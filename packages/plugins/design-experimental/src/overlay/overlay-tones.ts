@@ -47,6 +47,15 @@ export const LAYER_TONES: Readonly<Record<OverlayLayer, LayerTone>> = {
     dot: 'bg-error',
     dash: 'border-dashed',
   },
+  src: {
+    title: 'SRC · the source that wrote it',
+    edge: 'border-base',
+    line: 'border-strong',
+    fill: 'bg-hover',
+    text: 'color-muted',
+    dot: 'bg-current color-muted',
+    dash: 'border-dotted',
+  },
 }
 
 export const GHOST_DASH = 'border-dashed'
@@ -62,4 +71,5 @@ export const LAYER_LABEL: Readonly<Record<OverlayLayer, string>> = {
   dom: 'DOM',
   cssom: 'CSSOM',
   com: 'COM',
+  src: 'SRC',
 }
