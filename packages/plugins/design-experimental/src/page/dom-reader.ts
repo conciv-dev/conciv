@@ -104,7 +104,6 @@ export const readDom: DomReader = (input) => {
     const children = keyed.children.map(grow)
     const content = {
       tag: element.tagName.toLowerCase(),
-      box: readBox(element),
       text: readText(element),
       rendered: readRendered(element),
       marks: readMarks(element),
@@ -115,6 +114,7 @@ export const readDom: DomReader = (input) => {
       key: keyed.key,
       fingerprint: mintFingerprint(content),
       ...content,
+      box: readBox(element),
       textBoxes: readTextBoxes(element),
       children,
     }

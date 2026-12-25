@@ -107,6 +107,7 @@ const FigmaNodeSchema = z.object({
   constraints: z.object({horizontal: z.string().optional(), vertical: z.string().optional()}).optional(),
   componentProperties: z.record(z.string(), z.object({value: z.unknown()})).optional(),
   boundVariables: z.record(z.string(), FigmaBoundSchema).optional(),
+  styles: z.record(z.string(), z.string()).optional(),
   get children() {
     return z.array(FigmaNodeSchema).optional()
   },
@@ -114,8 +115,18 @@ const FigmaNodeSchema = z.object({
 
 export type FigmaNode = z.infer<typeof FigmaNodeSchema>
 
+const FigmaStyleSpellingSchema = z.object({name: z.string(), styleType: z.string().optional()})
+
 export const FigmaNodesDocumentSchema = z.object({
-  nodes: z.record(z.string(), z.object({document: FigmaNodeSchema}).nullable()),
+  nodes: z.record(
+    z.string(),
+    z
+      .object({
+        document: FigmaNodeSchema,
+        styles: z.record(z.string(), FigmaStyleSpellingSchema).optional(),
+      })
+      .nullable(),
+  ),
 })
 
 export type FigmaNodesDocument = z.infer<typeof FigmaNodesDocumentSchema>

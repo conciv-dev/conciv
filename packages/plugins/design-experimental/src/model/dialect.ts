@@ -1,5 +1,6 @@
 import type {Ch, Percent, Ratio, Relation} from '../hints/amount.js'
 import type {Authored, EscapeDeparture, TokenRead} from '../hints/escape.js'
+import type {Binding} from '../hints/amount.js'
 import type {Components} from './paint.js'
 
 export type AuthoredForm = string
@@ -59,7 +60,8 @@ export type IntrinsicValue = Relation | Ratio | Percent | Ch
 export type UnitDeclaration = {readonly name: string; readonly value: string}
 
 export type Resolved =
-  | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm}
+  | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm; readonly binds?: Binding}
+  | {readonly tier: 'bound'; readonly binds: Binding}
   | {readonly tier: 'utility'; readonly className: string}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
   | {readonly tier: 'unit'; readonly multiple: number; readonly declaration: UnitDeclaration}

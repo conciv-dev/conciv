@@ -3,9 +3,17 @@ import type {Ui} from '@conciv/frontend-plugin-api'
 import type {FindingFacts} from '../model/row.js'
 import type {Placed} from '../pairing/geometry.js'
 import type {Drawn, DrawOutput} from './overlay-draw-machine.js'
-import type {OverlayLayer, OverlayRevision, Scene, Standing} from './overlay-rpc.js'
+import {
+  readDesignNode,
+  readPairedNode,
+  type OverlayLayer,
+  type OverlayRevision,
+  type Scene,
+  type Standing,
+} from './overlay-rpc.js'
 import {EVERY_LAYER, setLayer, type OverlayHeld, type StandingHeld} from './overlay-state.js'
 import {LAYER_LABEL, LAYER_TONES} from './overlay-tones.js'
+import {fellBackSaid} from './overlay-unvoted.js'
 
 export type PanelDeps = {
   readonly ui: Ui
@@ -61,28 +69,28 @@ const standingSaid = (standing: Standing): string => (standing.stands === 'unmov
 
 const SCALE_DIGITS = 2
 
-const ANCHORED = 'rests on the page element that anchors the design'
+const ON_PARTNERS = 'each drawn at the size the element it is paired with is drawn at, read from that pair alone'
 
-const UNSCALED =
-  'the scale vote did not clear, so each design box is drawn at the size the design states for it, on the page element it is paired with'
+const PLACES_NOTHING =
+  'and the pairs voted a scale that places nothing, the page having built a partner for every design node'
 
-const PROJECTED_ONLY = 'and the vote places only the design nodes the page built no partner for'
+const agreedSaid = (placed: Placed): string =>
+  `${String(placed.sizing.voted)} of ${String(placed.sizing.of)} pairs agreeing on a scale and ${String(placed.shift.voted)} of ${String(placed.shift.of)} on where the design canvas sits`
 
-const fellBackSaid = (placed: Placed): string | null => {
-  if (!placed.sizing.took) return `${UNSCALED}, ${PROJECTED_ONLY}`
-  if (!placed.shift.took) return `the offset vote did not clear, so a projected box ${ANCHORED}, ${PROJECTED_ONLY}`
-  return null
+const projectedSaid = (input: {readonly placed: Placed; readonly drawn: DrawOutput}): string => {
+  const {drawn, placed} = input
+  if (drawn.projected === NONE) return PLACES_NOTHING
+  return `and the ${String(drawn.projected)} the page built no partner for are drawn from the pairs as a whole, at ×${drawn.projectedScale.toFixed(SCALE_DIGITS)} of the size the design states, with ${agreedSaid(placed)}`
 }
 
 const placedSaid = (input: {readonly placed: Placed; readonly drawn: DrawOutput}): string => {
-  const {drawn, placed} = input
-  const said = `design drawn at ×${drawn.statedScale.toFixed(SCALE_DIGITS)} of the size it states · scale voted by ${String(placed.sizing.voted)} of ${String(placed.sizing.of)} pairs at ×${placed.placing.scale.toFixed(SCALE_DIGITS)}, offset by ${String(placed.shift.voted)} of ${String(placed.shift.of)}`
-  const fell = fellBackSaid(placed)
+  const said = `${String(input.drawn.placedOnPartners)} design boxes rest on a partner, ${ON_PARTNERS}, ${projectedSaid(input)}`
+  const fell = fellBackSaid(input.placed)
   return fell === null ? said : `${said}, and ${fell}`
 }
 
 const drawnSaid = (drawn: DrawOutput): string =>
-  `${String(drawn.placedOnPartners)} design boxes drawn on the page element each is paired with, ${String(drawn.projected)} projected from the design canvas because the page built no partner for them, and ${String(drawn.departing)} of the paired ones are built at another size than the design states`
+  `${String(drawn.placedOnPartners)} design boxes drawn on the page element each is paired with, ${String(drawn.projected)} projected from the design canvas because the page built no partner for them, and ${String(drawn.departing)} of the paired ones are built to other proportions than the design states, so a box sized to its element's width does not reach that element's height`
 
 const collapsedSaid = (collapsed: DrawOutput['collapsed']): string =>
   `${String(collapsed.nodes.length)} design frames paint nothing and position nothing, so no box is drawn for them and their children carry the picture; ${String(collapsed.paints)} are drawn because they paint something and ${String(collapsed.positions)} because they state the padding, gap, wrap or alignment their children lay out by`
@@ -274,17 +282,21 @@ function Pinned(props: {readonly deps: PanelDeps}): JSX.Element {
               </For>
             </div>
           </Show>
-          <Show when={drawn().node.states !== null}>
-            <div class={ROW}>
-              <span class="color-faint shrink-0">states</span>
-              <span class="color-base">{drawn().node.states}</span>
-            </div>
+          <Show when={readDesignNode(drawn().node)?.states ?? null}>
+            {(states) => (
+              <div class={ROW}>
+                <span class="color-faint shrink-0">states</span>
+                <span class="color-base">{states()}</span>
+              </div>
+            )}
           </Show>
-          <Show when={drawn().node.state !== null}>
-            <div class={ROW}>
-              <span class="color-faint shrink-0">pair</span>
-              <span class="color-base">{`${drawn().node.state} · ${drawn().node.reason ?? 'no reason recorded'}`}</span>
-            </div>
+          <Show when={readPairedNode(drawn().node)?.state ?? null}>
+            {(state) => (
+              <div class={ROW}>
+                <span class="color-faint shrink-0">pair</span>
+                <span class="color-base">{`${state()} · ${drawn().node.reason ?? 'no reason recorded'}`}</span>
+              </div>
+            )}
           </Show>
           <Show
             when={findings().length > 0}

@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {DESIGN_RUNGS} from '../model/rung.js'
 
 const RAW_LENGTH = /(^|[^a-z0-9.])(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?(px|pt|pc|in|cm|mm|q|rem|rlh)\b/i
 
@@ -6,19 +7,40 @@ const carriesNoRawLength = (named: {as: string}) => !RAW_LENGTH.test(named.as)
 
 const writesNoRawLength = (written: {utility: string}) => !RAW_LENGTH.test(written.utility)
 
+const BindingSchema = z.strictObject({
+  rung: z.enum(DESIGN_RUNGS),
+  name: z.string().trim().min(1),
+})
+
+export type Binding = z.infer<typeof BindingSchema>
+
 const NamedTokenSchema = z
-  .strictObject({token: z.string().trim().min(1), as: z.string().trim().min(1)})
+  .strictObject({
+    token: z.string().trim().min(1),
+    as: z.string().trim().min(1),
+    binds: BindingSchema.optional(),
+  })
   .refine(carriesNoRawLength, 'a token the project names carries no absolute length in its authored form')
 
 const WrittenUtilitySchema = z
-  .strictObject({utility: z.string().trim().min(1)})
+  .strictObject({utility: z.string().trim().min(1), binds: BindingSchema.optional()})
   .refine(writesNoRawLength, 'a utility the project writes carries no absolute length in its class name')
 
-export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema])
+const BoundNameSchema = z.strictObject({binds: BindingSchema})
+
+export type BoundName = z.infer<typeof BoundNameSchema>
+
+export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema, BoundNameSchema])
 
 export type Token = z.infer<typeof TokenSchema>
 
-export const authoredAs = (token: Token): string => ('utility' in token ? token.utility : token.as)
+export const namesOnlyWhatTheDesignBinds = (token: Token): token is BoundName =>
+  !('utility' in token) && !('as' in token)
+
+export const authoredAs = (token: Token): string => {
+  if (namesOnlyWhatTheDesignBinds(token)) return token.binds.name
+  return 'utility' in token ? token.utility : token.as
+}
 
 export const statesNoRawLength = (token: Token): boolean => !RAW_LENGTH.test(authoredAs(token))
 

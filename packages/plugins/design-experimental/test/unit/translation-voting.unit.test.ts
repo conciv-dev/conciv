@@ -129,7 +129,12 @@ describe('the offset a page and a design share', () => {
       edges: readonly {readonly left: {readonly key: string}; readonly right: {readonly key: string}}[],
     ) => edges.map((edge) => `${edge.left.key}->${edge.right.key}`).toSorted()
 
-    const ballot = (deltas: readonly Shift[]) => ({deltas, bin: MEASURED_TOLERANCES.lengthPx, from: {x: 0, y: 0}})
+    const ballot = (deltas: readonly Shift[]) => ({
+      deltas,
+      voters: deltas.length,
+      bin: MEASURED_TOLERANCES.lengthPx,
+      from: {x: 0, y: 0},
+    })
     const banner: readonly Shift[] = [
       {x: 0, y: BANNER},
       {x: 0, y: BANNER},
@@ -148,10 +153,80 @@ describe('the offset a page and a design share', () => {
       {x: 0, y: BANNER},
     ]
 
-    expect(votedOffset(ballot(flat))).toEqual({shift: {x: 0, y: 0}, voted: 1, against: 1, of: 3, took: false})
+    expect(votedOffset(ballot(flat))).toEqual({
+      shift: {x: 0, y: 0},
+      voted: 1,
+      against: 1,
+      of: 3,
+      voters: 3,
+      took: false,
+      unvoted: 'too-few-votes',
+    })
     expect(modalOffset(ballot(flat)).took).toBe(true)
     expect(votedOffset(ballot([])).took).toBe(false)
+    expect(votedOffset(ballot([])).unvoted).toBe('no-deltas')
     expect(modalOffset(ballot([])).took).toBe(false)
+
+    const STRAY_APART = 4
+
+    const SETTLED = 97
+
+    const RUNNER_UP = 10
+
+    const PLURALITY = 18
+
+    const MAJORITY = 60
+
+    const scatter = (input: {readonly voted: number; readonly against: number}): readonly Shift[] => [
+      ...Array.from({length: input.voted}, () => ({x: 0, y: BANNER})),
+      ...Array.from({length: input.against}, () => ({x: 0, y: APART})),
+      ...Array.from({length: SETTLED - input.voted - input.against}, (_, at) => ({
+        x: (at + 1) * STRAY_APART,
+        y: 0,
+      })),
+    ]
+
+    const plurality = votedOffset(ballot(scatter({voted: PLURALITY, against: RUNNER_UP})))
+
+    expect(plurality.voted, 'the ballot that shipped the x3.48 overlay').toBe(PLURALITY)
+    expect(plurality.of).toBe(SETTLED)
+    expect(
+      plurality.took,
+      'a mode outvoted by the rest of the page is not a vote, however many absolute ballots it holds',
+    ).toBe(false)
+    expect(plurality.unvoted).toBe('outvoted-by-the-rest')
+    expect(plurality.shift, 'and the frame stays where the page put it').toEqual({x: 0, y: 0})
+
+    const majority = votedOffset(ballot(scatter({voted: MAJORITY, against: RUNNER_UP})))
+
+    expect(
+      majority.took,
+      'a majority of the same population still clears, so the bar refuses evidence not everything',
+    ).toBe(true)
+    expect(majority.unvoted).toBeNull()
+    expect(majority.shift).toEqual({x: 0, y: BANNER})
+
+    const standing: readonly Shift[] = [
+      {x: 0, y: 0},
+      {x: 0, y: 0},
+      {x: 0, y: 0},
+      {x: 0, y: APART},
+    ]
+    const stood = votedOffset(ballot(standing))
+
+    expect(stood.shift, 'a vote can clear on the frame the page already had').toEqual({x: 0, y: 0})
+    expect(stood.took).toBe(true)
+    expect(
+      stood.unvoted,
+      'and that is a different fact from no vote clearing, though both shifts read as from',
+    ).toBeNull()
+
+    const folded = foldFraming([modalOffset, votedOffset])(ballot(flat))
+
+    expect(folded.took, 'a later stage declining does not unsay the shift an earlier one voted').toBe(true)
+    expect(folded.shift).toEqual(modalOffset(ballot(flat)).shift)
+    expect(folded.unvoted).toBeNull()
+    expect(foldFraming([])(ballot(flat)).unvoted, 'and a composition with no framing says so').toBe('no-framing')
 
     const unshifted = await Effect.runPromise(pairWith({stage: null, offset: BANNER}))
     const shifted = await Effect.runPromise(pairWith({stage: VOTED_OFFSET, offset: BANNER}))
@@ -268,6 +343,7 @@ describe('the registration a design and a page at another width share', () => {
     })
 
     expect(scattered.sizing.took, 'two pairs never clear the three a vote needs').toBe(false)
+    expect(scattered.sizing.unvoted).toBe('too-few-votes')
     expect(scattered.placing, 'so the design rests on the element that anchors it').toEqual(from)
 
     const band = (width: number, to: number) => ({width, from: width, to, fromEdge: 'range', toEdge: 'range'}) as const

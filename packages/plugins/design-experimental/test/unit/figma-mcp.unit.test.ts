@@ -400,12 +400,15 @@ describe('the payloads Figma itself answers with', () => {
         'every text node the metadata states is counted as one, because what the door could not read is said as a share of them',
       ).toBe(21)
 
-      expect(design.tree.unread?.map((said) => said.how)).toEqual(['uncarried', 'unspoken', 'unspoken'])
+      expect(
+        design.tree.unread?.map((said) => said.how),
+        'this door states two facts it carries for no node at all and two it carries for some nodes and not for others, in that order',
+      ).toEqual(['uncarried', 'uncarried', 'unspoken', 'unspoken'])
 
-      const [uncarried, unspoken] = design.tree.unread ?? []
+      const [unexpressed, unnamed, unspoken, unsized] = design.tree.unread ?? []
 
       expect(
-        uncarried?.facts,
+        unexpressed?.facts,
         'the facts this door writes no class for anywhere are stated once for the design, not once per node',
       ).toEqual(['opacity', 'reflow', 'constraints'])
       expect({opacity: root.opacity, reflow: root.reflow, constraints: root.constraints}).toEqual({
@@ -414,10 +417,20 @@ describe('the payloads Figma itself answers with', () => {
         constraints: null,
       })
       expect(
+        unnamed?.facts,
+        'the names this door reads are the one fact it states separately, because the defs table it reads them from names no owning node, so which style a node was given is unreadable here and the REST door reads it',
+      ).toEqual(['tokens'])
+      expect(unnamed?.reason).toContain('the REST API reads the style a node was given')
+      expect(
         unspoken?.how === 'unspoken' && unspoken.nodes,
         'the text nodes whose words it could not read are named, so a reader knows which ones state a type and no words',
       ).toContain('2785:1723')
       expect(unspoken?.reason).toContain('of this design and the words of')
+      expect(
+        unsized?.facts,
+        'the growth word it writes on some nodes and not on others is said of those nodes, so a node that states no growth is not read as one that grows at a fixed size',
+      ).toEqual(['sizing'])
+      expect(unsized?.how === 'unspoken' && unsized.nodes.length).toBe(design.absence.withoutSizing)
     })
   })
   describe('the node the Figma MCP door will carry into a script', () => {
