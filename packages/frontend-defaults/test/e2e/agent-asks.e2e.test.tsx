@@ -25,7 +25,7 @@ describe('the agent asks for permission', () => {
     const bar = screen.getByRole('toolbar', {name: 'Session status'})
     expect(within(bar).getByRole('status')).toHaveTextContent('WAITING')
     expect(screen.queryByRole('status', {name: 'Agent activity'})).not.toBeInTheDocument()
-    await user.click(within(ask).getByRole('button', {name: 'Allow once'}))
+    await page.getByRole('group', {name: 'Permission request'}).getByRole('button', {name: 'Allow once'}).click()
     expect(await screen.findByText('Main is shipped')).toBeVisible()
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
   })
