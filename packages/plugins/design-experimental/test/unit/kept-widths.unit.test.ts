@@ -1,0 +1,103 @@
+import {describe, expect, it} from 'vitest'
+import type {Hint} from '../../src/hints/hint.js'
+import type {Delta} from '../../src/model/check.js'
+import type {Edge} from '../../src/model/edge.js'
+import type {Revision} from '../../src/model/mapping.js'
+import type {WidthRun} from '../../src/page/intervals.js'
+import {findingWrites} from '../../src/store/findings.js'
+import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
+import type {Looked} from '../../src/tools/schemas.js'
+
+describe('a width a check read is a width the store keeps', () => {
+  const ROUTE = '/pricing'
+
+  const REVISION: Revision = '9'
+
+  const REGION = '2547:18348'
+
+  const DESIGN = '408:1243'
+
+  const PAGE = '18'
+
+  const INTERVAL: WidthRun = {from: 360, to: 1920, fromEdge: 'range', toEdge: 'range'}
+
+  const NARROW = 768
+
+  const WIDE = 1440
+
+  const FILED = {target: 1, revision: 9, region: REGION, at: 1_700_000_000}
+
+  const TOOK_NO_SHOT: Looked = {
+    page: null,
+    design: null,
+    compared: null,
+    differences: [],
+    unattributed: [],
+    pairs: [],
+    sides: [],
+    unread: [{level: 'shot', at: null, reason: 'this run compared no pictures'}],
+  }
+
+  const pair: Edge = {
+    kind: 'fom-dom',
+    left: {model: 'fom', key: DESIGN},
+    right: {model: 'dom', key: PAGE},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  }
+
+  const hint: Hint = {
+    kind: 'text',
+    target: {model: 'dom', key: PAGE},
+    design: {model: 'fom', key: DESIGN},
+    says: 'Save',
+    renders: 'Submit',
+    difference: 'different-words',
+  }
+
+  const departs: Delta = {
+    pair,
+    address: {names: 'node', node: {model: 'dom', key: PAGE}},
+    hint,
+    stands: 'confident',
+    honoured: 'violated',
+    observed: 'Submit',
+    commonRegion: {model: 'fom', key: DESIGN},
+    expectedByChance: 0.25,
+  }
+
+  const writtenAt = (widths: readonly number[]) =>
+    findingWrites({
+      filed: FILED,
+      readings: groupedByCause(
+        readEveryReading({
+          route: ROUTE,
+          revision: REVISION,
+          region: REGION,
+          intervals: widths.map((width) => ({interval: INTERVAL, width, hints: [hint], deltas: [departs]})),
+          pairs: [pair],
+          named: [],
+          places: [],
+          pixels: TOOK_NO_SHOT,
+          dom: null,
+        }),
+      ),
+    })
+
+  it('keeps both widths of a statement read twice inside one structural interval, and reports nothing dropped', () => {
+    const written = writtenAt([NARROW, WIDE])
+
+    expect(
+      written.rows.map((row) => [row.widthFrom, row.widthTo, row.widths]),
+      'two requested widths inside one interval are two measurements of one statement, so the row the store keeps names both of them',
+    ).toEqual([[360, 1920, [NARROW, WIDE]]])
+    expect(
+      written.repeated,
+      'a reading joined into the row before it lost no measurement, so it is not counted as a reading the write kept the first of',
+    ).toBe(0)
+  })
+})

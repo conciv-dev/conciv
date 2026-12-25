@@ -14,6 +14,8 @@ import {widgetStarterPath} from './core/widget-module.js'
 import {startHostLog} from './core/host-log.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
+const STYLESHEET = /\.css(?:$|[?#])/
+
 const STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
 
 function createStateDirNow(stateDir: string): void {
@@ -166,6 +168,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
 
     const [vite, serverGate] = makeViteHook(options, builtins)
     const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
+    const engineHooks = makePluginBundlerHooks(vite.api.engine)
     return [
       {
         name: 'conciv',
@@ -181,7 +184,19 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         transformInclude: claims,
         loadInclude: claims,
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
-        vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
+        vite: {
+          apply: 'serve',
+          enforce: 'pre',
+          ...engineHooks,
+          transform: {filter: {id: {exclude: STYLESHEET}}, handler: engineHooks.transform},
+        },
+      },
+      {
+        name: 'conciv:styles',
+        vite: {
+          apply: 'serve',
+          transform: {filter: {id: {include: STYLESHEET}}, handler: engineHooks.transform},
+        },
       },
       {name: 'conciv:server-gate', vite: serverGate},
     ]

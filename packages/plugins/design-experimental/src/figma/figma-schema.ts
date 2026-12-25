@@ -1,0 +1,133 @@
+import {z} from 'zod'
+import {ReflowStatementSchema} from '../model/nodes.js'
+
+const Finite = z.number().finite()
+
+const FigmaColorSchema = z.object({r: Finite, g: Finite, b: Finite, a: Finite.optional()})
+
+export type FigmaColor = z.infer<typeof FigmaColorSchema>
+
+const FigmaPointSchema = z.object({x: Finite, y: Finite})
+
+const FigmaPaintSchema = z.object({
+  type: z.string(),
+  visible: z.boolean().optional(),
+  color: FigmaColorSchema.optional(),
+  opacity: Finite.optional(),
+  imageRef: z.string().optional(),
+  scaleMode: z.string().optional(),
+  gradientStops: z.array(z.object({color: FigmaColorSchema, position: Finite})).optional(),
+  gradientHandlePositions: z.array(FigmaPointSchema).optional(),
+})
+
+export type FigmaPaint = z.infer<typeof FigmaPaintSchema>
+
+const FigmaStrokeWeightsSchema = z.object({
+  top: Finite.optional(),
+  right: Finite.optional(),
+  bottom: Finite.optional(),
+  left: Finite.optional(),
+})
+
+const FigmaEffectSchema = z.object({
+  type: z.string(),
+  visible: z.boolean().optional(),
+  radius: Finite.optional(),
+  spread: Finite.optional(),
+  color: FigmaColorSchema.optional(),
+  offset: FigmaPointSchema.optional(),
+})
+
+export type FigmaEffect = z.infer<typeof FigmaEffectSchema>
+
+const FigmaBoundsSchema = z.object({x: Finite, y: Finite, width: Finite, height: Finite})
+
+export type FigmaBounds = z.infer<typeof FigmaBoundsSchema>
+
+const FigmaStyleSchema = z.object({
+  fontFamily: z.string().optional(),
+  fontSize: Finite.optional(),
+  fontWeight: Finite.optional(),
+  lineHeightPx: Finite.optional(),
+  lineHeightUnit: z.string().optional(),
+  letterSpacing: Finite.optional(),
+  textCase: z.string().optional(),
+})
+
+export type FigmaStyle = z.infer<typeof FigmaStyleSchema>
+
+const FigmaAliasSchema = z.object({id: z.string(), name: z.string().optional()})
+
+export type FigmaAlias = z.infer<typeof FigmaAliasSchema>
+
+const FigmaBoundSchema = z.union([FigmaAliasSchema, z.array(FigmaAliasSchema), z.record(z.string(), FigmaAliasSchema)])
+
+export type FigmaBound = z.infer<typeof FigmaBoundSchema>
+
+export const boundAliases = (bound: FigmaBound): readonly FigmaAlias[] => {
+  const many = z.array(FigmaAliasSchema).safeParse(bound)
+  if (many.success) return many.data
+  const one = FigmaAliasSchema.safeParse(bound)
+  if (one.success) return [one.data]
+  const keyed = z.record(z.string(), FigmaAliasSchema).safeParse(bound)
+  return keyed.success ? Object.values(keyed.data) : []
+}
+
+const FigmaNodeSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  type: z.string(),
+  visible: z.boolean().optional(),
+  absoluteBoundingBox: FigmaBoundsSchema.nullish(),
+  clipsContent: z.boolean().optional(),
+  cornerRadius: Finite.optional(),
+  rectangleCornerRadii: z.array(Finite).optional(),
+  characters: z.string().optional(),
+  style: FigmaStyleSchema.optional(),
+  fills: z.array(FigmaPaintSchema).optional(),
+  strokes: z.array(FigmaPaintSchema).optional(),
+  strokeWeight: Finite.optional(),
+  strokeAlign: z.string().optional(),
+  individualStrokeWeights: FigmaStrokeWeightsSchema.optional(),
+  effects: z.array(FigmaEffectSchema).optional(),
+  opacity: Finite.optional(),
+  layoutMode: z.string().optional(),
+  reflow: ReflowStatementSchema.optional(),
+  layoutWrap: z.string().optional(),
+  itemSpacing: Finite.optional(),
+  paddingTop: Finite.optional(),
+  paddingRight: Finite.optional(),
+  paddingBottom: Finite.optional(),
+  paddingLeft: Finite.optional(),
+  counterAxisAlignItems: z.string().optional(),
+  primaryAxisAlignItems: z.string().optional(),
+  layoutSizingHorizontal: z.string().optional(),
+  layoutSizingVertical: z.string().optional(),
+  layoutGrow: Finite.optional(),
+  constraints: z.object({horizontal: z.string().optional(), vertical: z.string().optional()}).optional(),
+  componentProperties: z.record(z.string(), z.object({value: z.unknown()})).optional(),
+  boundVariables: z.record(z.string(), FigmaBoundSchema).optional(),
+  get children() {
+    return z.array(FigmaNodeSchema).optional()
+  },
+})
+
+export type FigmaNode = z.infer<typeof FigmaNodeSchema>
+
+export const FigmaNodesDocumentSchema = z.object({
+  nodes: z.record(z.string(), z.object({document: FigmaNodeSchema}).nullable()),
+})
+
+export type FigmaNodesDocument = z.infer<typeof FigmaNodesDocumentSchema>
+
+export const FigmaFailureSchema = z.object({err: z.string().optional(), message: z.string().optional()})
+
+export const FigmaVersionSchema = z.object({version: z.string().optional()})
+
+export const FigmaImagesSchema = z.object({
+  err: z
+    .string()
+    .nullish()
+    .transform((said) => said ?? null),
+  images: z.record(z.string(), z.string().nullable()),
+})
