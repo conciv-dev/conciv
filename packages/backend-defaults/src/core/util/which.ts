@@ -1,4 +1,5 @@
-import {attempt} from '@conciv/backend-app-api/util/attempt'
+import {EvlogError} from 'evlog'
+import {causeFrom, engineErrors} from '@conciv/errors'
 import whichPackage from 'which'
 import path from 'path'
 import {Effect, FileSystem, Option} from 'effect'
@@ -6,13 +7,16 @@ import {Effect, FileSystem, Option} from 'effect'
 export const which = Effect.fn('which')(function* (command: string, env?: NodeJS.ProcessEnv, bin?: string) {
   const base = env?.PATH ?? env?.Path ?? process.env.PATH ?? process.env.Path ?? ''
   const full = base && bin ? base + path.delimiter + bin : base || bin
-  const found = yield* attempt('locate the executable', () =>
-    whichPackage(command, {
-      nothrow: true,
-      path: full,
-      pathExt: env?.PATHEXT ?? env?.PathExt ?? process.env.PATHEXT ?? process.env.PathExt,
-    }),
-  )
+  const found = yield* Effect.tryPromise({
+    try: () =>
+      whichPackage(command, {
+        nothrow: true,
+        path: full,
+        pathExt: env?.PATHEXT ?? env?.PathExt ?? process.env.PATHEXT ?? process.env.PathExt,
+      }),
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.EXECUTABLE_LOOKUP_FAILED(causeFrom(cause)),
+  })
   return found ?? (yield* appExecutionAlias(command, full))
 })
 

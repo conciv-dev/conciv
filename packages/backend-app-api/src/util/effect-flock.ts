@@ -1,8 +1,7 @@
-import {attempt} from './attempt.js'
 import {Hex} from 'effect/encoding'
 import {Context, Effect, Function, Layer, Option, Path, Schedule, Schema} from 'effect'
-import type {EvlogError} from 'evlog'
-import {causeFrom, filesystemErrors} from '@conciv/errors'
+import {EvlogError} from 'evlog'
+import {causeFrom, engineErrors, filesystemErrors} from '@conciv/errors'
 import type {FileSystem, Scope} from 'effect'
 import type {PlatformError} from 'effect/PlatformError'
 import {FSUtil} from './fs-util.js'
@@ -59,7 +58,11 @@ export namespace EffectFlock {
   const isNotAcquired = (error: EvlogError) => error.code === filesystemErrors.LOCK_NOT_ACQUIRED.code
 
   const sha1 = (key: string) =>
-    attempt('derive a lock filename', () => crypto.subtle.digest('SHA-1', new TextEncoder().encode(key)))
+    Effect.tryPromise({
+      try: () => crypto.subtle.digest('SHA-1', new TextEncoder().encode(key)),
+      catch: (cause: unknown) =>
+        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.LOCK_NAME_FAILED(causeFrom(cause)),
+    })
 
   const isPathGone = (e: PlatformError) => e.reason._tag === 'NotFound' || e.reason._tag === 'Unknown'
 

@@ -1,6 +1,6 @@
+import {causeFrom, engineErrors} from '@conciv/errors'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Effect, FileSystem} from 'effect'
-import {operationFailed} from '@conciv/backend-app-api/util/attempt'
 import {Log} from '@internal/log'
 import {dirname, join, resolve} from 'node:path'
 import {z} from 'zod'
@@ -40,7 +40,9 @@ const readText = Effect.fn('core.project.readText')(function* (path: string) {
       (error) => AbsentFileSchema.safeParse(error.reason.cause).success,
       () => Effect.succeed(null),
     ),
-    Effect.mapError((error) => operationFailed('read project metadata')(error.reason.cause ?? error)),
+    Effect.mapError((error) =>
+      ((cause: unknown) => engineErrors.PROJECT_READ_FAILED(causeFrom(cause)))(error.reason.cause ?? error),
+    ),
   )
 })
 
@@ -49,7 +51,7 @@ const projectName = Effect.fn('core.project.name')(function* (root: string) {
   if (text === null) return null
   return yield* Effect.try({
     try: () => PackageNameSchema.safeParse(JSON.parse(text)).data?.name ?? null,
-    catch: operationFailed('parse the project package metadata'),
+    catch: (cause: unknown) => engineErrors.PROJECT_PARSE_FAILED(causeFrom(cause)),
   }).pipe(
     Effect.catch((cause) =>
       Log.warn('The project package file could not be parsed, omitting its name', {cause}).pipe(Effect.as(null)),

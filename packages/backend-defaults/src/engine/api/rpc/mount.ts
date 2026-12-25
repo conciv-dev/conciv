@@ -30,7 +30,7 @@ import {resolveCaller} from '../call-session.js'
 import type {McpVars} from '../mcp.js'
 import type {ProjectDeps} from '../../lib/project.js'
 import {Context, Effect, Option, type ManagedRuntime} from 'effect'
-import type {AuditableLogger, EvlogError, RequestLogger} from 'evlog'
+import {EvlogError, type AuditableLogger, type RequestLogger} from 'evlog'
 import type * as Tab from '@conciv/backend-app-api/core/tab'
 import type * as Job from '@conciv/backend-app-api/core/job'
 import type * as History from '../../../core/history/history.js'
@@ -62,9 +62,8 @@ import type {PersistentPtys} from '../../pty/persistent-ptys.js'
 import type {EngineRuntime} from '../../lib/logging.js'
 import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
-import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 export type EngineServices =
   | Tool.Interface
@@ -198,7 +197,11 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
 
 const callerShown = Effect.fn('core.rpc.callerShown')(function* ({socket}: RpcContext) {
   if (!socket) return null
-  return yield* attempt('wait for tab registration', () => socket.settled())
+  return yield* Effect.tryPromise({
+    try: () => socket.settled(),
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.TAB_REGISTRATION_FAILED(causeFrom(cause)),
+  })
 })
 
 export function callerPage(context: RpcContext) {
@@ -225,9 +228,11 @@ export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<S
             fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
           }),
         )
-      return attempt('open the caller session', () =>
-        resolveCaller(deps.code, {session: sessionId, nativeId: headerNativeId(context), hub}).open(),
-      )
+      return Effect.tryPromise({
+        try: () => resolveCaller(deps.code, {session: sessionId, nativeId: headerNativeId(context), hub}).open(),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.CALLER_SESSION_FAILED(causeFrom(cause)),
+      })
     }),
   )
 }
@@ -338,7 +343,11 @@ function outsideRefusal(procedure: string): string | null {
 
 function refuseOutside(deps: RpcDeps, client: string | null, procedure: string): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const disconnected = yield* attempt('check the hub connection', () => deps.hub.refusal(client))
+    const disconnected = yield* Effect.tryPromise({
+      try: () => deps.hub.refusal(client),
+      catch: (cause: unknown) =>
+        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.HUB_CHECK_FAILED(causeFrom(cause)),
+    })
     if (disconnected !== null) return yield* approvalDenied(disconnected)
     const refused = outsideRefusal(procedure)
     if (refused !== null) return yield* approvalDenied(refused)
@@ -353,9 +362,18 @@ function admitHubCaller(
   if (hub === null) return Effect.void
   return Effect.gen(function* () {
     const refusal =
-      (yield* attempt('admit the outside call', (signal) =>
-        deps.admitOutside(call.session, {client: hub.client, browserTabId: call.browserTabId}, signal),
-      )) ?? (yield* attempt('check the hub connection', () => deps.hub.refusal(hub.client)))
+      (yield* Effect.tryPromise({
+        try: (signal) => deps.admitOutside(call.session, {client: hub.client, browserTabId: call.browserTabId}, signal),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code
+            ? cause
+            : engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause)),
+      })) ??
+      (yield* Effect.tryPromise({
+        try: () => deps.hub.refusal(hub.client),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.HUB_CHECK_FAILED(causeFrom(cause)),
+      }))
     if (refusal !== null) return yield* approvalDenied(refusal)
   })
 }

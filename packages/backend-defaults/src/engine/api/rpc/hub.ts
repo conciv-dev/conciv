@@ -1,4 +1,4 @@
-import {operationFailed} from '@conciv/backend-app-api/util/attempt'
+import {causeFrom, engineErrors} from '@conciv/errors'
 import {homedir} from 'node:os'
 import type {EvlogError} from 'evlog'
 import {Config, Deferred, Effect} from 'effect'
@@ -66,7 +66,7 @@ export function createHubInstaller(
         },
         (error: unknown) => {
           Deferred.doneUnsafe(exited, Effect.void)
-          resume(Effect.fail(operationFailed('refresh hub connections')(error)))
+          resume(Effect.fail(((cause: unknown) => engineErrors.HUB_REFRESH_FAILED(causeFrom(cause)))(error)))
         },
       )
       return Deferred.await(exited)

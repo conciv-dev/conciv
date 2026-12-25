@@ -1,3 +1,4 @@
+import {EvlogError} from 'evlog'
 import {randomInt, timingSafeEqual} from 'node:crypto'
 import {handlerGen} from '@orpc/effect'
 import {unwatchFile, watchFile} from 'node:fs'
@@ -22,10 +23,9 @@ import {WIDGET_PAGE_PATH} from './api/widget-page.js'
 import {os} from './api/rpc/mount.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import type {EngineRuntime} from './lib/logging.js'
-import {engineErrors} from '@conciv/errors'
+import {causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {promiseInUnit} from '@internal/log/server'
-import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
   '/rpc/auth/trust',
@@ -335,9 +335,11 @@ export function makeAuthRouter(deps: {
             ),
           )
         if (outcome !== 'trusted') return {type: 'refused', reason: outcome}
-        const token = yield* attempt('grant browser access', () =>
-          deps.browsers.grant(describeRequester(context), deps.now()),
-        )
+        const token = yield* Effect.tryPromise({
+          try: () => deps.browsers.grant(describeRequester(context), deps.now()),
+          catch: (cause: unknown) =>
+            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.BROWSER_GRANT_FAILED(causeFrom(cause)),
+        })
         context.socket?.admit(token)
         return {type: 'trusted', token}
       }),

@@ -1,5 +1,5 @@
-import type {EvlogError} from 'evlog'
-import {attempt} from '../../util/attempt.js'
+import {causeFrom, engineErrors} from '@conciv/errors'
+import {EvlogError} from 'evlog'
 import {hasMagic} from 'glob'
 import picomatch from 'picomatch'
 import {FSUtil} from '../../util/fs-util.js'
@@ -325,8 +325,21 @@ function subscribeDirectory(
   const options = bindingOptions(directory, ignore, backend)
   const unsubscribe = lazy(() => native.unsubscribe(directory, callback, options))
   const pending = native.subscribe(directory, callback, options)
-  return attempt('subscribe to filesystem updates', () => pending).pipe(
-    Effect.map(() => ({unsubscribe: attempt('unsubscribe from filesystem updates', unsubscribe), backend})),
+  return Effect.tryPromise({
+    try: () => pending,
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.WATCH_SUBSCRIBE_FAILED(causeFrom(cause)),
+  }).pipe(
+    Effect.map(() => ({
+      unsubscribe: Effect.tryPromise({
+        try: unsubscribe,
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code
+            ? cause
+            : engineErrors.WATCH_UNSUBSCRIBE_FAILED(causeFrom(cause)),
+      }),
+      backend,
+    })),
     Effect.onInterrupt(() =>
       Effect.sync(() => {
         pending

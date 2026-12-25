@@ -1,4 +1,4 @@
-import {operationFailed} from '@conciv/backend-app-api/util/attempt'
+import {causeFrom, engineErrors} from '@conciv/errors'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {Effect, FileSystem, Layer} from 'effect'
 import {DatabaseSync} from 'node:sqlite'
@@ -41,7 +41,7 @@ const restrictToOwner = Effect.fn('core.database.restrictToOwner')(function* (
   filename: string,
 ) {
   if (process.platform === 'win32') return
-  const failed = operationFailed('restrict database permissions')
+  const failed = (cause: unknown) => engineErrors.DATABASE_MODE_FAILED(causeFrom(cause))
   yield* Effect.try({try: () => new DatabaseSync(filename).close(), catch: failed})
   yield* fs.chmod(filename, 0o600).pipe(Effect.mapError(failed))
   yield* Effect.forEach(

@@ -15,7 +15,7 @@ import type * as Job from '@conciv/backend-app-api/core/job'
 import {causeFrom, engineErrors, sessionErrors} from '@conciv/errors'
 import {RunsListInput} from '@conciv/protocol'
 import {z} from 'zod'
-import type {EvlogError} from 'evlog'
+import {EvlogError} from 'evlog'
 import {listRuns} from '../../stores.js'
 import {SessionInbox, SessionSynthetic} from '../../index.js'
 import * as Model from '@conciv/protocol/schema/model'
@@ -27,7 +27,6 @@ import {createChatSession, deleteSession, renameSession} from '../sessions/sessi
 import type {createSessionSearch} from '../sessions/session-search.js'
 import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
 import type {CoreRuntime} from './scope-types.js'
-import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 type SessionKeyDeps = {
   chat: ChatContext
@@ -144,7 +143,12 @@ const describeCreated = Effect.fn('core.sessions.describeCreated')(function* (
   const title = given(input.title)
   const metadata = given(input.metadata)
   const permissions = given(input.permissions)
-  if (title !== undefined) yield* attempt('rename the session', () => renameSession(renaming, sessionId, title))
+  if (title !== undefined)
+    yield* Effect.tryPromise({
+      try: () => renameSession(renaming, sessionId, title),
+      catch: (cause: unknown) =>
+        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
+    })
   if (metadata !== undefined) yield* setMetadata(renaming.store, sessionId, metadataSchema.parse(metadata))
   if (permissions !== undefined) yield* setPermissions(renaming.store, sessionId, permissionsSchema.parse(permissions))
 })
@@ -176,7 +180,11 @@ export function provideSessions(started: () => SessionKeyDeps) {
       const inbox = yield* SessionInbox.Service
       const ids = yield* Identifier.Service
       const synthetic = SessionSynthetic.make({get: found}, inbox, ids, (sessionId) =>
-        attempt('wake the session', () => started().chat.plane.wake(sessionId)),
+        Effect.tryPromise({
+          try: () => started().chat.plane.wake(sessionId),
+          catch: (cause: unknown) =>
+            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_WAKE_FAILED(causeFrom(cause)),
+        }),
       )
       return Session.Service.of({
         get,
@@ -185,11 +193,9 @@ export function provideSessions(started: () => SessionKeyDeps) {
           const cursor = input?.cursor === undefined ? null : yield* readCursor(input.cursor)
           const limit = clamp(Math.trunc(input?.limit ?? DEFAULT_PAGE_SIZE), 1, MAX_PAGE_SIZE)
           const term = input?.search?.trim() ?? ''
-          const page = yield* attempt('list sessions', () =>
-            term === ''
-              ? listedSessionPage(chat, search, {cursor, limit})
-              : searchedSessionPage(chat, search, {cursor, limit, term, everywhere: false}),
-          )
+          const page = yield* term === ''
+            ? listedSessionPage(chat, search, {cursor, limit})
+            : searchedSessionPage(chat, search, {cursor, limit, term, everywhere: false})
           const rows = yield* Effect.forEach(page.sessions, (hit) => rowById(chat.rows, hit.id), {
             concurrency: 'unbounded',
           })
@@ -221,9 +227,13 @@ export function provideSessions(started: () => SessionKeyDeps) {
           found(sessionId).pipe(
             Effect.andThen(() => {
               const {chat, runtime, pluginHost} = started()
-              return attempt('delete the session', () =>
-                deleteSession({store: chat.rows, plane: chat.plane, runtime, pluginHost}, sessionId),
-              )
+              return Effect.tryPromise({
+                try: () => deleteSession({store: chat.rows, plane: chat.plane, runtime, pluginHost}, sessionId),
+                catch: (cause: unknown) =>
+                  EvlogError.isEvlogError(cause) && cause.code
+                    ? cause
+                    : engineErrors.SESSION_DELETE_FAILED(causeFrom(cause)),
+              })
             }),
           ),
         switchAgent: (input) =>
@@ -261,9 +271,13 @@ export function provideSessions(started: () => SessionKeyDeps) {
           found(input.sessionId).pipe(
             Effect.andThen(() => {
               const {chat, search, pluginHost} = started()
-              return attempt('rename the session', () =>
-                renameSession({store: chat.rows, search, pluginHost}, input.sessionId, input.title),
-              )
+              return Effect.tryPromise({
+                try: () => renameSession({store: chat.rows, search, pluginHost}, input.sessionId, input.title),
+                catch: (cause: unknown) =>
+                  EvlogError.isEvlogError(cause) && cause.code
+                    ? cause
+                    : engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
+              })
             }),
             Effect.flatMap((outcome) =>
               outcome === 'missing'
@@ -296,22 +310,36 @@ export function provideSessions(started: () => SessionKeyDeps) {
                 payload: {},
                 delivery: undefined,
               }
-              return attempt('compact the session', () =>
-                started().runtime.forSession(input.sessionId).run.compact(),
-              ).pipe(Effect.as(compaction))
+              return Effect.tryPromise({
+                try: () => started().runtime.forSession(input.sessionId).run.compact(),
+                catch: (cause: unknown) =>
+                  EvlogError.isEvlogError(cause) && cause.code
+                    ? cause
+                    : engineErrors.COMPACTION_FAILED(causeFrom(cause)),
+              }).pipe(Effect.as(compaction))
             }),
           ),
         synthetic,
         wait: (sessionId) =>
           found(sessionId).pipe(
             Effect.andThen(() =>
-              attempt('wait for the session to settle', () => started().chat.plane.settled(sessionId)),
+              Effect.tryPromise({
+                try: () => started().chat.plane.settled(sessionId),
+                catch: (cause: unknown) =>
+                  EvlogError.isEvlogError(cause) && cause.code
+                    ? cause
+                    : engineErrors.SESSION_SETTLE_FAILED({step: 'wait for the session to settle', ...causeFrom(cause)}),
+              }),
             ),
           ),
         interrupt: (sessionId) =>
-          attempt('interrupt the session', () => started().runtime.forSession(sessionId).run.stop()).pipe(
-            Effect.map(({stopped}) => stopped),
-          ),
+          Effect.tryPromise({
+            try: () => started().runtime.forSession(sessionId).run.stop(),
+            catch: (cause: unknown) =>
+              EvlogError.isEvlogError(cause) && cause.code
+                ? cause
+                : engineErrors.RUN_STOP_FAILED({step: 'interrupt the session', ...causeFrom(cause)}),
+          }).pipe(Effect.map(({stopped}) => stopped)),
         runs: {
           list: (input) =>
             parseInput(RunsListInput, input).pipe(Effect.flatMap((parsed) => listRuns(started().chat.db, parsed))),

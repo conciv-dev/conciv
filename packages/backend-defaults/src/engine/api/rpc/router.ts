@@ -2,7 +2,7 @@ import {handlerGen} from '@orpc/effect'
 import {z} from 'zod'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {ORPCError, withEventMeta, type ContractedRouter} from '@orpc/server'
-import type {EvlogError} from 'evlog'
+import {EvlogError} from 'evlog'
 import {asc, eq, sql} from 'drizzle-orm'
 import type {HarnessAdapter} from '@conciv/harness'
 import {drafts, markers} from '../../../db/schema.js'
@@ -62,9 +62,8 @@ import type {Caller} from '@conciv/protocol/schema/tool'
 import {decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
-import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, aiErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
@@ -102,29 +101,45 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
     ),
     hydrate: os.chat.hydrate.handler(
       handlerGen(function* ({input}) {
-        return yield* attempt('load chat history', () =>
-          deps.runtime.forSession(input.sessionId).history.hydrate({limit: input.limit, before: input.before}),
-        )
+        return yield* Effect.tryPromise({
+          try: () =>
+            deps.runtime.forSession(input.sessionId).history.hydrate({limit: input.limit, before: input.before}),
+          catch: (cause: unknown) =>
+            EvlogError.isEvlogError(cause) && cause.code
+              ? cause
+              : engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)}),
+        })
       }),
     ),
     stop: os.chat.stop.handler(
       handlerGen(function* ({input}) {
-        yield* attempt('stop chat runs', () => deps.runtime.forSession(input.sessionId).run.stop(input.runIds))
+        yield* Effect.tryPromise({
+          try: () => deps.runtime.forSession(input.sessionId).run.stop(input.runIds),
+          catch: (cause: unknown) =>
+            EvlogError.isEvlogError(cause) && cause.code
+              ? cause
+              : engineErrors.RUN_STOP_FAILED({step: 'stop chat runs', ...causeFrom(cause)}),
+        })
         return {ok: true}
       }),
     ),
     permissionDecision: os.chat.permissionDecision.handler(
       handlerGen(function* ({input}) {
-        const decided = yield* attempt('record the permission decision', () =>
-          decidePermissionCard(
-            {
-              answer: deps.answerPermission,
-              cancelDead: (sessionId) => deps.chat.plane.cancelDeadAsks(sessionId),
-            },
-            input.sessionId,
-            input,
-          ),
-        )
+        const decided = yield* Effect.tryPromise({
+          try: () =>
+            decidePermissionCard(
+              {
+                answer: deps.answerPermission,
+                cancelDead: (sessionId) => deps.chat.plane.cancelDeadAsks(sessionId),
+              },
+              input.sessionId,
+              input,
+            ),
+          catch: (cause: unknown) =>
+            EvlogError.isEvlogError(cause) && cause.code
+              ? cause
+              : engineErrors.PERMISSION_DECISION_FAILED(causeFrom(cause)),
+        })
         if (!decided) return yield* Effect.fail(engineErrors.UNKNOWN_REQUEST())
         return {ok: true as const}
       }),
@@ -161,9 +176,11 @@ const listCommands = Effect.fn('core.rpc.listCommands')(function* (
   const commands = harness.commands
   if (!commands) return {commands: []}
   const mcpUrl = harness.capabilities.mcp === 'http' ? engineMcpUrl(opts.origin, deps.agentToken) : undefined
-  const list = yield* attempt('list harness commands', () =>
-    commands({cwd: deps.cwd, sessionId: opts.sessionId, mcpUrl}),
-  )
+  const list = yield* Effect.tryPromise({
+    try: () => commands({cwd: deps.cwd, sessionId: opts.sessionId, mcpUrl}),
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.COMMAND_LIST_FAILED(causeFrom(cause)),
+  })
   return {
     commands: list.map((command) => ({
       name: command.name,
@@ -289,7 +306,14 @@ function hubTraced<Value, Failure, Services>(
   if (trace.hub === null) return run
   return Effect.gen(function* () {
     const scope = context.session
-    const mirrored = {threadId: scope.id, live: yield* attempt('check for live runs', () => scope.run.live())}
+    const mirrored = {
+      threadId: scope.id,
+      live: yield* Effect.tryPromise({
+        try: () => scope.run.live(),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.RUN_LOOKUP_FAILED(causeFrom(cause)),
+      }),
+    }
     const mirror = trace.mirror(mirrored, {
       publish: scope.stream.publish,
       record: scope.run.record,
@@ -298,9 +322,15 @@ function hubTraced<Value, Failure, Services>(
     })
     const key = {sessionId: scope.id, callId: trace.callId, running: trace.running}
     const finish = (text: string, ended: CallEnd) =>
-      attempt('finish mirroring the call', () => {
-        void mirror.publish(trace.result(mirrored, text, ended))
-        return mirror.settle()
+      Effect.tryPromise({
+        try: () => {
+          void mirror.publish(trace.result(mirrored, text, ended))
+          return mirror.settle()
+        },
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code
+            ? cause
+            : engineErrors.CALL_MIRROR_FAILED({step: 'finish mirroring the call', ...causeFrom(cause)}),
       })
     const ending = (exit: Exit.Exit<Value, Failure | EvlogError>) => {
       if (Exit.isSuccess(exit)) return finish(cappedText(safeStringify(exit.value)), 'completed')
@@ -308,7 +338,13 @@ function hubTraced<Value, Failure, Services>(
       return finish(failureText(Cause.squash(exit.cause)), 'failed')
     }
     return yield* Effect.uninterruptibleMask((restore) =>
-      attempt('publish the call start', () => mirror.publish(trace.start(mirrored, name, input))).pipe(
+      Effect.tryPromise({
+        try: () => mirror.publish(trace.start(mirrored, name, input)),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code
+            ? cause
+            : engineErrors.CALL_MIRROR_FAILED({step: 'publish the call start', ...causeFrom(cause)}),
+      }).pipe(
         Effect.andThen(restore(deps.code.outsideCalls.run(key, run))),
         Effect.onExit((held) => ending(readHeldExit(held))),
         Effect.flatMap((exit) => exit),
@@ -576,7 +612,13 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       persistentPty: {
         create: os.experimental.persistentPty.create.handler(
           handlerGen(function* ({input, context}) {
-            const created = yield* attempt('create the terminal', () => deps.ptys.create(input, context.callerOrigin))
+            const created = yield* Effect.tryPromise({
+              try: () => deps.ptys.create(input, context.callerOrigin),
+              catch: (cause: unknown) =>
+                EvlogError.isEvlogError(cause) && cause.code
+                  ? cause
+                  : engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause)),
+            })
             if (created === null) return yield* Effect.fail(engineErrors.NO_TTY())
             return created
           }),
@@ -657,7 +699,13 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       tools: os.meta.tools.handler(
         handlerGen(function* ({input}) {
-          return {tools: yield* attempt('list tools', () => deps.tools(input.sessionId))}
+          return {
+            tools: yield* Effect.tryPromise({
+              try: () => deps.tools(input.sessionId),
+              catch: (cause: unknown) =>
+                EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.TOOL_LIST_FAILED(causeFrom(cause)),
+            }),
+          }
         }),
       ),
       project: os.meta.project.handler(
@@ -672,12 +720,22 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       connectHub: os.meta.connectHub.handler(
         handlerGen(function* ({input}) {
-          return yield* attempt('connect the harness', () => deps.hub.connect(input.harness))
+          return yield* Effect.tryPromise({
+            try: () => deps.hub.connect(input.harness),
+            catch: (cause: unknown) =>
+              EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.HUB_CONNECT_FAILED(causeFrom(cause)),
+          })
         }),
       ),
       disconnectHub: os.meta.disconnectHub.handler(
         handlerGen(function* ({input}) {
-          return yield* attempt('disconnect the harness', () => deps.hub.disconnect(input.harness))
+          return yield* Effect.tryPromise({
+            try: () => deps.hub.disconnect(input.harness),
+            catch: (cause: unknown) =>
+              EvlogError.isEvlogError(cause) && cause.code
+                ? cause
+                : engineErrors.HUB_DISCONNECT_FAILED(causeFrom(cause)),
+          })
         }),
       ),
     },

@@ -1,8 +1,8 @@
-import {attempt} from './attempt.js'
+import {unlink, symlink} from 'node:fs/promises'
 import {createHash, randomUUID} from 'node:crypto'
 import {Clock, Effect, Schema, Context, Layer, Option, FileSystem, Path} from 'effect'
 import type {EvlogError} from 'evlog'
-import {causeFrom, filesystemErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, filesystemErrors} from '@conciv/errors'
 import {FSUtil} from './fs-util.js'
 import * as Global from './global.js'
 import {EffectFlock} from './effect-flock.js'
@@ -63,7 +63,11 @@ type Target =
   | {readonly type: 'git'; readonly name?: string; readonly slug: string; readonly mutable: boolean}
 
 const parse = Effect.fn('Npm.parse')(function* (pkg: string): Effect.fn.Return<Target | undefined, EvlogError> {
-  const {default: npa} = yield* attempt('load the npm package parser', () => import('npm-package-arg'))
+  const {default: npa} = yield* Effect.tryPromise({
+    try: () => import('npm-package-arg'),
+    catch: (cause: unknown) =>
+      engineErrors.MODULE_LOAD_FAILED({step: 'load the npm package parser', ...causeFrom(cause)}),
+  })
   try {
     const result = npa(pkg)
     if (result.type === 'git') {
@@ -211,7 +215,10 @@ export const layer = Layer.effect(
     })
     const reify = (input: {dir: string; config?: string; add?: string[]; update?: boolean}) =>
       Effect.gen(function* () {
-        const {Arborist} = yield* attempt('load npm Arborist', () => import('@npmcli/arborist'))
+        const {Arborist} = yield* Effect.tryPromise({
+          try: () => import('@npmcli/arborist'),
+          catch: (cause: unknown) => engineErrors.MODULE_LOAD_FAILED({step: 'load npm Arborist', ...causeFrom(cause)}),
+        })
         const add = input.add ?? []
         const options = {
           ...(yield* NpmConfig.load(input.config ?? input.dir)),
@@ -302,7 +309,6 @@ export const layer = Layer.effect(
       const newest = Number((yield* generations(dir)).at(-1) ?? 0)
       const generation = path.join(dir, String(Math.max(completedAt, newest + 1)))
       if (staged.links.length > 0) {
-        const {unlink, symlink} = yield* attempt('load filesystem operations', () => import('node:fs/promises'))
         yield* Effect.forEach(
           staged.links,
           (link) =>
@@ -367,7 +373,10 @@ export const layer = Layer.effect(
       const name = yield* installedName(pkg, generation ?? root, target)
       const installed = generation ? yield* installedRevision(generation, name, target) : undefined
       if (!installed) return yield* Effect.fail(filesystemErrors.PACKAGE_NOT_INSTALLED({pkg, internal: {dir: root}}))
-      const {manifest, resolve: resolveSpec} = yield* attempt('load pacote', () => import('pacote'))
+      const {manifest, resolve: resolveSpec} = yield* Effect.tryPromise({
+        try: () => import('pacote'),
+        catch: (cause: unknown) => engineErrors.MODULE_LOAD_FAILED({step: 'load pacote', ...causeFrom(cause)}),
+      })
       const options = {
         ...(yield* NpmConfig.load(root)),
         preferOnline: true,

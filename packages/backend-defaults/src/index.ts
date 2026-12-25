@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
 import {Effect} from 'effect'
@@ -114,7 +115,7 @@ export type ChatPlane = {
   driving: (sessionId: SessionId) => boolean
   settled: (sessionId: SessionId) => Promise<void>
   recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
-  running: () => Promise<ReadonlySet<string>>
+  running: () => Effect.Effect<ReadonlySet<string>, EvlogError>
   answerUi: (sessionId: SessionId, toolCallId: string, value: unknown) => boolean
   askUi: (sessionId: SessionId) => Promise<UiAnswer>
   codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>

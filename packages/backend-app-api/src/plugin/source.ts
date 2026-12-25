@@ -1,10 +1,10 @@
+import {causeFrom, engineErrors} from '@conciv/errors'
 import {fileURLToPath} from 'node:url'
 import {Effect, Fiber, FileSystem, Scope} from 'effect'
 import type {EvlogError} from 'evlog'
 import * as Host from '@conciv/backend-plugin-api/host'
 import {Log} from '@internal/log'
 import {Hash} from '../util/hash.js'
-import {operationFailed} from '../util/attempt.js'
 
 type Run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem>) => Fiber.Fiber<A, E>
 type Source = {
@@ -83,6 +83,8 @@ const digest = Effect.fn('PluginModule.digest')(function* (file: string, directo
     : fs.readFile(file).pipe(Effect.map((bytes) => Buffer.from(bytes)))
   return yield* read.pipe(
     Effect.map(Hash.sha256),
-    Effect.mapError((error) => operationFailed('read the plugin source')(error.reason.cause ?? error)),
+    Effect.mapError((error) =>
+      ((cause: unknown) => engineErrors.PLUGIN_SOURCE_FAILED(causeFrom(cause)))(error.reason.cause ?? error),
+    ),
   )
 })

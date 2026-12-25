@@ -1157,13 +1157,347 @@ export declare const driveErrors: import("evlog").ErrorCatalog<"drive", {
   };
 }>;
 export declare const engineErrorEntries: {
-  readonly OPERATION_FAILED: {
+  readonly SESSIONS_NOT_LISTED: {
     readonly status: 500;
-    readonly message: ({ operation }: {
-      operation: string;
+    readonly message: 'the engine could not list sessions';
+    readonly why: 'The session index or a harness history could not supply a page';
+    readonly fix: 'Check the session database and harness history access';
+  };
+  readonly SESSION_READ_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
     }) => string;
-    readonly why: 'an asynchronous engine operation failed before it could return a result';
-    readonly fix: 'check the engine log for the underlying error and verify the operation’s state before retrying';
+    readonly why: 'A stored row could not be queried or decoded';
+    readonly fix: 'Check the session database schema and permissions';
+  };
+  readonly SESSION_CREATE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The session record could not be prepared or inserted';
+    readonly fix: 'Check the database migrations and available disk space';
+  };
+  readonly NATIVE_CLAIM_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not claim the native session';
+    readonly why: 'The store rejected the link between the native thread and its owner';
+    readonly fix: 'Check the thread identifier and session ownership records';
+  };
+  readonly SESSION_RESTORE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not restore the session';
+    readonly why: 'The store could not clear the deletion marker';
+    readonly fix: 'Check the session row and database write access';
+  };
+  readonly SESSION_PERMISSIONS_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save session permissions';
+    readonly why: 'The permission rules could not be persisted';
+    readonly fix: 'Check the session permissions and database write access';
+  };
+  readonly SESSION_METADATA_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save session metadata';
+    readonly why: 'The session fields could not be persisted';
+    readonly fix: 'Check the metadata and database write access';
+  };
+  readonly SESSION_SWITCH_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not switch the session harness';
+    readonly why: 'The active harness binding could not be updated';
+    readonly fix: 'Check the selected harness and native thread bindings';
+  };
+  readonly SESSION_RUN_TIMES_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not read session run times';
+    readonly why: 'The run history query failed';
+    readonly fix: 'Check the chat runs table and database migrations';
+  };
+  readonly SESSION_MARK_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not mark the new session';
+    readonly why: 'The store rejected the new session marker';
+    readonly fix: 'Check the markers table and database write access';
+  };
+  readonly SESSION_CHOICE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save the session choice';
+    readonly why: 'The model or effort selection could not be persisted';
+    readonly fix: 'Check the session record and database write access';
+  };
+  readonly SESSION_RENAME_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not rename the session';
+    readonly why: 'The title update or search index refresh failed';
+    readonly fix: 'Check the stored title and rebuild the session index if needed';
+  };
+  readonly SESSION_DELETE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not delete the session';
+    readonly why: 'Stopping runs or cleaning up session data failed';
+    readonly fix: 'Check for active jobs and inspect the session cleanup log';
+  };
+  readonly TRANSCRIPT_PROJECT_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not check the transcript project';
+    readonly why: 'The harness could not confirm the transcript location';
+    readonly fix: 'Check the project path and transcript permissions';
+  };
+  readonly TRANSCRIPT_READ_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The harness history provider could not read the native thread';
+    readonly fix: 'Check harness credentials and transcript access';
+  };
+  readonly CHAT_HISTORY_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'Stored chat messages could not be hydrated';
+    readonly fix: 'Check the message store and requested cursor';
+  };
+  readonly RUN_LOOKUP_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not check for live runs';
+    readonly why: 'The active run lookup failed';
+    readonly fix: 'Check the chat runs table before changing harnesses';
+  };
+  readonly COMPACTION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not compact the session';
+    readonly why: 'The harness could not shorten the conversation';
+    readonly fix: 'Check the selected model and available context';
+  };
+  readonly HUB_REFRESH_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not refresh hub connections';
+    readonly why: 'The hub installer could not refresh its configuration';
+    readonly fix: 'Check installed CLI paths and home directory permissions';
+  };
+  readonly SETTINGS_DIRECTORY_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not create the settings directory';
+    readonly why: 'The settings parent directory could not be created';
+    readonly fix: 'Check the settings path and write permissions';
+  };
+  readonly SETTINGS_WRITE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not write the settings file';
+    readonly why: 'The storage driver rejected the settings update';
+    readonly fix: 'Check free space and write access to the settings folder';
+  };
+  readonly PORT_READ_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not read the saved server port';
+    readonly why: 'The endpoint file could not be read or decoded';
+    readonly fix: 'Check the endpoint file or specify a port';
+  };
+  readonly MODEL_LIST_DRAIN_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not finish listing models';
+    readonly why: 'A model provider failed while shutting down';
+    readonly fix: 'Check the provider connection and model discovery logs';
+  };
+  readonly SESSION_SETTLE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The run queue failed while draining';
+    readonly fix: 'Check the active run and its completion log';
+  };
+  readonly SHUTDOWN_STEP_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not release an engine resource';
+    readonly why: 'A registered shutdown callback failed';
+    readonly fix: 'Check the shutdown span for the resource still in use';
+  };
+  readonly STATE_DIRECTORY_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not create the state directory';
+    readonly why: 'The project state folder could not be initialized';
+    readonly fix: 'Check write access to the project directory';
+  };
+  readonly TAB_REGISTRATION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not wait for tab registration';
+    readonly why: 'The socket registration handshake failed';
+    readonly fix: 'Reconnect the browser tab';
+  };
+  readonly CALLER_SESSION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not open the caller session';
+    readonly why: 'The caller could not be associated with a session';
+    readonly fix: 'Check the caller session and native thread identifiers';
+  };
+  readonly HUB_CHECK_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not check the hub connection';
+    readonly why: 'The engine could not verify the connected client';
+    readonly fix: 'Check the hub registry and reconnect the client';
+  };
+  readonly OUTSIDE_ADMISSION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not admit the outside call';
+    readonly why: 'The outside call could not pass its admission check';
+    readonly fix: 'Check caller identity and the permission service';
+  };
+  readonly HOME_REGISTRY_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not connect to the home registry';
+    readonly why: 'The local registry connection failed';
+    readonly fix: 'Check the home directory and registry database';
+  };
+  readonly RUN_STOP_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The chat server could not stop the selected runs';
+    readonly fix: 'Check the active harness process before retrying';
+  };
+  readonly PERMISSION_DECISION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not record the permission decision';
+    readonly why: 'The pending approval could not be resolved';
+    readonly fix: 'Refresh the pending approvals and verify the request is still active';
+  };
+  readonly COMMAND_LIST_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not list harness commands';
+    readonly why: 'The harness command provider failed';
+    readonly fix: 'Check CLI installation and project configuration';
+  };
+  readonly CALL_MIRROR_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The outside call event could not be delivered or recorded';
+    readonly fix: 'Check the session stream and activity store';
+  };
+  readonly TERMINAL_CREATE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not create the terminal';
+    readonly why: 'The harness could not allocate a persistent terminal';
+    readonly fix: 'Check the shell path and terminal permissions';
+  };
+  readonly TOOL_LIST_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not list tools';
+    readonly why: 'The session tool registry could not be read';
+    readonly fix: 'Check plugin activation and tool registrations';
+  };
+  readonly HUB_CONNECT_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not connect the harness';
+    readonly why: 'The installer could not register the harness';
+    readonly fix: 'Check the harness CLI and its configuration file';
+  };
+  readonly HUB_DISCONNECT_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not disconnect the harness';
+    readonly why: 'The installer could not remove the harness binding';
+    readonly fix: 'Check write access to the harness configuration';
+  };
+  readonly CHAT_REQUEST_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not run the chat request';
+    readonly why: 'The chat server rejected the request';
+    readonly fix: 'Check the active run and provider diagnostics';
+  };
+  readonly LOCK_NAME_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not derive a lock filename';
+    readonly why: 'The digest provider could not hash the lock key';
+    readonly fix: 'Check Web Crypto availability in the engine runtime';
+  };
+  readonly SESSION_WAKE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not wake the session';
+    readonly why: 'The inbox could not resume the session';
+    readonly fix: 'Check queued messages and the active run';
+  };
+  readonly PROJECT_READ_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not read project metadata';
+    readonly why: 'The package manifest could not be read';
+    readonly fix: 'Check read permissions on package.json';
+  };
+  readonly PROJECT_PARSE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not parse the project package metadata';
+    readonly why: 'The project manifest is invalid JSON';
+    readonly fix: 'Correct the syntax in package.json';
+  };
+  readonly PLUGIN_SOURCE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not read the plugin source';
+    readonly why: 'The plugin entry could not be read';
+    readonly fix: 'Check the plugin path and file permissions';
+  };
+  readonly MODULE_LOAD_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'A runtime dependency could not be imported';
+    readonly fix: 'Check installed dependencies and native binary compatibility';
+  };
+  readonly LOG_FLUSH_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not flush stored logs';
+    readonly why: 'The log store rejected a pending batch';
+    readonly fix: 'Check disk space and log database access';
+  };
+  readonly PROGRAM_SAVE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The program snapshot could not be persisted';
+    readonly fix: 'Check the program store and free disk space';
+  };
+  readonly PROGRAM_RUN_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not run the program';
+    readonly why: 'The executor rejected the Code Mode invocation';
+    readonly fix: 'Check the sandbox and execution log';
+  };
+  readonly DATABASE_MODE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not restrict database permissions';
+    readonly why: 'The filesystem rejected the database mode change';
+    readonly fix: 'Check database file ownership';
+  };
+  readonly EXECUTABLE_LOOKUP_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not locate the executable';
+    readonly why: 'The executable search failed while reading the search path';
+    readonly fix: 'Check PATH and directory access';
+  };
+  readonly WATCH_SUBSCRIBE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not subscribe to filesystem updates';
+    readonly why: 'The native watcher could not start';
+    readonly fix: 'Check directory access and system watch limits';
+  };
+  readonly WATCH_UNSUBSCRIBE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not unsubscribe from filesystem updates';
+    readonly why: 'The watcher failed to release its subscription';
+    readonly fix: 'Check native watcher diagnostics before restarting';
+  };
+  readonly BROWSER_GRANT_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not grant browser access';
+    readonly why: 'The engine could not issue a trusted browser token';
+    readonly fix: 'Check the trust store and requested origin';
   };
   readonly BAD_REQUEST: {
     readonly status: 400;
@@ -1429,13 +1763,347 @@ export declare const engineErrorEntries: {
   };
 };
 export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
-  readonly OPERATION_FAILED: {
+  readonly SESSIONS_NOT_LISTED: {
     readonly status: 500;
-    readonly message: ({ operation }: {
-      operation: string;
+    readonly message: 'the engine could not list sessions';
+    readonly why: 'The session index or a harness history could not supply a page';
+    readonly fix: 'Check the session database and harness history access';
+  };
+  readonly SESSION_READ_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
     }) => string;
-    readonly why: 'an asynchronous engine operation failed before it could return a result';
-    readonly fix: 'check the engine log for the underlying error and verify the operation’s state before retrying';
+    readonly why: 'A stored row could not be queried or decoded';
+    readonly fix: 'Check the session database schema and permissions';
+  };
+  readonly SESSION_CREATE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The session record could not be prepared or inserted';
+    readonly fix: 'Check the database migrations and available disk space';
+  };
+  readonly NATIVE_CLAIM_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not claim the native session';
+    readonly why: 'The store rejected the link between the native thread and its owner';
+    readonly fix: 'Check the thread identifier and session ownership records';
+  };
+  readonly SESSION_RESTORE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not restore the session';
+    readonly why: 'The store could not clear the deletion marker';
+    readonly fix: 'Check the session row and database write access';
+  };
+  readonly SESSION_PERMISSIONS_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save session permissions';
+    readonly why: 'The permission rules could not be persisted';
+    readonly fix: 'Check the session permissions and database write access';
+  };
+  readonly SESSION_METADATA_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save session metadata';
+    readonly why: 'The session fields could not be persisted';
+    readonly fix: 'Check the metadata and database write access';
+  };
+  readonly SESSION_SWITCH_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not switch the session harness';
+    readonly why: 'The active harness binding could not be updated';
+    readonly fix: 'Check the selected harness and native thread bindings';
+  };
+  readonly SESSION_RUN_TIMES_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not read session run times';
+    readonly why: 'The run history query failed';
+    readonly fix: 'Check the chat runs table and database migrations';
+  };
+  readonly SESSION_MARK_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not mark the new session';
+    readonly why: 'The store rejected the new session marker';
+    readonly fix: 'Check the markers table and database write access';
+  };
+  readonly SESSION_CHOICE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save the session choice';
+    readonly why: 'The model or effort selection could not be persisted';
+    readonly fix: 'Check the session record and database write access';
+  };
+  readonly SESSION_RENAME_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not rename the session';
+    readonly why: 'The title update or search index refresh failed';
+    readonly fix: 'Check the stored title and rebuild the session index if needed';
+  };
+  readonly SESSION_DELETE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not delete the session';
+    readonly why: 'Stopping runs or cleaning up session data failed';
+    readonly fix: 'Check for active jobs and inspect the session cleanup log';
+  };
+  readonly TRANSCRIPT_PROJECT_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not check the transcript project';
+    readonly why: 'The harness could not confirm the transcript location';
+    readonly fix: 'Check the project path and transcript permissions';
+  };
+  readonly TRANSCRIPT_READ_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The harness history provider could not read the native thread';
+    readonly fix: 'Check harness credentials and transcript access';
+  };
+  readonly CHAT_HISTORY_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'Stored chat messages could not be hydrated';
+    readonly fix: 'Check the message store and requested cursor';
+  };
+  readonly RUN_LOOKUP_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not check for live runs';
+    readonly why: 'The active run lookup failed';
+    readonly fix: 'Check the chat runs table before changing harnesses';
+  };
+  readonly COMPACTION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not compact the session';
+    readonly why: 'The harness could not shorten the conversation';
+    readonly fix: 'Check the selected model and available context';
+  };
+  readonly HUB_REFRESH_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not refresh hub connections';
+    readonly why: 'The hub installer could not refresh its configuration';
+    readonly fix: 'Check installed CLI paths and home directory permissions';
+  };
+  readonly SETTINGS_DIRECTORY_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not create the settings directory';
+    readonly why: 'The settings parent directory could not be created';
+    readonly fix: 'Check the settings path and write permissions';
+  };
+  readonly SETTINGS_WRITE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not write the settings file';
+    readonly why: 'The storage driver rejected the settings update';
+    readonly fix: 'Check free space and write access to the settings folder';
+  };
+  readonly PORT_READ_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not read the saved server port';
+    readonly why: 'The endpoint file could not be read or decoded';
+    readonly fix: 'Check the endpoint file or specify a port';
+  };
+  readonly MODEL_LIST_DRAIN_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not finish listing models';
+    readonly why: 'A model provider failed while shutting down';
+    readonly fix: 'Check the provider connection and model discovery logs';
+  };
+  readonly SESSION_SETTLE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The run queue failed while draining';
+    readonly fix: 'Check the active run and its completion log';
+  };
+  readonly SHUTDOWN_STEP_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not release an engine resource';
+    readonly why: 'A registered shutdown callback failed';
+    readonly fix: 'Check the shutdown span for the resource still in use';
+  };
+  readonly STATE_DIRECTORY_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not create the state directory';
+    readonly why: 'The project state folder could not be initialized';
+    readonly fix: 'Check write access to the project directory';
+  };
+  readonly TAB_REGISTRATION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not wait for tab registration';
+    readonly why: 'The socket registration handshake failed';
+    readonly fix: 'Reconnect the browser tab';
+  };
+  readonly CALLER_SESSION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not open the caller session';
+    readonly why: 'The caller could not be associated with a session';
+    readonly fix: 'Check the caller session and native thread identifiers';
+  };
+  readonly HUB_CHECK_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not check the hub connection';
+    readonly why: 'The engine could not verify the connected client';
+    readonly fix: 'Check the hub registry and reconnect the client';
+  };
+  readonly OUTSIDE_ADMISSION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not admit the outside call';
+    readonly why: 'The outside call could not pass its admission check';
+    readonly fix: 'Check caller identity and the permission service';
+  };
+  readonly HOME_REGISTRY_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not connect to the home registry';
+    readonly why: 'The local registry connection failed';
+    readonly fix: 'Check the home directory and registry database';
+  };
+  readonly RUN_STOP_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The chat server could not stop the selected runs';
+    readonly fix: 'Check the active harness process before retrying';
+  };
+  readonly PERMISSION_DECISION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not record the permission decision';
+    readonly why: 'The pending approval could not be resolved';
+    readonly fix: 'Refresh the pending approvals and verify the request is still active';
+  };
+  readonly COMMAND_LIST_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not list harness commands';
+    readonly why: 'The harness command provider failed';
+    readonly fix: 'Check CLI installation and project configuration';
+  };
+  readonly CALL_MIRROR_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The outside call event could not be delivered or recorded';
+    readonly fix: 'Check the session stream and activity store';
+  };
+  readonly TERMINAL_CREATE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not create the terminal';
+    readonly why: 'The harness could not allocate a persistent terminal';
+    readonly fix: 'Check the shell path and terminal permissions';
+  };
+  readonly TOOL_LIST_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not list tools';
+    readonly why: 'The session tool registry could not be read';
+    readonly fix: 'Check plugin activation and tool registrations';
+  };
+  readonly HUB_CONNECT_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not connect the harness';
+    readonly why: 'The installer could not register the harness';
+    readonly fix: 'Check the harness CLI and its configuration file';
+  };
+  readonly HUB_DISCONNECT_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not disconnect the harness';
+    readonly why: 'The installer could not remove the harness binding';
+    readonly fix: 'Check write access to the harness configuration';
+  };
+  readonly CHAT_REQUEST_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not run the chat request';
+    readonly why: 'The chat server rejected the request';
+    readonly fix: 'Check the active run and provider diagnostics';
+  };
+  readonly LOCK_NAME_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not derive a lock filename';
+    readonly why: 'The digest provider could not hash the lock key';
+    readonly fix: 'Check Web Crypto availability in the engine runtime';
+  };
+  readonly SESSION_WAKE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not wake the session';
+    readonly why: 'The inbox could not resume the session';
+    readonly fix: 'Check queued messages and the active run';
+  };
+  readonly PROJECT_READ_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not read project metadata';
+    readonly why: 'The package manifest could not be read';
+    readonly fix: 'Check read permissions on package.json';
+  };
+  readonly PROJECT_PARSE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not parse the project package metadata';
+    readonly why: 'The project manifest is invalid JSON';
+    readonly fix: 'Correct the syntax in package.json';
+  };
+  readonly PLUGIN_SOURCE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not read the plugin source';
+    readonly why: 'The plugin entry could not be read';
+    readonly fix: 'Check the plugin path and file permissions';
+  };
+  readonly MODULE_LOAD_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'A runtime dependency could not be imported';
+    readonly fix: 'Check installed dependencies and native binary compatibility';
+  };
+  readonly LOG_FLUSH_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not flush stored logs';
+    readonly why: 'The log store rejected a pending batch';
+    readonly fix: 'Check disk space and log database access';
+  };
+  readonly PROGRAM_SAVE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'The program snapshot could not be persisted';
+    readonly fix: 'Check the program store and free disk space';
+  };
+  readonly PROGRAM_RUN_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not run the program';
+    readonly why: 'The executor rejected the Code Mode invocation';
+    readonly fix: 'Check the sandbox and execution log';
+  };
+  readonly DATABASE_MODE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not restrict database permissions';
+    readonly why: 'The filesystem rejected the database mode change';
+    readonly fix: 'Check database file ownership';
+  };
+  readonly EXECUTABLE_LOOKUP_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not locate the executable';
+    readonly why: 'The executable search failed while reading the search path';
+    readonly fix: 'Check PATH and directory access';
+  };
+  readonly WATCH_SUBSCRIBE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not subscribe to filesystem updates';
+    readonly why: 'The native watcher could not start';
+    readonly fix: 'Check directory access and system watch limits';
+  };
+  readonly WATCH_UNSUBSCRIBE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not unsubscribe from filesystem updates';
+    readonly why: 'The watcher failed to release its subscription';
+    readonly fix: 'Check native watcher diagnostics before restarting';
+  };
+  readonly BROWSER_GRANT_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not grant browser access';
+    readonly why: 'The engine could not issue a trusted browser token';
+    readonly fix: 'Check the trust store and requested origin';
   };
   readonly BAD_REQUEST: {
     readonly status: 400;

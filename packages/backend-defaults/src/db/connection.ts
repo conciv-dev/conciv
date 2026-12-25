@@ -1,4 +1,4 @@
-import {attempt} from '@conciv/backend-app-api/util/attempt'
+import {EvlogError} from 'evlog'
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
@@ -6,7 +6,7 @@ import {sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Effect, Layer} from 'effect'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {migrations} from './migrations.gen.js'
 import {takeMigrationLock} from '@conciv/home/migration-lock'
 import {markRunningRunsDetached} from './run-migrations.js'
@@ -56,7 +56,11 @@ const migrateConcivDb = Effect.fn('db.migrations.migrate')(function* (db: Conciv
 export type OpenDbOptions = {busyTimeoutMs?: number}
 
 export const openDb = Effect.fn('db.conciv.open')(function* (stateRoot: string, options: OpenDbOptions = {}) {
-  const stateDir = yield* attempt('create the state directory', () => createConcivStateDir(concivStateDir(stateRoot)))
+  const stateDir = yield* Effect.tryPromise({
+    try: () => createConcivStateDir(concivStateDir(stateRoot)),
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.STATE_DIRECTORY_FAILED(causeFrom(cause)),
+  })
   const client = yield* Layer.build(SqliteClient.layer({filename: join(stateDir, 'conciv.db')}))
   const db = yield* makeConcivDb.pipe(Effect.provide(client))
   yield* whileMigrationLockHeld(join(stateDir, 'conciv.lock'), options.busyTimeoutMs, migrateConcivDb(db))

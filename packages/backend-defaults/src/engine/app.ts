@@ -1,4 +1,3 @@
-import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {randomUUID} from 'node:crypto'
 import {closeHomeDatabase, openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
 import {access, readFile} from 'node:fs/promises'
@@ -120,7 +119,7 @@ import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/r
 import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
 import {inSpan, loadIsolateDriver, type Tracer} from '../ai.js'
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {
   connectToken,
   engineMcpUrl,
@@ -584,7 +583,11 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
   const harnesses = listings.map((listing) => listing.harness)
   const endListing = (listing: SavedModelsHarness) =>
-    attempt('finish listing models', listing.settled).pipe(
+    Effect.tryPromise({
+      try: listing.settled,
+      catch: (cause: unknown) =>
+        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.MODEL_LIST_DRAIN_FAILED(causeFrom(cause)),
+    }).pipe(
       Effect.timeoutOrElse({
         duration: opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS,
         orElse: () =>
@@ -886,7 +889,13 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
             ? FiberMap.run(
                 idleTriggers,
                 sessionId,
-                attempt('settle the session', () => plane.settled(sessionId)),
+                Effect.tryPromise({
+                  try: () => plane.settled(sessionId),
+                  catch: (cause: unknown) =>
+                    EvlogError.isEvlogError(cause) && cause.code
+                      ? cause
+                      : engineErrors.SESSION_SETTLE_FAILED({step: 'settle the session', ...causeFrom(cause)}),
+                }),
               )
             : Effect.void,
         ),
@@ -1192,8 +1201,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const onStop = (scope: Scope.Closeable, step: {span: string; run: () => unknown}): Effect.Effect<void> =>
     Scope.addFinalizer(
       scope,
-      attempt(step.span, async () => {
-        await inSpan(tracer, step.span, {}, async () => step.run())
+      Effect.tryPromise({
+        try: async () => {
+          await inSpan(tracer, step.span, {}, async () => step.run())
+        },
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SHUTDOWN_STEP_FAILED(causeFrom(cause)),
       }).pipe(Effect.orDie),
     )
   const closeOnce = (

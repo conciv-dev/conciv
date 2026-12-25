@@ -41,42 +41,45 @@ import {deletedSessionError} from '../../../turn.js'
 import type {createSessionSearch} from '../../sessions/session-search.js'
 import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount.js'
 import {hubOrigin} from '../call-trace.js'
-import {inSpan} from '../../../ai.js'
-import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
-import type {EvlogError} from 'evlog'
-import {Log} from '@internal/log'
-import {attempt, operationFailed} from '@conciv/backend-app-api/util/attempt'
 
-async function loadNativePage(
+import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
+import {EvlogError} from 'evlog'
+import {Log} from '@internal/log'
+
+const loadNativePage = Effect.fn('Sessions.listNative')(function* (
   chat: ChatContext,
   harness: HarnessAdapter,
   page: HarnessListPage,
-): Promise<NativePage | null> {
+) {
   const history = harness.history
   if (!harness.capabilities.transcriptHistory || history === undefined) return null
-  try {
-    const listed = await inSpan(chat.tracer, 'Sessions.listNative', {'conciv.harness.id': harness.id}, () =>
-      history.list({cwd: chat.cwd}, page),
-    )
-    return {harnessKind: harness.id, page: listed}
-  } catch (error) {
-    chat.runtime.logInUnit(
-      'sessions.list',
+  yield* Effect.annotateCurrentSpan({'conciv.harness.id': harness.id})
+  return yield* Effect.tryPromise({
+    try: () => history.list({cwd: chat.cwd}, page),
+    catch: (cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
+  }).pipe(
+    Effect.map((listed) => ({harnessKind: harness.id, page: listed})),
+    Effect.catch((cause) =>
       Log.error('[core] listing the native sessions failed, its sessions list from their rows', {
         harness: harness.id,
-        cause: error,
-      }),
-    )
-    return null
-  }
-}
+        cause,
+      }).pipe(Effect.as(null)),
+    ),
+  )
+})
 
 const loadNativeMeta = Effect.fn('Sessions.readNativeMeta')(function* (chat: ChatContext, row: SessionRecord) {
   const nativeId = row.harnessSessionId
   const history = chat.harnesses.find((harness) => harness.id === row.harnessKind)?.history
   if (nativeId === null || history === undefined) return undefined
   yield* Effect.annotateCurrentSpan({'conciv.harness.id': row.harnessKind})
-  const meta = yield* attempt('read native session metadata', () => history.meta(chat.cwd, nativeId)).pipe(
+  const meta = yield* Effect.tryPromise({
+    try: () => history.meta(chat.cwd, nativeId),
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code
+        ? cause
+        : engineErrors.TRANSCRIPT_READ_FAILED({step: 'read native session metadata', ...causeFrom(cause)}),
+  }).pipe(
     Effect.catch((cause) =>
       Log.error('Reading a native session failed, using its stored metadata', {
         harness: row.harnessKind,
@@ -102,16 +105,25 @@ const loadTranscriptTail = Effect.fn('Sessions.readTranscriptTail')(function* (
     return yield* loadSavedPage(chat, {row: yield* rowByNativeRef(chat.rows, {harnessKind, cwd, nativeId}), options})
   if (
     history.withinProject &&
-    !(yield* attempt('check the transcript project', history.withinProject.bind(history, cwd, nativeId)))
+    !(yield* Effect.tryPromise({
+      try: history.withinProject.bind(history, cwd, nativeId),
+      catch: (cause: unknown) =>
+        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.TRANSCRIPT_PROJECT_FAILED(causeFrom(cause)),
+    }))
   )
     return null
   yield* Effect.annotateCurrentSpan({'conciv.harness.id': harnessKind})
-  return yield* attempt('load the native transcript', (signal) =>
-    history.tail(cwd, nativeId, {
-      ...options,
-      signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal,
-    }),
-  ).pipe(
+  return yield* Effect.tryPromise({
+    try: (signal) =>
+      history.tail(cwd, nativeId, {
+        ...options,
+        signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal,
+      }),
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code
+        ? cause
+        : engineErrors.TRANSCRIPT_READ_FAILED({step: 'load the native transcript', ...causeFrom(cause)}),
+  }).pipe(
     Effect.map((page) => nullWhenFirstPageEmpty(page, options.before)),
     Effect.catch((cause) =>
       options.signal?.aborted
@@ -128,19 +140,29 @@ const loadSavedPage = Effect.fn('core.sessions.loadSavedPage')(function* (
   {row, options}: {row: SessionRecord | null; options: TranscriptTailOptions},
 ) {
   if (row === null) return null
-  const {messages, page} = yield* attempt('load the saved transcript', () =>
-    chat.plane.hydrate(row.id, {
-      limit: options.limit,
-      ...(options.before === null ? {} : {before: options.before}),
-    }),
-  )
+  const {messages, page} = yield* Effect.tryPromise({
+    try: () =>
+      chat.plane.hydrate(row.id, {
+        limit: options.limit,
+        ...(options.before === null ? {} : {before: options.before}),
+      }),
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code
+        ? cause
+        : engineErrors.CHAT_HISTORY_FAILED({step: 'load the saved transcript', ...causeFrom(cause)}),
+  })
   return {messages, earlier: page?.truncated ? page.cursor : null}
 })
 
-async function listedPages(chat: ChatContext, page: HarnessListPage): Promise<NativePage[]> {
-  const pages = await Promise.all(chat.harnesses.map((harness) => loadNativePage(chat, harness, page)))
+const listedPages = Effect.fn('core.sessions.listedPages')(function* (
+  chat: ChatContext,
+  page: HarnessListPage,
+): Effect.fn.Return<NativePage[], EvlogError> {
+  const pages = yield* Effect.forEach(chat.harnesses, (harness) => loadNativePage(chat, harness, page), {
+    concurrency: 'unbounded',
+  })
   return pages.filter((native) => native !== null)
-}
+})
 
 type ListedHit = Omit<SessionHit, 'resume'>
 
@@ -150,35 +172,35 @@ export const rpcSessionMeta = Effect.fn('core.sessions.rpcSessionMeta')(function
 ) {
   const row = yield* rowById(chat.rows, sessionId)
   if (!row) return null
-  const context = {store: chat.rows, running: yield* attempt('list running sessions', () => chat.plane.running())}
+  const context = {store: chat.rows, running: yield* chat.plane.running()}
   return yield* buildSessionMeta(context, {row, native: yield* loadNativeMeta(chat, row)})
 })
 
-async function sessionPage(
+const sessionPage = Effect.fn('core.sessions.sessionPage')(function* (
   chat: ChatContext,
   input: SessionPageInput,
   search: string | null,
-  loadNativePages: (page: HarnessListPage) => Promise<NativePage[]>,
+  loadNativePages: (page: HarnessListPage) => Effect.Effect<NativePage[], EvlogError>,
   returned: ListedHit[] = [],
-): Promise<{sessions: ListedHit[]; next: HarnessListCursor | null}> {
+): Effect.fn.Return<{sessions: ListedHit[]; next: HarnessListCursor | null}, EvlogError> {
   const page: HarnessListPage = {after: input.cursor ?? null, limit: input.limit - returned.length}
-  const listed = await listSessionMetas({
+  const listed = yield* listSessionMetas({
     store: chat.rows,
     cwd: chat.cwd,
     publishCreated: chat.rows.publishCreated,
     ids: chat.rows.ids,
-    nativePages: await loadNativePages(page),
+    nativePages: yield* loadNativePages(page),
     page,
     search,
-    running: await chat.plane.running(),
+    running: yield* chat.plane.running(),
     includeHidden: input.includeHidden ?? false,
     runtime: chat.runtime,
-    transcriptExists: async (row) => (await loadNativeMeta(chat, row)) !== undefined,
+    transcriptExists: (row) => Effect.map(loadNativeMeta(chat, row), (meta) => meta !== undefined),
   })
   const counted = uniqBy([...returned, ...listed.sessions], (session) => session.id)
   if (counted.length >= input.limit || listed.next === null) return {sessions: counted, next: listed.next}
-  return sessionPage(chat, {...input, cursor: listed.next}, search, loadNativePages, counted)
-}
+  return yield* sessionPage(chat, {...input, cursor: listed.next}, search, loadNativePages, counted)
+})
 
 function formatResume(chat: ChatContext, hit: ListedHit): string | null {
   const resume = chat.harnesses.find((harness) => harness.id === hit.harnessKind)?.resume
@@ -328,7 +350,7 @@ export function switchSessionChoice(
         ),
       )
       .returning({id: sessions.id})
-      .pipe(Effect.mapError(operationFailed('save the session choice')))
+      .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_CHOICE_FAILED(causeFrom(cause))))
     if (written.length > 0) return 'switched' as const
     return yield* switchSessionChoice(chat, choice)
   })
@@ -338,22 +360,27 @@ type SessionSearch = ReturnType<typeof createSessionSearch>
 
 type SessionPageInput = {includeHidden?: boolean; cursor?: HarnessListCursor | null; limit: number}
 
-export async function listedSessionPage(
+export const listedSessionPage = Effect.fn('core.sessions.listedSessionPage')(function* (
   chat: ChatContext,
   search: Pick<SessionSearch, 'listed'>,
   input: SessionPageInput,
-): Promise<{sessions: ListedHit[]; next: HarnessListCursor | null}> {
-  const page = await sessionPage(chat, input, null, (cursorPage) => listedPages(chat, cursorPage))
+): Effect.fn.Return<{sessions: ListedHit[]; next: HarnessListCursor | null}, EvlogError> {
+  const page = yield* sessionPage(chat, input, null, (cursorPage) => listedPages(chat, cursorPage))
   search.listed()
   return page
-}
+})
 
 export function searchedSessionPage(
   chat: ChatContext,
   search: Pick<SessionSearch, 'pages'>,
   input: SessionPageInput & {term: string; everywhere: boolean},
-): Promise<{sessions: ListedHit[]; next: HarnessListCursor | null}> {
-  return sessionPage(chat, input, input.term, (cursorPage) => search.pages(input.term, cursorPage, input.everywhere))
+) {
+  return sessionPage(chat, input, input.term, (cursorPage) =>
+    Effect.tryPromise({
+      try: () => search.pages(input.term, cursorPage, input.everywhere),
+      catch: (cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
+    }),
+  )
 }
 
 export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.sessions, EngineRpcContext> {
@@ -363,7 +390,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
   return {
     list: os.sessions.list.handler(
       handlerGen(function* ({input}) {
-        return yield* attempt('list sessions', () => listedSessionPage(chat, search, input))
+        return yield* listedSessionPage(chat, search, input)
       }),
     ),
     changes: os.sessions.changes.handler(
@@ -373,7 +400,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     search: os.sessions.search.handler(
       handlerGen(function* ({input}) {
-        const page = yield* attempt('search sessions', () => searchedSessionPage(chat, search, input))
+        const page = yield* searchedSessionPage(chat, search, input)
         return {...page, sessions: page.sessions.map((hit) => ({...hit, resume: formatResume(chat, hit)}))}
       }),
     ),
@@ -431,21 +458,26 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     rename: os.sessions.rename.handler(
       handlerGen(function* ({input}) {
-        const outcome = yield* attempt('rename the session', () =>
-          renameSession({store: scope, search, pluginHost: deps.pluginHost}, input.sessionId, input.title),
-        )
+        const outcome = yield* Effect.tryPromise({
+          try: () => renameSession({store: scope, search, pluginHost: deps.pluginHost}, input.sessionId, input.title),
+          catch: (cause: unknown) =>
+            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
+        })
         if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
         return outcome
       }),
     ),
     delete: os.sessions.delete.handler(
       handlerGen(function* ({input}) {
-        yield* attempt('delete the session', () =>
-          deleteSession(
-            {store: scope, plane: chat.plane, runtime: deps.runtime, pluginHost: deps.pluginHost},
-            input.sessionId,
-          ),
-        )
+        yield* Effect.tryPromise({
+          try: () =>
+            deleteSession(
+              {store: scope, plane: chat.plane, runtime: deps.runtime, pluginHost: deps.pluginHost},
+              input.sessionId,
+            ),
+          catch: (cause: unknown) =>
+            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_DELETE_FAILED(causeFrom(cause)),
+        })
         return {ok: true as const}
       }),
     ),
@@ -466,7 +498,13 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
         const target = chat.harnesses.find((harness) => harness.id === input.harnessId)
         if (!target) return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
         if (row.harnessKind === target.id) return {harnessId: target.id}
-        if (yield* attempt('check for live runs', () => chat.plane.live(input.sessionId)))
+        if (
+          yield* Effect.tryPromise({
+            try: () => chat.plane.live(input.sessionId),
+            catch: (cause: unknown) =>
+              EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.RUN_LOOKUP_FAILED(causeFrom(cause)),
+          })
+        )
           return yield* Effect.fail(engineErrors.SESSION_RUNNING())
         const model = input.model ?? null
         if (model !== null) {
@@ -486,7 +524,11 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
         const row = yield* rowById(scope, input.sessionId)
         if (row === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         if (row.deletedAt !== null) return yield* Effect.fail(deletedSessionError(input.sessionId))
-        yield* attempt('compact the session', () => deps.runtime.forSession(input.sessionId).run.compact())
+        yield* Effect.tryPromise({
+          try: () => deps.runtime.forSession(input.sessionId).run.compact(),
+          catch: (cause: unknown) =>
+            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.COMPACTION_FAILED(causeFrom(cause)),
+        })
         return {ok: true as const}
       }),
     ),

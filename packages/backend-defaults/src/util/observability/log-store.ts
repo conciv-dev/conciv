@@ -1,6 +1,6 @@
-import {attempt} from '@conciv/backend-app-api/util/attempt'
+import {causeFrom, engineErrors} from '@conciv/errors'
 import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
-import type {DrainContext, EvlogError} from 'evlog'
+import {EvlogError, type DrainContext} from 'evlog'
 import {omit} from 'es-toolkit'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
@@ -166,7 +166,11 @@ export function layer(retention: Retention) {
         onDropped: (events) => void run(Ref.update(dropped, (count) => count + events.length)),
       })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
-      const flush = attempt('flush stored logs', () => batches.flush())
+      const flush = Effect.tryPromise({
+        try: () => batches.flush(),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.LOG_FLUSH_FAILED(causeFrom(cause)),
+      })
       yield* Effect.addFinalizer(() =>
         Deferred.isDone(ready).pipe(
           Effect.flatMap((bound) => (bound ? flush.pipe(Effect.timeoutOption(FLUSH_WAIT), Effect.orDie) : Effect.void)),

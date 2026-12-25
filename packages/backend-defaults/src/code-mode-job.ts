@@ -1,6 +1,5 @@
-import {engineRuntimeErrors} from '@conciv/errors'
-import type {EvlogError} from 'evlog'
-import {attempt} from '@conciv/backend-app-api/util/attempt'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {EvlogError} from 'evlog'
 import {
   Cause,
   Clock,
@@ -149,7 +148,15 @@ const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
         transitionCalls(row, {type: 'ended', status: 'cancelled', at}),
       ),
     ),
-    Effect.flatMap((row) => attempt('save the stopped program', () => store(live.sessionID, row))),
+    Effect.flatMap((row) =>
+      Effect.tryPromise({
+        try: () => store(live.sessionID, row),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code
+            ? cause
+            : engineErrors.PROGRAM_SAVE_FAILED({step: 'save the stopped program', ...causeFrom(cause)}),
+      }),
+    ),
     Effect.catchCause((cause) => Log.warn('A Code Mode program could not store its row at engine stop', {cause})),
   )
 
@@ -267,7 +274,13 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
     const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.caller.origin))
     const ended = yield* Deferred.make<void>()
     const saveRow = (row: CodeModeProgram) =>
-      attempt('save the program', () => programs.save(sessionID, row)).pipe(
+      Effect.tryPromise({
+        try: () => programs.save(sessionID, row),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code
+            ? cause
+            : engineErrors.PROGRAM_SAVE_FAILED({step: 'save the program', ...causeFrom(cause)}),
+      }).pipe(
         Effect.uninterruptible,
         Effect.catchCause((cause) => Log.warn('a Code Mode script could not save its row', {programId: id, cause})),
       )
@@ -308,9 +321,12 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
           orElse: () => Log.warn('The Code Mode program did not stop before the deadline', {programId: id}),
         }),
       )
-      return yield* attempt('run the program', (signal) =>
-        input.run(signal, programSink(events, clock)).finally(() => Deferred.doneUnsafe(exited, Effect.void)),
-      ).pipe(
+      return yield* Effect.tryPromise({
+        try: (signal) =>
+          input.run(signal, programSink(events, clock)).finally(() => Deferred.doneUnsafe(exited, Effect.void)),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.PROGRAM_RUN_FAILED(causeFrom(cause)),
+      }).pipe(
         Effect.onInterrupt(() => stopping),
         Effect.interruptible,
         Effect.onExit((exit) => folded(fold, exit)),

@@ -1,4 +1,4 @@
-import {attempt} from '@conciv/backend-app-api/util/attempt'
+import {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {
   chat,
@@ -56,7 +56,7 @@ import type {ChatTool} from '@conciv/types/chat-tool-types'
 import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js'
 import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
 import {codeModeTools, readSecretRefusal, stoppedWith, tracedDriver} from './code-mode.js'
-import {aiErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, aiErrors} from '@conciv/errors'
 import type {CodeDriver} from './quickjs-thread.js'
 import {createDelivery, endsTheRun, readTerminalPhase, type ChatDelivery, type Turn} from './delivery.js'
 import {guardedAdapter} from './run-guard.js'
@@ -559,7 +559,11 @@ function untilAborted<Value>(
 ): Promise<Value> {
   return runtime.runUnit(
     action,
-    attempt('run the chat request', () => work).pipe(Effect.raceFirst(waitForAbort(signal))),
+    Effect.tryPromise({
+      try: () => work,
+      catch: (cause: unknown) =>
+        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.CHAT_REQUEST_FAILED(causeFrom(cause)),
+    }).pipe(Effect.raceFirst(waitForAbort(signal))),
   )
 }
 

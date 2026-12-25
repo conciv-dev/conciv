@@ -1,4 +1,4 @@
-import {attempt} from '@conciv/backend-app-api/util/attempt'
+import {EvlogError} from 'evlog'
 import {basename} from 'node:path'
 import {engineTooOld, makeBrowserEngineConnection, makeEngineRpcClient, type EngineConnection} from '@conciv/client'
 import {checkEngines, listEngines, prepareHome, withHomeDb, type EngineRow, type PreparedHome} from '@conciv/home'
@@ -7,7 +7,7 @@ import {PluginHost} from '@conciv/backend-app-api'
 import {Context, Effect, Latch, Layer, Ref, Schedule, Semaphore, Stream} from 'effect'
 import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {homeDbReads} from '../lib/home-db-watch.js'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {contextUnitRuntime, LogSettings, unit} from '@internal/log/server'
 
@@ -122,7 +122,11 @@ export function provideServersSource(input: ServersSourceInput) {
   return Layer.effect(
     PluginHost.ServersSource,
     Effect.gen(function* () {
-      const reach = yield* attempt('connect to the home registry', () => reachHome(input.home))
+      const reach = yield* Effect.tryPromise({
+        try: () => reachHome(input.home),
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause)),
+      })
       const snapshot = yield* Ref.make<Snapshot>({rows: [], reached: []})
       const read = yield* Latch.make()
       const serial = yield* Semaphore.make(1)

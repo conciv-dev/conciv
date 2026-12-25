@@ -1,5 +1,5 @@
+import {EvlogError} from 'evlog'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {attempt, operationFailed} from '@conciv/backend-app-api/util/attempt'
 import {mkdir, rename, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
@@ -15,7 +15,7 @@ import {latest} from '@conciv/client'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {decodePreferences, type Preferences} from '@conciv/types/preferences'
 import type {LogSources} from '@conciv/home/log-settings'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {eachInUnit, type LogSettings} from '@internal/log/server'
 
@@ -159,7 +159,9 @@ type FileTarget = {readonly key: string; readonly ids: Maker; readonly watcher: 
 const openSettingsFile = Effect.fn('settings.file.open')(function* (location: SettingsLocation, target: FileTarget) {
   yield* FileSystem.FileSystem.use((fs) => fs.makeDirectory(location.directory, {recursive: true})).pipe(
     Effect.provide(NodeFileSystem.layer),
-    Effect.mapError((error) => operationFailed('create the settings directory')(error.reason.cause ?? error)),
+    Effect.mapError((error) =>
+      ((cause: unknown) => engineErrors.SETTINGS_DIRECTORY_FAILED(causeFrom(cause)))(error.reason.cause ?? error),
+    ),
     Effect.catch((error) =>
       Log.warn('[core] the settings folder could not be made, changes made outside conciv are not followed', {
         directory: location.directory,
@@ -220,9 +222,11 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
   const writeNow = Effect.suspend(() => {
     if (!held.pending) return Effect.void
     const value = held.snapshot.value
-    return attempt('write the settings file', () =>
-      location.storage.setItem(target.key, `${JSON.stringify(value, null, 2)}\n`),
-    ).pipe(
+    return Effect.tryPromise({
+      try: () => location.storage.setItem(target.key, `${JSON.stringify(value, null, 2)}\n`),
+      catch: (cause: unknown) =>
+        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SETTINGS_WRITE_FAILED(causeFrom(cause)),
+    }).pipe(
       Effect.retry({times: WRITE_RETRIES, schedule: Schedule.spaced(WRITE_RETRY_DELAY)}),
       Effect.andThen(
         Effect.sync(() => {

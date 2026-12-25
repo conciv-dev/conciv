@@ -1,5 +1,4 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {operationFailed} from '@conciv/backend-app-api/util/attempt'
 import type {DrainContext, EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
@@ -36,7 +35,7 @@ import type {SessionId} from '@conciv/types/chat-types'
 import type {BrowserRequester} from '@conciv/home/engine-trust'
 import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
-import {engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {contextUnitRuntime, promiseInUnit, unitLog} from '@internal/log/server'
 
@@ -44,7 +43,7 @@ const serverStateSchema = z.object({port: z.number().int().min(1).max(65535)})
 
 const readPersistedPort = Effect.fn('core.server.readPersistedPort')(function* (file: string) {
   const fs = yield* FileSystem.FileSystem
-  const failed = operationFailed('read the saved server port')
+  const failed = (cause: unknown) => engineErrors.PORT_READ_FAILED(causeFrom(cause))
   return yield* fs.readFileString(file).pipe(
     Effect.catchIf(
       (error) => error.reason._tag === 'NotFound',
