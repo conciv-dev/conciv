@@ -157,6 +157,16 @@ describe('a webpack development watch build', () => {
       {name: 'first', modules: expect.arrayContaining([greeting, client])},
       {name: 'second', modules: expect.arrayContaining([greeting, client])},
     ])
+    const firstEvaluated = [...entrypoints].map(([name, entrypoint]) => ({
+      name,
+      module: entrypoint.chunks
+        .flatMap((chunk) => [...chunkGraph.getChunkEntryModulesIterable(chunk)])[0]
+        ?.nameForCondition(),
+    }))
+    expect(firstEvaluated).toEqual([
+      {name: 'first', module: client},
+      {name: 'second', module: client},
+    ])
     const loadersOn = (file: string) =>
       [...stats.compilation.modules].flatMap((module) =>
         module instanceof NormalModule && module.resource === file ? [module.loaders.map(({loader}) => loader)] : [],
