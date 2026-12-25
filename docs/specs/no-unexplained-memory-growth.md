@@ -247,6 +247,82 @@ resize   nodes [0,0,0,0]      listeners [0,0,0,0]             heapKB [0,149,265,
   `ui-kit-chat/src/behaviors/create-reader-input.ts` for a per-cycle `document pointerup`, because `release`
   is registered for both `pointerup` and `pointercancel`. Key by target, type and function.
 
+## The drafts store loses the user's last keystrokes
+
+Not a memory leak — typing adds 66 nodes, 0 listeners and ~600 KB per cycle, and that figure still contains
+the composer's own editor state, so the drafts path holds none of the 164 listeners. It is a correctness
+defect, and the worst one found:
+
+- **An ordinary unmount after typing loses the tail of the draft in 17 to 50 % of cycles**: one run kept 12 of
+  41 typed characters, another 16 of 41, a third lost 4 of 6 cycles. About 4.5 `InvalidStateError: ... The
+  database connection is closing.` are logged per cycle. Exactly one write lands 1 to 26 ms after the unmount
+  and nothing after it, so whether the user loses text is whether that write happened to carry the final
+  content.
+- Why: Solid disposes children before an owner's own cleanups (`solid-js/dist/solid.js:996-1002`), so the
+  pane's `persistStore` cleanup runs before `DraftsProvider`'s. It flushes the final value
+  (`frontend-app-api/src/persistence/persist.ts:122-129`) through `pane/draft-storage.ts:374-381`, whose
+  `writeDocument` (`:302-306`) and `keep` chain (`:892-902`) reach `drafts.setDocument` only in a later
+  microtask — and `setDocument` is the only thing `track()` records in `pending`
+  (`runtime/persistence/drafts.ts:533-541`). So `close()` (`:610-618`) sees an empty `pending`, `settled()`
+  resolves at once, `db.close()` wins, and every queued write throws at `database.transaction(...)` (`:497`).
+  The control confirms it: with the widget alive the store keeps up with everything typed.
+- **CONCIV-91's open check is answered: an IndexedDB open per operation costs 0.03 ms** (mean of 200, worst
+  0.2 ms); a whole save goes 0.08 to 0.11 ms and a burst of twenty takes 2 ms either way. Cost is not a reason
+  to prefer a flag. The one caveat is that the startup garbage sweep (`drafts.ts:476-492`) must not run per
+  operation: it is the store's first operation, with everything else waiting on it.
+- **`dispose()` never clears the text caches.** `chunks` and `chunkIds` (`drafts.ts:62-66`) hold up to 64
+  entries of up to 64 KB each and are cleared only by `clear()` — up to about 4 MB of draft text for as long
+  as the store is reachable. One line each.
+- **A disposed store hands back a revoked blob URL.** `blobUrl` mints the URL and dispatches
+  `blob.materialized` (`:143-147`); after dispose that revokes it synchronously and stores no slot
+  (`drafts-machine.ts:188-190`), yet the dead URL is returned. `readLocalFile` then fetches it and the
+  attachment is dropped as "could not read an attachment from the local draft". READ, not yet watched happen.
+- **Every mount opens a new session**, so each typed-then-abandoned draft stays under a key no later mount
+  reads; rows are reclaimed only by `forgetGoneDrafts` asking the engine whether a session is hidden. Not page
+  memory — unbounded disk if sessions are never hidden.
+- **A pasted image never reaches the blob store at all** (`storedBlobs: 0` before and after unmount): bytes
+  enter only via `keepDraftImage` on a returned message, so a restored draft silently drops the attachment.
+  A separate defect, worth its own look.
+- Refuted: the store does not block another tab's version upgrade after 12 cycles; the silent truncation is
+  not `lockedOut` refusing the write (`locked` is only `revoked` or `untrusted`, and at unmount the status is
+  `undefined`); and `Runtime.queryObjects` counts of `IDBDatabase`/`Blob` are worthless here — the test runs
+  in an iframe, and even pinned to its own context a connection the test holds open counts zero, so the
+  control fails.
+
+## The residue, and what actually grows
+
+Two different things at the bare-mount depth, and conflating them would waste a fix:
+
+- **A constant residue of about one widget's graph.** 11 cycles leave 10 routers; 330 s later 1; 660 s later
+  still 1. It does not scale with cycles, so a host that mounts once and a host that mounts all day both keep
+  one. As memory it is not worth a fix. The caveat is behavioural, not size: the retainer is a live window
+  listener whose closure still reaches a dead widget's `ShadowRoot` and its launcher placement machine, so a
+  stale widget stays reachable by a window event. Whether that does anything observable is unmeasured.
+- **Per-cycle growth that does not stop**: +1.75 `ShadowRoot`, +9.6 `AbortController`, +6.4 `AbortSignal`,
+  +0.9 native `MutationObserver`, +24 nodes and +18 listeners every cycle, with the query timers clamped. A
+  whole shadow root per cycle is why the node count is 24 and not 3. This is the remaining leak, and the
+  listener ledger constrains its shape: no window or document listener survives a cycle, so a per-cycle
+  window registration is ruled out; the survivors are element-level listeners on the detached subtree plus,
+  per cycle, an `AbortSignal abort` from `tab-claim.ts:49`, one from `startWidgetLog`, and the draft store's
+  `IDBOpenDBRequest` handlers. An `AbortController` that is never aborted keeps its abort listeners and their
+  closures reachable from the controller itself.
+
+## Why the fix is cancel-then-clear and not `gcTime: 0`
+
+- `dist/index.js:1770` `updateGcTime` keeps `Math.max(this.gcTime || 0, newGcTime ?? 3e5)`, so one observer
+  of a key without `gcTime: 0` brings the five-minute timer back. Two keys are observed from two places each
+  (`logs.level` from `settings/create-preferences.ts:136` and `plugins/insights/src/logs-section.tsx:148`;
+  `meta.harnesses` from `composer/session-model-prompt.tsx:85` and `data/harness-meta.ts:26`).
+- `refetchOnMount: 'always'` is set nowhere in this repo — only `@orpc/tanstack-query`'s
+  `StreamQuerySSRUtilsPlugin` sets it, and nothing installs that plugin. So "a live query's cache entry is
+  free to drop because the stream reopens on mount" was an assumption, never measured.
+- The re-arm happens inside `Query#fetch`'s `finally` when the retryer settles
+  (`dist/index.js:2375-2381`), after the cancellation's rejection propagates, so a fix must await the
+  cancellation promises themselves rather than a microtask after `cancelQueries()` resolves.
+- Upstream will not save us: TanStack/query#12561 is open, and three pull requests for it are closed unmerged
+  (#12562, #12664, #12680 — the last closed by the maintainer as "not worth the added complexity"). The
+  product fix is the fix, not a stopgap.
+
 ## The gate
 
 One test, in the suite that already drives the public handle: `packages/app/test/e2e/mount.e2e.test.ts`, a
