@@ -1,6 +1,6 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Clock, Context, Effect} from 'effect'
-import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
+import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {deltaMachine} from '../check/delta-machine.js'
 import {nothingLooked, readPixels} from '../check/pixels.js'
 import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
@@ -11,7 +11,7 @@ import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta, Scored} from '../model/check.js'
 import {SOLVED_KIND, type Edge} from '../model/edge.js'
-import {keysKnown, mappingOfKind, type Mapping, type Revision} from '../model/mapping.js'
+import {mappingOfKind, pairingMoved, type Mapping, type Moved, type Revision, type Seen} from '../model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
@@ -65,16 +65,32 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   fingerprints: mapping.fingerprints,
 })
 
-const readMapping = (input: {
+type Reading = {
   readonly stored: Mapping | null
   readonly built: Tree<DomNode> | null
+  readonly styles: Tree<CssomNode> | null
   readonly tree: Tree<FomNode> | null
-  readonly held: ReadonlySet<string>
-}): Mapping | null => {
-  const {built, held, stored, tree} = input
-  if (stored === null || tree === null || built === null) return null
-  if (!keysKnown({mapping: stored, left: tree, right: built})) return null
-  return narrow(stored, held)
+  readonly seen: Seen
+}
+
+const whatMoved = (input: Reading): Moved | null => {
+  const {built, seen, stored, styles, tree} = input
+  if (stored === null || tree === null || built === null || styles === null) return null
+  return pairingMoved({mapping: stored, left: tree, right: built, styles, seen})
+}
+
+type HeldSide = {
+  readonly moved: Moved | null
+  readonly mapping: Mapping | null
+  readonly held: {readonly mapping: Mapping; readonly built: Tree<DomNode>; readonly tree: Tree<FomNode>} | null
+}
+
+const readStoredSide = (input: Reading & {readonly region: ReadonlySet<string>}): HeldSide => {
+  const {built, region, stored, styles, tree} = input
+  const moved = whatMoved(input)
+  if (stored === null || tree === null || built === null || styles === null) return {moved, mapping: null, held: null}
+  const mapping = moved === null ? narrow(stored, region) : null
+  return {moved, mapping, held: mapping === null ? null : {mapping, built, tree}}
 }
 
 const ONE_RUN = 1
@@ -97,6 +113,22 @@ const PAGE_UNREAD =
 const KEYS_MOVED =
   'the pairing the store holds names page nodes this page no longer has, so it was not read back and this call carries no reading taken through it; call design_get to pair the page as it stands now'
 
+const PAGE_MOVED =
+  'the pairing the store holds names page nodes that now render different content at the same key, so it was not read back and this call carries no reading taken through it; call design_get to pair the page as it stands now'
+
+const DESIGN_MOVED =
+  'the design states different content at a node this pairing names, so the pairing names a partner the design no longer has there and it was not read back; call design_get to pair this design as it stands now'
+
+const CONTENT_MOVED =
+  'content the pairing was settled against is no longer rendered anywhere in this reading, so it was not read back; call design_get to pair the page as it stands now'
+
+const MOVED_REASONS: Readonly<Record<Moved, string>> = {
+  keys: KEYS_MOVED,
+  page: PAGE_MOVED,
+  design: DESIGN_MOVED,
+  content: CONTENT_MOVED,
+}
+
 const sayNoRunNamesIt = (revision: Revision): string =>
   `the store answered the pairing at revision ${revision} and no run row of this route and this design names that revision, so how old the pairing is could not be read`
 
@@ -104,11 +136,12 @@ const whyUnpaired = (input: {
   readonly stored: Mapping | null
   readonly tree: Tree<FomNode> | null
   readonly built: Tree<DomNode> | null
+  readonly moved: Moved | null
 }): string => {
   if (input.stored === null) return NOTHING_STORED
   if (input.tree === null) return DESIGN_UNREAD
   if (input.built === null) return PAGE_UNREAD
-  return KEYS_MOVED
+  return input.moved === null ? KEYS_MOVED : MOVED_REASONS[input.moved]
 }
 
 const readPairing = (input: {
@@ -119,6 +152,7 @@ const readPairing = (input: {
     readonly stored: Mapping | null
     readonly tree: Tree<FomNode> | null
     readonly built: Tree<DomNode> | null
+    readonly moved: Moved | null
   }
 }): Effect.Effect<PairingRead, DesignError> =>
   Effect.gen(function* readWhichPairing() {
@@ -219,7 +253,7 @@ const scoreRun = (input: {
   readonly regionKeys: ReadonlySet<string>
   readonly mapping: Mapping | null
   readonly complete: boolean
-  readonly readings: number
+  readonly compared: number
   readonly deltas: readonly Delta[]
   readonly concluded: Concluded
 }): Effect.Effect<Scored | null, DesignError> => {
@@ -227,7 +261,7 @@ const scoreRun = (input: {
   const scored = readScored({
     mapping: input.mapping,
     complete: input.complete,
-    readings: input.readings,
+    readings: input.compared,
     deltas: input.deltas,
   })
   return Effect.as(
@@ -237,7 +271,7 @@ const scoreRun = (input: {
       regionKeys: [...input.regionKeys],
       revision: input.mapping.revision,
       pairs: input.mapping.standings.length,
-      readings: input.readings,
+      readings: input.compared,
       scored: readRunScored(scored),
       concluded: input.concluded,
     }),
@@ -407,14 +441,15 @@ export const designCheckTool = (input: {
         deadline: CHECK_DEADLINE,
       })
       const related = yield* store.read({route: page.route, design})
+      const seen = yield* store.seen({route: page.route, design})
       const correspondence = related?.edges ?? NO_EDGES
       const stored = mappingOfKind(related, SOLVED_KIND)
       const complete = measured.complete && measured.value.length > 0
       const [first] = measured.value
       const built = first?.dom ?? null
+      const styles = first?.cssom ?? null
       const regionKeys = tree === null ? new Set<string>() : readRegionKeys(tree, args.region)
-      const mapping = readMapping({stored, built, tree, held: regionKeys})
-      const held = mapping === null || built === null || tree === null ? null : {mapping, built, tree}
+      const {moved, mapping, held} = readStoredSide({stored, built, styles, tree, seen, region: regionKeys})
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spokenAt({nodes: readCssomOfPage(measured.value)})
@@ -443,6 +478,7 @@ export const designCheckTool = (input: {
             })),
       ).pipe(Effect.withSpan('design.hints'))
       yield* sayUnevaluable(withHints.map((one) => one.at))
+      const compared = comparedWidths(withHints.map((one) => one.at))
       const perInterval = yield* Effect.sync(() =>
         withHints.map(({at, hints}) => ({
           interval: at.interval,
@@ -528,14 +564,14 @@ export const designCheckTool = (input: {
         regionKeys,
         mapping,
         complete,
-        readings: measured.value.length,
+        compared,
         deltas,
         concluded: {readings: grouped, unexplained: regions},
       })
       const pairing = yield* readPairing({
         store,
         target: {route: page.route, design},
-        read: {mapping, stored, tree, built},
+        read: {mapping, stored, tree, built, moved},
       })
       const output: CheckOutput = {
         region: args.region,

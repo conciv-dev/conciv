@@ -31,6 +31,8 @@ import type {Targets} from './targets.js'
 
 const NO_EDGES: readonly Edge[] = []
 
+const NOTHING_COMPARED = 0
+
 const readCssomOfPage = (frames: readonly SettledFrame[]): readonly CssomNode[] =>
   frames.flatMap((frame) => frame.readings.flatMap((reading) => Object.values(reading.cssom.byKey)))
 
@@ -84,7 +86,7 @@ export const designGetTool = (input: {
       const framed = yield* Effect.sync(() =>
         settled.frames.map((frame) => {
           const region = regionOfFrame({asked: args.region, frame})
-          return {region, intervals: findingsAtIntervals({frame, dialect, resolver, region})}
+          return {region, ...findingsAtIntervals({frame, dialect, resolver, region})}
         }),
       ).pipe(Effect.withSpan('design.hints'))
       const intervals: readonly IntervalFindings[] = framed.flatMap((frame) => frame.intervals)
@@ -108,7 +110,7 @@ export const designGetTool = (input: {
             readScored({
               mapping: frame.value,
               complete: frame.complete,
-              readings: frame.readings.length,
+              readings: framed[at]?.compared ?? NOTHING_COMPARED,
               deltas: [],
             }),
           ),

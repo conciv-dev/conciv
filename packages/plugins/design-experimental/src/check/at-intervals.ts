@@ -56,6 +56,9 @@ export const designAtIntervals = (input: {
   })
 }
 
+export const comparedWidths = (at: readonly {readonly design: Tree<FomNode> | null}[]): number =>
+  at.filter((one) => one.design !== null).length
+
 export const sayUnevaluable = (
   at: readonly {readonly width: number; readonly unevaluable: readonly Unevaluable[]}[],
 ): Effect.Effect<void> => {
@@ -98,9 +101,10 @@ export const findingsAtIntervals = (input: {
   readonly dialect: Dialect
   readonly resolver: Resolver
   readonly region: Region
-}): readonly IntervalFindings[] => {
+}): {readonly intervals: readonly IntervalFindings[]; readonly compared: number} => {
   const unit = fitUnit(readStatedSpacings(input.frame.tree))
-  return designAtIntervals({design: input.frame.tree, readings: input.frame.readings}).map((at): IntervalFindings => {
+  const evaluated = designAtIntervals({design: input.frame.tree, readings: input.frame.readings})
+  const intervals = evaluated.map((at): IntervalFindings => {
     const read =
       at.design === null
         ? NO_HINTS
@@ -128,4 +132,5 @@ export const findingsAtIntervals = (input: {
       unexpressible: [...expressible.unexpressible],
     }
   })
+  return {intervals, compared: comparedWidths(evaluated)}
 }
