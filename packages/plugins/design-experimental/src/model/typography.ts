@@ -10,6 +10,8 @@ export type Typography = {
   readonly baseline: number | null
 }
 
+export const FONT_SIZE = 'font-size'
+
 export const FONT_WEIGHT = 'font-weight'
 
 export const LINE_HEIGHT = 'line-height'
