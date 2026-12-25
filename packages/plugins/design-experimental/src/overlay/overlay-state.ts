@@ -4,7 +4,7 @@ import type {OverlayLayer, Scene, Standing} from './overlay-rpc.js'
 
 export type LayerFlags = Readonly<Record<OverlayLayer, boolean>>
 
-export const EVERY_LAYER: readonly OverlayLayer[] = ['fom', 'dom', 'cssom', 'com']
+export const EVERY_LAYER: readonly OverlayLayer[] = ['fom', 'dom', 'cssom', 'com', 'src']
 
 export type SceneHeld =
   | {readonly status: 'idle'}
@@ -38,7 +38,7 @@ export type OverlayWrites = SetStoreFunction<OverlayState>
 
 export type OverlayHeld = {readonly state: OverlayState; readonly write: OverlayWrites}
 
-const STARTS_ON: LayerFlags = {fom: true, dom: true, cssom: false, com: false}
+const STARTS_ON: LayerFlags = {fom: true, dom: true, cssom: false, com: false, src: false}
 
 export const createOverlayState = (): OverlayHeld => {
   const [state, write] = createStore<OverlayState>({

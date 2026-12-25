@@ -89,7 +89,7 @@ const AT_ITS_STATED_SIZE = 1
 
 const PASSES_THROUGH: Stated = 'passes-through'
 
-const LAYER_ORDER: Readonly<Record<OverlayLayer, number>> = {dom: 0, com: 1, cssom: 2, fom: 3}
+const LAYER_ORDER: Readonly<Record<OverlayLayer, number>> = {dom: 0, com: 1, src: 2, cssom: 3, fom: 4}
 
 const READ_FROM_THE_PAGE: OverlayLayer = 'cssom'
 

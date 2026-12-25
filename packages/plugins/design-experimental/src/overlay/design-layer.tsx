@@ -1,5 +1,6 @@
 import {createContext, createMemo, For, Match, Show, Switch, useContext, type JSX} from 'solid-js'
 import type {FindingFacts} from '../model/row.js'
+import {readSitePosition} from '../page/stamps.js'
 import type {PaintedBy} from './live-page.js'
 import {cardAt, type Drawn, type DrawOutput} from './overlay-draw-machine.js'
 import {
@@ -7,12 +8,14 @@ import {
   readInstanceNode,
   readPageNode,
   readPaintedNode,
+  readSourceNode,
   type Box,
   type ComNodeView,
   type CssomNodeView,
   type DomNodeView,
   type FomNodeView,
   type PairedNodeView,
+  type SrcNodeView,
 } from './overlay-rpc.js'
 import type {OverlayHeld} from './overlay-state.js'
 import {GHOST_DASH, LAYER_LABEL, LAYER_TONES, NO_FILL, REFUSED_DASH, REFUSED_EDGE} from './overlay-tones.js'
@@ -40,6 +43,8 @@ const LABEL_WIDTH = 44
 const LABEL_HEIGHT = 18
 
 const NO_INSTANCES = 0
+
+const ONE_ELEMENT = 1
 
 const CAUSES_SHOWN = 4
 
@@ -377,6 +382,63 @@ function ComponentFacts(props: {
   )
 }
 
+const NOT_A_SITE =
+  'the key of this node is the route it was read on rather than a place in a file, so it names no module and no line of its own'
+
+const NO_INSTANCE =
+  'the page built nothing from this site in this revision, so no element carries it and no box is drawn on the page for it'
+
+const ONE_INSTANCE = 'the page built one element from this site, and this box is that element'
+
+const UNNAMED_BY_A_DESIGN_NODE = 'no design node of this revision was paired with this site by name'
+
+const instancedSaid = (node: SrcNodeView): string => {
+  if (node.instances === NO_INSTANCES) return NO_INSTANCE
+  if (node.instances === ONE_ELEMENT) return ONE_INSTANCE
+  return `the page built ${String(node.instances)} elements from this one site, so this box is the first of them, ${node.instanceKey ?? 'unnamed'}, and the rest carry the same source; a site and an element are not one to one and this panel states the count rather than picking a winner`
+}
+
+function SourceFacts(props: {readonly node: SrcNodeView}): JSX.Element {
+  const at = createMemo(() => readSitePosition(props.node.key))
+
+  return (
+    <>
+      <Show when={at()} fallback={<Fact name="site">{NOT_A_SITE}</Fact>}>
+        {(site) => (
+          <>
+            <Fact name="module">{site().file}</Fact>
+            <Fact name="site">{`line ${String(site().line)}, column ${String(site().column)}`}</Fact>
+          </>
+        )}
+      </Show>
+      <Show when={props.node.element !== null}>
+        <Fact name="export">{props.node.element}</Fact>
+      </Show>
+      <Fact name="built">{instancedSaid(props.node)}</Fact>
+      <Show when={props.node.namedBy !== null} fallback={<Fact name="named">{UNNAMED_BY_A_DESIGN_NODE}</Fact>}>
+        <Fact name="named">{props.node.namedBy}</Fact>
+      </Show>
+      <Show when={props.node.reason !== null}>
+        <Fact name="by">{props.node.reason}</Fact>
+      </Show>
+    </>
+  )
+}
+
+function SourceCard(props: {readonly deps: LayerDeps; readonly drawn: Drawn; readonly node: SrcNodeView}): JSX.Element {
+  return (
+    <DesignLayer.Root deps={props.deps} drawn={props.drawn}>
+      <DesignLayer.Card>
+        <DesignLayer.Identity />
+        <DesignLayer.Detail>
+          <SourceFacts node={props.node} />
+        </DesignLayer.Detail>
+        <DesignLayer.Causes />
+      </DesignLayer.Card>
+    </DesignLayer.Root>
+  )
+}
+
 function DesignCard(props: {readonly deps: LayerDeps; readonly drawn: Drawn; readonly node: FomNodeView}): JSX.Element {
   return (
     <DesignLayer.Root deps={props.deps} drawn={props.drawn}>
@@ -460,6 +522,9 @@ export function DesignLayerCard(props: {readonly deps: LayerDeps; readonly drawn
       </Match>
       <Match when={readInstanceNode(node())}>
         {(instance) => <ComponentCard deps={props.deps} drawn={props.drawn} node={instance()} />}
+      </Match>
+      <Match when={readSourceNode(node())}>
+        {(source) => <SourceCard deps={props.deps} drawn={props.drawn} node={source()} />}
       </Match>
     </Switch>
   )

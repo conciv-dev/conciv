@@ -7,6 +7,7 @@ import type {
   DomNodeView,
   FomNodeView,
   OverlayNode,
+  SrcNodeView,
   Stated,
 } from './overlay-rpc.js'
 
@@ -32,6 +33,12 @@ const NO_DOM_CSSOM = 'no dom-cssom edge of this revision names this node, so no 
 const NO_COM_DOM = 'no com-dom edge of this revision names this instance, so no page element carries its box'
 
 const NO_FOM_DOM = 'no fom-dom row of this revision names this design node, not even as an orphan'
+
+const NO_COM_SRC =
+  'no com-src edge of this revision names this source node, so the page built no instance of it and nothing carries its box'
+
+const NO_SRC_DOM =
+  'the instance this source node was built into names no page element of this revision, so no element carries its box'
 
 const readBox = (row: ObservationFacts): Box | null => {
   const {boxX, boxY, boxW, boxH} = row
@@ -148,6 +155,41 @@ const instanceNode = (input: {
   violated: NONE,
 })
 
+const sourceReason = (input: {
+  readonly built: EdgeFacts | undefined
+  readonly drawn: EdgeFacts | undefined
+}): string | null => {
+  if (input.built === undefined) return NO_COM_SRC
+  if (input.drawn === undefined) return NO_SRC_DOM
+  return input.drawn.reason ?? null
+}
+
+const sourceNode = (input: {
+  readonly row: ObservationFacts
+  readonly built: EdgeFacts | undefined
+  readonly rendered: ReadonlyMap<string, EdgeFacts>
+  readonly named: EdgeFacts | undefined
+  readonly elements: ReadonlyMap<string, string | null>
+  readonly instances: number
+}): SrcNodeView => {
+  const drawn = input.built === undefined ? undefined : input.rendered.get(input.built.leftKey)
+  const element = input.built === undefined ? null : (input.elements.get(input.built.leftKey) ?? null)
+  return {
+    layer: 'src',
+    key: input.row.key,
+    name: input.row.name ?? element,
+    parentKey: input.row.parentKey,
+    drawnAt: drawn?.rightKey ?? null,
+    reason: sourceReason({built: input.built, drawn}),
+    element,
+    instanceKey: input.built?.leftKey ?? null,
+    instances: input.instances,
+    namedBy: input.named?.leftKey ?? null,
+    findings: NONE,
+    violated: NONE,
+  }
+}
+
 const readAnchor = (input: {
   readonly design: readonly ObservationFacts[]
   readonly paired: ReadonlyMap<string, EdgeFacts>
@@ -171,6 +213,10 @@ export const overlayNodes = (input: NodesInput): NodesOutput => {
   const painted = firstBy(ofKind(input.edges, 'dom-cssom'), (edge) => edge.rightKey)
   const rendered = firstBy(ofKind(input.edges, 'com-dom'), (edge) => edge.leftKey)
   const authored = firstBy(ofKind(input.edges, 'com-src'), (edge) => edge.leftKey)
+  const built = firstBy(ofKind(input.edges, 'com-src'), (edge) => edge.rightKey)
+  const instanced = countBy(ofKind(input.edges, 'com-src'), (edge) => edge.rightKey)
+  const elements = new Map(byModel('com').map((row) => [row.key, row.name] as const))
+  const sourced = firstBy(ofKind(input.edges, 'fom-src'), (edge) => edge.rightKey)
   const atDesign = countBy(input.findings, (row) => row.designKey)
   const violatedAtDesign = countBy(
     input.findings.filter((row) => row.verdict === 'violated'),
@@ -197,6 +243,16 @@ export const overlayNodes = (input: NodesInput): NodesOutput => {
       ...byModel('cssom').map((row) => paintedNode({row, painted: painted.get(row.key)})),
       ...byModel('com').map((row) =>
         instanceNode({row, rendered: rendered.get(row.key), authored: authored.get(row.key)}),
+      ),
+      ...byModel('src').map((row) =>
+        sourceNode({
+          row,
+          built: built.get(row.key),
+          rendered,
+          named: sourced.get(row.key),
+          elements,
+          instances: instanced.get(row.key) ?? NONE,
+        }),
       ),
     ],
     anchor: readAnchor({design: byModel('fom'), paired, designNode: input.designNode}),

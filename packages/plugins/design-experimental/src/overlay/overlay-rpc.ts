@@ -10,7 +10,7 @@ const BoxSchema = z.object({x: z.number(), y: z.number(), w: z.number(), h: z.nu
 
 export type Box = z.infer<typeof BoxSchema>
 
-const OverlayLayerSchema = z.enum(['fom', 'dom', 'cssom', 'com'])
+const OverlayLayerSchema = z.enum(['fom', 'dom', 'cssom', 'com', 'src'])
 
 export type OverlayLayer = z.infer<typeof OverlayLayerSchema>
 
@@ -71,6 +71,15 @@ const ComNodeViewSchema = z.strictObject({
   sourceKey: z.string().min(1).nullable(),
 })
 
+const SrcNodeViewSchema = z.strictObject({
+  layer: z.literal('src'),
+  ...nodeFacts,
+  element: z.string().min(1).nullable(),
+  instanceKey: z.string().min(1).nullable(),
+  instances: z.number().int().nonnegative(),
+  namedBy: z.string().min(1).nullable(),
+})
+
 export type FomNodeView = z.infer<typeof FomNodeViewSchema>
 
 export type DomNodeView = z.infer<typeof DomNodeViewSchema>
@@ -79,6 +88,8 @@ export type CssomNodeView = z.infer<typeof CssomNodeViewSchema>
 
 export type ComNodeView = z.infer<typeof ComNodeViewSchema>
 
+export type SrcNodeView = z.infer<typeof SrcNodeViewSchema>
+
 export type PairedNodeView = FomNodeView | CssomNodeView | ComNodeView
 
 export const OverlayNodeSchema = z.discriminatedUnion('layer', [
@@ -86,6 +97,7 @@ export const OverlayNodeSchema = z.discriminatedUnion('layer', [
   DomNodeViewSchema,
   CssomNodeViewSchema,
   ComNodeViewSchema,
+  SrcNodeViewSchema,
 ])
 
 export type OverlayNode = z.infer<typeof OverlayNodeSchema>
@@ -98,7 +110,10 @@ export const readPaintedNode = (node: OverlayNode): CssomNodeView | null => (nod
 
 export const readInstanceNode = (node: OverlayNode): ComNodeView | null => (node.layer === 'com' ? node : null)
 
-export const readPairedNode = (node: OverlayNode): PairedNodeView | null => (node.layer === 'dom' ? null : node)
+export const readSourceNode = (node: OverlayNode): SrcNodeView | null => (node.layer === 'src' ? node : null)
+
+export const readPairedNode = (node: OverlayNode): PairedNodeView | null =>
+  node.layer === 'dom' || node.layer === 'src' ? null : node
 
 const OverlayRevisionSchema = z.object({
   revision: RevisionSchema,
