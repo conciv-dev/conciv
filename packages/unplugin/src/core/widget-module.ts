@@ -1,6 +1,5 @@
 import {DOCK_REVEAL_EVENT} from '@conciv/types/event-bus'
-import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
-import {existsSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {WIDGET_START_SPECIFIER} from './nextjs.js'
@@ -13,6 +12,7 @@ export const PRELUDE_ROUTE = '/@conciv/prelude.js'
 const WIDGET_RESOLVED_ID = '\0conciv-widget'
 const WIDGET_DOCK_RESOLVED_ID = '\0conciv-widget-dock'
 const PRELUDE_RESOLVED_ID = '\0conciv-prelude'
+const PRELUDE_GLOBAL = 'concivPrelude'
 
 const DOCK_SCRIPT_SELECTOR = `script[src*="${WIDGET_DOCK_ROUTE}"]`
 
@@ -83,50 +83,23 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
   ].join('\n')
 }
 
-function magicLinkConsumer(): string[] {
-  const param = JSON.stringify(MAGIC_LINK_PARAM)
-  return [
-    `  const fragmentParts = (hash) => {`,
-    `    const fragment = hash.replace(/^#/, '')`,
-    `    const queryAt = fragment.indexOf('?')`,
-    `    const route = queryAt === -1 ? '' : fragment.slice(0, queryAt + 1)`,
-    `    return [route, fragment.slice(route.length).split('&')]`,
-    `  }`,
-    `  const consumeMagicLinkCode = () => {`,
-    `    try {`,
-    `      const url = new URL(location.href)`,
-    `      const [route, parts] = fragmentParts(url.hash)`,
-    `      const found = parts.find((part) => part.split('=')[0] === ${param})`,
-    `      const code = found === undefined ? undefined : found.slice(${MAGIC_LINK_PARAM.length + 1}) || undefined`,
-    `      if (code === undefined) return undefined`,
-    `      const kept = parts.filter((part) => part !== found).join('&')`,
-    `      url.hash = kept === '' ? route.slice(0, -1) : route + kept`,
-    `      history.replaceState(history.state, '', url.href)`,
-    `      return code`,
-    `    } catch {`,
-    `      return undefined`,
-    `    }`,
-    `  }`,
-  ]
-}
-
 function preludeSource(options: WidgetModuleOptions): string {
   return [
+    readFileSync(preludeBundlePath(), 'utf8'),
     `{`,
-    ...(options.apiBase === undefined ? [] : [`  window.__CONCIV_API_BASE__ ??= ${JSON.stringify(options.apiBase)}`]),
-    ...magicLinkConsumer(),
-    `  const loginCode = consumeMagicLinkCode()`,
-    `  const mount = async () => {`,
+    `  const mount = async (loginCode) => {`,
     `    if (document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)})) return`,
     `    const {mountConciv} = await import(${JSON.stringify(options.embedEntry)})`,
     `    mountConciv(document.body, {id: 'conciv', logRedact: ${JSON.stringify(options.logRedact)}, loginCode})`,
     `  }`,
-    `  const start = () => void mount().catch(reportError)`,
-    `  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true})`,
-    `  else start()`,
+    `  ${PRELUDE_GLOBAL}.startConcivPrelude({apiBase: ${preludeApiBase(options.apiBase)}, mount})`,
     `}`,
     '',
   ].join('\n')
+}
+
+function preludeApiBase(apiBase: string | undefined): string {
+  return apiBase === undefined ? 'undefined' : JSON.stringify(apiBase)
 }
 
 function packageRoot(directory: string): string {
@@ -136,8 +109,16 @@ function packageRoot(directory: string): string {
   return packageRoot(parent)
 }
 
+function distFile(...parts: string[]): string {
+  return join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'dist', ...parts)
+}
+
 export function widgetStarterPath(): string {
-  return join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'dist', 'core', 'widget-start.js')
+  return distFile('core', 'widget-start.js')
+}
+
+function preludeBundlePath(): string {
+  return distFile('core', 'prelude.iife.js')
 }
 
 export function resolveWidgetModule(id: string): string | null {

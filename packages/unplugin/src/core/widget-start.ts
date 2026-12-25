@@ -1,10 +1,5 @@
 /// <reference lib="dom" />
-import {consumeMagicLinkCode} from '@conciv/client/magic-link'
-
-async function mountWidget(logRedact: boolean, loginCode: string | undefined): Promise<void> {
-  const {mountConciv} = await import('@conciv/app')
-  mountConciv(document.body, {id: 'conciv', logRedact, loginCode})
-}
+import {startConcivPrelude} from './prelude.js'
 
 export function isEnginePort(port: number): boolean {
   return Number.isInteger(port) && port >= 1 && port <= 65535
@@ -16,17 +11,11 @@ function canMount(port: number): boolean {
 
 export function startConcivWidget(port: number, redact?: boolean): void {
   if (!canMount(port)) return
-  window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
-  const loginCode = consumeMagicLinkCode()
-  const startWhenReady = (): void => {
-    mountWidget(redact ?? false, loginCode).catch(reportError)
-  }
-  if (document.readyState !== 'loading') return startWhenReady()
-  document.addEventListener('DOMContentLoaded', startWhenReady, {once: true})
-}
-
-declare global {
-  interface Window {
-    __CONCIV_API_BASE__?: string
-  }
+  startConcivPrelude({
+    apiBase: `http://127.0.0.1:${port}`,
+    mount: async (loginCode) => {
+      const {mountConciv} = await import('@conciv/app')
+      mountConciv(document.body, {id: 'conciv', logRedact: redact ?? false, loginCode})
+    },
+  })
 }

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vite.ts`: HTML tags, widget middleware, the widget module, dev-server telemetry), the Vite bundler bridge (`../vite-bridge.ts`, the `./vite-bridge` export), the Next.js config wrapper and register hook (`nextjs.ts`), the browser starter the Next.js and webpack/rspack client entries share (`widget-start.ts`).
+The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vite.ts`: HTML tags, widget middleware, the widget module, dev-server telemetry), the Vite bundler bridge (`../vite-bridge.ts`, the `./vite-bridge` export), the Next.js config wrapper and register hook (`nextjs.ts`), the prelude every path runs before the host framework (`prelude.ts`, bundled on its own into `dist/core/prelude.iife.js`), and the browser starter the Next.js and webpack/rspack client entries share (`widget-start.ts`).
 
 ## Invariants
 
@@ -11,24 +11,33 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
   (`PRELUDE_ROUTE`, the prelude). The prelude is the one script a host page runs **first**, and it is first because it
   is a **classic** script: no `type="module"`, no `defer`, no `async`. A classic script blocks the parser and runs
   before every module script in the document, deferred or `async`, wherever its tag sits; position only decides
-  against another classic script. So its text is self-contained — a classic script cannot carry an `import` statement
-  at all, and a bare specifier in one would resolve against the app's folder rather than the code's origin. It may use
-  `import()`, and that is how it reaches anything large. Its own text therefore names no external: the magic-link read
-  is written into it, with `MAGIC_LINK_PARAM` of `@conciv/protocol/magic-link` as its one interpolated constant, and
-  the whole body sits in a block so it declares no global and a second tag cannot clash with the first.
-- The prelude does what `widget-start.ts` does, in the order that order matters: it sets
+  against another classic script.
+- There is one prelude, `prelude.ts:startConcivPrelude`, and every path runs that same code. It sets
   `window.__CONCIV_API_BASE__` unless the page already set it, consumes a magic-link code from the URL **at once**,
-  before a host router can read the URL, and only then waits for `DOMContentLoaded` to `import()` the widget entry and
-  call `mountConciv(document.body, {id: 'conciv', logRedact, loginCode})`; a failed import goes to `reportError`. The
+  before a host router can read the URL (`consumeMagicLinkCode` of `@conciv/client/magic-link`), and only then waits
+  for `DOMContentLoaded` to call the `mount` it was handed, with that code; a failed mount goes to `reportError`. The
   widget itself is **not** first and must not be: being first and being non-blocking are two layers, and only the
-  prelude is synchronous. It mounts nothing when the page carries the dock script, read at mount time, when the whole
-  document has been parsed.
+  prelude is synchronous. `widget-start.ts:startConcivWidget` calls it with a mount that imports `@conciv/app`, and
+  the served `/@conciv/prelude.js` calls it with a mount that skips a page carrying the dock script, read at mount
+  time, when the whole document has been parsed.
+- A classic script is not a module: it cannot carry an `import` statement at all, and a bare specifier in one would
+  resolve against the app's folder rather than the code's origin. So the served text is **not** written by hand —
+  `tsdown.config.ts`'s second config bundles `prelude.ts` into `dist/core/prelude.iife.js`, one self-contained IIFE
+  under `concivPrelude` with `@conciv/*` inlined (`deps.alwaysBundle`) and 1.9 kB in all, and `preludeSource` serves
+  that text followed by a block that calls `concivPrelude.startConcivPrelude`. Nothing about the magic-link read is
+  restated in the generated text; the only thing the block adds is what has to be a literal in the served file.
+- `import()` is the one specifier the prelude's text carries, and it has to stay the plain argument of `import(...)`:
+  `embedEntry` is an absolute filesystem path (`fileURLToPath(import.meta.resolve('@conciv/app'))` in
+  `@conciv/it:plugin-instance.ts`), which no browser can fetch, and Vite's import analysis is what rewrites it to a
+  `/@fs/` URL when it serves the module. Wrap it, or put it anywhere a bundler does not read as an import, and the
+  page gets a prelude it cannot load — or, if the path does not exist, Vite fails the whole module with
+  `Failed to resolve import`.
 - The prelude and the webpack/rspack/Next client reach **no schema**. `readLogRedact` of `@conciv/types/config-types`
   pulls `effect` and `zod` into the host's dev bundle, and at these call sites it cannot use them: `widget-start.ts`
   is handed a boolean (`redact ?? false`) and `nextjs/widget.ts` reads `NEXT_PUBLIC_CONCIV_LOG_REDACT`, which
   `nextjs.ts:withConciv` writes as `String(logs.redact)` and Next inlines, so `=== 'true'` is the whole read.
   `LogRedactSchema` stays where it is, for the config paths that validate untrusted input.
-- The browser starter is `startConcivWidget(port)`: it mounts only in a browser, outside `production`, for an integer `port` in 1..65535 (`isEnginePort`); it sets `window.__CONCIV_API_BASE__` to `http://127.0.0.1:<port>` only when the page has not set it, consumes a magic-link code from the URL at once (`consumeMagicLinkCode` of `@conciv/client/magic-link`), before a host router can read the URL (Next creates its router from the URL after `instrumentation-client` runs, and would write the code back), then imports `@conciv/app` and calls `mountConciv(document.body, {id: 'conciv', logRedact, loginCode})` with that code once the DOM is ready (`widget-start.ts`). It is a build entry of its own (`dist/core/widget-start.js`).
+- The browser starter is `startConcivWidget(port)`: it mounts only in a browser, outside `production`, for an integer `port` in 1..65535 (`isEnginePort`); it sets `window.__CONCIV_API_BASE__` to `http://127.0.0.1:<port>` only when the page has not set it, consumes a magic-link code from the URL at once (`consumeMagicLinkCode` of `@conciv/client/magic-link`), before a host router can read the URL (Next creates its router from the URL after `instrumentation-client` runs, and would write the code back), then imports `@conciv/app` and calls `mountConciv(document.body, {id: 'conciv', logRedact, loginCode})` with that code once the DOM is ready (`widget-start.ts`, through `startConcivPrelude`). It is a build entry of its own (`dist/core/widget-start.js`).
 - The webpack/rspack client `../unplugin.ts:writeWidgetClient(root, {askedPort, port})` writes `.conciv/widget-client.<askedPort>.gen.js` (named for the asked port, so compilers that share a context with different ports each keep their own), whose text is constant except the chosen engine port and the page's first log redaction: `import {startConcivWidget} from '@conciv/widget-start'` (`WIDGET_START_SPECIFIER`, aliased by the webpack and rspack hooks to `dist/core/widget-start.js`) and `startConcivWidget(<port>, <redact>)` with the port as an integer literal and the effective redaction read when it is written (`host-log.ts:readHostLogs`). A port outside 1..65535, or a `.conciv/` it cannot write, logs one `conciv:` line and writes nothing. It stays synchronous, because the entry it feeds is set while the compiler is configured.
 - `nextjs.ts:withConciv` picks the engine port: the port already in `CONCIV_OPTIONS` from an earlier config load, else `options.port`, else the port in the state folder's `server.json`, else `CONCIV_DEFAULT_PORT` (24170) plus a sha256 hash of the state root modulo 1000, each when free, else a free one (`chooseEnginePort`). It sets `NEXT_PUBLIC_CONCIV_PORT`, `NEXT_PUBLIC_CONCIV_DRIVE` (when driving) and `CONCIV_OPTIONS`, and adds the engine packages to `serverExternalPackages`.
 - `nextjs.ts:register` loads `boot` from its own dist file with `import(/* webpackIgnore: true */ url)`, so Turbopack and webpack keep the engine out of the instrumentation bundle even when `@conciv/it` is workspace-linked.
